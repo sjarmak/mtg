@@ -56,6 +56,7 @@ import { PreconGame } from './play/PreconGame';
 import type { PreconSelection } from './play/PreconGame';
 import { RemoteGame } from './play/RemoteGame';
 import { RemoteSealed } from './play/RemoteSealed';
+import { PackWarsGame } from './play/PackWarsGame';
 import { SealedGame } from './play/SealedGame';
 import type { DeckSetRef } from './deck/library';
 import type { PlayConfig } from './play/use-session';
@@ -527,16 +528,32 @@ function builder(
   // stores a session whose ids no re-deal can match. The next resume would then
   // be refused as a set that changed, which is both a lost pool and a wrong
   // reason for losing it.
-  const sealed = (start: SealedStart, onPlayingChange: (playing: boolean) => void): ReactElement =>
-    createElement(SealedGame, {
+  const sealed = (
+    start: SealedStart,
+    onPlayingChange: (playing: boolean) => void,
+    onBack: () => void,
+  ): ReactElement => {
+    if (start.kind === 'pack-wars') {
+      return createElement(PackWarsGame, {
+        set: cards,
+        onPlayingChange,
+        onBack,
+        ...(sheets === null ? {} : { collation: sheets }),
+        ...(props.seed === undefined ? {} : { seed: props.seed }),
+        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      });
+    }
+    return createElement(SealedGame, {
       set: cards,
       onPlayingChange,
+      onBack,
       ...(sheets === null ? {} : { collation: sheets }),
       ...(props.seed === undefined ? {} : { seed: props.seed }),
       ...(start.kind === 'resume' ? { resume: start.build, seed: start.seed } : {}),
       ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
     });
+  };
   return createElement(StagingNotes, {
     notes,
     render: (report) =>
@@ -660,6 +677,9 @@ function preconOffer(props: PlayRouteProps, cards: readonly Card[], built: Built
         file,
         set: cards,
         onPlayingChange,
+        ...(props.selectedSource === undefined || props.selectedSource === null
+          ? {}
+          : { source: props.selectedSource }),
         ...(props.landing === undefined ? {} : { landing: props.landing }),
         ...(built.decks.length === 0 ? {} : { alsoPlayable: built.decks }),
         ...(props.seed === undefined ? {} : { seed: props.seed }),

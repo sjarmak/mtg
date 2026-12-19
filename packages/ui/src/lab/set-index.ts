@@ -34,6 +34,7 @@
  * raw `ZodError` is not a sentence anybody wants on screen.
  */
 import { z } from 'zod';
+import { NATIVE_LIMITED_MODES } from './native-limited-qualification';
 import { SET_ORIGINS } from './set-origin';
 
 /**
@@ -88,6 +89,15 @@ const RowSchema = z.object({
    * grouping every set-aware surface draws.
    */
   origin: z.enum(SET_ORIGINS),
+  nativeLimitedModes: z.array(z.enum(NATIVE_LIMITED_MODES)).optional(),
+  nativeConstructedInventoryUrl: z.string().min(1).optional(),
+  /**
+   * The executable cards the Constructed inventory was qualified on, when they are not this row's
+   * `setUrl` (Limited) cards. Its source is named in `nativeConstructedSetSource`, so the two files
+   * are never read as one.
+   */
+  nativeConstructedSetUrl: z.string().min(1).optional(),
+  nativeConstructedSetSource: z.string().min(1).optional(),
   setUrl: z.string().min(1),
   /** Absent when no manifest covers this set, which is the ordinary state. */
   artUrl: z.string().min(1).optional(),

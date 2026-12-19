@@ -75,6 +75,45 @@ describe('Protean Hydra Forge export', () => {
     );
   });
 
+  it('refuses the remove-one prevention and the Zombie entry count it cannot script', () => {
+    const horde = parseCard({
+      ...PROTEAN_HYDRA,
+      id: 'tst-horde-forge',
+      name: 'Horde Forge',
+      subtypes: ['Zombie'],
+      entryReplacement: {
+        kind: 'entersWithCounters',
+        counter: 'plusOnePlusOne',
+        count: { kind: 'otherSubtypeControlledAndInGraveyard', subtype: 'Zombie' },
+      },
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'self',
+          modification: {
+            kind: 'preventDamageToSelfAndRemoveCounters',
+            counter: 'plusOnePlusOne',
+            removeOne: true,
+          },
+        },
+      ],
+    });
+    const result = transpileCard(horde);
+    expect(result.ok).toBe(false);
+    const removeOneOnly = transpileCard(
+      parseCard({ ...horde, id: 'tst-horde-forge-2', entryReplacement: {
+          kind: 'entersWithCounters',
+          counter: 'plusOnePlusOne',
+          count: { kind: 'chosenX' },
+        } }),
+    );
+    expect(removeOneOnly.ok).toBe(false);
+    if (removeOneOnly.ok) return;
+    expect(removeOneOnly.rejections).toContainEqual(
+      expect.objectContaining({ code: 'UNMAPPED_EFFECT_KIND', path: 'abilities[0].modification.removeOne' }),
+    );
+  });
+
   it('uses the same machinery for another card name', () => {
     const result = transpileCard(parseCard({ ...PROTEAN_HYDRA, id: 'tst-other-hydra', name: 'Other Hydra' }));
     expect(result.ok).toBe(true);

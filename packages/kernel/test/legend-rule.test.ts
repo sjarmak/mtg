@@ -448,7 +448,7 @@ describe('the legend rule (CR 704.5j)', () => {
     expect(graveyardNames(swept, 0)).toEqual(['Kaelen']);
   });
 
-  it('passes over a token sharing a legend name, because a token has no supertypes', () => {
+  it('passes over a token sharing a legend name, because an ordinary token has no supertypes', () => {
     const link = legendaryCreature('Kaelen');
     const start = scenario({ battlefield: [{ card: link, controller: 0 }] });
     const tokened = createToken(beginTrace(start.state), 0, {
@@ -465,7 +465,7 @@ describe('the legend rule (CR 704.5j)', () => {
     expect(graveyardNames(swept, 0)).toEqual([]);
   });
 
-  it('offers a token once a copy effect gives it the supertype its spec cannot', () => {
+  it('offers a token once a copy effect gives it the supertype its spec does not state', () => {
     const link = legendaryCreature('Kaelen');
     const start = scenario({ battlefield: [{ card: link, controller: 0 }] });
     const linkOid = only(oidsOf(start.state, 'Kaelen'));
@@ -478,8 +478,6 @@ describe('the legend rule (CR 704.5j)', () => {
       keywords: [],
     });
     const tokenOid = only(oidsOf(tokened.state, 'Sylvanok'));
-    // A `TokenSpec` has no supertype field, so the printed list is empty and
-    // layer 1 is the only way this token becomes a legend.
     expect(lookupObject(tokened.state.objects, tokenOid)?.card.supertypes).toEqual([]);
 
     const copied = withContinuous(tokened.state, [copies(onlyObject(tokenOid), linkOid, { ts: 1 })]);
@@ -492,6 +490,27 @@ describe('the legend rule (CR 704.5j)', () => {
     // exile in the same sweep, so nothing is left in the graveyard.
     expect(lookupObject(swept.objects, tokenOid)?.zone).toBe('exile');
     expect(graveyardNames(swept, 0)).toEqual([]);
+  });
+
+  it('holds a legendary token to the legend rule against a permanent of the same name', () => {
+    const ashaya = legendaryCreature('Ashaya, the Awoken World');
+    const start = scenario({ battlefield: [{ card: ashaya, controller: 0 }] });
+    const printedOid = only(oidsOf(start.state, 'Ashaya, the Awoken World'));
+    const tokened = createToken(beginTrace(start.state), 0, {
+      name: 'Ashaya, the Awoken World',
+      power: 4,
+      toughness: 4,
+      colors: ['G'],
+      subtypes: ['Elemental'],
+      keywords: [],
+      legendary: true,
+    });
+    const tokenOid = oidsOf(tokened.state, 'Ashaya, the Awoken World').find((oid) => oid !== printedOid)!;
+    expect(characteristicsOf(tokened.state, tokenOid).supertypes).toContain('legendary');
+
+    const swept = sweepKeeping(tokened.state, () => printedOid);
+    expect(swept.battlefield).toEqual([printedOid]);
+    expect(lookupObject(swept.objects, tokenOid)?.zone).toBe('exile');
   });
 });
 

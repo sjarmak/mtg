@@ -76,7 +76,12 @@ async function open(client: CdpClient, page: string, directory: string, viewport
   await client.call('Runtime.enable', {}, tab.sessionId);
   await client.call(
     'Emulation.setDeviceMetricsOverride',
-    { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: viewport.mobile ?? false },
+    {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: 1,
+      mobile: viewport.mobile ?? false,
+    },
     tab.sessionId,
   );
   if (viewport.pointer !== undefined) {
@@ -104,6 +109,8 @@ const DRIVE = `(async () => {
     if (Date.now() > deadline) throw new Error('no sample hand mounted');
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+  document.querySelector('.mtg-builder__switch-btn').click();
+  await frames();
   const round = (value) => Math.round(value * 100) / 100;
   const toggle = document.querySelector('.mtg-sample__summary');
   const roles = document.querySelector('[role="group"][aria-label="Card roles"]');
@@ -112,6 +119,7 @@ const DRIVE = `(async () => {
     cards: document.querySelectorAll('.mtg-sample .mtg-card, .mtg-sample__card').length,
     expanded: toggle.getAttribute('aria-expanded'),
     roles: roles === null ? null : [...roles.querySelectorAll('li')].map((li) => li.getAttribute('data-role') + '=' + li.querySelector('.mtg-roles__value').textContent),
+    roleNote: roles?.querySelector('.mtg-roles__note')?.textContent ?? null,
   };
   toggle.click();
   await frames();
@@ -147,6 +155,7 @@ interface Drive {
     readonly cards: number;
     readonly expanded: string | null;
     readonly roles: readonly string[] | null;
+    readonly roleNote: string | null;
   };
   readonly opened: {
     readonly expanded: string | null;
@@ -181,6 +190,10 @@ describe('the sample hand and role counts in the live printed builder', () => {
           expect(seen.closed.cards, `${at}: the closed panel drew cards`).toBe(0);
           expect(seen.closed.height, `${at}: the closed panel is taller than one row`).toBeLessThan(40);
           expect(seen.closed.roles, `${at}: role counts`).toEqual(['interaction=7', 'draw=0', 'fixing=0']);
+          expect(
+            seen.closed.roleNote,
+            `${at}: AI estimates must remain qualified without model branding`,
+          ).toBe('AI-estimated roles · 23 deck cards');
 
           expect(seen.opened.expanded, at).toBe('true');
           expect(seen.opened.cards, `${at}: the open hand is not seven cards`).toHaveLength(7);
@@ -200,7 +213,9 @@ describe('the sample hand and role counts in the live printed builder', () => {
           expect(seen.owed.reading, `${at}: the hand was read before its bottom card was chosen`).toBeNull();
           expect(seen.chosen.choices, at).toBe(7);
           expect(seen.chosen.pressed, `${at}: one mulligan let more than one card go to the bottom`).toBe(1);
-          expect(seen.chosen.reading, `${at}: no reading once the bottom card was chosen`).toMatch(/^\d+ lands?\. /u);
+          expect(seen.chosen.reading, `${at}: no reading once the bottom card was chosen`).toMatch(
+            /^\d+ lands?\. /u,
+          );
         }
       } finally {
         await shutdownChrome(chrome);

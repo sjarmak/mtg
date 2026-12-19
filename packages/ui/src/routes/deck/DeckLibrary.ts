@@ -11,6 +11,7 @@
 import { createElement, useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
+import { useHashRoute } from '../../app/router';
 import { ConstructedGame } from './ConstructedGame';
 import { constructedPool, withMintedBasics } from './constructed-pool';
 import { counted, DECK_CARD_GRID_CLASS, DeckCard, deckCountsLine, preconCountsLine } from './DeckCard';
@@ -21,7 +22,7 @@ import { PreconDeckView } from './PreconDeckScreen';
 import { deckFor } from './build';
 import { shelveDecks } from './library';
 import type { DeckSetRef } from './library';
-import { parseDeckOpen } from './open';
+import { DECK_OPEN_PARAM, deckOpenParam, parseDeckOpen } from './open';
 import type { DeckRouteProps } from './route-state';
 import { SAVED_SOURCE_LABELS, savedCardCount, savedDeckColors, savedDeckSource } from './saved-decks';
 import { useDeckKeeping } from './deck-keeping';
@@ -81,8 +82,7 @@ export const DESCRIBE_LABEL = 'Describe a deck';
 export const DECKS_UNPLACED_LABEL = 'Not from a staged set';
 
 /** What the library says when it holds nothing at all, precons included. */
-export const DECKS_EMPTY_NOTE =
-  'No decks yet. New deck builds one out of the staged set; Import deck opens a list you already have.';
+export const DECKS_EMPTY_NOTE = 'No decks yet.';
 
 /** The accessible name of a deck tile in the library: what pressing it does. */
 export function openDeckLabel(name: string): string {
@@ -229,11 +229,9 @@ function shelf(tag: 'h2' | 'h3', label: string, body: ReactElement): ReactElemen
  * mode beside it.
  */
 export function DeckLibrary(props: DeckRouteProps): ReactElement {
+  const router = useHashRoute();
   const [selected, setSelected] = useState<LibrarySelection | null>(() => librarySelection(props));
-  // Only on arrival: once the builder is open, which saved deck it holds is the
-  // panel's business, and re-applying the link's id on every render would undo
-  // every load the person made after it.
-  const [openSavedId] = useState<string | undefined>(() => {
+  const [openSavedId, setOpenSavedId] = useState<string | undefined>(() => {
     const asked = parseDeckOpen(props.open);
     return asked?.kind === 'build' ? asked.savedId : undefined;
   });
@@ -305,6 +303,7 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
   // builder re-seats an open build when its pool changes identity, and a fresh
   // array every render would be a fresh pool every render.
   const poolSets = props.poolSets;
+  const workbenchPoolSets = props.workbenchPoolSets;
   const routeCards = props.cards;
   const setName = props.set?.name;
   const setOrigin = props.set?.origin;
@@ -334,13 +333,31 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
       ),
     [poolSets, routeCards, setName, setOrigin, routeArt],
   );
+  // Multi-set variations from the workbench can resolve against the full staged
+  // library without widening the manual deck editor's pool.
+  const workbenchPool = useMemo(
+    () =>
+      workbenchPoolSets === undefined || workbenchPoolSets.length === 0
+        ? pool
+        : constructedPool(withMintedBasics(workbenchPoolSets)),
+    [pool, workbenchPoolSets],
+  );
   const buildable = props.cards !== undefined && props.cards.length > 0;
   const building = selected?.kind === 'build' && props.cards !== undefined;
   const stagedSet = props.set ?? null;
 
-  const enterBuilder = (asImport: boolean): void => {
+  const enterBuilder = (asImport: boolean, savedId?: string): void => {
     setImporting(asImport);
+    setOpenSavedId(savedId);
     setSelected({ kind: 'build' });
+    router.navigate({
+      mode: 'customize',
+      sub: 'decks',
+      params: {
+        ...router.route.params,
+        [DECK_OPEN_PARAM]: deckOpenParam({ kind: 'build', ...(savedId === undefined ? {} : { savedId }) }),
+      },
+    });
   };
 
   const head = createElement(
@@ -404,9 +421,10 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
   // builder is reused rather than a second table written, so a deck arrives in
   // the same screen a hand-built one is played from and can be edited first.
   if (playingVariation !== null && props.cards !== undefined) {
+    const variationArt = workbenchPool.artFor ?? props.artFor;
     const variationGame = createElement(ConstructedGame, {
-      pool: pool.cards,
-      poolNote: pool.note,
+      pool: workbenchPool.cards,
+      poolNote: workbenchPool.note,
       openBuild: playingVariation.build,
       title: playingVariation.name,
       ...(playingVariation.opponent === undefined ? {} : { opponentDeck: playingVariation.opponent }),
@@ -419,8 +437,8 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
       // the same reason (`mtg-6nqs`): which set a deck was cut from is a fact
       // about the cards somebody chose, not about the set the header names. A
       // variation saved after being played recorded the header's set without it.
-      setOf: pool.setOf,
-      ...(props.artFor === undefined || props.artFor === null ? {} : { artFor: props.artFor }),
+      setOf: workbenchPool.setOf,
+      ...(variationArt === undefined || variationArt === null ? {} : { artFor: variationArt }),
     });
     // One `builderScreen` across both states rather than two trees, because two
     // trees remount what is inside them: `ConstructedGame` holds the dealt table
@@ -480,11 +498,11 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
       // Offered only when there is a pool to resolve the deck's card ids
       // against. Its absence is a real state rather than a missing wire, and
       // the workbench draws no play button rather than one that cannot work.
-      ...(pool.cards.length === 0
+      ...(workbenchPool.cards.length === 0
         ? {}
         : {
             onPlay: (variation: Variation, opponentId: string | null): void => {
-              const reopened = reopenVariation(pool.cards, variation);
+              const reopened = reopenVariation(workbenchPool.cards, variation);
               if (reopened.build === null) {
                 setWorkbenchRefusal(missingNote(reopened.missing));
                 return;
@@ -505,7 +523,7 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
                   setWorkbenchRefusal(answer.message);
                   return;
                 }
-                const theirs = reopenVariation(pool.cards, answer.value);
+                const theirs = reopenVariation(workbenchPool.cards, answer.value);
                 if (theirs.build === null) {
                   setWorkbenchRefusal(missingNote(theirs.missing));
                   return;
@@ -721,7 +739,7 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
           // that can show one: it is a list of ids this browser holds, not a
           // staged document with art and criteria.
           onSelect: (): void => {
-            enterBuilder(false);
+            enterBuilder(false, deck.id);
           },
         }),
       ),

@@ -71,6 +71,27 @@ function zeroCostHost(config: DeckBuildConfig): CurveBucket | null {
   return CURVE_BUCKETS.find((bucket) => config.targetCurve[bucket] > 0) ?? null;
 }
 
+/**
+ * Maximum score deficit a MV-1 (or hosted MV-0) card may have relative to an
+ * unselected MV-2/3 playable and still claim a dedicated 1-drop curve slot.
+ * Strong 1-drops stay on curve; weak filler yields its slot to `fillOverflow`.
+ */
+const ONE_DROP_MAX_QUALITY_DELTA = 0.35;
+
+/**
+ * Maximum score deficit a non-1-drop curve candidate may have relative to the
+ * best unselected on-color playable overall before yielding its curve slot to
+ * `fillOverflow`. Prevents weak filler from displacing bombs or premium removal.
+ */
+const BUCKET_MAX_QUALITY_DELTA = 1.75;
+
+/**
+ * Maximum score drop allowed when swapping a selected non-creature for an
+ * unselected creature to reach `minCreatures`. Stops the floor repair from
+ * cutting premium removal or bombs for severely negative creatures.
+ */
+const CREATURE_FLOOR_MAX_QUALITY_DELTA = 1.75;
+
 function fillCurve(
   groups: ReadonlyMap<CurveBucket, PoolCard[]>,
   config: DeckBuildConfig,
@@ -79,17 +100,65 @@ function fillCurve(
   const quotas = creatureQuotaByBucket(config);
   const host = zeroCostHost(config);
   const selected: PoolCard[] = [];
+  const visited = new Set<CurveBucket>();
+  let yieldedSlots = 0;
+
+  const overflowAlternative = (): PoolCard | undefined => {
+    const pool: PoolCard[] = [];
+    for (const bucket of CURVE_BUCKETS) {
+      const cards = (groups.get(bucket) ?? []).filter((card) => !taken.has(card.poolIndex));
+      if (visited.has(bucket) || config.targetCurve[bucket] <= 0) {
+        pool.push(...cards);
+      } else {
+        // The top `targetCurve[bucket]` cards in an unvisited bucket already have
+        // dedicated curve slots; only cards beyond that target compete for overflow.
+        pool.push(...cards.slice(config.targetCurve[bucket]));
+      }
+    }
+    pool.sort(comparePoolCards);
+    return pool[yieldedSlots];
+  };
+
   for (const bucket of config.curvePriority) {
+    visited.add(bucket);
     const target = config.targetCurve[bucket];
     if (target <= 0) continue;
     const own = groups.get(bucket) ?? [];
-    const candidates = bucket === host ? [...own, ...(groups.get(0) ?? [])].sort(comparePoolCards) : own;
+    let candidates = bucket === host ? [...own, ...(groups.get(0) ?? [])].sort(comparePoolCards) : own;
+    if (bucket === 1) {
+      const unselectedEarlyMid = [...(groups.get(2) ?? []), ...(groups.get(3) ?? [])]
+        .filter((card) => !taken.has(card.poolIndex))
+        .sort(comparePoolCards);
+      if (unselectedEarlyMid.length > 0) {
+        const eligible: PoolCard[] = [];
+        let altIndex = 0;
+        for (const candidate of candidates) {
+          if (taken.has(candidate.poolIndex)) continue;
+          const alternative = unselectedEarlyMid[altIndex];
+          if (alternative !== undefined && candidate.score + ONE_DROP_MAX_QUALITY_DELTA < alternative.score) {
+            altIndex += 1;
+            if (eligible.length + altIndex >= target) break;
+            continue;
+          }
+          eligible.push(candidate);
+          if (eligible.length + altIndex >= target) break;
+        }
+        candidates = eligible;
+      }
+    }
     const creatureQuota = Math.min(quotas.get(bucket) ?? 0, target);
 
     let picked = 0;
     for (const candidate of candidates) {
       if (picked >= creatureQuota) break;
       if (taken.has(candidate.poolIndex) || !candidate.isCreature) continue;
+      if (bucket !== 1) {
+        const alt = overflowAlternative();
+        if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
+          yieldedSlots += 1;
+          break;
+        }
+      }
       taken.add(candidate.poolIndex);
       selected.push(candidate);
       picked += 1;
@@ -97,6 +166,13 @@ function fillCurve(
     for (const candidate of candidates) {
       if (picked >= target) break;
       if (taken.has(candidate.poolIndex)) continue;
+      if (bucket !== 1) {
+        const alt = overflowAlternative();
+        if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
+          yieldedSlots += 1;
+          break;
+        }
+      }
       taken.add(candidate.poolIndex);
       selected.push(candidate);
       picked += 1;
@@ -141,8 +217,13 @@ function repairCreatureFloor(
     if (weakest === undefined) return;
 
     const spare = playables.filter((candidate) => candidate.isCreature && !isTaken(candidate));
-    const replacement = spare.find((candidate) => candidate.bucket === weakest.bucket) ?? spare[0];
+    const sameBucket = spare.find((candidate) => candidate.bucket === weakest.bucket);
+    const replacement =
+      sameBucket !== undefined && weakest.score - sameBucket.score <= CREATURE_FLOOR_MAX_QUALITY_DELTA
+        ? sameBucket
+        : spare[0];
     if (replacement === undefined) return;
+    if (weakest.score - replacement.score > CREATURE_FLOOR_MAX_QUALITY_DELTA) return;
 
     const position = selected.indexOf(weakest);
     if (position < 0) return;

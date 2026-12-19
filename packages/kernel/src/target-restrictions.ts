@@ -18,7 +18,8 @@ import type { TargetRestriction } from '@mtg/dsl';
 import { assertNever } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { counterCount } from './continuous';
-import { hasKeyword, powerOf, toughnessOf } from './layers';
+import type { ProtectionSource } from './keyword-abilities';
+import { characteristicsOf, controllerOf, hasKeyword, powerOf, toughnessOf } from './layers';
 import type { GameState } from './state';
 import { getObject } from './zones';
 
@@ -27,6 +28,8 @@ export function satisfiesTargetRestriction(
   state: GameState,
   subject: ObjectId | PlayerId,
   restriction: TargetRestriction,
+  source?: ProtectionSource,
+  controller?: PlayerId,
 ): boolean {
   if (restriction.kind === 'playerLostLifeThisTurn') {
     return typeof subject === 'number' && state.turn.lifeLostThisTurn[subject] > 0;
@@ -37,6 +40,8 @@ export function satisfiesTargetRestriction(
       return powerOf(state, subject) <= restriction.power;
     case 'maxToughness':
       return toughnessOf(state, subject) <= restriction.toughness;
+    case 'minToughness':
+      return toughnessOf(state, subject) >= restriction.toughness;
     case 'minPower':
       return powerOf(state, subject) >= restriction.power;
     case 'tapped':
@@ -54,6 +59,112 @@ export function satisfiesTargetRestriction(
     // would be asking a derived value about its own input.
     case 'withCounter':
       return counterCount(getObject(state, subject).counters, restriction.counter) > 0;
+    case 'sameNameAsSource': {
+      if (source === undefined) return false;
+      const sourceName = typeof source === 'string' ? characteristicsOf(state, source).name : source.name;
+      return (
+        sourceName !== undefined && sourceName !== '' && characteristicsOf(state, subject).name === sourceName
+      );
+    }
+    case 'toughnessLessThanSourcePower':
+      return typeof source === 'string' && toughnessOf(state, subject) < powerOf(state, source);
+    case 'powerNotEqualToughness':
+      return powerOf(state, subject) !== toughnessOf(state, subject);
+    case 'controllerDealtCombatDamageBySubtypeAtLeast': {
+      const controller = controllerOf(state, subject);
+      const hits = state.turn.combatDamageCreaturesByPlayerThisTurn ?? [];
+      return (
+        hits.filter((hit) => hit.recipient === controller && hit.subtypes.includes(restriction.subtype))
+          .length >= restriction.count
+      );
+    }
+    case 'greatestPowerAmongControlled': {
+      const targetChars = characteristicsOf(state, subject);
+      if (!targetChars.cardTypes.includes('creature')) return false;
+      const targetPower = powerOf(state, subject);
+      const ownerSeat = targetChars.controller;
+      let maxPower = targetPower;
+      for (const oid of state.battlefield) {
+        const chars = characteristicsOf(state, oid);
+        if (chars.controller === ownerSeat && chars.cardTypes.includes('creature')) {
+          const p = powerOf(state, oid);
+          if (p > maxPower) maxPower = p;
+        }
+      }
+      return targetPower === maxPower;
+    }
+    case 'blockingOrBlockedBySource': {
+      if (typeof source !== 'string' || state.combat === null) return false;
+      const sourceBlockers = state.combat.blocks.find((entry) => entry.attacker === source)?.blockers ?? [];
+      if (sourceBlockers.includes(subject)) return true;
+      return state.combat.blocks.some(
+        (entry) => entry.attacker === subject && entry.blockers.includes(source),
+      );
+    }
+    case 'controlledByPlayerDealtCombatDamageBySubtypeThisTurn': {
+      const permController = characteristicsOf(state, subject).controller;
+      const dealers = state.turn.combatDamageDealersToPlayerThisTurn?.[permController] ?? [];
+      const matchingCount = dealers.filter((entry) => entry.subtypes.includes(restriction.subtype)).length;
+      return matchingCount >= restriction.atLeast;
+    }
+    case 'maxPowerSourcePower': {
+      if (typeof source !== 'string') return false;
+      return powerOf(state, subject) <= powerOf(state, source);
+    }
+    case 'attackedOrBlockedThisTurn': {
+      const inc = getObject(state, subject).incarnation ?? 0;
+      const attacked = (state.turn.attackedThisTurn ?? []).some(
+        (entry) => entry.oid === subject && entry.incarnation === inc,
+      );
+      const blocked = (state.turn.blockedThisTurn ?? []).some(
+        (entry) => entry.oid === subject && entry.incarnation === inc,
+      );
+      return attacked || blocked;
+    }
+    case 'powerLessThanSourcePower':
+      return typeof source === 'string' && powerOf(state, subject) < powerOf(state, source);
+    case 'maxPowerPlusToughness':
+      return powerOf(state, subject) + toughnessOf(state, subject) <= restriction.total;
+    case 'greatestPowerOnBattlefield': {
+      const targetChars = characteristicsOf(state, subject);
+      if (!targetChars.cardTypes.includes('creature')) return false;
+      const targetPower = powerOf(state, subject);
+      let maxPower = targetPower;
+      for (const oid of state.battlefield) {
+        if (characteristicsOf(state, oid).cardTypes.includes('creature')) {
+          const p = powerOf(state, oid);
+          if (p > maxPower) maxPower = p;
+        }
+      }
+      return targetPower === maxPower;
+    }
+    case 'blockingSource': {
+      if (typeof source !== 'string' || state.combat === null) return false;
+      const sourceBlockers = state.combat.blocks.find((entry) => entry.attacker === source)?.blockers ?? [];
+      return sourceBlockers.includes(subject);
+    }
+    case 'blockedBySource': {
+      if (typeof source !== 'string' || state.combat === null) return false;
+      return state.combat.blocks.some(
+        (entry) => entry.attacker === subject && entry.blockers.includes(source),
+      );
+    }
+    case 'attackingYouOrYourPlaneswalker': {
+      if (state.combat === null) return false;
+      const attack = state.combat.attacks.find((entry) => entry.oid === subject);
+      if (attack === undefined) return false;
+      const you = controller ?? (typeof source === 'string' ? controllerOf(state, source) : undefined);
+      if (you === undefined) return false;
+      if (typeof attack.defender === 'number') return attack.defender === you;
+      if (attack.defender.kind === 'planeswalker') {
+        return controllerOf(state, attack.defender.oid) === you;
+      }
+      return false;
+    }
+    case 'noCounters': {
+      const counters = getObject(state, subject).counters;
+      return Object.values(counters).every((count) => (count ?? 0) <= 0);
+    }
     default:
       return assertNever(restriction, 'satisfiesTargetRestriction');
   }

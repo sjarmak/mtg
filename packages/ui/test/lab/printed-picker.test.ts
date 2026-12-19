@@ -14,7 +14,7 @@ import { OPPONENT_CHOICE_LABEL } from '../../src/routes/play/OpponentChoice';
 // The same tolerance `lab.test.ts` sets and for the same reason: every fetch here
 // resolves against an in-memory stub, so what this buys is tolerance for a
 // starved event loop rather than for work that has not been asked for. mtg-m9enc:
-// `findByRole('button', { name: 'Generate sealed pool' })` (below, after the
+// `findByRole('button', { name: 'New sealed' })` (below, after the
 // Sealed link click) failed on Testing Library's own 1s default at host load
 // 33-37 while the surrounding test still finished in 2-4.5s of its untouched 5s
 // vitest budget, so the fix is this knob and not a longer test timeout.
@@ -129,7 +129,7 @@ it('opens the displayed printed format at the root when no generated set is stag
   expect(screen.queryByText(/DSL example cards/)).toBeNull();
   await screen.findByText(/this section has nothing to deal/);
   fireEvent.click(await screen.findByRole('link', { name: 'Sealed' }));
-  await screen.findByRole('button', { name: 'Generate sealed pool' });
+  await screen.findByRole('button', { name: 'New sealed' });
   fireEvent.click(screen.getAllByRole('link', { name: 'Cards' })[0]!);
   await screen.findByText('550 of 550 shown');
 });
@@ -138,23 +138,23 @@ it('keeps an existing generated default when printed formats are also staged', a
   // The Sealed section, whose chooser's button is the sign the generated set landed.
   setup('#/play/sealed');
   render(h(LabApp, props));
-  await screen.findByRole('button', { name: 'Generate sealed pool' });
+  await screen.findByRole('button', { name: 'New sealed' });
   expect(hashSource()!.location.hash).not.toContain('source=printed');
-  // Both are offered as chips and the generated one is the pressed chip.
-  expect(screen.getByRole('button', { name: 'Amonkhet / Hour of Devastation' })).toBeDefined();
-  expect(attr(screen.getByRole('button', { name: 'Magic 2011' }), 'aria-pressed')).toBe('true');
+  // Both are offered and the generated option remains selected.
+  expect(screen.getByRole('option', { name: 'Amonkhet / Hour of Devastation (Forge)' })).toBeDefined();
+  expect(screen.getByRole('option', { name: 'Magic 2011 (DSL)', selected: true })).toBeDefined();
 });
 
 it('keeps a flat staged set when the generated index is absent', async () => {
   // The Sealed section, whose chooser's button is the sign the generated set landed.
   setup('#/play/sealed');
   render(h(LabApp, { ...props, setIndexUrl: 'missing-index.json', setUrl: 'm11.json' }));
-  await screen.findByRole('button', { name: 'Generate sealed pool' });
+  await screen.findByRole('button', { name: 'New sealed' });
   expect(hashSource()!.location.hash).not.toContain('source=printed');
   expect(screen.queryByText(/DSL example cards/)).toBeNull();
   // The flat-props set has no index row to take a name off and takes the
   // document's, so its chip names the set rather than saying `This set`.
-  expect(attr(screen.getByRole('button', { name: 'Magic 2011' }), 'aria-pressed')).toBe('true');
+  expect(screen.getByRole('option', { name: 'Magic 2011 (DSL)', selected: true })).toBeDefined();
 });
 
 it('waits for a delayed generated index instead of selecting a ready printed format', async () => {
@@ -171,14 +171,14 @@ it('waits for a delayed generated index instead of selecting a ready printed for
   });
   render(h(LabApp, props));
   await screen.findByText(LOADING_TITLE);
-  expect(screen.queryByRole('button', { name: 'Generate sealed pool' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New sealed' })).toBeNull();
   expect(hashSource()!.location.hash).not.toContain('source=printed');
   releaseIndex();
-  await screen.findByRole('button', { name: 'Generate sealed pool' });
+  await screen.findByRole('button', { name: 'New sealed' });
   // The printed format was staged the whole time, and the wait was for the
   // generated set, which is the one the section opens on.
-  expect(screen.getByRole('button', { name: 'Amonkhet / Hour of Devastation' })).toBeDefined();
-  expect(attr(screen.getByRole('button', { name: 'Magic 2011' }), 'aria-pressed')).toBe('true');
+  expect(screen.getByRole('option', { name: 'Amonkhet / Hour of Devastation (Forge)' })).toBeDefined();
+  expect(screen.getByRole('option', { name: 'Magic 2011 (DSL)', selected: true })).toBeDefined();
   expect(hashSource()!.location.hash).not.toContain('source=printed');
 });
 
@@ -192,7 +192,7 @@ it.each(['room', 'table'])(
     expect(hashSource()!.location.hash).toBe(`#/play?${key}=existing`);
     // A seat is dealt by whichever lab opened it and it plays that lab's set,
     // so the section's own source never takes the page from it.
-    expect(screen.queryByRole('button', { name: 'Generate sealed pool' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New sealed' })).toBeNull();
   },
 );
 
@@ -281,7 +281,6 @@ it('restores a printed selection and keeps its identity across tabs without DSL 
   await waitFor(() =>
     expect(hashSource()!.location.hash).toBe('#/play/draft?source=printed%3Aakh-hou%3AHOU'),
   );
-  expect(await screen.findByText(/Deck-aware bots.*authored set evaluations/)).toBeTruthy();
   expect(screen.queryByText(/DSL example cards/)).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'New draft' }));
   await screen.findByText('Pack 1 · Pick 1');
@@ -308,7 +307,7 @@ it('rejects malformed printed links without loading a different source', async (
 it('opens the combined sealed product from a selected source gallery', async () => {
   setup('#/play/sealed?source=printed%3Aakh-hou%3AHOU');
   render(h(LabApp, props));
-  fireEvent.click(await screen.findByRole('button', { name: 'Generate sealed pool' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New sealed' }));
   await screen.findByText(/84 physical cards/);
   expect(hashSource()!.location.hash).toContain('seed=');
   expect(hashSource()!.location.hash).toContain('source=printed%3Aakh-hou%3AHOU');
@@ -318,21 +317,21 @@ it('keeps unavailable printed products visible with their refusal reasons', asyn
   const closed = { ...row.availability, draft: 'unavailable', sealed: 'unavailable' } as const;
   setup('#/draft?source=printed%3Aakh-hou', false, closed);
   const view = render(h(LabApp, props));
-  const draftSource = await screen.findByRole('button', {
+  const draftSource = await screen.findByRole('option', {
     name: /Amonkhet \/ Hour of Devastation.*Draft is not available for this printed format\./,
   });
   expect(attr(draftSource, 'disabled')).not.toBeNull();
   expect(attr(draftSource, 'aria-disabled')).toBe('true');
-  expect(screen.getByRole('heading', { name: 'Amonkhet / Hour of Devastation' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'New draft' })).toBeNull();
   view.unmount();
   setup('#/play/sealed?source=printed%3Aakh-hou', false, closed);
   render(h(LabApp, props));
-  const sealedSource = await screen.findByRole('button', {
+  const sealedSource = await screen.findByRole('option', {
     name: /Amonkhet \/ Hour of Devastation.*Sealed is not available for this printed format\./,
   });
   expect(attr(sealedSource, 'disabled')).not.toBeNull();
   expect(attr(sealedSource, 'aria-disabled')).toBe('true');
-  expect(screen.getByRole('heading', { name: 'Amonkhet / Hour of Devastation' })).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'New sealed' })).toBeNull();
 });
 
 it('keeps a constructed format off the picker and plays it on the Commander section', async () => {
@@ -397,8 +396,11 @@ it('keeps a constructed format off the picker and plays it on the Commander sect
   // chip that is selected.
   expect(screen.queryByRole('heading', { name: 'Starter Commander Decks 2022' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Play Forge match' })).toBeDefined();
-  expect(screen.getByRole('combobox', { name: 'Your deck' })).toBeDefined();
-  expect(screen.getByRole('combobox', { name: 'Across the table' })).toBeDefined();
+  expect(screen.getByRole('table', { name: 'Commander decks' })).toBeDefined();
+  expect(screen.getByRole('button', { name: /^Seat Chaos Incarnate as You$/, pressed: true })).toBeDefined();
+  expect(
+    screen.getByRole('button', { name: /^Seat Draconic Destruction as Opp$/, pressed: true }),
+  ).toBeDefined();
   // And the two opponent cells are gone from it (the playtester, 2026-09-17): both
   // ways to play this deck are presses on the band above, so a column to choose
   // between them is a control that decides nothing.

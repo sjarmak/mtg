@@ -139,6 +139,23 @@ function landPrinting(name: string, oracleText: string): PrintedCardPresentation
 afterEach(cleanup);
 
 describe('shared printed-card face', () => {
+  it('uses bundled illustration aliases without changing the admitted printing', () => {
+    const before = JSON.stringify(printing);
+    vi.stubGlobal('__MTG_PRINTED_ART_ALIASES__', { '/giver-art.jpg': './art/local.jpg' });
+    try {
+      const html = renderToStaticMarkup(createElement(PrintedCardFace, { card: printing, size: 'full' }));
+      expect(html).toContain('src="./art/local.jpg"');
+      expect(html).not.toContain('src="/giver-art.jpg"');
+      expect(JSON.stringify(printing)).toBe(before);
+      vi.stubGlobal('__MTG_PRINTED_ART_ALIASES__', {});
+      expect(
+        renderToStaticMarkup(createElement(PrintedCardFace, { card: printing, size: 'full' })),
+      ).toContain('src="/giver-art.jpg"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('frames each aftermath half by its visible color without changing whole-card colors', () => {
     const before = JSON.stringify(aftermath);
     const appeal = renderToStaticMarkup(

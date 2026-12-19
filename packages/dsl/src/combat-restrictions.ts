@@ -9,3 +9,8 @@ export const CantAttackAuraControllerOrPlaneswalkersSchema = z.strictObject({
 export const CantBeBlockedByLowerPowerThanSourceSchema = z.strictObject({
   kind: z.literal('cantBeBlockedByLowerPowerThanSource'),
 });
+
+/** CR 509.1b: attacker can't be blocked by more than one creature. */
+export const CantBeBlockedByMoreThanOneSchema = z.strictObject({
+  kind: z.literal('cantBeBlockedByMoreThanOne'),
+});

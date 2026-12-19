@@ -3,7 +3,6 @@ export interface PlayArgs {
   readonly set: string | undefined;
   readonly port: number | undefined;
   readonly artManifest: string | undefined;
-  readonly feedbackModel: boolean;
   /** Set files staged in the picker beside the one this run opens, from `--with-set`. */
   readonly withSets: readonly string[];
 }
@@ -35,15 +34,6 @@ export function takeArtManifestArg(argv: readonly string[]): ArtManifestArg {
     index += 1;
   }
   return { argv: rest, artManifest };
-}
-
-/** Removes `--feedback-model`, the switch that arms the feedback panel's model round. */
-export function takeFeedbackModelArg(argv: readonly string[]): {
-  readonly argv: readonly string[];
-  readonly feedbackModel: boolean;
-} {
-  const rest = argv.filter((value) => value !== '--feedback-model');
-  return { argv: rest, feedbackModel: rest.length !== argv.length };
 }
 
 /**
@@ -79,8 +69,7 @@ export function takeWithSetArgs(argv: readonly string[]): {
  * and extra values are refused instead of being left for Vite to ignore.
  */
 export function readPlayArgs(argv: readonly string[]): PlayArgs {
-  const flagged = takeFeedbackModelArg(argv);
-  const withSet = takeWithSetArgs(flagged.argv);
+  const withSet = takeWithSetArgs(argv);
   const extracted = takeArtManifestArg(withSet.argv);
   if (extracted.argv.length > 2) {
     throw new Error('npm run play takes at most a set path and port');
@@ -90,7 +79,6 @@ export function readPlayArgs(argv: readonly string[]): PlayArgs {
     set,
     port: readPort(extracted.argv[1]),
     artManifest: extracted.artManifest,
-    feedbackModel: flagged.feedbackModel,
     withSets: withSet.withSets,
   };
 }

@@ -35,7 +35,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { DraftPick, HumanDraftProgress } from '@mtg/draft-export';
-import { POOL_SIDEBOARD_CLAUSE, poolPaneNote } from '../../src/routes/deck/deck-counts';
 import { SIDEBOARD_LABEL } from '../../src/routes/deck/pane-names';
 import { DraftGame } from '../../src/routes/draft/DraftGame';
 import { SealedBuilder } from '../../src/routes/play/SealedBuilder';
@@ -154,22 +153,21 @@ describe('the pool pane is the limited sideboard', () => {
     const { container, pool, outside } = sealed();
     expect(outside, 'a suggested sealed deck that took the whole pool is not the subject').toBeGreaterThan(0);
     expect(paneNote(container, 'pool'), 'the sealed pool pane does not name the sideboard').toBe(
-      poolPaneNote(pool, outside),
+      `Pool ${String(pool)} · Sideboard ${String(outside)}`,
     );
-    expect(paneNote(container, 'pool')).toContain(POOL_SIDEBOARD_CLAUSE);
   });
 
   it('says so on the drafted pool as well, from the same sentence', () => {
     const { container } = render(h(DraftGame, { draft: draft(), set: SET }));
     expect(paneNote(container, 'pool'), 'the drafted pool pane does not name the sideboard').toContain(
-      POOL_SIDEBOARD_CLAUSE,
+      'Sideboard ',
     );
   });
 
   it('says it about the pool and not about the deck', () => {
     const { container } = sealed();
     expect(paneNote(container, 'deck'), 'the deck pane calls itself the sideboard').not.toContain(
-      POOL_SIDEBOARD_CLAUSE,
+      'Sideboard',
     );
   });
 
@@ -203,6 +201,8 @@ describe('undo in the Limited builders (issue 328)', () => {
 
   it('takes back Clear in a sealed build', () => {
     const { container } = render(h(SealedGame, { set: SET, seed: SEED }));
+    fireEvent.click(screen.getByText('Details', { selector: 'summary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
     clearAndUndo(container);
   });
 

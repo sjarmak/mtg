@@ -19,7 +19,7 @@
  *    block clicks: choose a deck, choose the opponent, start the game.
  */
 import { createElement as h } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card, CardInput } from '@mtg/dsl';
 import { createSession, stateFingerprint } from '@mtg/kernel';
@@ -37,13 +37,7 @@ import { preconCountsLine } from '../../src/routes/deck/DeckCard';
 import { dealPreconGame } from '../../src/routes/play/deal';
 import { PreconGame } from '../../src/routes/play/PreconGame';
 import type { PreconSelection } from '../../src/routes/play/PreconGame';
-import {
-  chooseTheirsLabel,
-  chooseYoursLabel,
-  OPPONENT_LABEL,
-  PRECON_LABEL,
-  PRECON_PLAY_LABEL,
-} from '../../src/routes/play/PreconPicker';
+import { PRECON_LABEL, PRECON_PLAY_LABEL } from '../../src/routes/play/PreconPicker';
 import {
   PRECON_DETAILS_LABEL,
   PRECON_MENU_LABEL,
@@ -54,6 +48,13 @@ import {
   PRECON_TABLE_SEED_LABEL,
 } from '../../src/routes/play/precon-strip';
 import { preconFacts, preconProblem } from '../../src/routes/play/precon-facts';
+import {
+  localCheckpointKey,
+  OLDER_RULES_MESSAGE,
+  readCheckpoint,
+  saveCheckpoint,
+} from '../../src/routes/play/local-checkpoint';
+import { writeOpponent } from '../../src/routes/play/opponent';
 
 afterEach(cleanup);
 
@@ -101,6 +102,171 @@ const FILE: PreconFile = parsePreconFile({
 
 const [FIRST, SECOND] = FILE.decks;
 if (FIRST === undefined || SECOND === undefined) throw new Error('the fixture holds two decks');
+
+it.each(['strong', 'greedy'] as const)(
+  'holds the selected %s bot in the dealt game and on reload',
+  (kind) => {
+    const other = kind === 'strong' ? 'greedy' : 'strong';
+    writeOpponent(other);
+    const seed = `pregame-bot/${kind}`;
+    const key = localCheckpointKey(FILE.setCode, 'first', 'second', seed);
+    const view = render(h(PreconGame, { file: FILE, set: SET, seed }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Bot' }), { target: { value: kind } });
+    expect(
+      screen.getAllByRole('option').filter((option) => textOf(option) === 'Forge (default)'),
+    ).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    expect(screen.queryByRole('combobox', { name: 'Bot' })).toBeNull();
+    expect(readCheckpoint(key, seed)?.strong).toBe(kind === 'strong');
+    // A different preference for the next game cannot change this saved table.
+    writeOpponent(other);
+    view.rerender(h(PreconGame, { file: FILE, set: SET, seed }));
+    expect(readCheckpoint(key, seed)?.strong).toBe(kind === 'strong');
+    view.unmount();
+    render(h(PreconGame, { file: FILE, set: SET, seed, deckId: 'first', opponentDeckId: 'second' }));
+    expect(readCheckpoint(key, seed)?.strong).toBe(kind === 'strong');
+  },
+);
+
+it('refuses an invalid saved game instead of dealing a fresh one', () => {
+  const seed = 'pregame-invalid-save';
+  const key = localCheckpointKey(FILE.setCode, 'first', 'second', seed);
+  const view = render(h(PreconGame, { file: FILE, set: SET, seed }));
+  fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+  view.unmount();
+  const saved = JSON.parse(store().getItem(key) ?? 'null') as {
+    session: { state: { turn?: unknown } };
+  };
+  delete saved.session.state.turn;
+  const damaged = JSON.stringify(saved);
+  store().setItem(key, damaged);
+  render(h(PreconGame, { file: FILE, set: SET, seed, deckId: 'first', opponentDeckId: 'second' }));
+  expect(textOf(screen.getByRole('status'))).toBe(OLDER_RULES_MESSAGE);
+  expect(screen.queryByRole('combobox', { name: 'Bot' })).toBeNull();
+  expect(store().getItem(key)).toBe(damaged);
+});
+
+interface Store {
+  clear(): void;
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** The page's store, read at call time because a test may stub it away. */
+const store = (): Store => (globalThis as unknown as { readonly localStorage: Store }).localStorage;
+const storeProto = (): Store => Object.getPrototypeOf(store()) as Store;
+
+const REFUSAL = 'This saved game could not be reopened on this device.';
+const link = (seed: string) =>
+  h(PreconGame, { file: FILE, set: SET, seed, deckId: 'first', opponentDeckId: 'second' });
+
+it('says a linked save is not here and deals the same seed only on request', () => {
+  const seed = 'pregame-missing-save';
+  const key = localCheckpointKey(FILE.setCode, 'first', 'second', seed);
+  render(link(seed));
+  expect(textOf(screen.getByRole('status'))).toBe("The saved game for this link isn't on this device.");
+  expect(screen.queryByRole('combobox', { name: 'Bot' })).toBeNull();
+  expect(store().getItem(key)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start a new game from this deal' }));
+  expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
+  expect(readCheckpoint(key, seed)).not.toBeNull();
+});
+
+it('refuses when the store cannot be read instead of dealing a fresh game', () => {
+  const seed = 'pregame-unreadable-store';
+  const read = vi.spyOn(storeProto(), 'getItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  try {
+    render(link(seed));
+    expect(textOf(screen.getByRole('status'))).toBe(REFUSAL);
+  } finally {
+    read.mockRestore();
+  }
+});
+
+it('still deals a fresh game on a page with no store, and refuses only a link', () => {
+  vi.stubGlobal('localStorage', undefined);
+  try {
+    render(h(PreconGame, { file: FILE, set: SET, seed: 'pregame-no-store' }));
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
+    cleanup();
+    render(link('pregame-no-store'));
+    expect(textOf(screen.getByRole('status'))).toBe("The saved game for this link isn't on this device.");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('rebuilds a damaged recency list from the saves instead of deleting them', () => {
+  const play = (seed: string): void => {
+    const view = render(h(PreconGame, { file: FILE, set: SET, seed }));
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    view.unmount();
+  };
+  play('pregame-keep-A');
+  store().setItem('mtg.play.checkpoint.recent.v1', '{not json');
+  play('pregame-keep-B');
+  render(link('pregame-keep-A'));
+  expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
+});
+
+it('reopens saved game A after game B was played, and refuses A once evicted', () => {
+  const play = (seed: string): void => {
+    const view = render(h(PreconGame, { file: FILE, set: SET, seed }));
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    view.unmount();
+  };
+  play('pregame-A');
+  play('pregame-B');
+  const reopened = render(link('pregame-A'));
+  expect(screen.queryByText(REFUSAL)).toBeNull();
+  expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
+  reopened.unmount();
+  for (let index = 0; index < 8; index += 1) play(`pregame-later-${String(index)}`);
+  render(link('pregame-A'));
+  expect(textOf(screen.getByRole('status'))).toBe("The saved game for this link isn't on this device.");
+});
+
+it('evicts the oldest saves first when the quota is full, and every save still succeeds', () => {
+  const seedOf = (index: number): string => `pregame-quota-${String(index)}`;
+  const keyOf = (index: number): string => localCheckpointKey(FILE.setCode, 'first', 'second', seedOf(index));
+  const view = render(h(PreconGame, { file: FILE, set: SET, seed: seedOf(0) }));
+  fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+  view.unmount();
+  const first = readCheckpoint(keyOf(0), seedOf(0));
+  const size = (store().getItem(keyOf(0)) ?? '').length;
+  if (first === null) throw new Error('the first save should exist');
+  store().clear();
+  const kept = store();
+  const write = storeProto().setItem;
+  const used = (): number =>
+    Object.keys(kept).reduce((sum, name) => sum + (kept.getItem(name) ?? '').length, 0);
+  // Room for three saves and the small recency list, not four.
+  const quota = size * 3 + 2000;
+  const spy = vi.spyOn(storeProto(), 'setItem').mockImplementation(function (this: Store, name, value) {
+    if (used() + value.length > quota) throw new Error('QuotaExceededError');
+    write.call(this, name, value);
+  });
+  try {
+    const results = [0, 1, 2, 3, 4].map((index) => {
+      const saved = saveCheckpoint(keyOf(index), {
+        ...first,
+        session: {
+          ...first.session,
+          state: { ...first.session.state, config: { ...first.session.state.config, seed: seedOf(index) } },
+        },
+      });
+      return saved;
+    });
+    expect(results).toEqual([true, true, true, true, true]);
+    const left = [0, 1, 2, 3, 4].filter((index) => kept.getItem(keyOf(index)) !== null);
+    expect(left).toEqual([2, 3, 4]);
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 /**
  * The text of an element, narrowed by hand.
@@ -234,14 +400,27 @@ describe('the play route with decks staged', () => {
    * The set in this file is five commons short of a booster, which makes it the
    * cheapest place in the suite to pin the other half of that section: a set
    * that cannot deal a pool draws the reason where the button would go, rather
-   * than a *Generate sealed pool* control that would fail when pressed. The
+   * than a *New sealed* control that would fail when pressed. The
    * press itself is pinned in `test/lab/staged-play.test.ts`, over a set with
    * enough cards to answer it.
    */
   it('shows the decks under Constructed, and the sealed offer under Sealed and not beside them', () => {
-    const constructed = render(h(PlayRoute, { set: ready(SET), precons: { state: readyPrecons(FILE) } }));
+    const constructed = render(
+      h(PlayRoute, {
+        set: ready(SET),
+        precons: { state: readyPrecons(FILE) },
+        selectedSource: 'tideglass-reach',
+      }),
+    );
     expect(screen.getByRole('region', { name: PLAY_DECKS_LABEL })).toBeTruthy();
     expect(screen.getByRole('group', { name: PRECON_LABEL })).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('link', { name: `Inspect ${FIRST.name}` }) as unknown as {
+          getAttribute(name: string): string | null;
+        }
+      ).getAttribute('href'),
+    ).toBe('#/customize/decks?open=precon%3Afirst&source=tideglass-reach');
     expect(screen.queryByRole('region', { name: PLAY_SEALED_LABEL })).toBeNull();
     constructed.unmount();
 
@@ -299,9 +478,8 @@ describe('the play route with decks staged', () => {
         .some((line) => line.includes(STAND_IN_NOTE)),
     ).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: chooseYoursLabel(FIRST.name) }));
-    const opponents = within(screen.getByRole('group', { name: OPPONENT_LABEL }));
-    fireEvent.click(opponents.getByRole('button', { name: chooseTheirsLabel(SECOND.name) }));
+    fireEvent.change(screen.getByLabelText('Your deck'), { target: { value: FIRST.id } });
+    fireEvent.change(screen.getByLabelText('Opponent deck'), { target: { value: SECOND.id } });
     fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
 
     expect(screen.queryByRole('group', { name: PRECON_LABEL })).toBeNull();
@@ -323,6 +501,39 @@ describe('the play route with decks staged', () => {
 });
 
 describe('picking a deck and playing it', () => {
+  it('assigns either seat from a tile, synchronizes selectors, and deals the displayed matchup', () => {
+    const published: (PreconSelection | null)[] = [];
+    render(
+      h(PreconGame, {
+        file: FILE,
+        set: SET,
+        seed: 'precon-test/tiles',
+        onSelect: (selection) => published.push(selection),
+      }),
+    );
+    const yours = screen.getByRole('article', { name: SECOND.name });
+    fireEvent.click(within(yours).getByRole('button', { name: 'Use this deck' }));
+    const theirs = screen.getByRole('article', { name: FIRST.name });
+    fireEvent.click(within(theirs).getByRole('button', { name: 'vs Opponent' }));
+    expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe(SECOND.id);
+    expect((screen.getByLabelText('Opponent deck') as unknown as { value: string }).value).toBe(FIRST.id);
+    expect(within(yours).getByRole('button', { name: 'Your deck', pressed: true })).toBeTruthy();
+    expect(within(theirs).getByRole('button', { name: 'Opponent', pressed: true })).toBeTruthy();
+    expect(within(yours).getByRole('link', { name: `Inspect ${SECOND.name}` })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap decks' }));
+    expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe(FIRST.id);
+    expect((screen.getByLabelText('Opponent deck') as unknown as { value: string }).value).toBe(SECOND.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Swap decks' }));
+    fireEvent.change(screen.getByLabelText('Opponent deck'), { target: { value: SECOND.id } });
+    expect(within(yours).getByRole('button', { name: 'Opponent', pressed: true })).toBeTruthy();
+    expect(
+      within(screen.getByRole('status', { name: 'Selected matchup' })).getAllByText(SECOND.name),
+    ).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Opponent deck'), { target: { value: FIRST.id } });
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    expect(published).toEqual([{ deck: SECOND.id, against: FIRST.id, seed: 'precon-test/tiles' }]);
+  });
+
   it('publishes both deck ids and the seed when the game starts', () => {
     const published: (PreconSelection | null)[] = [];
     render(
@@ -333,9 +544,8 @@ describe('picking a deck and playing it', () => {
         onSelect: (selection) => published.push(selection),
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: chooseYoursLabel(SECOND.name) }));
-    const opponents = within(screen.getByRole('group', { name: OPPONENT_LABEL }));
-    fireEvent.click(opponents.getByRole('button', { name: chooseTheirsLabel(FIRST.name) }));
+    fireEvent.change(screen.getByLabelText('Your deck'), { target: { value: SECOND.id } });
+    fireEvent.change(screen.getByLabelText('Opponent deck'), { target: { value: FIRST.id } });
     fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
     expect(published).toEqual([{ deck: 'second', against: 'first', seed: 'precon-test/pick' }]);
   });
@@ -347,13 +557,17 @@ describe('picking a deck and playing it', () => {
   });
 
   it('opens the table straight away when the hash already names both decks', () => {
+    // A link names a game that was saved when its link was made.
+    const first = render(h(PreconGame, { file: FILE, set: SET, seed: 'precon-test/link' }));
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    first.unmount();
     render(
       h(PreconGame, {
         file: FILE,
         set: SET,
         seed: 'precon-test/link',
-        deckId: 'second',
-        opponentDeckId: 'first',
+        deckId: 'first',
+        opponentDeckId: 'second',
       }),
     );
     // No picker: a link that names a table is a link to that table.
@@ -400,7 +614,9 @@ describe('playing a precon again', () => {
    * dealt a new game without closing what it meant to read.
    */
   function openGameMenu(): void {
-    if (screen.queryByRole('button', { name: PRECON_MENU_LABEL, expanded: true }) !== null) return;
+    if (screen.queryByText(PRECON_TABLE_SEED_LABEL) !== null) return;
+    const tab = screen.queryByRole('button', { name: PRECON_MENU_LABEL });
+    if (tab === null) fireEvent.click(screen.getByRole('button', { name: 'Side panel' }));
     fireEvent.click(screen.getByRole('button', { name: PRECON_MENU_LABEL }));
   }
 
@@ -440,13 +656,16 @@ describe('playing a precon again', () => {
    * the table gets back. jsdom reports a fine pointer, so this is the desktop
    * table; a phone keeps the row.
    */
-  it('puts the Game menu at the end of the phase bar, not on a row above the table', () => {
+  it('puts Game in the side panel with no utility controls shown by default', () => {
     render(h(PreconGame, { file: FILE, set: SET, seed: 'precon-test/bar' }));
     fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    expect(screen.queryByRole('button', { name: PRECON_RESHUFFLE_LABEL })).toBeNull();
+    openGameMenu();
     const menu = screen.getByRole('button', { name: PRECON_MENU_LABEL }) as unknown as {
       closest(selector: string): unknown;
     };
-    expect(menu.closest(`[role="group"][aria-label="${PHASE_BAR_LABEL}"]`)).not.toBeNull();
+    expect(menu.closest(`[role="group"][aria-label="${PHASE_BAR_LABEL}"]`)).toBeNull();
+    expect(menu.closest('.mtg-board__rail')).not.toBeNull();
     expect(menu.closest('.mtg-play__table'), 'inside the table, not above it').not.toBeNull();
     openGameMenu();
     expect(seedBeside(PRECON_TABLE_SEED_LABEL)).toBe('precon-test/bar');

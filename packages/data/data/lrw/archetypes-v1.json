@@ -17,10 +17,10 @@
       "name": "White-Blue Merfolk",
       "colors": ["W", "U"],
       "signpost": {
-        "name": "Summon the School",
-        "physicalId": "lrw-printed-v1:0042:13a4c124-216b-44b1-b49a-3db3f033e4cd"
+        "name": "Merrow Reejerey",
+        "physicalId": "lrw-printed-v1:0074:b57434d9-6fa5-43a6-98b9-044d2259d699"
       },
-      "plan": "Build around Summon the School: Develop a wide Merfolk board, tap creatures for value, and recur the token maker to win a longer game."
+      "plan": "Build around Merrow Reejerey: Use efficient Merfolk, tribal bonuses and tap effects to win through combat, backed by white protection and removal. Omit Summon the School, Drowner of Secrets and Clash cards; use admitted LRW cards and 24 lands with passing conditional color-source floors."
     },
     {
       "id": "blue-black-faeries",

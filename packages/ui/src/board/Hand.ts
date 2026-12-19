@@ -19,7 +19,7 @@ import type { Card as DslCard } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
 import { CardSlot } from './CardSlot';
 import { useHandDrag } from './hand-drag';
-import type { HandMove } from './hand-drag';
+import type { AvatarDrop, HandMove } from './hand-drag';
 import { Zone } from './Zone';
 
 export interface HandCard {
@@ -64,6 +64,8 @@ export interface HandProps {
    * `../routes/play/hand-order.ts` say why.
    */
   readonly onMove?: HandMove;
+  /** Dragging a qualifying hand card onto the ready avatar button (e.g. Momir). */
+  readonly avatarDrop?: AvatarDrop | undefined;
 }
 
 function faceDown(index: number): ReactElement {
@@ -241,8 +243,9 @@ function useRevealArrivals(keys: readonly string[]): (node: unknown) => void {
     }
     // Settle first, then reveal: one render can take cards out and bring one
     // in (a discard and the next draw, behind auto-pass), and a reveal alone
-    // would keep the scroll the departed cards left past the end.
-    settleRow(row.current, keys);
+    // would keep the scroll the departed cards left past the end. Skip when
+    // scrollLeft is already 0 so leaving cards don't force a layout pass.
+    if (row.current.scrollLeft > 0) settleRow(row.current, keys);
     const newest = arrived[arrived.length - 1];
     if (newest !== undefined) revealInRow(row.current, newest);
   }, [keys.join(' ')]);
@@ -253,7 +256,7 @@ function useRevealArrivals(keys: readonly string[]): (node: unknown) => void {
 
 export function Hand(props: HandProps): ReactElement {
   const reveal = useRevealArrivals(props.cards.map((entry) => entry.key));
-  const drag = useHandDrag(props.onMove);
+  const drag = useHandDrag(props.onMove, props.avatarDrop);
   const latestReveal = useRef(reveal);
   latestReveal.current = reveal;
   // One stable ref for the row, so neither the scroll nor the drag is detached
@@ -292,6 +295,10 @@ export function Hand(props: HandProps): ReactElement {
     // left. Everywhere else the rail keeps the fixed compact width it had.
     layout: 'rail',
     emptyText: 'no cards in hand',
+    bodyAttributes: {
+      ...(props.cards.length >= 6 ? { 'data-hand-six': 'true' } : {}),
+      ...(props.cards.length >= 8 ? { 'data-hand-fit': String(Math.min(12, props.cards.length)) } : {}),
+    },
     bodyRef,
   });
 }

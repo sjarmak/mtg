@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BROWSER_BACKEND_PROTOCOL, isRecord } from './backend-gateway';
+import { labFetch } from './lab-fetch';
 
 export const FORGE_LOADING_MESSAGE = 'Forge is still loading this format';
 
@@ -38,7 +39,7 @@ export function useGatewayReadiness(format: string | null): GatewayReadiness {
     let live = true;
     const controller = new AbortController();
     setRead({ format, state: { status: 'loading' } });
-    void fetch(`/engine-api/readiness?format=${encodeURIComponent(format)}`, {
+    void labFetch(`/engine-api/readiness?format=${encodeURIComponent(format)}`, {
       signal: controller.signal,
     })
       .then(async (response) => {

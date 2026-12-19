@@ -229,7 +229,11 @@ export function filteredCountSelector(count: FilteredCount): string | null {
           .flat();
   if (members === null || members.some((member) => member === null)) return null;
   const orSelf = count.zone === 'battlefield' && count.filter.orSelf === true;
-  const tags = [scope, live && (count.excludeSource || orSelf) ? 'Other' : null].filter(Boolean);
+  const tags = [
+    count.zone === 'battlefield' && count.filter.tapped ? 'tapped' : null,
+    scope,
+    live && (count.excludeSource || orSelf) ? 'Other' : null,
+  ].filter(Boolean);
   const restricted = members.map((member) =>
     tags.length === 0 ? member : `${member}${member!.includes('.') ? '+' : '.'}${tags.join('+')}`,
   );
@@ -242,7 +246,9 @@ export function filteredCountExpression(count: FilteredCount): string | null {
   return `Count$Valid${count.zone === 'battlefield' ? '' : count.zone === 'hand' ? 'Hand' : 'Graveyard'} ${selector}`;
 }
 
-function permanentTallyValid(tally: RatePer['each']): string | null {
+function permanentTallyValid(
+  tally: Exclude<RatePer['each'], { readonly kind: 'filteredCount' }>,
+): string | null {
   switch (tally.kind) {
     case 'countMatching':
       if ('zone' in tally && tally.zone === 'controllerGraveyard') {
@@ -270,7 +276,25 @@ function signedSvar(rate: number, name: string): string | undefined {
   return rate < 0 ? `-${name}` : name;
 }
 
-function scaledTallyExpression(tally: RatePer['each'] | FilteredCount, rate: number): string | null {
+function scaledTallyExpression(
+  tally:
+    | RatePer['each']
+    | FilteredCount
+    | { readonly kind: 'sourceCounters' }
+    | { readonly kind: 'sourceAttachments' }
+    | { readonly kind: 'controlledLandsAndGraveyardLands' }
+    | { readonly kind: 'playerPoisonCounters' }
+    | { readonly kind: 'hostManaValue' },
+  rate: number,
+): string | null {
+  if (
+    tally.kind === 'sourceCounters' ||
+    tally.kind === 'sourceAttachments' ||
+    tally.kind === 'controlledLandsAndGraveyardLands' ||
+    tally.kind === 'playerPoisonCounters' ||
+    tally.kind === 'hostManaValue'
+  )
+    return null;
   const legacy = tally.kind === 'filteredCount' ? null : permanentTallyValid(tally);
   const expression =
     tally.kind === 'filteredCount'
@@ -342,14 +366,16 @@ export function statBonusPerValues(modification: StatBonusPer, prefix: string): 
  * board reads, so `effect-script.ts` writes the numeral and asks for no SVar at
  * all.
  */
-function rateValid(rate: RatePer): string | null {
+function rateValid(
+  rate: RatePer & { readonly each: Exclude<RatePer['each'], { readonly kind: 'filteredCount' }> },
+): string | null {
   const base = permanentTallyValid(rate.each);
   if (base === null) return null;
   const magnitude = Math.abs(rate.rate);
   return magnitude === 1 ? base : `${base}/Times.${magnitude}`;
 }
 
-function zoneCountExpression(amount: Extract<PumpAmount, { kind: 'countZoneCards' }>): string {
+export function zoneCountExpression(amount: Extract<PumpAmount, { kind: 'countZoneCards' }>): string {
   if (amount.zone === 'hand') return 'Count$ValidHand Card.YouOwn';
   const scope = amount.whose === 'you' ? '.YouOwn' : '';
   const types = amount.cardTypes ?? ['card'];
@@ -378,8 +404,12 @@ function specsIn(effects: readonly Effect[]): readonly (string | null)[] {
     if (record.kind === 'ratePer') {
       const rate = value as RatePer;
       if (rate.rate !== 0) {
-        const valid = rateValid(rate);
-        found.push(valid === null ? null : `Count$Valid ${valid}`);
+        if (rate.each.kind === 'filteredCount') {
+          found.push(scaledTallyExpression(rate.each, rate.rate));
+        } else {
+          const valid = rateValid({ ...rate, each: rate.each });
+          found.push(valid === null ? null : `Count$Valid ${valid}`);
+        }
       }
       return;
     }

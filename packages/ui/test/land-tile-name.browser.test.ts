@@ -1,56 +1,4 @@
 // @vitest-environment node
-/**
- * What a land tile draws, measured on a page that has art and on a page that
- * has none. It draws the same thing on both, and that thing is not type.
- *
- * `mtg-dgv3`. The mana band draws each land at `data-size='art'`, and
- * `../src/styles/card.ts` hid the title region at that size and re-enabled it
- * only under `:has([data-art-state='pending'])`. That made one visible fact
- * about the table — whether a land is labeled — a consequence of whether an art
- * run happened to cover the basics. It did not, for most of this set's life, so
- * every reading ever taken of the tile was taken on a board of pending frames
- * and the labeled state was the only one anybody saw. The flagship's basics are
- * covered now, and the tiles went wordless without a decision being made.
- *
- * **The tile is wordless on purpose, which is the decision.** The playtester,
- * 2026-08-13, recorded verbatim in `mtg-ghv`: "I want the lands to show up a
- * little nicer so they are in a row below the cards in play and that they just
- * show their art no thick border and no text". The name was never a design
- * choice competing with that sentence; it was the degenerate case leaking
- * through a selector. The measurements agree with her: a name in this box is
- * about 8px upright and about 6.7px on a tapped tile, which
- * `board/lands.ts`'s `TAPPED_TILE_SCALE` shrinks to 0.658 of its untapped self.
- * A word nobody can read is not identification, and it was taking 15.2px of a
- * 56px tile away from the picture that is.
- *
- * So the tile states what it is through its art, its identity keyline and its
- * mana pip — and, when there is no art, through the pending frame's own pill.
- * That last one is why this file measures the pill as well: a hatched square
- * with nothing on it at all would be worse than either version of the name, and
- * with the flagship at 368/368 covered it is a rare state rather than a gone
- * one, so it has to be right without being loud.
- *
- * **Only a browser can hold any of it.** jsdom lays nothing out, so the name
- * element is in the markup either way and `getBoundingClientRect` is zeros on
- * both pages: the two states are indistinguishable there, which is why
- * `../test/land-tile.test.ts` was green through the whole defect. `display: none`
- * is a fact about a box, so it is read off a box.
- *
- * **Two pages, one position.** The same land-only battlefield is rendered twice
- * through the real `PlayView`: once with a resolver that answers every card with
- * a data-URI raster, once with no resolver at all. The raster is inline rather
- * than a file so the page reaches nothing and decodes regardless of what any art
- * run left on this machine — a broken `src` falls back to the pending frame, so
- * the run asserts the covered page really did reach `data-art-state='ready'`
- * before it asserts anything about what that page draws.
- *
- * **What is asserted.** No tile draws a name with a box on it, at any viewport,
- * on either page — which is the acceptance criterion stated directly, since the
- * outcome is now the same whether the raster resolved or not and a state-keyed
- * rule reintroduced in either direction fails here. The picture takes the whole
- * tile. And the pending page draws its pill, inside the window rather than
- * clipped by it, while the covered page draws neither pill nor name.
- */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,15 +16,15 @@ import { PlayView } from '../src/routes/play/PlayView';
 import { uiStyleSheet } from '../src/styles/index';
 import { browserIt, launchChrome, measurePage, reason, shutdownChrome } from './support/chrome';
 
-/**
- * A 1x1 raster, inline. The tile's window is `object-fit: cover`, so one pixel
- * fills it exactly as a real illustration would, and what is under test is the
- * `ready` state rather than the picture.
- */
-const RASTER =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const ARTWORK = `<svg xmlns="http://www.w3.org/2000/svg" width="578" height="380">
+  <rect width="578" height="380" fill="#24586a"/>
+  <path d="M0 380L360 110L578 380Z" fill="#bc9856"/>
+</svg>`;
 
-const COVERED: ArtResolver = (card) => ({ src: RASTER, alt: `an illustration for ${card.id}` });
+const COVERED: ArtResolver = (card) => ({
+  src: `data:image/svg+xml,${encodeURIComponent(ARTWORK)}`,
+  alt: `an illustration for ${card.id}`,
+});
 
 /** Two of each basic a seat, so a tile's neighbors are on the row beside it. */
 const COPIES = 2;
@@ -125,7 +73,7 @@ function pageHtml(artFor: ArtResolver | null): string {
 }
 
 /** One read of every land tile on the page. It mutates nothing. */
-const MEASURE = `(() => {
+const MEASURE = `(async () => {
   const round = (value) => Math.round(value * 100) / 100;
   const rect = (element) => {
     if (element === null) return { width: 0, height: 0, left: 0, right: 0, top: 0, bottom: 0 };
@@ -136,22 +84,47 @@ const MEASURE = `(() => {
       top: round(box.top), bottom: round(box.bottom),
     };
   };
+  const readyArt = async (art) => {
+    const image = art?.querySelector('img.mtg-art__image');
+    if (!image) return null;
+    await image.decode();
+    const box = art.getBoundingClientRect();
+    const picture = image.getBoundingClientRect();
+    const style = getComputedStyle(art);
+    const width = box.width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+    const height = box.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+    const ratio = image.naturalWidth / image.naturalHeight;
+    return {
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+      bands: Math.max(Math.abs(width - Math.min(picture.width, picture.height * ratio)),
+        Math.abs(height - Math.min(picture.height, picture.width / ratio))),
+      distortion: Math.abs(picture.width / picture.height - ratio),
+      fit: getComputedStyle(image).objectFit,
+    };
+  };
   const tiles = [];
   for (const slot of document.querySelectorAll('.mtg-lands > .mtg-slot')) {
-    const face = slot.querySelector(".mtg-card[data-size='art']");
+    const face = slot.querySelector(':scope > .mtg-card');
     if (face === null) continue;
     const window_ = face.querySelector('.mtg-art');
+    const mana = window_?.querySelector('.mtg-card__mana');
     tiles.push({
       cardId: face.getAttribute('data-card-id'),
+      label: face.getAttribute('aria-label'),
+      artLabel: window_?.getAttribute('aria-label') ?? null,
       artState: window_ === null ? null : window_.getAttribute('data-art-state'),
-      naturalWidth: face.querySelector('img.mtg-art__image')?.naturalWidth ?? 0,
+      readyArt: await readyArt(window_),
       text: face.querySelector('.mtg-card__name')?.textContent ?? null,
       name: rect(face.querySelector('.mtg-card__name')),
+      mana: rect(mana ?? null),
+      manaHidden: mana?.getAttribute('aria-hidden') ?? null,
+      symbols: Array.from(mana?.querySelectorAll('[data-symbol]') ?? [], (symbol) => symbol.getAttribute('data-symbol')),
       pill: rect(face.querySelector('.mtg-art__pending-label')),
-      pillText: face.querySelector('.mtg-art__pending-label')?.textContent ?? null,
       note: rect(face.querySelector('.mtg-art__pending-note')),
       window: rect(window_),
       face: rect(face),
+      slot: rect(slot),
     });
   }
   return { viewport: [window.innerWidth, window.innerHeight], tiles };
@@ -168,15 +141,26 @@ interface Box {
 
 interface TileReading {
   readonly cardId: string | null;
+  readonly label: string | null;
+  readonly artLabel: string | null;
   readonly artState: string | null;
-  readonly naturalWidth: number;
+  readonly readyArt: {
+    readonly naturalWidth: number;
+    readonly naturalHeight: number;
+    readonly bands: number;
+    readonly distortion: number;
+    readonly fit: string;
+  } | null;
   readonly text: string | null;
   readonly name: Box;
+  readonly mana: Box;
+  readonly manaHidden: string | null;
+  readonly symbols: readonly string[];
   readonly pill: Box;
-  readonly pillText: string | null;
   readonly note: Box;
   readonly window: Box;
   readonly face: Box;
+  readonly slot: Box;
 }
 
 interface Reading {
@@ -196,23 +180,36 @@ const VIEWPORTS = [
   [1024, 768],
   [1280, 800],
   [1440, 900],
+  [844, 390],
+  [390, 844],
 ] as const;
 
+const LAND_MANA = new Map<string, readonly [string, string]>([
+  ['Plains', ['W', 'white']],
+  ['Island', ['U', 'blue']],
+  ['Swamp', ['B', 'black']],
+  ['Mountain', ['R', 'red']],
+  ['Forest', ['G', 'green']],
+] as const);
 const NAMES: ReadonlyMap<string, string> = new Map(BASIC_LANDS.map((card) => [card.id, card.name]));
 const TILES = BASIC_LANDS.length * COPIES;
 
-/**
- * How much of the tile the picture takes now that nothing is laid out under it.
- *
- * Not 1.0: the face carries a 1px identity keyline a side, so the window is two
- * pixels shorter than the tile and always will be. Anything that took a *row*
- * would cost a whole line box, which is an order of magnitude more than this.
- */
-const PICTURE_SHARE = 0.95;
+function expectContained(inner: Box, outer: Box, at: string): void {
+  expect(inner.width, `${at}: width`).toBeGreaterThan(0);
+  expect(inner.height, `${at}: height`).toBeGreaterThan(0);
+  expect(inner.left, `${at}: left`).toBeGreaterThanOrEqual(outer.left - EPS);
+  expect(inner.top, `${at}: top`).toBeGreaterThanOrEqual(outer.top - EPS);
+  expect(inner.right, `${at}: right`).toBeLessThanOrEqual(outer.right + EPS);
+  expect(inner.bottom, `${at}: bottom`).toBeLessThanOrEqual(outer.bottom + EPS);
+}
 
-describe('a land tile in the mana band', () => {
+function faceGeometry({ cardId, name, mana, face, slot }: TileReading) {
+  return { cardId, name, mana, face, slot };
+}
+
+describe('a battlefield land face in the mana band', () => {
   browserIt(
-    'draws no name, whether or not the set it is played with has art for it',
+    'keeps art-only tiles, accessible names, and mana cues when art is pending',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-land-tile-name-'));
       const pages = {
@@ -228,6 +225,7 @@ describe('a land tile in the mana band', () => {
         chrome = await launchChrome(join(directory, 'chrome'));
         for (const [width, height] of VIEWPORTS) {
           const where = `${String(width)}x${String(height)}`;
+          const readings: Reading[] = [];
           for (const [state, file] of Object.entries(pages)) {
             const reading = (await measurePage(
               chrome.client,
@@ -246,76 +244,57 @@ describe('a land tile in the mana band', () => {
               if (expected === undefined) {
                 throw new Error(`${at}: the band drew an unknown tile ${String(tile.cardId)}`);
               }
-              // The covered page has to have actually resolved a picture, or the
-              // whole run measures the pending state twice and proves nothing.
+              const mana = LAND_MANA.get(expected);
+              if (mana === undefined) throw new Error(`${at}: missing mana expectation for ${expected}`);
+              const [pip, color] = mana;
               const wanted = state === 'covered' ? 'ready' : 'pending';
               expect(tile.artState, `${at} ${expected}: art state`).toBe(wanted);
               if (state === 'covered') {
-                expect(tile.naturalWidth, `${at} ${expected}: the raster did not decode`).toBeGreaterThan(0);
-              }
-
-              // The defect and its fix, in one pair of numbers that must be the
-              // same pair on both pages. The element stays in the markup and in
-              // the accessible name; what it may not have is a box.
-              expect(tile.text, `${at}: the name is no longer in the markup at all`).toBe(expected);
-              expect(tile.name.height, `${at} ${expected}: the name's drawn height`).toBe(0);
-              expect(tile.name.width, `${at} ${expected}: the name's drawn width`).toBe(0);
-
-              // So the picture is the tile, less the keyline round it.
-              expect(
-                tile.window.height,
-                `${at} ${expected}: the picture's share of a ${String(tile.face.height)}px tile`,
-              ).toBeGreaterThan(tile.face.height * PICTURE_SHARE);
-
-              // And the one state that has no picture says so, in the frame's
-              // own words rather than in the card's. Inside the window, because
-              // the window clips: a pill wider than the tile is a pill with its
-              // last letters cut off.
-              if (state === 'bare') {
-                expect(tile.pill.height, `${at} ${expected}: the pending pill's height`).toBeGreaterThan(0);
-                expect(tile.pillText, `${at} ${expected}: the pending pill's words`).toBe(ART_PENDING_LABEL);
-                expect(
-                  tile.pill.left,
-                  `${at} ${expected}: the pill is clipped on the left`,
-                ).toBeGreaterThanOrEqual(tile.window.left - EPS);
-                expect(
-                  tile.pill.right,
-                  `${at} ${expected}: the pill is ${String(tile.pill.width)}px in a ${String(tile.window.width)}px window`,
-                ).toBeLessThanOrEqual(tile.window.right + EPS);
-                // Strictly narrower, not merely contained. Left to its full-face
-                // typography the chip is wider than this window, so it clamps to
-                // exactly the window's width and breaks "ART PENDING" across two
-                // stretched lines — inside the box by the measure above, and the
-                // wrong drawing. `../src/styles/card.ts` sizes it to its own
-                // content instead, and this is what holds that.
-                expect(
-                  tile.pill.width,
-                  `${at} ${expected}: the pill is stretched to the full window`,
-                ).toBeLessThan(tile.window.width);
-                expect(
-                  tile.pill.top,
-                  `${at} ${expected}: the pill is clipped at the top`,
-                ).toBeGreaterThanOrEqual(tile.window.top - EPS);
-                expect(
-                  tile.pill.bottom,
-                  `${at} ${expected}: the pill is clipped at the bottom`,
-                ).toBeLessThanOrEqual(tile.window.bottom + EPS);
-                // The card id goes: two labels do not fit in this box, and the
-                // pill is the one that says what the state is.
-                expect(tile.note.height, `${at} ${expected}: the pending note's height`).toBe(0);
+                const art = tile.readyArt;
+                if (art === null) throw new Error(`${at} ${expected}: ready art has no image`);
+                expect(art.naturalWidth, `${at} ${expected}: decoded image width`).toBeGreaterThan(0);
+                expect(art.naturalHeight, `${at} ${expected}: decoded image height`).toBeGreaterThan(0);
+                expect(art.bands, `${at} ${expected}: no unpainted window bands`).toBeLessThanOrEqual(EPS);
+                expect(art.distortion, `${at} ${expected}: native picture proportions`).toBeLessThan(0.01);
+                expect(art.fit, `${at} ${expected}: fills the standard window`).toBe('cover');
               } else {
-                expect(tile.pill.height, `${at} ${expected}: a covered tile drew a pending pill`).toBe(0);
+                expect(tile.readyArt, `${at} ${expected}: pending art has no image`).toBeNull();
               }
+
+              expect(tile.text, `${at}: land title`).toBe(expected);
+              expect(tile.label, `${at}: accessible identity`).toBe(
+                `${expected}. Basic Land — ${expected}. Produces ${color} mana.`,
+              );
+              expect(tile.symbols, `${at} ${expected}: mana cue`).toEqual([`{${pip}}`]);
+              expect(tile.manaHidden, `${at} ${expected}: decorative pip`).toBe('true');
+              expectContained(tile.face, tile.slot, `${at} ${expected}: face in slot`);
+              expect(tile.name.height, `${at} ${expected}: no visible land title`).toBe(0);
+              expectContained(tile.window, tile.face, `${at} ${expected}: art in face`);
+              expectContained(tile.mana, tile.window, `${at} ${expected}: pip in art`);
+              expect(tile.window.width, `${at} ${expected}: art fills tile width`).toBeCloseTo(
+                tile.face.width,
+                0,
+              );
+              expect(tile.window.height, `${at} ${expected}: no empty lower panel`).toBeCloseTo(
+                tile.face.height,
+                0,
+              );
+              expect(tile.artLabel, `${at} ${expected}: art announcement`).toBe(
+                state === 'bare' ? `${ART_PENDING_LABEL} for ${tile.cardId}` : null,
+              );
+              expect(tile.pill.height, `${at} ${expected}: no text over land art`).toBe(0);
+              expect(tile.note.height, `${at} ${expected}: no visible art ID`).toBe(0);
             }
-            const first = reading.tiles[0];
-            if (first === undefined) throw new Error(`${at}: no tile to report`);
-            console.log(
-              `${at}: ${String(reading.tiles.length)} tiles, ` +
-                `face ${String(first.face.width)}x${String(first.face.height)}, ` +
-                `window ${String(first.window.width)}x${String(first.window.height)}, ` +
-                `name 0x0, pill ${String(first.pill.width)}x${String(first.pill.height)}`,
-            );
+            readings.push(reading);
           }
+          const [ready, pending] = readings;
+          expect(pending?.tiles.map(faceGeometry), `${where}: pending and ready face geometry`).toEqual(
+            ready?.tiles.map(faceGeometry),
+          );
+          expect(
+            pending?.tiles.map((tile) => [tile.window.left, tile.window.top, tile.window.width]),
+            `${where}: pending and ready art-window placement and width`,
+          ).toEqual(ready?.tiles.map((tile) => [tile.window.left, tile.window.top, tile.window.width]));
         }
       } catch (error) {
         bodyError = error;

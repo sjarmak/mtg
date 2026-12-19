@@ -93,16 +93,26 @@ bridge fixes.
 
 ## Constructed pilot decks
 
-`gpt-constructed-format-v1.json` ships the Gruul Bloodthirst and Izzet
-Replicate decks. Both lists are exactly 60 cards, pass the decklab power floor,
-contain only admitted GPT and RAV printings and completed a serial game against
-the Forge bot.
+`gpt-constructed-format-v1.json` ships four decks: the unchanged Gruul
+Bloodthirst and Izzet Replicate lists plus Orzhov Haunt and Selesnya Convoke.
+The additions were built through decklab's handoff provider using the approved
+ChatGPT `openai/gpt-6.1-sol` subscription with no API spend. All four lists have
+60 cards, exactly 24 lands, pass the calibrated conditional color-source
+floors and contain only installed Forge-admitted GPT and RAV printings.
+
+Fresh serial Forge games completed for the exact final candidate checksum
+`78893f80831d245f26c838a4498e211758721268c3fcc2cb9ddad2352c49449f`.
+Requests, answers, artifacts, candidate and receipt are retained under
+`out/constructed-variety/gpt/` on ds-5090. No new deck failed this run; the
+earlier Castigate controller failure no longer occurs. No admission, bridge
+or adapter changed.
 
 | Archetype | Result | Forge proof |
 | --- | --- | --- |
-| Gruul Bloodthirst | Shipped | Completed, 201 decisions |
-| Izzet Replicate | Shipped | Completed, 557 decisions |
-| Orzhov Haunt | Failed | Unreviewed mandatory Castigate hand-to-exile choice after 203 decisions |
+| Gruul Bloodthirst | Shipped | Completed, 171 decisions |
+| Izzet Replicate | Shipped | Completed, 333 decisions |
+| Orzhov Haunt | Shipped | Completed, 203 decisions |
+| Selesnya Convoke | Shipped | Completed, 281 decisions |
 
 Build or rebuild one archetype with the selected account home's `.claude`
 directory and an explicit model ceiling. The name, colors and prompt must match

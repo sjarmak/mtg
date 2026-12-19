@@ -63,6 +63,8 @@ type EntryReplacementKind = (LandEntryReplacement | PermanentEntryReplacement)['
 interface Case {
   /** What the card is, without the clause. */
   readonly host: Record<string, unknown>;
+  /** Optional paired rules fields required for the clause to validate (must score 0 alone). */
+  readonly withExtra?: Record<string, unknown>;
   readonly clause: LandEntryReplacement | PermanentEntryReplacement;
   /** The whole of the delta, restated from weights rather than copied from a run. */
   readonly worth: number;
@@ -71,12 +73,77 @@ interface Case {
 
 /** Every arm, and at least one card per arm. Total by construction. */
 const CASES: Record<EntryReplacementKind, readonly Case[]> = {
+  chooseCardName: [
+    {
+      host: ROCK,
+      withExtra: {
+        abilities: [{ kind: 'staticActivationRule', rule: 'chosenNameNonManaAbilitiesCantActivate' }],
+      },
+      clause: { kind: 'chooseCardName', nonland: true },
+      worth: 0,
+      why: 'Naming a card has no intrinsic board value apart from the static activation rule paired with it.',
+    },
+  ],
+  chooseColor: [
+    {
+      host: ROCK,
+      clause: { kind: 'chooseColor' },
+      worth: 0,
+      why: 'Color choice entry replacement has zero standalone pricing.',
+    },
+  ],
+  revealOpponentHandChooseNonlandName: [
+    {
+      host: BEAR,
+      clause: { kind: 'revealOpponentHandChooseNonlandName' },
+      worth: 0,
+      why: 'Revealing hand to name a card has no standalone board value apart from the static player rule paired with it.',
+    },
+  ],
+  sacrificeTwoUntappedLandsOrGraveyard: [
+    {
+      host: FOREST,
+      clause: { kind: 'sacrificeTwoUntappedLandsOrGraveyard' },
+      worth: 0,
+      why: 'Land entry costs belong to the mana base; this evaluator assigns every land zero rather than pricing its sacrifice payment as a spell effect.',
+    },
+  ],
+  chooseCreatureType: [
+    {
+      host: BEAR,
+      clause: { kind: 'chooseCreatureType' },
+      worth: 0,
+      why: 'Choosing a creature type on entry has no standalone value without the static ability that reads it.',
+    },
+    {
+      host: FOREST,
+      clause: { kind: 'chooseCreatureType' },
+      worth: 0,
+      why: 'A creature-type choice for a land mana restriction; lands score zero in this evaluator and the mana base handles land selection.',
+    },
+  ],
+  exileAnyNumberFromGraveyard: [
+    {
+      host: BEAR,
+      clause: { kind: 'exileAnyNumberFromGraveyard', filter: { cardTypes: ['creature'] } },
+      worth: 0,
+      why: 'Exiling graveyard cards on entry has no standalone value without the linked characteristic ability that reads it.',
+    },
+  ],
   payLifeOrEntersTapped: [
     {
       host: FOREST,
       clause: { kind: 'payLifeOrEntersTapped', life: 2 },
       worth: 0,
       why: 'A land can pay the life and arrive untapped; land bodies are priced by the mana base rather than this evaluator.',
+    },
+  ],
+  entersTappedUnlessRevealFromHand: [
+    {
+      host: FOREST,
+      clause: { kind: 'entersTappedUnlessRevealFromHand', subtype: 'Faerie' },
+      worth: 0,
+      why: 'Conditional untapped land entry belongs to the mana base; this evaluator assigns every land zero.',
     },
   ],
   entersTapped: [
@@ -97,6 +164,14 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       clause: { kind: 'entersTapped' },
       worth: 0,
       why: 'An artifact that never taps for anything loses nothing by arriving tapped, and charging it would price a word rather than what the word does.',
+    },
+  ],
+  entersTappedDoesNotUntap: [
+    {
+      host: BEAR,
+      clause: { kind: 'entersTappedDoesNotUntap' },
+      worth: -ONE_TAP,
+      why: 'Priced as the arrival tap alone; the standing hold is not charged, and a sweep should replace that estimate.',
     },
   ],
   entersWithCounters: [
@@ -197,6 +272,52 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       why: 'Only a land prints it, and every land scores zero because which lands a deck plays is `mana-base.ts`’s decision (mtg-h6ut).',
     },
   ],
+  entersTappedUnlessCondition: [
+    {
+      host: FOREST,
+      clause: {
+        kind: 'entersTappedUnlessCondition',
+        condition: { kind: 'opponentsAtLeast', count: 2 },
+      },
+      worth: 0,
+      why: 'The mana base ranks the tempo cost; the land has no body to value.',
+    },
+  ],
+  entersTappedChooseColor: [
+    {
+      host: FOREST,
+      clause: {
+        kind: 'entersTappedChooseColor',
+        exceptColor: 'U',
+      },
+      worth: 0,
+      why: 'The mana base ranks the tempo cost; the land has no body to value.',
+    },
+  ],
+  chooseBasicLandType: [
+    {
+      host: BEAR,
+      clause: { kind: 'chooseBasicLandType' },
+      worth: 0,
+      why: 'A choice made on entry whose payoff lives on the static land-type ability it feeds.',
+    },
+  ],
+  chooseAnotherCreatureYouControl: [
+    {
+      host: BEAR,
+      clause: { kind: 'chooseAnotherCreatureYouControl' },
+      worth: 0,
+      why: 'Choosing another creature on entry has no standalone body value outside the ability that reads it.',
+    },
+  ],
+  entersWithCountersEqualToGreatestOtherCreaturePower: [
+    {
+      host: BEAR,
+      clause: { kind: 'entersWithCountersEqualToGreatestOtherCreaturePower', counter: 'plusOnePlusOne' },
+      worth: 0,
+      why: 'Board-dependent counter scaling has no fixed printed count to add at deck-evaluation time.',
+    },
+  ],
 };
 
 const score = (card: Card): number => evaluateCard(card, WEIGHTS).score;
@@ -209,7 +330,7 @@ describe('what replacing your own entry is worth', () => {
 
     for (const [index, probe] of cases.entries()) {
       it(`${kind}[${index}]: ${probe.why}`, () => {
-        const withClause = build({ ...probe.host, entryReplacement: probe.clause });
+        const withClause = build({ ...probe.host, ...probe.withExtra, entryReplacement: probe.clause });
         const without = build(probe.host);
         expect(score(withClause) - score(without)).toBeCloseTo(probe.worth, 10);
       });

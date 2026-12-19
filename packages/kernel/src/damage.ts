@@ -7,9 +7,10 @@
  * the kill is a state-based action, which is what makes deathtouch interact
  * correctly with trample and first strike.
  */
-import { isDamagePreventionStaticModification } from '@mtg/dsl';
+import { isAuraCard, isDamagePreventionStaticModification } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import type { GameEvent } from './events';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
 import {
   affectedPlayerFor,
   applyReplacements,
@@ -23,15 +24,37 @@ import type {
   ReplaceableEventKind,
   ReplacementEffect,
 } from './replacement-effects';
+import { triggerMatches } from './replacement-effects';
 import type { GameState, PendingDamagePrevention } from './state';
-import type { Trace } from './trace';
-import { emit, updatePlayer, withState } from './trace';
-import { battlefieldObjects, getObject, isOnBattlefield, tryObject } from './zones';
+import type { DamageBatchEntry, Trace } from './trace';
+import { emit, playerOf, updatePlayer, withState } from './trace';
+import {
+  battlefieldObjects,
+  createToken,
+  drawCards,
+  getObject,
+  isOnBattlefield,
+  moveObject,
+  tryObject,
+} from './zones';
+import { hasAuraModification } from './attach';
+import { opponentOf } from './ids';
+import {
+  canDamageBePrevented as canDamageBePreventedByRule,
+  hasOtherCreatureDamageToCountersRule,
+  hasSpellDamageToOpponentTokensRule,
+  preventsCombatDamageToAttackingCreatures,
+  preventsNoncombatDamageToPlayerWithLifeGain,
+} from './game-rules';
 import { counterCount, setCounterCount } from './continuous';
-import { recordLifeLostThisTurn } from './life-history';
+import { recordLifeGainedThisTurn, recordLifeLostThisTurn } from './life-history';
 import { placeCounters, removeCounters } from './counters';
+import { givePlayerCounters } from './player-counters';
+import { totalToxicOf } from './families/pareto24c-keywords';
+import { becomeMonarch } from './monarch';
 import {
   abilitiesOf,
+  characteristicsOf,
   controllerOf,
   copiableValuesOf,
   hasCardType,
@@ -39,8 +62,8 @@ import {
   hasKeywordAbility,
   isCreatureObject,
 } from './layers';
-import { isProtectedFrom } from './keyword-abilities';
-import { canDamageBePrevented, canPlayerGainLife } from './game-rules';
+import { isPlayerProtectedFrom, isProtectedFrom } from './keyword-abilities';
+import { canDamageBePrevented, canPlayerGainLife, opponentLifeGainBecomesLifeLoss } from './game-rules';
 import { removeDefenseCounters } from './siege';
 import type {
   DamageInstance,
@@ -75,10 +98,34 @@ function damageInstanceKey(instance: DamageInstance): string {
     instance.exileDamagedCreatureIfItWouldDieThisTurn === true ? '1' : '0',
     instance.sourceCard?.id ?? '',
     ...(instance.infect === true ? ['infect'] : []),
+    ...(instance.wither === true ? ['wither'] : []),
   ].join('|');
 }
 
 /** Stamps legacy inputs without changing simultaneous-event observation order. */
+function additiveDamageBonusFor(state: GameState, instance: DamageInstance): number {
+  if (instance.amount <= 0) return 0;
+  const source = lookupObject(state.objects, instance.sourceOid);
+  const sourceColors =
+    source?.zone === 'battlefield'
+      ? characteristicsOf(state, source.oid).colors
+      : (instance.sourceCard?.colors ?? source?.faceCard?.colors ?? source?.card.colors ?? []);
+  let bonus = 0;
+  for (const permanent of battlefieldObjects(state)) {
+    if (controllerOf(state, permanent.oid) !== instance.controller) continue;
+    for (const ability of abilitiesOf(state, permanent.oid)) {
+      if (ability.kind !== 'static' || ability.modification.kind !== 'addDamageFromControlledSources')
+        continue;
+      if (ability.modification.amount === undefined) continue;
+      if (ability.modification.excludeSelf === true && permanent.oid === instance.sourceOid) continue;
+      if (ability.modification.color !== undefined && !sourceColors.includes(ability.modification.color))
+        continue;
+      bonus += ability.modification.amount;
+    }
+  }
+  return bonus;
+}
+
 function normalizedDamageInstances(
   state: GameState,
   instances: readonly DamageInstance[],
@@ -93,7 +140,35 @@ function normalizedDamageInstances(
         : source?.lastKnownSourceCharacteristics !== undefined && currentIncarnation === sourceIncarnation + 1
           ? source.lastKnownSourceCharacteristics.infect === true
           : instance.sourceCard?.keywordAbilities?.some(({ kind }) => kind === 'infect') === true;
-    return { ...instance, sourceIncarnation, ...(infect ? { infect: true as const } : {}) };
+    const wither =
+      source?.zone === 'battlefield' && currentIncarnation === sourceIncarnation
+        ? hasKeywordAbility(state, source.oid, 'wither')
+        : source?.lastKnownSourceCharacteristics !== undefined && currentIncarnation === sourceIncarnation + 1
+          ? source.lastKnownSourceCharacteristics.wither === true
+          : instance.sourceCard?.keywordAbilities?.some(({ kind }) => kind === 'wither') === true;
+    let amount = instance.amount + additiveDamageBonusFor(state, instance);
+    const bonuses = state.turn.damageBonusByColor;
+    if (amount > 0 && bonuses !== undefined && bonuses.length > 0) {
+      const sourceColors =
+        source?.zone === 'battlefield' && currentIncarnation === sourceIncarnation
+          ? characteristicsOf(state, source.oid).colors
+          : source?.lastKnownSourceCharacteristics !== undefined &&
+              currentIncarnation === sourceIncarnation + 1
+            ? source.lastKnownSourceCharacteristics.colors
+            : (instance.sourceCard?.colors ?? source?.card.colors ?? []);
+      for (const bonus of bonuses) {
+        if (bonus.controller === instance.controller && sourceColors.includes(bonus.color)) {
+          amount += bonus.amount;
+        }
+      }
+    }
+    return {
+      ...instance,
+      amount,
+      sourceIncarnation,
+      ...(infect ? { infect: true as const } : {}),
+      ...(wither ? { wither: true as const } : {}),
+    };
   });
 }
 
@@ -153,6 +228,7 @@ export function noteReplacements(
 }
 
 function loseLife(trace: Trace, player: PlayerId, amount: number): Trace {
+  if (staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange')) return trace;
   const state = recordLifeLostThisTurn(
     updatePlayer(trace.state, player, (seat) => ({ ...seat, life: seat.life - amount })),
     player,
@@ -174,6 +250,7 @@ function loseLife(trace: Trace, player: PlayerId, amount: number): Trace {
 export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelink: boolean): Trace {
   if (amount <= 0) return trace;
   if (!canPlayerGainLife(trace.state, player)) return trace;
+  if (staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange')) return trace;
   const outcome = applyReplacements(trace.state, { kind: 'lifeGain', player, amount });
   const withEffects = noteReplacements(
     withState(trace, { ...trace.state, replacements: outcome.replacements }),
@@ -182,10 +259,38 @@ export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelin
   );
   const replaced = outcome.event;
   if (replaced === null || replaced.kind !== 'lifeGain' || replaced.amount <= 0) return withEffects;
-  const state = updatePlayer(withEffects.state, player, (seat) => ({
-    ...seat,
-    life: seat.life + replaced.amount,
-  }));
+  if (opponentLifeGainBecomesLifeLoss(withEffects.state, player)) {
+    const lost = recordLifeLostThisTurn(
+      updatePlayer(withEffects.state, player, (seat) => ({
+        ...seat,
+        life: seat.life - replaced.amount,
+      })),
+      player,
+      replaced.amount,
+    );
+    return emit(withState(withEffects, lost), {
+      type: 'lifeChanged',
+      player,
+      delta: -replaced.amount,
+      life: lost.players[player].life,
+      reason: 'lifeLoss',
+    });
+  }
+  const baseState = recordLifeGainedThisTurn(
+    updatePlayer(withEffects.state, player, (seat) => ({
+      ...seat,
+      life: seat.life + replaced.amount,
+    })),
+    player,
+    replaced.amount,
+  );
+  const gained = baseState.turn.playersWhoGainedLifeThisTurn ?? [];
+  const state = gained.includes(player)
+    ? baseState
+    : {
+        ...baseState,
+        turn: { ...baseState.turn, playersWhoGainedLifeThisTurn: [...gained, player] },
+      };
   return emit(withState(withEffects, state), {
     type: 'lifeChanged',
     player,
@@ -195,8 +300,45 @@ export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelin
   });
 }
 
+function sourceDamageCantBePrevented(state: GameState, sourceOid: ObjectId): boolean {
+  const source = tryObject(state, sourceOid);
+  if (source?.zone !== 'battlefield') return false;
+  return abilitiesOf(state, sourceOid).some(
+    (ability) => ability.kind === 'static' && ability.modification.kind === 'selfDamageCantBePrevented',
+  );
+}
+
 /** One damage instance, after CR 614/615 have had their say. */
 function damageEventFor(state: GameState, instance: DamageInstance): ReplaceableEvent {
+  const doubleCount =
+    (state.turn.doubleDamageFromPlayerThisTurn ?? []).filter((p) => p === instance.controller).length +
+    (state.turn.doubleDamageControllersThisTurn ?? []).filter((c) => c === instance.controller).length;
+  const preventable =
+    instance.preventable &&
+    canDamageBePrevented(state) &&
+    !sourceDamageCantBePrevented(state, instance.sourceOid);
+  let amount = doubleCount > 0 ? instance.amount * 2 ** doubleCount : instance.amount;
+  if (preventable && amount > 0) {
+    if (instance.recipient.kind === 'player' && instance.recipient.player !== instance.controller) {
+      const preventCount = staticPlayerRuleInstances(
+        state,
+        instance.recipient.player,
+        'preventOneDamageFromOpponentSourcesToYou',
+      ).length;
+      amount = Math.max(0, amount - preventCount);
+    } else if (
+      instance.recipient.kind === 'permanent' &&
+      hasCardType(state, instance.recipient.oid, 'planeswalker')
+    ) {
+      const pwController = controllerOf(state, instance.recipient.oid);
+      const preventCount = staticPlayerRuleInstances(
+        state,
+        pwController,
+        'preventOneDamageToControlledPlaneswalkers',
+      ).length;
+      amount = Math.max(0, amount - preventCount);
+    }
+  }
   return {
     kind: 'damage',
     sourceOid: instance.sourceOid,
@@ -204,12 +346,13 @@ function damageEventFor(state: GameState, instance: DamageInstance): Replaceable
       instance.sourceIncarnation ?? lookupObject(state.objects, instance.sourceOid)?.incarnation ?? 0,
     controller: instance.controller,
     recipient: instance.recipient,
-    amount: instance.amount,
+    amount,
     deathtouch: instance.deathtouch,
     lifelink: instance.lifelink,
     ...(instance.infect === true ? { infect: true } : {}),
+    ...(instance.wither === true ? { wither: true } : {}),
     combat: instance.combat,
-    preventable: instance.preventable && canDamageBePrevented(state),
+    preventable,
     ...(instance.exileDamagedCreatureIfItWouldDieThisTurn === undefined
       ? {}
       : { exileDamagedCreatureIfItWouldDieThisTurn: instance.exileDamagedCreatureIfItWouldDieThisTurn }),
@@ -228,6 +371,17 @@ function applyDamageReplacementFollowUp(trace: Trace, effect: ReplacementEffect,
     return sameLiveIncarnation
       ? removeCounters(trace, effect.sourceOid, followUp.counter, amount).trace
       : trace;
+  }
+  if (followUp.kind === 'putMinusOneCounters') {
+    return sameLiveIncarnation
+      ? placeCounters(trace, effect.sourceOid, 'minusOneMinusOne', amount, effect.controller)
+      : trace;
+  }
+  if (followUp.kind === 'exileTopLibrary') {
+    if (!sameLiveIncarnation) return trace;
+    const owner = controllerOf(trace.state, effect.sourceOid);
+    const toExile = trace.state.players[owner].library.slice(0, amount);
+    return toExile.reduce((current, oid) => moveObject(current, oid, 'exile'), trace);
   }
   if (followUp.target.kind === 'permanent') {
     const target = tryObject(trace.state, followUp.target.oid);
@@ -254,7 +408,33 @@ function applyDamageReplacementFollowUp(trace: Trace, effect: ReplacementEffect,
 
 /** Protection is an event-local blanket shield, rebuilt against each recipient. */
 function protectionEffectsFor(state: GameState, instance: DamageInstance): readonly ReplacementEffect[] {
-  return battlefieldObjects(state)
+  const protectedPlayers = [
+    ...new Set(
+      state.turnPlayerRules.flatMap((rule) =>
+        rule.rule === 'playerProtectionFromColor' ? [rule.player] : [],
+      ),
+    ),
+  ].filter((player) => isPlayerProtectedFrom(state, player, instance.sourceCard ?? instance.sourceOid));
+  const playerShields = protectedPlayers.map((player, index): ReplacementEffect => ({
+    id: `protection:${instance.sourceOid}:player:${player}`,
+    sourceOid: instance.sourceOid,
+    controller: player,
+    timestamp: Number.MAX_SAFE_INTEGER - index,
+    duration: 'permanent',
+    selfReplacement: false,
+    trigger: {
+      kind: 'damage',
+      toPlayer: player,
+      toPermanent: null,
+      toController: null,
+      toPermanentCardType: null,
+      fromSource: instance.sourceOid,
+      fromSpellSource: null,
+      combatOnly: false,
+    },
+    modification: { kind: 'preventDamage', amount: 'all' },
+  }));
+  const permanentShields = battlefieldObjects(state)
     .filter((object) => isProtectedFrom(state, object.oid, instance.sourceCard ?? instance.sourceOid))
     .map((object, index) => ({
       id: `protection:${instance.sourceOid}:${object.oid}`,
@@ -275,6 +455,7 @@ function protectionEffectsFor(state: GameState, instance: DamageInstance): reado
       },
       modification: { kind: 'preventDamage' as const, amount: 'all' as const },
     }));
+  return [...playerShields, ...permanentShields];
 }
 
 /**
@@ -287,34 +468,96 @@ function staticCombatPreventionEffectsFor(
   instance: DamageInstance,
 ): readonly ReplacementEffect[] {
   if (!instance.combat) return [];
-  return battlefieldObjects(state).flatMap((source) => {
-    const card = copiableValuesOf(state, source.oid);
-    return abilitiesOf(state, source.oid).flatMap((ability, abilityIndex): readonly ReplacementEffect[] => {
-      if (ability.kind !== 'static') return [];
-      if (!isDamagePreventionStaticModification(ability.modification)) return [];
-      if (card.kind === 'creature' && card.redirectControllerAndOtherPermanentsDamageToSelf === true) {
-        return [];
-      }
-      const common = {
-        sourceOid: source.oid,
-        controller: controllerOf(state, source.oid),
-        timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
-        duration: 'permanent' as const,
+  const turnCounterRequirement = state.turn.preventCombatDamageWithoutCounterThisTurn;
+  const turnWithoutCounterShield: readonly ReplacementEffect[] = (() => {
+    if (turnCounterRequirement === undefined) return [];
+    const srcObj = lookupObject(state.objects, instance.sourceOid);
+    if (
+      srcObj?.zone !== 'battlefield' ||
+      !isCreatureObject(state, instance.sourceOid) ||
+      counterCount(srcObj.counters, turnCounterRequirement) > 0
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: `turn-combat-prevention-without-counter:${instance.sourceOid}`,
+        sourceOid: instance.sourceOid,
+        controller: controllerOf(state, instance.sourceOid),
+        timestamp: Number.MAX_SAFE_INTEGER,
+        duration: 'endOfTurn' as const,
         selfReplacement: false,
+        trigger: {
+          kind: 'damage' as const,
+          toPlayer: null,
+          toPermanent: null,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: instance.sourceOid,
+          fromSpellSource: null,
+          combatOnly: true,
+        },
         modification: { kind: 'preventDamage' as const, amount: 'all' as const },
-      };
-      const sourceEffect: readonly ReplacementEffect[] =
-        ability.modification.onlyDealtTo !== true &&
-        isOnBattlefield(state, instance.sourceOid) &&
-        liveStaticAbilityAffects(state, ability, source.oid, instance.sourceOid)
-          ? [
+      },
+    ];
+  })();
+  return [
+    ...turnWithoutCounterShield,
+    ...battlefieldObjects(state).flatMap((source) => {
+      const card = copiableValuesOf(state, source.oid);
+      return abilitiesOf(state, source.oid).flatMap((ability, abilityIndex): readonly ReplacementEffect[] => {
+        if (ability.kind !== 'static') return [];
+        if (!isDamagePreventionStaticModification(ability.modification)) return [];
+        if (card.kind === 'creature' && card.redirectControllerAndOtherPermanentsDamageToSelf === true) {
+          return [];
+        }
+        const common = {
+          sourceOid: source.oid,
+          controller: controllerOf(state, source.oid),
+          timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+          duration: 'permanent' as const,
+          selfReplacement: false,
+          modification: { kind: 'preventDamage' as const, amount: 'all' as const },
+        };
+        const sourceEffect: readonly ReplacementEffect[] =
+          ability.modification.onlyDealtTo !== true &&
+          isOnBattlefield(state, instance.sourceOid) &&
+          liveStaticAbilityAffects(state, ability, source.oid, instance.sourceOid)
+            ? [
+                {
+                  ...common,
+                  id: `static-combat-prevention:${source.oid}:${String(abilityIndex)}:from:${instance.sourceOid}`,
+                  trigger: {
+                    kind: 'damage',
+                    toPlayer: null,
+                    toPermanent: null,
+                    toController: null,
+                    toPermanentCardType: null,
+                    fromSource: instance.sourceOid,
+                    fromSpellSource: null,
+                    combatOnly: true,
+                  },
+                },
+              ]
+            : [];
+        const recipientEffects = battlefieldObjects(state).flatMap((target): readonly ReplacementEffect[] => {
+          if (!liveStaticAbilityAffects(state, ability, source.oid, target.oid)) return [];
+          if (
+            ability.modification.kind === 'preventCombatDamage' &&
+            ability.modification.onlyFromBlockers === true
+          ) {
+            const isBlockerOfTarget = state.combat.blocks.some(
+              (block) => block.attacker === target.oid && block.blockers.includes(instance.sourceOid),
+            );
+            if (!isBlockerOfTarget) return [];
+            return [
               {
                 ...common,
-                id: `static-combat-prevention:${source.oid}:${String(abilityIndex)}:from:${instance.sourceOid}`,
+                id: `static-combat-prevention:${source.oid}:${String(abilityIndex)}:to:${target.oid}:from:${instance.sourceOid}`,
                 trigger: {
                   kind: 'damage',
                   toPlayer: null,
-                  toPermanent: null,
+                  toPermanent: target.oid,
                   toController: null,
                   toPermanentCardType: null,
                   fromSource: instance.sourceOid,
@@ -322,31 +565,29 @@ function staticCombatPreventionEffectsFor(
                   combatOnly: true,
                 },
               },
-            ]
-          : [];
-      const recipientEffects = battlefieldObjects(state).flatMap((target): readonly ReplacementEffect[] =>
-        liveStaticAbilityAffects(state, ability, source.oid, target.oid)
-          ? [
-              {
-                ...common,
-                id: `static-combat-prevention:${source.oid}:${String(abilityIndex)}:to:${target.oid}`,
-                trigger: {
-                  kind: 'damage',
-                  toPlayer: null,
-                  toPermanent: target.oid,
-                  toController: null,
-                  toPermanentCardType: null,
-                  fromSource: null,
-                  fromSpellSource: null,
-                  combatOnly: true,
-                },
+            ];
+          }
+          return [
+            {
+              ...common,
+              id: `static-combat-prevention:${source.oid}:${String(abilityIndex)}:to:${target.oid}`,
+              trigger: {
+                kind: 'damage',
+                toPlayer: null,
+                toPermanent: target.oid,
+                toController: null,
+                toPermanentCardType: null,
+                fromSource: null,
+                fromSpellSource: null,
+                combatOnly: true,
               },
-            ]
-          : [],
-      );
-      return [...sourceEffect, ...recipientEffects];
-    });
-  });
+            },
+          ];
+        });
+        return [...sourceEffect, ...recipientEffects];
+      });
+    }),
+  ];
 }
 
 /** Live life-floor replacements, rebuilt from current layer-1 abilities. */
@@ -381,6 +622,48 @@ function staticLifeFloorEffectsFor(state: GameState): readonly ReplacementEffect
             combatOnly: false,
           },
           modification: { kind: 'damageToLifeFloor', minimum },
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Guardian Seraph's live "prevent N of that damage" statics, rebuilt for each damage event so that
+ * each event is reduced by N and no pool is spent between events.
+ */
+function staticOpponentSourcePreventionFor(state: GameState): readonly ReplacementEffect[] {
+  return battlefieldObjects(state).flatMap((source) =>
+    abilitiesOf(state, source.oid).flatMap((ability, abilityIndex): readonly ReplacementEffect[] => {
+      if (
+        ability.kind !== 'static' ||
+        (ability.modification.kind !== 'preventDamageToYouFromOpponentSources' &&
+          ability.modification.kind !== 'preventDamageToYouAndCreaturesYouControl')
+      ) {
+        return [];
+      }
+      const controller = controllerOf(state, source.oid);
+      const allSources = ability.modification.kind === 'preventDamageToYouAndCreaturesYouControl';
+      return [
+        {
+          id: `static-opponent-source-prevention:${source.oid}:${String(abilityIndex)}`,
+          sourceOid: source.oid,
+          controller,
+          timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: controller,
+            toPermanent: null,
+            toController: allSources ? controller : null,
+            toPermanentCardType: allSources ? 'creature' : null,
+            fromSource: null,
+            fromSpellSource: null,
+            ...(allSources ? {} : { fromControllerOpponentOf: controller }),
+            combatOnly: false,
+          },
+          modification: { kind: 'preventDamage', amount: ability.modification.amount },
         },
       ];
     }),
@@ -428,22 +711,673 @@ function staticPalisadeEffectsFor(state: GameState): readonly ReplacementEffect[
   );
 }
 
+/** Live CR 615 prevention from attached Equipment with `preventAllNoncombatDamage`. */
+function staticNoncombatAttachmentPreventionEffectsFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  if (instance.combat) return [];
+  return battlefieldObjects(state).flatMap((source): readonly ReplacementEffect[] => {
+    const host = source.attachedTo;
+    if (host === undefined || !isOnBattlefield(state, host)) return [];
+    const prevents = abilitiesOf(state, source.oid).some(
+      (ability) =>
+        ability.kind === 'activated' &&
+        ability.attach !== undefined &&
+        ability.attach.modifications.some((m) => m.kind === 'preventAllNoncombatDamage'),
+    );
+    if (!prevents) return [];
+    return [
+      {
+        id: `static-noncombat-attachment-prevention:${source.oid}:to:${host}`,
+        sourceOid: source.oid,
+        controller: controllerOf(state, source.oid),
+        timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+        duration: 'permanent' as const,
+        selfReplacement: false,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: host,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: null,
+          fromSpellSource: null,
+          combatOnly: false,
+          noncombatOnly: true,
+        },
+        modification: { kind: 'preventDamage' as const, amount: 'all' as const },
+      },
+    ];
+  });
+}
+
+/** Event-local damage replacements from Defang, Gisela, and Gloom Surgeon style abilities. */
+function wave18hDamageEffectsFor(state: GameState, instance: DamageInstance): readonly ReplacementEffect[] {
+  const results: ReplacementEffect[] = [];
+  if (
+    isOnBattlefield(state, instance.sourceOid) &&
+    hasAuraModification(state, instance.sourceOid, 'preventAllDamageByHost')
+  ) {
+    results.push({
+      id: `aura-prevent-by-host:${instance.sourceOid}`,
+      sourceOid: instance.sourceOid,
+      controller: controllerOf(state, instance.sourceOid),
+      timestamp: 0,
+      duration: 'permanent',
+      selfReplacement: false,
+      trigger: {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: instance.sourceOid,
+        fromSpellSource: null,
+        combatOnly: false,
+      },
+      modification: { kind: 'preventDamage', amount: 'all' },
+    });
+  }
+  for (const permanent of battlefieldObjects(state)) {
+    const controller = controllerOf(state, permanent.oid);
+    const opponent = opponentOf(controller);
+    const ts = permanent.battlefieldTimestamp ?? 0;
+    for (const [abilityIndex, ability] of abilitiesOf(state, permanent.oid).entries()) {
+      if (ability.kind !== 'static') continue;
+      if (ability.modification.kind === 'doubleDamageToOpponentsAndPreventHalfToYou') {
+        results.push(
+          {
+            id: `asymmetric-double:${permanent.oid}:${String(abilityIndex)}`,
+            sourceOid: permanent.oid,
+            controller,
+            timestamp: ts,
+            duration: 'permanent',
+            selfReplacement: false,
+            trigger: {
+              kind: 'damage',
+              toPlayer: null,
+              toPermanent: null,
+              toController: opponent,
+              toPermanentCardType: null,
+              fromSource: null,
+              fromSpellSource: null,
+              combatOnly: false,
+            },
+            modification: { kind: 'multiplyDamage', factor: 2 },
+          },
+          {
+            id: `asymmetric-halve:${permanent.oid}:${String(abilityIndex)}`,
+            sourceOid: permanent.oid,
+            controller,
+            timestamp: ts,
+            duration: 'permanent',
+            selfReplacement: false,
+            trigger: {
+              kind: 'damage',
+              toPlayer: null,
+              toPermanent: null,
+              toController: controller,
+              toPermanentCardType: null,
+              fromSource: null,
+              fromSpellSource: null,
+              combatOnly: false,
+            },
+            modification: { kind: 'preventHalfRoundedUp' },
+          },
+        );
+      } else if (
+        ability.modification.kind === 'preventCombatDamageToSelfAndExileTopLibrary' &&
+        instance.combat
+      ) {
+        results.push({
+          id: `prevent-combat-exile:${permanent.oid}:${String(abilityIndex)}`,
+          sourceOid: permanent.oid,
+          controller,
+          timestamp: ts,
+          duration: 'permanent',
+          selfReplacement: true,
+          trigger: {
+            kind: 'damage',
+            toPlayer: null,
+            toPermanent: permanent.oid,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: null,
+            fromSpellSource: null,
+            combatOnly: true,
+          },
+          modification: { kind: 'preventDamage', amount: 'all' },
+          damageReplacementFollowUp: {
+            kind: 'exileTopLibrary',
+            sourceBattlefieldIncarnation: permanent.incarnation ?? 0,
+            amountFrom: 'preventedDamage',
+          },
+        });
+      }
+    }
+  }
+  return results;
+}
+
 /** All event-local damage replacements, including protection and live statics. */
+function staticTurnPlayerPreventionFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  if (instance.recipient.kind !== 'player') return [];
+  const player = instance.recipient.player;
+  if (
+    state.turn.active !== player ||
+    !staticPlayerRuleApplies(state, player, 'preventAllDamageDuringYourTurn')
+  ) {
+    return [];
+  }
+  return [
+    {
+      id: `turn-prevent:${player}:${state.turn.number}`,
+      sourceOid: instance.sourceOid,
+      controller: player,
+      timestamp: Number.MAX_SAFE_INTEGER,
+      duration: 'permanent',
+      selfReplacement: false,
+      trigger: {
+        kind: 'damage',
+        toPlayer: player,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: null,
+        fromSpellSource: null,
+        combatOnly: false,
+      },
+      modification: { kind: 'preventDamage', amount: 'all' },
+    },
+  ];
+}
+
+function staticEquippedPreventionFor(state: GameState): readonly ReplacementEffect[] {
+  return battlefieldObjects(state).flatMap((source) => {
+    const host = source.attachedTo;
+    if (host === undefined) return [];
+    const controller = controllerOf(state, source.oid);
+    return abilitiesOf(state, source.oid).flatMap((ability, abilityIndex): readonly ReplacementEffect[] => {
+      if (ability.kind !== 'activated' || ability.attach === undefined) return [];
+      return ability.attach.modifications.flatMap((mod, modIndex): readonly ReplacementEffect[] => {
+        if (mod.kind !== 'preventDamageToEquipped') return [];
+        const amount =
+          mod.amount === 'creaturesYouControl'
+            ? state.battlefield.filter(
+                (oid) => controllerOf(state, oid) === controller && hasCardType(state, oid, 'creature'),
+              ).length
+            : mod.amount;
+        if (amount <= 0) return [];
+        return [
+          {
+            id: `static-equipped-prevention:${source.oid}:${String(abilityIndex)}:${String(modIndex)}`,
+            sourceOid: source.oid,
+            controller,
+            timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+            duration: 'permanent',
+            selfReplacement: false,
+            trigger: {
+              kind: 'damage',
+              toPlayer: null,
+              toPermanent: host,
+              toController: null,
+              toPermanentCardType: null,
+              fromSource: null,
+              fromSpellSource: null,
+              combatOnly: false,
+            },
+            modification: { kind: 'preventDamage', amount },
+          },
+        ];
+      });
+    });
+  });
+}
+
+/** Live CR 615 prevention from attached Auras with `preventCombatDamage` (Ghostly Possession). */
+function staticAuraCombatPreventionEffectsFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  if (!instance.combat) return [];
+  return battlefieldObjects(state).flatMap((source): readonly ReplacementEffect[] => {
+    const host = source.attachedTo;
+    if (host === undefined || !isOnBattlefield(state, host)) return [];
+    const card = copiableValuesOf(state, source.oid);
+    if (!isAuraCard(card)) return [];
+    const mod = card.aura.modifications.find(
+      (m) => m.kind === 'preventCombatDamage' || m.kind === 'preventAllCombatDamageToAndByHost',
+    );
+    if (mod === undefined) return [];
+    const baseTrigger = {
+      kind: 'damage' as const,
+      toPlayer: null,
+      toController: null,
+      toPermanentCardType: null,
+      fromSpellSource: null,
+      combatOnly: true,
+    };
+    const common = {
+      sourceOid: source.oid,
+      controller: controllerOf(state, source.oid),
+      timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+      duration: 'permanent' as const,
+      selfReplacement: false,
+      modification: { kind: 'preventDamage' as const, amount: 'all' as const },
+    };
+    const toHost: ReplacementEffect = {
+      ...common,
+      id: `static-aura-combat-prevention:${source.oid}:to:${host}`,
+      trigger: { ...baseTrigger, toPermanent: host, fromSource: null },
+    };
+    if (mod.kind === 'preventCombatDamage' && mod.onlyDealtTo === true) return [toHost];
+    const fromHost: ReplacementEffect = {
+      ...common,
+      id: `static-aura-combat-prevention:${source.oid}:from:${host}`,
+      trigger: { ...baseTrigger, toPermanent: null, fromSource: host },
+    };
+    return [toHost, fromHost];
+  });
+}
+
+/** Live CR 614 combat damage doubling from attached Equipment with `doubleEquippedCombatDamage` (Inquisitor's Flail). */
+function staticEquipmentCombatDamageDoubleEffectsFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  if (!instance.combat) return [];
+  return battlefieldObjects(state).flatMap((source): readonly ReplacementEffect[] => {
+    const host = source.attachedTo;
+    if (host === undefined || !isOnBattlefield(state, host)) return [];
+    const doubles = abilitiesOf(state, source.oid).some(
+      (ability) =>
+        ability.kind === 'activated' &&
+        ability.attach !== undefined &&
+        ability.attach.modifications.some((m) => m.kind === 'doubleEquippedCombatDamage'),
+    );
+    if (!doubles) return [];
+    const common = {
+      sourceOid: source.oid,
+      controller: controllerOf(state, source.oid),
+      timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+      duration: 'permanent' as const,
+      selfReplacement: false,
+      modification: { kind: 'multiplyDamage' as const, factor: 2 },
+    };
+    const results: ReplacementEffect[] = [];
+    if (instance.sourceOid === host) {
+      results.push({
+        ...common,
+        id: `static-equip-combat-double:${source.oid}:from:${host}`,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: null,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: host,
+          fromSpellSource: null,
+          combatOnly: true,
+        },
+      });
+    }
+    if (
+      instance.recipient.kind === 'permanent' &&
+      instance.recipient.oid === host &&
+      instance.sourceOid !== host &&
+      isCreatureObject(state, instance.sourceOid)
+    ) {
+      results.push({
+        ...common,
+        id: `static-equip-combat-double:${source.oid}:to:${host}`,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: host,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: instance.sourceOid,
+          fromSpellSource: null,
+          combatOnly: true,
+        },
+      });
+    }
+    return results;
+  });
+}
+
+function staticCreatureToYouPreventionFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  if (instance.recipient.kind !== 'player') return [];
+  if (!isOnBattlefield(state, instance.sourceOid) || !isCreatureObject(state, instance.sourceOid)) return [];
+  const recipient = instance.recipient.player;
+  return battlefieldObjects(state).flatMap((source) =>
+    abilitiesOf(state, source.oid).flatMap((ability, abilityIndex): readonly ReplacementEffect[] => {
+      if (
+        ability.kind !== 'static' ||
+        ability.modification.kind !== 'preventDamageToYouFromCreatures' ||
+        controllerOf(state, source.oid) !== recipient
+      ) {
+        return [];
+      }
+      return [
+        {
+          id: `static-creature-to-you-prevention:${source.oid}:${String(abilityIndex)}`,
+          sourceOid: source.oid,
+          controller: recipient,
+          timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: recipient,
+            toPermanent: null,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: instance.sourceOid,
+            fromSpellSource: null,
+            combatOnly: false,
+          },
+          modification: { kind: 'preventDamage', amount: ability.modification.amount },
+        },
+      ];
+    }),
+  );
+}
+
+function turnCombatDamageMaxPowerPreventionFor(
+  state: GameState,
+  instance: DamageInstance,
+): readonly ReplacementEffect[] {
+  const caps = state.turn.preventCombatDamageMaxPowerThisTurn;
+  if (!instance.combat || caps === undefined || caps.length === 0) return [];
+  if (!isOnBattlefield(state, instance.sourceOid) || !isCreatureObject(state, instance.sourceOid)) return [];
+  const sourcePower = characteristicsOf(state, instance.sourceOid).power;
+  if (!caps.some((cap) => sourcePower <= cap)) return [];
+  return [
+    {
+      id: `turn-combat-max-power-prevent:${instance.sourceOid}:${String(state.turn.number)}`,
+      sourceOid: instance.sourceOid,
+      controller: instance.controller,
+      timestamp: Number.MAX_SAFE_INTEGER,
+      duration: 'permanent',
+      selfReplacement: false,
+      trigger: {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: instance.sourceOid,
+        fromSpellSource: null,
+        combatOnly: true,
+      },
+      modification: { kind: 'preventDamage', amount: 'all' },
+    },
+  ];
+}
+
 function eventLocalDamageEffectsFor(
   state: GameState,
   instance: DamageInstance,
 ): readonly ReplacementEffect[] {
   return [
     ...protectionEffectsFor(state, instance),
+    ...staticTurnPlayerPreventionFor(state, instance),
+    ...turnCombatDamageMaxPowerPreventionFor(state, instance),
     ...staticCombatPreventionEffectsFor(state, instance),
+    ...staticAuraCombatPreventionEffectsFor(state, instance),
+    ...staticNoncombatAttachmentPreventionEffectsFor(state, instance),
+    ...staticEquipmentCombatDamageDoubleEffectsFor(state, instance),
     ...staticLifeFloorEffectsFor(state),
+    ...staticOpponentSourcePreventionFor(state),
+    ...staticEquippedPreventionFor(state),
+    ...staticCreatureToYouPreventionFor(state, instance),
     ...staticPalisadeEffectsFor(state),
+    ...staticAttachmentRedirectAndConditionalPreventionFor(state),
+    ...wave18hDamageEffectsFor(state, instance),
   ];
+}
+
+/** Live CR 614/615 attachment redirection (Pariah's Shield, Pariah) and Armament of Nyx prevention. */
+function staticAttachmentRedirectAndConditionalPreventionFor(state: GameState): readonly ReplacementEffect[] {
+  const out: ReplacementEffect[] = [];
+  for (const source of battlefieldObjects(state)) {
+    const host = source.attachedTo;
+    if (host === undefined || !isOnBattlefield(state, host)) continue;
+    const controller = controllerOf(state, source.oid);
+    const card = copiableValuesOf(state, source.oid);
+    if (isAuraCard(card)) {
+      if (card.aura.modifications.some((m) => m.kind === 'redirectControllerDamageToHost')) {
+        out.push({
+          id: `static-aura-redirect:${source.oid}:${host}`,
+          sourceOid: source.oid,
+          controller,
+          timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: controller,
+            toPermanent: null,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: null,
+            fromSpellSource: null,
+            combatOnly: false,
+          },
+          modification: { kind: 'redirectDamage', to: { kind: 'permanent', oid: host } },
+        });
+      }
+      if (
+        card.aura.modifications.some(
+          (m) => m.kind === 'hostEnchantmentConditional' && m.otherwise === 'preventAllDamageByHost',
+        ) &&
+        !hasCardType(state, host, 'enchantment')
+      ) {
+        out.push({
+          id: `static-aura-cond-prevent:${source.oid}:${host}`,
+          sourceOid: source.oid,
+          controller,
+          timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: null,
+            toPermanent: null,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: host,
+            fromSpellSource: null,
+            combatOnly: false,
+          },
+          modification: { kind: 'preventDamage', amount: 'all' },
+        });
+      }
+    } else if (
+      abilitiesOf(state, source.oid).some(
+        (ab) =>
+          ab.kind === 'activated' &&
+          ab.attach !== undefined &&
+          ab.attach.modifications.some((m) => m.kind === 'redirectControllerDamageToEquipped'),
+      )
+    ) {
+      out.push({
+        id: `static-equip-redirect:${source.oid}:${host}`,
+        sourceOid: source.oid,
+        controller,
+        timestamp: source.battlefieldTimestamp ?? Number.MAX_SAFE_INTEGER,
+        duration: 'permanent',
+        selfReplacement: false,
+        trigger: {
+          kind: 'damage',
+          toPlayer: controller,
+          toPermanent: null,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: null,
+          fromSpellSource: null,
+          combatOnly: false,
+        },
+        modification: { kind: 'redirectDamage', to: { kind: 'permanent', oid: host } },
+      });
+    }
+  }
+  return out;
 }
 
 function byReplacementOrder(left: ReplacementEffect, right: ReplacementEffect): number {
   if (left.timestamp !== right.timestamp) return left.timestamp - right.timestamp;
   return compareText(left.id, right.id);
+}
+
+/**
+ * Whether redirected damage can still be dealt to its recipient when the chosen source deals it: a
+ * player always can, a permanent only while it is the same creature, planeswalker or battle on the
+ * battlefield. Otherwise the damage goes to its original recipient (Harm's Way's ruling).
+ */
+function redirectRecipientIsLive(
+  state: GameState,
+  modification: Extract<ReplacementEffect['modification'], { readonly kind: 'redirectDamageUpTo' }>,
+): boolean {
+  const to = modification.to;
+  if (to.kind === 'player') return true;
+  if (!isOnBattlefield(state, to.oid)) return false;
+  const object = tryObject(state, to.oid);
+  return (
+    (modification.toIncarnation === undefined || (object?.incarnation ?? 0) === modification.toIncarnation) &&
+    (hasCardType(state, to.oid, 'creature') ||
+      hasCardType(state, to.oid, 'planeswalker') ||
+      hasCardType(state, to.oid, 'battle'))
+  );
+}
+
+/** CR 614 redirect shields (Harm's Way), oldest first. */
+function redirectShields(state: GameState): readonly ReplacementEffect[] {
+  return state.replacements
+    .filter((effect) => effect.modification.kind === 'redirectDamageUpTo')
+    .sort(byReplacementOrder);
+}
+
+/**
+ * Whether one instance is damage this redirect shield may move. Each shield is visited once per batch,
+ * so the damage it moved is never offered to it again (CR 614.5); a different shield may still move it.
+ */
+function redirectReaches(state: GameState, shield: ReplacementEffect, instance: DamageInstance): boolean {
+  return instance.amount > 0 && triggerMatches(state, shield, damageEventFor(state, instance));
+}
+
+/**
+ * The recipients one redirect shield could move damage away from, as allocation slots: one per
+ * (source, recipient), biggest first so a bot that fills slots in order moves the most damage. Empty
+ * when the shield's own target has left, because the damage is then dealt where it was headed.
+ */
+function redirectSlots(
+  state: GameState,
+  shield: ReplacementEffect,
+  instances: readonly DamageInstance[],
+): readonly DamagePreventionSource[] {
+  const modification = shield.modification;
+  if (modification.kind !== 'redirectDamageUpTo' || !redirectRecipientIsLive(state, modification)) return [];
+  const slots = new Map<string, DamagePreventionSource>();
+  for (const instance of instances) {
+    if (!redirectReaches(state, shield, instance)) continue;
+    const key = slotKey({ sourceOid: instance.sourceOid, recipient: instance.recipient });
+    slots.set(key, {
+      sourceOid: instance.sourceOid,
+      recipient: instance.recipient,
+      damage: (slots.get(key)?.damage ?? 0) + instance.amount,
+    });
+  }
+  return [...slots.entries()]
+    .sort(
+      ([leftKey, left], [rightKey, right]) => right.damage - left.damage || compareText(leftKey, rightKey),
+    )
+    .map(([, slot]) => slot);
+}
+
+function slotKey(slot: { readonly sourceOid: ObjectId; readonly recipient?: DamageRecipient }): string {
+  return `${slot.sourceOid}|${slot.recipient === undefined ? '' : recipientKey(slot.recipient)}`;
+}
+
+function sameSlot(
+  slot: { readonly sourceOid: ObjectId; readonly recipient?: DamageRecipient },
+  instance: DamageInstance,
+): boolean {
+  return slotKey(slot) === slotKey({ sourceOid: instance.sourceOid, recipient: instance.recipient });
+}
+
+/**
+ * Moves what each redirect shield redirects, before the prevention pipeline sees the batch, so the new
+ * recipient's own prevention and protection still apply to the moved share. A shield with more than
+ * one slot and too little pool to cover them all was asked about first (`damagePreventionPlans`), and
+ * its owner's allocation caps each slot; otherwise the pool is spent in slot order, which is then the
+ * only reading. The moved share is dealt by the same source and is marked so the shield cannot move
+ * it again.
+ */
+function applyRedirects(
+  state: GameState,
+  instances: readonly DamageInstance[],
+  allocations: readonly DamagePreventionAllocation[],
+): {
+  readonly instances: readonly DamageInstance[];
+  readonly replacements: readonly ReplacementEffect[];
+  readonly appliedIds: readonly string[];
+} {
+  const appliedIds: string[] = [];
+  let batch = instances;
+  let replacements = state.replacements;
+  for (const shield of redirectShields(state)) {
+    const live = replacements.find((effect) => effect.id === shield.id);
+    const modification = live?.modification;
+    if (live === undefined || modification?.kind !== 'redirectDamageUpTo') continue;
+    const slots = redirectSlots(state, shield, batch);
+    const allocation = allocations.find((candidate) => candidate.effectId === shield.id);
+    let pool = modification.amount;
+    const room = slots.map((slot) => {
+      const granted =
+        allocation === undefined
+          ? Math.min(slot.damage, pool)
+          : (allocation.sources.find((chosen) => slotKey(chosen) === slotKey(slot))?.amount ?? 0);
+      if (allocation === undefined) pool -= granted;
+      return { slot, left: granted };
+    });
+    let moved = 0;
+    batch = batch.flatMap((instance): readonly DamageInstance[] => {
+      const entry = room.find(({ slot }) => sameSlot(slot, instance));
+      if (entry === undefined || entry.left <= 0 || !redirectReaches(state, shield, instance))
+        return [instance];
+      const share = Math.min(instance.amount, entry.left);
+      entry.left -= share;
+      moved += share;
+      return [
+        ...(instance.amount - share > 0 ? [{ ...instance, amount: instance.amount - share }] : []),
+        {
+          ...instance,
+          recipient: modification.to,
+          amount: share,
+        },
+      ];
+    });
+    if (moved === 0) continue;
+    appliedIds.push(shield.id);
+    const remaining = modification.amount - moved;
+    replacements = replacements.flatMap((effect): readonly ReplacementEffect[] =>
+      effect.id !== shield.id
+        ? [effect]
+        : remaining <= 0
+          ? []
+          : [{ ...effect, modification: { ...modification, amount: remaining } }],
+    );
+  }
+  return { instances: batch, replacements, appliedIds };
 }
 
 /** Maximum amount this exact shield can reach on one source's event. */
@@ -477,6 +1411,20 @@ function damagePreventionPlans(
   instances: readonly DamageInstance[],
 ): readonly DamagePreventionPlan[] {
   const plans: DamagePreventionPlan[] = [];
+  // A redirect shield asks first: its slots are the recipients one chosen source would hit, and its
+  // owner, not the damaged player, divides the pool among them (Harm's Way's ruling).
+  for (const shield of redirectShields(state)) {
+    if (shield.modification.kind !== 'redirectDamageUpTo') continue;
+    const slots = redirectSlots(state, shield, instances);
+    const total = slots.reduce((sum, slot) => sum + slot.damage, 0);
+    if (slots.length <= 1 || shield.modification.amount >= total) continue;
+    plans.push({
+      effectId: shield.id,
+      player: shield.controller,
+      amount: shield.modification.amount,
+      sources: slots,
+    });
+  }
   for (const shield of [...state.replacements].sort(byReplacementOrder)) {
     if (shield.modification.kind !== 'preventDamage' || shield.modification.amount === 'all') continue;
     const potentials = instances.flatMap((instance) => {
@@ -535,7 +1483,14 @@ function advanceDamagePrevention(pending: PendingDamagePrevention): AllocationAd
         ...current,
         plan: { ...current.plan, sources: current.plan.sources.slice(1) },
         remainingAmount: current.remainingAmount - range.minimum,
-        chosen: [...current.chosen, { sourceOid: source.sourceOid, amount: range.minimum }],
+        chosen: [
+          ...current.chosen,
+          {
+            sourceOid: source.sourceOid,
+            ...(source.recipient === undefined ? {} : { recipient: source.recipient }),
+            amount: range.minimum,
+          },
+        ],
       };
       continue;
     }
@@ -703,14 +1658,48 @@ function applyDamageNow(
   instances: readonly DamageInstance[],
   allocations: readonly DamagePreventionAllocation[] = [],
 ): Trace {
-  let current = trace;
-  let remainingAllocations = allocations;
+  const redirectIds = new Set(redirectShields(trace.state).map((effect) => effect.id));
+  const redirected = applyRedirects(trace.state, instances, allocations);
+  let current = noteReplacements(
+    withState(trace, { ...trace.state, replacements: redirected.replacements }),
+    redirected.appliedIds,
+    'damage',
+  );
+  let remainingAllocations: readonly DamagePreventionAllocation[] = allocations.filter(
+    (allocation) => !redirectIds.has(allocation.effectId),
+  );
   const lifelinkGains = new Map<PlayerId, number>();
-  const dealtEvents: Extract<GameEvent, { type: 'damageDealt' }>[] = [];
+  const dealtEvents: DamageBatchEntry[] = [];
   let firstDealtIndex = trace.events.length;
 
-  for (const instance of instances) {
+  for (const instance of redirected.instances) {
     if (instance.amount <= 0) continue;
+    const instIncarnation =
+      instance.sourceIncarnation ?? lookupObject(current.state.objects, instance.sourceOid)?.incarnation ?? 0;
+    const preventedByCreature =
+      canDamageBePrevented(current.state) &&
+      (current.state.turn.preventDamageFromCreaturesThisTurn ?? []).some(
+        (entry) => entry.oid === instance.sourceOid && entry.incarnation === instIncarnation,
+      );
+    const recipientPlayer = instance.recipient.kind === 'player' ? instance.recipient.player : undefined;
+    const preventedBySourceToPlayer =
+      canDamageBePrevented(current.state) &&
+      recipientPlayer !== undefined &&
+      (current.state.turn.preventDamageFromSourceToPlayerThisTurn ?? []).some(
+        (entry) =>
+          entry.sourceOid === instance.sourceOid &&
+          entry.sourceIncarnation === instIncarnation &&
+          entry.player === recipientPlayer,
+      );
+    if (preventedByCreature || preventedBySourceToPlayer) {
+      current = emit(current, {
+        type: 'damagePrevented',
+        sourceOid: instance.sourceOid,
+        target: instance.recipient,
+        amount: instance.amount,
+      });
+      continue;
+    }
     const applied = replacementsForAllocatedDamage(current.state, instance, remainingAllocations);
     const outcome = applied.outcome;
     remainingAllocations = applied.allocations;
@@ -736,16 +1725,27 @@ function applyDamageNow(
         if (!isOnBattlefield(current.state, oid)) {
           dealt = false;
         } else {
+          const asMinusOneCounters =
+            replaced.infect === true ||
+            replaced.wither === true ||
+            (!replaced.combat &&
+              isCreatureObject(current.state, oid) &&
+              controllerOf(current.state, oid) !== replaced.controller &&
+              staticPlayerRuleApplies(
+                current.state,
+                replaced.controller,
+                'noncombatDamageToOpponentCreaturesAsMinusOneCounters',
+              ));
           const marked = markPermanent(
             current.state,
             oid,
             replaced.amount,
             replaced.deathtouch,
-            replaced.infect === true,
+            asMinusOneCounters,
           );
           current = withState(current, marked.state);
-          if (replaced.infect === true && isCreatureObject(current.state, oid)) {
-            current = placeCounters(current, oid, 'minusOneMinusOne', replaced.amount);
+          if (asMinusOneCounters && isCreatureObject(current.state, oid)) {
+            current = placeCounters(current, oid, 'minusOneMinusOne', replaced.amount, instance.controller);
           }
           if (hasCardType(marked.state, oid, 'planeswalker') || hasCardType(marked.state, oid, 'battle')) {
             const object = getObject(marked.state, oid);
@@ -766,25 +1766,150 @@ function applyDamageNow(
         }
       } else {
         const player = replaced.recipient.player;
-        current =
-          replaced.infect === true
-            ? withState(
-                current,
-                updatePlayer(current.state, player, (seat) => ({
-                  ...seat,
-                  poison: (seat.poison ?? 0) + replaced.amount,
-                })),
-              )
-            : loseLife(current, player, replaced.amount);
-        const damaged = current.state.turn.playersDealtDamageThisTurn;
-        if (!damaged.includes(replaced.recipient.player)) {
-          current = withState(current, {
-            ...current.state,
-            turn: {
-              ...current.state.turn,
-              playersDealtDamageThisTurn: [...damaged, replaced.recipient.player],
-            },
+        const millReplaced =
+          replaced.combat &&
+          isOnBattlefield(current.state, replaced.sourceOid) &&
+          current.state.battlefield.some((permOid) => {
+            if (controllerOf(current.state, permOid) !== replaced.controller) return false;
+            return abilitiesOf(current.state, permOid).some(
+              (ability) =>
+                ability.kind === 'static' &&
+                ability.modification.kind === 'subtypeCombatDamageToPlayerMillsInstead' &&
+                characteristicsOf(current.state, replaced.sourceOid).subtypes.includes(
+                  ability.modification.subtype,
+                ),
+            );
           });
+        if (millReplaced) {
+          dealt = false;
+          for (let i = 0; i < replaced.amount; i += 1) {
+            const topOid = current.state.players[player].library[0];
+            if (topOid === undefined) break;
+            current = moveObject(current, topOid, 'graveyard');
+          }
+        } else {
+          const asInfect =
+            replaced.infect === true ||
+            (current.state.players[player].life <= 0 &&
+              staticPlayerRuleApplies(current.state, player, 'damageToYouAsThoughInfectWhenLifeZeroOrLess'));
+          const worshipApplies =
+            !asInfect &&
+            staticPlayerRuleApplies(current.state, player, 'worship') &&
+            current.state.battlefield.some(
+              (oid) => controllerOf(current.state, oid) === player && isCreatureObject(current.state, oid),
+            );
+          const currentLife = playerOf(current.state, player).life;
+          const effectiveLoss =
+            worshipApplies && currentLife > 0 && currentLife - replaced.amount < 1
+              ? Math.max(0, currentLife - 1)
+              : replaced.amount;
+          current = asInfect
+            ? givePlayerCounters(current, player, 'poison', replaced.amount)
+            : effectiveLoss > 0
+              ? loseLife(current, player, effectiveLoss)
+              : current;
+          if (replaced.combat && replaced.amount > 0) {
+            const toxicTotal = totalToxicOf(
+              current.state,
+              replaced.sourceOid,
+              replaced.sourceIncarnation ?? 0,
+              replaced.sourceCard,
+            );
+            if (toxicTotal > 0) {
+              current = givePlayerCounters(current, player, 'poison', toxicTotal);
+            }
+          }
+          const damaged = current.state.turn.playersDealtDamageThisTurn;
+          const sourceCard = lookupObject(current.state.objects, replaced.sourceOid);
+          const sourceIsCreature =
+            sourceCard !== undefined && isCreatureObject(current.state, replaced.sourceOid);
+          const sourceKey = `${replaced.sourceOid}:${replaced.sourceIncarnation}`;
+          const prevCreatures = current.state.turn.creaturesThatDamagedPlayerThisTurn ?? [[], []];
+          const nextSeatCreatures =
+            sourceIsCreature && !prevCreatures[player].includes(sourceKey)
+              ? [...prevCreatures[player], sourceKey]
+              : prevCreatures[player];
+          const nextCreatures =
+            nextSeatCreatures !== prevCreatures[player]
+              ? player === 0
+                ? ([nextSeatCreatures, prevCreatures[1]] as const)
+                : ([prevCreatures[0], nextSeatCreatures] as const)
+              : prevCreatures;
+          if (!damaged.includes(replaced.recipient.player) || nextCreatures !== prevCreatures) {
+            current = withState(current, {
+              ...current.state,
+              turn: {
+                ...current.state.turn,
+                playersDealtDamageThisTurn: damaged.includes(replaced.recipient.player)
+                  ? damaged
+                  : [...damaged, replaced.recipient.player],
+                ...(nextCreatures !== prevCreatures
+                  ? { creaturesThatDamagedPlayerThisTurn: nextCreatures }
+                  : {}),
+              },
+            });
+          }
+          if (replaced.combat && replaced.amount > 0 && replaced.sourceIncarnation !== undefined) {
+            const hits = current.state.turn.combatDamageCreaturesByPlayerThisTurn ?? [];
+            const sourceIncarnation = replaced.sourceIncarnation;
+            if (
+              !hits.some(
+                (hit) =>
+                  hit.recipient === player &&
+                  hit.sourceOid === replaced.sourceOid &&
+                  hit.sourceIncarnation === sourceIncarnation,
+              )
+            ) {
+              const sourceObject = tryObject(current.state, replaced.sourceOid);
+              const subtypes =
+                sourceObject?.zone === 'battlefield' && (sourceObject.incarnation ?? 0) === sourceIncarnation
+                  ? characteristicsOf(current.state, replaced.sourceOid).subtypes
+                  : (sourceObject?.lastKnownCopiableCard?.subtypes ?? sourceObject?.card.subtypes ?? []);
+              current = withState(current, {
+                ...current.state,
+                turn: {
+                  ...current.state.turn,
+                  combatDamageCreaturesByPlayerThisTurn: [
+                    ...hits,
+                    {
+                      recipient: player,
+                      sourceOid: replaced.sourceOid,
+                      sourceIncarnation,
+                      subtypes: [...subtypes],
+                    },
+                  ],
+                },
+              });
+            }
+          }
+        }
+        if (replaced.combat && dealt) {
+          const prevMap = current.state.turn.combatDamageDealersToPlayerThisTurn ?? { 0: [], 1: [] };
+          const prevList = prevMap[player] ?? [];
+          if (!prevList.some((entry) => entry.oid === replaced.sourceOid)) {
+            const sourceSubtypes = current.state.battlefield.includes(replaced.sourceOid)
+              ? [...characteristicsOf(current.state, replaced.sourceOid).subtypes]
+              : [];
+            current = withState(current, {
+              ...current.state,
+              turn: {
+                ...current.state.turn,
+                combatDamageDealersToPlayerThisTurn: {
+                  ...prevMap,
+                  [player]: [...prevList, { oid: replaced.sourceOid, subtypes: sourceSubtypes }],
+                },
+              },
+            });
+          }
+          // CR 724.2: Whenever a creature deals combat damage to the monarch, its controller becomes the monarch.
+          if (current.state.monarch === player) {
+            const dealerController = current.state.battlefield.includes(replaced.sourceOid)
+              ? controllerOf(current.state, replaced.sourceOid)
+              : tryObject(current.state, replaced.sourceOid)?.controller;
+            if (dealerController !== undefined && dealerController !== player) {
+              current = becomeMonarch(current, dealerController);
+            }
+          }
         }
       }
       if (dealt) {
@@ -808,6 +1933,86 @@ function applyDamageNow(
               ],
             },
           });
+        }
+        if (replaced.recipient.kind === 'player') {
+          const recipientPlayer = replaced.recipient.player;
+          const toPlayer = current.state.turn.damageSourcesToPlayersThisTurn ?? [];
+          if (
+            !toPlayer.some(
+              (entry) =>
+                entry.oid === replaced.sourceOid &&
+                entry.incarnation === sourceIncarnation &&
+                entry.player === recipientPlayer,
+            )
+          ) {
+            current = withState(current, {
+              ...current.state,
+              turn: {
+                ...current.state.turn,
+                damageSourcesToPlayersThisTurn: [
+                  ...toPlayer,
+                  {
+                    oid: replaced.sourceOid,
+                    incarnation: sourceIncarnation,
+                    player: recipientPlayer,
+                  },
+                ],
+              },
+            });
+          }
+          if (replaced.combat) {
+            const granted = current.state.turn.grantedCombatDrawTriggers ?? [];
+            const matching = granted.filter(
+              (entry) => entry.oid === replaced.sourceOid && entry.incarnation === sourceIncarnation,
+            );
+            for (let i = 0; i < matching.length; i += 1) {
+              current = drawCards(current, replaced.controller, 1);
+            }
+          }
+        }
+        if (
+          replaced.recipient.kind === 'permanent' &&
+          isCreatureObject(current.state, replaced.recipient.oid)
+        ) {
+          const oid = replaced.recipient.oid;
+          const incarnation = lookupObject(current.state.objects, oid)?.incarnation ?? 0;
+          const pairs = current.state.turn.damagedBySourceThisTurn ?? [];
+          if (
+            !pairs.some(
+              (pair) =>
+                pair.sourceOid === replaced.sourceOid &&
+                pair.sourceIncarnation === sourceIncarnation &&
+                pair.oid === oid &&
+                pair.incarnation === incarnation,
+            )
+          ) {
+            current = withState(current, {
+              ...current.state,
+              turn: {
+                ...current.state.turn,
+                damagedBySourceThisTurn: [
+                  ...pairs,
+                  { sourceOid: replaced.sourceOid, sourceIncarnation, oid, incarnation },
+                ],
+              },
+            });
+          }
+          const damaged = current.state.turn.damagedThisTurn ?? [];
+          if (!damaged.some((entry) => entry.oid === oid && entry.incarnation === incarnation)) {
+            current = withState(current, {
+              ...current.state,
+              turn: { ...current.state.turn, damagedThisTurn: [...damaged, { oid, incarnation }] },
+            });
+          }
+          if (instance.damagedCreaturesAttackThisTurnIfAble === true) {
+            current = withState(current, {
+              ...current.state,
+              turnCombatRules: [
+                ...current.state.turnCombatRules,
+                { rule: 'attacksThisTurnIfAble', sourceOid: instance.sourceOid, subject: oid },
+              ],
+            });
+          }
         }
         if (
           replaced.recipient.kind === 'permanent' &&
@@ -846,6 +2051,29 @@ function applyDamageNow(
           deathtouch: replaced.deathtouch,
           combat: replaced.combat,
         };
+        if (replaced.combat && replaced.recipient.kind === 'player') {
+          const recipientPlayer = replaced.recipient.player;
+          const prev = current.state.turn.combatDamageDealtPlayersByObject ?? [];
+          if (
+            !prev.some(
+              (entry) =>
+                entry.oid === replaced.sourceOid &&
+                entry.incarnation === sourceIncarnation &&
+                entry.player === recipientPlayer,
+            )
+          ) {
+            current = withState(current, {
+              ...current.state,
+              turn: {
+                ...current.state.turn,
+                combatDamageDealtPlayersByObject: [
+                  ...prev,
+                  { oid: replaced.sourceOid, incarnation: sourceIncarnation, player: recipientPlayer },
+                ],
+              },
+            });
+          }
+        }
         const commander = current.state.commander;
         if (replaced.combat && replaced.recipient.kind === 'player' && commander !== undefined) {
           const owner =
@@ -869,8 +2097,58 @@ function applyDamageNow(
           }
         }
         if (dealtEvents.length === 0) firstDealtIndex = current.events.length;
-        dealtEvents.push(event);
+        const sourceObject = lookupObject(current.state.objects, replaced.sourceOid);
+        const activeSourceCard =
+          replaced.sourceCard ??
+          (sourceObject?.zone === 'stack' ? (sourceObject.faceCard ?? sourceObject.card) : undefined);
+        const sourceSpell =
+          activeSourceCard !== undefined &&
+          (activeSourceCard.kind === 'instant' || activeSourceCard.kind === 'sorcery')
+            ? activeSourceCard.kind
+            : undefined;
+        dealtEvents.push({
+          ...event,
+          sourceController: replaced.controller,
+          ...(sourceSpell === undefined ? {} : { sourceSpell }),
+        });
         current = emit(current, event);
+        if (replaced.amount > 0) {
+          const srcKey = `${replaced.sourceOid}:${String(replaced.sourceIncarnation)}`;
+          const prevMap = current.state.turn.sourceDamageDealtThisTurn ?? {};
+          const nextMap = { ...prevMap, [srcKey]: (prevMap[srcKey] ?? 0) + replaced.amount };
+          let nextTurn = { ...current.state.turn, sourceDamageDealtThisTurn: nextMap };
+          if (replaced.recipient.kind === 'permanent') {
+            const targetObj = lookupObject(current.state.objects, replaced.recipient.oid);
+            if (targetObj !== undefined) {
+              nextTurn = {
+                ...nextTurn,
+                damagedByThisTurn: [
+                  ...(nextTurn.damagedByThisTurn ?? []),
+                  {
+                    targetOid: replaced.recipient.oid,
+                    targetIncarnation: targetObj.incarnation ?? 0,
+                    sourceOid: replaced.sourceOid,
+                    sourceIncarnation: replaced.sourceIncarnation ?? 0,
+                  },
+                ],
+              };
+            }
+          }
+          current = withState(current, { ...current.state, turn: nextTurn });
+        }
+        if (
+          replaced.combat &&
+          replaced.amount > 0 &&
+          (replaced.recipient.kind === 'player' ||
+            (replaced.recipient.kind === 'permanent' &&
+              hasCardType(current.state, replaced.recipient.oid, 'planeswalker')))
+        ) {
+          for (const watch of current.state.delayedCombatDamageDrawWatches ?? []) {
+            if (watch.oid === replaced.sourceOid && watch.incarnation === replaced.sourceIncarnation) {
+              current = drawCards(current, watch.controller, replaced.amount);
+            }
+          }
+        }
         if (replaced.lifelink) {
           lifelinkGains.set(
             replaced.controller,
@@ -882,6 +2160,31 @@ function applyDamageNow(
 
     for (const followUp of outcome.damageFollowUps) {
       current = applyDamageReplacementFollowUp(current, followUp.effect, followUp.amount);
+    }
+  }
+
+  if ((current.state.delayedCombatDamageLootWatches ?? []).length > 0 && dealtEvents.length > 0) {
+    for (const watch of current.state.delayedCombatDamageLootWatches ?? []) {
+      const damagedPlayers = new Set<PlayerId>();
+      for (const ev of dealtEvents) {
+        if (
+          ev.combat &&
+          ev.amount > 0 &&
+          ev.target.kind === 'player' &&
+          controllerOf(current.state, ev.sourceOid) === watch.controller
+        ) {
+          damagedPlayers.add(ev.target.player);
+        }
+      }
+      for (let i = 0; i < damagedPlayers.size; i += 1) {
+        current = drawCards(current, watch.controller, 1);
+        const hand = current.state.players[watch.controller].hand;
+        if (hand.length > 0) {
+          const discardOid = hand[hand.length - 1]!;
+          current = moveObject(current, discardOid, 'graveyard');
+          current = emit(current, { type: 'cardsDiscarded', player: watch.controller, oids: [discardOid] });
+        }
+      }
     }
   }
 
@@ -899,12 +2202,178 @@ function applyDamageNow(
  * shield cannot cover every source it can reach.
  */
 export function applyDamage(trace: Trace, instances: readonly DamageInstance[]): Trace {
-  const normalized = normalizedDamageInstances(trace.state, instances);
-  const canonical = canonicalDamageInstances(normalized);
-  const plans = damagePreventionPlans(trace.state, canonical);
+  let workingTrace = trace;
+  let workingInstances = instances;
+  const preventableGlobal = canDamageBePreventedByRule(workingTrace.state);
+  const preventedSources = new Set(workingTrace.state.turn.preventedSourceOidsThisTurn ?? []);
+  const attackers = new Set(workingTrace.state.combat.attacks.map((a) => a.oid));
+
+  const filtered: DamageInstance[] = [];
+  for (const inst of workingInstances) {
+    if (inst.amount <= 0) continue;
+    const canPrevent = preventableGlobal && inst.preventable;
+    // Burrenton Forge-Tender: prevent all damage from chosen color source this turn.
+    if (canPrevent && preventedSources.has(inst.sourceOid)) continue;
+    // Dolmen Gate: prevent all combat damage to attacking creatures you control.
+    if (
+      canPrevent &&
+      inst.combat &&
+      inst.recipient.kind === 'permanent' &&
+      attackers.has(inst.recipient.oid) &&
+      preventsCombatDamageToAttackingCreatures(
+        workingTrace.state,
+        controllerOf(workingTrace.state, inst.recipient.oid),
+      )
+    ) {
+      continue;
+    }
+    // Purity: prevent noncombat damage to you and gain that much life.
+    if (
+      canPrevent &&
+      !inst.combat &&
+      inst.recipient.kind === 'player' &&
+      preventsNoncombatDamageToPlayerWithLifeGain(workingTrace.state, inst.recipient.player)
+    ) {
+      workingTrace = gainLife(workingTrace, inst.recipient.player, inst.amount, false);
+      continue;
+    }
+    // Vigor: prevent damage to another creature you control and put +1/+1 counters on it.
+    if (
+      canPrevent &&
+      inst.recipient.kind === 'permanent' &&
+      isCreatureObject(workingTrace.state, inst.recipient.oid)
+    ) {
+      const recipOid = inst.recipient.oid;
+      const recipController = controllerOf(workingTrace.state, recipOid);
+      const hasOtherVigor =
+        hasOtherCreatureDamageToCountersRule(workingTrace.state, recipController) &&
+        workingTrace.state.battlefield.some(
+          (id) =>
+            id !== recipOid &&
+            controllerOf(workingTrace.state, id) === recipController &&
+            abilitiesOf(workingTrace.state, id).some(
+              (ab) =>
+                ab.kind === 'staticGameRule' &&
+                ab.rule === 'preventDamageToOtherControlledCreaturesPutCounters',
+            ),
+        );
+      if (hasOtherVigor) {
+        workingTrace = placeCounters(workingTrace, recipOid, 'plusOnePlusOne', inst.amount);
+        continue;
+      }
+    }
+    // Hostility: prevent spell damage to an opponent and create 3/1 red Elemental Shaman haste tokens.
+    if (
+      canPrevent &&
+      !inst.combat &&
+      inst.recipient.kind === 'player' &&
+      inst.recipient.player !== inst.controller &&
+      hasSpellDamageToOpponentTokensRule(workingTrace.state, inst.controller)
+    ) {
+      const srcObj = tryObject(workingTrace.state, inst.sourceOid);
+      const isSpell =
+        srcObj?.zone === 'stack' || srcObj?.card.kind === 'instant' || srcObj?.card.kind === 'sorcery';
+      if (isSpell) {
+        for (let k = 0; k < inst.amount; k += 1) {
+          workingTrace = createToken(workingTrace, inst.controller, {
+            name: 'Elemental Shaman',
+            power: 3,
+            toughness: 1,
+            colors: ['R'],
+            subtypes: ['Elemental', 'Shaman'],
+            keywords: ['haste'],
+            abilities: [],
+          });
+        }
+        continue;
+      }
+    }
+    filtered.push(inst);
+  }
+  workingInstances = filtered;
+
+  const normalized = normalizedDamageInstances(workingTrace.state, workingInstances);
+  let remainingInstances = [...normalized];
+  const shields = workingTrace.state.turn.deflectNextDamageShields ?? [];
+  if (shields.length > 0 && canDamageBePrevented(workingTrace.state)) {
+    const consumedShields = new Set<number>();
+    const retaliations: DamageInstance[] = [];
+    for (let sIdx = 0; sIdx < shields.length; sIdx += 1) {
+      const shield = shields[sIdx]!;
+      let bestIdx = -1;
+      for (let i = 0; i < remainingInstances.length; i += 1) {
+        const inst = remainingInstances[i]!;
+        if (
+          inst.preventable &&
+          inst.amount > 0 &&
+          inst.recipient.kind === 'player' &&
+          inst.recipient.player === shield.player
+        ) {
+          if (bestIdx === -1 || inst.amount > remainingInstances[bestIdx]!.amount) {
+            bestIdx = i;
+          }
+        }
+      }
+      if (bestIdx !== -1) {
+        const prevented = remainingInstances[bestIdx]!;
+        remainingInstances.splice(bestIdx, 1);
+        consumedShields.add(sIdx);
+        retaliations.push({
+          sourceOid: shield.sourceOid,
+          controller: shield.player,
+          recipient: { kind: 'player', player: prevented.controller },
+          amount: prevented.amount,
+          deathtouch: false,
+          lifelink: false,
+          combat: false,
+          preventable: true,
+          sourceCard: shield.sourceCard,
+        });
+      }
+    }
+    if (consumedShields.size > 0) {
+      const keptShields = shields.filter((_, i) => !consumedShields.has(i));
+      workingTrace = withState(workingTrace, {
+        ...workingTrace.state,
+        turn: {
+          ...workingTrace.state.turn,
+          ...(keptShields.length > 0 ? { deflectNextDamageShields: keptShields } : {}),
+        },
+      });
+      if (keptShields.length === 0) {
+        const { deflectNextDamageShields: _cleared, ...turnRest } = workingTrace.state.turn;
+        workingTrace = withState(workingTrace, { ...workingTrace.state, turn: turnRest });
+      }
+      remainingInstances = [...remainingInstances, ...retaliations];
+    }
+  }
+
+  // Track cumulative player damage dealt this turn (Spinerock Knoll).
+  let p0Dmg = workingTrace.state.turn.damageDealtToPlayersThisTurn?.[0] ?? 0;
+  let p1Dmg = workingTrace.state.turn.damageDealtToPlayersThisTurn?.[1] ?? 0;
+  let sawPlayerDmg = false;
+  for (const inst of remainingInstances) {
+    if (inst.recipient.kind === 'player' && inst.amount > 0) {
+      sawPlayerDmg = true;
+      if (inst.recipient.player === 0) p0Dmg += inst.amount;
+      else p1Dmg += inst.amount;
+    }
+  }
+  if (sawPlayerDmg) {
+    workingTrace = withState(workingTrace, {
+      ...workingTrace.state,
+      turn: {
+        ...workingTrace.state.turn,
+        damageDealtToPlayersThisTurn: [p0Dmg, p1Dmg],
+      },
+    });
+  }
+
+  const canonical = canonicalDamageInstances(remainingInstances);
+  const plans = damagePreventionPlans(workingTrace.state, canonical);
   return plans.length === 0
-    ? applyDamageNow(trace, normalized)
-    : awaitDamagePrevention(trace, canonical, plans);
+    ? applyDamageNow(workingTrace, remainingInstances)
+    : awaitDamagePrevention(workingTrace, canonical, plans);
 }
 
 /** Banks one source share and applies the batch after the final share is known. */
@@ -919,7 +2388,10 @@ export function answerDamagePrevention(trace: Trace, sourceOid: ObjectId, amount
     ...pending,
     plan: { ...pending.plan, sources: pending.plan.sources.slice(1) },
     remainingAmount: pending.remainingAmount - amount,
-    chosen: [...pending.chosen, { sourceOid, amount }],
+    chosen: [
+      ...pending.chosen,
+      { sourceOid, ...(source.recipient === undefined ? {} : { recipient: source.recipient }), amount },
+    ],
   });
   if (advanced.kind === 'choice') {
     return withState(trace, {

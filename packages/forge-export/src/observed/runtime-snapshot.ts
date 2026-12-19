@@ -12,9 +12,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { findForgeInstall } from '../install';
 import { measureForgeRuntime } from './runtime-identity';
 import type { ForgeRuntimeIdentity, ForgeRuntimeIdentityOptions } from './runtime-identity';
+import { findStockForgeInstall } from './stock-install';
 
 export interface ForgeRuntimeSnapshot {
   readonly inputs: ForgeRuntimeIdentityOptions;
@@ -58,7 +58,7 @@ function readOnlyFiles(path: string): void {
 export function createForgeRuntimeSnapshot(
   options: ForgeRuntimeIdentityOptions & { readonly outputParent?: string },
 ): ForgeRuntimeSnapshot {
-  const install = findForgeInstall({ forgeHome: options.forgeHome });
+  const install = findStockForgeInstall(options.forgeHome);
   if (install === null) throw new Error('Forge is not installed at the selected home.');
   const root = mkdtempSync(join(resolve(options.outputParent ?? tmpdir()), 'mtg-forge-artifacts-'));
   try {

@@ -1,6 +1,6 @@
 import { isAuraCard } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
-import { controllerOf, copiableValuesOf } from './layers';
+import { abilitiesOf, controllerOf, copiableValuesOf, hasCardType, hasSubtype } from './layers';
 import { lookupObject } from './object-table';
 import type { CombatDefender, GameState } from './state';
 
@@ -37,6 +37,39 @@ export function isAttackDefenderProhibitedByAura(
   const players = auraProtectedPlayers(state).get(attacker);
   if (players === undefined || (typeof defender !== 'number' && defender.kind === 'battle')) return false;
   return players.has(typeof defender === 'number' ? defender : controllerOf(state, defender.oid));
+}
+
+/** CR 508.1c: static "can't attack unless defending player controls a [basic land type]" rule. */
+export function isAttackDefenderProhibitedByStatic(
+  state: GameState,
+  attacker: ObjectId,
+  defender: CombatDefender,
+): boolean {
+  const defendingPlayer =
+    typeof defender === 'number'
+      ? defender
+      : defender.kind === 'planeswalker'
+        ? controllerOf(state, defender.oid)
+        : lookupObject(state.objects, defender.oid)?.protector;
+  if (defendingPlayer === undefined) return false;
+  for (const ability of abilitiesOf(state, attacker)) {
+    if (
+      ability.kind !== 'static' ||
+      ability.scope !== 'self' ||
+      ability.modification.kind !== 'cantAttackUnlessDefendingPlayerControlsLandType'
+    ) {
+      continue;
+    }
+    const { landType } = ability.modification;
+    const controlsLandType = state.battlefield.some(
+      (oid) =>
+        controllerOf(state, oid) === defendingPlayer &&
+        hasCardType(state, oid, 'land') &&
+        hasSubtype(state, oid, landType),
+    );
+    if (!controlsLandType) return true;
+  }
+  return false;
 }
 
 /** Removes every combat assignment made by or against a departing permanent. */

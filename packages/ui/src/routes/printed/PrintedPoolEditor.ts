@@ -24,6 +24,7 @@ import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { writeStored } from '../deck/local-store';
 import { PhysicalLimitedBuilder } from '../play/SealedBuilder';
 import type { LimitedCardPresentation } from '../play/SealedBuilder';
+import type { AppliedPhysicalSwap } from '../deck/builder-swap-compare';
 import { useEditHistory } from '../deck/edit-history';
 import { limitedTally } from '../deck/deck-diff';
 import type { PrintedLimitedSession } from './printed-limited-session';
@@ -213,6 +214,7 @@ export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
           ? cutPhysicalCard(current, id)
           : addPhysicalCard(current, id),
       ),
+    onAdd: (ids): void => setDeck((current) => ids.reduce(addPhysicalCard, current)),
     onSuggest: () =>
       setDeck((current) =>
         suggestPrintedDeck(current, props.draftRatings, props.playAvailability.refusedCardNames),
@@ -225,6 +227,18 @@ export function PrintedPoolEditor(props: PrintedPoolEditorProps): ReactElement {
       })),
     onAdjustBasic: (name, delta) =>
       setDeck((current) => (delta > 0 ? addBasic(current, name, delta) : cutBasic(current, name, -delta))),
-    onSuggestBasics: () => setDeck((current) => suggestPrintedBasics(current)),
+    onSuggestBasics: () => setDeck((current) => suggestPrintedBasics(current, props.draftRatings)),
+    onApplySwap: (swap: AppliedPhysicalSwap): void =>
+      setDeck((current) => {
+        let next =
+          swap.out.kind === 'copy'
+            ? cutPhysicalCard(current, swap.out.physicalId)
+            : cutBasic(current, swap.out.name, 1);
+        next =
+          swap.in.kind === 'copy'
+            ? addPhysicalCard(next, swap.in.physicalId)
+            : addBasic(next, swap.in.name, 1);
+        return next;
+      }),
   });
 }

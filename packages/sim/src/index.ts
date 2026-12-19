@@ -54,7 +54,26 @@ export { chooseLandDrop } from './policies/land';
 export type { RaceAssessment } from './policies/race';
 export { assessRace } from './policies/race';
 export { scoreEffectTargets, scoreTargets } from './policies/target';
-export { chooseActivation } from './policies/activate';
+export {
+  activationValue,
+  chooseActivation,
+  chooseJhoiraActivation,
+  chooseMomirActivation,
+  shouldPrioritizeJhoiraBeforeMomir,
+} from './policies/activate';
+export type { MomirMvStats, MomirPoolStats } from './policies/momir';
+export {
+  bestMomirX,
+  controlledColorCounts,
+  momirCardValue,
+  momirDiscardScore,
+  momirLandPlayScore,
+  momirPoolStats,
+  momirTargetLands,
+  plannedMomirManaReserve,
+  shouldClimbPastTarget,
+  stealsMomirMana,
+} from './policies/momir';
 export type { CastCandidate } from './policies/cast';
 export {
   bestSpendPlan,
@@ -72,7 +91,7 @@ export {
   lethalSwing,
 } from './policies/attack';
 export { chooseBlocks } from './policies/block';
-export { chooseBlockerOrder, chooseDiscards } from './policies/misc';
+export { chooseAttackerOrder, chooseBlockerOrder, chooseDiscards } from './policies/misc';
 // CR 103.4: the opening hand, kept or sent back on a land count.
 export type { MulliganDecision, OpeningHandAction } from './policies/mulligan';
 export { castsSomething, chooseMulligan, keepsHand, landsIn, landsWantedFor } from './policies/mulligan';
@@ -203,7 +222,15 @@ export type { SimPool, SimPoolOptions } from './pool';
 export { createSimPool, poolSize, withSimPool } from './pool';
 
 export type { PoolCensus, PoolCensusRecord } from './pool-census';
-export { censusOf, parseCensus, POOL_CENSUS_ENV, recordPoolEvent } from './pool-census';
+export type { PoolDrainRecord } from './pool-census';
+export {
+  censusOf,
+  parseCensus,
+  POOL_CENSUS_ENV,
+  POOL_DRAIN_ENV,
+  recordPoolDrain,
+  recordPoolEvent,
+} from './pool-census';
 
 export type { DefaultPoolInput } from './pool-size';
 export {

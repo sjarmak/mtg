@@ -176,6 +176,7 @@ describe('one human drafts with seven bots', () => {
       const choice = sideboard.querySelector('button');
       if (choice === null) throw new Error('the drafted pool ran out before the deck became legal');
       fireEvent.click(choice as never);
+      fireEvent.click(screen.getByRole('button', { name: 'Add selected' }));
       play = screen.getByRole('button', { name: 'Play drafted deck' });
     }
     expect((play as unknown as ElementLike).getAttribute('disabled')).toBeNull();

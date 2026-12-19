@@ -26,14 +26,15 @@ import { TokenSpecSchema } from '@mtg/dsl';
 import {
   advanceToStep,
   eventsOfType,
+  controllerOf,
   pendingDecision,
   scenario,
   type ObjectId,
   type ReduceResult,
   lookupObject,
 } from '@mtg/kernel';
-import { creature, FOREST, sorcery } from './cards';
-import { apply, oidOf } from './helpers';
+import { creature, FOREST, instant, sorcery } from './cards';
+import { apply, handOidOf, oidOf } from './helpers';
 
 /** A creature whose end-step trigger sacrifices it, in whichever of the two spellings. */
 function sacrificer(
@@ -105,6 +106,56 @@ describe('at the beginning of the end step', () => {
 });
 
 describe('the sacrificeSelf effect', () => {
+  it('bounded control histories: only the trigger controller can sacrifice the source at resolution', () => {
+    const steal = instant(
+      'Transfer Runner',
+      [{ kind: 'gainControl', target: { kind: 'targetCreature' } }],
+      {},
+    );
+    for (const seat of [0, 1] as const)
+      for (const transfers of [0, 1, 2, 3, 4]) {
+        const subject = sacrificer('Transferred Runner', 'beginningOfEndStep');
+        let current = scenario({
+          seed: `sacrifice-controller/${String(seat)}/${String(transfers)}`,
+          active: seat,
+          step: 'end',
+          hands: [
+            [steal, steal],
+            [steal, steal],
+          ],
+          battlefield: [{ card: subject, controller: seat, summoningSick: true }],
+        });
+        const oid = oidOf(current.state, subject.name);
+        for (let transfer = 0; transfer < transfers; transfer += 1) {
+          const player = controllerOf(current.state, oid) === 0 ? 1 : 0;
+          const decision = pendingDecision(current.state);
+          if (decision?.kind !== 'priority') throw new Error('missing response priority');
+          if (decision.player !== player)
+            current = apply(current, { type: 'passPriority', player: decision.player });
+          current = apply(current, {
+            type: 'castSpell',
+            player,
+            oid: handOidOf(current.state, player, steal.name),
+            targets: [{ kind: 'permanent', oid }],
+          });
+          for (let guard = 0; guard < 4 && current.state.stack.length > 1; guard += 1) {
+            const priority = pendingDecision(current.state);
+            if (priority?.kind !== 'priority') throw new Error('missing transfer resolution priority');
+            current = apply(current, { type: 'passPriority', player: priority.player });
+          }
+          expect(controllerOf(current.state, oid)).toBe(player);
+          expect(current.state.stack.map((entry) => entry.controller)).toEqual([seat]);
+        }
+        const done = settleStack(current);
+        expect(lookupObject(done.state.objects, oid)?.zone).toBe(
+          transfers % 2 === 0 ? 'graveyard' : 'battlefield',
+        );
+        expect(eventsOfType(done.events, 'permanentSacrificed').map((event) => event.player)).toEqual(
+          transfers % 2 === 0 ? [seat] : [],
+        );
+      }
+  });
+
   it('puts the source in the graveyard as a sacrifice, never as a destruction', () => {
     const subject = sacrificer('Ordinary Runner', 'beginningOfEndStep');
     const bystander = creature('Ordinary Bystander', 2, 2);

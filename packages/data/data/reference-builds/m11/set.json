@@ -6970,13 +6970,27 @@
           "condition": "selfAttacks",
           "effects": [
             {
-              "kind": "fight",
+              "kind": "dealDamage",
+              "amount": {
+                "kind": "sourcePower"
+              },
               "target": {
                 "kind": "targetCreatureDefendingPlayerControls"
               }
+            },
+            {
+              "kind": "dealDamage",
+              "amount": {
+                "kind": "thatCreaturePower"
+              },
+              "target": {
+                "kind": "selfPermanent"
+              },
+              "source": "thatCreature"
             }
           ],
-          "optional": true
+          "optional": true,
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -7383,16 +7397,6 @@
       ],
       "abilities": [],
       "costReduction": null,
-      "kind": "instant",
-      "manaCost": {
-        "generic": 1,
-        "W": 0,
-        "U": 0,
-        "B": 0,
-        "R": 1,
-        "G": 0,
-        "hasX": false
-      },
       "additionalCost": {
         "sacrificeMatching": {
           "count": 1,
@@ -7402,6 +7406,16 @@
             ]
           }
         }
+      },
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
       }
     },
     {

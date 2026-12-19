@@ -359,6 +359,7 @@ function LegacyCubeLimitedBuildAdapter(props: LimitedBuildAdapterProps): ReactEl
           : addPhysicalCard(current, physicalId),
       );
     },
+    onAdd: (ids): void => setDeck((current) => ids.reduce(addPhysicalCard, current)),
     onSuggest: (): void => setDeck((current) => suggestLegacyCubeDeck(current)),
     onClear: (): void =>
       setDeck((current) => ({
@@ -629,7 +630,6 @@ function draftLanding(
   resume: DraftOffer,
 ): ReactElement {
   return createElement(DraftChooser, {
-    blurb: `${String(pool.cards.length)} admitted singleton cards, one human, seven deterministic bots, 24 packs of 15.`,
     offer: resume,
     onNew: (): void => newDraft(props, pool),
   });

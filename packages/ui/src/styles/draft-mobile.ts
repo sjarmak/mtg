@@ -30,7 +30,9 @@
  * the desk, where the screen is the right arrangement and has been since
  * `mtg-aqxi`.
  */
+import { LOYALTY_SHIELD_FLAT } from '@mtg/render-spec';
 import { BOTTOM_NAV_REM } from './mobile';
+import { cssNumber } from './number';
 import { TOUCH_TARGET_PX } from './touch';
 
 /**
@@ -54,6 +56,13 @@ const DRAFT = '.mtg-draft';
 
 /** The phone tier, restated rather than imported as a selector fragment. */
 const PHONE_MAX_REM = 40;
+
+/**
+ * Share of a planeswalker loyalty shield's height spent on its numeral font
+ * size on narrow/coarse Draft pack cards. Keeps the serif glyph box (about
+ * 1.38em tall) inside the shield's flat upper band (`LOYALTY_SHIELD_FLAT`).
+ */
+const MOBILE_SHIELD_FONT_SHARE = LOYALTY_SHIELD_FLAT * 0.68;
 
 /**
  * What the bottom navigation and the safe area under it take at the foot of the
@@ -85,24 +94,199 @@ const BOTTOM_NAV_HEIGHT = `calc(${String(TOUCH_TARGET_PX)}px + 1px + env(safe-ar
 const COMMIT_BAR = `calc(${String(TOUCH_TARGET_PX)}px + 2 * var(--mtg-space-2) + 1px)`;
 
 export const DRAFT_MOBILE_CSS = `
+.mtg-draft__slot {
+  inline-size: 100%; max-inline-size: var(--thumb-max); min-inline-size: 0;
+  display: flex; flex-direction: column; align-self: start;
+}
+.mtg-draft__slot > .mtg-card {
+  aspect-ratio: 63 / 88; overflow: hidden;
+}
+.mtg-draft__grade {
+  display: block; padding: 2px 6px; text-align: end;
+  background: var(--mtg-surface-rail); color: var(--mtg-accent);
+  border-block-end: 1px solid var(--mtg-line); font-size: var(--mtg-text-xs);
+  font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.mtg-draft__back { flex: none; white-space: nowrap; }
+.mtg-draft__mode-note {
+  min-inline-size: 0; max-inline-size: 14rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--mtg-accent); font-weight: 600;
+}
+.mtg-draft__ratings { flex: none; white-space: nowrap; }
+.mtg-draft__inspect { flex: 0 0 auto; min-inline-size: 0; padding-inline: var(--mtg-space-2); white-space: nowrap; }
+.mtg-draft__details { position: relative; font-size: var(--mtg-text-sm); }
+.mtg-draft__details > summary {
+  cursor: pointer; padding: var(--mtg-space-1) var(--mtg-space-2);
+  list-style: none; white-space: nowrap;
+  border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-surface-raised); color: var(--mtg-ink);
+}
+.mtg-draft__details > summary::-webkit-details-marker { display: none; }
+.mtg-draft__details[open] > summary {
+  border-color: var(--mtg-accent); background: var(--mtg-surface-inset);
+}
+.mtg-draft__details > .mtg-strip__setup {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 4px); z-index: 25;
+  display: flex; flex-wrap: wrap; gap: var(--mtg-space-2); padding: var(--mtg-space-2);
+  inline-size: min(22rem, 86vw); background: var(--mtg-surface-raised);
+  border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
+  box-shadow: var(--mtg-shadow-table);
+}
+.mtg-draft__details:not([open]) > .mtg-strip__setup { display: none; }
+.mtg-draft .mtg-rail__foot > .mtg-btn:not(.mtg-draft__bar-toggle):not(.mtg-draft__inspect) {
+  display: inline-flex; flex: 1 1 0; min-inline-size: 0; padding-inline: var(--mtg-space-2);
+  transition-property: border-color;
+}
+.mtg-draft__pick-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtg-draft .mtg-rail__foot .mtg-draft__dest > .mtg-btn { padding-inline: var(--mtg-space-2); }
+/* Keep mobile Draft planeswalker rules down to the trim. Only the last row
+   gives up the shield's corner, and the numeral scales with the shield on short
+   or narrow screens. */
+@media (pointer: coarse), (max-width: ${String(PHONE_MAX_REM)}rem), (max-height: 34rem) {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs--pack .mtg-card[data-size='full']:has(.mtg-card__shield) > .mtg-card__text {
+    margin-block-end: 0;
+  }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs--pack .mtg-card[data-size='full']:has(.mtg-card__shield) .mtg-card__text > .mtg-card__line:last-child {
+    padding-inline-end: var(--shield-w);
+  }
+  .mtg-draft .mtg-thumbs--pack .mtg-card[data-size='full'] .mtg-card__shield {
+    font-size: min(var(--mtg-text-sm), calc(var(--shield-h) * ${cssNumber(MOBILE_SHIELD_FONT_SHARE)}));
+    line-height: 1;
+  }
+}
+@media (pointer: coarse) {
+  .mtg-draft .mtg-thumbs--pack {
+    container-type: normal;
+  }
+  .mtg-draft .mtg-thumbs--pack .mtg-card[data-interactive='true']:hover {
+    transform: none;
+  }
+  .mtg-draft > .mtg-work[data-rail='shut'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mtg-draft > .mtg-work[data-rail='shut'] > .mtg-rail {
+    display: none;
+  }
+  .mtg-draft > .mtg-strip {
+    flex-wrap: nowrap; gap: var(--mtg-space-1);
+    padding: var(--mtg-space-1) var(--mtg-space-2);
+  }
+  .mtg-draft > .mtg-strip > .mtg-strip__title {
+    font-size: var(--mtg-text-sm); white-space: nowrap;
+  }
+  .mtg-draft > .mtg-strip > .mtg-strip__note {
+    font-size: var(--mtg-text-xs); white-space: nowrap;
+  }
+  .mtg-draft > .mtg-strip > .mtg-btn,
+  .mtg-draft > .mtg-strip > .mtg-draft__details > summary {
+    min-block-size: 34px; min-inline-size: 0;
+    padding: 2px var(--mtg-space-2);
+    font-size: var(--mtg-text-xs); white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .mtg-draft .mtg-draft__ratings {
+    border-radius: var(--mtg-radius-pill);
+  }
+  .mtg-draft .mtg-draft__ratings[aria-pressed='true'] {
+    border-color: var(--mtg-accent);
+    background: var(--mtg-surface-inset);
+    color: var(--mtg-accent);
+  }
+  .mtg-draft__pool > .mtg-deck__pane-head {
+    flex-wrap: nowrap; align-items: center; gap: var(--mtg-space-2);
+    padding: var(--mtg-space-1) var(--mtg-space-2);
+  }
+  .mtg-draft__pool-toggle {
+    min-block-size: 32px; min-inline-size: 0;
+    padding: 2px var(--mtg-space-2);
+    border-radius: var(--mtg-radius-pill);
+    font-size: var(--mtg-text-xs); white-space: nowrap;
+  }
+  .mtg-draft .mtg-rail__foot { gap: var(--mtg-space-1); }
+  .mtg-draft .mtg-rail__foot > .mtg-draft__inspect {
+    min-inline-size: ${String(TOUCH_TARGET_PX)}px; padding-inline: var(--mtg-space-2);
+    font-size: var(--mtg-text-xs);
+  }
+  .mtg-draft .mtg-rail__foot .mtg-draft__dest > .mtg-btn {
+    padding-inline: var(--mtg-space-2);
+  }
+  .mtg-draft .mtg-rail__foot > .mtg-draft__bar-toggle { min-inline-size: ${String(TOUCH_TARGET_PX)}px; justify-content: center; }
+}
+.mtg-draft__pool-display { position: relative; margin-inline-start: auto; font-size: var(--mtg-text-xs); }
+.mtg-draft__pool-display > summary { cursor: pointer; padding: var(--mtg-space-2); }
+.mtg-draft__pool-display > .mtg-toolbar {
+  position: absolute; inset-inline-end: 0; inset-block-end: 100%; z-index: 4;
+  inline-size: min(24rem, 70vw); padding: var(--mtg-space-2);
+  background: var(--mtg-surface-sunken); border: 1px solid var(--mtg-line);
+  border-radius: var(--mtg-radius-md);
+}
+.mtg-draft__pool-display:not([open]) > .mtg-toolbar { display: none; }
+@media (pointer: coarse) and (min-width: 40.001rem) and (min-height: 34.001rem) {
+  .mtg-draft .mtg-work__scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-inline-end: var(--mtg-space-3);
+  }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs--pack {
+    inline-size: 100%;
+    min-inline-size: 0;
+    --thumb-w: 9.75rem;
+    --thumb-max: 11.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--thumb-w), 100%), 1fr));
+  }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs--pack:has([data-presentation='printed-card']) {
+    --thumb-w: 10.5rem;
+    --thumb-max: 12.5rem;
+  }
+  .mtg-draft .mtg-draft__poolbox {
+    min-block-size: 11rem;
+    max-block-size: 14rem;
+  }
+}
+@media (max-height: 34rem) {
+  .mtg-draft > .mtg-strip { gap: var(--mtg-space-1); }
+  .mtg-draft > .mtg-strip > .mtg-strip__note { white-space: nowrap; }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs--pack {
+    --thumb-max: min(11rem, calc((100cqh - 1.5rem) * 63 / 88));
+    grid-template-columns: repeat(auto-fill, minmax(min(8rem, var(--thumb-max)), 1fr));
+  }
+  .mtg-draft__slot { --thumb-w: 8rem; }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card > .mtg-card__bar {
+    --pip-box: min(0.8rem, 9cqw); min-block-size: 0; padding: 1px 3px; gap: 2px;
+  }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card__name { font-size: calc(min(var(--mtg-text-xs), 8cqw) * var(--name-scale, 1)); }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card__type { font-size: min(var(--mtg-text-xs), 8cqw); }
+  .mtg-draft .mtg-work__scroll { flex: 1 1 0; min-block-size: 7.5rem; container-type: size; }
+  .mtg-draft > .mtg-work[data-rail='split'] .mtg-draft__pick-name { display: none; }
+  .mtg-draft__pool { flex: none; min-block-size: 0; }
+  .mtg-draft__pool > .mtg-deck__pane-head {
+    flex: none; flex-wrap: nowrap; gap: var(--mtg-space-1); align-items: center;
+    padding-block-end: 0;
+  }
+  .mtg-draft__pool .mtg-deck__pane-note { font-size: var(--mtg-text-xs); }
+  .mtg-draft__pool .mtg-deck__pane-title { font-size: var(--mtg-text-sm); }
+  .mtg-draft__pool-toggle { font-size: var(--mtg-text-xs); padding-inline: var(--mtg-space-1); }
+  .mtg-draft .mtg-draft__poolbox { flex: none; block-size: 4.5rem; min-block-size: 0; max-block-size: 4.5rem; }
+  .mtg-draft .mtg-rail__body { padding-block: 0; gap: var(--mtg-space-1); }
+  .mtg-draft .mtg-rail__body > .mtg-card {
+    flex: none; aspect-ratio: auto; block-size: auto; min-block-size: 0;
+    --rules-type: var(--mtg-text-xs);
+  }
+  .mtg-draft .mtg-rail__body > .mtg-draft__rating { flex: none; margin: 0; font-size: var(--mtg-text-xs); }
+  .mtg-draft .mtg-rail__body > .mtg-card > .mtg-card__text {
+    flex: 0 0 auto; min-block-size: 0; aspect-ratio: auto;
+  }
+}
+@media (pointer: coarse) and (max-height: 34rem) {
+  .mtg-draft .mtg-rail__foot {
+    padding: 2px var(--mtg-space-2);
+    gap: var(--mtg-space-1);
+  }
+}
 @media (max-width: ${String(PHONE_MAX_REM)}rem) {
-  /* 1. The pack is a grid rather than a column of one.
-
-     The landscape tier answers the same question for the same pack with the
-     pool's 7rem, on an argument that holds here word for word: thirteen
-     readable faces do not fit on a phone at any column width, so what a wide
-     column buys is rows of scrolling rather than a pack on one screen, and the
-     face you tap is a thumbnail you recognize a card by rather than one you
-     read.
-
-     Half a rem under it, because at this width 7rem is a ledge. The pack pane
-     is 348px of content box at 390px of screen and the grid's gap is
-     \`--mtg-space-2\`, 8px, so three 7rem tracks come to 352 and \`auto-fill\`
-     drops to two 170px columns — most of the way back to the card-per-screen
-     this rule exists to stop. Three 6.5rem tracks come to 328, which
-     \`auto-fill\` then stretches to 110.67px each: measured at 390x844, three
-     across and the thirteen-card pack in five rows. */
-  ${DRAFT} .mtg-work__scroll .mtg-thumbs,
+  ${DRAFT} .mtg-work__scroll .mtg-thumbs { --thumb-w: 9.5rem; }
   ${DRAFT} .mtg-draft__poolbox > .mtg-thumbs { --thumb-w: 6.5rem; }
 
   /* 2. One scroller, and it is the shell's.
@@ -137,9 +321,6 @@ export const DRAFT_MOBILE_CSS = `
     position: fixed; z-index: 2;
     inset-inline: 0; inset-block-end: ${BOTTOM_NAV_HEIGHT};
     padding-inline: max(var(--mtg-space-3), env(safe-area-inset-left)) max(var(--mtg-space-3), env(safe-area-inset-right));
-  }
-  ${DRAFT} .mtg-rail__foot > .mtg-rail__note {
-    display: none;
   }
   /* And the document ends above both bands rather than under them, which is the
      defect the sweep photographed: \`.mtg-shell__main\` keeps \`./mobile.ts\`'s

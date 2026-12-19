@@ -44,6 +44,10 @@ export interface CommandZoneProps {
    * the tax it will owe on the way back is still a fact about this seat.
    */
   readonly tally?: number;
+  /** Whether the command zone is collapsed to a slim edge tab to free battlefield width. */
+  readonly collapsed?: boolean;
+  /** Toggles collapsing/expanding the command zone. Omitted in read-only renders. */
+  readonly onToggleCollapse?: () => void;
 }
 
 /** What the ledger under the card says about the tax already owed. */
@@ -75,7 +79,7 @@ function ledger(entry: CommanderCard): ReactElement {
 function commander(props: CommandZoneProps, entry: CommanderCard): ReactElement {
   const inert = entry.playable !== true;
   const onSelect = inert ? undefined : props.onSelect;
-  const onActivate = inert ? undefined : props.onActivate;
+  const onActivate = inert || entry.picked === true ? undefined : props.onActivate;
   const onMenu = inert ? undefined : props.onMenu;
   const picker = props.pickerFor?.(entry.key, entry.card.name) ?? null;
   return createElement(
@@ -86,6 +90,7 @@ function commander(props: CommandZoneProps, entry: CommanderCard): ReactElement 
       card: entry.card,
       art: entry.art ?? null,
       selected: props.selectedKey === entry.key,
+      picked: entry.picked === true,
       permanentKey: entry.key,
       ...(props.pointed?.has(entry.key) === true ? { pointed: true } : {}),
       ...(picker === null ? {} : { picker }),
@@ -98,9 +103,33 @@ function commander(props: CommandZoneProps, entry: CommanderCard): ReactElement 
 }
 
 export function CommandZone(props: CommandZoneProps): ReactElement {
+  const collapsed = props.collapsed === true && props.onToggleCollapse !== undefined;
+  const ready = props.commanders.some((entry) => entry.playable === true);
+  const toggle =
+    props.onToggleCollapse === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-command__toggle',
+            'aria-expanded': !collapsed,
+            'aria-label': collapsed ? `Expand ${props.label}` : `Collapse ${props.label}`,
+            'data-ready': ready ? 'true' : 'false',
+            onClick: props.onToggleCollapse,
+          },
+          collapsed
+            ? createElement('span', { 'aria-hidden': true }, '◂')
+            : createElement('span', { 'aria-hidden': true }, '▸'),
+          collapsed ? createElement('span', null, 'Cmd') : null,
+        );
   return createElement(
     'div',
-    { className: 'mtg-command' },
+    {
+      className: 'mtg-command',
+      ...(collapsed ? { 'data-collapsed': 'true' } : {}),
+    },
+    toggle,
     createElement(Zone, {
       label: props.label,
       items: props.commanders.map((entry) => commander(props, entry)),

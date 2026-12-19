@@ -39,7 +39,7 @@
  */
 import { useEffect, useState } from 'react';
 import { crampedTable, watchCrampedTable } from './collapse-preference';
-import { SHORT_VIEWPORT_QUERY } from '../../styles/board/geometry';
+import { PHONE_MAX_REM, SHORT_VIEWPORT_QUERY } from '../../styles/board/geometry';
 
 /** The primary input, asked of the host directly. */
 export const COARSE_POINTER_QUERY = '(pointer: coarse)';
@@ -59,6 +59,12 @@ export function useCoarsePointer(): boolean {
 
 export function useLandscapeTouch(): boolean {
   return usePointerQuery(LANDSCAPE_TOUCH_QUERY);
+}
+
+export function usePhonePlay(): boolean {
+  return usePointerQuery(
+    `${COARSE_POINTER_QUERY} and (max-width: ${String(PHONE_MAX_REM)}rem), ${LANDSCAPE_TOUCH_QUERY}`,
+  );
 }
 
 function usePointerQuery(query: string): boolean {

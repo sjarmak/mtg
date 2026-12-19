@@ -41,7 +41,14 @@ import type { RailSection } from '../../panel/ContextRail';
 import { SplitHandle } from '../../panel/SplitHandle';
 import { splitStyle, useSplit } from '../../panel/split';
 import { railSplitHandle, railSplitStyle, useRailSplit } from './rail-split';
-import { useStoredCollapse } from '../play/collapse-preference';
+import { useCollapsePreference, useStoredCollapse } from '../play/collapse-preference';
+import { useDismissable } from '../play/dismiss';
+import { asContainer } from '../play/focus';
+import type { ContainerNode } from '../play/focus';
+import { FULL_VIEW_SUFFIX, FullCardView } from '../play/full-view';
+import type { InspectedCard } from '../play/inspect';
+import { COARSE_POINTER_QUERY, useCoarsePointer } from '../play/pointer';
+import { SCREEN_QUERY } from '../../styles/panel';
 import { cardGroupingFacts, cardStripFacts } from '../deck/build';
 import { GROUPINGS } from '../deck/grouping';
 import type { GroupingFacts } from '../deck/grouping';
@@ -51,6 +58,7 @@ import { packOrder } from './pack-order';
 import { useDraftRatingsSwitch } from './rating-switch';
 import { usePickClock, usePickClockSwitch } from './pick-clock';
 import { DraftStrip } from './DraftStrip';
+import type { DraftStripMeta } from './DraftStrip';
 import { DEFAULT_PICK_DESTINATION, usePickSplit } from './pick-split';
 import {
   MOVE_TO_DECK_LABEL,
@@ -83,9 +91,17 @@ export interface DraftCardPresentation<CardType> {
       /** Which printed face to draw; absent means the front. */
       readonly faceIndex?: number;
       readonly onSelect?: () => void;
+      readonly onActivate?: () => void;
+      readonly onMenu?: () => void;
       readonly onHover?: (hovered: boolean) => void;
     },
   ) => ReactElement;
+  /**
+   * Resolves a card into the shared `FullCardView` inspection contract, when
+   * backed by a DSL card (`dslPresentation`). Absent falls back to `renderFace`
+   * inside the same `.mtg-fullview` overlay.
+   */
+  readonly inspectableOf?: (card: CardType) => InspectedCard;
   /**
    * The names of a card's printed faces, when a card can have more than one.
    * A DSL card has one face and states nothing; a printed split card states
@@ -120,7 +136,14 @@ export interface DraftCardRating {
   readonly buildAround?: number | null;
 }
 
-export interface DraftPackSurfaceProps<CardType> {
+interface RemotePackControls {
+  readonly header: ReactNode;
+  readonly emptyPack: ReactNode;
+  readonly packLabel: string;
+  readonly onPick: (index: number, accepted: () => void) => void;
+}
+
+interface DraftPackContent<CardType> {
   readonly draft: { readonly picks: { readonly length: number } };
   /** The pack owing a choice. Separate from `draft` because it is never null here. */
   readonly next: {
@@ -131,8 +154,6 @@ export interface DraftPackSurfaceProps<CardType> {
   };
   /** Everything this seat has taken so far, in pick order. */
   readonly pool: readonly CardType[];
-  readonly onPick: (card: CardType) => void;
-  readonly onNewDraft: () => void;
   readonly presentation: DraftCardPresentation<CardType>;
   /**
    * Names this draft for the deck and sideboard split (`./pick-split.ts`), so
@@ -148,15 +169,26 @@ export interface DraftPackSurfaceProps<CardType> {
   };
 }
 
-export type DraftPackProps = Omit<DraftPackSurfaceProps<DslCard>, 'presentation'> & {
-  readonly artFor?: PositionArt;
-  /**
-   * The staged set's whole card pool, so a rating is scaled between the
-   * worst and best spell *in this set* rather than in whichever pack is on
-   * screen. Absent draws no rating at all (`ratingOf`'s contract above).
-   */
-  readonly cards?: readonly DslCard[];
-};
+interface LocalPackControls<CardType> {
+  readonly onPick: (card: CardType) => void;
+  readonly onNewDraft: () => void;
+  readonly onBack?: () => void;
+  readonly stripMeta?: DraftStripMeta;
+}
+
+export type DraftPackSurfaceProps<CardType> = DraftPackContent<CardType> &
+  (LocalPackControls<CardType> | { readonly remote: RemotePackControls });
+
+export type DraftPackProps = Omit<DraftPackContent<DslCard>, 'presentation'> &
+  LocalPackControls<DslCard> & {
+    readonly artFor?: PositionArt;
+    /**
+     * The staged set's whole card pool, so a rating is scaled between the
+     * worst and best spell *in this set* rather than in whichever pack is on
+     * screen. Absent draws no rating at all (`ratingOf`'s contract above).
+     */
+    readonly cards?: readonly DslCard[];
+  };
 
 /**
  * Which card in the pack is under inspection.
@@ -172,9 +204,69 @@ interface Selection {
   readonly index: number;
 }
 
+type InspectedTarget =
+  | { readonly kind: 'pack'; readonly at: number; readonly index: number }
+  | { readonly kind: 'pool'; readonly index: number };
+
+function DraftFullCardView<CardType>(props: {
+  readonly card: CardType;
+  readonly presentation: DraftCardPresentation<CardType>;
+  readonly phone: boolean;
+  readonly controls: ReactNode;
+  readonly onClose: () => void;
+}): ReactElement {
+  const box = useRef<ContainerNode | null>(null);
+  const [faceIndex, setFaceIndex] = useState(0);
+  useDismissable({ open: true, within: (): ContainerNode | null => box.current, onDismiss: props.onClose });
+  const name = props.presentation.nameOf(props.card);
+  const faces = props.presentation.facesOf?.(props.card) ?? [];
+  const currentFace = faceIndex < faces.length ? faceIndex : 0;
+  return createElement(
+    'div',
+    {
+      className: 'mtg-fullview',
+      role: 'dialog',
+      'aria-label': `${name}, ${FULL_VIEW_SUFFIX}`,
+      ...(props.phone ? { 'aria-modal': true } : {}),
+    },
+    createElement(
+      'div',
+      {
+        className: 'mtg-fullview__card',
+        ref: (node: unknown): void => {
+          box.current = asContainer(node);
+        },
+      },
+      props.presentation.renderFace(props.card, {
+        key: props.presentation.keyOf(props.card),
+        size: 'full',
+        faceIndex: currentFace,
+      }),
+      createElement(FaceFlip, {
+        cardName: name,
+        faces,
+        index: currentFace,
+        onFlip: setFaceIndex,
+      }),
+      props.controls,
+      props.phone
+        ? createElement(
+            'button',
+            {
+              className: 'mtg-btn mtg-fullview__close',
+              type: 'button',
+              autoFocus: true,
+              onClick: props.onClose,
+            },
+            'Close',
+          )
+        : null,
+    ),
+  );
+}
+
 const CARD_SECTION = 'Card';
-const CARD_SECTION_GUIDANCE =
-  'Point at a card in the pack, or choose one from the pool, to read it here. Press Pick to take the card you are reading.';
+const CARD_SECTION_GUIDANCE = 'Select a card.';
 
 /**
  * Where the two disclosures keep their answers, namespaced like the board's
@@ -325,6 +417,11 @@ export function dslPresentation(
     groupingFactsOf: cardGroupingFacts,
     stripFactsOf: (card, key) => cardStripFacts(card, key, 1),
     orderPack: packOrder,
+    inspectableOf: (card) => ({
+      key: card.id,
+      card,
+      art: artFor?.(card) ?? null,
+    }),
     ...(ratingOf === undefined ? {} : { ratingOf }),
     renderFace: (card, options) =>
       createElement(Card, {
@@ -335,6 +432,8 @@ export function dslPresentation(
         ...(options.selected === undefined ? {} : { selected: options.selected }),
         ...(options.autoFocus === undefined ? {} : { autoFocus: options.autoFocus }),
         ...(options.onSelect === undefined ? {} : { onSelect: options.onSelect }),
+        ...(options.onActivate === undefined ? {} : { onActivate: (): void => options.onActivate?.() }),
+        ...(options.onMenu === undefined ? {} : { onMenu: (): void => options.onMenu?.() }),
         ...(options.onHover === undefined
           ? {}
           : { onHover: (hovered: DslCard | null): void => options.onHover?.(hovered !== null) }),
@@ -381,12 +480,17 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // Which face of the card being read is turned up. Keyed by the card, so
   // pointing at the next card reads its front and not the back of the last.
   const [turned, setTurned] = useState<{ readonly key: string; readonly index: number } | null>(null);
+  const [inspected, setInspected] = useState<InspectedTarget | null>(null);
+  const touch = useCoarsePointer();
   const grouping = useDeckGrouping('draft-pool', GROUPINGS);
   // Where the pick about to be made goes, and where the picks already made
   // went. The destination falls back to the deck after every pick, as MTGO's
   // double click does: a choice that stuck would quietly send every later pick
   // to the sideboard after one deliberate one.
-  const [destination, setDestination] = useState<PickDestination>(DEFAULT_PICK_DESTINATION);
+  const [destinationAt, setDestinationAt] = useState<{
+    readonly at: number;
+    readonly into: PickDestination;
+  } | null>(null);
   const split = usePickSplit(
     props.splitKey,
     props.pool.map((card) => props.presentation.keyOf(card)),
@@ -400,12 +504,12 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // Whether the pool and the rail are drawn, or folded to their heads. View
   // state, not draft state, for the reason `../play/rail-collapse.ts` gives:
   // nothing here changes what a pick is.
-  const picks = useStoredCollapse(PICKS_COLLAPSE_KEY, false);
+  const picks = useCollapsePreference(PICKS_COLLAPSE_KEY, SCREEN_QUERY);
   // Stored as a "collapse" only because that is the stored boolean this file
   // already has; `collapsed` here means "drawn as full cards".
   const picksFull = useStoredCollapse(PICKS_FULL_KEY, false);
   const pickBar = useStoredCollapse(PICK_BAR_KEY, false);
-  const viewer = useStoredCollapse(VIEWER_COLLAPSE_KEY, false);
+  const viewer = useCollapsePreference(VIEWER_COLLAPSE_KEY, COARSE_POINTER_QUERY);
   const ratingsSwitch = useDraftRatingsSwitch();
   const { presentation } = props;
   const ratingOf = presentation.ratingOf;
@@ -419,6 +523,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         );
 
   const taken = props.draft.picks.length;
+  const remote = 'remote' in props ? props.remote : undefined;
+  const destination = destinationAt?.at === taken ? destinationAt.into : DEFAULT_PICK_DESTINATION;
   const chosenIndex = selection !== null && selection.at === taken ? selection.index : null;
   const chosen = chosenIndex === null ? null : (props.next.cards[chosenIndex] ?? null);
   const drafted = poolIndex === null ? null : (props.pool[poolIndex] ?? null);
@@ -445,12 +551,18 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       ? turned.index
       : 0;
 
-  // A pick lands at the end of the pool, so its position is the pool's length
-  // now. Recorded before the route is told, because the route may replace this
-  // screen with the builder on the last pick and the builder reads the record.
-  const take = (card: CardType, into: PickDestination): void => {
+  const place = (card: CardType, into: PickDestination): void => {
     split.place({ at: props.pool.length, key: presentation.keyOf(card) }, into);
-    setDestination(DEFAULT_PICK_DESTINATION);
+  };
+  const take = (card: CardType, into: PickDestination, index: number): void => {
+    setDestinationAt(null);
+    if ('remote' in props) {
+      setSelection(null);
+      setHover(null);
+      props.remote.onPick(index, () => place(card, into));
+      return;
+    }
+    place(card, into);
     props.onPick(card);
   };
   const move = (index: number): void => {
@@ -460,6 +572,17 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       { at: index, key: presentation.keyOf(card) },
       split.sideboard.has(index) ? 'deck' : 'sideboard',
     );
+  };
+  const commitPick = (card: CardType, index: number): void => {
+    // The pool grows by one and every index below it still names the card
+    // it named, but what the rail is showing is a card from the pack you
+    // just passed on. Cleared here so the next pack opens on its own prompt.
+    setPoolIndex(null);
+    // And a card read from the pool later opens on its front, whichever
+    // face it was picked on.
+    setTurned(null);
+    setInspected(null);
+    take(card, destination, index);
   };
 
   const select = (index: number): void => {
@@ -482,9 +605,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
               null,
               props.advice?.summary,
               reading === null
-                ? props.advice === undefined
-                  ? null
-                  : createElement('p', null, 'Point at or select a card to examine the tradeoffs.')
+                ? null
                 : createElement(
                     Fragment,
                     null,
@@ -525,7 +646,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // drawn in, through the same `onPick`, so an expired pick is an ordinary one.
   const clockSwitch = usePickClockSwitch();
   const clock = usePickClock({
-    enabled: clockSwitch.enabled,
+    enabled: remote === undefined && clockSwitch.enabled,
     packKey: `${String(taken)}/${String(props.next.round)}/${String(props.next.pickNumber)}`,
     packSize: props.next.cards.length,
     onExpire: (): void => {
@@ -536,7 +657,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       setTurned(null);
       // An expired pick goes to the main deck whatever the control says, which
       // is MTGO's rule: the reserved card "will be added to your main deck".
-      take(card, DEFAULT_PICK_DESTINATION);
+      take(card, DEFAULT_PICK_DESTINATION, chosenIndex ?? first?.index ?? 0);
     },
   });
 
@@ -546,22 +667,43 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       type: 'button',
       className: 'mtg-btn',
       'data-variant': 'primary',
+      'aria-label': chosen === null ? 'Pick a card' : `Pick ${presentation.nameOf(chosen)}`,
       disabled: chosen === null,
       onClick: (): void => {
-        if (chosen === null) return;
-        // The pool grows by one and every index below it still names the card
-        // it named, but what the rail is showing is a card from the pack you
-        // just passed on. Cleared here so the next pack opens on its own
-        // prompt.
-        setPoolIndex(null);
-        // And a card read from the pool later opens on its front, whichever
-        // face it was picked on.
-        setTurned(null);
-        take(chosen, destination);
+        if (chosen === null || chosenIndex === null) return;
+        commitPick(chosen, chosenIndex);
       },
     },
-    chosen === null ? 'Pick a card' : `Pick ${presentation.nameOf(chosen)}`,
+    chosen === null
+      ? 'Pick a card'
+      : createElement(
+          Fragment,
+          null,
+          'Pick ',
+          createElement('span', { className: 'mtg-draft__pick-name' }, presentation.nameOf(chosen)),
+        ),
   );
+  const inspectTarget: InspectedTarget | null =
+    drafted !== null && poolIndex !== null
+      ? { kind: 'pool', index: poolIndex }
+      : chosen !== null && chosenIndex !== null
+        ? { kind: 'pack', at: taken, index: chosenIndex }
+        : null;
+  const inspectButton = !touch
+    ? null
+    : createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn mtg-draft__inspect',
+          'aria-label': reading === null ? 'Inspect card' : `Inspect ${presentation.nameOf(reading)}`,
+          disabled: inspectTarget === null,
+          onClick: (): void => {
+            if (inspectTarget !== null) setInspected(inspectTarget);
+          },
+        },
+        'Inspect',
+      );
   // The commit and its destination, in the foot together. A fragment rather
   // than a wrapper, so the commit stays a direct child of the foot that the
   // phone's pinned bar and the idle-foot rule both select on.
@@ -571,33 +713,114 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         Fragment,
         null,
         commit,
-        destinationControl(destination, setDestination),
+        inspectButton,
+        remote !== undefined && props.next.cards.length === 0
+          ? null
+          : destinationControl(destination, (into): void => setDestinationAt({ at: taken, into })),
         pickBarToggle(pickBar),
       );
   const sideCount = props.pool.filter((_, at) => split.sideboard.has(at)).length;
+  const activeInspected =
+    inspected === null
+      ? null
+      : inspected.kind === 'pack'
+        ? inspected.at === taken && props.next.cards[inspected.index] !== undefined
+          ? {
+              kind: 'pack' as const,
+              index: inspected.index,
+              card: props.next.cards[inspected.index] as CardType,
+            }
+          : null
+        : props.pool[inspected.index] !== undefined
+          ? {
+              kind: 'pool' as const,
+              index: inspected.index,
+              card: props.pool[inspected.index] as CardType,
+            }
+          : null;
+  const inspectedControls =
+    activeInspected === null
+      ? null
+      : createElement(
+          Fragment,
+          null,
+          ratingOf === undefined || !ratingsSwitch.enabled
+            ? null
+            : ratingLine(ratingOf(activeInspected.card)),
+          activeInspected.kind === 'pack'
+            ? createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn',
+                  'data-variant': 'primary',
+                  onClick: (): void => commitPick(activeInspected.card, activeInspected.index),
+                },
+                `Pick ${presentation.nameOf(activeInspected.card)}`,
+              )
+            : createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn',
+                  onClick: (): void => {
+                    move(activeInspected.index);
+                    setInspected(null);
+                  },
+                },
+                split.sideboard.has(activeInspected.index) ? MOVE_TO_DECK_LABEL : MOVE_TO_SIDEBOARD_LABEL,
+              ),
+        );
+  const fullViewOverlay =
+    activeInspected === null
+      ? null
+      : presentation.inspectableOf !== undefined
+        ? createElement(FullCardView, {
+            card: presentation.inspectableOf(activeInspected.card),
+            phone: touch,
+            onClose: (): void => setInspected(null),
+            controls: inspectedControls,
+          })
+        : createElement(DraftFullCardView<CardType>, {
+            key: `${activeInspected.kind}:${String(activeInspected.index)}:${presentation.keyOf(activeInspected.card)}`,
+            card: activeInspected.card,
+            presentation,
+            phone: touch,
+            controls: inspectedControls,
+            onClose: (): void => setInspected(null),
+          });
 
   return createElement(
     'div',
-    { className: 'mtg-draft mtg-screen', ref: surface },
+    {
+      className: 'mtg-draft mtg-screen',
+      ...(touch ? { 'data-touch': 'true' } : {}),
+      ref: surface,
+    },
     // Spoken, not drawn. The page still has a heading a screen reader can jump
     // to; what it no longer has is 40px of the word "Draft" above a pack that
     // says so four ways. `../../styles/base.ts` owns the class.
     createElement('h1', { className: 'mtg-sr-only' }, 'Draft'),
-    createElement(DraftStrip, {
-      next: props.next,
-      taken,
-      hasAdvice: props.advice !== undefined,
-      viewerCollapsed: viewer.collapsed,
-      onExpandViewer: viewer.expand,
-      surface,
-      hasRatingSource,
-      ratingSource,
-      ratingsEnabled: ratingsSwitch.enabled,
-      onToggleRatings: (): void => ratingsSwitch.setEnabled(!ratingsSwitch.enabled),
-      onNewDraft: props.onNewDraft,
-      clock,
-      onToggleClock: (): void => clockSwitch.setEnabled(!clockSwitch.enabled),
-    }),
+    'remote' in props
+      ? props.remote.header
+      : createElement(DraftStrip, {
+          next: props.next,
+          taken,
+          hasAdvice: props.advice !== undefined,
+          viewerCollapsed: viewer.collapsed,
+          onExpandViewer: viewer.expand,
+          surface,
+          hasRatingSource,
+          ratingSource,
+          ratingsEnabled: ratingsSwitch.enabled,
+          onToggleRatings: (): void => ratingsSwitch.setEnabled(!ratingsSwitch.enabled),
+          onNewDraft: props.onNewDraft,
+          ...(props.onBack === undefined ? {} : { onBack: props.onBack }),
+          ...(props.stripMeta === undefined ? {} : { stripMeta: props.stripMeta }),
+          touch,
+          clock,
+          onToggleClock: (): void => clockSwitch.setEnabled(!clockSwitch.enabled),
+        }),
     createElement(
       'div',
       // The rail collapses to its head, and the commit moves rather than
@@ -631,69 +854,65 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         createElement(
           'div',
           { className: 'mtg-work__scroll' },
-          createElement(
-            'div',
-            {
-              className: 'mtg-thumbs mtg-thumbs--pack',
-              role: 'group',
-              'aria-label': `Draft pack ${String(props.next.round)}, pick ${String(props.next.pickNumber)}`,
-            },
-            // The route's own reading order (rarest first, or best rated first
-            // where the format has ratings and the switch is on) rather than
-            // the order the sheets dealt, and the dealt index travels with the
-            // card because that index is what a selection names. `./pack-order.ts`
-            // argues both; `ratingsSwitch` is what lets a route drop back to
-            // rarest-first without a second reading of `presentation.ratingOf`.
-            ...presentation
-              .orderPack(props.next.cards, { ratingsShown: ratingsSwitch.enabled })
-              .map(({ card, index }, slot) =>
-                presentation.renderFace(card, {
-                  key: `${String(props.next.round)}/${String(props.next.pickNumber)}/${String(index)}/${presentation.keyOf(card)}`,
-                  // A pack is a reading surface, so it uses the same complete
-                  // face as deckbuilding and the preview rail. Reusing the
-                  // battlefield's adaptive `board` face made each card trade
-                  // picture against rules text independently, which left a pack
-                  // looking like a mixture of unrelated crops and text panels.
-                  // The grid still scales this one face down on phones; it does
-                  // not substitute a second card anatomy.
-                  size: 'full',
-                  selected: index === chosenIndex,
-                  // Every pack after the first: committing removes the button
-                  // that was pressed, and without this focus falls to the body —
-                  // a keyboard player would have to tab back in from the top of
-                  // the document once per pick.
-                  //
-                  // Not the first, which is `mtg-dcxg.5`. Nothing has been
-                  // pressed on a pack that opens with the route, so there is no
-                  // focus to give back, and the ring an autofocus paints on the
-                  // opening face reads as a choice: the 2026-08-23 sweep's
-                  // `out/shots/route-draft.portrait.png` shows the first card of
-                  // the pack ringed above a rail saying "Choose a card in the
-                  // pack to read it here". A tap is what selects here, and until
-                  // there has been one the pack draws nothing as chosen.
-                  autoFocus: slot === 0 && taken > 0,
-                  onSelect: (): void => select(index),
-                  // Reading, never choosing: the panel fills while the pointer
-                  // crosses the pack and the commit button below it keeps naming
-                  // whatever was actually chosen.
-                  onHover: (isHovered: boolean): void => {
-                    if (isHovered) {
-                      setHover({ at: taken, index });
-                      return;
-                    }
-                    // Only the face that is still holding the panel may empty it.
-                    // A pointer crossing from one card to the next delivers the
-                    // leave and the enter in that order, but focus does not: a
-                    // click moves focus to the pressed face before the old one
-                    // blurs, and an unguarded clear would blank the panel on the
-                    // way into a card.
-                    setHover((seen) =>
-                      seen !== null && seen.at === taken && seen.index === index ? null : seen,
+          remote !== undefined && props.next.cards.length === 0
+            ? remote.emptyPack
+            : createElement(
+                'div',
+                {
+                  className: 'mtg-thumbs mtg-thumbs--pack',
+                  role: 'group',
+                  'aria-label':
+                    remote?.packLabel ??
+                    `Draft pack ${String(props.next.round)}, pick ${String(props.next.pickNumber)}`,
+                },
+                // The route's own reading order (rarest first, or best rated first
+                // where the format has ratings and the switch is on) rather than
+                // the order the sheets dealt, and the dealt index travels with the
+                // card because that index is what a selection names. `./pack-order.ts`
+                // argues both; `ratingsSwitch` is what lets a route drop back to
+                // rarest-first without a second reading of `presentation.ratingOf`.
+                ...presentation
+                  .orderPack(props.next.cards, { ratingsShown: ratingsSwitch.enabled })
+                  .map(({ card, index }, slot) => {
+                    const rating = ratingsSwitch.enabled ? (ratingOf?.(card) ?? null) : null;
+                    return createElement(
+                      'div',
+                      {
+                        key: `${String(props.next.round)}/${String(props.next.pickNumber)}/${String(index)}/${presentation.keyOf(card)}`,
+                        className: 'mtg-draft__slot',
+                      },
+                      presentation.renderFace(card, {
+                        size: 'full',
+                        selected: index === chosenIndex,
+                        autoFocus: slot === 0 && (taken > 0 || remote !== undefined),
+                        onSelect: (): void => select(index),
+                        onActivate: (): void => commitPick(card, index),
+                        onMenu: (): void => {
+                          select(index);
+                          setInspected({ kind: 'pack', at: taken, index });
+                        },
+                        onHover: (isHovered: boolean): void => {
+                          if (isHovered) {
+                            setHover({ at: taken, index });
+                            return;
+                          }
+                          setHover((seen) =>
+                            seen !== null && seen.at === taken && seen.index === index ? null : seen,
+                          );
+                        },
+                      }),
+                      ratingOf === undefined || !ratingsSwitch.enabled
+                        ? null
+                        : createElement(
+                            'span',
+                            { className: 'mtg-draft__grade', title: ratingText(rating) },
+                            rating === null || rating.value === null
+                              ? 'Unranked'
+                              : `${rating.value.toFixed(1)}/5`,
+                          ),
                     );
-                  },
-                }),
+                  }),
               ),
-          ),
         ),
         // The divider, drawn only when there is a pool to divide from: before
         // the first pick the pack has the column to itself and there is no
@@ -738,14 +957,21 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 ),
                 picks.collapsed
                   ? null
-                  : createElement(GroupingControl, {
-                      pane: POOL_SECTION,
-                      // Every axis: a drafted pool is DSL cards, so each of them
-                      // can answer rarity as well as the other three.
-                      offered: GROUPINGS,
-                      state: grouping,
-                    }),
-                picks.collapsed ? null : picksViewToggle(picksFull),
+                  : createElement(
+                      'details',
+                      { className: 'mtg-draft__pool-display' },
+                      createElement('summary', null, 'Display'),
+                      createElement(
+                        'div',
+                        { className: 'mtg-toolbar' },
+                        createElement(GroupingControl, {
+                          pane: POOL_SECTION,
+                          offered: GROUPINGS,
+                          state: grouping,
+                        }),
+                        picksViewToggle(picksFull),
+                      ),
+                    ),
                 picksToggle(picks),
               ),
               picks.collapsed
@@ -778,6 +1004,11 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                                 setPoolIndex(index);
                                 setSection(CARD_SECTION);
                               },
+                              onMenu: (): void => {
+                                setPoolIndex(index);
+                                setSection(CARD_SECTION);
+                                setInspected({ kind: 'pool', index });
+                              },
                             }),
                           ),
                         )
@@ -785,6 +1016,11 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                           pool: props.pool,
                           sideboard: split.sideboard,
                           onMove: (pick): void => move(pick.index),
+                          onInspect: (pick): void => {
+                            setPoolIndex(pick.index);
+                            setSection(CARD_SECTION);
+                            setInspected({ kind: 'pool', index: pick.index });
+                          },
                           grouping: grouping.grouping,
                           selectedKey:
                             poolIndex === null
@@ -800,16 +1036,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
             ),
         // The commit, under the pack while the rail that usually carries it is
         // shut. Never both at once and never neither.
-        viewer.collapsed
-          ? createElement(
-              'div',
-              { className: 'mtg-rail__foot' },
-              commitRow,
-              pickBar.collapsed
-                ? null
-                : createElement('p', { className: 'mtg-rail__note' }, CARD_SECTION_GUIDANCE),
-            )
-          : null,
+        viewer.collapsed ? createElement('div', { className: 'mtg-rail__foot' }, commitRow) : null,
       ),
       viewer.collapsed ? null : railSplitHandle(railSplit),
       createElement(ContextRail, {
@@ -822,6 +1049,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         foot: commitRow,
       }),
     ),
+    fullViewOverlay,
   );
 }
 

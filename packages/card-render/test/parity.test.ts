@@ -1257,15 +1257,15 @@ describe('the two renderers draw the same face', () => {
     }
   });
 
-  it('sizes the art window from one ratio', () => {
+  it('shares the standard illustration window ratio', () => {
     const printed = CARD_GEOMETRY.art.width / CARD_GEOMETRY.art.height;
     expect(printed).toBeCloseTo(ART_WINDOW.width / ART_WINDOW.height, 6);
     expect(uiStyleSheet()).toContain(
-      `aspect-ratio: ${String(ART_WINDOW.width)} / ${String(ART_WINDOW.height)}`,
+      `aspect-ratio: ${String(ART_WINDOW.width)} / ${String(ART_WINDOW.height)};`,
     );
   });
 
-  it('keeps nonland art uniform and gives only lands the taller window, on both faces', () => {
+  it('keeps web art uniform while printed lands retain their taller window', () => {
     const walker = onlyWalker('planeswalker-ultimate');
     const printed = cardGeometry(walker).art;
     expect(printed.width / printed.height).toBeCloseTo(
@@ -1273,7 +1273,7 @@ describe('the two renderers draw the same face', () => {
       6,
     );
     expect(uiStyleSheet()).toContain(
-      `aspect-ratio: ${String(PLANESWALKER_ART_WINDOW.width)} / ${String(PLANESWALKER_ART_WINDOW.height)}`,
+      `aspect-ratio: ${String(ART_WINDOW.width)} / ${String(ART_WINDOW.height)};`,
     );
     expect(PLANESWALKER_ART_WINDOW).toEqual(ART_WINDOW);
     expect(cardGeometry(wordiest()).art).toEqual(CARD_GEOMETRY.art);

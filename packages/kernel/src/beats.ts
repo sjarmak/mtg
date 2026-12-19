@@ -251,6 +251,7 @@ const DEPARTURE_ZONES: Readonly<Record<ZoneId, DepartureZone | null>> = {
   battlefield: null,
   stack: null,
   command: null,
+  landStation: null,
 };
 
 /**

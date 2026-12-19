@@ -8,8 +8,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
-    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
+    "bridgeSha256": "38cab9a317a9e0c3d154297fc71bc8c2c06d779f3ac664275373d9298c2967f8",
+    "adapterSha256": "f74a5b260ed0e7d1786d82d9e07d385d3cc9ebc32686e0c8b2fe62d541ec6b7f",
     "protocolVersion": 2
   },
   "catalogs": [
@@ -3078,7 +3078,7 @@
       "triggerModes": [
         "AttackersDeclared"
       ],
-      "status": "partial"
+      "status": "requirements-covered"
     },
     {
       "physicalId": "dom-printed-v1:0196:c896643e-eeef-49a6-a1ca-2577b55af2b0",
@@ -22056,7 +22056,7 @@
         "path": "g/grand_warlord_radha.txt",
         "sha256": "7fc5faa30b1c3e089ae569af03e8e494087bd9d1f593d8693df86edc4c92a87d"
       },
-      "status": "partial",
+      "status": "requirements-covered",
       "review": "complete",
       "lines": [
         {
@@ -22295,7 +22295,7 @@
         },
         {
           "id": "unreviewed-split-mana-trigger",
-          "description": "Issue #390: prove the attack trigger's split-mana amount, color choices, persistence and spending before re-admission; the current bridge name guard refuses this source.",
+          "description": "Issue #390: the attack trigger's split-mana amount, color choices, persistence and spending, witnessed on installed Forge with Radha under the local controller and under Forge's engine.",
           "lines": [
             6,
             7,
@@ -22309,10 +22309,47 @@
             "local",
             "engine"
           ],
-          "claims": [],
+          "claims": [
+            {
+              "controller": "local",
+              "receiptId": "dom-radha-local-split-mana-v1",
+              "assertions": [
+                "retains and spends Radha's 3 attacker mana for seat 0 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            },
+            {
+              "controller": "local",
+              "receiptId": "dom-radha-local-single-attacker-v1",
+              "assertions": [
+                "retains and spends Radha's 1 attacker mana for seat 1 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            },
+            {
+              "controller": "engine",
+              "receiptId": "dom-radha-engine-split-mana-v1",
+              "assertions": [
+                "lets Forge's engine attack with Radha's team, then spend and retain the trigger mana for seat 1 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            }
+          ],
           "covered": {
-            "local": false,
-            "engine": false
+            "local": true,
+            "engine": true
           },
           "missingDependencies": {
             "local": [],
@@ -58413,12 +58450,12 @@
   "summary": {
     "printings": 280,
     "scripts": 265,
-    "requirementsCovered": 257,
-    "partial": 8,
+    "requirementsCovered": 258,
+    "partial": 7,
     "missingReview": 0
   },
   "plan": {
     "path": "coverage-plan.json",
-    "sha256": "647377f3a5bfee89f3ba457036b46790fce255a323e5169add5b73dff879c3d0"
+    "sha256": "c53bb32936454aeb85c07b27d49496559732f29622c0897842f98c3aea8a68c5"
   }
 }

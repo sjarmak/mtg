@@ -125,6 +125,11 @@ async function drive(width: number, height: number): Promise<readonly Reading[]>
     );
   const read = async (): Promise<Reading> => {
     await frame();
+    await evaluate(`(() => {
+      const toggle = document.querySelector('.mtg-builder-tools-toggle');
+      if (toggle?.getClientRects().length && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+    })()`);
+    await frame();
     return (await evaluate(READ)) as Reading;
   };
   const key = async (letter: string, modifiers: number): Promise<void> => {

@@ -138,17 +138,27 @@ describe('a card in your hand moves where you drag it', () => {
           const third = before.centers[2];
           const fourth = before.centers[3];
           if (start === undefined || third === undefined || fourth === undefined) {
-            throw new Error(`${String(width)}x${String(height)}: the hand drew ${String(before.keys.length)} cards`);
+            throw new Error(
+              `${String(width)}x${String(height)}: the hand drew ${String(before.keys.length)} cards`,
+            );
           }
           // Between the third and fourth cards' centers: past the third, so the
           // card lands third, and short of the fourth.
           const dropX = (third[0] + fourth[0]) / 2;
           if (gesture === 'mouse') {
             const press = { x: start[0], y: start[1], button: 'left', clickCount: 1 };
-            await client.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: start[0], y: start[1] }, sid);
+            await client.call(
+              'Input.dispatchMouseEvent',
+              { type: 'mouseMoved', x: start[0], y: start[1] },
+              sid,
+            );
             await client.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...press }, sid);
             for (const [x, y] of path(start, [dropX, start[1] - 12])) {
-              await client.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }, sid);
+              await client.call(
+                'Input.dispatchMouseEvent',
+                { type: 'mouseMoved', x, y, button: 'left', buttons: 1 },
+                sid,
+              );
             }
             await client.call(
               'Input.dispatchMouseEvent',
@@ -158,7 +168,10 @@ describe('a card in your hand moves where you drag it', () => {
           } else {
             const moves =
               gesture === 'lift'
-                ? [...path(start, [start[0], start[1] - 30], 4), ...path([start[0], start[1] - 30], [dropX, start[1] - 30])]
+                ? [
+                    ...path(start, [start[0], start[1] - 30], 4),
+                    ...path([start[0], start[1] - 30], [dropX, start[1] - 30]),
+                  ]
                 : path(start, [start[0] + 60, start[1]]);
             await client.call(
               'Input.dispatchTouchEvent',
@@ -166,7 +179,11 @@ describe('a card in your hand moves where you drag it', () => {
               sid,
             );
             for (const [x, y] of moves) {
-              await client.call('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y, id: 1 }] }, sid);
+              await client.call(
+                'Input.dispatchTouchEvent',
+                { type: 'touchMove', touchPoints: [{ x, y, id: 1 }] },
+                sid,
+              );
             }
             await client.call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sid);
           }
@@ -186,7 +203,12 @@ describe('a card in your hand moves where you drag it', () => {
             if (gesture === 'swipe') {
               expect(after.keys, `${where}: a sideways swipe moved a card`).toEqual(before.keys);
             } else {
-              expect(after.keys, `${where}: the card did not land third`).toEqual([second, third, first, ...rest]);
+              expect(after.keys, `${where}: the card did not land third`).toEqual([
+                second,
+                third,
+                first,
+                ...rest,
+              ]);
             }
             // The drop is over: nothing is left lifted, no picker opened under
             // the release, and the game heard nothing.

@@ -77,14 +77,10 @@ describe('authentic reference-card illustrations', () => {
     const printed = artResolver(manifest)(manifestCard());
     const generated = artResolver(manifest)(manifestCard());
 
-    expect(printed).toEqual({
-      src: scryfallCardImageUrl(SCRYFALL_ID),
-      alt: 'Ajani Goldmane illustration, M11 #1',
-    });
-    expect(generated).toEqual({
-      src: scryfallCardImageUrl(SCRYFALL_ID),
-      alt: 'Ajani Goldmane illustration, M11 #1',
-    });
+    const cdnSrc = 'https://cards.scryfall.io/art_crop/front/2/d/2d911053-a026-4b20-ba2d-dbcc367c1413.jpg';
+    const expected = { src: cdnSrc, alt: 'Ajani Goldmane illustration, M11 #1' };
+    expect(printed).toEqual(expected);
+    expect(generated).toEqual(expected);
     expect(scryfallCardImageUrl(SCRYFALL_ID)).toContain('version=art_crop');
     expect(scryfallCardImageUrl(SCRYFALL_ID)).not.toContain('version=normal');
   });

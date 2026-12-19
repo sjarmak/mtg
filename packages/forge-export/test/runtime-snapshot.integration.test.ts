@@ -27,13 +27,12 @@ forgeIt(
         resolve: {
           alias: {
             '@mtg/engine': resolve('packages/engine/src/index.ts'),
-            '@mtg/dsl': resolve('packages/dsl/src/index.ts'),
           },
         },
         build: {
           outDir: join(root, 'bundle'),
           lib: {
-            entry: resolve('packages/forge-export/src/observed/installed.ts'),
+            entry: resolve('packages/forge-export/src/observed/stock-adapter.ts'),
             formats: ['es'],
             fileName: () => 'adapter.mjs',
           },

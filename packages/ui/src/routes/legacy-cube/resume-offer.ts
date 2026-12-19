@@ -53,7 +53,7 @@ export function cubeResume(
       ? legacyCubeDraftPool(catalog, 'forge-ready', forgeReady)
       : legacyCubeDraftPool(catalog, 'full');
   const read = resumeLegacyCube(session, pool);
-  if (!read.ok) return { kind: 'stale' };
+  if (!read.ok) return { kind: 'none' };
   return {
     kind: 'offer',
     note: draftCubeResumeNote(read.picksMade),

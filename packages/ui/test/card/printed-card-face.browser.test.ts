@@ -292,9 +292,13 @@ function completeCatalogMeasure(selector: string, standardArt = false): string {
     const id = card.getAttribute('data-physical-id') ?? 'missing physical id';
     physicalIds.add(id);
     const box = card.getBoundingClientRect();
-    const art = card.querySelector('[data-region="art"]').getBoundingClientRect();
+    const artWindow = card.querySelector('[data-region="art"]');
+    const art = artWindow.getBoundingClientRect();
+    const artStyle = getComputedStyle(artWindow);
+    const artWidth = art.width - parseFloat(artStyle.borderLeftWidth) - parseFloat(artStyle.borderRightWidth);
+    const artHeight = art.height - parseFloat(artStyle.borderTopWidth) - parseFloat(artStyle.borderBottomWidth);
     if (${String(standardArt)} && card.dataset.largeArt !== 'true' &&
-        Math.abs(art.height - art.width * ${String(ART_WINDOW.height / ART_WINDOW.width)}) > 0.5) {
+        Math.abs(artHeight - artWidth * ${String(ART_WINDOW.height / ART_WINDOW.width)}) > 0.5) {
       failures.push(id + ': art window differs from standard card proportions');
     }
     const regions = card.querySelectorAll('[data-region="title"], [data-region="art"], [data-region="type"], [data-region="rules"]');
@@ -453,9 +457,10 @@ describe('official-card shared-frame geometry', () => {
             `${name} uses the same illustration height as every nonland`,
           ).toBeLessThanOrEqual(0.5);
         }
-        expect(taiga.artHeight, 'a mana-only land receives the taller illustration').toBeGreaterThan(
-          printed.artHeight * 1.15,
-        );
+        expect(
+          Math.abs(taiga.artHeight - printed.artHeight),
+          'lands keep the standard illustration height',
+        ).toBeLessThanOrEqual(0.5);
         expect(
           Math.abs(woodedFoothills.artHeight - printed.artHeight),
           'a rules-heavy land keeps the ordinary illustration height',
@@ -470,7 +475,7 @@ describe('official-card shared-frame geometry', () => {
   );
 
   browserIt(
-    'keeps draft illustration windows uniform except for the deliberate land enlargement',
+    'keeps draft illustration windows uniform for creatures, lands and planeswalkers',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-draft-art-window-'));
       const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-draft-art-window-chrome-'));
@@ -507,7 +512,7 @@ describe('official-card shared-frame geometry', () => {
         expect(Math.abs(creature.artHeight - ordinary.artHeight)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(planeswalker.artHeight - ordinary.artHeight)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(vivien.artHeight - ordinary.artHeight)).toBeLessThanOrEqual(0.5);
-        expect(simpleLand.artHeight).toBeGreaterThan(ordinary.artHeight * 1.15);
+        expect(Math.abs(simpleLand.artHeight - ordinary.artHeight)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(wordyLand.artHeight - ordinary.artHeight)).toBeLessThanOrEqual(0.5);
         expect(Math.abs(creature.rulesHeight - ordinary.rulesHeight)).toBeLessThanOrEqual(0.5);
         expect(riftSower.rulesOverflow).toBe(0);

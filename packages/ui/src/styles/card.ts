@@ -57,12 +57,10 @@ import {
   LOYALTY_SHIELD_FLAT,
   LOYALTY_SHIELD_POINTS,
   LOYALTY_SHIELD_SHARE,
-  LAND_ART_WINDOW,
   NAME_FIT_STEPS,
   RULES_TEXT_REM,
   RULES_TEXT_SHARE,
   PIP_GLYPH_SCALE,
-  PLANESWALKER_ART_WINDOW,
   PRINTED_RULES_FIT_STEPS,
   RARITY_SEAL_INK,
   RULES_FIT_STEPS,
@@ -83,7 +81,12 @@ import { COLOR_IDENTITIES } from './tokens';
  * printed cost say the same thing: both resolve through this mapping, so a
  * strip cannot be tinted a red the pips would not have drawn.
  */
-const FRAMED_SELECTORS: readonly string[] = ['.mtg-card', '.mtg-deck-card', '.mtg-strips__card'];
+const FRAMED_SELECTORS: readonly string[] = [
+  '.mtg-card',
+  '.mtg-deck-card',
+  '.mtg-strips__card',
+  '.mtg-deckcard',
+];
 
 const identityRules = COLOR_IDENTITIES.map(
   (identity) =>
@@ -472,148 +475,6 @@ const PENDING_LABEL_MIN_REM = 5;
 const BOARD_TYPE_LINE_MIN_REM = 5;
 
 /**
- * How many lines the name and the type line may take on the played table before
- * they are cut.
- *
- * `mtg-9k0`: ten of ten type lines visible at one moment were clipped — the list
- * includes `Basic Land — Mountain` cut by 22px and `Legendary Artifact —
- * Equipment` cut by 65px — and two of four battlefield names with them
- * (`Brigand Skirmisher` by 4px, `Nightclad Clan Blademaster` by 17px). The rule that
- * cut both is `white-space: nowrap` with an ellipsis, which the full face wears
- * for a stated reason (`FACE_TRIM`: with the art window fixed, a wrapped line
- * above the rules box is height the fit ladder is not told about, and three of
- * the eighty faces got an 86.7px rules box where the rest got 100.9px).
- *
- * **That reason does not hold at board size and never did.** This face's window
- * is `aspect-ratio: auto` and takes whatever the rest of the column leaves, so
- * there is no constant box for a second line to falsify; the picture absorbs it
- * the way it absorbs every other region here. So on this face both lines wrap.
- *
- * Bounded rather than unbounded, because a card whose lower half is its own type
- * line is worse than one that cut it. Measured against the flagship set, whose
- * longest type line is 35 characters: at the 137px face a 1600x1000 window draws
- * four permanents a side at, the type bar sets about 17.8 characters a line, so
- * two lines carry the longest line in the set and none of the eight faces on
- * that board is cut. Below about a 130px face some are, and the whole line is
- * still in the face's `title` and its `aria-label` (`../card/Card.ts`,
- * `faceDetailText` and `faceAccessibleName`) as it was when it was ellipsized.
- * Below `BOARD_TYPE_LINE_MIN_REM` the type bar is not drawn at all, which is the
- * older decision this one sits inside; the name bar is drawn at every width.
- *
- * The cut is quantized to whole line boxes, so a line past the budget is
- * dropped whole instead of being sliced through the middle of its glyphs. It was
- * `max-height` in the `lh` unit, which is quantized on the line the *element*
- * sets and is off by whatever padding shares the box: read back at a 26px name
- * bar the fourth line's ascenders were drawn and then sliced across, which is
- * `overflow: clip` doing exactly what it says and nobody asking for it. The
- * budget is `-webkit-line-clamp` now, which counts line boxes rather than
- * pixels, so the padding cannot leak a sliver of a line.
- *
- * **The name gets a line the type line does not, and the reason is that they
- * break differently.** A type line breaks at the em dash and reads as two facts;
- * a name breaks between whole words, so its line count is set by its longest
- * *word* rather than by its length, and no character ladder can predict it — a
- * flagship name of 23 characters over three words takes three lines at the
- * 89.3px face a 1280x800 window draws four permanents a side at, because its two
- * longest words do not share a line at any size it is still readable at, while a
- * 30-character name of five short words takes two. Measured with
- * `../../tools/card-uniformity.ts` over the flagship set at three viewports and
- * three crowdings, two lines cut 4 of 8 names on that board and three cut none
- * of them; what is left is the boards at twelve permanents a side, which are
- * past what a played game reaches and are filed as `mtg-0sq`.
- *
- * The third line is affordable now for a reason it was not when this constant was
- * one number: the face can no longer *grow* to hold it (`board/slot.ts` pins the
- * trim), so a wrapped name is paid for by the picture rather than by the row's
- * uniformity, which is what the playtester asked for on 2026-08-13.
- *
- * **The type line's budget is gone and the line is ellipsized instead**, which
- * reverses the second half of the paragraph above. the playtester, 2026-08-14: "its
- * art is all smushed". The two lines cost about 11px of a 115.4px face at
- * 1280x800 and the picture was the only region that could pay, and the sentence
- * this file already makes about that bar is what settles which of the two to
- * spend: "it is never a whole type line on this surface at any width either
- * viewport reaches", so the second line was carrying the tail of a cut rather
- * than a fact the first line lacked. The whole line stays in the face's `title`
- * and its `aria-label` (`../card/Card.ts`), the `typeFitStep` ladder still
- * shrinks it before it is cut, and below `BOARD_TYPE_LINE_MIN_REM` the bar is
- * not drawn at all as before. The name keeps all three lines, because a name cut
- * is `mtg-b8e`'s whole subject and `BOARD_FACE_MIN_REM` exists to prevent it.
- *
- * **What happens when three lines are still not enough, which is the half of the
- * rule this constant did not have** (`mtg-6hrz`, `mtg-5f9`, `mtg-9f0e`).
- * The playtester, watching the replay: "single word text is wrapping around so
- * letters end up on the next line". Two separate defects were making that one
- * sentence true, and neither was the line count.
- *
- * `overflow-wrap: break-word` broke a word inside its letters as soon as the
- * word was wider than the bar, so a two-word name came back as four fragments —
- * a five-letter piece, a space the line breaker had already collapsed, and the
- * rest — and each fragment reads as a different word than the one printed on the
- * card. And the budget then clipped with `overflow: clip`, which paints nothing
- * at all to say a cut happened, so a name that lost its last third looked like a
- * shorter name that had fitted. The readings are card names of a set no public
- * package may name, so they live in the rig's output rather than here;
- * `../../tools/face-floor.ts` prints each one as `name -> "what was drawn"`.
- *
- * Both are gone, and the two declarations that replace them were chosen by
- * measurement rather than by taste. `../../tools/face-floor.ts` set all 249 of
- * the flagship's names in a board name bar at nine face widths, in
- * chrome-headless-shell 151, under six candidate rules. Words broken across
- * lines, at the 48px face a row of twelve draws:
- *
- *   break-word (what shipped)          212 of 249
- *   break-word + hyphens: auto         212 of 249   — no dictionary, no effect
- *   overflow-wrap: normal               23 of 249   — and all 23 break at a
- *                                                     printed hyphen, which is
- *                                                     a mark the reader can see
- *
- * So the name keeps its words whole, and a word too wide for the bar overflows
- * its line rather than being cut in half. Letters lost fell with it — 1155 to
- * 869 at that width — because a broken word was spending line boxes on
- * fragments.
- *
- * The mark is `text-overflow: ellipsis` over a `-webkit-line-clamp` box, and
- * both halves earn their place. The clamp marks the *vertical* cut, at the end
- * of the third line. The `text-overflow` marks the *horizontal* one, on any line
- * whose single word was too wide — and this is the one a number cannot see: the
- * letters-lost count is identical with and without it, and only the rendering
- * says which. Read off a screenshot at a 26px bar, the four candidates draw
- * `Hebra Grizzl emaw`, `Hebra Grizzl emaw`, `Hebra Grizzle`, and `Hebra Gri…`.
- * The last is the only one that is both whole-worded and honest.
- *
- * **What it costs, said in the units the regression rigs count it in.** A word
- * that is no longer broken is a word that now overflows its line, and
- * `../../tools/card-uniformity.ts` and `../../tools/hand-scale.ts` both measure
- * exactly that as `namesCutSideways` (`scrollWidth > clientWidth`). Over their
- * own fixture set the count goes from none to some at every crowded reading —
- * 0 to 48 board faces at twelve a side at 1024x768, 0 to 24 at 1440x900, and 0
- * to 24 hand cards at the smallest — and none of that is a surprise or a
- * regression, it is the same event counted from the other side: what used to be
- * spent splitting a word over two line boxes is now spent overflowing one. The
- * difference is that every one of these is elided with a visible mark and none
- * of the old ones were, which is the whole exchange. Stated here because a rig
- * that goes from 0 to 48 and is not written down anywhere reads to the next
- * lane as a regression it has to bisect.
- *
- * **What was rejected, and why.** A smaller type ramp: the floor is already 9px
- * (`BOARD_TEXT_FLOOR_REM`) and that floor is what turned shrinking into
- * clipping in the first place. A two-line clamp: measured over the same 249
- * names it costs 948 letters at a 68px face against three lines' 63, which buys
- * 10px of picture for most of the name. A one-line clamp is worse again — 158 of
- * 249 names are still cut at the *99.2px* face. A stated minimum face width with
- * the row scrolling past it: every name in this set fits at 82.6px, and floored
- * there a 1024x768 row shows four permanents of twelve, so it hides two thirds
- * of the board to spell a name — and `docs/research/prior-art-board-layout.md`
- * §2 is that scrolling is the technique that hides game state and the one we
- * reached for first. What identifies a card below the width its name fits is the
- * picture and the hover zoom, which is the guarantee `BOARD_NAME_CQW` already
- * sells this surface on; what the name owes the player at that width is to say
- * that it has been cut, and now it does.
- */
-const BOARD_NAME_LINES = 3;
-
-/**
  * The rules text's size on the played table, as a share of the face's own width.
  *
  * A step under `BOARD_TEXT_CQW`, which is the type line's, because this box sets
@@ -871,11 +732,10 @@ const BOARD_FACE = `
   gap: 2px; border-radius: var(--mtg-radius-md);
 }
 .mtg-card[data-size='board'] > * { flex: none; }
-/* The one region that gives, and the only one that can: a window is a picture
-   at any height and a name is not. aspect-ratio: auto, because the printed
-   578:380 window is what a 63 x 88 card prints, and on the table the window's
-   shape is whatever the row could spare. */
-.mtg-card[data-size='board'] > [data-region='art'] { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
+.mtg-card[data-size='board'] > [data-region='art'] {
+  flex: none; min-height: 0;
+  aspect-ratio: ${cssNumber(ART_WINDOW.width)} / ${cssNumber(ART_WINDOW.height)};
+}
 .mtg-card[data-size='board'] .mtg-card__bar {
   min-height: 0; padding: 1px 2px; gap: 2px; line-height: var(--mtg-leading-tight);
 }
@@ -901,24 +761,9 @@ const BOARD_FACE = `
   font-size: clamp(${cssNumber(BOARD_TEXT_FLOOR_REM)}rem, ${cssNumber(BOARD_TEXT_CQW)}cqw, var(--mtg-text-sm));
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* The name wraps here rather than ending in an ellipsis; BOARD_NAME_LINES has
-   the measurement, why the full face's rule does not apply on this one, and why
-   the type line no longer shares the rule. The bar grows to fit what it draws,
-   so a short name still costs one line rather than reserving three. The type
-   line keeps the ellipsis FACE gave it and takes one line at every size, which
-   is the printed face's rule and is now this face's too.
-
-   BOARD_NAME_LINES's last three paragraphs carry what the declarations under
-   white-space do and what was measured to choose them. In one sentence: a word
-   is never broken inside its letters, and a cut always shows a mark.
-
-   No backticks in this comment, and that is a rule rather than a style: this
-   block is inside a template literal, so a pair of them ends the CSS and the
-   file stops parsing 30 lines later with an error that names neither. */
 .mtg-card[data-size='board'] .mtg-card__name {
-  white-space: normal; overflow-wrap: normal;
-  display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: ${cssNumber(BOARD_NAME_LINES)};
+  white-space: nowrap; overflow-wrap: normal;
+  display: block;
   overflow: hidden; text-overflow: ellipsis;
 }
 /* The one field an ellipsis would falsify, so it is never given the chance:
@@ -965,9 +810,6 @@ const BOARD_FACE = `
 .mtg-card[data-size='board']:has(> .mtg-card__stats > .mtg-card__shield) > [data-region='rules'] {
   padding-inline-end: calc(var(--shield-w) + 2px);
 }
-.mtg-card[data-size='board']:has(> .mtg-card__stats > .mtg-card__shield) .mtg-card__name {
-  -webkit-line-clamp: 2;
-}
 /*
  * The rules box on the played table: proportional, line-quantized, and clipped.
  *
@@ -1008,23 +850,36 @@ const BOARD_FACE = `
    BOARD_REGIONS) — would be the one lost. A safe-centered box would fall back to start
    on the cards that overflow and center the short ones, which is worse than
    either: the first line of a board face would sit at a different height
-   depending on how much text the card had, across a row of permanents. It was
-   justify-content: flex-start against the full face's flex column; a
-   -webkit-box packs from the start on its own, so the declaration is the
-   display change rather than a second rule beside it. */
+   depending on how much text the card had, across a row of permanents. The
+   outer block owns the available height; its inner clamp starts at the top
+   and paints only the whole lines the observer measured. */
 .mtg-card[data-size='board'] > [data-region='rules'] {
+  --rules-lines: ${cssNumber(BOARD_RULES_LINES)};
+  flex: 1 1 auto;
   min-height: 0;
-  display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: ${cssNumber(BOARD_RULES_LINES)};
+  display: block;
+  visibility: var(--rules-visibility, visible);
   overflow: hidden; text-overflow: ellipsis;
-  padding: 1px 2px;
+  padding: 0 2px;
   line-height: var(--mtg-leading-tight);
   font-size: clamp(0.5625rem, ${cssNumber(BOARD_RULES_CQW)}cqw, var(--mtg-text-xs));
 }
-/* Paragraphs are separated by a line's own leading here rather than by a
-   spacing step: 4px between paragraphs is a third of a line box at this size,
-   and it is height the box would rather spend on a line. */
-.mtg-card[data-size='board'] .mtg-card__line + .mtg-card__line { margin-top: 1px; }
+.mtg-card[data-size='board'] .mtg-card__rules-lines {
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--visible-rules-lines, var(--rules-lines));
+  max-height: min(100%, calc(var(--visible-rules-lines, var(--rules-lines)) * 1lh));
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* Paragraphs use a line break rather than spending height on paragraph gaps.
+   One inline formatting context lets the clamp count across paragraph breaks.
+   Separate block children painted later paragraphs on top of the last visible
+   line after a short clamp (a third ability over the second). */
+.mtg-card[data-size='board'] .mtg-card__line {
+  display: inline; margin: 0; padding: 0; border: 0;
+}
+.mtg-card[data-size='board'] .mtg-card__line + .mtg-card__line::before {
+  content: '\\A'; white-space: pre;
+}
 /* A planeswalker's ability rows are two columns everywhere but here, and the
    reason is that a flex row is a box a line budget cannot count (mtg-s55u).
 
@@ -1059,7 +914,7 @@ const BOARD_FACE = `
    together in a box that only ever shows two to five lines of them is what a
    reader would lose. The badge takes the row's own gutter as a margin, because
    column-gap goes with the flex that declared it. */
-.mtg-card[data-size='board'] .mtg-card__line[data-loyalty] { display: block; }
+.mtg-card[data-size='board'] .mtg-card__line[data-loyalty] { display: inline; }
 .mtg-card[data-size='board'] .mtg-card__loyalty { margin-inline-end: ${LOYALTY_BADGE_GAP}; }
 /* Bold is scoped to this face on purpose (mtg-u69): a battlefield thumbnail
    clips its rules region to a couple of lines, the keyword line is printed
@@ -1073,45 +928,26 @@ const BOARD_FACE = `
    pins the scope for that reason. */
 .mtg-card[data-size='board'] .mtg-card__keywords { font-weight: 600; }
 @container (max-width: ${cssNumber(BOARD_RULES_NARROW_MAX_REM)}rem) {
-  .mtg-card[data-size='board'] > [data-region='rules'] { -webkit-line-clamp: ${cssNumber(BOARD_RULES_NARROW_LINES)}; }
+  .mtg-card[data-size='board'] > [data-region='rules'] { --rules-lines: ${cssNumber(BOARD_RULES_NARROW_LINES)}; }
 }
-/* Under BOARD_RULES_PANEL_MAX_REM the box does not sit in the column: a column
-   this narrow cannot spend a line box on text and still leave a window worth
-   looking at. Written as the removal first and the panel second, because that
-   is the shape of the decision — the box leaves the column at one width and
-   comes back as a panel over the picture only where there is room for one, and
-   BOARD_RULES_PANEL_MIN_REM is that room, measured. */
-@container (max-width: ${cssNumber(BOARD_RULES_PANEL_MAX_REM)}rem) {
-  .mtg-card[data-size='board'] > [data-region='rules'] { display: none; }
-}
-/* The panel. Nothing about how the box is *set* changes here — it is already an
-   opaque panel on the badge's own ground and edge, already ellipsized — so this
-   is a position and a line budget, and the box that used to go now sits over the
-   foot of the picture.
-
-   inset-inline: var(--pad) is the content box's own width. The block end puts
-   the panel's foot on the window's, and on a face that draws a P/T badge the
-   second rule lifts it clear of one: 2px is .mtg-card__stats's own inset inside
-   the window and --board-pt-box is the badge. A spell has no badge element at
-   all, so it takes the first block end and keeps the 17px.
-
-   display is restated because the rule above removed it, and it is the same
-   -webkit-box the base rule sets — the clamp counts its line boxes, so a box
-   that came back as a block would ignore the budget entirely.
-
-   BOARD_RULES_PANEL_MAX_REM carries the measurement and the two arrangements
-   this one was chosen over; BOARD_RULES_PANEL_MIN_REM carries the floor and what
-   is given up below it. */
 @container (max-width: ${cssNumber(BOARD_RULES_PANEL_MAX_REM)}rem) and (min-width: ${cssNumber(BOARD_RULES_PANEL_MIN_REM)}rem) {
   .mtg-card[data-size='board'] > [data-region='rules'] {
-    display: -webkit-box; -webkit-box-orient: vertical;
-    position: absolute; z-index: 1;
-    -webkit-line-clamp: ${cssNumber(BOARD_RULES_PANEL_LINES)};
-    inset-inline: var(--pad);
-    inset-block-end: var(--pad);
+    --rules-lines: ${cssNumber(BOARD_RULES_PANEL_LINES)};
   }
-  .mtg-card[data-size='board']:has(.mtg-card__stats) > [data-region='rules'] {
-    inset-block-end: calc(var(--pad) + 2px + var(--board-pt-box));
+}
+/* The paper still fills the reserved rules area when no whole line fits.
+   Otherwise the exposed card ground reads as an oversized bottom frame. */
+.mtg-slot[data-slot='play'] > .mtg-card[data-size='board'] > [data-region='rules'],
+[data-mtg-mode='play'] .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] > [data-region='rules'] {
+  visibility: visible;
+}
+.mtg-slot[data-slot='play'] > .mtg-card[data-size='board'] .mtg-card__rules-lines,
+[data-mtg-mode='play'] .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] .mtg-card__rules-lines {
+  visibility: var(--rules-visibility, visible);
+}
+@container (max-width: ${cssNumber(BOARD_RULES_PANEL_MIN_REM)}rem) {
+  .mtg-card[data-size='board'] .mtg-card__rules-lines {
+    visibility: hidden;
   }
 }
 .mtg-card[data-size='board'] .mtg-card__seal { width: clamp(0.55rem, 10cqw, 0.95rem); height: clamp(0.55rem, 10cqw, 0.95rem); }
@@ -1199,9 +1035,6 @@ ${TYPE_BAND_RULES}
  * and not a number chosen for a screen.
  */
 const FRAME_BAND_SHARE = FRAME_BAND_MM / CARD_TRIM_MM.width;
-/** The printed modern frame's art window: 1.37 to 1, 43% of the card's height. */
-const OFFICIAL_ART_RATIO = 626 / 457;
-const OFFICIAL_ART_WIDTH_SHARE = (0.43 * CARD_TRIM_MM.height * OFFICIAL_ART_RATIO) / CARD_TRIM_MM.width;
 
 /*
  * The outer slice of that band, painted black on every card of every color.
@@ -1319,7 +1152,7 @@ const FACE = `
   --shield-w: calc(100cqw * ${cssNumber(LOYALTY_SHIELD_SHARE.width)});
   --shield-h: calc(100cqw * ${cssNumber(LOYALTY_SHIELD_SHARE.height)});
   position: relative;
-  display: flex; flex-direction: column; gap: calc(var(--rules-type) * ${cssNumber(FACE_GAP_RATIO)});
+  display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--rules-type) * ${cssNumber(FACE_GAP_RATIO)});
   width: var(--card-w); padding: var(--pad);
   background: var(--pair-ground, linear-gradient(var(--frame), var(--frame))) content-box,
     var(--color-trim, linear-gradient(var(--identity), var(--identity))) padding-box;
@@ -1353,6 +1186,7 @@ const FACE = `
 .mtg-card__bar {
   --pip-box: calc(var(--rules-type) * var(--mtg-leading-tight));
   display: flex; align-items: center; gap: var(--face-space-2);
+  max-width: 100%; min-width: 0;
   padding: calc(var(--rules-type) * ${cssNumber(BAR_PAD_RATIO)}) var(--face-space-2);
   background: var(--panel);
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
@@ -1429,6 +1263,7 @@ ${SEAL_ICON_RULES}
  */
 .mtg-card__text {
   display: flex; flex-direction: column; justify-content: safe center;
+  max-width: 100%; min-width: 0;
   padding: var(--face-space-2);
   background: var(--rules-paper);
   color: var(--mtg-card-rules-ink);
@@ -1442,8 +1277,8 @@ ${SEAL_ICON_RULES}
    Its paragraph spacing and inset descend with it, so fixed chrome cannot take
    more of the box than the immutable words at the final rungs. */
 .mtg-card[data-presentation='printed-card'] .mtg-card__text {
-  --face-space-1: 0.3077em;
-  --face-space-2: 0.6154em;
+  --face-space-1: var(--printed-paragraph-space, 0.3077em);
+  --face-space-2: var(--printed-text-inset, 0.6154em);
 }
 /* Reminder text and flavor text are set in italics, which is the whole of how a
    reader tells them from the rules text; the parentheses do the rest for a
@@ -1500,7 +1335,10 @@ ${SEAL_ICON_RULES}
   display: flex; align-items: baseline; column-gap: ${LOYALTY_BADGE_GAP};
   padding-top: var(--face-space-1);
   border-top: 1px solid var(--edge);
-  line-height: var(--mtg-leading-tight);
+  line-height: var(--printed-leading, var(--mtg-leading-tight));
+}
+.mtg-card__line[data-loyalty]:nth-child(even) {
+  background: color-mix(in oklab, var(--mtg-ink) 5%, transparent);
 }
 .mtg-card__text > .mtg-card__line[data-loyalty]:first-child {
   padding-top: 0; border-top: 0;
@@ -1549,6 +1387,7 @@ ${SEAL_ICON_RULES}
      the ladder losing its upper bound. Below the cap the badge shrinks with the
      sentence and the row is exactly as tall as it was. */
   font-size: max(7px, min(1em, ${cssNumber(LOYALTY_BADGE_TYPE_SHARE * 100)}cqw));
+  line-height: var(--mtg-leading-tight);
   font-weight: 700; font-variant-numeric: tabular-nums; font-style: normal;
 }
 
@@ -1610,6 +1449,9 @@ ${SEAL_ICON_RULES}
 .mtg-card__stats {
   position: absolute; z-index: 1; pointer-events: none;
   inset-block-end: var(--pad); inset-inline-end: var(--pad);
+}
+.mtg-card__stats:has(> .mtg-card__shield) {
+  filter: drop-shadow(0 1px 2px var(--mtg-scroll-edge));
 }
 /* The plate crosses the panel's bottom edge. Reserve its line and borders
    inside the text box so the fitter leaves them clear without lifting the
@@ -1811,30 +1653,15 @@ const READING_FACES = [
   '.mtg-cardpeek > .mtg-card',
   '.mtg-zoom > .mtg-card',
   '.mtg-rail__body > .mtg-card',
+  '.mtg-rail-info__face > .mtg-card',
+  '.mtg-stack__thumb > .mtg-card',
+  '.mtg-fullview__card > .mtg-card',
 ] as const;
 
 const PRINTED_READING_FIT_RULES = PRINTED_READING_FIT_STEPS.map(
   (scale, step) =>
     `.mtg-cardpeek > .mtg-card[data-presentation='printed-card'] .mtg-card__text[data-fit='${cssNumber(step)}'],` +
     ` .mtg-zoom > .mtg-card[data-presentation='printed-card'] .mtg-card__text[data-fit='${cssNumber(step)}']` +
-    ` { font-size: calc(var(--rules-type) * ${cssNumber(scale)}); }`,
-).join('\n');
-
-/**
- * The official-text ladder on the draft's full-card face.
- *
- * The imported-text estimator remains deliberately conservative because it has
- * to fit unusual Oracle paragraphs without measuring a browser. A draft pack
- * does have one fixed 214px minimum and can spend less of its rules rectangle
- * on ornamental inset. These rungs reclaim that measured room without changing
- * the source fit decision or the hover face's larger ladder. The complete
- * 600-position browser census below this rule is the safety boundary.
- */
-const PRINTED_DRAFT_FIT_STEPS: readonly number[] = [1, 1, 0.92, 0.85, 0.78, 0.68, 0.62, 0.58, 0.5, 0.46];
-
-const PRINTED_DRAFT_FIT_RULES = PRINTED_DRAFT_FIT_STEPS.map(
-  (scale, step) =>
-    `.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-inline-reminder='true']:not([data-loyalty-frame='true']) .mtg-card__text[data-fit='${cssNumber(step)}']` +
     ` { font-size: calc(var(--rules-type) * ${cssNumber(scale)}); }`,
 ).join('\n');
 
@@ -1880,9 +1707,20 @@ const PRINTED_READABLE_CONTEXT = ':is(.mtg-builder-screen .mtg-deck__pane-scroll
 const RAIL_RULES_CQI = 5.5;
 const RAIL_FIT_STEPS: readonly number[] = [1, 1, 1, 1, 1, 0.95, 0.88, 0.8, 0.72, 0.66];
 const RAIL_FACE = ".mtg-rail__body > .mtg-card[data-presentation='printed-card']";
-const RAIL_READING_FIT_RULES = RAIL_FIT_STEPS.map(
-  (scale, step) =>
-    `${RAIL_FACE} .mtg-card__text[data-fit='${cssNumber(step)}'] { font-size: calc(${cssNumber(RAIL_RULES_CQI)}cqi * ${cssNumber(scale)}); }`,
+// The pick is the same full card as its viewer, not a separate tiny-text face.
+// Dense loyalty rows retain their separately measured layout.
+const SCALED_READING_FACES: readonly string[] = [
+  RAIL_FACE,
+  ".mtg-rail-info__face > .mtg-card[data-presentation='printed-card']",
+  ".mtg-stack__thumb > .mtg-card[data-presentation='printed-card']",
+  ".mtg-fullview__card > .mtg-card[data-presentation='printed-card']",
+  ".mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card']:not([data-loyalty-frame='true'])",
+];
+const RAIL_READING_FIT_RULES = SCALED_READING_FACES.flatMap((face) =>
+  RAIL_FIT_STEPS.map(
+    (scale, step) =>
+      `${face} .mtg-card__text[data-fit='${cssNumber(step)}'] { font-size: calc(${cssNumber(RAIL_RULES_CQI)}cqi * ${cssNumber(scale)}); }`,
+  ),
 ).join('\n');
 
 const PRINTED_BUILDER_FIT_RULES = PRINTED_BUILDER_FIT_STEPS.map(
@@ -1900,13 +1738,13 @@ ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-siz
   padding-block: 1px;
 }
 ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full'] .mtg-card__text {
-  --face-space-1: 0.1em;
-  --face-space-2: 0.25em;
-  line-height: 1.1;
+  --face-space-1: var(--printed-paragraph-space, 0.1em);
+  --face-space-2: var(--printed-text-inset, 0.25em);
+  line-height: var(--printed-leading, 1.1);
 }
 ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full'][data-loyalty-frame='true'] .mtg-card__text {
-  --face-space-1: 0.08em;
-  --face-space-2: 0.12em;
+  --face-space-1: var(--printed-paragraph-space, 0.08em);
+  --face-space-2: var(--printed-text-inset, 0.12em);
   margin-block-end: 0;
 }
 ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full'][data-loyalty-frame='true'] .mtg-card__line:last-child {
@@ -1914,7 +1752,7 @@ ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-siz
 }
 ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full'][data-loyalty-frame='true'] .mtg-card__line[data-loyalty] {
   column-gap: 1.5%;
-  line-height: 1.1;
+  line-height: var(--printed-leading, 1.1);
 }
 ${PRINTED_READABLE_CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full'][data-loyalty-frame='true'] .mtg-card__loyalty {
   flex-basis: 11.5%;
@@ -1937,23 +1775,15 @@ const PRINTED_DRAFT_WIDE_LOYALTY_FIT_STEPS: readonly number[] = [
 
 const PRINTED_DRAFT_LOYALTY_FIT_RULES = PRINTED_DRAFT_LOYALTY_FIT_STEPS.map(
   (scale, step) =>
-    `.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text[data-fit='${cssNumber(step)}']` +
+    `.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text[data-fit='${cssNumber(step)}']` +
     ` { font-size: calc(var(--rules-type) * ${cssNumber(scale)}); }`,
 ).join('\n');
 
 const PRINTED_DRAFT_WIDE_LOYALTY_FIT_RULES = PRINTED_DRAFT_WIDE_LOYALTY_FIT_STEPS.map(
   (scale, step) =>
-    `.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text[data-fit='${cssNumber(step)}']` +
+    `.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text[data-fit='${cssNumber(step)}']` +
     ` { font-size: calc(var(--rules-type) * ${cssNumber(scale)}); }`,
 ).join('\n');
-
-const PRINTED_DRAFT_CONCISE_RULES = `
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-inline-reminder='true'][data-concise-rules='true']:not([data-loyalty-frame='true']) .mtg-card__text[data-fit='5'] {
-  font-size: calc(var(--rules-type) * 0.74);
-}
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-inline-reminder='true'][data-concise-rules='true']:not([data-loyalty-frame='true']) .mtg-card__text[data-fit='7'] {
-  font-size: calc(var(--rules-type) * 0.66);
-}`;
 
 const FACE_TRIM = `
 .mtg-card[data-size='full'] {
@@ -1961,25 +1791,13 @@ const FACE_TRIM = `
   min-height: 0;
 }
 .mtg-card[data-size='full'] > * { flex: none; }
-.mtg-card[data-size='full'] > [data-region='rules'] { flex: 1 1 auto; min-height: 0; overflow-y: clip; }
+.mtg-card[data-size='full'] > [data-region='rules'] { flex: 1 1 auto; min-height: 0; overflow-y: clip; line-height: var(--printed-leading, 1.15); }
+.mtg-card[data-size='full'] > .mtg-card__text {
+  --face-space-1: var(--printed-paragraph-space, 0.2em);
+  --face-space-2: var(--printed-text-inset, 0.25em);
+}
 .mtg-card[data-size='full']:has(> .mtg-card__stats > .mtg-card__pt) > [data-region='rules'] {
   padding-block-end: var(--pt-reserve);
-}
-/* A generated face's art window is the printed modern frame's: about 1.37 wide
-   to 1 tall (Scryfall's art crop is 626 x 457) and 43% of the card's height,
-   which on a 63 mm card makes it about 82% of the card's width, inset from the
-   frame rather than spanning the text column. the playtester found the 1.75 window
-   that replaced it too short (2026-11-30). Every nonland type takes the same
-   window, a planeswalker's included, so a gallery row's type lines sit on one
-   line; a mana-only land keeps its taller window and a printed card keeps its
-   catalog geometry. The room comes back from tighter spacing between the
-   regions and bars, and from the P/T plate moving down onto the frame's foot.
-   A gutter beside the last line was tried instead and wraps text the fit
-   estimate does not model. */
-.mtg-card[data-size='full']:not([data-presentation='printed-card'], [data-large-art='true']) > [data-region='art'] {
-  aspect-ratio: ${cssNumber(OFFICIAL_ART_RATIO)};
-  inline-size: ${cssNumber((OFFICIAL_ART_WIDTH_SHARE / (1 - 2 * FRAME_BAND_SHARE)) * 100)}%;
-  align-self: center;
 }
 .mtg-card[data-size='full']:not([data-presentation='printed-card'], [data-large-art='true']) {
   gap: 1px;
@@ -2011,37 +1829,32 @@ ${RULES_FIT_RULES}
 ${RULES_FLOOR_INSET_RULES}
 ${PRINTED_BUILDER_FIT_RULES}
 ${PRINTED_BUILDER_TEXT_RULES}
-${PRINTED_DRAFT_FIT_RULES}
 ${PRINTED_DRAFT_LOYALTY_FIT_RULES}
-${PRINTED_DRAFT_CONCISE_RULES}
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card .mtg-card__text {
-  --face-space-1: 0.2em;
-  --face-space-2: 0.25em;
+.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card .mtg-card__text {
+  --face-space-1: var(--printed-paragraph-space, 0.2em);
+  --face-space-2: var(--printed-text-inset, 0.25em);
 }
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text {
+.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text {
   justify-content: space-around;
 }
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-inline-reminder='true'][data-concise-rules='true']:not([data-loyalty-frame='true']) .mtg-card__text {
-  justify-content: space-around;
-}
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line {
-  line-height: 1.15;
+.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line {
+  line-height: var(--printed-leading, 1.15);
 }
 @container (min-width: 14rem) {
   ${PRINTED_DRAFT_WIDE_LOYALTY_FIT_RULES}
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text {
-    --face-space-1: 0.08em;
-    --face-space-2: 0.12em;
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__text {
+    --face-space-1: var(--printed-paragraph-space, 0.08em);
+    --face-space-2: var(--printed-text-inset, 0.12em);
     margin-block-end: 0;
   }
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line[data-loyalty] {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line[data-loyalty] {
     column-gap: 1.5%;
-    line-height: 1.05;
+    line-height: var(--printed-leading, 1.05);
   }
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line:last-child {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__line:last-child {
     padding-inline-end: calc(var(--shield-w) + var(--face-space-2));
   }
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__loyalty {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card'][data-loyalty-frame='true'] .mtg-card__loyalty {
     flex-basis: 11.5%;
   }
 }
@@ -2068,15 +1881,13 @@ export const ART_LOADING_LABEL = 'Loading art';
 const ART = `
 .mtg-art {
   display: block; position: relative; overflow: hidden;
+  box-sizing: content-box;
   aspect-ratio: ${cssNumber(ART_WINDOW.width)} / ${cssNumber(ART_WINDOW.height)};
   border: 1px solid var(--edge); border-radius: var(--mtg-radius-sm);
   background: var(--well);
 }
 .mtg-card[data-identity='m'] > :is(.mtg-card__bar, .mtg-art, .mtg-card__text) {
   border-image: var(--color-trim, none) 1;
-}
-.mtg-card[data-size='full'][data-large-art='true'] > .mtg-art {
-  aspect-ratio: ${cssNumber(LAND_ART_WINDOW.width)} / ${cssNumber(LAND_ART_WINDOW.height)};
 }
 .mtg-art__image {
   display: block; position: relative; width: 100%; height: 100%; object-fit: cover;
@@ -2098,6 +1909,7 @@ const ART = `
   padding: 2px var(--mtg-space-2); border-radius: var(--mtg-radius-pill);
   border: 1px solid var(--mtg-line);
 }
+.mtg-art[data-art-loaded='true']::before,
 .mtg-card[data-size='board'] .mtg-art::before,
 .mtg-card[data-size='art'] .mtg-art::before {
   content: none;
@@ -2188,39 +2000,11 @@ const SMALL_FACE_MAX_REM = 7;
  */
 /* See the rule below: the share of the cropped height taken off the top. */
 const PLANESWALKER_ART_TOP_BIAS = 0.15;
-/** How much of a generated walker's art stays clear above its type line, as a share of the face's height. */
-const WALKER_OPEN_ART_SHARE = 0.34;
-/** How much of the panel's color the walker's ability panel keeps over its art. */
-const WALKER_PANEL_OPACITY = 0.86;
 
 const PLANESWALKER = `
-.mtg-card[data-size='full']:has(.mtg-card__shield) > .mtg-art {
-  aspect-ratio: ${cssNumber(PLANESWALKER_ART_WINDOW.width)} / ${cssNumber(PLANESWALKER_ART_WINDOW.height)};
+.mtg-card[data-size='full'][data-origin='official']:has(.mtg-card__shield) > [data-region='rules'] {
+  justify-content: flex-start;
 }
-/* A generated walker wears the printed planeswalker frame rather than the
-   shared window (the playtester, 2026-11-30): its art runs from under the name to
-   the foot of the frame, the type line sits higher than on other cards, and
-   the type line and the loyalty abilities lie on translucent panels over the
-   lower art. The grid's second row is the art left in the open; the art spans
-   it and every row under it. The abilities get the room the higher type line
-   gives back, which is what the dense commander walkers need. */
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto ${cssNumber(WALKER_OPEN_ART_SHARE * 100)}% auto minmax(0, 1fr);
-}
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='title'] { grid-row: 1; }
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='art'] {
-  grid-row: 2 / -1; grid-column: 1;
-  aspect-ratio: auto; inline-size: auto; align-self: stretch; min-block-size: 0;
-}
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='type'],
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='rules'] {
-  grid-column: 1; position: relative; z-index: 1;
-  background: color-mix(in oklab, var(--panel) ${cssNumber(WALKER_PANEL_OPACITY * 100)}%, transparent);
-}
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='type'] { grid-row: 3; }
-.mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) > [data-region='rules'] { grid-row: 4; }
 /* Art-forward full faces recover their text room from ornamental chrome, not
    from differently sized nonland illustrations or unreadable rules type. */
 .mtg-card[data-size='full']:has(.mtg-card__shield) {
@@ -2287,6 +2071,16 @@ const PLANESWALKER = `
  * not, so the small compact face in hand still draws all three of its bars.
  */
 const SMALL_FACE = `
+@container (max-width: 9rem) {
+  .mtg-card[data-size='full'] > .mtg-card__bar {
+    --rules-type: clamp(8px, 8cqw, 13px);
+    --face-xs: calc(var(--rules-type) * ${cssNumber(TEXT_XS_RATIO)});
+    min-block-size: 0; padding-block: 0;
+  }
+  .mtg-card[data-size='full'] > .mtg-card__bar .mtg-card__name { font-size: calc(var(--rules-type) * var(--name-scale, 1)); }
+  .mtg-card[data-size='full'] > .mtg-card__bar .mtg-card__type { font-size: var(--face-xs); }
+  .mtg-card[data-size='full'] .mtg-card__seal { width: 0.6rem; height: 0.6rem; }
+}
 @container (max-width: ${cssNumber(SMALL_FACE_MAX_REM)}rem) {
   .mtg-card__bar {
     min-height: 0; padding: 1px var(--mtg-space-1); gap: var(--mtg-space-1);
@@ -2400,7 +2194,8 @@ const ART_TILE = `
 .mtg-card[data-size='art'] {
   --pad: 0;
   gap: 0; padding: 0; overflow: hidden;
-  border: 1px solid var(--identity); border-radius: var(--mtg-radius-md);
+  border: 0; border-radius: var(--mtg-radius-md);
+  outline: 1px solid var(--identity); outline-offset: -1px;
   background: none; box-shadow: none;
 }
 .mtg-card[data-size='art'] > [data-region='art'] {
@@ -2424,6 +2219,10 @@ const ART_TILE = `
   inset-block-start: 3px; inset-inline-end: 3px;
   display: flex; align-items: flex-start; gap: 1px; line-height: 1;
   font-size: clamp(var(--mtg-text-base), ${cssNumber(LAND_PIP_CQW)}cqw, 1.75rem);
+}
+.mtg-card[data-size='board'] .mtg-card__mana {
+  inset-block-start: 2px; inset-inline-end: 2px;
+  font-size: clamp(0.55rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
 }
 `;
 
@@ -2576,6 +2375,10 @@ const ZOOM = `
   --card-w: ${cssNumber(READING_FACE_WIDTH_REM)}rem;
   --rules-type: calc(var(--mtg-text-sm) * 1.2);
 }
+.mtg-rail-info__face > .mtg-card,
+.mtg-stack__thumb > .mtg-card {
+  --rules-type: calc(var(--card-w) * ${cssNumber(RULES_TEXT_SHARE)});
+}
 /* Generated text stays inside the generator's measured ceiling, so its zoom can
    spend the extra width on restoring the ordinary type size. Official oracle
    text is immutable and can be substantially denser: those faces retain their
@@ -2589,17 +2392,37 @@ const ZOOM = `
 ${PRINTED_READING_FIT_RULES}
 /* The rail's reading face: print leading and paragraph gaps, as the builder's
    readable context sets them, under the width-scaled ladder above. */
-${RAIL_FACE} .mtg-card__text {
-  --face-space-1: 0.1em;
-  --face-space-2: 0.25em;
-  line-height: 1.1;
-}
+${SCALED_READING_FACES.map(
+  (face) => `${face} .mtg-card__text {
+  --face-space-1: var(--printed-paragraph-space, 0.1em);
+  --face-space-2: var(--printed-text-inset, 0.25em);
+  line-height: var(--printed-leading, 1.1);
+}`,
+).join('\n')}
 ${RAIL_READING_FIT_RULES}
 /* The floor rung contains three especially dense planeswalkers. Space-around
    spends any remainder between their ability sections instead of leaving two
    conspicuous empty bands. */
 ${READING_FACES.map((face) => `${face}[data-presentation='printed-card']:has(.mtg-card__shield) .mtg-card__text`).join(',\n')} {
   justify-content: space-around;
+}
+/* Native-ratio art leaves less height for the densest immutable text. Keep its
+   readable floor, but reclaim paragraph ornament and use close print leading
+   on the final rung, including loyalty rows with their own leading. */
+.mtg-card[data-size='full'][data-presentation='printed-card'] > .mtg-card__text[data-fit='${cssNumber(PRINTED_RULES_FIT_STEPS.length - 1)}'] {
+  --printed-paragraph-space: 0em;
+  --printed-text-inset: 0.12em;
+  --printed-leading: 1;
+  padding-block-start: 0;
+}
+.mtg-card[data-size='full'][data-presentation='printed-card']:not(:has(> .mtg-card__stats > .mtg-card__pt)) > .mtg-card__text[data-fit='${cssNumber(PRINTED_RULES_FIT_STEPS.length - 1)}'] {
+  padding-block-end: 0;
+}
+.mtg-card[data-size='full'][data-presentation='printed-card'] .mtg-card__text[data-fit='${cssNumber(PRINTED_RULES_FIT_STEPS.length - 1)}'] > .mtg-card__line[data-loyalty]:last-child {
+  padding-inline-end: calc(var(--shield-w) + var(--face-space-2));
+}
+.mtg-card[data-size='full'][data-presentation='printed-card'] .mtg-card__text[data-fit='${cssNumber(PRINTED_RULES_FIT_STEPS.length - 1)}'] .mtg-card__loyalty {
+  padding-block: 0;
 }
 /* And its name, for the same reason and on the same terms. The name box is the
    bar less the cost run and the paddings, all of which are fixed, so the whole

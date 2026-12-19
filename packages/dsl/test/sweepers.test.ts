@@ -114,14 +114,17 @@ describe('the sweeping half of each priced primitive', () => {
    */
   it('admits the measured player and single-permanent slots on destroy', () => {
     expect([...legalTargetsFor('destroyPermanent')].sort()).toEqual([
+      'equippedCreature',
       'noTarget',
       'selfPermanent',
       'targetArtifactOrEnchantment',
       'targetArtifactYouDontControl',
       'targetCreature',
+      'targetCreatureDefendingPlayerControls',
       'targetCreatureOpponentControls',
       'targetOpponent',
       'targetPermanent',
+      'targetPermanentOpponentControls',
       'targetPlayer',
     ]);
     // `thatCreature` on this row is the back-reference Stabbing Pain (M11 #118)
@@ -129,10 +132,13 @@ describe('the sweeping half of each priced primitive', () => {
     // it predates none of the sweeper widening: it is pinned here because this
     // is the one place the row's full membership is stated.
     expect([...legalTargetsFor('tapPermanent')].sort()).toEqual([
+      'enchantedCreature',
       'targetCreature',
+      'targetCreatureOpponentControls',
       'targetCreatureYouDontControl',
       'targetOpponent',
       'targetPermanent',
+      'targetPermanentOpponentControls',
       'targetPlayer',
       'thatCreature',
     ]);
@@ -148,6 +154,7 @@ describe('the sweeping half of each priced primitive', () => {
       'selfCreature',
       'targetCreature',
       'targetCreatureDefendingPlayerControls',
+      'targetCreatureOpponentControls',
       'targetCreatureYouControl',
       'targetCreatureYouDontControl',
       'targetOpponent',
@@ -162,6 +169,7 @@ describe('the sweeping half of each priced primitive', () => {
       'selfPermanent',
       'targetCreature',
       'targetCreatureDefendingPlayerControls',
+      'targetCreatureOpponentControls',
       'targetCreatureYouDontControl',
       'targetOpponent',
       'targetPlayer',

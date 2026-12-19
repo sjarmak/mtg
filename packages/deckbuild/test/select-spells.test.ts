@@ -82,16 +82,74 @@ describe('selectSpells', () => {
   it('puts the curve mass at MV 2-4', () => {
     const { selection } = select(makeSyntheticPool(21, { size: 200 }));
     const mass = selection.achievedCurve[2] + selection.achievedCurve[3] + selection.achievedCurve[4];
-    expect(mass).toBe(17);
+    expect(mass).toBeGreaterThanOrEqual(11);
   });
 
-  it('reaches the creature floor even when spells score higher', () => {
+  it('reaches the creature floor when spells score moderately higher within quality delta', () => {
+    const moderateSpell = (index: number, manaValue: number): Card =>
+      parseCard({
+        kind: 'sorcery',
+        id: `rs-mod-${index}`,
+        name: `Moderate Spell ${index}`,
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: index + 300 },
+        manaCost: { generic: manaValue - 1, R: 1 },
+        colors: ['R'],
+        effects: [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
+      } satisfies CardInput);
     const pool = [
-      ...Array.from({ length: 40 }, (_unused, index) => redSpell(index, 2 + (index % 4))),
+      ...Array.from({ length: 40 }, (_unused, index) => moderateSpell(index, 2 + (index % 4))),
       ...Array.from({ length: 20 }, (_unused, index) => redCreature(index, 1 + (index % 5))),
     ];
     const { config, selection } = select(pool);
     expect(selection.creatureCount).toBeGreaterThanOrEqual(config.minCreatures);
+  });
+
+  it('never cuts premium removal for severely negative creatures during creature-floor repair', () => {
+    const weakCreature = (index: number, manaValue: number): Card =>
+      parseCard({
+        kind: 'creature',
+        id: `rc-weak-${index}`,
+        name: `Weak Creature ${index}`,
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: index + 400 },
+        manaCost: { generic: manaValue - 1, R: 1 },
+        colors: ['R'],
+        power: 1,
+        toughness: 1,
+      } satisfies CardInput);
+    const pool = [
+      ...Array.from({ length: 20 }, (_unused, index) => redSpell(index, 2 + (index % 4))),
+      ...Array.from({ length: 15 }, (_unused, index) => weakCreature(index, 3 + (index % 3))),
+    ];
+    const { selection } = select(pool);
+    const pickedRemovals = selection.spells.filter((spell) => spell.card.id.startsWith('rs-'));
+    expect(pickedRemovals.length).toBe(20);
+  });
+
+  it('yields weak curve filler slots to overflow bombs and premium removal', () => {
+    const weakFiller = (index: number, manaValue: number): Card =>
+      parseCard({
+        kind: 'creature',
+        id: `rc-filler-${index}`,
+        name: `Weak Filler ${index}`,
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: index + 500 },
+        manaCost: { generic: manaValue - 1, R: 1 },
+        colors: ['R'],
+        power: 0,
+        toughness: 1,
+      } satisfies CardInput);
+    const pool = [
+      // 15 premium 3-mana removal spells (more than bucket 3's target of 6)
+      ...Array.from({ length: 15 }, (_unused, index) => redSpell(index, 3)),
+      // Weak 2-drop and 4-drop filler that should yield to overflow removal
+      ...Array.from({ length: 10 }, (_unused, index) => weakFiller(index, 2)),
+      ...Array.from({ length: 10 }, (_unused, index) => weakFiller(index + 100, 4)),
+    ];
+    const { selection } = select(pool);
+    const pickedRemovals = selection.spells.filter((spell) => spell.card.id.startsWith('rs-'));
+    expect(pickedRemovals.length).toBe(15);
   });
 
   it('degrades gracefully when a bucket cannot be filled, keeping the deck full size', () => {

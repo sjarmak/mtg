@@ -125,6 +125,57 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'charge',
   'filibuster',
   'level',
+  'unity',
+  'quest',
+  'wish',
+  'lore',
+  'despair',
+  'velocity',
+  'awakening',
+  'fate',
+  'eon',
+  'blaze',
+  'eyeball',
+  'silver',
+  'aim',
+  'hatchling',
+  'slime',
+  'study',
+  'storage',
+  'muster',
+  'gem',
+  'landmark',
+  'brick',
+  'doom',
+  'arrowhead',
+  'minusZeroMinusOne',
+  'hoofprint',
+  'flood',
+  'time',
+  'mannequin',
+  'gold',
+  'oil',
+  'depletion',
+  'mining',
+  'ice',
+  'egg',
+  'verse',
+  'manifestation',
+  'age',
+  'spite',
+  'soul',
+  'blood',
+  'stun',
+  'flying',
+  'trample',
+  'cage',
+  'plague',
+  'fury',
+  'hour',
+  'fade',
+  'descent',
+  'growth',
+  'influence',
 ] as const;
 
 /**
@@ -248,6 +299,210 @@ const DECLARATIONS = {
   },
   level: {
     printName: 'level',
+    modifications: [],
+  },
+  unity: {
+    printName: 'unity',
+    modifications: [],
+  },
+  quest: {
+    printName: 'quest',
+    modifications: [],
+  },
+  wish: {
+    printName: 'wish',
+    modifications: [],
+  },
+  lore: {
+    printName: 'lore',
+    modifications: [],
+  },
+  despair: {
+    printName: 'despair',
+    modifications: [],
+  },
+  velocity: {
+    printName: 'velocity',
+    modifications: [],
+  },
+  awakening: {
+    printName: 'awakening',
+    modifications: [],
+  },
+  fate: {
+    printName: 'fate',
+    modifications: [],
+  },
+  eon: {
+    printName: 'eon',
+    modifications: [],
+  },
+  blaze: {
+    printName: 'blaze',
+    modifications: [],
+  },
+  eyeball: {
+    printName: 'eyeball',
+    modifications: [],
+  },
+  silver: {
+    printName: 'silver',
+    modifications: [],
+  },
+  aim: {
+    printName: 'aim',
+    modifications: [],
+  },
+  hatchling: {
+    printName: 'hatchling',
+    modifications: [],
+  },
+  slime: {
+    printName: 'slime',
+    modifications: [],
+  },
+  study: {
+    printName: 'study',
+    modifications: [],
+  },
+  storage: {
+    printName: 'storage',
+    modifications: [],
+  },
+  muster: {
+    printName: 'muster',
+    modifications: [],
+  },
+  gem: {
+    printName: 'gem',
+    modifications: [],
+  },
+  landmark: {
+    printName: 'landmark',
+    modifications: [],
+  },
+  brick: {
+    printName: 'brick',
+    modifications: [],
+  },
+  doom: {
+    printName: 'doom',
+    modifications: [],
+  },
+  arrowhead: {
+    printName: 'arrowhead',
+    modifications: [],
+  },
+  minusZeroMinusOne: {
+    printName: '-0/-1',
+    modifications: [{ kind: 'statBonus', power: 0, toughness: -1 }],
+  },
+  hoofprint: {
+    printName: 'hoofprint',
+    modifications: [],
+  },
+  flood: {
+    printName: 'flood',
+    modifications: [],
+  },
+  time: {
+    printName: 'time',
+    modifications: [],
+  },
+  mannequin: {
+    printName: 'mannequin',
+    modifications: [],
+  },
+  gold: {
+    printName: 'gold',
+    modifications: [],
+  },
+  oil: {
+    printName: 'oil',
+    modifications: [],
+  },
+  depletion: {
+    printName: 'depletion',
+    modifications: [],
+  },
+  mining: {
+    printName: 'mining',
+    modifications: [],
+  },
+  ice: {
+    printName: 'ice',
+    modifications: [],
+  },
+  egg: {
+    printName: 'egg',
+    modifications: [],
+  },
+  stun: {
+    printName: 'stun',
+    modifications: [],
+  },
+  flying: {
+    printName: 'flying',
+    modifications: [{ kind: 'grantKeyword', keyword: 'flying' }],
+  },
+  trample: {
+    printName: 'trample',
+    modifications: [{ kind: 'grantKeyword', keyword: 'trample' }],
+  },
+  cage: {
+    printName: 'cage',
+    modifications: [],
+  },
+  plague: {
+    printName: 'plague',
+    modifications: [],
+  },
+  verse: {
+    printName: 'verse',
+    modifications: [],
+  },
+  manifestation: {
+    printName: 'manifestation',
+    modifications: [],
+  },
+  age: {
+    printName: 'age',
+    modifications: [],
+  },
+  spite: {
+    printName: 'spite',
+    modifications: [],
+  },
+  soul: {
+    printName: 'soul',
+    modifications: [],
+  },
+  blood: {
+    printName: 'blood',
+    modifications: [],
+  },
+  fury: {
+    printName: 'fury',
+    modifications: [],
+  },
+  hour: {
+    printName: 'hour',
+    modifications: [],
+  },
+  fade: {
+    printName: 'fade',
+    modifications: [],
+  },
+  descent: {
+    printName: 'descent',
+    modifications: [],
+  },
+  growth: {
+    printName: 'growth',
+    modifications: [],
+  },
+  influence: {
+    printName: 'influence',
     modifications: [],
   },
 } as const satisfies Readonly<Record<CounterKind, CounterDeclaration>>;

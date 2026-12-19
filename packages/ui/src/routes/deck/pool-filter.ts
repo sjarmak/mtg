@@ -15,7 +15,9 @@
  * that keeps up and one that does not. `indexPool` is what a caller memoizes.
  */
 import type { Card, Color } from '@mtg/dsl';
-import { COLORS, renderOracleText, renderTypeLine } from '@mtg/dsl';
+import { COLORS, renderTypeLine } from '@mtg/dsl';
+import type { CardArt } from '../../card/ArtSlot';
+import { shownOracleText } from '../../card/shown-oracle-text';
 
 /** A color to filter by, or colorless, which is what an artifact filters as. */
 export type ColorFacet = Color | 'C';
@@ -65,10 +67,13 @@ export function colorFacetsOf(card: Card): readonly ColorFacet[] {
   return card.colors.length === 0 ? ['C'] : card.colors;
 }
 
-export function indexPool(pool: readonly Card[]): readonly PoolEntry[] {
+export function indexPool(
+  pool: readonly Card[],
+  artFor?: (card: Card) => CardArt | null,
+): readonly PoolEntry[] {
   return pool.map((card) => ({
     card,
-    haystack: `${card.name}\n${renderTypeLine(card)}\n${renderOracleText(card)}`.toLowerCase(),
+    haystack: `${card.name}\n${renderTypeLine(card)}\n${shownOracleText(card, artFor?.(card))}`.toLowerCase(),
     facets: colorFacetsOf(card),
   }));
 }

@@ -1,35 +1,54 @@
 /**
- * One human seat drafts the staged set with seven deterministic bots.
+ * Native offline Limited drafting: Standard pod draft, Chaos Draft (3 sets), and
+ * Supreme Draft (18 fresh packs × 2 picks solo).
  *
  * The tab opens on a choice rather than on a pack (`mtg-tewc.7`): a seed in the
  * URL is a draft in progress and is drawn as one, and no seed at all is
- * `./draft/DraftChooser.ts` — New draft, and Continue when the browser is
- * holding one. Inventing a seed on mount, which is what this route used to do,
- * meant every visit dealt a draft nobody asked for and threw away the one
- * before it.
+ * `./draft/DraftChooser.ts` — New draft, Chaos Draft, Supreme Draft, and Continue
+ * when the browser is holding a standard draft.
  */
 import { createElement, Fragment, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { PackCollation } from '@mtg/deckbuild';
-import { DEFAULT_NATIVE_DRAFT_BOT_POLICY, DraftError, draftedPool, runHumanDraft } from '@mtg/draft-export';
+import {
+  combineChaosCards,
+  DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+  DraftError,
+  draftedPool,
+  pickRandomChaosPacks,
+  runHumanChaosDraft,
+  runHumanDraft,
+  runHumanSupremeDraft,
+} from '@mtg/draft-export';
+import type { ChaosPackSet } from '@mtg/draft-export';
 import { renderCopy } from '../copy';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
-import { DraftGame, kernelSplitKey } from './draft/DraftGame';
+import { DraftGame, kernelSplitKey, SupremeDraftGame } from './draft/DraftGame';
 import type { DeckSetRef } from './deck/library';
 import { DraftPack } from './draft/DraftPack';
 import { DraftChooser } from './draft/DraftChooser';
-import type { DraftOffer } from './draft/DraftChooser';
+import type { ChaosSetOption, DraftOffer } from './draft/DraftChooser';
 import { draftResumeNote } from './draft/DraftChooser';
 import { clearDraftSession, readDraftSession, resumeDraft, writeDraftSession } from './draft/draft-session';
-import { encodePickLog, readDraftInputs, REVIEW_VIEW } from './draft/params';
+import {
+  CHAOS_DRAFT_MODE,
+  encodeChaosPacks,
+  encodePickLog,
+  readDraftInputs,
+  REVIEW_VIEW,
+  SUPREME_DRAFT_MODE,
+} from './draft/params';
 import type { DraftRouteParams } from './draft/params';
 import type { PositionArt } from './play/position';
 import { newSeed } from './play/seed';
 
-export { encodePickLog } from './draft/params';
-export type { DraftRouteParams } from './draft/params';
+export { encodeChaosPacks, encodePickLog } from './draft/params';
+export type { DraftMode, DraftRouteParams } from './draft/params';
+export type { ChaosSetOption } from './draft/DraftChooser';
+
+const CURRENT_CHAOS_STEM = 'current';
 
 export type DraftSetState =
   | { readonly status: 'loading' }
@@ -37,12 +56,25 @@ export type DraftSetState =
   | { readonly status: 'absent' }
   | { readonly status: 'failed'; readonly message: string };
 
+/** One loaded native Limited set bundle for Chaos Draft. */
+export interface LoadedChaosSet {
+  readonly stem: string;
+  readonly name: string;
+  readonly cards: readonly DslCard[];
+  readonly collation?: PackCollation;
+  readonly artFor?: PositionArt;
+}
+
+export type ChaosSetsState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly sets: readonly LoadedChaosSet[] }
+  | { readonly status: 'failed'; readonly message: string };
+
 export interface DraftRouteProps {
   readonly set: DraftSetState;
   readonly params: DraftRouteParams;
   readonly onSetParams: (params: Readonly<Record<string, string>>) => void;
-  /** The set the header is on, named on the chooser so New draft says what it deals. */
-  readonly setName?: string;
   /**
    * That same set as the deck library records it, for a deck kept off the
    * build screen. Absent where the page has no index row to read an origin off.
@@ -50,26 +82,17 @@ export interface DraftRouteProps {
   readonly setRef?: DeckSetRef;
   /**
    * The printing's own sheets, absent, or present and undealable (`mtg-nmqp`).
-   *
-   * A staged printing carries the collation it was really opened on, and the
-   * Play tab has always dealt from it. This tab derived sheets from DSL rarities
-   * instead, so one lab dealt a reduced M11 two different packs and said so
-   * nowhere. Ready means the pod opens the printing's packs; unusable is said
-   * above the pack rather than swallowed, because the packs are the reason
-   * somebody staged a printing.
    */
   readonly collation?: StagedCollation;
   readonly artFor?: PositionArt;
+  /** All natively available Limited sets offered in the Chaos Draft Pack 1/2/3 pickers. */
+  readonly chaosOptions?: readonly ChaosSetOption[];
+  /** Stem of the currently selected native Limited set (defaults Pack 1 in Chaos setup). */
+  readonly defaultChaosStem?: string;
+  /** Loaded card/collation/art bundles for the active Chaos Draft packs. */
+  readonly chaosSets?: ChaosSetsState;
 }
 
-/**
- * Whether the stored draft can be put back on this page, worked out once.
- *
- * Checked while the chooser is drawn rather than at the press, which is
- * `useResume`'s bargain on the sealed side and costs the same thing: one
- * re-deal, paid only when a session exists at all. A Continue that fails after
- * somebody presses it is the control this repository refuses to draw.
- */
 function useDraftOffer(
   set: DraftSetState,
   onSetParams: (params: Readonly<Record<string, string>>) => void,
@@ -80,12 +103,14 @@ function useDraftOffer(
     const session = readDraftSession();
     if (session === null) return { kind: 'none' };
     const resumed = resumeDraft(session, set.cards, sheets ?? undefined);
-    if (!resumed.ok) return { kind: 'stale' };
+    if (!resumed.ok) return { kind: 'none' };
     return {
       kind: 'offer',
       note: draftResumeNote(resumed.picks.length, resumed.totalPicks),
       onResume: (): void => {
         onSetParams({
+          mode: '',
+          packs: '',
           seed: resumed.seed,
           picks: encodePickLog([...resumed.picks]),
           bot: resumed.botPolicy,
@@ -104,20 +129,37 @@ function empty(title: string, message: string): ReactElement {
   );
 }
 
+/** Composes per-set art resolvers for multi-set Chaos Draft cards and tokens. */
+function composeChaosArt(
+  sets: readonly LoadedChaosSet[],
+  fallback: PositionArt | undefined,
+): PositionArt | undefined {
+  const byCardId = new Map<string, NonNullable<PositionArt>>();
+  const resolvers: NonNullable<PositionArt>[] = [];
+  for (const entry of sets) {
+    if (entry.artFor === undefined || entry.artFor === null) continue;
+    resolvers.push(entry.artFor);
+    for (const card of entry.cards) {
+      if (!byCardId.has(card.id)) byCardId.set(card.id, entry.artFor);
+    }
+  }
+  if (byCardId.size === 0 && resolvers.length === 0) return fallback;
+  return (card, copy) => {
+    const owned = byCardId.get(card.id)?.(card, copy) ?? null;
+    if (owned !== null && owned.src.length > 0) return owned;
+    for (const resolver of resolvers) {
+      const hit = resolver(card, copy);
+      if (hit !== null && hit.src.length > 0) return hit;
+    }
+    return fallback?.(card, copy) ?? null;
+  };
+}
+
 export function DraftRoute(props: DraftRouteProps): ReactElement {
   const [fallbackSeed] = useState(() => newSeed('lab/draft'));
   const collation = props.collation ?? { kind: 'none' };
   const sheets: PackCollation | null = collation.kind === 'ready' ? collation.collation : null;
-  // The pack every seat opens. Empty is the rarity recipe `runHumanDraft`
-  // derives, which is every generated set and is not a shortfall.
   const deal = sheets === null ? {} : { collation: sheets };
-  // What the reduction cost these packs is not said on this tab either, for
-  // `./PlayRoute.ts`'s reason and with more force: a draft opens twenty-four
-  // packs above a chooser somebody came to press, and the provenance was eight
-  // sentences of it. The launcher's stdout and `reduced.json` keep every word.
-  //
-  // A collation this document carries and cannot deal still stands, because it
-  // is an error about the packs this tab is about to deal instead.
   const notes = collation.kind === 'unusable' ? [`${COLLATION_UNUSABLE_TITLE}: ${collation.message}`] : [];
   const withNotes = (body: ReactElement): ReactElement =>
     notes.length === 0
@@ -135,43 +177,106 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           body,
         );
   const offer = useDraftOffer(props.set, props.onSetParams, sheets);
-  if (props.set.status === 'loading') {
-    return createElement(
-      'div',
-      null,
-      empty('Reading set.json…', 'The draft will open after the staged set is parsed.'),
-    );
-  }
-  if (props.set.status === 'absent') {
-    return createElement(
-      'div',
-      null,
-      empty('No set staged', 'Run `npm run play` to stage an executable set before drafting.'),
-    );
-  }
-  if (props.set.status === 'failed') {
-    return createElement('div', null, empty('That staged set could not be read', props.set.message));
+  const effectiveChaosOptions: readonly ChaosSetOption[] =
+    props.chaosOptions !== undefined && props.chaosOptions.length > 0
+      ? props.chaosOptions
+      : props.set.status === 'ready'
+        ? [{ stem: props.defaultChaosStem ?? CURRENT_CHAOS_STEM, name: props.setRef?.name ?? 'Current set' }]
+        : [];
+  const effectiveChaosStem = props.defaultChaosStem ?? effectiveChaosOptions[0]?.stem;
+
+  const isChaosInProgress =
+    props.params.mode === CHAOS_DRAFT_MODE && props.params.seed !== undefined && props.params.seed !== '';
+
+  if (!isChaosInProgress) {
+    if (props.set.status === 'loading') {
+      return createElement(
+        'div',
+        null,
+        empty('Reading set.json…', 'The draft will open after the staged set is parsed.'),
+      );
+    }
+    if (props.set.status === 'absent') {
+      return createElement(
+        'div',
+        null,
+        empty('No set staged', 'Run `npm run play` to stage an executable set before drafting.'),
+      );
+    }
+    if (props.set.status === 'failed') {
+      return createElement('div', null, empty('That staged set could not be read', props.set.message));
+    }
   }
 
-  // No seed is no draft, which is a state this tab did not have: it is the one
-  // place a person can start one deliberately or go back to the one they left.
-  if (props.params.seed === undefined) {
+  const startStandard = (): void => {
+    clearDraftSession();
+    props.onSetParams({
+      mode: '',
+      packs: '',
+      seed: newSeed('lab/draft'),
+      picks: '',
+      bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+      view: '',
+    });
+  };
+  const startChaos = (packs: readonly [string, string, string]): void => {
+    props.onSetParams({
+      mode: CHAOS_DRAFT_MODE,
+      packs: encodeChaosPacks(packs),
+      seed: newSeed('lab/chaos'),
+      picks: '',
+      bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+      view: '',
+    });
+  };
+  const startRandomChaos = (): void => {
+    if (effectiveChaosOptions.length === 0) return;
+    const seed = newSeed('lab/chaos');
+    const chosen = pickRandomChaosPacks(
+      effectiveChaosOptions.map((opt) => opt.stem),
+      `${seed}/select`,
+      3,
+    );
+    const [p1, p2, p3] = chosen;
+    if (p1 === undefined || p2 === undefined || p3 === undefined) return;
+    props.onSetParams({
+      mode: CHAOS_DRAFT_MODE,
+      packs: encodeChaosPacks([p1, p2, p3]),
+      seed,
+      picks: '',
+      bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+      view: '',
+    });
+  };
+  const startSupreme = (): void => {
+    props.onSetParams({
+      mode: SUPREME_DRAFT_MODE,
+      packs: '',
+      seed: newSeed('lab/supreme'),
+      picks: '',
+      bot: '',
+      view: '',
+    });
+  };
+
+  // No seed is no draft: show the Draft chooser (Standard, Chaos Draft, Supreme Draft).
+  if (props.params.seed === undefined || props.params.seed === '') {
     return withNotes(
       createElement(
         'div',
         null,
         createElement(DraftChooser, {
           offer,
-          ...(props.setName === undefined ? {} : { setName: props.setName }),
-          onNew: (): void => {
-            clearDraftSession();
-            props.onSetParams({
-              seed: newSeed('lab/draft'),
-              picks: '',
-              bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
-              view: '',
-            });
-          },
+          onNew: startStandard,
+          ...(effectiveChaosOptions.length > 0
+            ? {
+                chaosOptions: effectiveChaosOptions,
+                ...(effectiveChaosStem === undefined ? {} : { defaultChaosStem: effectiveChaosStem }),
+                onStartChaos: startChaos,
+                onRandomChaos: startRandomChaos,
+              }
+            : {}),
+          onStartSupreme: startSupreme,
         }),
       ),
     );
@@ -180,6 +285,221 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   const inputs = readDraftInputs(props.params, fallbackSeed);
   if (!inputs.ok) {
     return createElement('div', null, empty('The draft link is invalid', inputs.message));
+  }
+
+  const onBack = (): void => {
+    props.onSetParams({
+      mode: '',
+      packs: '',
+      seed: '',
+      picks: '',
+      bot: '',
+      view: '',
+    });
+  };
+
+  // --- Supreme Draft (18 fresh packs × 2 picks, solo, zero bot wait) ---
+  if (inputs.mode === SUPREME_DRAFT_MODE) {
+    if (props.set.status !== 'ready') {
+      return createElement('div', null, empty('Reading set.json…', 'Loading set for Supreme Draft.'));
+    }
+    let supreme;
+    try {
+      supreme = runHumanSupremeDraft(props.set.cards, {
+        ...deal,
+        seed: inputs.seed,
+        picks: inputs.picks,
+      });
+    } catch (cause: unknown) {
+      const message = cause instanceof DraftError ? cause.message : String(cause);
+      return createElement(
+        'div',
+        null,
+        empty(
+          inputs.picks.length === 0
+            ? 'This set cannot fill Supreme Draft packs'
+            : 'The Supreme Draft transcript does not match its seed',
+          message,
+        ),
+      );
+    }
+
+    if (supreme.complete) {
+      return withNotes(
+        createElement(SupremeDraftGame, {
+          key: `supreme/${supreme.seed}/${encodePickLog(supreme.picks)}`,
+          supreme,
+          set: props.set.cards,
+          ...(sheets === null ? {} : { collation: sheets }),
+          ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
+          ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+          reviewing: props.params.view === REVIEW_VIEW,
+          onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
+        }),
+      );
+    }
+
+    const next = supreme.nextPick;
+    if (next === null) throw new Error('an unfinished Supreme Draft has no next pick');
+    return withNotes(
+      createElement(DraftPack, {
+        draft: { picks: supreme.picks },
+        next: {
+          round: next.round,
+          pickNumber: next.pickNumber,
+          packSize: next.packSize,
+          cards: next.cards,
+        },
+        pool: supreme.pool,
+        cards: props.set.cards,
+        splitKey: kernelSplitKey(supreme.seed),
+        onBack,
+        stripMeta: {
+          packLabel: `Pack ${String(next.round)}/${String(next.totalPacks)} · Pick ${String(next.pickNumber)}/${String(next.picksPerPack)}`,
+          passNote: 'Supreme · pick 2, discard rest',
+          compactNote: `Supreme · ${String(next.packSize)} left`,
+        },
+        onPick: (card: DslCard): void => {
+          const picks = [...supreme.picks, card.id];
+          props.onSetParams({
+            mode: SUPREME_DRAFT_MODE,
+            packs: '',
+            seed: supreme.seed,
+            picks: encodePickLog(picks),
+          });
+        },
+        onNewDraft: startSupreme,
+        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      }),
+    );
+  }
+
+  // --- Chaos Draft (Pack 1 / Pack 2 / Pack 3 from any native Limited sets) ---
+  if (inputs.mode === CHAOS_DRAFT_MODE && inputs.packs !== undefined) {
+    const chaosPacks = inputs.packs;
+    const chaosState = props.chaosSets;
+    if (chaosState?.status === 'loading') {
+      return createElement(
+        'div',
+        null,
+        empty('Opening Chaos packs…', 'Loading the three selected native sets for Chaos Draft.'),
+      );
+    }
+    if (chaosState?.status === 'failed') {
+      return createElement('div', null, empty('Chaos Draft packs could not be read', chaosState.message));
+    }
+
+    const loadedByStem = new Map<string, LoadedChaosSet>();
+    if (chaosState?.status === 'ready') {
+      for (const entry of chaosState.sets) loadedByStem.set(entry.stem, entry);
+    }
+    if (props.set.status === 'ready') {
+      const currentEntry: LoadedChaosSet = {
+        stem: props.defaultChaosStem ?? CURRENT_CHAOS_STEM,
+        name: props.setRef?.name ?? 'Current set',
+        cards: props.set.cards,
+        ...(sheets === null ? {} : { collation: sheets }),
+        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      };
+      if (!loadedByStem.has(currentEntry.stem)) loadedByStem.set(currentEntry.stem, currentEntry);
+      if (!loadedByStem.has(CURRENT_CHAOS_STEM)) loadedByStem.set(CURRENT_CHAOS_STEM, currentEntry);
+    }
+
+    const resolvedSets: LoadedChaosSet[] = [];
+    for (const stem of chaosPacks) {
+      const entry = loadedByStem.get(stem);
+      if (entry === undefined) {
+        return createElement(
+          'div',
+          null,
+          empty(
+            'Chaos Draft set not available',
+            `Could not find native Limited set "${stem}" for Chaos Draft.`,
+          ),
+        );
+      }
+      resolvedSets.push(entry);
+    }
+
+    const chaosPackSets: readonly ChaosPackSet[] = resolvedSets.map((entry) => ({
+      id: entry.stem,
+      name: entry.name,
+      cards: entry.cards,
+      ...(entry.collation === undefined ? {} : { collation: entry.collation }),
+    }));
+    const combinedCards = combineChaosCards(chaosPackSets);
+    const chaosArtFor = composeChaosArt(resolvedSets, props.artFor);
+
+    let chaosDraft;
+    try {
+      chaosDraft = runHumanChaosDraft(chaosPackSets, {
+        seed: inputs.seed,
+        picks: inputs.picks,
+        botPolicy: inputs.botPolicy,
+      });
+    } catch (cause: unknown) {
+      const message = cause instanceof DraftError ? cause.message : String(cause);
+      return createElement(
+        'div',
+        null,
+        empty(
+          inputs.picks.length === 0
+            ? 'These sets cannot fill Chaos Draft packs'
+            : 'The Chaos Draft transcript does not match its seed',
+          message,
+        ),
+      );
+    }
+
+    if (chaosDraft.result !== null) {
+      const lineup = resolvedSets.map((entry) => entry.name).join(' / ');
+      return createElement(DraftGame, {
+        key: `chaos/${chaosDraft.botPolicy}/${chaosDraft.seed}/${encodePickLog(chaosDraft.picks)}`,
+        draft: chaosDraft,
+        set: combinedCards,
+        ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
+        ...(chaosArtFor === undefined ? {} : { artFor: chaosArtFor }),
+        contextNote: `Chaos Draft finished · ${String(chaosDraft.picks.length)} picks (${lineup}) · Opponent: bot-drafted deck.`,
+        reviewing: props.params.view === REVIEW_VIEW,
+        onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
+      });
+    }
+
+    const next = chaosDraft.nextPick;
+    if (next === null) throw new Error('an unfinished Chaos Draft has no next pick');
+    const seat = chaosDraft.seats[chaosDraft.humanSeat];
+    if (seat === undefined) throw new Error('the human seat is missing from this Chaos Draft');
+    const roundSet = resolvedSets[next.round - 1];
+    return createElement(DraftPack, {
+      draft: chaosDraft,
+      next,
+      pool: draftedPool(seat),
+      cards: combinedCards,
+      splitKey: kernelSplitKey(chaosDraft.seed),
+      onBack,
+      ...(roundSet === undefined ? {} : { stripMeta: { modeNote: `Chaos · ${roundSet.name}` } }),
+      onPick: (card: DslCard): void => {
+        const picks = [...chaosDraft.picks, card.id];
+        props.onSetParams({
+          mode: CHAOS_DRAFT_MODE,
+          packs: encodeChaosPacks(chaosPacks),
+          seed: chaosDraft.seed,
+          picks: encodePickLog(picks),
+          bot: chaosDraft.botPolicy,
+        });
+      },
+      onNewDraft: (): void => startChaos(chaosPacks),
+      ...(chaosArtFor === undefined ? {} : { artFor: chaosArtFor }),
+    });
+  }
+
+  // --- Standard 3-pack pod draft ---
+  if (props.set.status !== 'ready') {
+    return createElement(
+      'div',
+      null,
+      empty('Reading set.json…', 'The draft will open after the staged set is parsed.'),
+    );
   }
 
   let fresh;
@@ -193,8 +513,6 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
     const message = cause instanceof Error ? cause.message : String(cause);
     return createElement('div', null, empty('This set cannot fill draft packs', message));
   }
-  // Pack 1 pick 1 as this page deals it, which is what a stored draft is checked
-  // against when it comes back (`./draft/draft-session.ts`).
   const packIds = fresh.nextPick?.cards.map((card) => card.id) ?? [];
   let draft = fresh;
   if (inputs.picks.length > 0) {
@@ -219,7 +537,6 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         set: props.set.cards,
         ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-        // In the link, so a review can be sent to somebody and reopens as one.
         reviewing: props.params.view === REVIEW_VIEW,
         onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
       }),
@@ -237,6 +554,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       pool: draftedPool(seat),
       cards: props.set.cards,
       splitKey: kernelSplitKey(draft.seed),
+      onBack,
       onPick: (card: DslCard): void => {
         const picks = [...draft.picks, card.id];
         writeDraftSession(draft.seed, picks, packIds, draft.botPolicy);
@@ -246,15 +564,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           bot: draft.botPolicy,
         });
       },
-      onNewDraft: (): void => {
-        clearDraftSession();
-        props.onSetParams({
-          seed: newSeed('lab/draft'),
-          picks: '',
-          bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
-          view: '',
-        });
-      },
+      onNewDraft: startStandard,
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
     }),
   );

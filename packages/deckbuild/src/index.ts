@@ -32,9 +32,9 @@ export {
   DEFAULT_SCORE_WEIGHTS,
   DEFAULT_TARGET_CURVE,
   DEFAULT_TRIGGER_FIRE_COUNT,
-  resolveConfig,
   spellCount,
 } from './config';
+export { resolveConfig } from './resolve-config';
 export { checkUnknownConfigKeys } from './config-unknown-keys';
 export type {
   CardScoreWeights,
@@ -190,6 +190,13 @@ export {
   withoutBasicLandIds,
   withoutBasicLands,
 } from './collation';
+export {
+  enrichCollationWithOfficialPrintRuns,
+  officialPrintRunMetadata,
+  officialPrintRunSetCodes,
+} from './official-print-runs';
+export type { EnrichPrintRunOptions, OfficialPrintRunMetadata } from './official-print-runs';
+export type { CollationPrintRuns, PrintRunLayout, PrintRunSlice } from './print-run-sheet';
 export { readCollationReduction, readStagedCollation } from './read-collation';
 export type { CollationReduction, StagedCollation } from './read-collation';
 export type {

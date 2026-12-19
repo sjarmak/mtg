@@ -14,7 +14,6 @@
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDeck } from './resolve-deck';
@@ -23,12 +22,11 @@ import { DEFAULT_IMAGE_CACHE_DIR } from '@mtg/image-cache';
 import { SYMBOL_DIR } from '../src/card/symbols';
 import { ART_DIR, stageDeckArt } from './stage-art';
 import type { StagedArt } from './stage-art';
-import { DEFAULT_WEB_PORT, readPort, takeFeedbackModelArg, vitePortArgs } from './play-args';
+import { DEFAULT_WEB_PORT, readPort, vitePortArgs } from './play-args';
 import { claimPublicDir, releaseLauncherClaim } from './launcher-lock';
 import { DECK_FILENAME } from './stage-deck';
 import { describeSymbols, stageSymbols } from './stage-symbols';
 import type { StagedSymbols } from './stage-symbols';
-import { launchFeedback } from './feedback/launch';
 
 const UI_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = resolve(UI_ROOT, '..', '..');
@@ -61,22 +59,6 @@ export const DECK_CANDIDATES: readonly DeckCandidate[] = [
 function fail(message: string): never {
   process.stderr.write(`\nnpm run lab: ${message}\n\n`);
   process.exit(1);
-}
-
-/** `play.ts`'s probe, restated: bind, and read `EADDRINUSE` as busy. */
-async function portIsBusy(port: number, host: string): Promise<boolean> {
-  return new Promise((resolveBusy) => {
-    const probe = createServer();
-    probe.once('error', (cause: NodeJS.ErrnoException) => {
-      resolveBusy(cause.code === 'EADDRINUSE');
-    });
-    probe.once('listening', () => {
-      probe.close(() => {
-        resolveBusy(false);
-      });
-    });
-    probe.listen(port, host);
-  });
 }
 
 /**
@@ -138,7 +120,7 @@ async function main(): Promise<void> {
   // A deck path and then a port, the same pair and the same order `play.ts`
   // takes, because two launchers in one repo that spell the same argument
   // differently is a thing to look up every time.
-  const { argv, feedbackModel } = takeFeedbackModelArg(process.argv.slice(2));
+  const argv = process.argv.slice(2);
   const port = readPort(blank(argv[1]));
   // Before the deck is resolved, for the reason `launcher-lock.ts` argues: this
   // run's art staging overwrites `public/art/` and a sibling `npm run play` is
@@ -155,22 +137,12 @@ async function main(): Promise<void> {
   if (!result.ok) fail(result.message);
   const staged = await stage(result);
   const symbols = await stageSymbolSet();
-  // The feedback server, so the Report button on this page files somewhere;
-  // `feedback/plan.ts` says when this run starts one and when it attaches.
-  const feedback = await launchFeedback({
-    repoRoot: REPO_ROOT,
-    staged: `${result.what} (${result.path})`,
-    envPort: process.env['MTG_FEEDBACK_PORT'],
-    portIsBusy,
-    model: feedbackModel,
-  });
 
   process.stdout.write(
     `\nShowing ${String(result.cardCount)} cards — "${result.prompt}" — from ${result.what}.\n` +
       `  ${result.path}\n` +
       `${describeArt(staged)}\n` +
       `${describeSymbols(symbols)}\n` +
-      `${feedback.message}\n\n` +
       "Opening the lab. Customize's Decks section renders the list with its real card art and the mana\n" +
       "base it was built to: each color's floor, its sources, and the card that set them.\n\n",
   );
@@ -186,17 +158,13 @@ async function main(): Promise<void> {
     stdio: 'inherit',
     // See `play.ts`: the symbol set is whatever the staging run achieved, and
     // `../vite.config.ts` turns this into a build-time substitution.
-    env: { ...process.env, MTG_SYMBOL_SET: symbols.set, ...feedback.env },
+    env: { ...process.env, MTG_SYMBOL_SET: symbols.set },
   });
   vite.on('error', (cause: Error) => {
-    void feedback.close().finally(() => {
-      fail(`could not start Vite (${cause.message}). Install dependencies at the repo root first.`);
-    });
+    fail(`could not start Vite (${cause.message}). Install dependencies at the repo root first.`);
   });
   vite.on('exit', (code) => {
-    void feedback.close().finally(() => {
-      process.exit(code ?? 0);
-    });
+    process.exit(code ?? 0);
   });
 }
 

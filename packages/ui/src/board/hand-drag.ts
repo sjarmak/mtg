@@ -55,9 +55,21 @@ export function dropIndex(centers: readonly number[], x: number): number {
 /** What the row tells its owner. `to` is an index into the row as drawn. */
 export type HandMove = (key: string, to: number) => void;
 
+/** Dropping a held card onto a ready on-table avatar button (e.g. Momir). */
+export interface AvatarDrop {
+  /** Hand card keys that may be dropped onto a ready avatar button. */
+  readonly cardKeys: ReadonlySet<string>;
+  /** Called when a qualifying card is released over `.mtg-avatar-action[data-ready='true']`. */
+  readonly onDrop: (key: string, avatarKey?: string) => void;
+}
+
 interface Box {
   readonly left: number;
   readonly right: number;
+  readonly top?: number;
+  readonly bottom?: number;
+  readonly width?: number;
+  readonly height?: number;
 }
 
 interface Styled {
@@ -70,10 +82,33 @@ interface SlotNode extends Styled {
   removeAttribute(name: string): void;
   getBoundingClientRect(): Box;
   querySelector(selector: string): { focus(): void } | null;
+  cloneNode?(deep?: boolean): unknown;
+}
+
+interface GhostNode extends Styled {
+  setAttribute(name: string, value: string): void;
+  remove?(): void;
+}
+
+interface AvatarTargetNode {
+  getBoundingClientRect(): Box;
+  getAttribute?(name: string): string | null;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+}
+
+interface HostDoc {
+  readonly body?: {
+    appendChild(node: unknown): void;
+  };
+  querySelector?(selector: string): unknown;
+  querySelectorAll?(selector: string): ArrayLike<unknown>;
 }
 
 interface RowNode extends Styled {
   readonly children: ArrayLike<SlotNode>;
+  readonly scrollWidth?: number;
+  readonly clientWidth?: number;
   addEventListener(type: string, listener: (event: never) => void, capture?: boolean): void;
   removeEventListener(type: string, listener: (event: never) => void, capture?: boolean): void;
   setPointerCapture?(id: number): void;
@@ -108,6 +143,48 @@ interface Stoppable {
 }
 
 const HELD_SLOT = ".mtg-slot[data-slot='hand'][data-permanent-key]";
+const READY_AVATAR_BUTTON = ".mtg-avatar-action[data-ready='true']";
+const AVATAR_DROP_SLOP_PX = 16;
+
+function hostDoc(): HostDoc | null {
+  const doc = (globalThis as unknown as { readonly document?: HostDoc }).document;
+  return doc ?? null;
+}
+
+function readyAvatarButtonAt(x: number, y: number): AvatarTargetNode | null {
+  const doc = hostDoc();
+  if (doc === null) return null;
+  if (typeof doc.querySelectorAll === 'function') {
+    const list = doc.querySelectorAll(READY_AVATAR_BUTTON);
+    for (let i = 0; i < list.length; i += 1) {
+      const candidate = list[i];
+      if (typeof candidate === 'object' && candidate !== null && pointHitsAvatar(candidate as AvatarTargetNode, x, y)) {
+        return candidate as AvatarTargetNode;
+      }
+    }
+    return null;
+  }
+  const found = doc.querySelector?.(READY_AVATAR_BUTTON);
+  if (typeof found !== 'object' || found === null) return null;
+  return pointHitsAvatar(found as AvatarTargetNode, x, y) ? (found as AvatarTargetNode) : null;
+}
+
+function pointHitsAvatar(button: AvatarTargetNode, x: number, y: number): boolean {
+  const box = button.getBoundingClientRect();
+  const top = box.top ?? 0;
+  const bottom = box.bottom ?? 0;
+  return (
+    x >= box.left - AVATAR_DROP_SLOP_PX &&
+    x <= box.right + AVATAR_DROP_SLOP_PX &&
+    y >= top - AVATAR_DROP_SLOP_PX &&
+    y <= bottom + AVATAR_DROP_SLOP_PX
+  );
+}
+
+function rowScrollsHorizontally(row: RowNode): boolean {
+  if (row.scrollWidth === undefined || row.clientWidth === undefined) return true;
+  return row.scrollWidth > row.clientWidth + 2;
+}
 
 function isRow(node: unknown): node is RowNode {
   return (
@@ -127,7 +204,8 @@ function slotOf(target: unknown): SlotNode | null {
 
 function heldSlots(row: RowNode): readonly SlotNode[] {
   return Array.from(row.children).filter(
-    (child) => child.getAttribute('data-slot') === 'hand' && child.getAttribute('data-permanent-key') !== null,
+    (child) =>
+      child.getAttribute('data-slot') === 'hand' && child.getAttribute('data-permanent-key') !== null,
   );
 }
 
@@ -143,37 +221,98 @@ interface Drag {
   readonly touch: boolean;
   readonly startX: number;
   readonly startY: number;
+  readonly canReorder: boolean;
+  readonly canAvatarDrop: boolean;
   /** The other cards' centers when the drag began, before anything moved. */
   centers: readonly number[] | null;
+  ghost: GhostNode | null;
+  hoveredAvatar: AvatarTargetNode | null;
 }
 
 /** Everything one row needs to recognize a drag; the ref callback attaches it. */
-function attach(row: RowNode, onMove: () => HandMove | undefined, refocus: (key: string) => void): () => void {
+function attach(
+  row: RowNode,
+  onMove: () => HandMove | undefined,
+  onAvatar: () => AvatarDrop | undefined,
+  refocus: (key: string) => void,
+): () => void {
   let drag: Drag | null = null;
   let swallowClick = false;
+
+  const clearAvatarHover = (held: Drag): void => {
+    if (held.hoveredAvatar !== null) {
+      held.hoveredAvatar.removeAttribute('data-drop-hover');
+      held.hoveredAvatar = null;
+    }
+  };
 
   const lift = (held: Drag): void => {
     held.centers = heldSlots(row)
       .filter((slot) => slot !== held.slot)
       .map(center);
     held.slot.setAttribute('data-dragging', 'true');
-    held.slot.style['zIndex'] = '5';
     row.setPointerCapture?.(held.pointer);
+
+    // When a card can be dropped on an on-table avatar button (e.g. Momir),
+    // mount a fixed-position ghost so the card glides past the rail's overflow clip.
+    const body = hostDoc()?.body;
+    const box = held.slot.getBoundingClientRect();
+    if (
+      held.canAvatarDrop &&
+      body !== undefined &&
+      held.slot.cloneNode !== undefined &&
+      box.width !== undefined &&
+      box.height !== undefined &&
+      box.width > 0 &&
+      box.height > 0
+    ) {
+      const cloned = held.slot.cloneNode(true) as GhostNode;
+      cloned.setAttribute('data-drag-ghost', 'true');
+      cloned.style['position'] = 'fixed';
+      cloned.style['left'] = `${String(box.left)}px`;
+      cloned.style['top'] = `${String(box.top ?? 0)}px`;
+      cloned.style['width'] = `${String(box.width)}px`;
+      cloned.style['height'] = `${String(box.height)}px`;
+      cloned.style['margin'] = '0';
+      cloned.style['pointerEvents'] = 'none';
+      cloned.style['zIndex'] = '80';
+      cloned.style['transform'] = 'translate3d(0px, 0px, 0px) scale(1.04)';
+      body.appendChild(cloned);
+      held.ghost = cloned;
+      held.slot.style['opacity'] = '0.32';
+      return;
+    }
+
+    held.slot.style['zIndex'] = '5';
   };
 
   const release = (): void => {
     if (drag === null) return;
+    clearAvatarHover(drag);
+    drag.ghost?.remove?.();
+    drag.ghost = null;
     drag.slot.removeAttribute('data-dragging');
     drag.slot.style['transform'] = '';
     drag.slot.style['zIndex'] = '';
+    drag.slot.style['opacity'] = '';
     drag = null;
   };
 
   const down = (event: PointerRead): void => {
-    if (onMove() === undefined || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const moveCb = onMove();
+    const avatarCb = onAvatar();
+    if (
+      (moveCb === undefined && (avatarCb === undefined || avatarCb.cardKeys.size === 0)) ||
+      (event.pointerType === 'mouse' && event.button !== 0)
+    ) {
+      return;
+    }
     const slot = slotOf(event.target);
     const key = slot?.getAttribute('data-permanent-key') ?? null;
     if (slot === null || key === null) return;
+    const canReorder = moveCb !== undefined;
+    const canAvatarDrop = avatarCb?.cardKeys.has(key) === true;
+    if (!canReorder && !canAvatarDrop) return;
     release();
     drag = {
       key,
@@ -182,7 +321,11 @@ function attach(row: RowNode, onMove: () => HandMove | undefined, refocus: (key:
       touch: event.pointerType === 'touch',
       startX: event.clientX,
       startY: event.clientY,
+      canReorder,
+      canAvatarDrop,
       centers: null,
+      ghost: null,
+      hoveredAvatar: null,
     };
   };
 
@@ -193,24 +336,56 @@ function attach(row: RowNode, onMove: () => HandMove | undefined, refocus: (key:
     const dy = event.clientY - held.startY;
     if (held.centers === null) {
       if (Math.abs(dx) <= PRESS_SLOP_PX && Math.abs(dy) <= PRESS_SLOP_PX) return;
-      // A finger that goes sideways first is scrolling the row.
-      if (held.touch && Math.abs(dx) >= Math.abs(dy)) {
+      // When a touch row actually overflows horizontally, a sideways drag scrolls the row.
+      if (held.touch && Math.abs(dx) >= Math.abs(dy) && rowScrollsHorizontally(row)) {
         drag = null;
         return;
       }
       lift(held);
     }
-    held.slot.style['transform'] = `translate(${String(dx)}px, ${String(dy)}px)`;
+
+    let overAvatar = false;
+    if (held.canAvatarDrop) {
+      const target = readyAvatarButtonAt(event.clientX, event.clientY);
+      if (target !== null) {
+        overAvatar = true;
+        if (held.hoveredAvatar !== target) {
+          clearAvatarHover(held);
+          target.setAttribute('data-drop-hover', 'true');
+          held.hoveredAvatar = target;
+        }
+      } else {
+        clearAvatarHover(held);
+      }
+    }
+
+    if (held.ghost !== null) {
+      const scale = overAvatar ? '0.88' : '1.04';
+      held.ghost.style['transform'] = `translate3d(${String(dx)}px, ${String(dy)}px, 0px) scale(${scale})`;
+    } else {
+      held.slot.style['transform'] = `translate(${String(dx)}px, ${String(dy)}px)`;
+    }
   };
 
   const up = (event: PointerRead): void => {
     const held = drag;
     if (held === null || held.pointer !== event.pointerId) return;
     const centers = held.centers;
+    const avatarTarget = held.canAvatarDrop ? readyAvatarButtonAt(event.clientX, event.clientY) : null;
+    const droppedOnAvatar = centers !== null && held.canAvatarDrop && avatarTarget !== null;
+    const avatarKey = avatarTarget?.getAttribute?.('data-avatar-key') ?? undefined;
+    const canReorder = held.canReorder;
+    const key = held.key;
     release();
     if (centers === null) return;
     swallowClick = true;
-    onMove()?.(held.key, dropIndex(centers, event.clientX));
+    if (droppedOnAvatar) {
+      onAvatar()?.onDrop(key, avatarKey);
+      return;
+    }
+    if (canReorder) {
+      onMove()?.(key, dropIndex(centers, event.clientX));
+    }
   };
 
   const cancel = (event: PointerRead): void => {
@@ -267,18 +442,25 @@ function attach(row: RowNode, onMove: () => HandMove | undefined, refocus: (key:
  * gets its ordinary touch behavior back. The callback is read at the moment a
  * move ends, so a drag that spans a re-render reports to the current owner.
  */
-export function useHandDrag(onMove: HandMove | undefined): (node: unknown) => void {
-  const latest = useRef<HandMove | undefined>(onMove);
-  latest.current = onMove;
+export function useHandDrag(
+  onMove: HandMove | undefined,
+  avatarDrop?: AvatarDrop | undefined,
+): (node: unknown) => void {
+  const latestMove = useRef<HandMove | undefined>(onMove);
+  latestMove.current = onMove;
+  const latestAvatar = useRef<AvatarDrop | undefined>(avatarDrop);
+  latestAvatar.current = avatarDrop;
   const row = useRef<RowNode | null>(null);
   const detach = useRef<(() => void) | null>(null);
   // The card a key moved, so it can be handed the ring back once it has been
   // redrawn in its new place; moving a node out of the document drops focus.
   const refocus = useRef<string | null>(null);
 
+  const active = onMove !== undefined || (avatarDrop !== undefined && avatarDrop.cardKeys.size > 0);
+
   useEffect(() => {
     const node = row.current;
-    if (node !== null) node.style['touchAction'] = onMove === undefined ? '' : 'pan-x';
+    if (node !== null) node.style['touchAction'] = active ? 'pan-x' : '';
     const key = refocus.current;
     refocus.current = null;
     if (node === null || key === null) return;
@@ -303,10 +485,14 @@ export function useHandDrag(onMove: HandMove | undefined): (node: unknown) => vo
     detach.current = null;
     row.current = next;
     if (next === null) return;
-    next.style['touchAction'] = latest.current === undefined ? '' : 'pan-x';
+    const isEnabled =
+      latestMove.current !== undefined ||
+      (latestAvatar.current !== undefined && latestAvatar.current.cardKeys.size > 0);
+    next.style['touchAction'] = isEnabled ? 'pan-x' : '';
     detach.current = attach(
       next,
-      () => latest.current,
+      () => latestMove.current,
+      () => latestAvatar.current,
       (key) => {
         refocus.current = key;
       },

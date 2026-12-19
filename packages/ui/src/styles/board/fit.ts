@@ -409,7 +409,7 @@ ${TABLE} .mtg-slot {
    own — an upright slot shrinks the same way — and what made it one was the
    card inside being drawn off the height. mtg-bm1 is the whole story and
    ../board/slot.ts holds it. */
-${TABLE} .mtg-slot[data-tapped='true'] {
+${TABLE} .mtg-slot[data-tapped='true']:not(:has(> .mtg-card[data-size='art'])) {
   width: auto;
   min-width: calc(${cssNumber(MIN_SLOT_WIDTH_REM)}rem * ${cssNumber(CARD_TRIM_MM.height)} / ${cssNumber(CARD_TRIM_MM.width)});
 }

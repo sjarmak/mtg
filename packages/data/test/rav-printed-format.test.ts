@@ -74,6 +74,7 @@ describe('Ravnica: City of Guilds printed format', () => {
     );
     expect(constructed.decks.map((deck) => deck.id)).toEqual([
       'boros-tempo',
+      'dimir-control',
       'golgari-graveyard',
       'selesnya-tokens',
     ]);

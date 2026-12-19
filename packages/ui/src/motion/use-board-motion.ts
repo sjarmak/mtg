@@ -82,10 +82,17 @@ export interface BoardMotion {
 const useCommit =
   (globalThis as { readonly document?: unknown }).document === undefined ? useEffect : useLayoutEffect;
 
+interface AnimationFrameHost {
+  readonly requestAnimationFrame?: (callback: () => void) => number;
+  readonly cancelAnimationFrame?: (handle: number) => void;
+}
+
 export function useBoardMotion(input: BoardMotionInput): BoardMotion {
   const root = useRef<MotionRoot | null>(null);
   const runner = useRef<MotionRunner | null>(null);
   const seen = useRef(0);
+  const captureFrame = useRef<number | null>(null);
+  const lastPace = useRef<{ node: MotionRoot; pace: Pace } | null>(null);
   const [reduced, setReduced] = useState(prefersReducedMotion);
 
   useEffect((): (() => void) => watchReducedMotion(setReduced), []);
@@ -99,18 +106,50 @@ export function useBoardMotion(input: BoardMotionInput): BoardMotion {
     const live = runner.current ?? createMotionRunner();
     runner.current = live;
     const pace = input.pace ?? DEFAULT_PACE;
-    // Written on every commit rather than in an effect of its own: this is the
-    // one place that holds the board node, the write is idempotent, and setting
-    // it here means the plan below and the sheet above it can never disagree
-    // about which pace this frame is being drawn at.
-    node.setAttribute(PACE_ATTRIBUTE, pace);
-    live.sync(node, motionPlan(fresh, { viewer: input.viewer, reduced, pace }));
+    // Written only when the node or pace changes: avoids mutating an unchanged
+    // attribute on `.mtg-board`'s ancestor on every commit.
+    if (lastPace.current === null || lastPace.current.node !== node || lastPace.current.pace !== pace) {
+      node.setAttribute(PACE_ATTRIBUTE, pace);
+      lastPace.current = { node, pace };
+    }
+    const host = globalThis as AnimationFrameHost;
+    if (captureFrame.current !== null) {
+      host.cancelAnimationFrame?.(captureFrame.current);
+      captureFrame.current = null;
+    }
+    // Under reduced motion `motionPlan` never produces cues, so snapshotting
+    // every permanent's bounding box inside `useLayoutEffect` only forces a
+    // full synchronous layout on every click for a snapshot nothing will read.
+    if (reduced) {
+      live.markActive(node);
+      return;
+    }
+    const plan = motionPlan(fresh, { viewer: input.viewer, reduced, pace });
+    if (plan.cues.length > 0 || host.requestAnimationFrame === undefined) {
+      live.sync(node, plan);
+      return;
+    }
+    // No cues to animate on this commit (e.g. selection, targeting, attacker
+    // staging). Mark FLIP active now and defer the passive position snapshot to
+    // the next animation frame after the browser has already laid out the frame.
+    live.markActive(node);
+    captureFrame.current = host.requestAnimationFrame((): void => {
+      captureFrame.current = null;
+      if (root.current === node && runner.current === live) {
+        live.capture(node);
+      }
+    });
   });
 
   useEffect(
     () => (): void => {
+      if (captureFrame.current !== null) {
+        (globalThis as AnimationFrameHost).cancelAnimationFrame?.(captureFrame.current);
+        captureFrame.current = null;
+      }
       runner.current?.reset();
       runner.current = null;
+      lastPace.current = null;
     },
     [],
   );

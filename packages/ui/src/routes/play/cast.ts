@@ -103,6 +103,7 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // announced value is its own line. A stage here would have to re-plan the
   // payment per announced value, and `CastPlan.taps` is one plan per card.
   x: null,
+  tappedPermanents: null,
   // No stage either, for `mtg-kg44`'s `TargetSpec.count` slot ("up to two
   // target creatures"). `answers` below narrows an enumerated cast by
   // `targets` and `mode` alone; a card with a counted slot enumerates several
@@ -119,6 +120,7 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   castingCost: null,
   // The flat menu names both faces; this panel has one spell and payment per card.
   adventure: null,
+  modalBack: null,
   splitFace: null,
   // Paired with the plural target choice and selected only from the flat menu.
   damageAllocations: null,
@@ -130,7 +132,17 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // just like a sacrificed permanent. The panel asks no discard question, so
   // it must leave these actions to the exact-index flat menu.
   discards: null,
+  exiles: null,
+  reveals: null,
+  exiledFromGraveyard: null,
   convoke: null,
+  kicked: null,
+  lifePaid: null,
+  // Exiled graveyard cards are a payment dimension like convoke: left to the exact-index flat menu.
+  delve: null,
+  improvise: null,
+  replicate: null,
+  buyback: null,
 };
 
 /**
@@ -308,7 +320,7 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
     if (
       (action.type === 'playLand' && action.modalLand === true) ||
       ((action.type === 'castSpell' || action.type === 'beginCastSpell') &&
-        (action.adventure === true || action.splitFace !== undefined))
+        (action.adventure === true || action.modalBack === true || action.splitFace !== undefined))
     ) {
       alternatePlays.add(action.oid);
     }
@@ -327,7 +339,13 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
     if (card.kind === 'land') continue;
     if (card.manaCost.hasX) continue;
     // The staged payment has one mana plan per card, not one per creature assignment.
-    if (enumerated.some(({ action }) => action.convoke !== undefined)) continue;
+    if (
+      enumerated.some(
+        ({ action }) =>
+          action.convoke !== undefined || action.delve !== undefined || action.improvise !== undefined,
+      )
+    )
+      continue;
     if (alternatePlays.has(oid) || enumerated.some(({ action }) => action.castingCost !== undefined))
       continue;
     // `mtg-kg44`'s counted slot: see `CAST_CHOICE_STAGES.multiTargets`'s

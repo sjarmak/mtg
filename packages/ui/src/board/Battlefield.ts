@@ -199,6 +199,8 @@ export interface BoardPermanent {
   readonly blocking?: boolean;
   /** Active CR 701.29 restriction, projected by live play or a replay snapshot. */
   readonly detained?: boolean;
+  /** Owner's display name when this permanent is controlled by another player (e.g., Act of Treason, Mind Control). */
+  readonly stolenFrom?: string;
   /**
    * The viewer ignored this card for stops (issue 333). Dimmed, and said in
    * the slot's name, while it stays fully playable.
@@ -342,7 +344,11 @@ export interface BoardPermanent {
 
 export interface BattlefieldProps {
   readonly label: string;
+  readonly drawnLabel?: string;
   readonly permanents: readonly BoardPermanent[];
+  readonly playTable?: boolean;
+  readonly collapsibleLands?: boolean;
+  readonly revealLands?: boolean;
   /**
    * What the zone's head counts, when the row is not drawing every permanent it
    * was given. Absent counts what is in the row, which is right everywhere else.
@@ -416,6 +422,10 @@ function fromClause(sources: readonly string[]): string {
   return sources.length === 0 ? '' : `, from ${sources.join(', ')}`;
 }
 
+export function isLandTile(permanent: BoardPermanent): boolean {
+  return isLand(permanent.card) && permanent.stats === undefined;
+}
+
 /**
  * The size a creature actually is, when that is not the size on its card.
  *
@@ -442,17 +452,19 @@ function fromClause(sources: readonly string[]): string {
  * already on hand rather than asking the kernel a third time.
  */
 function derivedMark(permanent: BoardPermanent): BoardMark | null {
-  const stats = permanent.stats;
-  const card = permanent.card;
-  if (stats === undefined || !isCreature(card)) return null;
-  const printed: FaceStats = { power: card.power, toughness: card.toughness };
-  if (stats.power === printed.power && stats.toughness === printed.toughness) return null;
+  const { card, stats } = permanent;
+  if (stats === undefined) return null;
+  const printed = isCreature(card) ? { power: card.power, toughness: card.toughness } : null;
+  if (printed !== null && stats.power === printed.power && stats.toughness === printed.toughness) {
+    return null;
+  }
+  const comparison = printed === null ? '' : `, printed ${sizeText(printed)}`;
   return {
     key: 'derived',
     label: sizeText(stats),
     tone: 'neutral',
     silent: true,
-    title: `Now ${sizeText(stats)}, printed ${sizeText(printed)}${fromClause(derivedSources(permanent))}.`,
+    title: `Now ${sizeText(stats)}${comparison}${fromClause(derivedSources(permanent))}.`,
   };
 }
 
@@ -533,6 +545,7 @@ function blockingMark(permanent: BoardPermanent): BoardMark | null {
   return {
     key: 'blocking',
     label: 'BLK',
+    glyph: 'shield',
     tone: 'neutral',
     title: attackers.length === 0 ? 'Blocking.' : `Blocking ${attackers.join(', ')}.`,
   };
@@ -589,9 +602,9 @@ function damageOrderMark(permanent: BoardPermanent): BoardMark | null {
  *
  * The badge was the same pill every other mark wears with the text `-3` in it,
  * and `mtg-3rm` reported the obvious consequence: a Magic player reads `-3` as a
- * -3/-3, not as three damage marked. `dmg` costs three characters and removes
- * the whole ambiguity, and the sentence behind it answers the question the
- * badge is actually being asked during combat — what dies — by naming the
+ * -3/-3, not as three damage marked. An impact glyph beside the amount removes
+ * the ambiguity without a word wrapping on a tapped card. The sentence answers
+ * the combat question — what dies — by naming the
  * toughness it is counting against and how much more is lethal.
  *
  * Lethal is measured against the creature's *current* toughness (CR 704.5g),
@@ -610,7 +623,9 @@ function damageMark(permanent: BoardPermanent): BoardMark | null {
   const remaining = toughness === null ? null : toughness - damage;
   return {
     key: 'damage',
-    label: `${String(damage)} dmg`,
+    label: marked,
+    glyph: 'damage',
+    badge: String(damage),
     tone: 'negative',
     title:
       remaining === null
@@ -631,7 +646,9 @@ function grantedMark(permanent: BoardPermanent): BoardMark | null {
   if (gained.length === 0) return null;
   return {
     key: 'granted',
-    label: gained.map((keyword) => `+${keyword}`).join(' '),
+    label: gained.join(', '),
+    glyph: gained.includes('deathtouch') ? 'skull' : 'spark',
+    ...(gained.length > 1 ? { badge: String(gained.length) } : {}),
     tone: 'positive',
     title: `Gains ${gained.join(', ')}${fromClause(permanent.attachments ?? [])}.`,
   };
@@ -719,6 +736,17 @@ function detainedMark(permanent: BoardPermanent): BoardMark | null {
   };
 }
 
+/** Indicates a permanent controlled by someone other than its owner. */
+function stolenMark(permanent: BoardPermanent): BoardMark | null {
+  if (permanent.stolenFrom === undefined) return null;
+  return {
+    key: 'stolen',
+    label: 'Taken',
+    tone: 'pending',
+    title: `Owned by ${permanent.stolenFrom}`,
+  };
+}
+
 /**
  * The marks a permanent's flags earn, in a fixed order.
  *
@@ -747,6 +775,8 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
   const marks: BoardMark[] = [...targetedMarks(permanent)];
   const detained = detainedMark(permanent);
   if (detained !== null) marks.push(detained);
+  const stolen = stolenMark(permanent);
+  if (stolen !== null) marks.push(stolen);
   const stagedAttack = stagedAttackMark(permanent);
   if (stagedAttack !== null) marks.push(stagedAttack);
   const attacking = attackingMark(permanent);
@@ -786,6 +816,7 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
     marks.push({
       key: 'counters',
       label: counters > 0 ? `+${String(counters)}` : String(counters),
+      title: `${String(Math.abs(counters))} ${counters > 0 ? '+1/+1' : '-1/-1'} counter${Math.abs(counters) === 1 ? '' : 's'}.`,
       tone: counters > 0 ? 'positive' : 'negative',
     });
   }
@@ -860,6 +891,8 @@ export function permanentNode(
   cover?: ReactNode,
 ): ReactElement {
   const marks = permanentMarks(permanent);
+  const anchored = marks.filter((mark) => mark.silent === true || mark.key.startsWith('targeted-'));
+  const status = marks.filter((mark) => mark.silent !== true && !mark.key.startsWith('targeted-'));
   const inert = permanent.playable === false;
   const onSelect = inert ? undefined : props.onSelect;
   const onActivate = inert ? undefined : props.onActivate;
@@ -869,6 +902,7 @@ export function permanentNode(
   return createElement(CardSlot, {
     key: permanent.key,
     kind: 'play',
+    ...(props.playTable === true ? { stableFace: true } : {}),
     face,
     card: permanent.card,
     art: permanent.art ?? null,
@@ -879,9 +913,8 @@ export function permanentNode(
     ...(props.pointed?.has(permanent.key) === true ? { pointed: true } : {}),
     ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
     ...(footnote === undefined ? {} : { footnote }),
-    ...(marks.length === 0
-      ? {}
-      : { marks: createElement('span', { className: 'mtg-slot__marks' }, ...marks.map(markNode)) }),
+    ...(anchored.length === 0 ? {} : { marks: anchored.map(markNode) }),
+    ...(status.length === 0 ? {} : { status: status.map(markNode) }),
     ...(picker === null ? {} : { picker }),
     ...(cover === undefined ? {} : { cover }),
     ...(onSelect === undefined
@@ -963,6 +996,7 @@ function permanentPileState(permanent: BoardPermanent): readonly unknown[] {
     permanent.attacking === true,
     permanent.blocking === true,
     permanent.detained === true,
+    permanent.stolenFrom ?? null,
     permanent.ignored === true,
     permanent.attackingDefender ?? null,
     permanent.blockedBy ?? [],
@@ -1290,11 +1324,130 @@ export function permanentPileNode(
       });
 }
 
+interface BattlefieldRegion {
+  readonly clientWidth: number;
+  readonly clientHeight: number;
+  readonly scrollWidth: number;
+  readonly scrollHeight: number;
+  readonly getBoundingClientRect: () => { readonly width: number };
+  readonly querySelector: (selector: string) => BattlefieldRegion | null;
+  readonly querySelectorAll: (selector: string) => Iterable<BattlefieldRegion>;
+}
+
+export function isBattlefieldCrowded(permanents: readonly BoardPermanent[]): boolean {
+  const others = permanents.filter((permanent) => !isLandTile(permanent));
+  return groupAttachments(others).length >= 8;
+}
+
 export function Battlefield(props: BattlefieldProps): ReactElement {
-  const lands = props.permanents.filter((permanent) => isLand(permanent.card));
-  const others = props.permanents.filter((permanent) => !isLand(permanent.card));
+  const body = useRef<BattlefieldRegion | null>(null);
+  const [overflow, setOverflow] = useState(false);
+  const [landsCollapsed, setLandsCollapsed] = useState(false);
+  const lands = props.permanents.filter(isLandTile);
+  const others = props.permanents.filter((permanent) => !isLandTile(permanent));
   const groups = groupAttachments(others);
   const piles = groupPermanentPiles(groups, props);
+  const hidden = props.collapsibleLands === true && landsCollapsed && props.revealLands !== true;
+  const overflowKey =
+    props.collapsibleLands === true && lands.length > 0 && !hidden
+      ? `${String(lands.length)}|${lands.map((land) => `${land.key}:${land.tapped === true ? '1' : '0'}`).join(',')}|${piles
+          .map(
+            (pile) =>
+              `${pile.groups[0]?.host.key ?? ''}:${String(pile.groups.length)}:${pile.groups[0]?.host.tapped === true ? '1' : '0'}:${String(pile.groups[0]?.held.length ?? 0)}`,
+          )
+          .join(',')}`
+      : '';
+  useEffect(() => {
+    const node = body.current;
+    if (overflowKey === '' || node === null) return;
+    const host = globalThis as unknown as {
+      readonly getComputedStyle?: (node: BattlefieldRegion) => {
+        readonly display: string;
+        readonly flexDirection: string;
+        readonly columnGap: string;
+        readonly maxWidth: string;
+      };
+      readonly ResizeObserver?: new (callback: () => void) => {
+        readonly observe: (node: BattlefieldRegion) => void;
+        readonly disconnect: () => void;
+      };
+      readonly requestAnimationFrame?: (callback: () => void) => number;
+      readonly cancelAnimationFrame?: (handle: number) => void;
+    };
+    const measure = (): void => {
+      const style = host.getComputedStyle?.(node);
+      const sideways = style?.display === 'flex' && style.flexDirection === 'row';
+      const control = node.querySelector('.mtg-lands-toggle');
+      const reserved =
+        control === null
+          ? 0
+          : control.getBoundingClientRect().width + (parseFloat(style?.columnGap ?? '') || 0);
+      const spells = node.querySelector(':scope > .mtg-board__spells');
+      const landsRow = node.querySelector(':scope > .mtg-lands');
+      const rows = [spells, landsRow].filter((row): row is BattlefieldRegion => row !== null);
+      const verticalOverflow =
+        node.scrollHeight > node.clientHeight + 1 ||
+        rows.some((row) => row.scrollHeight > row.clientHeight + 1);
+      if (verticalOverflow) {
+        setOverflow(true);
+        return;
+      }
+      if (sideways && spells !== null && landsRow !== null) {
+        const spellsOver = Math.max(0, spells.scrollWidth - spells.clientWidth);
+        const landsOver = Math.max(0, landsRow.scrollWidth - landsRow.clientWidth);
+        const maxLandsRaw = host.getComputedStyle?.(landsRow)?.maxWidth ?? '';
+        const maxLandsPx = maxLandsRaw.endsWith('%')
+          ? (parseFloat(maxLandsRaw) / 100) * node.clientWidth
+          : parseFloat(maxLandsRaw);
+        const landsReclaimable =
+          Number.isFinite(maxLandsPx) && maxLandsPx > 0
+            ? Math.max(0, Math.min(reserved, maxLandsPx - landsRow.clientWidth))
+            : reserved;
+        setOverflow(spellsOver + landsOver > reserved + 1 || landsOver > landsReclaimable + 1);
+        return;
+      }
+      setOverflow(
+        rows.some((row) => row.scrollWidth > row.clientWidth + (row === landsRow ? reserved : 0) + 1),
+      );
+    };
+    let frame: number | undefined;
+    const schedule = (): void => {
+      if (host.requestAnimationFrame === undefined) {
+        measure();
+        return;
+      }
+      if (frame !== undefined) host.cancelAnimationFrame?.(frame);
+      frame = host.requestAnimationFrame(measure);
+    };
+    schedule();
+    const observer = host.ResizeObserver === undefined ? undefined : new host.ResizeObserver(schedule);
+    observer?.observe(node);
+    for (const row of node.querySelectorAll(':scope > .mtg-board__spells, :scope > .mtg-lands')) {
+      observer?.observe(row);
+      for (const child of row.querySelectorAll(':scope > *')) observer?.observe(child);
+    }
+    return () => {
+      observer?.disconnect();
+      if (frame !== undefined) host.cancelAnimationFrame?.(frame);
+    };
+  }, [overflowKey]);
+  const landCount = `${String(lands.length)} ${lands.length === 1 ? 'land' : 'lands'}`;
+  const controls =
+    props.collapsibleLands !== true || lands.length === 0 || (!overflow && !hidden)
+      ? null
+      : createElement(
+          'button',
+          {
+            key: 'lands-toggle',
+            type: 'button',
+            className: 'mtg-lands-toggle',
+            'aria-label': `${hidden ? 'Show' : 'Hide'} lands, ${props.label}, ${landCount}`,
+            'aria-expanded': !hidden,
+            disabled: props.revealLands === true,
+            onClick: (): void => setLandsCollapsed((collapsed) => !collapsed),
+          },
+          createElement('span', { 'aria-hidden': true }, hidden ? `▸ ${landCount}` : '▾'),
+        );
   // Groups rather than permanents, because the row draws one item per group: a
   // creature holding a weapon takes one place on the table, not two.
   //
@@ -1312,19 +1465,13 @@ export function Battlefield(props: BattlefieldProps): ReactElement {
   // nothing in it renders `emptyText` rather than a wall of holes, so a blank
   // half of the mat still reads as a board rather than as a surface that failed.
   const played: ReactNode[] = piles.map((pile) => permanentPileNode(props, pile));
-  // The same node every other permanent gets, drawn as a tile instead of a
-  // face. A land's picker rides inside its slot exactly as a spell's does, which
-  // is what retired the Fragment this map used to wrap each chip in: the chip
-  // was itself the button, so a picker could not be nested in it, and the
-  // wrapper had to be unconditional or opening a picker would remount the chip
-  // out from under the focus ring.
   const band =
-    lands.length === 0
+    lands.length === 0 || hidden
       ? null
       : createElement(
           'div',
           { key: 'lands', className: 'mtg-lands' },
-          ...lands.map((land) => permanentNode(props, land, 'art')),
+          ...lands.map((land) => permanentNode(props, land, props.playTable === true ? 'art' : 'board')),
         );
   // Two items, not n: the cards in play in a row of their own, and the mana base
   // under it. The spells need a box because the body is a column now — without
@@ -1336,8 +1483,24 @@ export function Battlefield(props: BattlefieldProps): ReactElement {
   // *something*: it is the box the phase bar sits under and the box the mana
   // base sits below, and dropping it moved both. A seat with nothing at all
   // still falls through to the zone's own sentence.
+  const crowded = groups.length >= 8;
+  const dense = piles.length >= 10;
+  const hasTapped = piles.some((pile) => pile.groups[0]?.host.tapped === true);
+  let hasSingleStatus = false;
+  let hasMultiStatus = false;
+  for (const permanent of others) {
+    const statusCount = permanentMarks(permanent).filter(
+      (mark) => mark.silent !== true && !mark.key.startsWith('targeted-'),
+    ).length;
+    if (statusCount >= 1) hasSingleStatus = true;
+    if (statusCount >= 2) {
+      hasMultiStatus = true;
+      break;
+    }
+  }
+  const hasStatusScroll = (!crowded && hasSingleStatus) || hasMultiStatus;
   const items: ReactNode[] =
-    played.length === 0 && band === null
+    played.length === 0 && band === null && controls === null
       ? []
       : [
           createElement(
@@ -1346,21 +1509,36 @@ export function Battlefield(props: BattlefieldProps): ReactElement {
               key: 'spells',
               className: 'mtg-board__spells',
               style: permanentRowStyle(piles),
-              [props.tile === true ? 'data-tile-crowded' : 'data-crowded']:
-                groups.length >= 8 ? 'true' : undefined,
+              [props.tile === true ? 'data-tile-crowded' : 'data-crowded']: crowded ? 'true' : undefined,
+              ...(dense ? { 'data-dense': 'true' } : {}),
+              ...(hasTapped ? { 'data-has-tapped': 'true' } : {}),
+              ...(hasStatusScroll ? { 'data-status-scroll': 'true' } : {}),
             },
             ...played,
           ),
+          ...(controls === null ? [] : [controls]),
           ...(band === null ? [] : [band]),
         ];
   return createElement(Zone, {
     label: props.label,
+    ...(props.drawnLabel === undefined ? {} : { drawnLabel: props.drawnLabel }),
+    bodyRef: (node): void => {
+      body.current = node as BattlefieldRegion | null;
+    },
+    zoneAttributes: {
+      ...(played.length === 0 && band !== null ? { 'data-only-lands': 'true' } : {}),
+    },
+    bodyAttributes: {
+      ...(crowded && props.tile !== true ? { 'data-crowded': 'true' } : {}),
+      ...(controls !== null ? { 'data-lands-toggle': 'true' } : {}),
+      ...(played.length === 0 ? { 'data-spells-empty': 'true' } : {}),
+    },
     items,
     layout: 'board',
     // The zone counts permanents, not what the row happens to draw: the mana
     // base is permanents in a band of its own, and an attacker is a permanent
     // this seat controls while the seam is drawing it (`count` says why).
     count: props.count ?? props.permanents.length,
-    emptyText: props.emptyText ?? 'no permanents',
+    emptyText: hidden ? `${landCount} hidden` : (props.emptyText ?? 'no permanents'),
   });
 }

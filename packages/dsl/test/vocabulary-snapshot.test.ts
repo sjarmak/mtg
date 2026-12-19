@@ -153,6 +153,7 @@ describe('the retired table', () => {
     expect(retiredNames('VIOLATION_CODES')).toStrictEqual({
       MANA_COST_ZERO: null,
       TOKEN_COLOR_OFF_IDENTITY: null,
+      ARTIFACT_NOT_COLORLESS: null,
     });
     expect(retiredNames('RARITIES')).toStrictEqual({});
     expect(recordedRetirements('COUNTER_KINDS')).toStrictEqual({ saberHorn: 'horn', trisigil: null });

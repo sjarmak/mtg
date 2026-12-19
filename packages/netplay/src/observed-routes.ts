@@ -101,6 +101,10 @@ function serveFrame(
     return;
   }
   table.touch(seat);
+  if (revision === null && table.busy) {
+    json(response, 409, { refused: 'the table is still submitting a move' });
+    return;
+  }
   if (revision !== null && revision === table.revision) {
     hold(table, pollMs, request, response, () => table.frameFor(seat));
     return;

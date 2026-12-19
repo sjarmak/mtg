@@ -162,6 +162,7 @@ function cuesFor(event: GameEvent, viewer: PlayerId): readonly RawCue[] {
         ? [{ kind: 'mark', oid: event.target.oid, mark: 'damage' }]
         : [];
     case 'countersChanged':
+    case 'countersPlaced':
       return [{ kind: 'mark', oid: event.oid, mark: 'counter' }];
     case 'counterRemoved':
     case 'delayedCounterPlacementScheduled':

@@ -201,16 +201,11 @@ describe('a tapped permanent on the played table', () => {
     expect(slot.getPropertyValue('aspect-ratio')).toBe('1 / 1');
   });
 
-  it('leaves the mana base alone, which sizes a tapped tile its own way', () => {
-    // `../../src/styles/board/lands.ts` reserves nothing for a tile's rotation
-    // and scales the tile instead, on a stated argument about the band's height,
-    // and it wins over the rules above by sitting later in the cascade
-    // (`../../src/styles/board/index.ts`). A fix for the card row that reached
-    // the land row would silently re-decide that.
+  it('turns a framed land without the art-tile scale', () => {
     playedRow();
-    const tile = styleOf(".mtg-lands > .mtg-slot[data-tapped='true'] > .mtg-card");
-    expect(tile.getPropertyValue('width')).toBe('100%');
-    expect(tile.getPropertyValue('height')).toBe('100%');
+    const landFace = styleOf(".mtg-lands > .mtg-slot[data-tapped='true'] > .mtg-card[data-size='board']");
+    expect(landFace.getPropertyValue('rotate')).toBe('90deg');
+    expect(landFace.getPropertyValue('scale')).not.toMatch(/^[\d.]+$/);
   });
 
   /**
@@ -259,7 +254,7 @@ describe('a tapped permanent on the played table', () => {
     expect(sheet).toContain('inset-block-start: anchor(start); inset-inline-start: anchor(start);');
     // The retired branch pulled a tapped slot's row down by half the card's
     // height through a negative percentage margin; nothing may still do that.
-    expect(sheet).not.toMatch(/\.mtg-slot\[data-tapped='true'\] > \.mtg-slot__marks/);
+    expect(sheet).not.toMatch(/\.mtg-slot\[data-tapped='true'\] > \.mtg-slot__marks\s*\{/);
     expect(sheet).not.toMatch(/margin-block-start: calc\(var\(--mtg-space-1\) - [\d.]+%\)/);
   });
 

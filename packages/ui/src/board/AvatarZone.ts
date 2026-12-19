@@ -7,6 +7,7 @@ import { Zone } from './Zone';
 export interface AvatarZoneProps {
   readonly label: string;
   readonly cards: readonly HandCard[];
+  readonly compact?: boolean;
   readonly selectedKey?: string;
   readonly onSelect?: (card: HandCard) => void;
   readonly onActivate?: (card: HandCard) => void;
@@ -18,7 +19,7 @@ export interface AvatarZoneProps {
 function avatar(props: AvatarZoneProps, entry: HandCard): ReactElement {
   const inert = entry.playable !== true;
   const onSelect = inert ? undefined : props.onSelect;
-  const onActivate = inert ? undefined : props.onActivate;
+  const onActivate = inert || entry.picked === true ? undefined : props.onActivate;
   const onMenu = inert ? undefined : props.onMenu;
   const picker = props.pickerFor?.(entry.key, entry.card.name) ?? null;
   return createElement(CardSlot, {
@@ -27,6 +28,7 @@ function avatar(props: AvatarZoneProps, entry: HandCard): ReactElement {
     card: entry.card,
     art: entry.art ?? null,
     selected: props.selectedKey === entry.key,
+    picked: entry.picked === true,
     permanentKey: entry.key,
     ...(props.pointed?.has(entry.key) === true ? { pointed: true } : {}),
     ...(picker === null ? {} : { picker }),
@@ -37,14 +39,15 @@ function avatar(props: AvatarZoneProps, entry: HandCard): ReactElement {
 }
 
 export function AvatarZone(props: AvatarZoneProps): ReactElement {
+  const zone = createElement(Zone, {
+    label: props.label,
+    items: props.cards.map((entry) => avatar(props, entry)),
+    tone: 'rail',
+    emptyText: 'avatar absent',
+  });
   return createElement(
     'div',
-    { className: 'mtg-avatar' },
-    createElement(Zone, {
-      label: props.label,
-      items: props.cards.map((entry) => avatar(props, entry)),
-      tone: 'rail',
-      emptyText: 'avatar absent',
-    }),
+    { className: 'mtg-avatar', 'data-compact': props.compact === true ? '' : undefined },
+    zone,
   );
 }

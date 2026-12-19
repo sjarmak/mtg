@@ -2,15 +2,50 @@
 import { assertNever, type StaticGameRule } from '@mtg/dsl';
 import type { PlayerId } from './ids';
 import { abilitiesOf, controllerOf } from './layers';
+import { staticPlayerRuleApplies } from './player-rules';
 import type { GameState } from './state';
 
 function preventsLoss(rule: StaticGameRule, controller: PlayerId, player: PlayerId): boolean {
   switch (rule) {
     case 'controllerCantLoseAndOpponentsCantWin':
       return player === controller;
+    case 'controllerCantWinAndOpponentsCantLose':
+      return player !== controller;
     case 'playersCantGainLife':
+    case 'opponentsCantGainLife':
     case 'damageCantBePrevented':
     case 'cardsInGraveyardsCantBeTargets':
+    case 'graveyardCreatureCardsHaveScavenge':
+    case 'aurasOnControlledPermanentsHaveUmbraArmor':
+    case 'creaturesEnteringDontTrigger':
+    case 'playersCantPayLifeOrSacrificeCreaturesForCosts':
+    case 'opponentLifeGainBecomesLifeLoss':
+    case 'opponentsHexproofCreaturesCanBeTargeted':
+    case 'mayLookAtLinkedExiledCards':
+    case 'skipExtraTurns':
+    case 'assignCombatDamageByToughness':
+    case 'noncreatureSpellsMv4OrMoreCantBeCast':
+    case 'noncreatureSpellsWithXCantBeCast':
+    case 'activateCreatureAbilitiesAsThoughHaste':
+    case 'greatestManaValueCreaturesHaveProtectionFromEachColor':
+    case 'counteredSpellsExiledAndPlayableFree':
+    case 'preventDamageToOtherControlledCreaturesPutCounters':
+    case 'preventSpellDamageToOpponentCreateElementalTokens':
+    case 'preventNoncombatDamageToYouAndGainLife':
+    case 'skipYourDrawStep':
+    case 'controllerMaxOneSpellPerTurn':
+    case 'playCardsExiledWithSource':
+    case 'oddEvenParityHaste':
+    case 'oddEvenParityEnterTapped':
+    case 'graveyardCreatureKeywordsOnSelf':
+    case 'preventCombatDamageToAttackingCreaturesYouControl':
+    case 'creaturesAssignCombatDamageByToughness':
+    case 'playersCantDrawCards':
+    case 'creaturesEnteringDontCauseTriggers':
+    case 'noncreatureNonEquipmentArtifactsAreEquipment':
+    case 'opponentsMaxHandSizeReducedBySeven':
+    case 'castSpellsExiledWithSource':
+    case 'redInstantSorcerySpellsHaveLifelink':
       return false;
     default:
       return assertNever(rule, 'preventsLoss');
@@ -21,9 +56,43 @@ function preventsWin(rule: StaticGameRule, controller: PlayerId, player: PlayerI
   switch (rule) {
     case 'controllerCantLoseAndOpponentsCantWin':
       return player !== controller;
+    case 'controllerCantWinAndOpponentsCantLose':
+      return player === controller;
     case 'playersCantGainLife':
+    case 'opponentsCantGainLife':
     case 'damageCantBePrevented':
     case 'cardsInGraveyardsCantBeTargets':
+    case 'graveyardCreatureCardsHaveScavenge':
+    case 'aurasOnControlledPermanentsHaveUmbraArmor':
+    case 'creaturesEnteringDontTrigger':
+    case 'playersCantPayLifeOrSacrificeCreaturesForCosts':
+    case 'opponentLifeGainBecomesLifeLoss':
+    case 'opponentsHexproofCreaturesCanBeTargeted':
+    case 'mayLookAtLinkedExiledCards':
+    case 'skipExtraTurns':
+    case 'assignCombatDamageByToughness':
+    case 'noncreatureSpellsMv4OrMoreCantBeCast':
+    case 'noncreatureSpellsWithXCantBeCast':
+    case 'activateCreatureAbilitiesAsThoughHaste':
+    case 'greatestManaValueCreaturesHaveProtectionFromEachColor':
+    case 'counteredSpellsExiledAndPlayableFree':
+    case 'preventDamageToOtherControlledCreaturesPutCounters':
+    case 'preventSpellDamageToOpponentCreateElementalTokens':
+    case 'preventNoncombatDamageToYouAndGainLife':
+    case 'skipYourDrawStep':
+    case 'controllerMaxOneSpellPerTurn':
+    case 'playCardsExiledWithSource':
+    case 'oddEvenParityHaste':
+    case 'oddEvenParityEnterTapped':
+    case 'graveyardCreatureKeywordsOnSelf':
+    case 'preventCombatDamageToAttackingCreaturesYouControl':
+    case 'creaturesAssignCombatDamageByToughness':
+    case 'playersCantDrawCards':
+    case 'creaturesEnteringDontCauseTriggers':
+    case 'noncreatureNonEquipmentArtifactsAreEquipment':
+    case 'opponentsMaxHandSizeReducedBySeven':
+    case 'castSpellsExiledWithSource':
+    case 'redInstantSorcerySpellsHaveLifelink':
       return false;
     default:
       return assertNever(rule, 'preventsWin');
@@ -52,6 +121,7 @@ function hasPreventingRule(
 
 /** CR 101.2 / 104: whether a loss event is allowed for this player now. */
 export function canPlayerLoseGame(state: GameState, player: PlayerId): boolean {
+  if (staticPlayerRuleApplies(state, player, 'controllerCantLose')) return false;
   return !hasPreventingRule(state, player, preventsLoss);
 }
 
@@ -60,13 +130,47 @@ export function canPlayerWinGame(state: GameState, player: PlayerId): boolean {
   return !hasPreventingRule(state, player, preventsWin);
 }
 
-function preventsLifeGain(rule: StaticGameRule, _controller: PlayerId, _player: PlayerId): boolean {
+function preventsLifeGain(rule: StaticGameRule, controller: PlayerId, player: PlayerId): boolean {
   switch (rule) {
     case 'playersCantGainLife':
       return true;
+    case 'opponentsCantGainLife':
+      return player !== controller;
     case 'controllerCantLoseAndOpponentsCantWin':
+    case 'controllerCantWinAndOpponentsCantLose':
     case 'damageCantBePrevented':
     case 'cardsInGraveyardsCantBeTargets':
+    case 'graveyardCreatureCardsHaveScavenge':
+    case 'aurasOnControlledPermanentsHaveUmbraArmor':
+    case 'creaturesEnteringDontTrigger':
+    case 'playersCantPayLifeOrSacrificeCreaturesForCosts':
+    case 'opponentLifeGainBecomesLifeLoss':
+    case 'opponentsHexproofCreaturesCanBeTargeted':
+    case 'mayLookAtLinkedExiledCards':
+    case 'skipExtraTurns':
+    case 'assignCombatDamageByToughness':
+    case 'noncreatureSpellsMv4OrMoreCantBeCast':
+    case 'noncreatureSpellsWithXCantBeCast':
+    case 'activateCreatureAbilitiesAsThoughHaste':
+    case 'greatestManaValueCreaturesHaveProtectionFromEachColor':
+    case 'counteredSpellsExiledAndPlayableFree':
+    case 'preventDamageToOtherControlledCreaturesPutCounters':
+    case 'preventSpellDamageToOpponentCreateElementalTokens':
+    case 'preventNoncombatDamageToYouAndGainLife':
+    case 'skipYourDrawStep':
+    case 'controllerMaxOneSpellPerTurn':
+    case 'playCardsExiledWithSource':
+    case 'oddEvenParityHaste':
+    case 'oddEvenParityEnterTapped':
+    case 'graveyardCreatureKeywordsOnSelf':
+    case 'preventCombatDamageToAttackingCreaturesYouControl':
+    case 'creaturesAssignCombatDamageByToughness':
+    case 'playersCantDrawCards':
+    case 'creaturesEnteringDontCauseTriggers':
+    case 'noncreatureNonEquipmentArtifactsAreEquipment':
+    case 'opponentsMaxHandSizeReducedBySeven':
+    case 'castSpellsExiledWithSource':
+    case 'redInstantSorcerySpellsHaveLifelink':
       return false;
     default:
       return assertNever(rule, 'preventsLifeGain');
@@ -75,15 +179,155 @@ function preventsLifeGain(rule: StaticGameRule, _controller: PlayerId, _player: 
 
 /** CR 101.2 / 119: whether a life-gain event is allowed for this player now. */
 export function canPlayerGainLife(state: GameState, player: PlayerId): boolean {
+  if (state.turn.playersCantGainLifeThisTurn === true) return false;
+  if (state.turn.cantGainLifePlayersThisTurn?.includes(player) === true) return false;
   return !hasPreventingRule(state, player, preventsLifeGain);
 }
 
 /** CR 101.2 / 615: whether prevention effects may apply to damage now. */
 export function canDamageBePrevented(state: GameState): boolean {
+  return (
+    state.turn.damageCantBePreventedThisTurn !== true &&
+    !hasGameRule(state, (rule) => rule === 'damageCantBePrevented')
+  );
+  if (state.turn.damageCantBePreventedThisTurn === true) return false;
   return !hasGameRule(state, (rule) => rule === 'damageCantBePrevented');
+}
+
+/** CR 614.1a: whether an opponent's life gain is replaced by life loss instead (Tainted Remedy). */
+export function opponentLifeGainBecomesLifeLoss(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'opponentLifeGainBecomesLifeLoss' && controller !== player,
+  );
 }
 
 /** CR 101.2 / 115: whether a card object in any graveyard may be targeted now. */
 export function canGraveyardCardsBeTargeted(state: GameState): boolean {
   return !hasGameRule(state, (rule) => rule === 'cardsInGraveyardsCantBeTargets');
+}
+
+/** CR 118.12 / 701.17: whether players may pay life or sacrifice creatures for casting/activation costs. */
+export function canPayLifeOrSacrificeCreatureForCost(state: GameState): boolean {
+  return !hasGameRule(state, (rule) => rule === 'playersCantPayLifeOrSacrificeCreaturesForCosts');
+}
+
+export function aurasHaveGrantedUmbraArmor(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'aurasOnControlledPermanentsHaveUmbraArmor' && controller === player,
+  );
+}
+
+/** CR 603.2 / Hushwing Gryff: whether creatures entering the battlefield don't cause abilities to trigger. */
+export function creaturesEnteringDontTrigger(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'creaturesEnteringDontTrigger');
+}
+/** CR 101.2 / Glaring Spotlight: whether `chooser` can target opponents' hexproof creatures. */
+export function opponentsHexproofIgnoredBy(state: GameState, chooser: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'opponentsHexproofCreaturesCanBeTargeted' && controller === chooser,
+  );
+}
+/** CR 500.7 / 614.1a: whether extra turns are skipped (Ugin's Nexus). */
+export function areExtraTurnsSkipped(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'skipExtraTurns');
+}
+
+/** CR 510.1a (Doran): creatures assign combat damage equal to toughness rather than power. */
+export function assignsCombatDamageByToughness(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'assignCombatDamageByToughness');
+}
+
+/** Gaddock Teeg: noncreature spells with MV >= 4 or {X} in mana cost can't be cast. */
+export function isNoncreatureSpellBlockedByGameRule(
+  state: GameState,
+  manaValue: number,
+  hasX: boolean,
+): boolean {
+  return hasGameRule(
+    state,
+    (rule) =>
+      (rule === 'noncreatureSpellsMv4OrMoreCantBeCast' && manaValue >= 4) ||
+      (rule === 'noncreatureSpellsWithXCantBeCast' && hasX),
+  );
+}
+
+/** Thousand-Year Elixir: activate tap abilities of creatures you control as though they had haste. */
+export function canActivateCreatureAbilitiesAsThoughHaste(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'activateCreatureAbilitiesAsThoughHaste' && controller === player,
+  );
+}
+
+/** Dolmen Gate: prevent all combat damage that would be dealt to attacking creatures you control. */
+export function preventsCombatDamageToAttackingCreatures(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) =>
+      rule === 'preventCombatDamageToAttackingCreaturesYouControl' && controller === player,
+  );
+}
+
+/** Purity: prevent noncombat damage to you and gain that much life. */
+export function preventsNoncombatDamageToPlayerWithLifeGain(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'preventNoncombatDamageToYouAndGainLife' && controller === player,
+  );
+}
+
+/** Vigor: prevent damage to another creature you control and put +1/+1 counters on it. */
+export function hasOtherCreatureDamageToCountersRule(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) =>
+      rule === 'preventDamageToOtherControlledCreaturesPutCounters' && controller === player,
+  );
+}
+
+/** Hostility: prevent spell damage to an opponent and create 3/1 Elemental Shaman haste tokens. */
+export function hasSpellDamageToOpponentTokensRule(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) =>
+      rule === 'preventSpellDamageToOpponentCreateElementalTokens' && controller === player,
+  );
+}
+
+/** Colfenor's Plans: skip your draw step / max one spell per turn. */
+export function playerSkipsDrawStep(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(state, (rule, controller) => rule === 'skipYourDrawStep' && controller === player);
+}
+
+export function playerMaxOneSpellPerTurn(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'controllerMaxOneSpellPerTurn' && controller === player,
+  );
+}
+
+/** Guile: if a spell or ability you control would counter a spell, exile it and you may play it free. */
+export function hasCounterExileRule(state: GameState, player: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'counteredSpellsExiledAndPlayableFree' && controller === player,
+  );
+}
+
+/** CR 510.1a: whether creatures currently assign combat damage equal to toughness instead of power (Doran). */
+export function creaturesAssignCombatDamageByToughness(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'creaturesAssignCombatDamageByToughness');
+}
+
+/** CR 121.2: whether Omen Machine / similar rule forbids all draws. */
+export function playersCanDrawCards(state: GameState): boolean {
+  return !hasGameRule(state, (rule) => rule === 'playersCantDrawCards');
+}
+
+/** CR 603.6a: whether Torpor Orb / similar rule suppresses creature ETB triggers. */
+export function creaturesEnteringCauseTriggers(state: GameState): boolean {
+  return !hasGameRule(state, (rule) => rule === 'creaturesEnteringDontCauseTriggers');
 }

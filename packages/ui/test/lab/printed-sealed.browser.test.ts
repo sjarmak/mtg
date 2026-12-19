@@ -99,12 +99,13 @@ browserIt(
         ),
         'The pool should start in the upper third of the desktop, not halfway down',
       ).toBeLessThan(300);
+      await evaluate("document.querySelector('.mtg-limited__details > summary').click()");
       await evaluate("document.querySelector('.mtg-gamedetails summary').click()");
       expect(await evaluate("document.body.innerText.includes('84 physical cards')")).toBe(true);
       await evaluate(
-        "[...document.querySelectorAll('button')].find(b => b.textContent === 'Suggest a build').focus()",
+        "[...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Suggest a build').focus()",
       );
-      expect(await evaluate('document.activeElement.textContent')).toBe('Suggest a build');
+      expect(await evaluate("document.activeElement.getAttribute('aria-label')")).toBe('Suggest a build');
       for (const type of ['keyDown', 'keyUp']) {
         await chrome.client.call(
           'Input.dispatchKeyEvent',

@@ -119,6 +119,7 @@ export function poolColumns<CardType>(props: {
   readonly selectedKey: string | null;
   readonly onSelect: (pick: PoolPick<CardType>) => void;
   readonly onMove: (pick: PoolPick<CardType>) => void;
+  readonly onInspect?: (pick: PoolPick<CardType>) => void;
   readonly presentation: DraftCardPresentation<CardType>;
 }): ReactElement {
   const picks: readonly PoolPick<CardType>[] = props.pool.map((card, index) => ({ card, index }));
@@ -164,6 +165,13 @@ export function poolColumns<CardType>(props: {
     onActivate: (strip: Strip<PoolPick<CardType>>) => {
       props.onMove(strip.member);
     },
+    ...(props.onInspect === undefined
+      ? {}
+      : {
+          onMenu: (strip: Strip<PoolPick<CardType>>) => {
+            props.onInspect?.(strip.member);
+          },
+        }),
     label: POOL_SECTION,
     box: DRAFT_STACK_BOX,
   });

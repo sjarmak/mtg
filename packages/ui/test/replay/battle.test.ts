@@ -117,7 +117,7 @@ describe('recorded Siege transformed casting', () => {
     );
     expect(names.card(step.action?.type === 'castSpell' ? step.action.oid : '')).toBe('Replay Victor');
     expect(step.action === null ? '' : describeAction(step.action, names)).toContain('Replay Victor');
-    expect(boardFrame(game, step.state, step.active, null, names).stack.entries[0]?.card.name).toBe(
+    expect(boardFrame(game, step.state, step.active, null, names).stack.entries[0]?.card?.name).toBe(
       'Replay Victor',
     );
   });

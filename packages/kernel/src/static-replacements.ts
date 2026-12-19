@@ -42,16 +42,20 @@
  * nothing in a generated set can reach it.
  */
 import type { Ability, Card } from '@mtg/dsl';
+import { isAuraCard } from '@mtg/dsl';
 import {
   assertNever,
+  printedCardTypes,
   isCombatStaticModification,
   isDamagePreventionStaticModification,
   isLayeredStaticModification,
+  isTransformStaticModification,
 } from '@mtg/dsl';
 import type { ReplacementStaticModification } from '@mtg/dsl';
 import { staticReplacementId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
-import { controllerOf } from './layers';
+import { printedCardSubtypes } from './characteristics';
+import { characteristicsOf, controllerOf } from './layers';
 import type { ReplacementEffect } from './replacement-effects';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
@@ -61,6 +65,17 @@ type BattlefieldReplacementStaticModification = Exclude<
   ReplacementStaticModification,
   | { readonly kind: 'discardedByOpponentEntersBattlefield' }
   | { readonly kind: 'damageCannotReduceControllerLifeBelow' }
+  | { readonly kind: 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard' }
+  | { readonly kind: 'otherCreaturesYouControlEnterWithCountersEqualToPower' }
+  | { readonly kind: 'preventDamageToYouFromOpponentSources' }
+  | { readonly kind: 'preventDamageToYouFromCreatures' }
+  | { readonly kind: 'shuffleIntoLibraryInsteadOfGraveyard' }
+  | { readonly kind: 'cantHaveCounters' }
+  | { readonly kind: 'exileInsteadOfDying' }
+  | { readonly kind: 'opponentsCreaturesEnterTapped' }
+  | { readonly kind: 'creaturesYouControlEnterAsCopyOfSelf' }
+  | { readonly kind: 'subtypeCombatDamageToPlayerMillsInstead' }
+  | { readonly kind: 'exileInsteadOfDying' }
 >;
 
 export interface StaticReplacementRegistration {
@@ -100,6 +115,26 @@ function replacementFor(
     selfReplacement: false,
   } as const;
   switch (modification.kind) {
+    case 'addDamageFromControlledSources': {
+      const cardTypes: ('instant' | 'sorcery' | 'planeswalker')[] = [
+        ...(modification.instantOrSorcerySpells === true ? (['instant', 'sorcery'] as const) : []),
+        ...(modification.planeswalkers === true ? (['planeswalker'] as const) : []),
+      ];
+      return {
+        ...common,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: null,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: null,
+          fromSpellSource: { cardTypes, colors: modification.colors ?? [] },
+          combatOnly: false,
+        },
+        modification: { kind: 'addDamage', amount: modification.bonus ?? 0 },
+      };
+    }
     case 'doubleDamage':
       // Furnace of Rath leaves `fromSpellSource` null. Fire Servant compiles
       // its typed spell filter into the same trigger; matching reads this
@@ -113,6 +148,7 @@ function replacementFor(
           toController: null,
           toPermanentCardType: null,
           fromSource: null,
+          ...(modification.sourceController === 'you' ? { fromController: controller } : {}),
           fromSpellSource:
             modification.sourceFilter === undefined
               ? null
@@ -144,6 +180,27 @@ function replacementFor(
         },
         modification: { kind: 'multiplyCounterPlacement', factor: 2 },
       };
+    case 'addCountersOnControlledPermanents':
+      return {
+        ...common,
+        trigger: {
+          kind: 'counterPlacement',
+          controller,
+          counter: null,
+          creatureOnly: false,
+          cardTypes: modification.cardTypes,
+        },
+        modification: { kind: 'addCounterPlacement', extra: modification.extra },
+      };
+    case 'addCountersOnYou':
+      return {
+        ...common,
+        trigger: {
+          kind: 'playerCounterPlacement',
+          player: controller,
+        },
+        modification: { kind: 'addCounterPlacement', extra: modification.extra },
+      };
     case 'preventDamageToSelfAndRemoveCounters':
       return {
         ...common,
@@ -162,9 +219,52 @@ function replacementFor(
           kind: 'removeCounters',
           counter: modification.counter,
           sourceBattlefieldIncarnation,
-          amountFrom: 'damageEvent',
+          amountFrom: modification.removeOne === true ? 'one' : 'damageEvent',
         },
       };
+    case 'preventDamagePutMinusOneCounters':
+      return {
+        ...common,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: source,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: null,
+          fromSpellSource: null,
+          combatOnly: false,
+        },
+        modification: { kind: 'preventDamage', amount: 'all' },
+        damageReplacementFollowUp: {
+          kind: 'putMinusOneCounters',
+          sourceBattlefieldIncarnation,
+          amountFrom: 'preventedDamage',
+        },
+      };
+    case 'preventDamageToYouAndCreaturesYouControl':
+      return {
+        ...common,
+        trigger: {
+          kind: 'damage',
+          toPlayer: controller,
+          toPermanent: null,
+          toController: controller,
+          toPermanentCardType: 'creature',
+          fromSource: null,
+          fromSpellSource: null,
+          combatOnly: false,
+        },
+        modification: { kind: 'preventDamage', amount: modification.amount },
+      };
+    case 'selfDamageCantBePrevented':
+    case 'doubleDamageToOpponentsAndPreventHalfToYou':
+    case 'preventCombatDamageToSelfAndExileTopLibrary':
+      throw new Error(`Event-local replacement ${modification.kind} handled in damage.ts`);
+    case 'ifSelfWouldDiePutOnBottomOfLibrary':
+    case 'becomesBasicLandType':
+    case 'grantSacrificeSourceDamageAbility':
+      throw new Error(`${modification.kind} is handled event-locally, not registered as a replacement`);
     default:
       return assertNever(modification, 'replacementFor');
   }
@@ -202,17 +302,45 @@ function replacementsForAbility(
   if (
     isLayeredStaticModification(modification) ||
     isCombatStaticModification(modification) ||
-    isDamagePreventionStaticModification(modification)
+    isDamagePreventionStaticModification(modification) ||
+    isTransformStaticModification(modification)
   )
     return null;
   // This replacement functions from the printed card in its owner's hand. It
   // is compiled event-locally by `handDiscardReplacementsFor` below and must
   // never be registered by the battlefield arrival path.
   if (modification.kind === 'discardedByOpponentEntersBattlefield') return null;
+  // Likewise functions from the graveyard and is compiled for each proposed
+  // entry by `graveyardEntryCounterReplacementsFor`.
+  if (modification.kind === 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard') return null;
+  // Likewise event-local so current controller and live power are read at entry time.
+  if (modification.kind === 'otherCreaturesYouControlEnterWithCountersEqualToPower') return null;
   // This one reads current life, controller and copied abilities for every
   // proposed damage event, so `damage.ts` compiles it event-locally instead of
   // freezing a registered record when the permanent enters.
   if (modification.kind === 'damageCannotReduceControllerLifeBelow') return null;
+  // Likewise event-local: `damage.ts` rebuilds it for each damage event so the reduction never
+  // behaves as a spent pool.
+  if (
+    modification.kind === 'preventDamageToYouFromOpponentSources' ||
+    modification.kind === 'shuffleIntoLibraryInsteadOfGraveyard' ||
+    modification.kind === 'cantHaveCounters' ||
+    modification.kind === 'selfDamageCantBePrevented' ||
+    modification.kind === 'doubleDamageToOpponentsAndPreventHalfToYou' ||
+    modification.kind === 'preventCombatDamageToSelfAndExileTopLibrary' ||
+    modification.kind === 'exileInsteadOfDying' ||
+    modification.kind === 'preventDamageToYouAndCreaturesYouControl' ||
+    modification.kind === 'opponentsCreaturesEnterTapped' ||
+    modification.kind === 'ifSelfWouldDiePutOnBottomOfLibrary' ||
+    modification.kind === 'becomesBasicLandType' ||
+    modification.kind === 'grantSacrificeSourceDamageAbility' ||
+    modification.kind === 'creaturesYouControlEnterAsCopyOfSelf' ||
+    modification.kind === 'subtypeCombatDamageToPlayerMillsInstead' ||
+    modification.kind === 'preventDamageToYouFromCreatures' ||
+    (modification.kind === 'addDamageFromControlledSources' && modification.bonus === undefined)
+  ) {
+    return null;
+  }
   return replacementFor(
     modification,
     staticReplacementId(counter),
@@ -257,6 +385,133 @@ export function handDiscardReplacementsFor(
 }
 
 /**
+ * The CR 614.1c "enters with an additional +1/+1 counter" effects that cards in
+ * `controller`'s graveyard contribute to one proposed entry (Dearly Departed).
+ *
+ * The printed card is the source of truth while it is in the graveyard, so a
+ * layer-1 copy or a battlefield-only continuous effect cannot change what it
+ * says. The entering object is read through its printed card, subtypes
+ * included changeling's (CR 702.73), because it has not yet entered and
+ * layers do not apply to it. Each source in the graveyard is a separate
+ * replacement, so two of them add two counters. The effects are passed to
+ * `applyReplacements` for this one entry and never stored in the state.
+ */
+export function graveyardEntryCounterReplacementsFor(
+  state: GameState,
+  entering: ObjectId,
+  controller: PlayerId,
+  enteringCard: Card,
+): readonly ReplacementEffect[] {
+  if (!printedCardTypes(enteringCard).includes('creature')) return [];
+  const subtypes = printedCardSubtypes(enteringCard);
+  return state.players[controller].graveyard.flatMap((oid) => {
+    const source = lookupObject(state.objects, oid);
+    if (source === undefined) return [];
+    return copiableCardOf(source).abilities.flatMap((ability, index) => {
+      if (
+        ability.kind !== 'static' ||
+        ability.modification.kind !== 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard' ||
+        !subtypes.includes(ability.modification.subtype)
+      ) {
+        return [];
+      }
+      return [
+        {
+          id: `intrinsic:${oid}:graveyard-entry-counter:${String(index)}:${entering}`,
+          sourceOid: oid,
+          controller,
+          // Every member adds one counter, so the order they apply in is moot.
+          timestamp: 1,
+          duration: 'whileOnBattlefield' as const,
+          selfReplacement: false,
+          trigger: { kind: 'enters' as const, oid: entering, controller },
+          modification: { kind: 'entersWithCounters' as const, counter: 'plusOnePlusOne' as const, count: 1 },
+        },
+      ];
+    });
+  });
+}
+
+/**
+ * CR 614.1c battlefield-active entry replacements such as Master Biomancer:
+ * each other creature entering under the source's current controller's control
+ * enters with additional counters equal to the source's current power and as
+ * an additional creature subtype. Evaluated event-locally so control changes
+ * and layer-7 power modifications are always read live at entry time.
+ */
+export function battlefieldEntryCounterAndSubtypeReplacementsFor(
+  state: GameState,
+  entering: ObjectId,
+  controller: PlayerId,
+  enteringCard: Card,
+): readonly ReplacementEffect[] {
+  if (!printedCardTypes(enteringCard).includes('creature')) return [];
+  const turnCounters: readonly ReplacementEffect[] = (state.turn.additionalEntryCountersThisTurn ?? [])
+    .filter(
+      (
+        entry,
+      ): entry is typeof entry & {
+        readonly counter: 'plusOnePlusOne' | 'minusOneMinusOne' | 'charge' | 'wish' | 'lore';
+      } =>
+        entry.controller === controller &&
+        (entry.counter === 'plusOnePlusOne' ||
+          entry.counter === 'minusOneMinusOne' ||
+          entry.counter === 'charge' ||
+          entry.counter === 'wish' ||
+          entry.counter === 'lore'),
+    )
+    .map((entry, index) => ({
+      id: `turn-entry-counter:${String(index)}:${entering}`,
+      sourceOid: entering,
+      controller,
+      timestamp: Number.MAX_SAFE_INTEGER - index,
+      duration: 'endOfTurn' as const,
+      selfReplacement: false,
+      trigger: { kind: 'enters' as const, oid: entering, controller },
+      modification: {
+        kind: 'entersWithCounters' as const,
+        counter: entry.counter,
+        count: entry.count,
+      },
+    }));
+  return [
+    ...turnCounters,
+    ...state.battlefield.flatMap((oid) => {
+    if (oid === entering) return [];
+    const source = lookupObject(state.objects, oid);
+    if (source === undefined || controllerOf(state, oid) !== controller) return [];
+    const abilities = copiableCardOf(source).abilities;
+    const power = Math.max(0, characteristicsOf(state, oid).power ?? 0);
+    return abilities.flatMap((ability, index) => {
+      if (
+        ability.kind !== 'static' ||
+        ability.modification.kind !== 'otherCreaturesYouControlEnterWithCountersEqualToPower'
+      ) {
+        return [];
+      }
+      return [
+        {
+          id: `intrinsic:${oid}:battlefield-entry-counter-subtype:${String(index)}:${entering}`,
+          sourceOid: oid,
+          controller,
+          timestamp: source.battlefieldTimestamp ?? 0,
+          duration: 'whileOnBattlefield' as const,
+          selfReplacement: false,
+          trigger: { kind: 'enters' as const, oid: entering, controller },
+          modification: {
+            kind: 'entersWithCountersAndSubtype' as const,
+            counter: ability.modification.counter,
+            count: power,
+            subtype: ability.modification.subtype,
+          },
+        },
+      ];
+    });
+  }),
+  ];
+}
+
+/**
  * Every replacement effect a card's printed abilities register when it enters
  * the battlefield, plus the counter the caller must write back. Mirrors
  * `staticEffectsFor` (`abilities.ts`) exactly, over the other array.
@@ -267,10 +522,36 @@ export function staticReplacementsFor(
   controller: PlayerId,
   nextId: number,
   sourceBattlefieldIncarnation: number,
+  attachedToPlayer?: PlayerId,
 ): StaticReplacementRegistration {
-  if (card.abilities.length === 0) return { replacements: [], nextId };
   const replacements: ReplacementEffect[] = [];
   let counter = nextId;
+  if (
+    isAuraCard(card) &&
+    card.aura.doubleDamageToEnchantedPlayer === true &&
+    attachedToPlayer !== undefined
+  ) {
+    replacements.push({
+      id: `static-replacement:${source}:${sourceBattlefieldIncarnation}:${counter}`,
+      sourceOid: source,
+      controller,
+      timestamp: counter,
+      duration: 'whileOnBattlefield',
+      selfReplacement: false,
+      trigger: {
+        kind: 'damage',
+        toPlayer: attachedToPlayer,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: null,
+        fromSpellSource: null,
+        combatOnly: false,
+      },
+      modification: { kind: 'multiplyDamage', factor: 2 },
+    });
+    counter += 1;
+  }
   for (const ability of card.abilities) {
     const effect = replacementsForAbility(ability, source, controller, counter, sourceBattlefieldIncarnation);
     if (effect === null) continue;
@@ -299,6 +580,7 @@ export function registerStaticReplacements(state: GameState, oid: ObjectId): Gam
     controllerOf(state, oid),
     state.nextId,
     object.incarnation ?? 0,
+    object.attachedToPlayer,
   );
   if (registration.replacements.length === 0) return state;
   return {

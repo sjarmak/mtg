@@ -126,7 +126,7 @@ export function ContextRail(props: ContextRailProps): ReactElement {
       ...(collapsed ? { 'data-collapsed': 'true' } : {}),
     },
     props.head === undefined ? null : createElement('div', { className: 'mtg-rail__head' }, props.head),
-    collapsed
+    collapsed || props.sections.length === 1
       ? null
       : createElement(
           'div',
@@ -142,6 +142,7 @@ export function ContextRail(props: ContextRailProps): ReactElement {
             id: `${railId}-body`,
             role: 'group',
             'aria-label': showing.name,
+            tabIndex: -1,
           },
           body ?? createElement('p', { className: 'mtg-rail__empty' }, showing.empty ?? 'Nothing here yet.'),
         ),

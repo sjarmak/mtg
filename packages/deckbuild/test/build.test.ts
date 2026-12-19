@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Card } from '@mtg/dsl';
-import { EXAMPLE_CARDS, cardManaValue, isLand } from '@mtg/dsl';
+import type { Card, CardInput } from '@mtg/dsl';
+import { EXAMPLE_CARDS, cardManaValue, isLand, parseCard } from '@mtg/dsl';
 import type { DeckBuildResult } from '@mtg/deckbuild';
 import {
   buildDeck,
@@ -156,7 +156,22 @@ describe('graceful degradation', () => {
   });
 
   it('marks a well-supplied build complete', () => {
-    const result = buildDeck(makeMixedPool(2, { size: 200 }));
+    const balanced = CURVE_BUCKETS.flatMap((bucket) =>
+      Array.from({ length: 10 }, (_unused, index) =>
+        parseCard({
+          kind: 'creature',
+          id: `bal-${bucket}-${index}`,
+          name: `Balanced ${bucket}-${index}`,
+          rarity: 'common',
+          set: { code: 'TST', collectorNumber: bucket * 100 + index + 1 },
+          manaCost: { generic: Math.max(0, bucket - 1), G: 1 },
+          colors: ['G'],
+          power: Math.max(1, bucket),
+          toughness: Math.max(1, bucket),
+        } satisfies CardInput),
+      ),
+    );
+    const result = buildDeck(balanced);
     expect(result.shortfalls).toEqual([]);
     expect(result.complete).toBe(true);
   });

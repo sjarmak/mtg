@@ -1,5 +1,5 @@
 import { isCastable, type Effect } from '@mtg/dsl';
-import { castFaceOf, type Action } from './actions';
+import { actionCastFace, castFaceOf, type Action } from './actions';
 import { selectedCastingManaCost } from './cost';
 import { sameTarget } from './effects';
 import type { ObjectId, PlayerId } from './ids';
@@ -41,7 +41,7 @@ function canAffordTarget(state: GameState, index: number, target: Target): boole
   const pending = state.pendingPluralTargets;
   if (pending === undefined || pending.origin !== 'cast') return true;
   const physical = getObject(state, pending.oid).card;
-  const card = castFaceOf(physical, pending.splitFace ?? pending.adventure) ?? physical;
+  const card = castFaceOf(physical, actionCastFace(pending)) ?? physical;
   if (!isCastable(card)) return false;
   const members = [...(pending.multiTargets[index] ?? []), target];
   const multiTargets = { ...pending.multiTargets, [index]: members };
@@ -53,6 +53,9 @@ function canAffordTarget(state: GameState, index: number, target: Target): boole
     pending.x,
     pending.castingCost ?? 'mana',
     count,
+    undefined,
+    pending.kicked ?? 0,
+    pending.lifePaid ?? [],
   );
   return canPay(state, pending.player, cost);
 }
@@ -65,8 +68,16 @@ export function pluralTargetsDecision(state: GameState): PluralTargetsDecision {
   if (stage === null || stage.kind !== 'targets') throw new Error('plural member stage is not pending');
   const effect = context.effects[stage.index] as Effect;
   const selected = pending.multiTargets[stage.index] ?? [];
-  const candidates = multipleTargetCandidates(state, effect, pending.player, context.source, selected.length);
-  const limit = pluralTargetLimit(effect, candidates.length);
+  const candidates = multipleTargetCandidates(
+    state,
+    effect,
+    pending.player,
+    context.source,
+    selected.length,
+    selected,
+    pending.origin === 'cast' ? pending.oid : undefined,
+  );
+  const limit = pluralTargetLimit(state, effect, pending.player, candidates.length, pending.x);
   const additions = candidates.filter(
     (target) =>
       !selected.some((member) => sameTarget(member, target)) &&
@@ -80,7 +91,7 @@ export function pluralTargetsDecision(state: GameState): PluralTargetsDecision {
     target,
   }));
   const finishOptions: readonly Action[] =
-    selected.length >= pluralTargetMinimum(effect)
+    selected.length >= pluralTargetMinimum(effect, pending.x)
       ? [{ type: 'choosePluralTarget', player: pending.player, oid: pending.oid, target: null }]
       : [];
   const options = [...additionsOptions, ...finishOptions];

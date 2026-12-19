@@ -7,8 +7,16 @@
  */
 import type { GameEvent } from './events';
 import type { PlayerId } from './ids';
+import { controllerOf } from './layers';
 import type { GameObject, GameState, PlayerState } from './state';
-import { withObjects } from './object-table';
+import { lookupObject, withObjects } from './object-table';
+
+export type DamageBatchEntry = Extract<GameEvent, { type: 'damageDealt' }> & {
+  /** Controller of the damage source when the damage was dealt (CR 603.2c / 608.2h). */
+  readonly sourceController: PlayerId;
+  /** Set when the damage source is an instant or sorcery spell on the stack. */
+  readonly sourceSpell?: 'instant' | 'sorcery';
+};
 
 export interface Trace {
   readonly state: GameState;
@@ -21,7 +29,7 @@ export interface Trace {
    */
   readonly eventStates?: readonly GameState[];
   /** Actual damage events grouped within one damage application, keyed by the first event index. */
-  readonly damageBatches?: Readonly<Record<number, readonly Extract<GameEvent, { type: 'damageDealt' }>[]>>;
+  readonly damageBatches?: Readonly<Record<number, readonly DamageBatchEntry[]>>;
   /** Before-state for a battlefield departure, keyed by its event index. */
   readonly beforeDepartures?: Readonly<Record<number, GameState>>;
   /**
@@ -53,7 +61,32 @@ export function emit(trace: Trace, ...events: readonly GameEvent[]): Trace {
 }
 
 export function withState(trace: Trace, state: GameState): Trace {
-  return state === trace.state ? trace : { ...trace, state };
+  return state === trace.state ? trace : { ...trace, state: resetControlContinuity(trace.state, state) };
+}
+
+function resetControlContinuity(before: GameState, after: GameState): GameState {
+  if (before.continuous === after.continuous) return after;
+  const previous = before.continuous.filter((effect) => effect.kind === 'control');
+  const current = after.continuous.filter((effect) => effect.kind === 'control');
+  if (previous.length === current.length && previous.every((effect, i) => effect === current[i])) {
+    return after;
+  }
+
+  const changed: Record<string, GameObject> = {};
+  for (const oid of after.battlefield) {
+    const object = lookupObject(after.objects, oid);
+    if (
+      object !== undefined &&
+      !object.summoningSick &&
+      lookupObject(before.objects, oid)?.zone === 'battlefield' &&
+      controllerOf(before, oid) !== controllerOf(after, oid)
+    ) {
+      changed[oid] = { ...object, summoningSick: true };
+    }
+  }
+  return Object.keys(changed).length === 0
+    ? after
+    : { ...after, objects: withObjects(after.objects, changed) };
 }
 
 export function mapState(trace: Trace, fn: (state: GameState) => GameState): Trace {

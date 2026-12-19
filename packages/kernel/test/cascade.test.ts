@@ -198,4 +198,55 @@ describe('Cascade', () => {
       }
     },
   );
+
+  it.each([0, 1] as const)(
+    'triggers once per instance, each measured against the cast spell (seat %i)',
+    (player) => {
+      const source = creature('Twin Scout', 2, 2, {
+        cost: { generic: 3 },
+        keywordAbilities: [{ kind: 'cascade' }, { kind: 'cascade' }],
+      });
+      const first = creature('First Rover', 1, 1, { cost: { generic: 2 } });
+      const second = creature('Second Rover', 1, 1, { cost: { generic: 2 } });
+      const third = creature('Third Rover', 1, 1, { cost: { generic: 1 } });
+      const library = [FOREST, first, second, third];
+      let current = scenario({
+        active: player,
+        battlefield: Array.from({ length: 3 }, () => ({ card: FOREST, controller: player })),
+        hands: player === 0 ? [[source], []] : [[], [source]],
+        libraries: player === 0 ? [library, [FOREST]] : [[FOREST], library],
+      });
+      const [landOid, firstOid, secondOid, thirdOid] = current.state.players[player].library;
+      for (const oid of current.state.battlefield) {
+        current = apply(current, { type: 'activateManaAbility', player, oid, color: 'G' });
+      }
+      const sourceOid = handOidOf(current.state, player, source.name);
+      current = apply(current, { type: 'castSpell', player, oid: sourceOid, targets: [] });
+      expect(current.state.stack).toHaveLength(3);
+      expect(current.state.stack[0]?.oid).toBe(sourceOid);
+
+      const offered = () => {
+        const decision = pendingDecision(current.state);
+        expect(decision?.kind).toBe('freeCast');
+        const casts = decision?.options.filter((action) => action.type === 'castSpell') ?? [];
+        expect(casts).toHaveLength(1);
+        return casts[0]!;
+      };
+      current = resolveNext(current);
+      const firstCast = offered();
+      expect(firstCast).toMatchObject({ oid: firstOid, player, castingCost: 'withoutMana' });
+      current = apply(current, firstCast);
+      expect(current.state.stack.map((entry) => entry.oid)).toEqual([
+        sourceOid,
+        current.state.stack[1]?.oid,
+        firstOid,
+      ]);
+      expect(current.state.players[player].library).toEqual([secondOid, thirdOid, landOid]);
+
+      current = resolveNext(current);
+      expect(lookupObject(current.state.objects, firstOid!)?.zone).toBe('battlefield');
+      current = resolveNext(current);
+      expect(offered()).toMatchObject({ oid: secondOid, player, castingCost: 'withoutMana' });
+    },
+  );
 });

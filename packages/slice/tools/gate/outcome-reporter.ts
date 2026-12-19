@@ -23,17 +23,21 @@
  */
 import { writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
-import type { Reporter, TestModule } from 'vitest/node';
+import type { Reporter, TestModule, TestRunEndReason } from 'vitest/node';
 import { loadSource } from '../test-load/load-source';
 import { redShapeOf } from '../test-load/reporter';
+import { classifyRunEnd } from '../test-load/rpc-timeout';
+import { ScheduledFilePlan } from '../test-load/scheduled-files';
 import { classifyTimeoutOnly } from '../test-load/timeout-only';
 import { type LoadAttribution, attributeLoad } from './load';
 
 /** What the gate reads back out of a finished run. */
 export interface GateOutcomeFile {
+  readonly reporting: 'complete' | 'interrupted' | 'missing scheduled modules' | 'unexcused Vitest errors';
   readonly redFiles: readonly string[];
   readonly timeoutOnlyFiles: readonly string[];
   readonly selectedTestFiles: readonly string[];
+  readonly passedTestFiles: readonly string[];
   /**
    * What the run itself attributed its red files to, so a stored verdict keeps
    * the attribution its own output printed (`mtg-tgsol`). `null` on a green run,
@@ -42,20 +46,51 @@ export interface GateOutcomeFile {
   readonly load: LoadAttribution | null;
 }
 
-export default class GateOutcomeReporter implements Reporter {
-  onTestRunEnd(modules: readonly TestModule[]): void {
+export default class GateOutcomeReporter extends ScheduledFilePlan implements Reporter {
+  private reportingStatus(
+    modules: readonly TestModule[],
+    errors: readonly { readonly message?: string }[],
+    reason: TestRunEndReason,
+  ): GateOutcomeFile['reporting'] {
+    if (reason === 'interrupted') return 'interrupted';
+    const settled = modules.filter((module) => !['queued', 'pending'].includes(module.state()));
+    if (this.missingFiles(settled).length) return 'missing scheduled modules';
+    if (errors.length && classifyRunEnd(modules, errors, reason).kind !== 'excused')
+      return 'unexcused Vitest errors';
+    return 'complete';
+  }
+
+  onTestRunEnd(
+    modules: readonly TestModule[],
+    unhandledErrors: readonly { readonly message?: string }[] = [],
+    reason: TestRunEndReason = 'failed',
+  ): void {
     const target = process.env.MTG_GATE_OUTCOME;
     if (target === undefined || target === '') return;
     const shapes = modules.map(redShapeOf);
     const verdict = classifyTimeoutOnly(shapes);
     const redFiles = shapes.filter((shape) => shape.state === 'failed').map((shape) => shape.moduleId);
     const selectedTestFiles = modules.map((module) => relative(process.cwd(), module.moduleId)).sort();
+    const passedTestFiles = modules.flatMap((module) => {
+      if (module.state() !== 'passed') return [];
+      const tests = [...module.children.allTests()];
+      return tests.length && tests.every((test) => test.result().state === 'passed')
+        ? [relative(process.cwd(), module.moduleId)]
+        : [];
+    });
     const timeoutOnlyFiles =
       verdict.kind === 'timeout-only' ? verdict.modules.map((module) => module.moduleId) : [];
     const source = loadSource();
     const load =
       source === null ? null : attributeLoad(source.timeouts(), source.machine(), redFiles, timeoutOnlyFiles);
-    const outcome: GateOutcomeFile = { redFiles, timeoutOnlyFiles, selectedTestFiles, load };
+    const outcome: GateOutcomeFile = {
+      reporting: this.reportingStatus(modules, unhandledErrors, reason),
+      redFiles,
+      timeoutOnlyFiles,
+      selectedTestFiles,
+      passedTestFiles,
+      load,
+    };
     writeFileSync(target, `${JSON.stringify(outcome, null, 2)}\n`, 'utf8');
   }
 }

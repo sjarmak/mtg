@@ -20,13 +20,34 @@
  * numbers for a format nobody has played, and the way that happens is not a bug
  * in the kernel — it is an enumerated action nothing scores.
  */
-import type { AttachingAbility } from '@mtg/dsl';
-import { effectsForActivatedAbility, isAttachingAbility, isLiteralAmount, manaValue } from '@mtg/dsl';
-import type { Action, AgentView, GameState, ObjectId } from '@mtg/kernel';
+import type { AttachingAbility, Color, Effect, GrantableKeyword } from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  fusedSplitSpellFaceOf,
+  modalBackFaceOf,
+  COLORS,
+  effectsForActivatedAbility,
+  hasTarget,
+  isAttachingAbility,
+  isCastable,
+  isCyclingFamilyAbility,
+  isGrantableKeywordAbilityKind,
+  isLiteralAmount,
+  manaValue,
+  splitSpellFaceOf,
+  spellEffectsFor,
+} from '@mtg/dsl';
+import type { Action, AgentView, ContinuousEffect, GameState, ObjectId } from '@mtg/kernel';
 import {
   attachmentOf,
+  availableMana,
+  controllerOf,
   creaturesControlledBy,
   currentActivatedAbilityAt,
+  eligibleAttackers,
+  hasCardType,
+  landsControlledBy,
+  objectFilter,
   opponentOf,
   powerOf,
   toughnessOf,
@@ -40,10 +61,81 @@ import {
   modificationValueOn,
   standingPermanentValue,
 } from '../evaluate';
+import { chooseAttackers } from './attack';
+import { castTimingAllows } from './cast';
 import { blockersNeeded, legalBlockersFor } from './combat';
+import {
+  battlefieldFetchValue,
+  genericSearchLibraryScore,
+  isBattlefieldLandSearch,
+  type SearchLibraryEffect,
+} from './library';
 import { scoreEffectTargets } from './target';
+import {
+  bestMomirX,
+  controlledColorCounts,
+  momirDiscardScore,
+  momirPoolStats,
+  momirTargetLands,
+  stealsMomirMana,
+} from './momir';
 
 type ActivateAction = Extract<Action, { type: 'activateAbility' }>;
+type MomirAction = Extract<Action, { type: 'activateMomir' }>;
+type JhoiraAction = Extract<Action, { type: 'activateJhoira' }>;
+
+function stackEntrySearchesLibrary(state: GameState, entry: GameState['stack'][number]): boolean {
+  if (entry.ability === null) {
+    const card = entry.sourceCard ?? tryObject(state, entry.oid)?.card;
+    if (card === undefined || !isCastable(card)) return false;
+    return spellEffectsFor(card, entry.mode, 'ordinary').some((effect) => effect.kind === 'searchLibrary');
+  }
+  const sourceCard = entry.sourceCard ?? tryObject(state, entry.ability.sourceOid)?.card;
+  const ability = sourceCard?.abilities[entry.ability.index];
+  if (ability === undefined) return false;
+  if (ability.kind === 'activated') {
+    return (
+      !isAttachingAbility(ability) &&
+      effectsForActivatedAbility(ability, entry.mode).some((effect) => effect.kind === 'searchLibrary')
+    );
+  }
+  return false;
+}
+
+/**
+ * True when this priority window offers a castable instant that `chooseCast`
+ * declined only because `holdInstants` is waiting for combat or the opponent's
+ * turn. Used to avoid tapping out on our own turn for a mana-costing tapped
+ * fetch (like a Panorama) when we can crack it on the opponent's end step for
+ * the same untap timing.
+ */
+function hasHeldCastableInstant(view: AgentView, config: GreedyBotConfig): boolean {
+  if (!config.cast.holdInstants) return false;
+  if (view.state.turn.active !== view.player || view.state.stack.length > 0) return false;
+  for (const option of view.decision.options) {
+    if (option.type !== 'castSpell' && option.type !== 'beginCastSpell') continue;
+    const physicalCard = tryObject(view.state, option.oid)?.card;
+    const card =
+      physicalCard === undefined
+        ? undefined
+        : option.splitFace === 'both'
+          ? (fusedSplitSpellFaceOf(physicalCard) ?? physicalCard)
+          : option.splitFace !== undefined
+            ? (splitSpellFaceOf(physicalCard, option.splitFace) ?? physicalCard)
+            : option.adventure === true
+              ? (adventureFaceOf(physicalCard) ?? physicalCard)
+              : option.modalBack === true
+                ? (modalBackFaceOf(physicalCard) ?? physicalCard)
+                : physicalCard;
+    if (card === undefined || card.kind !== 'instant') continue;
+    if (
+      !castTimingAllows(view.state, view.player, card, option.mode ?? null, config.cast, option.castingCost)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * The toughness this clause is worth to whatever it is attached to.
@@ -203,7 +295,74 @@ function attachmentValue(
   // Both terms sum over the clause, because a move carries every modification
   // on it at once: the new host gains all of them and the old host loses all of
   // them, so pricing one would buy a move on the strength of half the weapon.
-  const modifications = ability.attach.modifications;
+  const modifications = ability.attach.modifications.filter(
+    (
+      modification,
+    ): modification is Exclude<
+      typeof modification,
+      {
+        kind:
+          | 'grantSacrificeDamageAbility'
+          | 'grantUpkeepDrawAbility'
+          | 'loseKeyword'
+          | 'preventAllNoncombatDamage'
+          | 'grantKeywordIfHostHasSubtype'
+          | 'doesNotUntap'
+          | 'grantTapDamageAbility'
+          | 'grantBecomesTargetOfSpellDamageAbility'
+          | 'setColorAndAddSubtype'
+          | 'statBonusPerSameNameAsLinkedExile'
+          | 'grantScryAbility'
+          | 'cantBeBlockedExceptBySubtype'
+          | 'equippedSubtypeStatBonus'
+          | 'grantTapDamageAbilities'
+          | 'preventDamageToEquipped'
+          | 'asLongAsEquippedCreatureIsSubtype'
+          | 'cantBeBlockedBySubtypes'
+          | 'doubleEquippedCombatDamage'
+          | 'copyEquippedNonManaActivatedAbility'
+          | 'grantPowerTeamPumpAbility'
+          | 'allCreatureTypes'
+          | 'grantDefender'
+          | 'addCreatureType'
+          | 'yourTurnStatBonus'
+          | 'asLongAsEquippedHost'
+          | 'redirectControllerDamageToEquipped'
+          | 'statBonusPerSelfCounter'
+          | 'statBonusPerControlledColors'
+          | 'opponentsCantCastDuringYourTurnWhileAttached';
+      }
+    > =>
+      modification.kind !== 'grantSacrificeDamageAbility' &&
+      modification.kind !== 'grantUpkeepDrawAbility' &&
+      modification.kind !== 'loseKeyword' &&
+      modification.kind !== 'preventAllNoncombatDamage' &&
+      modification.kind !== 'grantKeywordIfHostHasSubtype' &&
+      modification.kind !== 'doesNotUntap' &&
+      modification.kind !== 'grantTapDamageAbility' &&
+      modification.kind !== 'grantBecomesTargetOfSpellDamageAbility' &&
+      modification.kind !== 'setColorAndAddSubtype' &&
+      modification.kind !== 'statBonusPerSameNameAsLinkedExile' &&
+      modification.kind !== 'grantScryAbility' &&
+      modification.kind !== 'cantBeBlockedExceptBySubtype' &&
+      modification.kind !== 'equippedSubtypeStatBonus' &&
+      modification.kind !== 'grantTapDamageAbilities' &&
+      modification.kind !== 'preventDamageToEquipped' &&
+      modification.kind !== 'asLongAsEquippedCreatureIsSubtype' &&
+      modification.kind !== 'cantBeBlockedBySubtypes' &&
+      modification.kind !== 'doubleEquippedCombatDamage' &&
+      modification.kind !== 'copyEquippedNonManaActivatedAbility' &&
+      modification.kind !== 'grantPowerTeamPumpAbility' &&
+      modification.kind !== 'allCreatureTypes' &&
+      modification.kind !== 'grantDefender' &&
+      modification.kind !== 'addCreatureType' &&
+      modification.kind !== 'yourTurnStatBonus' &&
+      modification.kind !== 'asLongAsEquippedHost' &&
+      modification.kind !== 'redirectControllerDamageToEquipped' &&
+      modification.kind !== 'statBonusPerSelfCounter' &&
+      modification.kind !== 'statBonusPerControlledColors' &&
+      modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached',
+  );
   const gained =
     modifications.reduce(
       (sum, modification) => sum + modificationValueOn(config.cast, state, target.oid, modification),
@@ -217,11 +376,178 @@ function attachmentValue(
   return gained - lost;
 }
 
-function activationValue(view: AgentView, config: GreedyBotConfig, option: ActivateAction): number | null {
+const PROTECTIVE_KEYWORDS = new Set(['indestructible', 'hexproof', 'shroud']);
+
+/**
+ * When an activation's effects are purely temporary combat-enabling grants
+ * (e.g. Gargoyle Sentinel removing defender and gaining flying, or a single-target
+ * evasion/combat-keyword grant) on our own creature, verify that `chooseAttackers`
+ * will actually declare at least one targeted creature as an attacker once those
+ * effects apply. Returns:
+ * - `'defer'` during `upkeep` / `draw` so we wait for `precombatMain` / `beginCombat`,
+ * - `'decline'` if `chooseAttackers` leaves the targeted creature(s) at home,
+ * - `'allow'` otherwise.
+ */
+function grantedKeywordContinuousEffect(
+  oid: ObjectId,
+  keyword: GrantableKeyword,
+  removeKeywordAbility: 'defender' | 'hexproof' | undefined,
+  nextId: number,
+  sourceOid: ObjectId,
+): ContinuousEffect {
+  if (isGrantableKeywordAbilityKind(keyword)) {
+    return {
+      id: `ce-${nextId}`,
+      kind: 'abilityChange',
+      layer: '6',
+      affects: objectFilter({ oids: [oid] }),
+      addKeywords: [],
+      addKeywordAbilities: [{ kind: keyword }],
+      removeKeywords: [],
+      removeKeywordAbilities: removeKeywordAbility === undefined ? [] : [{ kind: removeKeywordAbility }],
+      addAbilities: [],
+      prohibitActivation: false,
+      removeAll: false,
+      duration: 'endOfTurn',
+      timestamp: nextId,
+      sourceOid,
+      enabledWhile: null,
+    };
+  }
+  return {
+    id: `ce-${nextId}`,
+    kind: 'abilityChange',
+    layer: '6',
+    affects: objectFilter({ oids: [oid] }),
+    addKeywords: [keyword],
+    addKeywordAbilities: [],
+    removeKeywords: [],
+    removeKeywordAbilities: removeKeywordAbility === undefined ? [] : [{ kind: removeKeywordAbility }],
+    addAbilities: [],
+    prohibitActivation: false,
+    removeAll: false,
+    duration: 'endOfTurn',
+    timestamp: nextId,
+    sourceOid,
+    enabledWhile: null,
+  };
+}
+
+function checkTemporaryCombatActivation(
+  state: GameState,
+  view: AgentView,
+  config: GreedyBotConfig,
+  option: ActivateAction,
+  effects: readonly Effect[],
+): 'allow' | 'defer' | 'decline' {
+  if (state.turn.active !== view.player || effects.length === 0) return 'allow';
+  const step = state.turn.step;
+  if (step !== 'upkeep' && step !== 'draw' && step !== 'precombatMain' && step !== 'beginCombat') {
+    return 'allow';
+  }
+
+  let targetIndex = 0;
+  const targetOids = new Set<ObjectId>();
+  const addedContinuous: ContinuousEffect[] = [];
+  const addedCombatRules: GameState['turnCombatRules'][number][] = [];
+  let nextId = state.nextId;
+
+  for (const effect of effects) {
+    const target = hasTarget(effect) ? (option.targets[targetIndex++] ?? null) : null;
+    if (effect.kind === 'grantKeywordUntilEndOfTurn') {
+      if (effect.duration === 'whileYouControlSource' || effect.scope !== undefined) return 'allow';
+      if (PROTECTIVE_KEYWORDS.has(effect.keyword) && effect.removeKeywordAbility !== 'defender') {
+        return 'allow';
+      }
+      const oid =
+        target?.kind === 'permanent'
+          ? target.oid
+          : effect.target.kind === 'selfCreature'
+            ? option.oid
+            : undefined;
+      if (oid === undefined || controllerOf(state, oid) !== view.player) return 'allow';
+      targetOids.add(oid);
+      addedContinuous.push(
+        grantedKeywordContinuousEffect(oid, effect.keyword, effect.removeKeywordAbility, nextId, option.oid),
+      );
+      nextId += 1;
+    } else if (effect.kind === 'grantChosenKeywordUntilEndOfTurn') {
+      if (effect.keywords.some((keyword) => PROTECTIVE_KEYWORDS.has(keyword))) return 'allow';
+      const oid =
+        target?.kind === 'permanent'
+          ? target.oid
+          : effect.target.kind === 'selfCreature'
+            ? option.oid
+            : undefined;
+      if (oid === undefined || controllerOf(state, oid) !== view.player) return 'allow';
+      targetOids.add(oid);
+      const keyword = effect.keywords[0];
+      if (keyword !== undefined) {
+        addedContinuous.push(grantedKeywordContinuousEffect(oid, keyword, undefined, nextId, option.oid));
+        nextId += 1;
+      }
+    } else if (effect.kind === 'cantBeBlockedThisTurn') {
+      if (effect.allCreatures === true || effect.scope !== undefined) return 'allow';
+      if (target === null || target.kind !== 'permanent') return 'allow';
+      if (controllerOf(state, target.oid) !== view.player) return 'allow';
+      targetOids.add(target.oid);
+      addedCombatRules.push({
+        rule: effect.by === 'tokens' ? 'cantBeBlockedByTokensThisTurn' : 'cantBeBlockedThisTurn',
+        sourceOid: option.oid,
+        subject: target.oid,
+      });
+    } else {
+      return 'allow';
+    }
+  }
+
+  if (targetOids.size === 0) return 'allow';
+  if (step === 'upkeep' || step === 'draw') return 'defer';
+
+  const hypotheticalState: GameState = {
+    ...state,
+    nextId,
+    continuous: [...state.continuous, ...addedContinuous],
+    turnCombatRules: [...state.turnCombatRules, ...addedCombatRules],
+  };
+  const eligible = eligibleAttackers(hypotheticalState);
+  const declared = chooseAttackers(hypotheticalState, view.player, eligible, config);
+  return declared.some((attack) => targetOids.has(attack.oid)) ? 'allow' : 'decline';
+}
+
+export function activationValue(
+  view: AgentView,
+  config: GreedyBotConfig,
+  option: ActivateAction,
+): number | null {
   const state = view.state;
   const ability = currentActivatedAbilityAt(state, option.oid, option.abilityIndex);
   if (ability === undefined) return null;
+  if (state.momir !== undefined && stealsMomirMana(state, view.player, option)) return null;
+  if (ability.cost.payLife !== undefined && ability.cost.payLife >= state.players[view.player].life) {
+    return -config.target.ownGoalPenalty;
+  }
   const effects = isAttachingAbility(ability) ? [] : effectsForActivatedAbility(ability, option.mode ?? null);
+  // A self-animation is a no-op once the source is already a creature or one
+  // of its own copies is still on the stack (Haunted Plate Mail's {0}), and
+  // its effect scores positive every time it is read: an unbounded bot stacked
+  // copies until the driver hit its decision budget.
+  if (
+    effects.some((effect) => effect.kind === 'animateSourceUntilEndOfTurn') &&
+    (hasCardType(state, option.oid, 'creature') ||
+      state.stack.some(
+        (entry) =>
+          entry.controller === view.player &&
+          entry.ability !== null &&
+          entry.ability.sourceOid === option.oid &&
+          entry.ability.index === option.abilityIndex,
+      ))
+  ) {
+    return null;
+  }
+  const combatCheck = checkTemporaryCombatActivation(state, view, config, option, effects);
+  if (combatCheck === 'defer') return null;
+  if (combatCheck === 'decline') return 0;
   const damage = effects.length === 1 ? effects[0] : undefined;
   // Instants wait until combat on our turn on an empty stack. Do not spend a
   // one-shot burn source first and unlock a response that needed that damage.
@@ -242,8 +568,32 @@ function activationValue(view: AgentView, config: GreedyBotConfig, option: Activ
     )
       return null;
   }
+  const landFetches: SearchLibraryEffect[] = isAttachingAbility(ability)
+    ? []
+    : effects.filter(
+        (effect): effect is SearchLibraryEffect =>
+          effect.kind === 'searchLibrary' && isBattlefieldLandSearch(effect),
+      );
+  if (landFetches.length > 0) {
+    // Let our own pending library search on the stack resolve before cracking
+    // another fetch land: resolving it updates colors, land count, and whether
+    // any matching lands remain in the library.
+    if (
+      state.stack.some((entry) => entry.controller === view.player && stackEntrySearchesLibrary(state, entry))
+    ) {
+      return null;
+    }
+    const sourceCard = tryObject(state, option.oid)?.card;
+    const sourceProducesMana =
+      ability.cost.sacrificeSelf === true &&
+      sourceCard?.kind === 'land' &&
+      sourceCard.producesMana.length > 0;
+    const spendsManaNow = manaValue(ability.cost.mana) > 0 || sourceProducesMana;
+    const allEnterTapped = landFetches.every((effect) => effect.destination === 'battlefieldTapped');
+    if (spendsManaNow && allEnterTapped && hasHeldCastableInstant(view, config)) return null;
+  }
   const sacrifices = [...option.sacrifices, ...(ability.cost.sacrificeSelf ? [option.oid] : [])];
-  const payload = isAttachingAbility(ability)
+  let payload = isAttachingAbility(ability)
     ? attachmentValue(state, config, ability, option)
     : scoreEffectTargets(
         state,
@@ -253,12 +603,24 @@ function activationValue(view: AgentView, config: GreedyBotConfig, option: Activ
         config.cast,
         config.target,
         config.race,
-        0,
+        // The announced X sizes what an X ability does, so price the option at the X it names.
+        option.x ?? 0,
         option.oid,
         option.multiTargets,
         option.damageAllocations,
         sacrifices,
       );
+  for (const effect of landFetches) {
+    payload -= genericSearchLibraryScore(state, view.player, effect, config.target.cardDrawValue);
+    payload += battlefieldFetchValue(
+      state,
+      view.player,
+      effect,
+      config,
+      option.oid,
+      ability.cost.sacrificeSelf === true,
+    );
+  }
   // What a sacrifice gives up is the creature as it stands, so one a lockdown
   // Aura has disabled is the cheap payment (`standingPermanentValue`).
   const sacrificed = sacrifices.reduce(
@@ -270,7 +632,18 @@ function activationValue(view: AgentView, config: GreedyBotConfig, option: Activ
       (sum, oid) => sum + config.target.tapValue + boardCreatureValue(config.cast, state, oid),
       0,
     ) * config.activate.tapPaymentValueShare;
-  return payload - manaValue(ability.cost.mana) * config.activate.manaValueWeight - sacrificed - tapped;
+  // Discarding this card from hand for a combat trick (e.g. Bloodrush) spends a full card;
+  // price it beside mana so bots don't pitch creatures for marginal pump before blockers.
+  const discardedCard =
+    ability.cost.discardSelf === true && !isCyclingFamilyAbility(ability) ? config.target.cardDrawValue : 0;
+  return (
+    payload -
+    (manaValue(ability.cost.mana) + (option.x ?? 0) * (ability.cost.mana.xSymbols ?? 1)) *
+      config.activate.manaValueWeight -
+    sacrificed -
+    tapped -
+    discardedCard
+  );
 }
 
 /**
@@ -287,10 +660,211 @@ export function chooseActivation(view: AgentView, config: GreedyBotConfig): Acti
   for (const option of view.decision.options) {
     if (option.type !== 'activateAbility') continue;
     const value = activationValue(view, config, option);
-    if (value === null || value < config.activate.minimumValue) continue;
+    if (value === null || value <= 0 || value < config.activate.minimumValue) continue;
     if (best === null || value > bestValue) {
       best = option;
       bestValue = value;
+    }
+  }
+  return best;
+}
+
+/**
+ * Momir Basic activation policy:
+ *  - Enforce Momir card economy (`hand.length + lands >= targetLands + 1`) so
+ *    the seat reaches `targetLands` without running out of cards to discard.
+ *  - Provide a board-pressure emergency valve when the opponent threatens an
+ *    unanswered clock (`oppPower >= 3` with 0 creatures, or lethal within
+ *    `<= 3` turns).
+ *  - Pick the legal populated `X` with the highest expected creature value in
+ *    `momir.pool` (avoiding trap MVs and weak high MVs).
+ *  - Discard the most expendable land while preserving WUBRG color diversity.
+ */
+export function chooseMomirActivation(view: AgentView): MomirAction | null {
+  const momir = view.state.momir;
+  if (momir === undefined) return null;
+  const stats = momirPoolStats(momir.pool);
+  if (stats.populatedMvs.length === 0) return null;
+
+  const momirOptions: MomirAction[] = [];
+  for (const option of view.decision.options) {
+    if (option.type === 'activateMomir') momirOptions.push(option);
+  }
+  if (momirOptions.length === 0) return null;
+
+  const state = view.state;
+  const me = view.player;
+  const opp = opponentOf(me);
+  const hand = state.players[me].hand;
+  const lands = landsControlledBy(state, me).length;
+  const target = momirTargetLands(momir.pool);
+
+  const economyMet = hand.length + lands >= target + 1;
+  const myCreatures = creaturesControlledBy(state, me);
+  const oppCreatures = creaturesControlledBy(state, opp);
+  let oppPower = 0;
+  for (const creature of oppCreatures) {
+    oppPower += Math.max(0, powerOf(state, creature.oid));
+  }
+  const myLife = state.players[me].life;
+  const desperate = oppPower > 0 && myLife <= oppPower * 3;
+  const underPressure = oppPower >= 3 && myCreatures.length === 0;
+
+  if (!economyMet && !desperate && !underPressure) return null;
+
+  const minX = desperate ? 1 : Math.min(2, stats.maxPoolMv);
+  const chosenX = bestMomirX(momir.pool, momirOptions, minX);
+  if (chosenX === null) return null;
+
+  const controlledColors = controlledColorCounts(state, me);
+  const handColorCounts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const oid of hand) {
+    const card = tryObject(state, oid)?.card;
+    if (card === undefined || card.kind !== 'land') continue;
+    for (const color of COLORS) {
+      if (card.producesMana.includes(color)) handColorCounts[color] += 1;
+    }
+  }
+
+  let best: MomirAction | null = null;
+  let bestDiscard = Number.NEGATIVE_INFINITY;
+  for (const option of momirOptions) {
+    if (option.x !== chosenX) continue;
+    const score = momirDiscardScore(state, me, option.discard, controlledColors, handColorCounts);
+    if (best === null || score > bestDiscard) {
+      best = option;
+      bestDiscard = score;
+    }
+  }
+  return best;
+}
+
+function handWubrgCounts(state: GameState, hand: readonly ObjectId[]): Record<Color, number> {
+  const counts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const oid of hand) {
+    const card = tryObject(state, oid)?.card;
+    if (card === undefined || card.kind !== 'land') continue;
+    for (const color of COLORS) {
+      if (card.producesMana.includes(color)) counts[color] += 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * True when Jhoira should run before Momir this main phase: either we can
+ * afford both Jhoira ({3}) and a meaningful Momir roll afterwards (so any
+ * sweeper/draw spell resolves before we deploy a new creature), or we are
+ * substantially behind on board and rolling 3 random spells has higher leverage.
+ */
+export function shouldPrioritizeJhoiraBeforeMomir(view: AgentView): boolean {
+  const momir = view.state.momir;
+  if (momir?.jhoiraPool === undefined) return false;
+  if (momir.jhoiraLastActivationTurn === view.state.turn.number) return false;
+  if (!view.decision.options.some((option) => option.type === 'activateJhoira')) return false;
+
+  const state = view.state;
+  const me = view.player;
+  const opp = opponentOf(me);
+  const hand = state.players[me].hand;
+  const mana = availableMana(state, me);
+  if (mana < 3 || hand.length === 0) return false;
+
+  const myCreatures = creaturesControlledBy(state, me);
+  const oppCreatures = creaturesControlledBy(state, opp);
+  let myPower = 0;
+  for (const creature of myCreatures) myPower += Math.max(0, powerOf(state, creature.oid));
+  let oppPower = 0;
+  for (const creature of oppCreatures) oppPower += Math.max(0, powerOf(state, creature.oid));
+
+  // Can afford Jhoira ({3}) and still Momir for >= 3 afterwards: spin Jhoira first
+  // so board wipes or draw spells land before committing a new creature.
+  if (mana >= 6 && hand.length >= 2) return true;
+  // Behind on board against multiple threats: rolling 3 sorceries/instants first can answer the board.
+  if (
+    oppCreatures.length >= 2 &&
+    oppPower >= myPower + 4 &&
+    (hand.length >= 2 || state.players[me].life <= oppPower * 3)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Jhoira of the Ghitu Avatar activation policy for MoJho / MoJhoSto:
+ *  - Activates when mana (`>= 3`), hand economy, and board favor rolling 3 spells.
+ *  - Chooses between `'sorcery'` (sweepers, card advantage, big swings when behind
+ *    or tied on creatures) and `'instant'` (spot removal / tricks when ahead on
+ *    board or facing a single big threat).
+ *  - Discards the most expendable land using WUBRG color-diversity scoring.
+ */
+export function chooseJhoiraActivation(view: AgentView): JhoiraAction | null {
+  const momir = view.state.momir;
+  if (momir?.jhoiraPool === undefined) return null;
+
+  const jhoiraOptions: JhoiraAction[] = [];
+  for (const option of view.decision.options) {
+    if (option.type === 'activateJhoira') jhoiraOptions.push(option);
+  }
+  if (jhoiraOptions.length === 0) return null;
+
+  const state = view.state;
+  const me = view.player;
+  const opp = opponentOf(me);
+  const hand = state.players[me].hand;
+  const lands = landsControlledBy(state, me).length;
+  const mana = availableMana(state, me);
+  if (mana < 3 || hand.length === 0) return null;
+
+  const target = momirTargetLands(momir.pool);
+  const momirUsedThisTurn = momir.lastActivationTurn === state.turn.number;
+  const myCreatures = creaturesControlledBy(state, me);
+  const oppCreatures = creaturesControlledBy(state, opp);
+  let myPower = 0;
+  for (const creature of myCreatures) myPower += Math.max(0, powerOf(state, creature.oid));
+  let oppPower = 0;
+  for (const creature of oppCreatures) oppPower += Math.max(0, powerOf(state, creature.oid));
+  const myLife = state.players[me].life;
+
+  const desperate = oppPower > 0 && myLife <= oppPower * 3;
+  const behindOnBoard = oppCreatures.length >= 2 && oppPower >= myPower + 4;
+  const economyMet = hand.length + lands >= target + 1;
+  const surplusManaAndCards = mana >= 6 && hand.length >= 2;
+  const postMomirValue = momirUsedThisTurn && (hand.length >= 2 || lands >= target || desperate);
+  const lateGame = lands >= Math.max(5, target - 1) && hand.length >= 1;
+
+  if (!economyMet && !desperate && !behindOnBoard && !surplusManaAndCards && !postMomirValue && !lateGame) {
+    return null;
+  }
+
+  const hasInstant = jhoiraOptions.some((option) => option.kind === 'instant');
+  const hasSorcery = jhoiraOptions.some((option) => option.kind === 'sorcery');
+  let chosenKind: 'instant' | 'sorcery';
+  if (hasInstant && !hasSorcery) {
+    chosenKind = 'instant';
+  } else if (hasSorcery && !hasInstant) {
+    chosenKind = 'sorcery';
+  } else if (oppCreatures.length >= 3 && oppPower > myPower) {
+    chosenKind = 'sorcery';
+  } else if (oppCreatures.length === 1 && oppPower >= 4) {
+    chosenKind = 'instant';
+  } else if (myCreatures.length > oppCreatures.length) {
+    chosenKind = 'instant';
+  } else {
+    chosenKind = 'sorcery';
+  }
+
+  const controlledColors = controlledColorCounts(state, me);
+  const handColorCounts = handWubrgCounts(state, hand);
+  let best: JhoiraAction | null = null;
+  let bestDiscard = Number.NEGATIVE_INFINITY;
+  for (const option of jhoiraOptions) {
+    if (option.kind !== chosenKind) continue;
+    const score = momirDiscardScore(state, me, option.discard, controlledColors, handColorCounts);
+    if (best === null || score > bestDiscard) {
+      best = option;
+      bestDiscard = score;
     }
   }
   return best;

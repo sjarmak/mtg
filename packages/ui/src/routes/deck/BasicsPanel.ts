@@ -19,20 +19,22 @@
  * control: `Lands 24  W 5 U 5 B 5 R 5 G 4`". A bordered box with a title, a
  * note and a sentence of explanation was three lines of chrome around five
  * numbers, on a screen whose subject is the cards beside it. What survives is
- * the five counts, their two buttons each, and the one word that says whose
- * count is on screen; the shared mana glyph carries the color at a glance and
+ * the five counts, their two buttons each, and a compact suggested state;
+ * the shared mana glyph carries the color at a glance and
  * its accessible label names the basic land outright.
  *
  * Distinct from `./ManaBasePanel`, which reports a finished artifact's mana base
  * and edits nothing.
  */
-import { createElement, useId } from 'react';
+import { createElement, useId, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { BasicLandType, Color } from '@mtg/dsl';
 import { BASIC_LAND_COLOR, BASIC_LAND_TYPES, COLORS } from '@mtg/dsl';
 import { symbolElement } from '../../card/SymbolText';
 import { DEFAULT_SYMBOL_SET } from '../../card/symbols';
 import type { SymbolSet } from '../../card/symbols';
+import { useDismissable } from '../play/dismiss';
+import type { ContainerNode } from '../play/focus';
 import { withArticle } from './article';
 
 export const MANA_BASE_LABEL = 'Mana base';
@@ -50,7 +52,7 @@ export const SUGGEST_BASICS_LABEL = 'Suggest a mana base';
  * The disabled button names this caption as its accessible description, so a
  * screen reader hears the same reason a sighted reader sees.
  */
-export const BASICS_CAPTION = { chosen: 'your count', suggested: 'already the suggestion' } as const;
+export const BASICS_CAPTION = { suggested: 'Suggested' } as const;
 
 /** Accessible names for the per-color controls, so a test can click one by name. */
 export function addBasicLabel(type: BasicLandType): string {
@@ -78,6 +80,7 @@ export interface BasicsPanelProps {
   readonly onSuggestBasics: () => void;
   /** The same staged/offline symbol selection used by card faces. */
   readonly symbols?: SymbolSet;
+  readonly collapsible?: boolean;
 }
 
 function basicControl(
@@ -126,27 +129,29 @@ export function BasicsPanel(props: BasicsPanelProps): ReactElement {
   const { chosen, deck } = props;
   const symbols = props.symbols ?? DEFAULT_SYMBOL_SET;
   const noteId = useId();
-  return createElement(
+  const [open, setOpen] = useState(false);
+  const detailsRef = useRef<ContainerNode | null>(null);
+  useDismissable({
+    open: props.collapsible === true && open,
+    within: (): ContainerNode | null => detailsRef.current,
+    onDismiss: (): void => setOpen(false),
+  });
+  const lands = createElement(
+    'span',
+    { className: 'mtg-manabar__lands' },
+    createElement('span', { className: 'mtg-manabar__label' }, 'Lands'),
+    createElement('span', { className: 'mtg-manabar__total' }, String(deck.lands.length)),
+  );
+  const editor = createElement(
     'div',
     { className: 'mtg-manabar', role: 'group', 'aria-label': MANA_BASE_LABEL },
-    // The word and the number are one box rather than two siblings: on a phone
-    // `../../styles/deck-mobile.ts` gives them a row of their own so the five
-    // color groups below can line up in columns, and a wrap that can fall
-    // between "Lands" and "24" is a row that reads as a stray number.
-    createElement(
-      'span',
-      { className: 'mtg-manabar__lands' },
-      createElement('span', { className: 'mtg-manabar__label' }, 'Lands'),
-      createElement('span', { className: 'mtg-manabar__total' }, String(deck.lands.length)),
-    ),
+    props.collapsible === true ? null : lands,
     ...COLORS.map((color) =>
       basicControl(color, deck.manaBase.landsByColor[color], props.onAdjustBasics, symbols),
     ),
-    createElement(
-      'span',
-      { id: noteId, className: 'mtg-manabar__note' },
-      chosen ? BASICS_CAPTION.chosen : BASICS_CAPTION.suggested,
-    ),
+    chosen
+      ? null
+      : createElement('span', { id: noteId, className: 'mtg-manabar__note' }, BASICS_CAPTION.suggested),
     createElement('span', { className: 'mtg-toolbar__spacer' }),
     createElement(
       'button',
@@ -160,5 +165,38 @@ export function BasicsPanel(props: BasicsPanelProps): ReactElement {
       },
       'Suggest',
     ),
+    props.collapsible === true
+      ? createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-basics-disclosure__close',
+            'aria-label': 'Close lands',
+            onClick: (): void => setOpen(false),
+          },
+          'Done',
+        )
+      : null,
   );
+  return props.collapsible === true
+    ? createElement(
+        'details',
+        {
+          ref: detailsRef,
+          className: 'mtg-basics-disclosure',
+          open,
+        },
+        createElement(
+          'summary',
+          {
+            onClick: (event: { preventDefault(): void }): void => {
+              event.preventDefault();
+              setOpen((was) => !was);
+            },
+          },
+          lands,
+        ),
+        editor,
+      )
+    : editor;
 }

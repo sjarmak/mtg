@@ -8,7 +8,6 @@
  * untracked; release verification sets MTG_REQUIRE_FORGE_BRIDGE=1.
  */
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { parseCard } from '@mtg/dsl';
 import type { ObservedBackend, ObservedSession, SessionSpec, TextDecisionInput } from '@mtg/engine';
 import { textSubmission } from '@mtg/engine';
 import {
@@ -18,6 +17,7 @@ import {
 } from '@mtg/forge-export';
 import { installedForgeScenarioBackend as createInstalledForgeScenarioBackend } from '../src/observed/installed';
 import type { ForgeScenarioState } from '../src/observed/scenario-state';
+import { CUSTOM_SET_CARDS, SHARED_SPARK } from './support/custom-set-cards';
 import { forgeText } from './support/forge-log';
 
 function installedForgeBackend(options: Parameters<typeof createInstalledForgeBackend>[0]) {
@@ -130,17 +130,6 @@ const TABLE: SessionSpec = {
   seed: '1514',
   maximumTurns: 30,
 };
-
-const SHARED_SPARK = parseCard({
-  kind: 'sorcery',
-  id: 'cstm-shared-spark',
-  name: 'Shared Spark',
-  rarity: 'common',
-  set: { code: 'CSTM', collectorNumber: 1 },
-  manaCost: { generic: 1, R: 1 },
-  colors: ['R'],
-  effects: [{ kind: 'loseLife', amount: 1, players: 'eachOpponent', target: { kind: 'noTarget' } }],
-});
 
 const MIXED_TABLE: SessionSpec = {
   ...TABLE,
@@ -10888,7 +10877,7 @@ describe('installed Forge observed backend', () => {
     async () => {
       const backend = installedForgeBackend({
         timeoutMs: 120_000,
-        resolveCustomSet: async (setCode) => (setCode === 'CSTM' ? [SHARED_SPARK] : null),
+        resolveCustomSet: async (setCode) => CUSTOM_SET_CARDS[setCode] ?? null,
       });
       expect(backend, 'MTG_REQUIRE_FORGE_BRIDGE=1 requires tools/forge/dist').not.toBeNull();
       if (backend === null) return;

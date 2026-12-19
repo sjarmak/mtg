@@ -7,31 +7,15 @@ import {
   readPlayArgs,
   readPort,
   viteArgsFor,
-  takeFeedbackModelArg,
   vitePortArgs,
 } from '../../tools/play-args';
 
 describe('the set and port passed to npm run play', () => {
-  it('reads --feedback-model as a switch that takes no place among the positionals', () => {
-    expect(readPlayArgs(['--feedback-model', 'sets/current.json', '5273'])).toEqual({
-      set: 'sets/current.json',
-      port: 5273,
-      artManifest: undefined,
-      feedbackModel: true,
-      withSets: [],
-    });
-    expect(takeFeedbackModelArg(['deck.json', '--feedback-model'])).toEqual({
-      argv: ['deck.json'],
-      feedbackModel: true,
-    });
-  });
-
   it('keeps the named set and an explicit positional port', () => {
     expect(readPlayArgs(['sets/current.json', '5273'])).toEqual({
       set: 'sets/current.json',
       port: 5273,
       artManifest: undefined,
-      feedbackModel: false,
       withSets: [],
     });
   });
@@ -41,7 +25,6 @@ describe('the set and port passed to npm run play', () => {
       set: 'sets/current.json',
       port: undefined,
       artManifest: undefined,
-      feedbackModel: false,
       withSets: [],
     });
   });
@@ -53,7 +36,6 @@ describe('the set and port passed to npm run play', () => {
       set: 'sets/current.json',
       port: 5273,
       artManifest: '/private/art/flagship-set/art.json',
-      feedbackModel: false,
       withSets: [],
     });
   });
@@ -72,7 +54,6 @@ describe('the set and port passed to npm run play', () => {
       set: 'sets/current.json',
       port: 5320,
       artManifest: undefined,
-      feedbackModel: false,
       withSets: ['fixtures/sets/second.set.json', 'fixtures/sets/third.set.json'],
     });
     expect(() => readPlayArgs(['sets/current.json', '--with-set'])).toThrow('--with-set needs a set path');

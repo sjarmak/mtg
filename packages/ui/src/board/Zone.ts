@@ -25,15 +25,21 @@ export type ZoneLayout = 'wrap' | 'rail' | 'board';
 
 export interface ZoneProps {
   readonly label: string;
+  readonly drawnLabel?: string;
   readonly items: readonly ReactNode[];
   /** Shown beside the label; omit when the item count is already the count. */
   readonly count?: number;
   readonly note?: string;
+  readonly controls?: ReactNode;
   readonly tone?: ZoneTone;
   readonly layout?: ZoneLayout;
   readonly emptyText?: string;
   /** Receives the body element, for a caller that has to move its scroll (`./Hand.ts`). */
   readonly bodyRef?: (node: unknown) => void;
+  /** Optional `data-*` attributes applied to the outer zone element. */
+  readonly zoneAttributes?: Readonly<Record<string, string | undefined>>;
+  /** Optional `data-*` attributes applied to the zone body element. */
+  readonly bodyAttributes?: Readonly<Record<string, string | undefined>>;
 }
 
 export function Zone(props: ZoneProps): ReactElement {
@@ -48,11 +54,12 @@ export function Zone(props: ZoneProps): ReactElement {
   const head = createElement(
     'div',
     { className: 'mtg-zone__head' },
-    createElement('span', { className: 'mtg-zone__label' }, props.label),
+    createElement('span', { className: 'mtg-zone__label' }, props.drawnLabel ?? props.label),
     count === 0 && props.items.length === 0
       ? null
       : createElement('span', { className: 'mtg-zone__count' }, String(count)),
     props.note === undefined ? null : createElement('span', { className: 'mtg-zone__note' }, props.note),
+    props.controls ?? null,
   );
   const body =
     props.items.length === 0
@@ -62,6 +69,7 @@ export function Zone(props: ZoneProps): ReactElement {
           {
             className: 'mtg-zone__body',
             'data-layout': props.layout ?? 'wrap',
+            ...(props.bodyAttributes ?? {}),
             ...(props.bodyRef === undefined ? {} : { ref: props.bodyRef }),
           },
           ...props.items,
@@ -76,6 +84,7 @@ export function Zone(props: ZoneProps): ReactElement {
       // battlefields are the case that needed it: `../styles/board/fit.ts`.
       'data-empty': props.items.length === 0 ? 'true' : undefined,
       'aria-label': props.label,
+      ...(props.zoneAttributes ?? {}),
     },
     head,
     body,

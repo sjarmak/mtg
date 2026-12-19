@@ -96,6 +96,7 @@ describe('the unpriced half of the effect vocabulary', () => {
       'targetOpponent',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouOwn',
       'targetCreatureOpponentControls',
       'targetPermanentOpponentControls',
       'targetNonlandPermanentOpponentControls',

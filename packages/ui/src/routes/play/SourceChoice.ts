@@ -1,110 +1,95 @@
-import { createElement } from 'react';
+import { createContext, createElement } from 'react';
 import type { ReactElement } from 'react';
+import { FormatSelect } from '../../app/FormatSelect';
 import type { PlaySource } from './sources';
 
 export const SOURCE_CHOICE_LABEL = 'Playing with';
-const GENERATED_SOURCE_LABEL = 'Generated sets';
-const MAGIC_SOURCE_LABEL = 'Magic printed formats';
-const CUBE_SOURCE_LABEL = 'Cube';
-const MAGIC_SOURCE_PLACEHOLDER = 'Choose a Magic printed format';
-const MAGIC_SOURCE_SELECT_THRESHOLD = 8;
 
 export interface SourceChoiceProps {
   readonly sources: readonly PlaySource[];
   readonly selected: string | null;
   readonly onSource: (stem: string) => void;
+  readonly compact?: boolean;
 }
 
-function chip(source: PlaySource, props: SourceChoiceProps): ReactElement {
-  const unavailableReason = source.kind === 'printed' ? source.unavailableReason : undefined;
-  return createElement(
-    'button',
-    {
-      key: source.stem,
-      type: 'button',
-      className: 'mtg-chip',
-      'aria-pressed': source.stem === props.selected,
-      'aria-disabled': unavailableReason === undefined ? undefined : true,
-      'data-selected': source.stem === props.selected ? 'true' : undefined,
-      disabled: unavailableReason !== undefined,
-      onClick: (): void => {
-        props.onSource(source.stem);
-      },
-    },
-    source.name,
-    unavailableReason === undefined
-      ? null
-      : createElement('span', { className: 'mtg-chip__note' }, unavailableReason),
+export const CommanderPoolChoice = createContext<SourceChoiceProps | null>(null);
+
+export function hasCompactPools(sources: readonly PlaySource[]): boolean {
+  return (
+    sources.length <= 3 &&
+    !sources.some((source) => source.kind === 'printed' && source.unavailableReason !== undefined)
   );
 }
 
-function chips(sources: readonly PlaySource[], props: SourceChoiceProps): ReactElement {
+export function CommanderPools(props: SourceChoiceProps): ReactElement | null {
+  if (props.sources.length < 2) return null;
   return createElement(
     'div',
-    { className: 'mtg-chips' },
-    sources.map((source) => chip(source, props)),
-  );
-}
-
-function magicPicker(sources: readonly PlaySource[], props: SourceChoiceProps): ReactElement {
-  const selected = sources.some((source) => source.stem === props.selected) ? props.selected : '';
-  return createElement(
-    'select',
-    {
-      className: 'mtg-select mtg-source-choice__select',
-      'aria-label': MAGIC_SOURCE_LABEL,
-      value: selected,
-      onChange: (event: { target: { value: string } }): void => {
-        props.onSource(event.target.value);
-      },
-    },
-    createElement('option', { value: '', disabled: true }, MAGIC_SOURCE_PLACEHOLDER),
-    ...sources.map((source) => {
-      const unavailableReason = source.kind === 'printed' ? source.unavailableReason : undefined;
-      return createElement(
-        'option',
+    { className: 'mtg-roster__pools', role: 'group', 'aria-label': SOURCE_CHOICE_LABEL },
+    props.sources.map((source) =>
+      createElement(
+        'button',
         {
           key: source.stem,
-          value: source.stem,
-          disabled: unavailableReason !== undefined,
-          'aria-disabled': unavailableReason === undefined ? undefined : true,
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-label': source.name,
+          'aria-pressed': props.selected === source.stem,
+          onClick: () => props.onSource(source.stem),
         },
-        unavailableReason === undefined ? source.name : `${source.name} — ${unavailableReason}`,
-      );
-    }),
+        source.name.startsWith('Starter Commander')
+          ? 'Starter'
+          : source.name === 'Commander Preconstructed Decks'
+            ? 'All'
+            : source.name,
+      ),
+    ),
   );
 }
 
-function sourceGroup(label: string, control: ReactElement): ReactElement {
-  return createElement(
-    'section',
-    { className: 'mtg-source-choice__group', role: 'group', 'aria-label': label },
-    createElement('h3', { className: 'mtg-source-choice__title' }, label),
-    control,
-  );
+export function playSourceEngineLabel(source: PlaySource | PlaySource['kind']): 'DSL' | 'Forge' {
+  const kind = typeof source === 'string' ? source : source.kind;
+  if (kind === 'kernel' || kind === 'compiled-momir' || kind === 'battle-box') return 'DSL';
+  if (typeof source !== 'string' && source.kind === 'printed' && source.nativeEngine === true) return 'DSL';
+  return 'Forge';
 }
 
 export function SourceChoice(props: SourceChoiceProps): ReactElement | null {
+  if (props.sources.length === 0) return null;
   if (
+    props.compact !== true &&
     props.sources.length < 2 &&
     !props.sources.some((source) => source.kind === 'printed' && source.unavailableReason !== undefined)
   )
     return null;
-  const generated = props.sources.filter((source) => source.kind === 'kernel');
-  const magic = props.sources.filter((source) => source.kind === 'printed');
-  const cube = props.sources.filter((source) => source.kind === 'cube');
-  const magicControl =
-    magic.length > MAGIC_SOURCE_SELECT_THRESHOLD ? magicPicker(magic, props) : chips(magic, props);
+  const showEngine = props.sources.some((source) => playSourceEngineLabel(source) === 'Forge');
   return createElement(
     'div',
     { className: 'mtg-group' },
-    createElement('h2', { className: 'mtg-group__title' }, SOURCE_CHOICE_LABEL),
+    props.compact === true
+      ? null
+      : createElement('h2', { className: 'mtg-group__title' }, SOURCE_CHOICE_LABEL),
     createElement(
       'div',
       { className: 'mtg-source-choice', role: 'group', 'aria-label': SOURCE_CHOICE_LABEL },
-      generated.length === 0 ? null : sourceGroup(GENERATED_SOURCE_LABEL, chips(generated, props)),
-      magic.length === 0 ? null : sourceGroup(MAGIC_SOURCE_LABEL, magicControl),
-      cube.length === 0 ? null : sourceGroup(CUBE_SOURCE_LABEL, chips(cube, props)),
+      createElement(FormatSelect, {
+        label: SOURCE_CHOICE_LABEL,
+        selected: props.selected,
+        onSelect: props.onSource,
+        options: props.sources.map((source) => {
+          const label = showEngine ? `${source.name} (${playSourceEngineLabel(source)})` : source.name;
+          const reason = source.kind === 'printed' ? source.unavailableReason : undefined;
+          return {
+            value: source.stem,
+            label: reason === undefined ? label : `${label} — ${reason}`,
+            group:
+              source.kind === 'kernel' && source.origin === 'custom'
+                ? ('Custom' as const)
+                : playSourceEngineLabel(source),
+            disabled: reason !== undefined,
+          };
+        }),
+      }),
     ),
   );
 }

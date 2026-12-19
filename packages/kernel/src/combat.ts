@@ -22,13 +22,15 @@
  *                   ability rather than a tenth entry in `KEYWORDS`.
  */
 import type { AttackAdmission, CombatModification, Keyword, StaticAbility } from '@mtg/dsl';
-import { assertNever, isCombatStaticModification } from '@mtg/dsl';
+import { assertNever, isAuraCard, isCombatStaticModification } from '@mtg/dsl';
+import { assignsCombatDamageByToughness, creaturesAssignCombatDamageByToughness } from './game-rules';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
 import {
   abilitiesOf,
   characteristicsOf,
   controllerOf,
+  copiableValuesOf,
   hasCardType,
   hasKeyword,
   hasKeywordAbility,
@@ -43,15 +45,27 @@ import { emit, withState } from './trace';
 import type { DamageInstance } from './damage';
 import { applyDamage } from './damage';
 import { creaturesControlledBy, getObject, isOnBattlefield, landsControlledBy, tapObject } from './zones';
-import { hasAttachmentModification } from './attach';
+import { copiableCardOf } from './state';
+import {
+  attachedSources,
+  auraForbidsBlock,
+  auraForbidsBlocker,
+  equipmentForbidsBlocker,
+  auraRestrictsHostToSubtype,
+  countAttachmentModifications,
+  hasAttachmentModification,
+  hasAuraModification,
+} from './attach';
+import { bestowAuraOf } from './bestow';
 import { isProtectedFrom } from './keyword-abilities';
-import { staticPlayerRuleApplies } from './player-rules';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
 import { liveStaticAbilityAffects } from './live-static';
 import { counterCount } from './continuous';
 import { isDetained } from './detention';
 import { lookupObject } from './object-table';
 import { satisfiesTargetFilter } from './target-filter';
-import { isAttackDefenderProhibitedByAura } from './combat-state';
+import { isAttackDefenderProhibitedByAura, isAttackDefenderProhibitedByStatic } from './combat-state';
+import { canPayBlockTaxes } from './attack-tax';
 
 /**
  * Whether some static ability printed on any battlefield permanent currently
@@ -74,10 +88,57 @@ export function hasCombatModification(
   target: ObjectId,
   kind: CombatModification['kind'],
 ): boolean {
+  return hasCombatModificationMatching(state, target, (modification) => modification.kind === kind);
+}
+
+function countCombatModifications(
+  state: GameState,
+  target: ObjectId,
+  kind: CombatModification['kind'],
+): number {
+  let count = 0;
+  for (const { source, ability } of battlefieldStatics(state)) {
+    if (
+      isCombatStaticModification(ability.modification) &&
+      ability.modification.kind === kind &&
+      liveStaticAbilityAffects(state, ability, source, target)
+    ) {
+      if (
+        ability.modification.kind === 'canBlockAdditionalCreature' &&
+        ability.modification.perEquipment === true
+      ) {
+        count += state.battlefield.filter(
+          (candidate) =>
+            getObject(state, candidate).attachedTo === target && hasSubtype(state, candidate, 'Equipment'),
+        ).length;
+      } else {
+        count +=
+          ability.modification.kind === 'canBlockAdditionalCreature' ? (ability.modification.count ?? 1) : 1;
+      }
+    }
+  }
+  return count;
+}
+
+/**
+ * Whether some static ability printed on any battlefield permanent currently
+ * imposes a combat modification satisfying `matches` on `target`.
+ *
+ * The predicate form of `hasCombatModification` for the one combat kind that
+ * carries a sentence of its own (`mustBeBlockedIfAble`'s `printedSentence`):
+ * the Lure sentence means every able blocker must take this attacker (CR
+ * 509.1c all-able), while `printedSentence: 'mustBeBlocked'` means one block
+ * suffices, and the two need different requirements in `block-requirements.ts`.
+ */
+export function hasCombatModificationMatching(
+  state: GameState,
+  target: ObjectId,
+  matches: (modification: CombatModification) => boolean,
+): boolean {
   return battlefieldStatics(state).some(
     ({ source, ability }) =>
       isCombatStaticModification(ability.modification) &&
-      ability.modification.kind === kind &&
+      matches(ability.modification) &&
       liveStaticAbilityAffects(state, ability, source, target),
   );
 }
@@ -116,7 +177,9 @@ function battlefieldStatics(state: GameState): readonly BattlefieldStatic[] {
 function cannotAttack(state: GameState, target: ObjectId): boolean {
   return (
     isDetained(state, target) ||
+    hasTurnCombatRule(state, target, 'cantAttackThisTurn') ||
     hasAttachmentModification(state, target, 'cantAttack') ||
+    auraRestrictsHostToSubtype(state, target) ||
     hasCombatModification(state, target, 'cantAttack') ||
     hasCombatModification(state, target, 'cantAttackOrBlock')
   );
@@ -126,18 +189,53 @@ function cannotAttack(state: GameState, target: ObjectId): boolean {
 function cannotBlock(state: GameState, target: ObjectId): boolean {
   return (
     isDetained(state, target) ||
+    getObject(state, target).suspected === true ||
     (hasKeywordAbility(state, target, 'unleash') &&
       counterCount(getObject(state, target).counters, 'plusOnePlusOne') > 0) ||
     hasAttachmentModification(state, target, 'cantBlock') ||
+    auraRestrictsHostToSubtype(state, target) ||
     hasCombatModification(state, target, 'cantBlock') ||
     hasCombatModification(state, target, 'cantAttackOrBlock')
+  );
+}
+
+/**
+ * Whether a creature may not take this combat role without a companion. "Can't attack alone"
+ * (Bonded Construct) is the attack half only, so a block-role question ignores it.
+ */
+export function cannotActAlone(state: GameState, target: ObjectId, role: 'attack' | 'block'): boolean {
+  if (
+    hasAuraModification(state, target, 'cantAttackOrBlockAlone') &&
+    (role === 'attack' ||
+      attachedSources(state, target).some((oid) => {
+        const src = lookupObject(state.objects, oid);
+        const copied = copiableValuesOf(state, oid);
+        const card = src?.bestowed === true ? (bestowAuraOf(copied) ?? copied) : copied;
+        return (
+          isAuraCard(card) &&
+          card.aura.modifications.some(
+            (mod) => mod.kind === 'cantAttackOrBlockAlone' && mod.only !== 'attack',
+          )
+        );
+      }))
+  ) {
+    return true;
+  }
+  return battlefieldStatics(state).some(
+    ({ source, ability }) =>
+      isCombatStaticModification(ability.modification) &&
+      ability.modification.kind === 'cantAttackOrBlockAlone' &&
+      (role === 'attack' || ability.modification.only !== 'attack') &&
+      liveStaticAbilityAffects(state, ability, source, target),
   );
 }
 
 /** A whole attack declaration's cross-creature restriction, if it violates one. */
 export function attackCohortRestriction(state: GameState, attackers: readonly ObjectId[]): string | null {
   const only = attackers.length === 1 ? attackers[0] : undefined;
-  return only !== undefined && hasCombatModification(state, only, 'cantAttackOrBlockAlone')
+  return only !== undefined &&
+    (hasCombatModification(state, only, 'cantAttackOrBlockAlone') ||
+      hasAuraModification(state, only, 'cantAttackOrBlockAlone'))
     ? `${only} can't attack alone`
     : null;
 }
@@ -149,9 +247,7 @@ export function blockCohortRestriction(
 ): string | null {
   const blockers = [...new Set(assignments.map((assignment) => assignment.blocker))];
   const only = blockers.length === 1 ? blockers[0] : undefined;
-  return only !== undefined && hasCombatModification(state, only, 'cantAttackOrBlockAlone')
-    ? `${only} can't block alone`
-    : null;
+  return only !== undefined && cannotActAlone(state, only, 'block') ? `${only} can't block alone` : null;
 }
 
 /**
@@ -170,7 +266,9 @@ export function hasTurnCombatRule(
   subject: ObjectId,
   rule: TurnCombatRule['rule'],
 ): boolean {
-  return state.turnCombatRules.some((imposed) => imposed.subject === subject && imposed.rule === rule);
+  return state.turnCombatRules.some(
+    (imposed) => 'subject' in imposed && imposed.subject === subject && imposed.rule === rule,
+  );
 }
 
 /**
@@ -192,7 +290,7 @@ export function hasTurnCombatRule(
 export function luredDefenders(state: GameState, subject: ObjectId): readonly PlayerId[] {
   const players: PlayerId[] = [];
   for (const imposed of state.turnCombatRules) {
-    if (imposed.subject !== subject) continue;
+    if (!('subject' in imposed) || imposed.subject !== subject) continue;
     if (imposed.rule !== 'attacksYouThisTurnIfAble') continue;
     if (!players.includes(imposed.defender)) players.push(imposed.defender);
   }
@@ -214,11 +312,28 @@ function requiredBlockKeywords(state: GameState, blocker: ObjectId): readonly Ke
   for (const source of state.battlefield) {
     const object = lookupObject(state.objects, source);
     if (object === undefined) continue;
+    if (object.attachedTo === blocker) {
+      const copied = copiableValuesOf(state, source);
+      const card = object.bestowed === true ? (bestowAuraOf(copied) ?? copied) : copied;
+      if (isAuraCard(card)) {
+        for (const mod of card.aura.modifications) {
+          if (mod.kind === 'blockOnlyCreaturesWithKeyword') keywords.push(mod.keyword);
+        }
+      }
+    }
     for (const ability of abilitiesOf(state, source)) {
       if (ability.kind !== 'static') continue;
       if (ability.modification.kind !== 'blockOnlyCreaturesWithKeyword') continue;
       if (!liveStaticAbilityAffects(state, ability, source, blocker)) continue;
       keywords.push(ability.modification.keyword);
+    }
+    if (object.attachedTo === blocker) {
+      const card = copiableCardOf(object);
+      if (card.kind === 'enchantment' && card.aura !== undefined) {
+        for (const mod of card.aura.modifications) {
+          if (mod.kind === 'blockOnlyCreaturesWithKeyword') keywords.push(mod.keyword);
+        }
+      }
     }
   }
   return keywords;
@@ -242,8 +357,14 @@ function requiredBlockKeywords(state: GameState, blocker: ObjectId): readonly Ke
  * exclude.
  */
 function hasBlockerRestriction(state: GameState, attacker: ObjectId, blocker: ObjectId): boolean {
-  return battlefieldStatics(state).some(({ source, ability }) => {
+  const fromStatics = battlefieldStatics(state).some(({ source, ability }) => {
     const modification = ability.modification;
+    if (modification.kind === 'cantBlockWithPowerAtMost') {
+      return (
+        liveStaticAbilityAffects(state, ability, source, blocker) &&
+        powerOf(state, attacker) <= modification.maxPower
+      );
+    }
     if (modification.kind === 'cantBeBlockedByLowerPowerThanSource') {
       return (
         liveStaticAbilityAffects(state, ability, source, attacker) &&
@@ -251,13 +372,57 @@ function hasBlockerRestriction(state: GameState, attacker: ObjectId, blocker: Ob
         powerOf(state, blocker) < powerOf(state, source)
       );
     }
-    if (modification.kind !== 'cantBeBlockedBySubtype' && modification.kind !== 'cantBeBlockedByFilter')
+    if (modification.kind === 'cantBlockSubtype') {
+      return (
+        liveStaticAbilityAffects(state, ability, source, blocker) &&
+        hasSubtype(state, attacker, modification.subtype)
+      );
+    }
+    if (modification.kind === 'cantBeBlockedByKeyword') {
+      return (
+        liveStaticAbilityAffects(state, ability, source, attacker) &&
+        hasKeyword(state, blocker, modification.keyword)
+      );
+    }
+    if (modification.kind === 'cantBeBlockedExceptBySubtype') {
+      return (
+        liveStaticAbilityAffects(state, ability, source, attacker) &&
+        !hasSubtype(state, blocker, modification.subtype)
+      );
+    }
+    if (
+      modification.kind !== 'cantBeBlockedBySubtype' &&
+      modification.kind !== 'cantBeBlockedBySubtypes' &&
+      modification.kind !== 'cantBeBlockedByFilter'
+    )
       return false;
+    if (modification.kind === 'cantBeBlockedByFilter' && modification.asBlocker === true) {
+      return (
+        liveStaticAbilityAffects(state, ability, source, blocker) &&
+        satisfiesTargetFilter(state, attacker, modification.blocker)
+      );
+    }
     return (
       liveStaticAbilityAffects(state, ability, source, attacker) &&
       (modification.kind === 'cantBeBlockedBySubtype'
         ? hasSubtype(state, blocker, modification.subtype)
-        : satisfiesTargetFilter(state, blocker, modification.blocker))
+        : modification.kind === 'cantBeBlockedBySubtypes'
+          ? modification.subtypes.some((subtype) => hasSubtype(state, blocker, subtype))
+          : satisfiesTargetFilter(state, blocker, modification.blocker))
+    );
+  });
+  if (fromStatics) return true;
+  return attachedSources(state, attacker).some((oid) => {
+    const card = copiableValuesOf(state, oid);
+    return card.abilities.some(
+      (ability) =>
+        ability.kind === 'activated' &&
+        ability.attach !== undefined &&
+        ability.attach.modifications.some(
+          (modification) =>
+            modification.kind === 'cantBeBlockedByFilter' &&
+            satisfiesTargetFilter(state, blocker, modification.blocker),
+        ),
     );
   });
 }
@@ -279,13 +444,37 @@ function attackAdmissionHolds(state: GameState, creature: ObjectId, admission: A
 /** CR 508.1c: every live global restriction must independently admit the creature. */
 function satisfiesGlobalAttackRestrictions(state: GameState, creature: ObjectId): boolean {
   for (const { source, ability } of battlefieldStatics(state)) {
-    if (ability.modification.kind !== 'cantAttackWithoutAnyOf') continue;
     if (!liveStaticAbilityAffects(state, ability, source, creature)) continue;
+    if (ability.modification.kind === 'cantAttackDuringExtraTurns' && state.turn.isExtraTurn === true) {
+      return false;
+    }
+    if (ability.modification.kind === 'cantAttackUnlessDefendingControls') {
+      const defender = opponentOf(controllerOf(state, creature));
+      const subtype = ability.modification.subtype;
+      const controlsIt = state.battlefield.some(
+        (oid) => controllerOf(state, oid) === defender && hasSubtype(state, oid, subtype),
+      );
+      if (!controlsIt) return false;
+    }
+    if (ability.modification.kind !== 'cantAttackWithoutAnyOf') continue;
     if (!ability.modification.anyOf.some((admission) => attackAdmissionHolds(state, creature, admission))) {
       return false;
     }
   }
   return true;
+}
+
+function minBlockersRequired(state: GameState, attacker: ObjectId): number {
+  let min = hasKeyword(state, attacker, 'menace') ? 2 : 0;
+  for (const { source, ability } of battlefieldStatics(state)) {
+    if (
+      ability.modification.kind === 'cantBeBlockedExceptByMinBlockers' &&
+      liveStaticAbilityAffects(state, ability, source, attacker)
+    ) {
+      min = Math.max(min, ability.modification.minBlockers);
+    }
+  }
+  return min;
 }
 
 /** The opposing player and each planeswalker they currently control. */
@@ -336,12 +525,32 @@ export function eligibleAttackers(
     .filter(
       (object) =>
         !hasKeywordAbility(state, object.oid, 'defender') ||
-        hasCombatModification(state, object.oid, 'canAttackAsThoughNoDefender'),
+        hasCombatModification(state, object.oid, 'canAttackAsThoughNoDefender') ||
+        hasTurnCombatRule(state, object.oid, 'canAttackAsThoughNoDefender'),
     )
     .filter((object) => !cannotAttack(state, object.oid))
     .filter((object) => satisfiesGlobalAttackRestrictions(state, object.oid))
+    .filter(
+      (object) =>
+        !(
+          hasKeyword(state, object.oid, 'flying') &&
+          staticPlayerRuleApplies(state, opponentOf(active), 'flyingCreaturesCantAttackYou')
+        ),
+    )
+    .filter((object) => {
+      const bridges = staticPlayerRuleInstances(state, active, 'creaturesPowerGreaterThanHandCantAttack');
+      for (const bridge of bridges) {
+        const handLen = state.players[bridge.sourceController].hand.length;
+        if (powerOf(state, object.oid) > handLen) return false;
+      }
+      return true;
+    })
     .filter((object) =>
-      defenders.some((defender) => !isAttackDefenderProhibitedByAura(state, object.oid, defender)),
+      defenders.some(
+        (defender) =>
+          !isAttackDefenderProhibitedByAura(state, object.oid, defender) &&
+          !isAttackDefenderProhibitedByStatic(state, object.oid, defender),
+      ),
     )
     .map((object) => object.oid);
 }
@@ -352,7 +561,14 @@ export function eligibleBlockers(state: GameState): readonly ObjectId[] {
   return creaturesControlledBy(state, defender)
     .filter((object) => !object.tapped)
     .filter((object) => !cannotBlock(state, object.oid))
-    .filter((object) => !hasTurnCombatRule(state, object.oid, 'cantBlockThisTurn'))
+    .filter(
+      (object) =>
+        !hasTurnCombatRule(state, object.oid, 'cantBlockThisTurn') &&
+        !(
+          state.turn.nonartifactCreaturesCantBlockThisTurn === true &&
+          !hasCardType(state, object.oid, 'artifact')
+        ),
+    )
     .map((object) => object.oid);
 }
 
@@ -363,15 +579,70 @@ export function canBlock(state: GameState, blocker: ObjectId, attacker: ObjectId
   if (getObject(state, blocker).tapped) return false;
   if (cannotBlock(state, blocker)) return false;
   if (hasTurnCombatRule(state, blocker, 'cantBlockThisTurn')) return false;
+  if (state.turn.nonartifactCreaturesCantBlockThisTurn === true && !hasCardType(state, blocker, 'artifact')) {
+    return false;
+  }
+  if (
+    state.turnCombatRules.some(
+      (imposed) =>
+        imposed.rule === 'cantBlockAttackerThisTurn' &&
+        imposed.subject === blocker &&
+        imposed.attacker === attacker,
+    )
+  ) {
+    return false;
+  }
   if (hasAttachmentModification(state, attacker, 'cantBeBlocked')) return false;
+  if (auraForbidsBlocker(state, attacker, blocker)) return false;
+  if (auraForbidsBlock(state, attacker, blocker)) return false;
+  if (equipmentForbidsBlocker(state, attacker, blocker)) return false;
   if (hasCombatModification(state, attacker, 'cantBeBlocked')) return false;
   if (hasTurnCombatRule(state, attacker, 'cantBeBlockedThisTurn')) return false;
+  if (
+    hasTurnCombatRule(state, attacker, 'cantBeBlockedByTokensThisTurn') &&
+    getObject(state, blocker).token
+  ) {
+    return false;
+  }
+  if (
+    state.turnCombatRules.some(
+      (imposed) =>
+        imposed.rule === 'cantBeBlockedByMaxPowerThisTurn' &&
+        imposed.subject === attacker &&
+        powerOf(state, blocker) <= imposed.maxPower,
+    )
+  ) {
+    return false;
+  }
+  if (
+    state.turnCombatRules.some(
+      (imposed) =>
+        imposed.rule === 'cantBlockWithoutKeywordThisTurn' && !hasKeyword(state, blocker, imposed.keyword),
+    )
+  ) {
+    return false;
+  }
+  if (state.turnCombatRules.some((imposed) => imposed.rule === 'creaturesCantBeBlockedThisTurn'))
+    return false;
   if (isProtectedFrom(state, attacker, blocker)) return false;
   const defender = controllerOf(state, blocker);
   const landwalk = keywordAbilitiesOf(state, attacker).filter((ability) => ability.kind === 'landwalk');
   if (
     landwalk.some((ability) =>
       landsControlledBy(state, defender).some((land) => hasSubtype(state, land.oid, ability.landType)),
+    )
+  ) {
+    return false;
+  }
+  const hasNonbasicLandwalk = battlefieldStatics(state).some(
+    ({ source, ability }) =>
+      ability.modification.kind === 'nonbasicLandwalk' &&
+      liveStaticAbilityAffects(state, ability, source, attacker),
+  );
+  if (
+    hasNonbasicLandwalk &&
+    landsControlledBy(state, defender).some(
+      (land) => !getObject(state, land.oid).card.supertypes?.includes('basic'),
     )
   ) {
     return false;
@@ -384,6 +655,25 @@ export function canBlock(state: GameState, blocker: ObjectId, attacker: ObjectId
     const attackerColors = characteristicsOf(state, attacker).colors;
     const blockerColors = characteristicsOf(state, blocker).colors;
     if (!artifactCreature && !attackerColors.some((color) => blockerColors.includes(color))) return false;
+  }
+  if (hasKeywordAbility(state, attacker, 'fear')) {
+    const artifactCreature = hasCardType(state, blocker, 'artifact');
+    if (!artifactCreature && !characteristicsOf(state, blocker).colors.includes('B')) return false;
+  }
+  // CR 702.28a: Shadow — can block or be blocked by only creatures with shadow.
+  if (hasKeywordAbility(state, attacker, 'shadow') !== hasKeywordAbility(state, blocker, 'shadow')) {
+    return false;
+  }
+  // CR 702.31a: Horsemanship — can't be blocked except by creatures with horsemanship.
+  if (
+    hasKeywordAbility(state, attacker, 'horsemanship') &&
+    !hasKeywordAbility(state, blocker, 'horsemanship')
+  ) {
+    return false;
+  }
+  // CR 702.118a: Skulk — can't be blocked by creatures with greater power.
+  if (hasKeywordAbility(state, attacker, 'skulk') && powerOf(state, blocker) > powerOf(state, attacker)) {
+    return false;
   }
   const required = requiredBlockKeywords(state, blocker);
   if (required.length > 0 && !required.every((keyword) => hasKeyword(state, attacker, keyword))) return false;
@@ -398,7 +688,30 @@ export function canBlock(state: GameState, blocker: ObjectId, attacker: ObjectId
 
 /** Whether CR 509.1a lets this creature appear in more than one block pair. */
 export function canBlockAnyNumber(state: GameState, blocker: ObjectId): boolean {
-  return hasCombatModification(state, blocker, 'canBlockAnyNumber');
+  return (
+    hasCombatModification(state, blocker, 'canBlockAnyNumber') ||
+    state.turnCombatRules.some(
+      (entry) => entry.rule === 'canBlockAnyNumberThisTurn' && entry.subject === blocker,
+    )
+  );
+}
+
+/**
+ * Maximum number of attackers `blocker` may simultaneously block (CR 509.1a).
+ * Returns `Infinity` for `canBlockAnyNumber`; otherwise `1` plus each active
+ * static, attachment, and turn-scoped additional-block permission.
+ */
+export function blockerCapacity(state: GameState, blocker: ObjectId): number {
+  if (canBlockAnyNumber(state, blocker)) return Infinity;
+  const fromStatics = countCombatModifications(state, blocker, 'canBlockAdditionalCreature');
+  const fromAttachments = countAttachmentModifications(state, blocker, 'canBlockAdditionalCreature');
+  let fromTurn = 0;
+  for (const entry of state.turnCombatRules) {
+    if (entry.rule === 'canBlockAdditionalCreatureThisTurn' && entry.subject === blocker) {
+      fromTurn += 1;
+    }
+  }
+  return 1 + fromStatics + fromAttachments + fromTurn;
 }
 
 export interface BlockAssignment {
@@ -436,8 +749,11 @@ export function validateBlocks(
     if (seenPairs.has(pair)) return `${assignment.blocker} already blocks ${assignment.attacker}`;
     seenPairs.add(pair);
     const priorBlocks = blocksBy.get(assignment.blocker) ?? 0;
-    if (priorBlocks > 0 && !canBlockAnyNumber(state, assignment.blocker)) {
-      return `${assignment.blocker} cannot block twice`;
+    const capacity = blockerCapacity(state, assignment.blocker);
+    if (priorBlocks >= capacity) {
+      return capacity === 1
+        ? `${assignment.blocker} cannot block twice`
+        : `${assignment.blocker} cannot block more than ${String(capacity)} creatures`;
     }
     blocksBy.set(assignment.blocker, priorBlocks + 1);
     const blocker = lookupObject(state.objects, assignment.blocker);
@@ -455,12 +771,60 @@ export function validateBlocks(
     perAttacker.set(assignment.attacker, (perAttacker.get(assignment.attacker) ?? 0) + 1);
   }
 
+  for (const [attacker, count] of perAttacker) {
+    if (count > 1 && hasCombatModification(state, attacker, 'cantBeBlockedByMoreThanOne')) {
+      return `${attacker} can't be blocked by more than one creature`;
+    }
+  }
+
   if (!whole) return null;
   const cohort = blockCohortRestriction(state, assignments);
   if (cohort !== null) return cohort;
+  if (!canPayBlockTaxes(state, defender, blocksBy.size, [...blocksBy.keys()])) {
+    return 'cannot pay blocking tax';
+  }
   for (const [attacker, count] of perAttacker) {
-    if (hasKeyword(state, attacker, 'menace') && count === 1) {
-      return `${attacker} has menace and must be blocked by two or more creatures`;
+    const required = minBlockersRequired(state, attacker);
+    if (required > 0 && count < required) {
+      return `${attacker} must be blocked by ${String(required)} or more creatures`;
+    }
+    if (
+      count > 1 &&
+      battlefieldStatics(state).some(
+        ({ source, ability }) =>
+          ability.modification.kind === 'cantBeBlockedByMoreThanOne' &&
+          liveStaticAbilityAffects(state, ability, source, attacker),
+      )
+    ) {
+      return `${attacker} can't be blocked by more than one creature`;
+    }
+    if (count > 1 && hasAuraModification(state, attacker, 'cantBeBlockedByMoreThanOne')) {
+      return `${attacker} can't be blocked by more than one creature`;
+    }
+    for (const ability of abilitiesOf(state, attacker)) {
+      if (
+        ability.kind === 'static' &&
+        ((ability.modification.kind === 'cantBeBlockedExceptByAtLeast' &&
+          count > 0 &&
+          count < ability.modification.count) ||
+          (ability.modification.kind === 'cantBeBlockedExceptByCount' &&
+            count < ability.modification.count &&
+            liveStaticAbilityAffects(state, ability, attacker, attacker)))
+      ) {
+        return `${attacker} can't be blocked except by ${String(ability.modification.count)} or more creatures`;
+      }
+    }
+  }
+  for (const pair of state.turn.forcedBlockerPairs ?? []) {
+    if (
+      isOnBattlefield(state, pair.blocker) &&
+      isOnBattlefield(state, pair.attacker) &&
+      controllerOf(state, pair.blocker) === defender &&
+      state.combat.attacks.some((a) => a.oid === pair.attacker) &&
+      canBlock(state, pair.blocker, pair.attacker) &&
+      !assignments.some((a) => a.blocker === pair.blocker && a.attacker === pair.attacker)
+    ) {
+      return `${pair.blocker} must block ${pair.attacker} this turn if able`;
     }
   }
   return null;
@@ -611,7 +975,10 @@ function assignAttackerDamageWithLedger(
   const deathtouch = hasKeyword(state, attacker, 'deathtouch');
   const blockers = livingBlockers(state, attacker);
 
-  if (!isBlocked(state, attacker)) {
+  if (
+    !isBlocked(state, attacker) ||
+    hasCombatModification(state, attacker, 'assignCombatDamageAsThoughUnblocked')
+  ) {
     return [{ recipient: 'defender', amount: power }];
   }
   if (blockers.length === 0) {
@@ -685,27 +1052,12 @@ function assignBlockerDamageWithLedger(
   return fallback === undefined ? [] : [{ recipient: fallback, amount: remaining }];
 }
 
-/**
- * Whether this creature deals its combat damage in the step being run.
- *
- * CR 510.4: the first-strike step exists at all only because some creature in
- * combat has first or double strike, and each creature deals damage in exactly
- * one of the two steps — except the one that deals in both. CR 702.4b is that
- * exception, so `doubleStrike` answers yes whichever step is asking, and the
- * pair on one creature (CR 702.4c) needs no case of its own: double strike
- * already covers both steps, so the `firstStrike` comparison below is never
- * reached for it.
- *
- * The damage a double striker deals in the second step is not a copy of the
- * first: `dealCombatDamage` recomputes power and re-runs `assignAttackerDamage`
- * against the state the second step starts in, which is where a blocker that
- * died to the first hit stops absorbing anything (`livingBlockers`) and a
- * pumped or shrunk striker hits for its new number.
- */
 function participatesInStep(state: GameState, oid: ObjectId, firstStrike: boolean): boolean {
   if (!isOnBattlefield(state, oid)) return false;
   if (hasKeywordAbility(state, oid, 'doubleStrike')) return true;
-  return hasKeyword(state, oid, 'firstStrike') === firstStrike;
+  return firstStrike
+    ? hasKeyword(state, oid, 'firstStrike')
+    : state.combat.firstStrikeParticipants?.includes(oid) !== true;
 }
 
 /**
@@ -734,7 +1086,20 @@ export function combatNeedsFirstStrikeStep(state: GameState): boolean {
  * start of the step and then applied at once, so trades resolve simultaneously.
  */
 export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
-  const state = trace.state;
+  const state = firstStrike
+    ? {
+        ...trace.state,
+        combat: {
+          ...trace.state.combat,
+          firstStrikeParticipants: [
+            ...new Set([
+              ...trace.state.combat.attacks.map((attack) => attack.oid),
+              ...trace.state.combat.blocks.flatMap((block) => block.blockers),
+            ]),
+          ].filter((oid) => participatesInStep(trace.state, oid, true)),
+        },
+      }
+    : trace.state;
   const instances: DamageInstance[] = [];
   let assignedDamage: ReadonlyMap<ObjectId, AssignedCombatDamage> = new Map();
 
@@ -746,9 +1111,14 @@ export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
     });
   };
 
+  const useToughness = assignsCombatDamageByToughness(state) || creaturesAssignCombatDamageByToughness(state);
   for (const attack of state.combat.attacks) {
     if (!participatesInStep(state, attack.oid, firstStrike)) continue;
-    const power = powerOf(state, attack.oid);
+    const attackController = controllerOf(state, attack.oid);
+    const power =
+      useToughness || staticPlayerRuleApplies(state, attackController, 'assignCombatDamageEqualToToughness')
+        ? toughnessOf(state, attack.oid)
+        : powerOf(state, attack.oid);
     const deathtouch = hasKeyword(state, attack.oid, 'deathtouch');
     const lifelink = hasKeyword(state, attack.oid, 'lifelink');
     for (const assignment of assignAttackerDamageWithLedger(state, attack.oid, power, assignedDamage)) {
@@ -777,7 +1147,11 @@ export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
   const blockers = new Set(state.combat.blocks.flatMap((block) => block.blockers));
   for (const blockerOid of blockers) {
     if (!participatesInStep(state, blockerOid, firstStrike)) continue;
-    const power = powerOf(state, blockerOid);
+    const blockerController = controllerOf(state, blockerOid);
+    const power =
+      useToughness || staticPlayerRuleApplies(state, blockerController, 'assignCombatDamageEqualToToughness')
+        ? toughnessOf(state, blockerOid)
+        : powerOf(state, blockerOid);
     if (power <= 0) continue;
     const deathtouch = hasKeyword(state, blockerOid, 'deathtouch');
     for (const assignment of assignBlockerDamageWithLedger(state, blockerOid, power, assignedDamage)) {
@@ -798,7 +1172,7 @@ export function dealCombatDamage(trace: Trace, firstStrike: boolean): Trace {
     }
   }
 
-  const stepped = emit(trace, { type: 'combatDamageStep', firstStrike });
+  const stepped = emit(withState(trace, state), { type: 'combatDamageStep', firstStrike });
   const damaged = applyDamage(stepped, instances);
   const marked = firstStrike
     ? { ...damaged.state.combat, firstStrikeDamageDone: true }

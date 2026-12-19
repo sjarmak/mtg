@@ -32,7 +32,7 @@ export interface LibraryTopProps {
 function revealed(props: LibraryTopProps, entry: HandCard): ReactElement {
   const inert = entry.playable !== true;
   const onSelect = inert ? undefined : props.onSelect;
-  const onActivate = inert ? undefined : props.onActivate;
+  const onActivate = inert || entry.picked === true ? undefined : props.onActivate;
   const onMenu = inert ? undefined : props.onMenu;
   const picker = props.pickerFor?.(entry.key, entry.card.name) ?? null;
   return createElement(CardSlot, {
@@ -41,6 +41,7 @@ function revealed(props: LibraryTopProps, entry: HandCard): ReactElement {
     card: entry.card,
     art: entry.art ?? null,
     selected: props.selectedKey === entry.key,
+    picked: entry.picked === true,
     permanentKey: entry.key,
     ...(props.pointed?.has(entry.key) === true ? { pointed: true } : {}),
     ...(picker === null ? {} : { picker }),

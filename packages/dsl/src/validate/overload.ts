@@ -13,6 +13,7 @@ function withoutSelectionFields(effect: Effect | OverloadEffect): Readonly<Recor
   delete record.target;
   delete record.scope;
   delete record.scopeFilter;
+  delete record.players;
   delete record.spellSelection;
   return record;
 }
@@ -38,11 +39,15 @@ function mergeFilter(base: TargetFilter, target: TargetSpec): TargetFilter | nul
 }
 
 interface ExpectedGroup {
-  readonly scope: 'permanentsYouControl' | 'permanentsYouDontControl';
+  readonly scope: 'permanentsYouControl' | 'permanentsYouDontControl' | 'allPermanents';
   readonly filter: TargetFilter;
 }
 
 function expectedGroup(target: TargetSpec): ExpectedGroup | null {
+  if (target.kind === 'targetCreature') {
+    const filter = mergeFilter({ cardTypes: ['creature'] }, target);
+    return filter === null ? null : { scope: 'allPermanents', filter };
+  }
   const direction =
     target.kind === 'targetCreatureYouControl'
       ? 'permanentsYouControl'
@@ -79,6 +84,15 @@ function pairError(
     return 'spellSelection' in overloaded && overloaded.spellSelection === 'spellsYouDontControl'
       ? null
       : 'the overloaded counter must select opposing spells';
+  }
+  if (
+    ordinary.kind === 'discardCards' &&
+    overloaded.kind === 'discardCards' &&
+    ordinary.target.kind === 'targetPlayer' &&
+    overloaded.target.kind === 'noTarget' &&
+    overloaded.players === 'eachPlayer'
+  ) {
+    return null;
   }
   const selectionEffect = effectChoosesTarget(ordinary)
     ? ordinary

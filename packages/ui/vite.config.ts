@@ -142,12 +142,6 @@ export default defineConfig({
         target: `http://127.0.0.1:${process.env['MTG_DECK_PORT'] ?? '5278'}`,
         changeOrigin: false,
       },
-      // The feedback server (`tools/feedback/server.ts`), same arrangement: the
-      // launcher spells the port and `DEFAULT_FEEDBACK_PORT` is the fallback.
-      '/feedback-api': {
-        target: `http://127.0.0.1:${process.env['MTG_FEEDBACK_PORT'] ?? '5279'}`,
-        changeOrigin: false,
-      },
       // The art curation grid's write endpoint, a loopback server `npm run
       // curate` starts beside this one, on the same arrangement and for the same
       // reason as `/api` above: it binds loopback, this process is the one thing the

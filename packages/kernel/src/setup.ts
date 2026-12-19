@@ -6,16 +6,13 @@
  * opening position and the same opening event log.
  */
 import type { Card } from '@mtg/dsl';
+import { MOMIR_RULES } from '@mtg/engine';
+import { BASIC_LAND_COLOR, cardColorIdentity } from '@mtg/dsl';
 import {
-  adventureFaceOf,
-  BASIC_LAND_COLOR,
-  colorsFromCost,
-  isCastable,
-  modalLandFaceOf,
-  renderOracleText,
-  splitSpellFaceOf,
-  transformedBackFaceOf,
-} from '@mtg/dsl';
+  BATTLE_BOX_OPENING_HAND_SIZE,
+  resolveSetupLandStation,
+  type SetupLandStation,
+} from './battle-box';
 import type { GameEvent } from './events';
 import { NO_COUNTERS } from './continuous';
 import type { ObjectId, PlayerId } from './ids';
@@ -41,12 +38,17 @@ export interface DeckList {
 export interface GameSetup {
   readonly seed: string;
   readonly decks: readonly [DeckList, DeckList];
+  readonly momirPool?: readonly Card[];
+  readonly jhoiraPool?: readonly Card[];
+  readonly stonehewerPool?: readonly Card[];
+  readonly landStation?: SetupLandStation | undefined;
   readonly startingLife?: number | undefined;
   readonly openingHandSize?: number | undefined;
   readonly maximumHandSize?: number | undefined;
   readonly maximumTurns?: number | undefined;
   readonly startingPlayer?: PlayerId | undefined;
   readonly startingPlayerSkipsFirstDraw?: boolean | undefined;
+  readonly triggerOrderStops?: readonly [boolean, boolean] | undefined;
 }
 
 export const DEFAULT_CONFIG = {
@@ -62,45 +64,29 @@ function buildConfig(setup: GameSetup): GameConfig {
   return {
     seed: setup.seed,
     startingLife:
-      setup.decks[0].commander === undefined ? (setup.startingLife ?? DEFAULT_CONFIG.startingLife) : 40,
-    openingHandSize: setup.openingHandSize ?? DEFAULT_CONFIG.openingHandSize,
+      setup.momirPool !== undefined
+        ? MOMIR_RULES.startingLife
+        : setup.decks[0].commander === undefined
+          ? (setup.startingLife ?? DEFAULT_CONFIG.startingLife)
+          : 40,
+    openingHandSize:
+      setup.openingHandSize ??
+      (setup.landStation !== undefined ? BATTLE_BOX_OPENING_HAND_SIZE : DEFAULT_CONFIG.openingHandSize),
     maximumHandSize: setup.maximumHandSize ?? DEFAULT_CONFIG.maximumHandSize,
     maximumTurns: setup.maximumTurns ?? DEFAULT_CONFIG.maximumTurns,
     startingPlayer: setup.startingPlayer ?? DEFAULT_CONFIG.startingPlayer,
     startingPlayerSkipsFirstDraw:
       setup.startingPlayerSkipsFirstDraw ?? DEFAULT_CONFIG.startingPlayerSkipsFirstDraw,
+    ...(setup.triggerOrderStops === undefined ? {} : { triggerOrderStops: setup.triggerOrderStops }),
   };
 }
 
 interface BuiltLibraries {
   readonly objects: Record<ObjectId, GameObject>;
   readonly libraries: readonly [readonly ObjectId[], readonly ObjectId[]];
+  readonly landStations?: readonly [readonly ObjectId[], readonly ObjectId[]];
   readonly nextId: number;
   readonly commander?: GameState['commander'];
-}
-
-function identity(card: Card): ReadonlySet<string> {
-  const colors = new Set<string>();
-  const faces = [
-    card,
-    adventureFaceOf(card),
-    modalLandFaceOf(card),
-    splitSpellFaceOf(card, 0),
-    splitSpellFaceOf(card, 1),
-    card.kind === 'battle' ? transformedBackFaceOf(card) : null,
-  ];
-  for (const face of faces) {
-    if (face === null) continue;
-    for (const color of face.colors) colors.add(color);
-    if (isCastable(face)) for (const color of colorsFromCost(face.manaCost)) colors.add(color);
-    if (face.kind === 'land' && face.basicLandType !== undefined)
-      colors.add(BASIC_LAND_COLOR[face.basicLandType]);
-    const rules = renderOracleText(face).replace(/\([^)]*\)/g, '');
-    for (const [token] of rules.matchAll(/\{[^{}]+\}/g)) {
-      for (const part of token.slice(1, -1).split('/')) if (/^[WUBRG]$/.test(part)) colors.add(part);
-    }
-  }
-  return colors;
 }
 
 function validateCommanderDeck(deck: DeckList): void {
@@ -118,22 +104,27 @@ function validateCommanderDeck(deck: DeckList): void {
   }
   if (deck.cards.length !== 99)
     throw new Error(`${deck.name}: Commander requires 100 cards including the commander`);
-  const allowed = identity(commander);
+  const allowed = new Set(cardColorIdentity(commander));
   const names = new Set([commander.name]);
   for (const card of deck.cards) {
     if (names.has(card.name) && !card.supertypes.includes('basic')) {
       throw new Error(`${deck.name}: ${card.name} violates Commander singleton`);
     }
     names.add(card.name);
-    if ([...identity(card)].some((color) => !allowed.has(color))) {
+    if (cardColorIdentity(card).some((color) => !allowed.has(color))) {
       throw new Error(`${deck.name}: ${card.name} is outside the commander's color identity`);
     }
   }
 }
 
-function buildLibraries(decks: readonly [DeckList, DeckList]): BuiltLibraries {
+function buildLibraries(
+  decks: readonly [DeckList, DeckList],
+  landStationCards?: readonly [readonly Card[], readonly Card[]],
+): BuiltLibraries {
   const objects: Record<ObjectId, GameObject> = {};
   const libraries: [ObjectId[], ObjectId[]] = [[], []];
+  const landStations: [ObjectId[], ObjectId[]] | undefined =
+    landStationCards === undefined ? undefined : [[], []];
   const commanders: [ObjectId?, ObjectId?] = [];
   let counter = 0;
   for (const player of [0, 1] as const) {
@@ -158,6 +149,26 @@ function buildLibraries(decks: readonly [DeckList, DeckList]): BuiltLibraries {
       if (isCommander) commanders[player] = oid;
       else libraries[player].push(oid);
     }
+    if (landStationCards !== undefined && landStations !== undefined) {
+      for (const card of landStationCards[player]) {
+        const oid = objectId(counter);
+        counter += 1;
+        objects[oid] = {
+          oid,
+          card,
+          owner: player,
+          controller: player,
+          zone: 'landStation',
+          token: false,
+          tapped: false,
+          summoningSick: false,
+          damage: 0,
+          deathtouched: false,
+          counters: NO_COUNTERS,
+        };
+        landStations[player].push(oid);
+      }
+    }
   }
   const [first, second] = commanders;
   const commander =
@@ -171,11 +182,26 @@ function buildLibraries(decks: readonly [DeckList, DeckList]): BuiltLibraries {
             [0, 0],
           ] as const,
           returns: [],
+          colorIdentities: [
+            cardColorIdentity(decks[0].commander!),
+            cardColorIdentity(decks[1].commander!),
+          ] as const,
         };
-  return { objects, libraries, nextId: counter, commander };
+  return {
+    objects,
+    libraries,
+    ...(landStations === undefined ? {} : { landStations }),
+    nextId: counter,
+    commander,
+  };
 }
 
-function emptySeat(id: PlayerId, library: readonly ObjectId[], life: number): PlayerState {
+function emptySeat(
+  id: PlayerId,
+  library: readonly ObjectId[],
+  life: number,
+  landStation?: readonly ObjectId[],
+): PlayerState {
   return {
     id,
     turnsBegun: 0,
@@ -183,6 +209,7 @@ function emptySeat(id: PlayerId, library: readonly ObjectId[], life: number): Pl
     library,
     hand: [],
     graveyard: [],
+    ...(landStation === undefined ? {} : { landStation }),
     pool: EMPTY_MANA_POOL,
     lost: false,
     attemptedDrawFromEmptyLibrary: false,
@@ -199,6 +226,41 @@ function shuffleLibraries(trace: Trace): Trace {
   return current;
 }
 
+function validateTwoSeatSetup(setup: GameSetup): void {
+  const decks: readonly unknown[] = setup.decks;
+  if (!Array.isArray(decks) || decks.length !== 2) {
+    const got = Array.isArray(decks)
+      ? `${String(decks.length)} ${decks.length === 1 ? 'deck' : 'decks'}`
+      : 'a non-array deck list';
+    throw new Error(`createGame: ${got}: the kernel supports exactly two players`);
+  }
+  if (
+    typeof decks[0] !== 'object' ||
+    decks[0] === null ||
+    typeof decks[1] !== 'object' ||
+    decks[1] === null
+  ) {
+    throw new Error('createGame: both seats must provide a deck');
+  }
+  if (setup.startingPlayer !== undefined) {
+    const startingPlayer: unknown = setup.startingPlayer;
+    if (startingPlayer !== 0 && startingPlayer !== 1) {
+      throw new Error(
+        `createGame: startingPlayer ${String(startingPlayer)}: the kernel supports exactly two players`,
+      );
+    }
+  }
+  if (setup.triggerOrderStops !== undefined) {
+    const stops: readonly unknown[] = setup.triggerOrderStops;
+    if (!Array.isArray(stops) || stops.length !== 2) {
+      const got = Array.isArray(stops)
+        ? `${String(stops.length)} ${stops.length === 1 ? 'entry' : 'entries'}`
+        : 'a non-array value';
+      throw new Error(`createGame: triggerOrderStops has ${got}: the kernel supports exactly two players`);
+    }
+  }
+}
+
 /**
  * Builds a game and runs it up to the first decision, which is a mulligan.
  *
@@ -210,23 +272,87 @@ function shuffleLibraries(trace: Trace): Trace {
  * has to answer for.
  */
 export function createGame(setup: GameSetup): ReduceResult {
+  validateTwoSeatSetup(setup);
+  if (setup.momirPool !== undefined) {
+    if (setup.momirPool.length === 0 || setup.momirPool.some((card) => card.kind !== 'creature')) {
+      throw new Error('createGame: Momir needs a nonempty creature pool');
+    }
+    for (const deck of setup.decks) {
+      if (
+        deck.commander !== undefined ||
+        deck.cards.length !== 60 ||
+        Object.keys(BASIC_LAND_COLOR).some(
+          (type) =>
+            deck.cards.filter(
+              (card) =>
+                card.kind === 'land' && card.basicLandType === type && card.supertypes.includes('basic'),
+            ).length !== 12,
+        )
+      )
+        throw new Error('createGame: Momir requires twelve of each basic land and no commander');
+    }
+  } else if (setup.jhoiraPool !== undefined || setup.stonehewerPool !== undefined) {
+    throw new Error('createGame: Jhoira and Stonehewer pools require a Momir creature pool');
+  }
+  if (setup.jhoiraPool !== undefined) {
+    if (
+      setup.jhoiraPool.length === 0 ||
+      setup.jhoiraPool.some((card) => card.kind !== 'instant' && card.kind !== 'sorcery')
+    ) {
+      throw new Error('createGame: Jhoira needs a nonempty instant/sorcery pool');
+    }
+  }
+  if (setup.stonehewerPool !== undefined) {
+    if (
+      setup.stonehewerPool.length === 0 ||
+      setup.stonehewerPool.some(
+        (card) => card.kind !== 'artifact' || !card.subtypes.includes('Equipment'),
+      )
+    ) {
+      throw new Error('createGame: Stonehewer needs a nonempty Equipment pool');
+    }
+  }
   if (setup.decks.some((deck) => deck.commander !== undefined)) {
     for (const deck of setup.decks) validateCommanderDeck(deck);
     if (setup.startingLife !== undefined && setup.startingLife !== 40) {
       throw new Error('createGame: Commander starts at 40 life');
     }
   }
+  let resolvedLandStation: readonly [readonly Card[], readonly Card[]] | undefined;
+  if (setup.landStation !== undefined) {
+    if (setup.momirPool !== undefined) {
+      throw new Error('createGame: Battle Box landStation cannot be combined with Momir');
+    }
+    resolvedLandStation = resolveSetupLandStation(setup.landStation);
+    for (const seatCards of resolvedLandStation) {
+      if (seatCards.length === 0) {
+        throw new Error('createGame: Battle Box landStation must contain at least one land per seat');
+      }
+      if (seatCards.some((card) => card.kind !== 'land')) {
+        throw new Error('createGame: Battle Box landStation may contain only land cards');
+      }
+    }
+  }
   const config = buildConfig(setup);
   if (setup.decks[0].cards.length === 0 || setup.decks[1].cards.length === 0) {
     throw new Error('createGame: both decks must contain at least one card');
   }
-  const built = buildLibraries(setup.decks);
+  const built = buildLibraries(setup.decks, resolvedLandStation);
   const initial: GameState = {
     objects: objectTable(built.objects),
     ...(built.commander === undefined ? {} : { commander: built.commander }),
+    ...(setup.momirPool === undefined
+      ? {}
+      : {
+          momir: {
+            pool: setup.momirPool,
+            ...(setup.jhoiraPool === undefined ? {} : { jhoiraPool: setup.jhoiraPool }),
+            ...(setup.stonehewerPool === undefined ? {} : { stonehewerPool: setup.stonehewerPool }),
+          },
+        }),
     players: [
-      emptySeat(0, built.libraries[0], config.startingLife),
-      emptySeat(1, built.libraries[1], config.startingLife),
+      emptySeat(0, built.libraries[0], config.startingLife, built.landStations?.[0]),
+      emptySeat(1, built.libraries[1], config.startingLife, built.landStations?.[1]),
     ],
     battlefield: [],
     exile: [],

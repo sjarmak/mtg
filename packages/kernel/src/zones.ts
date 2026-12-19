@@ -5,10 +5,35 @@
  * data, so a move is "drop the id from one list, add it to another, rewrite one
  * object". Library index 0 is the top of the library.
  */
-import type { Card, Color, LandCard, LibraryPosition, TokenSpec } from '@mtg/dsl';
-import { isAuraCard, isSpellCard, printedEntryReplacement, tokenCard } from '@mtg/dsl';
+import {
+  COUNTER_KINDS,
+  SAGA_SUBTYPE,
+  type BasicLandType,
+  type Card,
+  type Color,
+  type KeywordAbility,
+  type LandCard,
+  type LandEntryCondition,
+  type LibraryPosition,
+  type TokenSpec,
+} from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  cardManaValue,
+  hasTransformBackFace,
+  isAuraCard,
+  isSpellCard,
+  isSplitRoom,
+  printedCardTypes,
+  printedEntryReplacement,
+  tokenCard,
+  transformedPermanentFaceOf,
+} from '@mtg/dsl';
+import { devourCountersFor, recordGraveyardEntryMetadata } from './families/pareto26d-commander-keywords';
+import { printedCardSubtypes } from './characteristics';
+import { selectPrintedByCardFilter } from './zone-filter';
 import { effectsRegisteredBy, registerStatics } from './abilities';
-import { attachAuraTo, detached, isLegalAuraEntryHost, unattachFromHost } from './attach';
+import { attachAuraTo, attachAuraToPlayer, detached, isLegalAuraEntryHost, unattachFromHost } from './attach';
 import { conditionHolds } from './characteristics';
 import type { ContinuousEffect, Counters } from './continuous';
 import {
@@ -17,28 +42,42 @@ import {
   detachEffectsFromSubject,
   hasCounters,
   NO_COUNTERS,
+  objectFilter,
+  onlyObject,
   setCounterCount,
 } from './continuous';
 import { costModifiersRegisteredBy, registerCostModifiers } from './cost';
-import { registerStaticReplacements, staticReplacementsRegisteredBy } from './static-replacements';
-import type { ObjectId, PlayerId } from './ids';
-import { objectId } from './ids';
-import { lifeLostByOpponentsThisTurn } from './life-history';
 import {
+  battlefieldEntryCounterAndSubtypeReplacementsFor,
+  graveyardEntryCounterReplacementsFor,
+  registerStaticReplacements,
+  staticReplacementsRegisteredBy,
+} from './static-replacements';
+import type { ObjectId, PlayerId } from './ids';
+import { abilityObjectId, continuousEffectId, objectId } from './ids';
+import { lifeGainedThisTurn, lifeLostByOpponentsThisTurn } from './life-history';
+import {
+  abilitiesOf,
   characteristicsOf,
   copiableValuesOf,
+  copySnapshotOf,
   controllerOf,
   derivedCharacteristics,
   hasCardType,
   hasSubtype,
   isCreatureObject,
+  powerOf,
   startingLoyaltyOf,
   startingDefenseOf,
 } from './layers';
 import { applyReplacements, earliestTimestamp } from './replacement';
 import type { ReplacementEffect } from './replacement-effects';
 import { shuffle } from './rng';
+import { pruneExpiredControlledSourceUntapHolds } from './untap-holds';
 import type {
+  DeathRecurrence,
+  DelayedRebound,
+  EncodedCipherLink,
   GameObject,
   GameState,
   EntryCounterKind,
@@ -53,11 +92,14 @@ import { zoneChangeReplacementsFor } from './zone-change-replacements';
 import { sweepDetentionsForSubject } from './detention';
 import { battleProtector } from './siege';
 import { loseLife } from './life';
+import { sacrificePermanent } from './destruction';
 import { removeObjectFromCombat } from './combat-state';
 import {
   answerBattlefieldEntryBatch,
+  bindEntryBatchEventsToFinalState,
   answerEntryTimestampNext as answerEntryTimestampNextInBatch,
   awaitEntryChoice,
+  cardWithCopyException,
   cardWithEntryCharacteristics,
   entryBatchEvaluationState,
   entryChoiceFor,
@@ -66,6 +108,11 @@ import {
   type ResolvedEntryChoices,
 } from './battlefield-entry';
 import { lookupObject } from './object-table';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
+import { canPlayerWinGame, playersCanDrawCards } from './game-rules';
+import { endGameWith } from './sba';
+import { opponentOf } from './ids';
+import { countZoneCards } from './zone-filter';
 
 export function tryObject(state: GameState, oid: ObjectId): GameObject | undefined {
   return lookupObject(state.objects, oid);
@@ -127,6 +174,11 @@ function removeFromZone(state: GameState, object: GameObject): GameState {
       return { ...state, stack: state.stack.filter((entry) => entry.oid !== object.oid) };
     case 'command':
       return state;
+    case 'landStation':
+      return updatePlayer(state, object.owner, (p) => ({
+        ...p,
+        ...(p.landStation === undefined ? {} : { landStation: drop(p.landStation) }),
+      }));
     case 'library':
       return updatePlayer(state, object.owner, (p) => ({ ...p, library: drop(p.library) }));
     case 'hand':
@@ -147,6 +199,11 @@ function addToZone(state: GameState, object: GameObject, zone: ZoneId): GameStat
       return state;
     case 'command':
       return state;
+    case 'landStation':
+      return updatePlayer(state, object.owner, (p) => ({
+        ...p,
+        landStation: [...(p.landStation ?? []), object.oid],
+      }));
     case 'library':
       return updatePlayer(state, object.owner, (p) => ({ ...p, library: [...p.library, object.oid] }));
     case 'hand':
@@ -166,6 +223,25 @@ interface Arrival {
   readonly tapped: boolean;
   readonly counters: Counters;
   readonly appliedIds: readonly string[];
+  readonly addSubtypes?: readonly string[];
+}
+
+/**
+ * Unbreathing Horde's count, taken as the permanent arrives: the other creatures of
+ * the subtype the controller controls now, and the cards of that subtype in their
+ * graveyard, which includes the entering card itself when it comes from there.
+ */
+function subtypeControlledAndInGraveyard(
+  state: GameState,
+  entering: ObjectId,
+  controller: PlayerId,
+  subtype: string,
+): number {
+  const controlled = state.battlefield.filter(
+    (oid) => oid !== entering && controllerOf(state, oid) === controller && hasSubtype(state, oid, subtype),
+  ).length;
+  const buried = state.players[controller].graveyard.filter((oid) => hasSubtype(state, oid, subtype)).length;
+  return controlled + buried;
 }
 
 /**
@@ -177,6 +253,88 @@ interface Arrival {
  * replacement — none exists yet — would see one event to replace rather than
  * two ways of arriving.
  */
+function hasRevealableSubtypeCard(
+  state: GameState,
+  player: PlayerId,
+  subtype: string,
+  secondSubtype?: string,
+): boolean {
+  return state.players[player].hand.some((cardOid) => {
+    const candidate = tryObject(state, cardOid);
+    if (candidate === undefined) return false;
+    const subtypes = printedCardSubtypes(candidate.card, true);
+    return subtypes.includes(subtype) || (secondSubtype !== undefined && subtypes.includes(secondSubtype));
+  });
+}
+
+function landEntryConditionHolds(
+  state: GameState,
+  controller: PlayerId,
+  condition: LandEntryCondition,
+): boolean {
+  switch (condition.kind) {
+    case 'opponentsAtLeast':
+      // In 2-player 1v1 games there is 1 opponent, so >= 2 opponents is false (enters tapped).
+      return state.players.length - 1 >= condition.count;
+    case 'controlsPlaneswalker':
+      return state.battlefield.some(
+        (candidate) =>
+          controllerOf(state, candidate) === controller && hasCardType(state, candidate, 'planeswalker'),
+      );
+    case 'anyPlayerLifeAtMost':
+      return state.players.some((seat) => seat.life <= condition.life);
+    case 'opponentsControlLandsAtLeast': {
+      const count = state.battlefield.filter(
+        (candidate) => controllerOf(state, candidate) !== controller && hasCardType(state, candidate, 'land'),
+      ).length;
+      return count >= condition.count;
+    }
+    case 'controlsBasicLand':
+      return state.battlefield.some((candidate) => {
+        if (controllerOf(state, candidate) !== controller || !hasCardType(state, candidate, 'land')) {
+          return false;
+        }
+        const obj = tryObject(state, candidate);
+        return (
+          obj !== undefined &&
+          (obj.card.supertypes.includes('basic') ||
+            (obj.card.kind === 'land' && obj.card.basicLandType !== undefined))
+        );
+      });
+    case 'controlsLegendaryCreature':
+      return state.battlefield.some(
+        (candidate) =>
+          controllerOf(state, candidate) === controller &&
+          hasCardType(state, candidate, 'creature') &&
+          characteristicsOf(state, candidate).supertypes.includes('legendary'),
+      );
+    case 'controlsBasicLandSubtypeAtLeast': {
+      const count = state.battlefield.filter(
+        (candidate) =>
+          controllerOf(state, candidate) === controller && hasSubtype(state, candidate, condition.landType),
+      ).length;
+      return count >= condition.count;
+    }
+    case 'turnNumberAtMost': {
+      // Each player's 1st, 2nd, or 3rd turn corresponds to global turn <= count * players.length.
+      return state.turn.number <= condition.count * state.players.length;
+    }
+    case 'controlsColorPermanent':
+      return state.battlefield.some(
+        (candidate) =>
+          controllerOf(state, candidate) === controller &&
+          characteristicsOf(state, candidate).colors.some((c) => condition.colors.includes(c)),
+      );
+    case 'controlsSubtype':
+      return state.battlefield.some(
+        (candidate) =>
+          controllerOf(state, candidate) === controller &&
+          (hasSubtype(state, candidate, condition.subtype) ||
+            (condition.secondSubtype !== undefined && hasSubtype(state, candidate, condition.secondSubtype))),
+      );
+  }
+}
+
 function arrivalOf(
   state: GameState,
   oid: ObjectId,
@@ -186,6 +344,9 @@ function arrivalOf(
   chosenX = 0,
   optionalCounter?: { readonly counter: EntryCounterKind; readonly count: number },
   paidEntryLife?: boolean,
+  tributeCounters?: number,
+  revealedEntryCard?: boolean,
+  extraCounters?: { readonly counter: EntryCounterKind; readonly count: number },
 ): Arrival {
   const object = getObject(state, oid);
   // Every card kind that prints an entry clause, read through the one
@@ -193,11 +354,49 @@ function arrivalOf(
   // `card.kind === 'land'` until `mtg-hgmz`, which is why a mana rock could
   // not buy its discount with a turn of tempo: the machinery below never cared
   // which kind produced the modification, and the question was the limit.
-  const printed = printedEntryReplacement(copiedCard ?? copiableCardOf(object));
+  const enteringCard = copiedCard ?? copiableCardOf(object);
+  const enteringTypes = printedCardTypes(enteringCard);
+  const opponentTappedRule =
+    ((enteringTypes.includes('artifact') || enteringTypes.includes('creature')) &&
+      staticPlayerRuleApplies(state, controller, 'artifactsAndCreaturesEnterTapped')) ||
+    (enteringTypes.includes('creature') &&
+      staticPlayerRuleApplies(state, controller, 'creaturesEnterTapped')) ||
+    (enteringTypes.includes('artifact') &&
+      staticPlayerRuleApplies(state, controller, 'opponentArtifactsEnterTapped'));
+  const opponentForcesCreatureTapped =
+    enteringTypes.includes('creature') &&
+    state.battlefield.some((sourceOid) => {
+      const sourceObj = lookupObject(state.objects, sourceOid);
+      if (sourceObj === undefined || sourceObj.zone !== 'battlefield') return false;
+      const sourceController = controllerOf(state, sourceOid);
+      if (sourceController === controller) return false;
+      return abilitiesOf(state, sourceOid).some(
+        (ability) =>
+          ability.kind === 'static' && ability.modification.kind === 'opponentsCreaturesEnterTapped',
+      );
+    });
+  const printed = printedEntryReplacement(enteringCard);
   const entersTapped =
     forcedTapped ||
+    opponentTappedRule ||
+    opponentForcesCreatureTapped ||
     printed?.kind === 'entersTapped' ||
+    printed?.kind === 'entersTappedDoesNotUntap' ||
+    printed?.kind === 'entersTappedChooseColor' ||
+    (printed?.kind === 'entersWithCounters' && printed.alsoEntersTapped === true) ||
     (printed?.kind === 'payLifeOrEntersTapped' && paidEntryLife !== true) ||
+    (printed?.kind === 'entersTappedUnlessRevealFromHand' &&
+      !(
+        printed.orControlsSubtype === true &&
+        state.battlefield.some(
+          (candidate) =>
+            controllerOf(state, candidate) === controller && hasSubtype(state, candidate, printed.subtype),
+        )
+      ) &&
+      (revealedEntryCard !== true ||
+        !hasRevealableSubtypeCard(state, controller, printed.subtype, printed.secondSubtype))) ||
+    (printed?.kind === 'entersTappedUnlessCondition' &&
+      !landEntryConditionHolds(state, controller, printed.condition)) ||
     (printed?.kind === 'entersTappedUnless' &&
       !conditionHolds(
         { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
@@ -209,6 +408,8 @@ function arrivalOf(
       !landsControlledBy(state, controller).some((land) =>
         printed.landTypes.some((type) => hasSubtype(state, land.oid, type)),
       ));
+  const entersAsSaga =
+    enteringTypes.includes('enchantment') && printedCardSubtypes(enteringCard, true).includes(SAGA_SUBTYPE);
   const intrinsics: readonly ReplacementEffect[] = [
     ...(entersTapped
       ? [
@@ -224,7 +425,37 @@ function arrivalOf(
           },
         ]
       : []),
-    ...(printed?.kind === 'entersWithCounters'
+    ...(entersAsSaga
+      ? [
+          {
+            id: `intrinsic:${oid}:entry:saga-lore`,
+            sourceOid: oid,
+            controller,
+            timestamp: -1,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: { kind: 'enters' as const, oid, controller },
+            modification: {
+              kind: 'entersWithCounters' as const,
+              counter: 'lore' as const,
+              count: 1,
+            },
+          },
+        ]
+      : []),
+    ...(printed?.kind === 'entersWithCounters' &&
+    (printed.onlyIfPermanentLeftThisTurn !== true ||
+      (state.turn.battlefieldDeparturesThisTurn ?? []).some(
+        (departure) => departure.controller === controller,
+      )) &&
+    (printed.onlyIfOpponentDealtDamageThisTurn !== true ||
+      state.turn.playersDealtDamageThisTurn.includes(opponentOf(controller))) &&
+    (printed.onlyIfControllerAttackedThisTurn !== true ||
+      state.turn.playersWhoAttackedWithCreatureThisTurn.includes(controller)) &&
+    (printed.onlyIfCreatureDiedThisTurn !== true ||
+      (state.turn.battlefieldDeparturesThisTurn ?? []).some(
+        (departure) => departure.creature && departure.died,
+      ))
       ? [
           {
             id: `intrinsic:${oid}:entry:counters`,
@@ -237,12 +468,73 @@ function arrivalOf(
             modification: {
               kind: 'entersWithCounters' as const,
               counter: printed.counter,
-              count:
-                typeof printed.count === 'number'
-                  ? printed.count
-                  : printed.count.kind === 'chosenX'
-                    ? chosenX
-                    : lifeLostByOpponentsThisTurn(state, controller),
+              count: (() => {
+                const base =
+                  typeof printed.count === 'number'
+                    ? printed.count
+                    : printed.count.kind === 'chosenX'
+                      ? chosenX
+                      : printed.count.kind === 'timesKicked'
+                        ? printed.count.each * (object.kicked ?? 0)
+                        : printed.count.kind === 'otherSubtypeControlledAndInGraveyard'
+                          ? subtypeControlledAndInGraveyard(state, oid, controller, printed.count.subtype)
+                          : printed.count.kind === 'countZoneCards'
+                            ? countZoneCards(state, controller, printed.count)
+                            : printed.count.kind === 'creaturesDiedThisTurn'
+                              ? (state.turn.battlefieldDeparturesThisTurn ?? []).filter(
+                                  (departure) => departure.creature && departure.died,
+                                ).length
+                              : printed.count.kind === 'lifeGainedThisTurn'
+                                ? lifeGainedThisTurn(state, controller)
+                                : lifeLostByOpponentsThisTurn(state, controller);
+                if (
+                  base <= 0 ||
+                  printed.counter !== 'plusOnePlusOne' ||
+                  !enteringTypes.includes('creature')
+                ) {
+                  return base;
+                }
+                return (
+                  base + staticPlayerRuleInstances(state, controller, 'extraPlusOneCounterOnCreatures').length
+                );
+              })(),
+            },
+          },
+        ]
+      : []),
+    ...(object.entersWithExtraPlusOnePlusOne !== undefined && object.entersWithExtraPlusOnePlusOne > 0
+      ? [
+          {
+            id: `intrinsic:${oid}:entry:extra-plus-one`,
+            sourceOid: oid,
+            controller,
+            timestamp: -1,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: { kind: 'enters' as const, oid, controller },
+            modification: {
+              kind: 'entersWithCounters' as const,
+              counter: 'plusOnePlusOne' as const,
+              count: object.entersWithExtraPlusOnePlusOne,
+            },
+          },
+        ]
+      : []),
+    ...((object.gainedBloodthirst ?? 0) > 0 &&
+    state.turn.playersDealtDamageThisTurn.includes(opponentOf(controller))
+      ? [
+          {
+            id: `intrinsic:${oid}:entry:gained-bloodthirst`,
+            sourceOid: oid,
+            controller,
+            timestamp: -1,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: { kind: 'enters' as const, oid, controller },
+            modification: {
+              kind: 'entersWithCounters' as const,
+              counter: 'plusOnePlusOne' as const,
+              count: object.gainedBloodthirst ?? 0,
             },
           },
         ]
@@ -265,6 +557,87 @@ function arrivalOf(
             },
           },
         ]),
+    ...(tributeCounters === undefined || tributeCounters <= 0
+      ? []
+      : [
+          {
+            id: `intrinsic:${oid}:entry:tribute`,
+            sourceOid: oid,
+            controller,
+            timestamp: 0,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: { kind: 'enters' as const, oid, controller },
+            modification: {
+              kind: 'entersWithCounters' as const,
+              counter: 'plusOnePlusOne' as const,
+              count: tributeCounters,
+            },
+          },
+        ]),
+    ...((copiedCard ?? copiableCardOf(object)).keywordAbilities ?? []).flatMap(
+      (keyword, index): ReplacementEffect[] =>
+        keyword.kind === 'graft'
+          ? [
+              {
+                id: `intrinsic:${oid}:entry:graft:${String(index)}`,
+                sourceOid: oid,
+                controller,
+                timestamp: 0,
+                duration: 'whileOnBattlefield' as const,
+                selfReplacement: true,
+                trigger: { kind: 'enters' as const, oid, controller },
+                modification: {
+                  kind: 'entersWithCounters' as const,
+                  counter: 'plusOnePlusOne' as const,
+                  count: keyword.count,
+                },
+              },
+            ]
+          : keyword.kind === 'vanishing'
+            ? [
+                {
+                  id: `intrinsic:${oid}:entry:vanishing:${String(index)}`,
+                  sourceOid: oid,
+                  controller,
+                  timestamp: 0,
+                  duration: 'whileOnBattlefield' as const,
+                  selfReplacement: true,
+                  trigger: { kind: 'enters' as const, oid, controller },
+                  modification: {
+                    kind: 'entersWithCounters' as const,
+                    counter: 'time' as const,
+                    count: keyword.count,
+                  },
+                },
+              ]
+            : [],
+    ),
+    ...(extraCounters === undefined || extraCounters.count <= 0
+      ? []
+      : [
+          {
+            id: `intrinsic:${oid}:entry:extra-counters`,
+            sourceOid: oid,
+            controller,
+            timestamp: 0,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: { kind: 'enters' as const, oid, controller },
+            modification: {
+              kind: 'entersWithCounters' as const,
+              counter: extraCounters.counter,
+              count: extraCounters.count,
+            },
+          },
+        ]),
+    ...graveyardEntryCounterReplacementsFor(state, oid, controller, copiedCard ?? copiableCardOf(object)),
+    ...battlefieldEntryCounterAndSubtypeReplacementsFor(
+      state,
+      oid,
+      controller,
+      copiedCard ?? copiableCardOf(object),
+    ),
   ];
   const prepared: GameState =
     intrinsics.length === 0 ? state : { ...state, replacements: [...state.replacements, ...intrinsics] };
@@ -276,6 +649,10 @@ function arrivalOf(
     plusOnePlusOne: 0,
     minusOneMinusOne: 0,
     charge: 0,
+    wish: 0,
+    lore: 0,
+    time: 0,
+    arrowhead: 0,
   });
   const intrinsicIds = new Set(intrinsics.map((effect) => effect.id));
   const withEffects: GameState = {
@@ -325,26 +702,94 @@ function arrivalOf(
     recipientCard,
   });
   const chargeEvent = chargeOutcome.event;
-  const entryCounters = setCounterCount(
-    {
-      ...NO_COUNTERS,
-      plusOnePlusOne:
-        plusEvent?.kind === 'counterPlacement' && plusEvent.counter === 'plusOnePlusOne'
-          ? plusEvent.count
-          : 0,
-      minusOneMinusOne:
-        minusEvent?.kind === 'counterPlacement' && minusEvent.counter === 'minusOneMinusOne'
-          ? minusEvent.count
-          : 0,
-    },
-    'charge',
-    chargeEvent?.kind === 'counterPlacement' && chargeEvent.counter === 'charge' ? chargeEvent.count : 0,
+  const wishState = { ...withEffects, replacements: chargeOutcome.replacements };
+  const wishOutcome = applyReplacements(wishState, {
+    kind: 'counterPlacement',
+    oid,
+    controller,
+    counter: 'wish',
+    count: event.wish,
+    recipientCard,
+  });
+  const wishEvent = wishOutcome.event;
+  const loreState = { ...withEffects, replacements: wishOutcome.replacements };
+  const loreOutcome = applyReplacements(loreState, {
+    kind: 'counterPlacement',
+    oid,
+    controller,
+    counter: 'lore',
+    count: event.lore,
+    recipientCard,
+  });
+  const loreEvent = loreOutcome.event;
+  const timeState = { ...withEffects, replacements: loreOutcome.replacements };
+  const timeOutcome = applyReplacements(timeState, {
+    kind: 'counterPlacement',
+    oid,
+    controller,
+    counter: 'time',
+    count: event.time,
+    recipientCard,
+  });
+  const timeEvent = timeOutcome.event;
+  const arrowheadState = { ...withEffects, replacements: timeOutcome.replacements };
+  const arrowheadOutcome = applyReplacements(arrowheadState, {
+    kind: 'counterPlacement',
+    oid,
+    controller,
+    counter: 'arrowhead',
+    count: event.arrowhead,
+    recipientCard,
+  });
+  const arrowheadEvent = arrowheadOutcome.event;
+  let entryCounters = setCounterCount(
+    setCounterCount(
+      setCounterCount(
+        setCounterCount(
+          setCounterCount(
+            {
+              ...NO_COUNTERS,
+              plusOnePlusOne:
+                plusEvent?.kind === 'counterPlacement' && plusEvent.counter === 'plusOnePlusOne'
+                  ? plusEvent.count
+                  : 0,
+              minusOneMinusOne:
+                minusEvent?.kind === 'counterPlacement' && minusEvent.counter === 'minusOneMinusOne'
+                  ? minusEvent.count
+                  : 0,
+            },
+            'charge',
+            chargeEvent?.kind === 'counterPlacement' && chargeEvent.counter === 'charge'
+              ? chargeEvent.count
+              : 0,
+          ),
+          'wish',
+          wishEvent?.kind === 'counterPlacement' && wishEvent.counter === 'wish' ? wishEvent.count : 0,
+        ),
+        'lore',
+        loreEvent?.kind === 'counterPlacement' && loreEvent.counter === 'lore' ? loreEvent.count : 0,
+      ),
+      'time',
+      timeEvent?.kind === 'counterPlacement' && timeEvent.counter === 'time' ? timeEvent.count : 0,
+    ),
+    'arrowhead',
+    arrowheadEvent?.kind === 'counterPlacement' && arrowheadEvent.counter === 'arrowhead'
+      ? arrowheadEvent.count
+      : 0,
   );
+  if ((event.depletion ?? 0) > 0)
+    entryCounters = setCounterCount(entryCounters, 'depletion', event.depletion!);
+  if ((event.mining ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'mining', event.mining!);
+  if ((event.ice ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'ice', event.ice!);
+  if ((event.soul ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'soul', event.soul!);
   return {
-    state: { ...withEffects, replacements: chargeOutcome.replacements },
+    state: { ...withEffects, replacements: arrowheadOutcome.replacements },
     tapped: event.tapped,
     counters: entryCounters,
     appliedIds,
+    ...(event.addSubtypes === undefined || event.addSubtypes.length === 0
+      ? {}
+      : { addSubtypes: event.addSubtypes }),
   };
 }
 
@@ -365,22 +810,184 @@ function arrivalOf(
  * the record exists and before anything downstream asks what this permanent
  * costs its controller to trigger with.
  */
-function completeArrival(trace: Trace, oid: ObjectId, arrival: Arrival, auraHost?: ObjectId): Trace {
+function completeArrival(
+  trace: Trace,
+  oid: ObjectId,
+  arrival: Arrival,
+  auraHost?: ObjectId,
+  auraHostPlayer?: PlayerId,
+): Trace {
+  const preAttached =
+    auraHostPlayer === undefined
+      ? trace
+      : withState(
+          trace,
+          putObject(trace.state, { ...getObject(trace.state, oid), attachedToPlayer: auraHostPlayer }),
+        );
+  // CR 707.2 / Essence of the Wild: creatures entering under a player's control enter as a copy of the source.
+  const arrivingObj = getObject(preAttached.state, oid);
+  const enteringIsCreature = printedCardTypes(copiableCardOf(arrivingObj)).includes('creature');
+  let preState = preAttached.state;
+  if (enteringIsCreature) {
+    const essenceSource = preState.battlefield.find(
+      (candidate) =>
+        candidate !== oid &&
+        controllerOf(preState, candidate) === arrivingObj.controller &&
+        abilitiesOf(preState, candidate).some(
+          (ability) =>
+            ability.kind === 'static' && ability.modification.kind === 'creaturesYouControlEnterAsCopyOfSelf',
+        ),
+    );
+    if (essenceSource !== undefined) {
+      const timestamp = preState.nextId;
+      preState = {
+        ...preState,
+        nextId: timestamp + 1,
+        continuous: [
+          ...preState.continuous,
+          {
+            id: continuousEffectId(timestamp),
+            sourceOid: essenceSource,
+            kind: 'copy',
+            layer: '1',
+            timestamp,
+            duration: 'whileOnBattlefield',
+            affects: onlyObject(oid),
+            enabledWhile: null,
+            copyOf: essenceSource,
+          },
+        ],
+      };
+    }
+  }
   // The CR 614 replacement a printed doubler registers rides the same pre-pass
   // as the other two, for the third time and the same reason
   // (`static-replacements.ts` states it).
-  const state = registerStaticReplacements(
-    registerCostModifiers(registerStatics(trace.state, oid), oid),
-    oid,
-  );
+  let state = registerStaticReplacements(registerCostModifiers(registerStatics(preState, oid), oid), oid);
+  if (arrival.addSubtypes !== undefined && arrival.addSubtypes.length > 0) {
+    const timestamp = state.nextId;
+    state = {
+      ...state,
+      nextId: timestamp + 1,
+      continuous: [
+        ...state.continuous,
+        {
+          id: continuousEffectId(timestamp),
+          sourceOid: oid,
+          kind: 'typeChange',
+          layer: '4',
+          timestamp,
+          duration: 'whileOnBattlefield',
+          affects: onlyObject(oid),
+          enabledWhile: null,
+          addTypes: [],
+          removeTypes: [],
+          addSubtypes: [...arrival.addSubtypes],
+          removeAllSubtypes: false,
+        },
+      ],
+    };
+  }
   const registered = withState(trace, state);
-  const attached = auraHost === undefined ? registered : attachAuraTo(registered, oid, auraHost);
-  const object = getObject(attached.state, oid);
-  let entered = emit(attached, {
+  const attached =
+    auraHost !== undefined
+      ? attachAuraTo(registered, oid, auraHost)
+      : auraHostPlayer !== undefined
+        ? attachAuraToPlayer(registered, oid, auraHostPlayer)
+        : registered;
+  let object = getObject(attached.state, oid);
+  let withCounters = attached;
+  const entryRep = printedEntryReplacement(object.card);
+  if (entryRep?.kind === 'chooseBasicLandType' && object.chosenBasicLandType === undefined) {
+    const updatedObj: GameObject = { ...object, chosenBasicLandType: 'Island' };
+    withCounters = withState(withCounters, putObject(withCounters.state, updatedObj));
+    object = updatedObj;
+  } else if (entryRep?.kind === 'entersWithCountersEqualToGreatestOtherCreaturePower') {
+    let maxPower = 0;
+    for (const c of creaturesControlledBy(withCounters.state, object.controller)) {
+      if (c.oid === oid) continue;
+      maxPower = Math.max(maxPower, powerOf(withCounters.state, c.oid));
+    }
+    if (maxPower > 0) {
+      const updatedObj: GameObject = {
+        ...object,
+        counters: {
+          ...object.counters,
+          [entryRep.counter]: counterCount(object.counters, entryRep.counter) + maxPower,
+        },
+      };
+      withCounters = withState(withCounters, putObject(withCounters.state, updatedObj));
+      object = updatedObj;
+    }
+  }
+  if (
+    withCounters.state.turn.number > 0 &&
+    characteristicsOf(withCounters.state, oid)?.cardTypes.includes('creature') === true
+  ) {
+    const prev = withCounters.state.turn.creaturesEnteredThisTurn ?? [0, 0];
+    const nextCounts: readonly [number, number] =
+      object.controller === 0 ? [prev[0] + 1, prev[1]] : [prev[0], prev[1] + 1];
+    const prevOids = withCounters.state.turn.creaturesEnteredThisTurnOids ?? [[], []];
+    const nextOids: readonly [readonly ObjectId[], readonly ObjectId[]] =
+      object.controller === 0 ? [[...prevOids[0], oid], prevOids[1]] : [prevOids[0], [...prevOids[1], oid]];
+    const enteredColors = characteristicsOf(withCounters.state, oid)?.colors ?? [];
+    const prevColors = withCounters.state.turn.creatureColorsEnteredThisTurn ?? [[], []];
+    const nextColors: readonly [readonly Color[], readonly Color[]] =
+      object.controller === 0
+        ? [[...new Set([...prevColors[0], ...enteredColors])], prevColors[1]]
+        : [prevColors[0], [...new Set([...prevColors[1], ...enteredColors])]];
+    withCounters = withState(withCounters, {
+      ...withCounters.state,
+      turn: {
+        ...withCounters.state.turn,
+        creaturesEnteredThisTurn: nextCounts,
+        creaturesEnteredThisTurnOids: nextOids,
+        creatureColorsEnteredThisTurn: nextColors,
+      },
+    });
+  }
+  if (attached.state.turn.number > 0) {
+    const chars = characteristicsOf(withCounters.state, oid);
+    const prevEntered = withCounters.state.turn.permanentsEnteredThisTurn ?? [];
+    const nextEntered = [
+      ...prevEntered.filter((entry) => entry.oid !== oid),
+      { oid, incarnation: object.incarnation ?? 0 },
+    ];
+    const prevLands = withCounters.state.turn.landsEnteredThisTurn ?? [0, 0];
+    const nextLands: readonly [number, number] = chars?.cardTypes.includes('land')
+      ? object.controller === 0
+        ? [prevLands[0] + 1, prevLands[1]]
+        : [prevLands[0], prevLands[1] + 1]
+      : prevLands;
+    const prevArtifacts = withCounters.state.turn.artifactsEnteredThisTurn ?? [0, 0];
+    const nextArtifacts: readonly [number, number] = chars?.cardTypes.includes('artifact')
+      ? object.controller === 0
+        ? [prevArtifacts[0] + 1, prevArtifacts[1]]
+        : [prevArtifacts[0], prevArtifacts[1] + 1]
+      : prevArtifacts;
+    withCounters = withState(withCounters, {
+      ...withCounters.state,
+      turn: {
+        ...withCounters.state.turn,
+        permanentsEnteredThisTurn: nextEntered,
+        ...(nextLands !== prevLands ? { landsEnteredThisTurn: nextLands } : {}),
+        ...(nextArtifacts !== prevArtifacts ? { artifactsEnteredThisTurn: nextArtifacts } : {}),
+      },
+    });
+  }
+  let entered = emit(withCounters, {
     type: 'permanentEntered',
     oid,
     controller: object.controller,
   });
+  if (isSplitRoom(object.card) && object.unlockedDoors !== undefined) {
+    if (object.unlockedDoors[0]) {
+      entered = emit(entered, { type: 'doorUnlocked', oid, door: 0, controller: object.controller });
+    }
+    if (object.unlockedDoors[1]) {
+      entered = emit(entered, { type: 'doorUnlocked', oid, door: 1, controller: object.controller });
+    }
+  }
   if (arrival.tapped) entered = emit(entered, { type: 'permanentTapped', oid });
   if (hasCounters(arrival.counters)) {
     const loyalty = counterCount(arrival.counters, 'loyalty');
@@ -393,6 +1000,18 @@ function completeArrival(trace: Trace, oid: ObjectId, arrival: Arrival, auraHost
       ...(loyalty === 0 ? {} : { loyalty }),
       ...(defense === 0 ? {} : { defense }),
     });
+    for (const kind of COUNTER_KINDS) {
+      const count = counterCount(arrival.counters, kind);
+      if (count > 0) {
+        entered = emit(entered, {
+          type: 'countersPlaced',
+          oid,
+          counter: kind,
+          count,
+          by: object.controller,
+        });
+      }
+    }
   }
   return entered;
 }
@@ -435,6 +1054,18 @@ export interface ArrivalEntry {
   readonly chosenX?: number;
   /** A non-spell Aura's CR 303.4f host, chosen before it changes zones. */
   readonly auraHost?: ObjectId;
+  /** A player-enchanting Aura's (Curse's) target player, chosen before it enters. */
+  readonly auraHostPlayer?: PlayerId;
+  /** True when finishResolvedSpell moves a resolved instant/sorcery to its owner's graveyard. */
+  readonly resolvedSpell?: true;
+  /** CR 712.14: return a transforming double-faced card to the battlefield transformed. */
+  readonly transformed?: true;
+  /** CR 708.2: enter the battlefield face down as a 2/2 creature. */
+  readonly faceDown?: true;
+  /** CR 702.168: enter face down with ward {2} (Disguise). */
+  readonly faceDownWard?: true;
+  /** CR 614.1c: additional counters placed as the permanent enters (e.g. Necromantic Summons Spell mastery). */
+  readonly extraCounters?: { readonly counter: EntryCounterKind; readonly count: number };
 }
 
 export function moveObject(
@@ -445,16 +1076,69 @@ export function moveObject(
 ): Trace {
   return moveObjectWithEntryChoices(trace, oid, requestedDestination, entry, {
     ...(entry.auraHost === undefined ? {} : { auraHost: entry.auraHost }),
+    ...(entry.auraHostPlayer === undefined ? {} : { auraHostPlayer: entry.auraHostPlayer }),
     ...(entry.modalLandFace === undefined ? {} : { modalLandFace: entry.modalLandFace }),
   });
 }
 
-/** CR 715.3d: only a physical Adventure spell completing resolution grants the exile cast. */
+/**
+ * CR 702.88a (Rebound) and CR 715.3d (Adventure): move a resolving instant or
+ * sorcery from the stack to its final destination.
+ */
 export function finishResolvedSpell(trace: Trace, oid: ObjectId): Trace {
   const spell = tryObject(trace.state, oid);
   if (spell?.zone !== 'stack') return trace;
-  if (spell.card.kind !== 'creature' || spell.card.adventure === undefined || spell.faceCard === undefined) {
-    return moveObject(trace, oid, 'graveyard');
+  const active = spell.faceCard ?? spell.card;
+  if (spell.buybackPaid === true) {
+    return moveObject(trace, oid, 'hand');
+  }
+  if (
+    spell.castFromHand === true &&
+    (active.kind === 'instant' || active.kind === 'sorcery') &&
+    (active.rebound === true ||
+      staticPlayerRuleApplies(trace.state, spell.controller, 'instantAndSorcerySpellsHaveRebound'))
+  ) {
+    const moved = moveObject(trace, oid, 'exile');
+    const exiled = getObject(moved.state, oid);
+    if (exiled.zone !== 'exile') return moved;
+    const delayed: DelayedRebound = {
+      id: moved.state.nextId,
+      oid,
+      incarnation: exiled.incarnation ?? 0,
+      controller: spell.controller,
+      sourceCard: active,
+    };
+    return withState(moved, {
+      ...moved.state,
+      nextId: moved.state.nextId + 1,
+      delayedRebounds: [...(moved.state.delayedRebounds ?? []), delayed],
+    });
+  }
+  if (!spell.token && (active.kind === 'instant' || active.kind === 'sorcery') && active.cipher === true) {
+    const creatures = creaturesControlledBy(trace.state, spell.controller);
+    if (creatures.length > 0) {
+      const host = creatures[0]!;
+      const moved = moveObject(trace, oid, 'exile');
+      const exiled = getObject(moved.state, oid);
+      if (exiled.zone !== 'exile') return moved;
+      const link: EncodedCipherLink = {
+        id: moved.state.nextId,
+        exiledOid: oid,
+        exiledIncarnation: exiled.incarnation ?? 0,
+        hostOid: host.oid,
+        hostIncarnation: host.incarnation ?? 0,
+        sourceCard: active,
+      };
+      return withState(moved, {
+        ...moved.state,
+        nextId: moved.state.nextId + 1,
+        encodedCiphers: [...(moved.state.encodedCiphers ?? []), link],
+      });
+    }
+  }
+  const adventure = adventureFaceOf(spell.card);
+  if (adventure === null || spell.faceCard === undefined || spell.faceCard.name !== adventure.name) {
+    return moveObject(trace, oid, 'graveyard', { resolvedSpell: true });
   }
   const moved = moveObject(trace, oid, 'exile');
   const exiled = getObject(moved.state, oid);
@@ -485,13 +1169,53 @@ function returnExiledOnDeparture(
   trace: Trace,
   references: NonNullable<GameObject['returnFromExileOnDeparture']>,
 ): Trace {
-  const returns = references.flatMap(({ oid, incarnation }) => {
-    const card = tryObject(trace.state, oid);
+  const afterHand = references.reduce((current, { oid, incarnation, destination }) => {
+    if (destination !== 'hand') return current;
+    const card = tryObject(current.state, oid);
+    return card?.zone === 'exile' && card.incarnation === incarnation && !card.token
+      ? moveObject(current, oid, 'hand')
+      : current;
+  }, trace);
+  const returns = references.flatMap(({ oid, incarnation, destination }) => {
+    if (destination === 'hand') return [];
+    const card = tryObject(afterHand.state, oid);
     return card?.zone === 'exile' && card.incarnation === incarnation && !card.token
       ? [{ oid, entry: { controller: card.owner } }]
       : [];
   });
-  return moveObjectsToBattlefieldSimultaneously(trace, returns);
+  return returns.length === 0 ? afterHand : moveObjectsToBattlefieldSimultaneously(afterHand, returns);
+}
+
+function deathRecurrencesOf(
+  abilities: readonly KeywordAbility[],
+  counters: Counters,
+): readonly DeathRecurrence[] {
+  return abilities.flatMap((ability) =>
+    ability.kind === 'persist' || ability.kind === 'undying'
+      ? [
+          {
+            keyword: ability.kind,
+            hadCounter:
+              counterCount(counters, ability.kind === 'persist' ? 'minusOneMinusOne' : 'plusOnePlusOne') > 0,
+          },
+        ]
+      : [],
+  );
+}
+
+export function returnToBattlefieldWithCounter(
+  trace: Trace,
+  oid: ObjectId,
+  counter: EntryCounterKind,
+): Trace {
+  const object = getObject(trace.state, oid);
+  return moveObjectWithEntryChoices(
+    trace,
+    oid,
+    'battlefield',
+    { controller: object.owner },
+    { optionalCounter: { counter, count: 1 } },
+  );
 }
 
 function moveObjectWithEntryChoices(
@@ -503,14 +1227,39 @@ function moveObjectWithEntryChoices(
 ): Trace {
   const object = getObject(trace.state, oid);
   const split = isSpellCard(object.card) ? object.card.splitSpell : undefined;
+  const uginNexusReplacement =
+    object.zone === 'battlefield' &&
+    requested === 'graveyard' &&
+    abilitiesOf(trace.state, oid).some(
+      (ability) =>
+        ability.kind === 'staticPlayerRule' && ability.rule === 'exileSelfAndTakeExtraTurnInsteadOfGraveyard',
+    );
+  const lichExileReplacement =
+    object.zone === 'battlefield' &&
+    requested !== 'exile' &&
+    object.exileInsteadOfLeavingBattlefield === true;
   // CR 702.127: the Aftermath half is exiled on leaving the stack, even when countered.
   const requestedDestination =
-    object.zone === 'stack' &&
-    requested !== 'stack' &&
-    split?.aftermath === true &&
-    object.faceCard?.name === split.faces[1].name
+    uginNexusReplacement ||
+    lichExileReplacement ||
+    (object.zone === 'stack' &&
+      requested !== 'stack' &&
+      ((split?.aftermath === true && object.faceCard?.name === split.faces[1].name) ||
+        object.flashbackCast === true ||
+        (object.exileIfWouldGoToGraveyard === true && requested === 'graveyard')))
       ? 'exile'
       : requested;
+  if (uginNexusReplacement) {
+    const nexusController = controllerOf(trace.state, oid);
+    const prior = trace.state.extraTurnSequence;
+    trace = withState(trace, {
+      ...trace.state,
+      extraTurnSequence: {
+        queue: [nexusController, ...(prior?.queue ?? [])],
+        resume: prior?.resume ?? opponentOf(trace.state.turn.active),
+      },
+    });
+  }
   if (object.zone === requestedDestination) return trace;
   const nextController =
     requestedDestination === 'battlefield' ? (entry.controller ?? object.controller) : object.owner;
@@ -544,6 +1293,9 @@ function commitMoveObject(
   resolved: ResolvedEntryChoices,
   batch?: PendingBattlefieldEntryBatch,
 ): Trace {
+  if (requestedDestination === 'battlefield' && resolved.paidEntryLands === false) {
+    return commitMoveObject(trace, oid, 'graveyard', entry, {}, batch);
+  }
   const {
     modalLandFace,
     copiedCard,
@@ -551,9 +1303,16 @@ function commitMoveObject(
     characteristicsMode,
     chosenPlayer,
     chosenCardName,
+    chosenCreatureType,
+    chosenBasicLandType,
     chosenColors,
     optionalCounter,
+    tributePaid,
+    tributeCounters,
     paidEntryLife,
+    revealedEntryCard,
+    devouredCount,
+    devouredSubtypes,
   } = resolved;
   const object = getObject(trace.state, oid);
   if (object.zone === requestedDestination) return trace;
@@ -568,11 +1327,15 @@ function commitMoveObject(
   const replacementState = batch === undefined ? trace.state : entryBatchEvaluationState(trace.state, batch);
   const entryCard = enteringCard ?? face;
   if (requestedDestination === 'battlefield' && isAuraCard(entryCard)) {
-    if (resolved.auraHost === null) return trace;
-    if (resolved.auraHost === undefined) {
-      throw new Error(`commitMoveObject: Aura ${oid} has no resolved entry host`);
+    if (entryCard.aura.enchant === 'player' || entryCard.aura.enchant === 'opponent') {
+      if (resolved.auraHostPlayer === undefined) return trace;
+    } else {
+      if (resolved.auraHost === null) return trace;
+      if (resolved.auraHost === undefined) {
+        throw new Error(`commitMoveObject: Aura ${oid} has no resolved entry host`);
+      }
+      if (!isLegalAuraEntryHost(replacementState, entryCard, resolved.auraHost, nextController)) return trace;
     }
-    if (!isLegalAuraEntryHost(replacementState, entryCard, resolved.auraHost)) return trace;
   }
   const proposed = {
     kind: 'zoneChange' as const,
@@ -600,7 +1363,55 @@ function commitMoveObject(
   const replacedEvent = replacement.event;
   if (replacedEvent === null || replacedEvent.kind !== 'zoneChange') return prepared;
   let to = replacedEvent.destination;
-  if (object.zone === to) return prepared;
+  if (
+    to === 'graveyard' &&
+    object.card.kind === 'creature' &&
+    object.card.replaceGraveyardFromAnywhereWithRevealAndShuffle === true
+  ) {
+    // CR 614.6: Blightsteel Colossus replacement — reveal and shuffle into owner's library instead.
+    const revealed = emit(prepared, {
+      type: 'libraryCardsRevealed',
+      player: object.owner,
+      oids: [oid],
+    });
+    const movedToLib = putOnLibrary(revealed, oid, 'top');
+    return shuffleLibrary(movedToLib, object.owner);
+  }
+  if (
+    object.zone === 'battlefield' &&
+    to !== 'exile' &&
+    ((trace.state.exileIfLeavesBattlefield ?? []).some(
+      (entry) => entry.oid === oid && entry.incarnation === (object.incarnation ?? 0),
+    ) ||
+      object.exileOnLeaveOrEndStep !== undefined)
+  ) {
+    to = 'exile';
+  }
+  const shuffleIntoLibrary = replacement.appliedIds.some((id) =>
+    id.endsWith(':graveyard-shuffle-into-library'),
+  );
+  const exileInsteadOfDyingCounters =
+    object.zone === 'battlefield' &&
+    to === 'exile' &&
+    replacement.appliedIds.some((id) => id.endsWith(':exile-instead-of-dying'))
+      ? abilitiesOf(trace.state, oid).find(
+          (ability) =>
+            ability.kind === 'static' &&
+            ability.scope === 'self' &&
+            ability.modification.kind === 'exileInsteadOfDying' &&
+            ability.modification.withCounters !== undefined,
+        )
+      : undefined;
+  const exileWithCounters =
+    exileInsteadOfDyingCounters?.kind === 'static' &&
+    exileInsteadOfDyingCounters.modification.kind === 'exileInsteadOfDying'
+      ? exileInsteadOfDyingCounters.modification.withCounters
+      : undefined;
+  if (object.zone === to) {
+    if (!shuffleIntoLibrary) return prepared;
+    const revealed = emit(prepared, { type: 'handRevealed', player: object.owner, oids: [oid] });
+    return shuffleLibrary(revealed, object.owner);
+  }
   const isCommander = trace.state.commander?.cards.includes(oid) === true;
   if (isCommander && (to === 'hand' || to === 'library')) {
     const [answer, ...rest] = trace.commanderRedirectAnswers ?? [];
@@ -609,6 +1420,14 @@ function commitMoveObject(
     if (answer) to = 'command';
   }
   const from = object.zone;
+  if (
+    to === 'battlefield' &&
+    (from === 'graveyard' || from === 'library') &&
+    object.card.kind === 'creature' &&
+    staticPlayerRuleApplies(prepared.state, object.owner, 'creatureCardsCantEnterFromGraveyardsOrLibraries')
+  ) {
+    return prepared;
+  }
   const attachmentSources =
     from === 'battlefield'
       ? trace.state.battlefield.filter(
@@ -628,14 +1447,52 @@ function commitMoveObject(
     departing === undefined
       ? undefined
       : {
+          cardTypes: [...departing.cardTypes],
           colors: [...departing.colors],
           subtypes: [...departing.subtypes],
           keywords: [...departing.keywords],
           ...(departing.keywordAbilities.some(({ kind }) => kind === 'infect')
             ? { infect: true as const }
             : {}),
+          ...(departing.keywordAbilities.some(({ kind }) => kind === 'wither')
+            ? { wither: true as const }
+            : {}),
+          // CR 603.10a: a "when this dies" ability counts the counters the creature carried as it died.
+          ...(Object.values(object.counters).some((count) => count > 0)
+            ? { counters: { ...object.counters } }
+            : {}),
+          ...(departingCreatureToughness === undefined ? {} : { toughness: departingCreatureToughness }),
         };
   const departingAbilities = departing === undefined ? undefined : [...departing.abilities];
+  const departingRecurrence =
+    departing === undefined ? [] : deathRecurrencesOf(departing.keywordAbilities, object.counters);
+  const departingHaunt =
+    (departing !== undefined &&
+      to === 'graveyard' &&
+      departing.keywordAbilities.some((ability) => ability.kind === 'haunt')) ||
+    (from === 'stack' &&
+      to === 'graveyard' &&
+      entry.resolvedSpell === true &&
+      (object.faceCard ?? object.card).keywordAbilities?.some((ability) => ability.kind === 'haunt') ===
+        true);
+  const departingSoulshift =
+    departing !== undefined && to === 'graveyard'
+      ? departing.keywordAbilities
+          .filter(
+            (ability): ability is Extract<typeof ability, { kind: 'soulshift' }> =>
+              ability.kind === 'soulshift',
+          )
+          .map((ability) => ability.count)
+      : [];
+  const departingAfterlife =
+    departing !== undefined && to === 'graveyard'
+      ? departing.keywordAbilities
+          .filter(
+            (ability): ability is Extract<typeof ability, { kind: 'afterlife' }> =>
+              ability.kind === 'afterlife',
+          )
+          .map((ability) => ability.count)
+      : [];
   const entering = to === 'battlefield';
   if (entering && counterPermanent !== undefined) {
     const recipient = getObject(prepared.state, counterPermanent);
@@ -657,16 +1514,28 @@ function commitMoveObject(
   // would be two different answers to `arrivalOf`'s question.
   const arrivalState =
     batch === undefined ? prepared.state : entryBatchEvaluationState(prepared.state, batch);
+  const enterTransformedForNight =
+    entering &&
+    hasTransformBackFace(object.card) &&
+    arrivalState.dayNight === 'night' &&
+    (object.card.keywordAbilities ?? []).some((kw) => kw.kind === 'daybound');
+  const transformedFace =
+    entering && (entry.transformed === true || enterTransformedForNight) && hasTransformBackFace(object.card)
+      ? (transformedPermanentFaceOf(object.card) ?? undefined)
+      : undefined;
   const evaluatedArrival: Arrival = entering
     ? arrivalOf(
         arrivalState,
         oid,
         nextController,
         entry.tapped ?? false,
-        enteringCard ?? modalLandFace,
+        transformedFace ?? enteringCard ?? modalLandFace,
         entry.chosenX ?? 0,
         optionalCounter ?? undefined,
         paidEntryLife,
+        tributeCounters,
+        revealedEntryCard,
+        entry.extraCounters,
       )
     : { state: arrivalState, tapped: false, counters: NO_COUNTERS, appliedIds: [] };
   const arrival: Arrival =
@@ -692,16 +1561,79 @@ function commitMoveObject(
   const reset = { ...object };
   const preserveFace = (from === 'exile' && to === 'stack') || (from === 'stack' && to === 'battlefield');
   const activeFace =
-    entering && modalLandFace !== undefined ? modalLandFace : preserveFace ? object.faceCard : undefined;
+    transformedFace !== undefined
+      ? transformedFace
+      : entering && modalLandFace !== undefined
+        ? modalLandFace
+        : preserveFace
+          ? object.faceCard
+          : undefined;
+  if (!(from === 'stack' && to === 'battlefield')) delete reset.bestowed;
+  if (!(from === 'stack' && to === 'battlefield')) delete reset.suspendHasteFor;
+  if (!(from === 'stack' && to === 'battlefield')) delete reset.evoked;
+  delete reset.echoPending;
+  delete reset.timeCounters;
+  delete reset.gainedBloodthirst;
+  delete reset.entersWithExtraPlusOnePlusOne;
+  delete reset.cantBeCountered;
   delete reset.faceCard;
+  delete reset.attachedToPlayer;
   delete reset.adventureCaster;
+  delete reset.flashbackCast;
+  delete reset.buybackPaid;
+  if (!(from === 'stack' && to === 'battlefield')) delete reset.escaped;
+  delete reset.exileIfWouldGoToGraveyard;
+  delete reset.flashbackGrant;
+  delete reset.castFromHand;
+  delete reset.castFromGraveyard;
+  delete reset.foretold;
+  if (!(from === 'stack' && to === 'battlefield')) {
+    delete reset.wasForetold;
+    delete reset.castFromExile;
+  }
+  delete reset.devouredCount;
+  delete reset.devouredSubtypes;
+  delete reset.lastExploited;
+  delete reset.noManaSpentToCast;
+  delete reset.monstrous;
+  if (to !== 'stack' && to !== 'battlefield') {
+    delete reset.faceDown;
+    delete reset.faceDownWard;
+  }
+  if (to !== 'battlefield') delete reset.exileInsteadOfLeavingBattlefield;
+  if (to !== 'stack') delete reset.hastedBySpentMana;
+  delete reset.exileCastPermission;
+  delete reset.exilePlayPermission;
+  delete reset.exileOnLeaveOrEndStep;
+  delete reset.faceDownInExile;
+  delete reset.graveyardCastPermission;
   const currentCopiableCard = from === 'battlefield' ? copiableValuesOf(trace.state, oid) : undefined;
   const departingCopiableCard = currentCopiableCard === object.card ? undefined : currentCopiableCard;
   delete reset.copiableCard;
+  const departingKicked = from === 'battlefield' ? object.kicked : undefined;
+  delete reset.kicked;
+  delete reset.lastKnownKicked;
+  delete reset.manaColorsSpent;
   delete reset.chosenPlayer;
   delete reset.chosenCardName;
+  delete reset.castFromHand;
+  delete reset.chosenCreatureType;
+  const departingChosenPermanentOid = from === 'battlefield' ? object.chosenPermanentOid : undefined;
+  const departingChosenPermanentIncarnation =
+    from === 'battlefield' ? object.chosenPermanentIncarnation : undefined;
+  delete reset.chosenPermanentOid;
+  delete reset.chosenPermanentIncarnation;
+  delete reset.lastKnownChosenPermanentOid;
+  delete reset.lastKnownChosenPermanentIncarnation;
+  delete reset.chosenBasicLandType;
+  delete reset.cantRegenerateThisTurn;
   delete reset.chosenColors;
   delete reset.lastKnownCopiableCard;
+  delete reset.lastKnownRecurrence;
+  delete reset.lastKnownHaunt;
+  delete reset.lastKnownSoulshift;
+  delete reset.lastKnownAfterlife;
+  delete reset.haunting;
   const departingLinkedExile = from === 'battlefield' ? object.linkedExile : undefined;
   delete reset.linkedExile;
   const returnOnDeparture = from === 'battlefield' ? object.returnFromExileOnDeparture : undefined;
@@ -711,47 +1643,136 @@ function commitMoveObject(
   // even when this engine deliberately keeps the physical card's oid stable.
   delete reset.linkedExileId;
   delete reset.loyaltyActivatedTurn;
+  delete reset.loyaltyActivationsThisTurn;
   delete reset.activationLimitedTurns;
   delete reset.battlefieldTimestamp;
   delete reset.protector;
   delete reset.siegeDefeatPending;
+  delete reset.renowned;
+  delete reset.tributePaid;
+  delete reset.enteredTurn;
+  delete reset.chosenTriggerModes;
   // A held permanent that changed zones is a new object and owes nothing
   // (CR 400.7). Bouncing your own creature out from under a Sleep is a real
   // line, and the debt following it back would be the kernel remembering a
   // permanent that no longer exists.
   delete reset.skipsNextUntap;
+  // CR 702.95e: a creature that leaves the battlefield is no longer paired,
+  // and the object that returns is a new one with no partner (CR 400.7).
+  delete reset.pair;
+  delete reset.skipsUntapOf;
+  delete reset.controlledSourceUntapHolds;
+  delete reset.unlockedDoors;
+  delete reset.suspected;
+  delete reset.goadedUntilNextTurnBy;
+  const departingPlusOnePlusOneCounters =
+    from === 'battlefield' ? counterCount(object.counters, 'plusOnePlusOne') : undefined;
+  const departingChargeCounters =
+    from === 'battlefield' ? counterCount(object.counters, 'charge') : undefined;
   if (entering) {
     delete reset.lastKnownSourceCharacteristics;
     delete reset.lastKnownAbilities;
     delete reset.lastKnownController;
     delete reset.lastKnownLinkedExile;
+    delete reset.lastKnownPlusOnePlusOneCounters;
+    delete reset.lastKnownChargeCounters;
   }
   const battlefieldTimestamp = entering ? arrival.state.nextId : undefined;
+  const enteringRoom = entering && isSplitRoom(object.card);
+  const castRoomDoor: 0 | 1 | undefined =
+    enteringRoom && from === 'stack' && object.faceCard !== undefined
+      ? object.faceCard.name === object.card.splitRoom.faces[0].name
+        ? 0
+        : object.faceCard.name === object.card.splitRoom.faces[1].name
+          ? 1
+          : undefined
+      : undefined;
+  const initialUnlockedDoors: readonly [boolean, boolean] | undefined = enteringRoom
+    ? castRoomDoor === 0
+      ? [true, false]
+      : castRoomDoor === 1
+        ? [false, true]
+        : [false, false]
+    : undefined;
   let moved: GameObject = detached({
     ...reset,
     zone: to,
     incarnation: (object.incarnation ?? 0) + 1,
     controller: nextController,
-    tapped: arrival.tapped,
+    tapped:
+      arrival.tapped ||
+      (entering &&
+        (arrival.state.turn.permanentsEnterTappedThisTurn === true ||
+          (printedCardTypes(enteringCard ?? activeFace ?? object.card).includes('creature') &&
+            staticPlayerRuleApplies(arrival.state, nextController, 'creaturesOpponentsControlEnterTapped')) ||
+          (printedCardTypes(enteringCard ?? activeFace ?? object.card).some(
+            (type) => type === 'artifact' || type === 'creature' || type === 'land',
+          ) &&
+            staticPlayerRuleApplies(
+              arrival.state,
+              nextController,
+              'artifactsCreaturesAndLandsOpponentsControlEnterTapped',
+            )))),
     damage: 0,
     deathtouched: false,
     counters: arrival.counters,
     summoningSick: entering,
-    ...(activeFace === undefined ? {} : { faceCard: activeFace }),
+    ...(entering && entry.faceDown === true ? { faceDown: true as const } : {}),
+    ...(entering && entry.faceDownWard === true ? { faceDownWard: true as const } : {}),
+    ...(activeFace === undefined || enteringRoom ? {} : { faceCard: activeFace }),
+    ...(initialUnlockedDoors === undefined ? {} : { unlockedDoors: initialUnlockedDoors }),
     ...(entering && enteringCard !== null && enteringCard !== undefined
       ? { copiableCard: enteringCard }
       : {}),
+    ...(from === 'stack' && entering && object.kicked !== undefined ? { kicked: object.kicked } : {}),
+    ...(from === 'stack' && entering && object.castFromHand === true ? { castFromHand: true as const } : {}),
+    ...(from === 'stack' && entering && object.wasForetold === true ? { wasForetold: true as const } : {}),
+    ...(from === 'stack' && entering && object.castFromExile === true
+      ? { castFromExile: true as const }
+      : {}),
+    ...(entering && devouredCount !== undefined ? { devouredCount } : {}),
+    ...(entering && devouredSubtypes !== undefined ? { devouredSubtypes } : {}),
+    ...(from === 'stack' && entering && object.manaColorsSpent !== undefined
+      ? { manaColorsSpent: [...object.manaColorsSpent] }
+      : {}),
     ...(entering && chosenPlayer !== undefined ? { chosenPlayer } : {}),
     ...(entering && chosenCardName !== undefined ? { chosenCardName } : {}),
+    ...(entering && chosenCreatureType !== undefined ? { chosenCreatureType } : {}),
+    ...(entering && chosenBasicLandType !== undefined ? { chosenBasicLandType } : {}),
     ...(entering && chosenColors !== undefined ? { chosenColors: [...chosenColors] } : {}),
+    ...(entering && tributePaid !== undefined ? { tributePaid } : {}),
+    ...(entering ? { enteredTurn: arrival.state.turn.number } : {}),
+    ...(entering &&
+    (enteringCard ?? activeFace ?? object.card).keywordAbilities?.some(({ kind }) => kind === 'echo') === true
+      ? { echoPending: true as const }
+      : {}),
     ...(battlefieldTimestamp === undefined ? {} : { battlefieldTimestamp }),
     ...(departingCharacteristics === undefined
       ? {}
       : { lastKnownSourceCharacteristics: departingCharacteristics }),
     ...(departingAbilities === undefined ? {} : { lastKnownAbilities: departingAbilities }),
-    ...(departing === undefined ? {} : { lastKnownController: departing.controller }),
+    ...(departingPlusOnePlusOneCounters === undefined
+      ? {}
+      : { lastKnownPlusOnePlusOneCounters: departingPlusOnePlusOneCounters }),
+    ...(departingChargeCounters === undefined ? {} : { lastKnownChargeCounters: departingChargeCounters }),
+    ...(departingRecurrence.length === 0 ? {} : { lastKnownRecurrence: departingRecurrence }),
+    ...(departingHaunt ? { lastKnownHaunt: true as const } : {}),
+    ...(departingSoulshift.length > 0 ? { lastKnownSoulshift: departingSoulshift } : {}),
+    ...(departingAfterlife.length > 0 ? { lastKnownAfterlife: departingAfterlife } : {}),
+    ...(departing !== undefined
+      ? { lastKnownController: departing.controller }
+      : departingHaunt
+        ? { lastKnownController: object.controller }
+        : {}),
     ...(departingLinkedExile === undefined ? {} : { lastKnownLinkedExile: [...departingLinkedExile] }),
+    ...(departingKicked === undefined ? {} : { lastKnownKicked: departingKicked }),
     ...(departingCopiableCard === undefined ? {} : { lastKnownCopiableCard: departingCopiableCard }),
+    ...(departingChosenPermanentOid === undefined
+      ? {}
+      : { lastKnownChosenPermanentOid: departingChosenPermanentOid }),
+    ...(departingChosenPermanentIncarnation === undefined
+      ? {}
+      : { lastKnownChosenPermanentIncarnation: departingChosenPermanentIncarnation }),
   });
 
   // A token that leaves the battlefield goes where it was headed, like anything
@@ -764,15 +1785,66 @@ function commitMoveObject(
   // ever emitted one. the flagship set's whole economy is a Monster dying and
   // leaving a part, so that was not a corner.
   let state = removeFromZone(arrival.state, object);
+  const privateExile =
+    from === 'exile'
+      ? state.tokenLinkedExiles?.find(
+          (reference) =>
+            reference.card?.oid === oid && reference.card.incarnation === (object.incarnation ?? 0),
+        )
+      : undefined;
+  if (privateExile?.triggered === true) {
+    const remaining = state.tokenLinkedExiles!.filter((reference) => reference.id !== privateExile.id);
+    const { tokenLinkedExiles: _departed, ...rest } = state;
+    state = remaining.length === 0 ? rest : { ...rest, tokenLinkedExiles: remaining };
+  }
   if (battlefieldTimestamp !== undefined) state = { ...state, nextId: battlefieldTimestamp + 1 };
   state = putObject(state, moved);
   state = addToZone(state, moved, to);
+  if (to === 'graveyard' && !moved.token) {
+    state = recordGraveyardEntryMetadata(state, oid, from);
+    state = {
+      ...state,
+      turn: {
+        ...state.turn,
+        graveyardEntriesThisTurn: [
+          ...(state.turn.graveyardEntriesThisTurn ?? []),
+          { oid, incarnation: moved.incarnation ?? 0 },
+        ],
+      },
+    };
+  }
   if (isCommander && state.commander !== undefined) {
     const returns = state.commander.returns.filter((card) => card !== oid);
     if (to === 'graveyard' || to === 'exile') returns.push(oid);
     state = { ...state, commander: { ...state.commander, returns } };
   }
   if (from === 'battlefield') state = removeObjectFromCombat(state, oid);
+  if (from === 'battlefield') {
+    const departedIncarnation = object.incarnation ?? 0;
+    for (const exiledOid of state.exile) {
+      const exiled = tryObject(state, exiledOid);
+      if (exiled?.haunting?.oid === oid && exiled.haunting.incarnation === departedIncarnation) {
+        const { haunting: _ended, ...unhaunted } = exiled;
+        state = putObject(state, unhaunted);
+      }
+    }
+  }
+  if (from === 'battlefield' && departing !== undefined) {
+    state = {
+      ...state,
+      turn: {
+        ...state.turn,
+        battlefieldDeparturesThisTurn: [
+          ...(state.turn.battlefieldDeparturesThisTurn ?? []),
+          {
+            controller: departing.controller,
+            creature: departing.cardTypes.includes('creature'),
+            died: to === 'graveyard',
+          },
+        ],
+      },
+    };
+  }
   if (from === 'battlefield' && to === 'graveyard') {
     state = {
       ...state,
@@ -782,6 +1854,69 @@ function commitMoveObject(
           ...state.turn.battlefieldToGraveyardThisTurn,
           { oid, incarnation: moved.incarnation ?? 0 },
         ],
+        ...(departing?.cardTypes.includes('creature') === true
+          ? {
+              creaturesPutIntoGraveyardThisTurn: [
+                ...(state.turn.creaturesPutIntoGraveyardThisTurn ?? []),
+                object.owner,
+              ],
+            }
+          : {}),
+      },
+    };
+    const dyingWatchers = state.turn.watchCreatureDamageDiesLifeLoss;
+    const damagePairs = state.turn.damagedByThisTurn;
+    if (
+      dyingWatchers !== undefined &&
+      dyingWatchers.length > 0 &&
+      damagePairs !== undefined &&
+      departing !== undefined &&
+      departing.cardTypes.includes('creature')
+    ) {
+      const deadIncarnation = object.incarnation ?? 0;
+      let totalLoss = 0;
+      for (const watch of dyingWatchers) {
+        const hit = damagePairs.some(
+          (pair) =>
+            pair.targetOid === oid &&
+            pair.targetIncarnation === deadIncarnation &&
+            pair.sourceOid === watch.watcherOid &&
+            pair.sourceIncarnation === watch.watcherIncarnation,
+        );
+        if (hit) totalLoss += watch.lifeLoss;
+      }
+      if (totalLoss > 0) {
+        const seatController = departing.controller;
+        state = updatePlayer(state, seatController, (seat) => ({
+          ...seat,
+          life: seat.life - totalLoss,
+        }));
+      }
+    }
+  }
+  if (to === 'graveyard' && !moved.token) {
+    const owner = moved.owner;
+    const prevGy = state.turn.cardsPutIntoGraveyardThisTurn ?? [0, 0];
+    const nextGy: readonly [number, number] =
+      owner === 0 ? [prevGy[0] + 1, prevGy[1]] : [prevGy[0], prevGy[1] + 1];
+    state = {
+      ...state,
+      turn: { ...state.turn, cardsPutIntoGraveyardThisTurn: nextGy },
+    };
+  }
+  if (entering && characteristicsOf(state, oid)?.cardTypes.includes('land') === true) {
+    const seats = state.turn.playersWhoHadLandEnterThisTurn ?? [];
+    const counts = state.turn.landsEnteredThisTurnByPlayer ?? ([0, 0] as const);
+    const nextCounts: readonly [number, number] =
+      nextController === 0 ? [counts[0] + 1, counts[1]] : [counts[0], counts[1] + 1];
+    state = {
+      ...state,
+      turn: {
+        ...state.turn,
+        landsEnteredThisTurnByPlayer: nextCounts,
+        ...(seats.includes(nextController)
+          ? {}
+          : { playersWhoHadLandEnterThisTurn: [...seats, nextController] }),
       },
     };
   }
@@ -805,6 +1940,21 @@ function commitMoveObject(
       state = putObject(state, moved);
       completedArrival = { ...completedArrival, counters };
     }
+    // CR 714.3a: a Saga enters the battlefield with a lore counter on it.
+    const enteringCard = copiableValuesOf(state, oid);
+    if (enteringCard.kind === 'enchantment' && enteringCard.sagaChapters !== undefined) {
+      const counters = setCounterCount(completedArrival.counters, 'lore', 1);
+      moved = { ...moved, counters };
+      state = putObject(state, moved);
+      completedArrival = { ...completedArrival, counters };
+    }
+    // CR 702.145b: if a permanent with daybound enters and it is neither day nor night, it becomes day.
+    if (
+      state.dayNight === undefined &&
+      (enteringCard.keywordAbilities ?? []).some((kw) => kw.kind === 'daybound')
+    ) {
+      state = { ...state, dayNight: 'day' };
+    }
   }
 
   // A permanent's printed static abilities exist exactly while it is on the
@@ -824,7 +1974,7 @@ function commitMoveObject(
     const withoutSource = state.continuous.filter((effect) => !sourceExpired.includes(effect));
     const detachedSubject = detachEffectsFromSubject(withoutSource, oid);
     expired = [...sourceExpired, ...detachedSubject.expired];
-    state = { ...state, continuous: detachedSubject.effects };
+    state = pruneExpiredControlledSourceUntapHolds({ ...state, continuous: detachedSubject.effects });
   }
   if (from === 'battlefield') {
     // Two sweeps over one array, and the split is the point. The regeneration
@@ -865,7 +2015,9 @@ function commitMoveObject(
   if (from === 'battlefield' && state.turnCombatRules.length > 0) {
     state = {
       ...state,
-      turnCombatRules: state.turnCombatRules.filter((imposed) => imposed.subject !== oid),
+      turnCombatRules: state.turnCombatRules.filter(
+        (imposed) => !('subject' in imposed) || imposed.subject !== oid,
+      ),
     };
   }
   if (from === 'battlefield' && state.detentions.length > 0) {
@@ -905,6 +2057,15 @@ function commitMoveObject(
     };
   }
 
+  const enteringPrivateExile =
+    to === 'exile'
+      ? state.tokenLinkedExiles?.find(
+          (reference) => reference.card?.oid === oid && reference.card.incarnation === moved.incarnation,
+        )
+      : undefined;
+  const identityVisibleTo =
+    enteringPrivateExile?.controller ??
+    (to === 'hand' || to === 'library' ? privateExile?.controller : undefined);
   let next = withState(prepared, state);
   for (const id of arrival.appliedIds) {
     next = emit(next, { type: 'replacementApplied', id, event: 'enters' });
@@ -918,12 +2079,16 @@ function commitMoveObject(
     from,
     to,
     owner: object.owner,
+    ...(identityVisibleTo === undefined ? {} : { identityVisibleTo }),
     ...(lastKnownController === undefined ? {} : { lastKnownController }),
     ...(attachedSources === undefined ? {} : { attachedSources }),
     ...(departingCreaturePower === undefined ? {} : { departingCreaturePower }),
     ...(departingCreatureToughness === undefined ? {} : { departingCreatureToughness }),
     ...(departingBattlefieldIncarnation === undefined ? {} : { departingBattlefieldIncarnation }),
   });
+  if (from === 'graveyard' && to === 'exile') {
+    next = emit(next, { type: 'cardsExiledFromGraveyard', player: object.owner, count: 1 });
+  }
   if (expired.length > 0) {
     next = emit(next, { type: 'continuousEffectsExpired', ids: expired.map((effect) => effect.id) });
   }
@@ -933,8 +2098,280 @@ function commitMoveObject(
       ? returnExiledOnDeparture(next, returnOnDeparture)
       : { ...next, departureReturns: [...next.departureReturns, ...returnOnDeparture] };
   }
+  if (shuffleIntoLibrary) {
+    const revealed = emit(next, { type: 'handRevealed', player: object.owner, oids: [oid] });
+    return shuffleLibrary(revealed, object.owner);
+  }
+  if (exileWithCounters !== undefined && to === 'exile') {
+    const exiledObj = tryObject(next.state, oid);
+    if (exiledObj?.zone === 'exile') {
+      return withState(
+        next,
+        putObject(next.state, {
+          ...exiledObj,
+          counters: setCounterCount(exiledObj.counters, exileWithCounters.counter, exileWithCounters.count),
+        }),
+      );
+    }
+  }
+  if (from === 'battlefield' && to === 'graveyard' && !object.token) {
+    const watches = next.state.turn.deathReturnTappedThisTurn ?? [];
+    const matchIdx = watches.findIndex(
+      (entry) => entry.oid === oid && entry.incarnation === (object.incarnation ?? 0),
+    );
+    if (matchIdx >= 0) {
+      const remaining = watches.filter((_, i) => i !== matchIdx);
+      const consumed = withState(next, {
+        ...next.state,
+        turn: { ...next.state.turn, deathReturnTappedThisTurn: remaining },
+      });
+      const currentObj = tryObject(consumed.state, oid);
+      if (currentObj?.zone === 'graveyard') {
+        return moveObject(consumed, oid, 'battlefield', { tapped: true });
+      }
+      return consumed;
+    }
+  }
   if (!entering) return next;
-  return completeArrival(next, oid, completedArrival, resolved.auraHost ?? undefined);
+  let arrived = completeArrival(
+    next,
+    oid,
+    completedArrival,
+    resolved.auraHost ?? undefined,
+    resolved.auraHostPlayer ?? entry.auraHostPlayer,
+  );
+  if (currentEntryReplacement?.kind === 'chooseAnotherCreatureYouControl') {
+    const otherCreatures = arrived.state.battlefield.filter(
+      (candidate) =>
+        candidate !== oid &&
+        controllerOf(arrived.state, candidate) === nextController &&
+        isCreatureObject(arrived.state, candidate),
+    );
+    if (otherCreatures.length > 0) {
+      const best = [...otherCreatures].sort(
+        (a, b) => powerOf(arrived.state, b) - powerOf(arrived.state, a) || a.localeCompare(b),
+      )[0]!;
+      const bestObj = tryObject(arrived.state, best);
+      const selfObj = tryObject(arrived.state, oid);
+      if (selfObj !== undefined && bestObj !== undefined) {
+        arrived = withState(
+          arrived,
+          putObject(arrived.state, {
+            ...selfObj,
+            chosenPermanentOid: best,
+            chosenPermanentIncarnation: bestObj.incarnation ?? 0,
+          }),
+        );
+      }
+    }
+  }
+  if (currentEntryReplacement?.kind === 'exileAnyNumberFromGraveyard') {
+    const candidates = selectPrintedByCardFilter(
+      arrived.state,
+      arrived.state.players[nextController].graveyard,
+      currentEntryReplacement.filter,
+    );
+    const linked: { readonly oid: ObjectId; readonly linkId: number }[] = [];
+    for (const candidateOid of candidates) {
+      arrived = moveObject(arrived, candidateOid, 'exile');
+      const exiledObj = tryObject(arrived.state, candidateOid);
+      if (exiledObj?.zone === 'exile') {
+        const linkId = arrived.state.nextLinkedExileId ?? 0;
+        arrived = withState(arrived, {
+          ...putObject(arrived.state, { ...exiledObj, linkedExileId: linkId }),
+          nextLinkedExileId: linkId + 1,
+        });
+        linked.push({ oid: candidateOid, linkId });
+      }
+    }
+    if (linked.length > 0) {
+      const sourceNow = tryObject(arrived.state, oid);
+      if (sourceNow?.zone === 'battlefield') {
+        arrived = withState(
+          arrived,
+          putObject(arrived.state, {
+            ...sourceNow,
+            linkedExile: [...(sourceNow.linkedExile ?? []), ...linked],
+          }),
+        );
+      }
+    }
+  }
+  // Ashling's Prerogative: default parity choice on entry, and tap non-matching entering creatures.
+  if (currentEntryReplacement?.kind === 'chooseParity') {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield') {
+      arrived = withState(arrived, putObject(arrived.state, { ...entered, chosenParity: 'even' }));
+    }
+  }
+  {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield' && entered.card.kind === 'creature' && !entered.tapped) {
+      const paritySource = arrived.state.battlefield
+        .map((id) => tryObject(arrived.state, id))
+        .find(
+          (o) =>
+            o !== undefined &&
+            o.chosenParity !== undefined &&
+            o.card.abilities.some(
+              (ab) => ab.kind === 'staticGameRule' && ab.rule === 'oddEvenParityEnterTapped',
+            ),
+        );
+      if (paritySource?.chosenParity !== undefined) {
+        const mv = cardManaValue(entered.card);
+        const matches = paritySource.chosenParity === 'even' ? mv % 2 === 0 : mv % 2 === 1;
+        if (!matches) {
+          arrived = withState(arrived, putObject(arrived.state, { ...entered, tapped: true }));
+        }
+      }
+    }
+  }
+  // CR 702.75: Hideaway N — look at top N cards of library, exile highest-MV face down linked to this permanent, rest on bottom.
+  {
+    const entered = tryObject(arrived.state, oid);
+    const hideaway =
+      entered?.zone === 'battlefield'
+        ? entered.card.keywordAbilities?.find((k) => k.kind === 'hideaway')
+        : undefined;
+    if (entered?.zone === 'battlefield' && hideaway?.kind === 'hideaway') {
+      const lib = arrived.state.players[nextController].library;
+      const top = lib.slice(0, hideaway.count);
+      if (top.length > 0) {
+        const chosen = [...top].sort((a, b) => {
+          const ca = tryObject(arrived.state, a)?.card;
+          const cb = tryObject(arrived.state, b)?.card;
+          return (cb === undefined ? 0 : cardManaValue(cb)) - (ca === undefined ? 0 : cardManaValue(ca));
+        })[0]!;
+        const rest = top.filter((id) => id !== chosen);
+        arrived = withState(
+          arrived,
+          updatePlayer(arrived.state, nextController, (p) => ({
+            ...p,
+            library: [...p.library.slice(top.length), ...rest],
+          })),
+        );
+        arrived = moveObject(arrived, chosen, 'exile');
+        const exiledObj = tryObject(arrived.state, chosen);
+        const srcNow = tryObject(arrived.state, oid);
+        if (exiledObj?.zone === 'exile' && srcNow?.zone === 'battlefield') {
+          const linkId = arrived.state.nextLinkedExileId ?? 0;
+          arrived = withState(arrived, {
+            ...putObject(arrived.state, { ...exiledObj, linkedExileId: linkId }),
+            nextLinkedExileId: linkId + 1,
+          });
+          const srcAfter = tryObject(arrived.state, oid)!;
+          arrived = withState(
+            arrived,
+            putObject(arrived.state, {
+              ...srcAfter,
+              linkedExile: [...(srcAfter.linkedExile ?? []), { oid: chosen, linkId }],
+            }),
+          );
+        }
+      }
+    }
+  }
+  // CR 702.72: Champion — exile another matching permanent you control (returning on departure) or sacrifice self.
+  {
+    const entered = tryObject(arrived.state, oid);
+    const champion =
+      entered?.zone === 'battlefield'
+        ? entered.card.keywordAbilities?.find((k) => k.kind === 'champion')
+        : undefined;
+    if (entered?.zone === 'battlefield' && champion?.kind === 'champion') {
+      const candidate = arrived.state.battlefield.find((otherId) => {
+        if (otherId === oid) return false;
+        const other = tryObject(arrived.state, otherId);
+        if (other === undefined || controllerOf(arrived.state, otherId) !== nextController) return false;
+        return champion.filter === 'creature'
+          ? hasCardType(arrived.state, otherId, 'creature')
+          : hasSubtype(arrived.state, otherId, champion.filter);
+      });
+      if (candidate === undefined) {
+        arrived = moveObject(arrived, oid, 'graveyard');
+      } else {
+        arrived = moveObject(arrived, candidate, 'exile');
+        const exiled = tryObject(arrived.state, candidate);
+        const srcNow = tryObject(arrived.state, oid);
+        if (exiled?.zone === 'exile' && srcNow?.zone === 'battlefield') {
+          arrived = withState(
+            arrived,
+            putObject(arrived.state, {
+              ...srcNow,
+              returnFromExileOnDeparture: [
+                ...(srcNow.returnFromExileOnDeparture ?? []),
+                { oid: candidate, incarnation: exiled.incarnation ?? 0 },
+              ],
+            }),
+          );
+          // Fire any `selfChampions` trigger (Mistbind Clique).
+          const opp = nextController === 0 ? (1 as const) : (0 as const);
+          for (let i = 0; i < srcNow.card.abilities.length; i += 1) {
+            const ab = srcNow.card.abilities[i]!;
+            if (
+              ab.kind === 'triggered' &&
+              ab.condition === 'structured' &&
+              ab.event?.kind === 'selfChampions'
+            ) {
+              const stackNextId = arrived.state.nextId;
+              arrived = withState(arrived, {
+                ...arrived.state,
+                nextId: stackNextId + 1,
+                stack: [
+                  ...arrived.state.stack,
+                  {
+                    oid: abilityObjectId(stackNextId),
+                    controller: nextController,
+                    targets: ab.effects.map((e) =>
+                      e.kind === 'tapAllLandsTargetPlayerControls'
+                        ? ({ kind: 'player', player: opp } as const)
+                        : null,
+                    ),
+                    ability: { sourceOid: oid, index: i },
+                    sourceCard: srcNow.card,
+                    mode: null,
+                    triggerContext: { kind: 'structured' },
+                    x: null,
+                    sourceCharacteristics: null,
+                  },
+                ],
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return from === 'stack' && object.hastedBySpentMana === true
+    ? grantHasteUntilEndOfTurn(arrived, oid)
+    : arrived;
+}
+
+function grantHasteUntilEndOfTurn(trace: Trace, oid: ObjectId): Trace {
+  const id = continuousEffectId(trace.state.nextId);
+  const granted: ContinuousEffect = {
+    id,
+    kind: 'abilityChange',
+    layer: '6',
+    affects: objectFilter({ oids: [oid] }),
+    addKeywords: ['haste'],
+    addKeywordAbilities: [],
+    removeKeywords: [],
+    removeKeywordAbilities: [],
+    addAbilities: [],
+    prohibitActivation: false,
+    removeAll: false,
+    duration: 'endOfTurn',
+    timestamp: trace.state.nextId,
+    sourceOid: oid,
+    enabledWhile: null,
+  };
+  const granting = withState(trace, {
+    ...trace.state,
+    nextId: trace.state.nextId + 1,
+    continuous: [...trace.state.continuous, granted],
+  });
+  return emit(granting, { type: 'keywordGranted', id, targetOid: oid, keyword: 'haste', layer: '6' });
 }
 
 function commitBattlefieldEntry(
@@ -998,7 +2435,13 @@ export function moveObjectsToBattlefieldSimultaneously(
 export function answerEntryCopy(trace: Trace, copyOf: ObjectId | null): Trace {
   const pending = trace.state.pendingEntryCopy;
   if (pending === undefined) throw new Error('answerEntryCopy: no copy-as-entry choice is pending');
-  const copiedCard = copyOf === null ? null : copiableValuesOf(trace.state, copyOf);
+  const copiedCard =
+    copyOf === null
+      ? null
+      : cardWithCopyException(
+          copySnapshotOf(trace.state, copyOf),
+          copiableCardOf(getObject(trace.state, pending.oid)),
+        );
   const { pendingEntryCopy: _answered, ...withoutPending } = trace.state;
   const cleared = withState(trace, {
     ...withoutPending,
@@ -1072,6 +2515,33 @@ export function answerEntryCharacteristics(trace: Trace, mode: number): Trace {
   );
 }
 
+/** CR 702.82a: commits a creature entering after its Devour sacrifices are finished. */
+export function finishDevourEntryChoice(
+  trace: Trace,
+  entry: PendingBattlefieldEntry,
+  count: number | 'X',
+  sacrificedCount: number,
+  sacrificedSubtypes: readonly (readonly string[])[],
+): Trace {
+  const counters = devourCountersFor(count, sacrificedCount);
+  const update: Partial<ResolvedEntryChoices> = {
+    devouredCount: sacrificedCount,
+    devouredSubtypes: sacrificedSubtypes,
+    ...(counters > 0 ? { optionalCounter: { counter: 'plusOnePlusOne', count: counters } } : {}),
+  };
+  if (trace.state.pendingBattlefieldEntryBatch !== undefined) {
+    return answerBattlefieldEntryBatch(trace, entry.oid, update, commitBattlefieldEntry);
+  }
+  const { oid, controller, tapped, chosenX, ...priorChoices } = entry;
+  return moveObjectWithEntryChoices(
+    trace,
+    oid,
+    'battlefield',
+    { controller, tapped, chosenX },
+    { ...priorChoices, ...update },
+  );
+}
+
 /** Finishes an optional as-entry counter choice without moving the object early. */
 export function answerEntryOptionalCounter(trace: Trace, accept: boolean): Trace {
   const pending = trace.state.pendingEntryOptionalCounterChoice;
@@ -1083,14 +2553,12 @@ export function answerEntryOptionalCounter(trace: Trace, accept: boolean): Trace
     ...withoutPending,
     turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
   });
-  const optionalCounter = accept ? { counter: pending.counter, count: pending.count } : null;
+  const update: Partial<ResolvedEntryChoices> =
+    pending.tribute === true
+      ? { tributePaid: accept, ...(accept ? { tributeCounters: pending.count } : {}) }
+      : { optionalCounter: accept ? { counter: pending.counter, count: pending.count } : null };
   if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
-    return answerBattlefieldEntryBatch(
-      cleared,
-      pending.entry.oid,
-      { optionalCounter },
-      commitBattlefieldEntry,
-    );
+    return answerBattlefieldEntryBatch(cleared, pending.entry.oid, update, commitBattlefieldEntry);
   }
   const { oid, controller, tapped, chosenX, ...priorChoices } = pending.entry;
   return moveObjectWithEntryChoices(
@@ -1098,7 +2566,7 @@ export function answerEntryOptionalCounter(trace: Trace, accept: boolean): Trace
     oid,
     'battlefield',
     { controller, tapped, chosenX },
-    { ...priorChoices, optionalCounter },
+    { ...priorChoices, ...update },
   );
 }
 
@@ -1129,6 +2597,64 @@ export function answerEntryPayLife(trace: Trace, pay: boolean): Trace {
     'battlefield',
     { controller, tapped, chosenX },
     { ...priorChoices, paidEntryLife: pay },
+  );
+}
+
+export function answerEntryRevealSubtype(trace: Trace, reveal: boolean): Trace {
+  const pending = trace.state.pendingEntryRevealSubtypeChoice;
+  if (pending === undefined) {
+    throw new Error('answerEntryRevealSubtype: no entry reveal choice is pending');
+  }
+  const { pendingEntryRevealSubtypeChoice: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, {
+    ...withoutPending,
+    turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
+  });
+  if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
+    return answerBattlefieldEntryBatch(
+      cleared,
+      pending.entry.oid,
+      { revealedEntryCard: reveal },
+      commitBattlefieldEntry,
+    );
+  }
+  const { oid, controller, tapped, chosenX, ...priorChoices } = pending.entry;
+  return moveObjectWithEntryChoices(
+    cleared,
+    oid,
+    'battlefield',
+    { controller, tapped, chosenX },
+    { ...priorChoices, revealedEntryCard: reveal },
+  );
+}
+
+export function answerEntryLandSacrifice(trace: Trace, sacrifices: readonly ObjectId[] | null): Trace {
+  const pending = trace.state.pendingEntryLandSacrificeChoice;
+  if (pending === undefined) throw new Error('answerEntryLandSacrifice: no entry sacrifice is pending');
+  const { pendingEntryLandSacrificeChoice: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, {
+    ...withoutPending,
+    turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
+  });
+  const paid =
+    sacrifices === null
+      ? cleared
+      : departTogether(cleared, (current) =>
+          [...sacrifices]
+            .sort()
+            .reduce((next, oid) => sacrificePermanent(next, oid, pending.player), current),
+        );
+  const choices = { paidEntryLands: sacrifices !== null };
+  if (paid.state.pendingBattlefieldEntryBatch !== undefined) {
+    return answerBattlefieldEntryBatch(paid, pending.entry.oid, choices, commitBattlefieldEntry);
+  }
+  const { oid, controller, tapped, chosenX, ...priorChoices } = pending.entry;
+  return moveObjectWithEntryChoices(
+    paid,
+    oid,
+    'battlefield',
+    { controller, tapped, chosenX },
+    { ...priorChoices, ...choices },
   );
 }
 
@@ -1163,7 +2689,59 @@ export function answerEntryColors(trace: Trace, colors: readonly [Color, Color])
     ...withoutPending,
     turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
   });
-  const choices = { copiedCard: pending.copiedCard, chosenColors: colors } as const;
+  const choices = {
+    copiedCard: pending.copiedCard,
+    chosenColors: colors,
+    ...(pending.auraHost === undefined ? {} : { auraHost: pending.auraHost }),
+  } as const;
+  if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
+    return answerBattlefieldEntryBatch(cleared, pending.oid, choices, commitBattlefieldEntry);
+  }
+  return moveObjectWithEntryChoices(
+    cleared,
+    pending.oid,
+    'battlefield',
+    { controller: pending.controller, tapped: pending.tapped },
+    choices,
+  );
+}
+
+export function answerEntryCreatureType(trace: Trace, creatureType: string): Trace {
+  const pending = trace.state.pendingEntryCreatureTypeChoice;
+  if (pending === undefined)
+    throw new Error('answerEntryCreatureType: no entry creature type choice is pending');
+  const { pendingEntryCreatureTypeChoice: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, {
+    ...withoutPending,
+    turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
+  });
+  const choices = { copiedCard: pending.copiedCard, chosenCreatureType: creatureType } as const;
+  if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
+    return answerBattlefieldEntryBatch(cleared, pending.oid, choices, commitBattlefieldEntry);
+  }
+  return moveObjectWithEntryChoices(
+    cleared,
+    pending.oid,
+    'battlefield',
+    { controller: pending.controller, tapped: pending.tapped },
+    choices,
+  );
+}
+
+export function answerEntryBasicLandType(trace: Trace, basicLandType: BasicLandType): Trace {
+  const pending = trace.state.pendingEntryBasicLandTypeChoice;
+  if (pending === undefined)
+    throw new Error('answerEntryBasicLandType: no entry basic land type choice is pending');
+  const { pendingEntryBasicLandTypeChoice: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, {
+    ...withoutPending,
+    turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
+  });
+  const choices = {
+    copiedCard: pending.copiedCard,
+    chosenBasicLandType: basicLandType,
+    ...(pending.auraHost === undefined ? {} : { auraHost: pending.auraHost }),
+  } as const;
   if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
     return answerBattlefieldEntryBatch(cleared, pending.oid, choices, commitBattlefieldEntry);
   }
@@ -1181,10 +2759,23 @@ export function answerEntryCardName(trace: Trace, name: string): Trace {
   const pending = trace.state.pendingEntryCardNameChoice;
   if (pending === undefined) throw new Error('answerEntryCardName: no entry card-name choice is pending');
   const { pendingEntryCardNameChoice: _answered, ...withoutPending } = trace.state;
-  const cleared = withState(trace, {
+  const entryObj = lookupObject(trace.state.objects, pending.oid);
+  const lookAtOpp =
+    entryObj?.card.kind === 'artifact' &&
+    entryObj.card.entryReplacement?.kind === 'chooseCardName' &&
+    entryObj.card.entryReplacement.lookAtOpponentHand === true;
+  let cleared = withState(trace, {
     ...withoutPending,
     turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
   });
+  if (lookAtOpp) {
+    const opp: PlayerId = pending.controller === 0 ? 1 : 0;
+    cleared = emit(cleared, {
+      type: 'handRevealed',
+      player: opp,
+      oids: [...cleared.state.players[opp].hand],
+    });
+  }
   const choices = { copiedCard: pending.copiedCard, chosenCardName: name } as const;
   if (cleared.state.pendingBattlefieldEntryBatch !== undefined) {
     return answerBattlefieldEntryBatch(cleared, pending.oid, choices, commitBattlefieldEntry);
@@ -1249,9 +2840,36 @@ export function tapObject(trace: Trace, oid: ObjectId): Trace {
  * hold announces itself at the untap step it eats, which is where the game
  * action is.
  */
-export function holdTapped(trace: Trace, oid: ObjectId): Trace {
+export function holdTapped(trace: Trace, oid: ObjectId, throughStepOf?: PlayerId): Trace {
   const object = getObject(trace.state, oid);
-  const held = withState(trace, putObject(trace.state, { ...object, tapped: true, skipsNextUntap: true }));
+  const hold =
+    throughStepOf === undefined ? { skipsNextUntap: true as const } : { skipsUntapOf: throughStepOf };
+  const held = withState(trace, putObject(trace.state, { ...object, tapped: true, ...hold }));
+  return object.tapped ? held : emit(held, { type: 'permanentTapped', oid });
+}
+
+export function holdTappedWhileSourceControlled(
+  trace: Trace,
+  oid: ObjectId,
+  sourceOid: ObjectId,
+  sourceIncarnation: number,
+  controller: PlayerId,
+): Trace {
+  const object = getObject(trace.state, oid);
+  const existing = object.controlledSourceUntapHolds ?? [];
+  const duplicate = existing.some(
+    (hold) =>
+      hold.sourceOid === sourceOid &&
+      hold.sourceIncarnation === sourceIncarnation &&
+      hold.controller === controller,
+  );
+  const controlledSourceUntapHolds = duplicate
+    ? existing
+    : [...existing, { sourceOid, sourceIncarnation, controller }];
+  const held = withState(
+    trace,
+    putObject(trace.state, { ...object, tapped: true, controlledSourceUntapHolds }),
+  );
   return object.tapped ? held : emit(held, { type: 'permanentTapped', oid });
 }
 
@@ -1278,6 +2896,19 @@ export function canUntapObject(state: GameState, oid: ObjectId): boolean {
 export function untapObject(trace: Trace, oid: ObjectId): Trace {
   const object = getObject(trace.state, oid);
   if (!object.tapped) return trace;
+  const stuns = counterCount(object.counters, 'stun');
+  if (stuns > 0) {
+    const state = putObject(trace.state, {
+      ...object,
+      counters: setCounterCount(object.counters, 'stun', stuns - 1),
+    });
+    return emit(withState(trace, state), {
+      type: 'counterRemoved',
+      oid,
+      counter: 'stun',
+      count: 1,
+    });
+  }
   const state = putObject(trace.state, { ...object, tapped: false });
   return emit(withState(trace, state), { type: 'permanentUntapped', oid });
 }
@@ -1286,10 +2917,13 @@ export function untapObject(trace: Trace, oid: ObjectId): Trace {
  * Draws one card. An attempt to draw from an empty library does not lose the
  * game immediately (CR 104.3c); it sets a flag the state-based actions read.
  */
-function performDraw(trace: Trace, player: PlayerId): Trace {
+function performDraw(trace: Trace, player: PlayerId, alreadyApplied: readonly string[]): Trace {
+  if (drawProhibited(trace.state, player)) return trace;
   const seat = playerOf(trace.state, player);
   const top = seat.library[0];
   if (top === undefined) {
+    if (staticPlayerRuleApplies(trace.state, player, 'winInsteadOfEmptyLibraryDraw'))
+      return replaceDraw(trace, player, alreadyApplied);
     const state = updatePlayer(trace.state, player, (p) => ({
       ...p,
       attemptedDrawFromEmptyLibrary: true,
@@ -1297,9 +2931,47 @@ function performDraw(trace: Trace, player: PlayerId): Trace {
     return emit(withState(trace, state), { type: 'drawFromEmptyLibrary', player });
   }
   const moved = moveObject(trace, top, 'hand');
-  return getObject(moved.state, top).zone === 'hand'
-    ? emit(moved, { type: 'cardDrawn', player, oid: top })
-    : moved;
+  if (getObject(moved.state, top).zone !== 'hand') return moved;
+  const counts = moved.state.turn.cardsDrawnThisTurn ?? [0, 0];
+  const cardsDrawnThisTurn: readonly [number, number] =
+    player === 0 ? [counts[0] + 1, counts[1]] : [counts[0], counts[1] + 1];
+  const drawn = getObject(moved.state, top);
+  // CR 702.94a: only a player's first draw of the turn may be revealed for miracle.
+  // The opening hand is dealt before turn 1, so none of those cards qualifies.
+  const miracle =
+    moved.state.turn.number > 0 &&
+    counts[player] === 0 &&
+    (drawn.card.kind === 'instant' || drawn.card.kind === 'sorcery') &&
+    drawn.card.miracle !== undefined;
+  const isFirstDrawStepDraw =
+    moved.state.turn.step === 'draw' &&
+    moved.state.turn.active === player &&
+    moved.state.turn.firstDrawStepCardDrawnThisTurn !== true;
+  const state: GameState = {
+    ...moved.state,
+    turn: {
+      ...moved.state.turn,
+      cardsDrawnThisTurn,
+      ...(isFirstDrawStepDraw ? { firstDrawStepCardDrawnThisTurn: true as const } : {}),
+    },
+    ...(miracle
+      ? {
+          pendingMiracles: [
+            ...(moved.state.pendingMiracles ?? []),
+            { player, oid: top, incarnation: drawn.incarnation ?? 0, turn: moved.state.turn.number },
+          ],
+        }
+      : {}),
+  };
+  return emit(withState(moved, state), { type: 'cardDrawn', player, oid: top });
+}
+
+function drawProhibited(state: GameState, player: PlayerId): boolean {
+  return (
+    !playersCanDrawCards(state) ||
+    ((state.turn.cardsDrawnThisTurn?.[player] ?? 0) >= 1 &&
+      staticPlayerRuleApplies(state, player, 'cantDrawMoreThanOneCardEachTurn'))
+  );
 }
 
 /**
@@ -1308,16 +2980,123 @@ function performDraw(trace: Trace, player: PlayerId): Trace {
  * pipeline runs once and then the resulting number of draws is performed.
  */
 export function drawCard(trace: Trace, player: PlayerId): Trace {
-  const outcome = applyReplacements(trace.state, { kind: 'draw', player, count: 1 });
-  let current = withState(trace, { ...trace.state, replacements: outcome.replacements });
+  return replaceDraw(trace, player, []);
+}
+
+function emptyLibraryDrawReplacements(state: GameState, player: PlayerId): readonly ReplacementEffect[] {
+  return staticPlayerRuleInstances(state, player, 'winInsteadOfEmptyLibraryDraw').map((instance) => ({
+    id: `${instance.sourceOid}:empty-library-draw:${instance.abilityIndex}`,
+    sourceOid: instance.sourceOid,
+    controller: instance.sourceController,
+    timestamp: getObject(state, instance.sourceOid).battlefieldTimestamp ?? instance.timestamp,
+    duration: 'whileOnBattlefield',
+    selfReplacement: false,
+    trigger: { kind: 'draw', player, onlyIfLibraryEmpty: true },
+    modification: { kind: 'winInsteadOfDraw' },
+  }));
+}
+
+export interface PreparedDraw {
+  readonly trace: Trace;
+  readonly count: number;
+  readonly alreadyApplied: readonly string[];
+}
+
+/**
+ * Runs non-dredge draw replacement effects (CR 614) for a single instructed
+ * draw and returns how many individual card draws remain to be performed.
+ */
+export function prepareDrawReplacements(
+  trace: Trace,
+  player: PlayerId,
+  alreadyApplied: readonly string[] = [],
+): PreparedDraw {
+  if (trace.state.result !== null || drawProhibited(trace.state, player)) {
+    return { trace, count: 0, alreadyApplied };
+  }
+  const wins = emptyLibraryDrawReplacements(trace.state, player);
+  const eligibleState = {
+    ...trace.state,
+    replacements: trace.state.replacements.filter((effect) => !alreadyApplied.includes(effect.id)),
+  };
+  const outcome = applyReplacements(
+    eligibleState,
+    { kind: 'draw', player, count: 1 },
+    earliestTimestamp,
+    wins.filter((effect) => !alreadyApplied.includes(effect.id)),
+  );
+  const replacements = trace.state.replacements.flatMap((effect) => {
+    const retained = alreadyApplied.includes(effect.id)
+      ? effect
+      : outcome.replacements.find((next) => next.id === effect.id);
+    return retained === undefined ? [] : [retained];
+  });
+  let current = withState(trace, { ...trace.state, replacements });
   for (const id of outcome.appliedIds) {
     current = emit(current, { type: 'replacementApplied', id, event: 'draw' });
   }
+  if (wins.some((replacement) => outcome.appliedIds.includes(replacement.id))) {
+    const ended = canPlayerWinGame(current.state, player)
+      ? endGameWith(current, player, opponentOf(player), 'spellOrAbility')
+      : current;
+    return { trace: ended, count: 0, alreadyApplied: [...alreadyApplied, ...outcome.appliedIds] };
+  }
   const event = outcome.event;
-  if (event === null || event.kind !== 'draw') return current;
-  let drawn = current;
-  for (let index = 0; index < event.count; index += 1) {
-    drawn = performDraw(drawn, player);
+  if (event === null || event.kind !== 'draw') {
+    return { trace: current, count: 0, alreadyApplied: [...alreadyApplied, ...outcome.appliedIds] };
+  }
+  const extraDrawDoublers = staticPlayerRuleInstances(current.state, player, 'doubleExtraDraws').filter(
+    (inst) => !alreadyApplied.includes(`doubleExtraDraws:${inst.sourceOid}:${inst.abilityIndex}`),
+  );
+  const isFirstDrawStepCard =
+    current.state.turn.step === 'draw' &&
+    current.state.turn.active === player &&
+    current.state.turn.firstDrawStepCardDrawnThisTurn !== true;
+  const doubledCount =
+    !isFirstDrawStepCard && extraDrawDoublers.length > 0
+      ? event.count * 2 ** extraDrawDoublers.length
+      : event.count;
+  const doublerIds =
+    !isFirstDrawStepCard && extraDrawDoublers.length > 0
+      ? extraDrawDoublers.map((inst) => `doubleExtraDraws:${inst.sourceOid}:${inst.abilityIndex}`)
+      : [];
+  return {
+    trace: current,
+    count: doubledCount,
+    alreadyApplied: [...alreadyApplied, ...outcome.appliedIds, ...doublerIds],
+  };
+}
+
+/** Performs one individual card draw after replacements have settled. */
+export function performSingleDraw(trace: Trace, player: PlayerId, alreadyApplied: readonly string[]): Trace {
+  return performDraw(trace, player, alreadyApplied);
+}
+
+/** CR 702.52a: graveyard cards with Dredge N where the player's library has at least N cards. */
+export function eligibleDredgeCandidates(
+  state: GameState,
+  player: PlayerId,
+): readonly { readonly oid: ObjectId; readonly count: number }[] {
+  if (state.result !== null || state.turn.number === 0 || drawProhibited(state, player)) return [];
+  const seat = playerOf(state, player);
+  const librarySize = seat.library.length;
+  const candidates: { readonly oid: ObjectId; readonly count: number }[] = [];
+  for (const oid of seat.graveyard) {
+    const object = tryObject(state, oid);
+    if (object === undefined) continue;
+    const dredge = object.card.keywordAbilities?.find((ability) => ability.kind === 'dredge');
+    if (dredge !== undefined && dredge.count <= librarySize) {
+      candidates.push({ oid, count: dredge.count });
+    }
+  }
+  return candidates;
+}
+
+function replaceDraw(trace: Trace, player: PlayerId, alreadyApplied: readonly string[]): Trace {
+  const prepared = prepareDrawReplacements(trace, player, alreadyApplied);
+  let drawn = prepared.trace;
+  for (let index = 0; index < prepared.count && drawn.state.result === null; index += 1) {
+    drawn = performDraw(drawn, player, prepared.alreadyApplied);
   }
   return drawn;
 }
@@ -1366,10 +3145,16 @@ export function putOnLibrary(trace: Trace, oid: ObjectId, position: LibraryPosit
   const owner = getObject(trace.state, oid).owner;
   const moved = moveObject(trace, oid, 'library');
   if (position === 'bottom' || getObject(moved.state, oid).zone !== 'library') return moved;
-  const library = playerOf(moved.state, owner).library;
+  const rest = playerOf(moved.state, owner).library.filter((entry) => entry !== oid);
+  const at =
+    position === 'thirdFromTop'
+      ? Math.min(2, rest.length)
+      : position === 'secondFromTop'
+        ? Math.min(1, rest.length)
+        : 0;
   const state = updatePlayer(moved.state, owner, (player) => ({
     ...player,
-    library: [oid, ...library.filter((entry) => entry !== oid)],
+    library: [...rest.slice(0, at), oid, ...rest.slice(at)],
   }));
   return withState(moved, state);
 }
@@ -1464,7 +3249,10 @@ export function revealUntilCreatureCards(trace: Trace, player: PlayerId, count: 
 /** Reveals and mills the shortest top prefix that includes a land card. */
 export function revealUntilLandToGraveyard(trace: Trace, player: PlayerId): Trace {
   const library = [...playerOf(trace.state, player).library];
-  const firstLand = library.findIndex((oid) => lookupObject(trace.state.objects, oid)?.card.kind === 'land');
+  const firstLand = library.findIndex((oid) => {
+    const card = lookupObject(trace.state.objects, oid)?.card;
+    return card !== undefined && printedCardTypes(card).includes('land');
+  });
   const length = firstLand < 0 ? library.length : firstLand + 1;
   const revealed = library.slice(0, length);
   const shown = revealTopCards(trace, player, length);
@@ -1594,7 +3382,13 @@ export function millCards(trace: Trace, player: PlayerId, count: number): Trace 
  * the other half — a permanent watching some *other* permanent arrive — because
  * every DSL v1 trigger condition is about its own source.
  */
-function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace {
+function createSingleTokenCard(
+  trace: Trace,
+  controller: PlayerId,
+  card: Card,
+  tapped: boolean,
+  momirToken = false,
+): Trace {
   const counter = trace.state.nextId;
   const oid = objectId(counter);
   const object: GameObject = {
@@ -1610,6 +3404,7 @@ function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace 
     deathtouched: false,
     counters: NO_COUNTERS,
     battlefieldTimestamp: counter,
+    ...(momirToken ? { momirToken: true as const } : {}),
   };
 
   // The one step `moveObject` cannot lend, because it is the step that makes a
@@ -1625,7 +3420,7 @@ function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace 
   // owed here all the same — the CR 614 replacement pass, the statics the body
   // registers, and `permanentEntered`, which is what a triggered ability reads
   // to know the token arrived.
-  const arrival = arrivalOf(declared, oid, controller);
+  const arrival = arrivalOf(declared, oid, controller, tapped);
   // Most tokens arrive exactly as minted, and then the record already in
   // `arrival.state` is the one to place: copying the whole object table again
   // to write an identical record is what made a batch of board-scaled tokens
@@ -1654,12 +3449,39 @@ function createTokenCard(trace: Trace, controller: PlayerId, card: Card): Trace 
   return completeArrival(next, oid, arrival);
 }
 
+function createTokenCard(
+  trace: Trace,
+  controller: PlayerId,
+  card: Card,
+  tapped = false,
+  momirToken = false,
+): Trace {
+  const count = 2 ** staticPlayerRuleInstances(trace.state, controller, 'doubleCreatedTokens').length;
+  if (count === 1) return createSingleTokenCard(trace, controller, card, tapped, momirToken);
+  const from = trace.events.length;
+  let current = trace;
+  for (let index = 0; index < count; index += 1) {
+    current = createSingleTokenCard(current, controller, card, tapped, momirToken);
+  }
+  const cohort = current.events
+    .slice(from)
+    .flatMap((event) => (event.type === 'tokenCreated' ? [event.oid] : []));
+  return bindEntryBatchEventsToFinalState(current, from, cohort);
+}
+
 /** `setCode` is the creating card's set, which the token prints; omitted, it is `TKN`. */
 export function createToken(trace: Trace, controller: PlayerId, spec: TokenSpec, setCode?: string): Trace {
-  return createTokenCard(trace, controller, tokenCard(spec, setCode));
+  if (
+    trace.state.turn.exileUncastEnteringCreaturesThisTurn === true &&
+    spec.power !== undefined &&
+    spec.toughness !== undefined
+  ) {
+    return trace;
+  }
+  return createTokenCard(trace, controller, tokenCard(spec, setCode), spec.entersTapped === true);
 }
 
 /** Creates a token from already-derived copiable card values through the ordinary token arrival path. */
-export function createCopiedToken(trace: Trace, controller: PlayerId, card: Card): Trace {
-  return createTokenCard(trace, controller, card);
+export function createCopiedToken(trace: Trace, controller: PlayerId, card: Card, momirToken = false): Trace {
+  return createTokenCard(trace, controller, card, false, momirToken);
 }

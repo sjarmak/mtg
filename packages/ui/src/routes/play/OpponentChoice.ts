@@ -41,6 +41,8 @@ export interface OpponentChoiceProps {
   readonly lan: ReactElement | null;
   /** A game is on in the open column: the cells go and the body stays. */
   readonly playing?: boolean;
+  /** Optional compact source/set picker drawn beside the opponent toggle on one lobby row. */
+  readonly toolbarPrefix?: ReactElement | null;
 }
 
 /**
@@ -67,6 +69,7 @@ interface CellProps {
   readonly label: string;
   readonly chosen: boolean;
   readonly can: Availability;
+  readonly compact: boolean;
   readonly onPress: () => void;
 }
 
@@ -81,13 +84,16 @@ function Cell(props: CellProps): ReactElement {
         type: 'button',
         className: 'mtg-btn',
         ...(props.chosen ? { 'data-variant': 'primary' } : {}),
+        ...(props.compact && props.can.status === 'unavailable'
+          ? { title: props.can.reason, 'aria-description': props.can.reason }
+          : {}),
         'aria-pressed': props.chosen,
         disabled: dark,
         onClick: props.onPress,
       },
       props.label,
     ),
-    props.can.status === 'unavailable'
+    !props.compact && props.can.status === 'unavailable'
       ? createElement(
           'div',
           { className: 'mtg-printed-pool-status' },
@@ -99,33 +105,39 @@ function Cell(props: CellProps): ReactElement {
 
 export function OpponentChoice(props: OpponentChoiceProps): ReactElement {
   const { onOpponent } = props;
+  const compact = props.format === 'draft' || props.format === 'sealed';
   const bot = availability(props.setKind, props.format, 'bot', props.facts);
   const lan = availability(props.setKind, props.format, 'lan', props.facts);
   const chooseBot = useCallback((): void => onOpponent('bot'), [onOpponent]);
   const chooseLan = useCallback((): void => onOpponent('lan'), [onOpponent]);
   const open = props.opponent === 'bot' ? bot : lan;
   const body = open.status === 'ready' ? (props.opponent === 'bot' ? props.bot : props.lan) : null;
+  const cells = createElement(
+    'div',
+    { className: 'mtg-opponents', role: 'group', 'aria-label': OPPONENT_CHOICE_LABEL },
+    createElement(Cell, {
+      label: OPPONENT_BOT_LABEL,
+      chosen: props.opponent === 'bot',
+      can: bot,
+      compact,
+      onPress: chooseBot,
+    }),
+    createElement(Cell, {
+      label: OPPONENT_LAN_LABEL,
+      chosen: props.opponent === 'lan',
+      can: lan,
+      compact,
+      onPress: chooseLan,
+    }),
+  );
   return createElement(
     Fragment,
     null,
     props.playing === true
       ? null
-      : createElement(
-          'div',
-          { className: 'mtg-opponents', role: 'group', 'aria-label': OPPONENT_CHOICE_LABEL },
-          createElement(Cell, {
-            label: OPPONENT_BOT_LABEL,
-            chosen: props.opponent === 'bot',
-            can: bot,
-            onPress: chooseBot,
-          }),
-          createElement(Cell, {
-            label: OPPONENT_LAN_LABEL,
-            chosen: props.opponent === 'lan',
-            can: lan,
-            onPress: chooseLan,
-          }),
-        ),
+      : props.toolbarPrefix === undefined || props.toolbarPrefix === null
+        ? cells
+        : createElement('div', { className: 'mtg-playlobby' }, props.toolbarPrefix, cells),
     body,
   );
 }

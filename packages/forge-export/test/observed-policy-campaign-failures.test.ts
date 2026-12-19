@@ -129,8 +129,8 @@ it('answers indexed protection choices without treating their labels as color se
 
 it('pins the expanded candidate while preserving the v8 control behavior', () => {
   expect(strongestForgeObservedPolicy.identity).toMatchObject({
-    policyVersion: 54,
-    actionAdapterId: 'forge-reviewed-actions/v45',
+    policyVersion: 56,
+    actionAdapterId: 'forge-reviewed-actions/v46',
   });
   expect(forgeObservedCoveragePolicyV8.identity).toMatchObject({
     policyVersion: 8,
@@ -228,17 +228,17 @@ it('does not infer whether a generic reveal confirmation is beneficial from hidd
   expect(
     strongestForgeObservedPolicy.choose({ seat: 0, view: positionView, decision: reveal, play: play() }),
   ).toEqual({
-    status: 'unsupported',
-    family: 'confirm-action',
-    reason: 'no reviewed action role identifies a legal move',
+    status: 'chosen',
+    move: 'confirm-action-no',
+    family: 'decline-unclassified-action',
   });
 });
 
 it('keeps the old strategy where it is legal and uses current coverage only as a fallback', () => {
   expect(forgeObservedLegalBaselinePolicy.identity).toMatchObject({
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 36,
-    actionAdapterId: 'forge-reviewed-actions/v45',
+    policyVersion: 38,
+    actionAdapterId: 'forge-reviewed-actions/v46',
   });
 
   const low = card('forge-card-1', 'One Drop', 0, '{U}', 1, 1);

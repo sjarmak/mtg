@@ -49,13 +49,19 @@
  * stack is not an array of cards at all. Resolution-time quantities count one
  * hand or selected graveyards; a hand count needs only the size, not a filter.
  */
-import type { CardFilter, CardKind, Color, GrantableKeyword, PumpAmount, Supertype } from '@mtg/dsl';
-import { cardManaValue } from '@mtg/dsl';
-import { printedCharacteristics, matchesFilter } from './characteristics';
+import type { Card, CardFilter, CardKind, Color, GrantableKeyword, PumpAmount, Supertype } from '@mtg/dsl';
+import { cardManaValue, isEmbalmAbility, isEternalizeAbility } from '@mtg/dsl';
+import {
+  printedCardCharacteristics,
+  printedCharacteristics,
+  matchesFilter,
+  type Characteristics,
+} from './characteristics';
 import { objectFilter } from './continuous';
-import type { ObjectId, PlayerId } from './ids';
+import { objectId, type ObjectId, type PlayerId } from './ids';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
+import { characteristicsOf } from './layers';
 import { lookupObject } from './object-table';
 import { graveyardMembers } from './zone-members';
 
@@ -118,7 +124,11 @@ export interface PrintedFilter {
   readonly excludeCardTypes: readonly CardKind[] | null;
   readonly subtypes: readonly string[] | null;
   readonly supertypes: readonly Supertype[] | null;
+  readonly excludeSupertypes?: readonly Supertype[] | null;
   readonly colors: readonly Color[] | null;
+  readonly colorless: true | null;
+  readonly historic: true | null;
+  readonly hasEmbalmOrEternalize?: true | null;
   /** Any listed parameterless keyword, across both printed keyword stores. */
   readonly keywords: readonly GrantableKeyword[] | null;
   /** CR 201.2's exact printed names, matched on any of them; `null` is no constraint. */
@@ -127,6 +137,8 @@ export interface PrintedFilter {
   readonly manaValue: number | null;
   /** An inclusive upper bound on CR 202.3's mana value; `null` is no bound. */
   readonly maxManaValue: number | null;
+  readonly minManaValue: number | null;
+  readonly maxPower: number | null;
 }
 
 /** Matches every card, wherever it prints from. */
@@ -135,11 +147,16 @@ export const ANY_CARD: PrintedFilter = {
   excludeCardTypes: null,
   subtypes: null,
   supertypes: null,
+  excludeSupertypes: null,
   colors: null,
+  colorless: null,
+  historic: null,
   keywords: null,
   names: null,
   manaValue: null,
   maxManaValue: null,
+  minManaValue: null,
+  maxPower: null,
 };
 
 /** A `PrintedFilter` with the unmentioned fields left as "don't care". */
@@ -180,7 +197,17 @@ export function selectPrinted(
   members: readonly ObjectId[],
   filter: PrintedFilter,
 ): readonly ObjectId[] {
-  const asObjectFilter = objectFilter({ ...filter, keywords: null });
+  const {
+    maxPower: _creaturePowerCap,
+    excludeSupertypes,
+    hasEmbalmOrEternalize: _hasEmbalmOrEternalize,
+    ...printedBounds
+  } = filter;
+  const asObjectFilter = objectFilter({
+    ...printedBounds,
+    ...(excludeSupertypes === undefined || excludeSupertypes === null ? {} : { excludeSupertypes }),
+    keywords: null,
+  });
   return members.filter((oid) => {
     const object = lookupObject(state.objects, oid);
     if (object === undefined) return false;
@@ -190,6 +217,16 @@ export function selectPrinted(
     // is what `cardManaValue` answers for one -- so "with mana value 2 or less"
     // finds a land, exactly as the printed clause does.
     const card = copiableCardOf(object);
+    if (filter.colorless === true && printedCharacteristics(object).colors.length !== 0) return false;
+    if (filter.historic === true) {
+      const printed = printedCharacteristics(object);
+      if (
+        !printed.cardTypes.includes('artifact') &&
+        !printed.supertypes.includes('legendary') &&
+        !printed.subtypes.includes('Saga')
+      )
+        return false;
+    }
     if (
       filter.keywords !== null &&
       !filter.keywords.some(
@@ -202,6 +239,27 @@ export function selectPrinted(
     }
     if (filter.manaValue !== null && cardManaValue(card) !== filter.manaValue) return false;
     if (filter.maxManaValue !== null && cardManaValue(card) > filter.maxManaValue) return false;
+    if (filter.minManaValue !== null && cardManaValue(card) < filter.minManaValue) return false;
+    if (
+      filter.excludeSupertypes !== undefined &&
+      filter.excludeSupertypes !== null &&
+      filter.excludeSupertypes.some((st) => card.supertypes.includes(st))
+    ) {
+      return false;
+    }
+    if (
+      filter.hasEmbalmOrEternalize === true &&
+      !card.abilities.some((a) => isEmbalmAbility(a) || isEternalizeAbility(a))
+    ) {
+      return false;
+    }
+    if (
+      filter.maxPower !== null &&
+      (!printedCharacteristics(object).cardTypes.includes('creature') ||
+        characteristicsOf(state, oid).power > filter.maxPower)
+    ) {
+      return false;
+    }
     // CR 201.2, checked the same way and for the reason the interface gives:
     // the comparison is on the printed name character for character, which is
     // what "cards named Squadron Hawk" asks for.
@@ -217,11 +275,17 @@ export function printedFilterOf(filter: CardFilter): PrintedFilter {
     excludeCardTypes: filter.excludeCardTypes ?? null,
     subtypes: filter.subtypes ?? null,
     supertypes: filter.supertypes ?? null,
+    excludeSupertypes: filter.excludeSupertypes ?? null,
     colors: filter.colors ?? null,
+    colorless: filter.colorless ?? null,
+    historic: filter.historic ?? null,
+    hasEmbalmOrEternalize: filter.hasEmbalmOrEternalize ?? null,
     keywords: filter.keywords ?? null,
     names: filter.names ?? null,
     manaValue: filter.manaValue ?? null,
     maxManaValue: filter.maxManaValue ?? null,
+    minManaValue: filter.minManaValue ?? null,
+    maxPower: filter.maxPower ?? null,
   });
 }
 
@@ -238,4 +302,74 @@ export function selectPrintedByCardFilter(
       (alternative) => selectPrinted(state, [oid], printedFilterOf(alternative)).length === 1,
     ),
   );
+}
+
+function matchesPrintedFilterForCard(card: Card, printed: Characteristics, filter: PrintedFilter): boolean {
+  const {
+    maxPower: _creaturePowerCap,
+    excludeSupertypes,
+    hasEmbalmOrEternalize: _hasEmbalmOrEternalize,
+    ...printedBounds
+  } = filter;
+  const asObjectFilter = objectFilter({
+    ...printedBounds,
+    ...(excludeSupertypes === undefined || excludeSupertypes === null ? {} : { excludeSupertypes }),
+    keywords: null,
+  });
+  if (filter.colorless === true && printed.colors.length !== 0) return false;
+  if (filter.historic === true) {
+    if (
+      !printed.cardTypes.includes('artifact') &&
+      !printed.supertypes.includes('legendary') &&
+      !printed.subtypes.includes('Saga')
+    )
+      return false;
+  }
+  if (
+    filter.keywords !== null &&
+    !filter.keywords.some(
+      (keyword) =>
+        card.keywords.some((printedKeyword) => printedKeyword === keyword) ||
+        (card.keywordAbilities ?? []).some((ability) => ability.kind === keyword),
+    )
+  ) {
+    return false;
+  }
+  if (filter.manaValue !== null && cardManaValue(card) !== filter.manaValue) return false;
+  if (filter.maxManaValue !== null && cardManaValue(card) > filter.maxManaValue) return false;
+  if (filter.minManaValue !== null && cardManaValue(card) < filter.minManaValue) return false;
+  if (
+    filter.maxPower !== null &&
+    (!printed.cardTypes.includes('creature') || printed.power > filter.maxPower)
+  ) {
+    return false;
+  }
+  if (filter.names !== null && !filter.names.includes(card.name)) return false;
+  return matchesFilter(asObjectFilter, objectId(0), printed, false);
+}
+
+export function cardMatchesCardFilter(card: Card, controller: PlayerId, filter: CardFilter): boolean {
+  const base = printedCardCharacteristics(card, controller);
+  const creature = card.kind === 'planeswalker' ? card.offBattlefieldCreature : undefined;
+  const printed =
+    creature === undefined
+      ? base
+      : {
+          ...base,
+          power: creature.power,
+          toughness: creature.toughness,
+          cardTypes: base.cardTypes.includes('creature')
+            ? base.cardTypes
+            : [...base.cardTypes, 'creature' as const],
+          subtypes: [
+            ...base.subtypes,
+            ...creature.subtypes.filter((subtype) => !base.subtypes.includes(subtype)),
+          ],
+        };
+  if (filter.anyOf !== undefined) {
+    return filter.anyOf.some((alternative) =>
+      matchesPrintedFilterForCard(card, printed, printedFilterOf(alternative)),
+    );
+  }
+  return matchesPrintedFilterForCard(card, printed, printedFilterOf(filter));
 }

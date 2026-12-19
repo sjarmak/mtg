@@ -39,7 +39,6 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { describe, expect, it } from 'vitest';
-import { SHORT_TABLE_ASK_SHUT_REM } from '../../ui/src/styles/board/rail';
 import { TOUCH_TARGET_PX } from '../../ui/src/styles/touch';
 import {
   browserIt,
@@ -188,23 +187,24 @@ const HOST_RESOLVER_SWITCH = `--host-resolver-rules=MAP ${PLAIN_HTTP_HOST} 127.0
 async function readPlainHttpPreview(client: CdpClient, origin: string): Promise<Record<string, unknown>> {
   const target = await client.call('Target.createTarget', { url: 'about:blank' });
   const targetId = String(target['targetId']);
+  const loaded = client.record('Page.loadEventFired');
   let sessionId: string | null = null;
   try {
     const attached = await client.call('Target.attachToTarget', { targetId, flatten: true });
     sessionId = String(attached['sessionId']);
+    await client.call('Page.enable', {}, sessionId);
     await client.call('Page.navigate', { url: `${origin}/#/play` }, sessionId);
+    // Navigation acknowledges the document before Vite's module graph loads.
+    // Start the app-readiness check after those scripts have actually executed.
+    if (loaded.events.length === 0) await loaded.next(JOURNEY_CALL_TIMEOUT_MS);
     const read = await client.call(
       'Runtime.evaluate',
       {
         expression: `(async () => {
         for (let attempt = 0; attempt < 80; attempt += 1) {
-          // Optional, because this runs immediately after Page.navigate and a
-          // document that has not parsed its first tag yet has no body. The
-          // loop below is what waits for the page; an unguarded read throws on
-          // attempt zero and escapes the wait it was written to perform.
+          // The staged documents can still be loading after the module graph.
           const text = document.body?.textContent ?? '';
-          const precons = [...document.querySelectorAll('button')]
-            .filter((button) => /^Play /.test(button.getAttribute('aria-label') ?? ''));
+          const precons = [...document.querySelectorAll('.mtg-deckcard[data-kind="precon"]')];
           const error = text.includes('Could not read the staged set');
           if (precons.length === 5 || error) {
             return {
@@ -229,6 +229,7 @@ async function readPlainHttpPreview(client: CdpClient, origin: string): Promise<
     }
     return (read['result'] as { readonly value?: Record<string, unknown> } | undefined)?.value ?? {};
   } finally {
+    loaded.stop();
     await cleanupTarget(client, targetId, sessionId);
   }
 }
@@ -305,10 +306,16 @@ async function measure(
         };
         const buttonNamed = (name) => [...document.querySelectorAll('button')]
           .find((button) => button.textContent.trim() === name);
-        const buttonWithLabel = (name) => [...document.querySelectorAll('button')]
-          .find((button) => button.getAttribute('aria-label') === name);
-        await click('Wield the Obliterator', () => buttonWithLabel('Play Wield the Obliterator'));
-        await click('The Sky Islands opponent', () => buttonWithLabel('Opponent plays The Sky Islands'));
+        const selectDeck = async (label, name) => {
+          const select = await waitFor(label, () => [...document.querySelectorAll('label')]
+            .find((field) => field.firstChild?.textContent === label)?.querySelector('select'));
+          const option = [...select.options].find((entry) => entry.textContent === name);
+          if (!option) throw new Error(label + ' did not offer ' + name);
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        await selectDeck('Your deck', 'Wield the Obliterator');
+        await selectDeck('Opponent deck', 'The Sky Islands');
         if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) {
           const play = await waitFor('bot game start', () => buttonNamed('Play against bot'));
           play.scrollIntoView({ block: 'center' });
@@ -353,8 +360,25 @@ async function measure(
               + ' cards, outside: ' + outside.map(element => element.className + ' at ' + element.getBoundingClientRect().bottom));
           }
           const handBottom = Math.max(...cards.map(card => card.getBoundingClientRect().bottom));
-          if (bottom - handBottom > 100) {
-            throw new Error(state + ': unused space below the hand: ' + (bottom - handBottom));
+          const rail = document.querySelector('.mtg-board__rail').getBoundingClientRect();
+          const pods = document.querySelector('.mtg-board__pods');
+          const thumbTable = getComputedStyle(pods).display === 'contents';
+          const priority = (thumbTable ? pods.querySelector('.mtg-priority') : pods).getBoundingClientRect();
+          if (priority.top - handBottom > 100) {
+            throw new Error(state + ': unused space between the hand and controls: ' + (priority.top - handBottom));
+          }
+          const hand = document.querySelector('.mtg-board__side[data-seat="you"] > .mtg-zone[data-tone="rail"]').getBoundingClientRect();
+          const handPriorityOverlap = thumbTable
+            ? hand.right > priority.left + 1 || priority.top < hand.top - 1 || handBottom > rail.top + 1
+            : handBottom > priority.top + 1;
+          if (handPriorityOverlap || priority.bottom > rail.top + 1 || rail.bottom > bottom + 1) {
+            throw new Error(state + ': hand, priority and rail must fit in order without overlap');
+          }
+          for (const button of document.querySelectorAll('.mtg-play-menu, .mtg-ask-alert__button')) {
+            const box = button.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            if (!button.contains(hit)) throw new Error(state + ': disclosure covered: ' + button.textContent);
           }
         };
         if (fitted) {
@@ -430,6 +454,7 @@ async function measure(
           mainScrollHeight: main.scrollHeight,
           mainOverflowY: getComputedStyle(main).overflowY,
           boardColumns: getComputedStyle(board).gridTemplateColumns,
+          askToggleWidth: board.querySelector('.mtg-ask__toggle')?.getBoundingClientRect().width,
           railToggleWidth: board.querySelector('.mtg-rail__toggle')?.getBoundingClientRect().width,
           matHeight: Math.round(board.getBoundingClientRect().height * 100) / 100,
           furniture: (() => {
@@ -748,7 +773,7 @@ describe('the real played table owns phone scrolling', () => {
           // (`mtg-e0i`), and the 23px came out of the lanes beside it.
           [810, 1080, '122.875px 585.125px 44px'],
           [844, 390, 'landscape'],
-          [1440, 900, '176px 934px 272px'],
+          [1440, 900, '168px 1170px 44px'],
         ] as const) {
           const result = await measure(
             chrome.client,
@@ -780,7 +805,9 @@ describe('the real played table owns phone scrolling', () => {
             // target over the far corner rather than a track beside the hand.
             const tracks = String(result['boardColumns']).split(' ');
             expect(tracks).toHaveLength(2);
-            expect(tracks[0]).toBe(`${String(SHORT_TABLE_ASK_SHUT_REM * 16)}px`);
+            const askToggleWidth = Number(result['askToggleWidth']);
+            expect(askToggleWidth).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
+            expect(parseFloat(tracks[0] ?? '')).toBeCloseTo(askToggleWidth);
             expect(Number(result['railToggleWidth'])).toBeGreaterThanOrEqual(TOUCH_TARGET_PX);
             expect(result['mainScrollHeight']).toBe(result['mainClientHeight']);
             continue;

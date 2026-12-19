@@ -277,7 +277,8 @@ const MEASURE = `(() => {
     currentStep: turnBand?.querySelector('[aria-current="step"]')?.textContent ?? '',
     printed: printed.length,
     framed: printed.filter((card) => card.querySelectorAll('[data-region="title"], [data-region="art"], [data-region="type"], [data-region="rules"]').length === 4).length,
-    artTiles: printed.filter((card) => card.getAttribute('data-size') === 'art').length,
+    landMiniatures: printed.filter((card) => card.matches('.mtg-lands .mtg-card[data-size="board"]') &&
+      card.querySelector('.mtg-card__name')?.textContent && card.querySelector('.mtg-card__mana')).length,
     wholeCardImages: document.querySelectorAll('.mtg-printed-card-image, img[src*="/normal/"]').length,
     images,
     missing: document.querySelectorAll('.mtg-card[data-presentation="printed-card"] [data-art-state="pending"]').length,
@@ -334,8 +335,8 @@ describe('an observed position on the shared play board', () => {
           expect(details.every((entry) => entry.modeWidth > 0)).toBe(true);
           expect(result['documentWidth']).toBeLessThanOrEqual(width);
           expect(result['printed']).toBeGreaterThanOrEqual(7);
-          expect(Number(result['framed']) + Number(result['artTiles'])).toBe(result['printed']);
-          expect(result['artTiles']).toBe(1);
+          expect(result['framed']).toBe(result['printed']);
+          expect(result['landMiniatures']).toBe(1);
           expect(result['wholeCardImages']).toBe(0);
           expect(result['missing']).toBeGreaterThanOrEqual(1);
           expect(result['statuses']).toBe(2);

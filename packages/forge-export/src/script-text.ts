@@ -9,6 +9,7 @@
  * Two characters are therefore structural and can never appear inside a
  * value we emit: a newline (ends the line) and `|` (ends the parameter).
  */
+import type { EffectScriptResult } from './effect-script';
 
 /** A single `Param$ value` pair on an ability line. */
 export type ForgeParam = readonly [key: string, value: string];
@@ -110,4 +111,9 @@ export function params(
     if (value !== undefined) kept.push([key, value]);
   }
   return kept;
+}
+
+/** A writer's answer for an effect that is exactly one Forge ability and nothing else. */
+export function ok(api: string, abilityParams: readonly ForgeParam[]): EffectScriptResult {
+  return { ok: true, value: { ability: { api, params: abilityParams } } };
 }

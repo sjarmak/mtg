@@ -48,7 +48,11 @@ export function collationPackSource(cards: readonly Card[], collation: PackColla
   return (stream: string): readonly Card[] => {
     let opened;
     try {
-      opened = openCollatedPool(cards, collation, { seed: stream, boosters: 1 });
+      opened = openCollatedPool(cards, collation, {
+        seed: stream,
+        boosters: 1,
+        colorsOf: (card) => card.colors,
+      });
     } catch (cause: unknown) {
       if (cause instanceof SealedPoolError) throw new DraftError(cause.message);
       throw cause;

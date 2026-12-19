@@ -37,6 +37,7 @@ import { useEffect, useState } from 'react';
 import type { InviteLink, InviteResponse, InviteSeat } from '@mtg/netplay';
 import { OBSERVED_CLIENT_PROTOCOL } from './observed-table';
 import { CLIENT_PROTOCOL } from './snapshot';
+import { labFetch } from './lab-fetch';
 
 /** How long between asks while a guest has still not opened their link. */
 const INVITE_POLL_MS = 3_000;
@@ -130,7 +131,7 @@ export function useInvite(base: string, token: string, route: InviteRoute = 'tab
 
     const ask = async (): Promise<void> => {
       try {
-        const response = await fetch(`${base}/${route}/${token}/invite`, { signal: controller.signal });
+        const response = await labFetch(`${base}/${route}/${token}/invite`, { signal: controller.signal });
         if (!live) return;
         if (response.status === 404) {
           setInvite({ host: false });
@@ -236,7 +237,7 @@ export function useTableServer(base: string): TableServer {
 
     const probe = async (): Promise<void> => {
       try {
-        const response = await fetch(`${base}/health`, { signal: controller.signal });
+        const response = await labFetch(`${base}/health`, { signal: controller.signal });
         if (!live) return;
         if (!response.ok) {
           setState('none');

@@ -14,6 +14,14 @@ import { spellCardByOid } from './stack-spell';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
 import { lookupObject } from './object-table';
+import {
+  JHOIRA_AVATAR_NAME,
+  MOMIR_AVATAR_NAME,
+  STONEHEWER_AVATAR_NAME,
+  jhoiraAvatarId,
+  momirAvatarId,
+  stonehewerAvatarId,
+} from './momir';
 
 /** `Legendary Artifact Creature — Golem`, joined the way a card prints it. */
 export function typeLineOf(card: Card): string {
@@ -30,6 +38,19 @@ export function typeLineOf(card: Card): string {
  * its id, which is a documented shape rather than a fault.
  */
 export function nameOf(state: GameState, oid: ObjectId): string {
+  if (state.momir !== undefined) {
+    if (oid === momirAvatarId(0) || oid === momirAvatarId(1)) return MOMIR_AVATAR_NAME;
+    if (
+      state.momir.jhoiraPool !== undefined &&
+      (oid === jhoiraAvatarId(0) || oid === jhoiraAvatarId(1))
+    )
+      return JHOIRA_AVATAR_NAME;
+    if (
+      state.momir.stonehewerPool !== undefined &&
+      (oid === stonehewerAvatarId(0) || oid === stonehewerAvatarId(1))
+    )
+      return STONEHEWER_AVATAR_NAME;
+  }
   const pendingFace = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
   const object = lookupObject(state.objects, oid);
   return (

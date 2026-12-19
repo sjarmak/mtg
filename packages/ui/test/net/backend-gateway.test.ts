@@ -70,6 +70,57 @@ function success(session: ObservedSession, revision: number, token = 'opaque-cap
 }
 
 describe('the browser observed backend', () => {
+  it('derives the blocker declaration from an unchanged Forge wire snapshot', async () => {
+    const session = await scriptSession();
+    const reply = {
+      ...session,
+      decision: {
+        seat: 0 as const,
+        kind: 'combat-blockers',
+        prompt: 'Declare blockers',
+        complete: true,
+        options: [{ id: 'combat-blockers-commit', text: 'Block with no creatures', targets: [] }],
+      },
+      play: { turnStep: 'declareBlockers' as const, passPriority: null, concede: null, objectActions: [] },
+    };
+    const request = vi.fn<typeof fetch>((_input, init) =>
+      Promise.resolve(
+        init?.method === 'DELETE'
+          ? Response.json({ protocol: BROWSER_BACKEND_PROTOCOL, ok: true, closed: true })
+          : success(reply, 0),
+      ),
+    );
+    const opened = await httpObservedBackend({ id: 'forge', fetch: request }).open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    expect(opened.session.play?.blockers).toEqual({ confirm: 'combat-blockers-commit' });
+    await opened.session.close();
+  });
+
+  it('refreshes an uncertain move from the server without submitting it twice', async () => {
+    const before = await scriptSession();
+    const moved = await before.submit(before.decision!.options[0]!.id);
+    if (!moved.ok) throw new Error(moved.error.message);
+    const request = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      if (init?.method === 'DELETE')
+        return Response.json({ protocol: BROWSER_BACKEND_PROTOCOL, ok: true, closed: true });
+      if (String(input).endsWith('?snapshot=1')) return success({ ...moved.session, backend: 'forge' }, 1);
+      if (String(input).endsWith('/opaque-capability'))
+        throw new Error('response lost after server applied move');
+      return success(before, 0);
+    });
+    const opened = await httpObservedBackend({ id: 'forge', fetch: request }).open(TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    const recovered = await opened.session.submit(before.decision!.options[0]!.id);
+    expect(recovered.ok).toBe(true);
+    if (recovered.ok) expect(recovered.session.submitted).toBe(1);
+    expect(
+      request.mock.calls.filter(
+        ([input, init]) => String(input).endsWith('/opaque-capability') && init?.method === 'POST',
+      ),
+    ).toHaveLength(1);
+    await opened.session.close();
+  });
+
   it('preserves observational stack detail and refuses malformed chosen targets', async () => {
     const session = await scriptSession();
     const stackItem = {

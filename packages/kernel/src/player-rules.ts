@@ -1,27 +1,130 @@
 /** Live static rules that affect a player rather than a battlefield object. */
-import type { Card, StaticPlayerRule } from '@mtg/dsl';
+import { printedCardTypes, type Card, type CastableCard, type StaticPlayerRule } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
-import { abilitiesOf, controllerOf } from './layers';
-import { selectPrintedByCardFilter } from './zone-filter';
+import { abilitiesOf, characteristicsOf, controllerOf } from './layers';
+import { liveStaticConditionHolds } from './live-static';
+import { cardMatchesCardFilter, selectPrintedByCardFilter } from './zone-filter';
 import type { GameState } from './state';
-import { putObject } from './trace';
-import { getObject } from './zones';
+import { hasNoMaximumHandSizeEmblem } from './emblems';
+import { playerOf, putObject } from './trace';
+import { getObject, tryObject } from './zones';
 
 function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: StaticPlayerRule): boolean {
   switch (rule) {
     case 'cantAttackWithCreaturesIfCastSpellThisTurn':
+    case 'cantCastMoreThanOneSpellEachTurn':
       return state.turn.playersWhoCastSpellThisTurn.includes(player);
     case 'cantCastSpellsIfAttackedWithCreatureThisTurn':
       return state.turn.playersWhoAttackedWithCreatureThisTurn.includes(player);
+    case 'cantDrawMoreThanOneCardEachTurn':
+    case 'cantPlayLands':
     case 'hasHexproof':
     case 'castSpellsAsThoughFlash':
+    case 'castSpellsOnlyAsSorcery':
     case 'castSpellsFromHandWithoutPayingManaCost':
     case 'cardsToGraveyardAreExiled':
+    case 'creatureCardsToGraveyardAreExiled':
     case 'cardsOrTokensToGraveyardAreExiled':
     case 'instantOrSorceryCardsToGraveyardAreExiled':
     case 'noMaximumHandSize':
     case 'playWithTopLibraryRevealed':
+    case 'playWithHandRevealed':
+    case 'castCreatureSpellsFromTopOfLibrary':
+    case 'playAdditionalLand':
+    case 'playLandsFromTopOfLibrary':
+    case 'playLandsAndCastSpellsFromLinkedExile':
+    case 'untapCreaturesAndLandsDuringEachOtherPlayersUntapStep':
+    case 'doubleCreatedTokens':
+    case 'winInsteadOfEmptyLibraryDraw':
     case 'attackControllerOrPlaneswalkersTaxedByControlledEnchantments':
+    case 'spellsCostMoreToCast':
+    case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
+    case 'preventAllDamageDuringYourTurn':
+    case 'opponentsCantCastSameNameAsLinkedExile':
+    case 'spellsCantBeCountered':
+    case 'artifactsAndCreaturesEnterTapped':
+    case 'opponentsSpellsAndAbilitiesCantCauseSacrifice':
+    case 'lifeTotalCantChange':
+    case 'cantSearchLibraries':
+    case 'untapArtifactsDuringEachOtherPlayersUntapStep':
+    case 'cantGetPoisonCounters':
+    case 'creaturesYouControlCantHaveMinusOneMinusOneCounters':
+    case 'cantLoseForZeroOrLessLife':
+    case 'damageToYouAsThoughInfectWhenLifeZeroOrLess':
+    case 'creaturesOpponentsControlEnterTapped':
+    case 'artifactsCreaturesAndLandsOpponentsControlEnterTapped':
+    case 'onceEachTurnFreeCastUpToSourceTimeCounters':
+    case 'onceEachTurnFreeCastFromExile':
+    case 'onceEachTurnPayLifeInsteadOfManaCost':
+    case 'triggeredAbilitiesTriggerAdditionalTime':
+    case 'playersCantActivatePlaneswalkerLoyaltyAbilities':
+    case 'playersHaveNoMaximumHandSize':
+    case 'creaturesYouControlUntapEachOtherUntapStep':
+    case 'nonlandPermanentsAndSpellsAreEnchantments':
+    case 'noncombatDamageToOpponentPlusTwo':
+    case 'creaturesYouControlBasePtEqualCreatureCount':
+    case 'creatureSpellsYouControlHaveConvoke':
+    case 'attackControllerOrPlaneswalkersTaxedPhyrexianWhite':
+    case 'cantCastSpellsWithNameAsLinkedExile':
+    case 'equipmentYouControlHaveEquipZero':
+    case 'instantAndSorcerySpellsHaveRebound':
+    case 'opponentsCantCauseYouToSacrifice':
+    case 'opponentsCantActivateCreatureAbilities':
+    case 'opponentsCantCastSpellsOfChosenColor':
+    case 'lookAtTopCardOfLibraryAnyTime':
+    case 'replaceDrawWithTutor':
+    case 'creatureCardsCantEnterFromGraveyardsOrLibraries':
+    case 'cantCastSpellsFromGraveyardsOrLibraries':
+    case 'nonHumanWerewolvesCantTransform':
+    case 'attackControllerOrPlaneswalkersTaxedByOne':
+    case 'lookAtTopOfLibrary':
+    case 'castInstantOrSorcerySpellsFromTopOfLibrary':
+    case 'planeswalkersYouControlHaveHexproof':
+    case 'controllerCantLose':
+    case 'castSpellsWithWubrgAlternativeCost':
+    case 'activatePlaneswalkerLoyaltyAbilitiesTwiceEachTurn':
+    case 'spellsCostMorePerOtherSpellCastThisTurn':
+    case 'multiManaLandsProduceColorless':
+    case 'doubleControlledSubtypeEntryTriggers':
+    case 'playOneOfEachPermanentTypeFromGraveyardEachTurn':
+    case 'chosenNameSpellsCantBeCast':
+    case 'mayPayZeroForFilteredSpells':
+    case 'doubleExtraDraws':
+    case 'opponentsCantCastChosenName':
+    case 'attackControllerOrPlaneswalkersTaxed':
+    case 'blockTaxed':
+    case 'lookAtTopLibraryAndOpponentsFaceDown':
+    case 'extraPlusOneCounterOnCreatures':
+    case 'untapPlusOneCreaturesDuringEachOtherPlayersUntapStep':
+    case 'exileSelfAndTakeExtraTurnInsteadOfGraveyard':
+    case 'creaturesEnterTapped':
+    case 'creaturesEnteringDontCauseTriggers':
+    case 'cantCastOrActivateFromGraveyards':
+    case 'assignCombatDamageEqualToToughness':
+    case 'mustAttackWithAtLeastOneCreature':
+    case 'opponentsSpellsTargetingSubtypeCostMore':
+    case 'opponentsAbilitiesTargetingSubtypeCostMore':
+    case 'playLandsFromGraveyard':
+    case 'opponentArtifactsEnterTapped':
+    case 'preventOneDamageFromOpponentSourcesToYou':
+    case 'preventOneDamageToControlledPlaneswalkers':
+    case 'graveyardCreatureAbilitiesCostOneLess':
+    case 'spendManaOfAnyTypeForCreatureSpells':
+    case 'cyclingCostsZeroWithSevenInHand':
+    case 'playersCantGetCounters':
+    case 'permanentsCantHaveCountersPutOnThem':
+    case 'minusOneCountersOnYourCreaturesMinusOne':
+    case 'noncombatDamageToOpponentCreaturesAsMinusOneCounters':
+    case 'flyingCreaturesCantAttackYou':
+    case 'worship':
+    case 'islandsDontUntap':
+    case 'nonartifactSpellsHaveImprovise':
+    case 'artifactOrCreatureEtbTriggersAdditionalTime':
+    case 'spellsCostMoreOnOpponentsTurn':
+    case 'creaturesPowerThreeOrMoreDontUntap':
+    case 'creaturesPowerGreaterThanHandCantAttack':
+    case 'untapAtMostTwoPermanentsWhileUntapped':
+    case 'exileToAvoidLosingSetStartingLife':
       return true;
   }
 }
@@ -46,11 +149,14 @@ export function staticPlayerRuleInstances(
     return abilitiesOf(state, sourceOid).flatMap((ability, abilityIndex) =>
       ability.kind === 'staticPlayerRule' &&
       ability.rule === rule &&
+      (ability.enabledWhile === undefined ||
+        liveStaticConditionHolds(state, ability.enabledWhile, sourceOid)) &&
       (ability.players === 'controller'
         ? sourceController === player
         : ability.players === 'eachOpponent'
           ? sourceController !== player
-          : true)
+          : true) &&
+      (ability.enabledWhile === undefined || liveStaticConditionHolds(state, ability.enabledWhile, sourceOid))
         ? [{ sourceOid, sourceController, abilityIndex, timestamp }]
         : [],
     );
@@ -70,10 +176,59 @@ export function staticPlayerRuleApplies(state: GameState, player: PlayerId, rule
   return staticPlayerRuleInstances(state, player, rule).length > 0;
 }
 
+export function landPlaysAllowed(state: GameState, player: PlayerId): number {
+  if (staticPlayerRuleApplies(state, player, 'cantPlayLands')) return 0;
+  return (
+    1 +
+    staticPlayerRuleInstances(state, player, 'playAdditionalLand').length +
+    (state.turn.extraLandPlaysThisTurn?.[player] ?? 0)
+  );
+}
+
+export function mayPlayLandFromLibraryTop(state: GameState, player: PlayerId, oid: ObjectId): boolean {
+  const card = tryObject(state, oid)?.card;
+  return (
+    playerOf(state, player).library[0] === oid &&
+    staticPlayerRuleApplies(state, player, 'playLandsFromTopOfLibrary') &&
+    card !== undefined &&
+    printedCardTypes(card).includes('land')
+  );
+}
+
+export function mayPlayLandFromGraveyard(state: GameState, player: PlayerId, oid: ObjectId): boolean {
+  const obj = tryObject(state, oid);
+  return (
+    obj?.zone === 'graveyard' &&
+    playerOf(state, player).graveyard.includes(oid) &&
+    staticPlayerRuleApplies(state, player, 'playLandsFromGraveyard') &&
+    printedCardTypes(obj.card).includes('land')
+  );
+}
+
 /** CR 514.1's live excess-card count, with "no maximum" represented by zero. */
 export function cleanupDiscardCount(state: GameState, player: PlayerId): number {
-  if (staticPlayerRuleApplies(state, player, 'noMaximumHandSize')) return 0;
-  return Math.max(0, state.players[player].hand.length - state.config.maximumHandSize);
+  if (
+    staticPlayerRuleApplies(state, player, 'noMaximumHandSize') ||
+    staticPlayerRuleApplies(state, player, 'playersHaveNoMaximumHandSize') ||
+    state.noMaximumHandSizePlayers?.includes(player) === true ||
+    hasNoMaximumHandSizeEmblem(state, player) ||
+    state.noMaxHandSizeUntilNextTurn?.includes(player) === true
+  ) {
+    return 0;
+  }
+  const handReduction =
+    state.battlefield.filter((sourceOid) => {
+      const sourceController = controllerOf(state, sourceOid);
+      return (
+        sourceController !== player &&
+        abilitiesOf(state, sourceOid).some(
+          (ability) =>
+            ability.kind === 'staticGameRule' && ability.rule === 'opponentsMaxHandSizeReducedBySeven',
+        )
+      );
+    }).length * 7;
+  const maxHand = Math.max(0, state.config.maximumHandSize - handReduction);
+  return Math.max(0, state.players[player].hand.length - maxHand);
 }
 
 /** Whether one hand object receives a live cast-as-though-Flash permission. */
@@ -83,6 +238,13 @@ export function flashCastingPermissionApplies(
   candidateOid: ObjectId,
   candidateFace: Card,
 ): boolean {
+  if (state.turn.castSpellsAsThoughFlashThisTurn?.includes(player) === true) return true;
+  if (candidateFace.kind === 'sorcery' && state.sorceryFlashUntilNextTurn?.includes(player) === true) {
+    return true;
+  }
+  if (candidateFace.kind === 'creature' && state.turn.nextCreatureSpellModifiers?.includes(player) === true) {
+    return true;
+  }
   return staticPlayerRuleInstances(state, player, 'castSpellsAsThoughFlash').some((instance) => {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     if (ability?.kind !== 'staticPlayerRule' || ability.rule !== 'castSpellsAsThoughFlash') return false;
@@ -96,4 +258,85 @@ export function flashCastingPermissionApplies(
 /** Whether a live battlefield rule lets this player cast hand spells without paying mana. */
 export function freeCastFromHandPermissionApplies(state: GameState, player: PlayerId): boolean {
   return staticPlayerRuleApplies(state, player, 'castSpellsFromHandWithoutPayingManaCost');
+}
+
+/** CR 118.9 / Rooftop Storm: controller may pay {0} rather than the mana cost for matching spells. */
+export function mayPayZeroForSpell(state: GameState, player: PlayerId, card: CastableCard): boolean {
+  return state.battlefield.some((sourceOid) => {
+    if (controllerOf(state, sourceOid) !== player) return false;
+    return abilitiesOf(state, sourceOid).some(
+      (ability) =>
+        ability.kind === 'staticPlayerRule' &&
+        ability.rule === 'mayPayZeroForFilteredSpells' &&
+        (ability.spellFilter === undefined || cardMatchesCardFilter(card, player, ability.spellFilter)),
+    );
+  });
+}
+
+export function spellCostIncreaseAmount(state: GameState, player: PlayerId, card: CastableCard): number {
+  let increase = 0;
+  for (const instance of staticPlayerRuleInstances(state, player, 'spellsCostMoreToCast')) {
+    const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
+    if (
+      ability?.kind !== 'staticPlayerRule' ||
+      ability.rule !== 'spellsCostMoreToCast' ||
+      ability.costIncrease === undefined
+    ) {
+      continue;
+    }
+    if (ability.spellFilter !== undefined && !cardMatchesCardFilter(card, player, ability.spellFilter)) {
+      continue;
+    }
+    increase += ability.costIncrease;
+  }
+  for (const _instance of staticPlayerRuleInstances(
+    state,
+    player,
+    'spellsCostMorePerOtherSpellCastThisTurn',
+  )) {
+    increase += state.turn.spellsCastThisTurn?.[player] ?? 0;
+  }
+  if (state.turn.active !== player) {
+    increase += 3 * staticPlayerRuleInstances(state, player, 'spellsCostMoreOnOpponentsTurn').length;
+  }
+  return increase;
+}
+
+/** CR 601.2f / 602.2b: extra generic mana cost when targeting a controlled permanent of the taxed subtype (e.g., Kopala). */
+export function targetingTaxAmount(
+  state: GameState,
+  actor: PlayerId,
+  targets: readonly ({ readonly kind: string; readonly oid?: ObjectId } | null)[] | undefined,
+  kind: 'spell' | 'ability',
+): number {
+  if (targets === undefined || targets.length === 0) return 0;
+  const rule =
+    kind === 'spell'
+      ? 'opponentsSpellsTargetingSubtypeCostMore'
+      : 'opponentsAbilitiesTargetingSubtypeCostMore';
+  const targetedPermanents = targets.filter(
+    (t): t is { readonly kind: 'permanent'; readonly oid: ObjectId } =>
+      t !== null && t.kind === 'permanent' && typeof t.oid === 'string',
+  );
+  if (targetedPermanents.length === 0) return 0;
+  let increase = 0;
+  for (const instance of staticPlayerRuleInstances(state, actor, rule)) {
+    const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
+    if (
+      ability?.kind !== 'staticPlayerRule' ||
+      ability.rule !== rule ||
+      ability.costIncrease === undefined ||
+      ability.subtype === undefined
+    ) {
+      continue;
+    }
+    const matchesTarget = targetedPermanents.some(
+      (target) =>
+        state.battlefield.includes(target.oid) &&
+        controllerOf(state, target.oid) === instance.sourceController &&
+        characteristicsOf(state, target.oid).subtypes.includes(ability.subtype!),
+    );
+    if (matchesTarget) increase += ability.costIncrease;
+  }
+  return increase;
 }

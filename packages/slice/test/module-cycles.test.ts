@@ -15,8 +15,8 @@
  * That discipline is doing architectural work and, until this file, nothing
  * named it as such. The lint rule is spelled as a style preference and the
  * property it produces was invisible. So the gate is "no new ones": every
- * package that has no value-import cycle keeps having none, and the five that do
- * are named below with the reason each one exists. A sixth has to argue for
+ * package that has no value-import cycle keeps having none, and the four that do
+ * are named below with the reason each one exists. A fifth has to argue for
  * itself here, in the same file, before it can be added.
  *
  * # What counts as an edge
@@ -68,12 +68,14 @@ interface Grandfathered {
 }
 
 /**
- * The five, measured 2026-08-28 (`mtg-31xc`).
+ * The four, measured 2026-08-28 (`mtg-31xc`).
  *
- * Four of them are domain recursion: the domain being modeled is itself
+ * All four are domain recursion: the domain being modeled is itself
  * self-referential, so breaking the loop means inserting an injection seam that
- * buys nothing and hides the recursion from the reader. The fifth is named as
- * the one that could be broken cheaply, and `mtg-31xc.1` holds that work.
+ * buys nothing and hides the recursion from the reader. A fifth, deckbuild's
+ * `config.ts` and `config-unknown-keys.ts`, was the one that could be broken
+ * cheaply, and was (mtg-lab issue 297): `resolve-config.ts` now holds the one
+ * call to the key check.
  */
 const GRANDFATHERED: readonly Grandfathered[] = [
   {
@@ -95,11 +97,6 @@ const GRANDFATHERED: readonly Grandfathered[] = [
     pkg: 'deckbuild',
     files: ['deck-context.ts', 'evaluate.ts'],
     why: "A card's value depends on the deck around it — evaluate.ts reads supplies and expected bodies from deck-context.ts — and assembling that context needs the evaluator's own judgments, activationRate and isRemovalCard. Neither half can be computed first.",
-  },
-  {
-    pkg: 'deckbuild',
-    files: ['config.ts', 'config-unknown-keys.ts'],
-    why: 'The one here that is not domain recursion. config-unknown-keys.ts derives the admissible key set from the default config objects so the check cannot drift from the shape it checks, and config.ts calls it on load. Moving the defaults to a module of their own would break it; mtg-31xc.1 holds that.',
   },
 ];
 
@@ -242,7 +239,7 @@ function cyclesIn(pkg: string): readonly (readonly string[])[] {
 const measured = new Map(packages().map((pkg) => [pkg, cyclesIn(pkg)]));
 
 describe('value-import cycles', () => {
-  it('has none outside the five that are named and argued', () => {
+  it('has none outside the four that are named and argued', () => {
     const expected = new Map(
       packages().map((pkg) => [pkg, GRANDFATHERED.filter((entry) => entry.pkg === pkg).length]),
     );

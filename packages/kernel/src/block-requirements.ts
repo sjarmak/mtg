@@ -2,16 +2,18 @@
 import type { BlockDeclaration } from './actions';
 import {
   blockCohortRestriction,
+  blockerCapacity,
   canBlock,
-  canBlockAnyNumber,
   eligibleBlockers,
-  hasCombatModification,
+  cannotActAlone,
+  hasCombatModificationMatching,
   hasTurnCombatRule,
   validateBlocks,
 } from './combat';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
 import { hasKeyword } from './layers';
+import { hasAuraModification } from './attach';
 import type { GameState } from './state';
 
 interface FlowEdge {
@@ -27,23 +29,85 @@ function blockersRequired(state: GameState, attacker: ObjectId): number {
 
 export type BlockRequirement =
   | { readonly kind: 'attacker'; readonly oid: ObjectId }
-  | { readonly kind: 'blocker'; readonly oid: ObjectId };
+  | { readonly kind: 'blocker'; readonly oid: ObjectId }
+  | { readonly kind: 'pair'; readonly blocker: ObjectId; readonly attacker: ObjectId };
 
 interface RequirementSolution {
   readonly coverage: number;
   readonly blocks: readonly BlockDeclaration[];
 }
 
+/**
+ * Attackers carrying the Lure sentence ("All creatures able to block ... do
+ * so", the bare `mustBeBlockedIfAble`): every eligible blocker able to take
+ * them must do so (CR 509.1c), so each eligible pair is its own requirement.
+ */
+function allAbleAttackers(state: GameState): readonly ObjectId[] {
+  return state.combat.attacks
+    .map((attack) => attack.oid)
+    .filter(
+      (attacker) =>
+        hasCombatModificationMatching(
+          state,
+          attacker,
+          (modification) =>
+            modification.kind === 'mustBeBlockedIfAble' && modification.printedSentence === undefined,
+        ) ||
+        hasAuraModification(state, attacker, 'mustBeBlockedByAll') ||
+        state.turnCombatRules.some(
+          (rule) => rule.rule === 'mustBeBlockedByAllThisTurn' && rule.subject === attacker,
+        ),
+    );
+}
+
+/**
+ * Attackers carrying the singular sentence ("... must be blocked if able",
+ * `printedSentence: 'mustBeBlocked'`): one block suffices, so each attacker is
+ * one requirement satisfied at one block (two for menace).
+ */
+function singularMustBeBlockedAttackers(state: GameState): readonly ObjectId[] {
+  return state.combat.attacks
+    .map((attack) => attack.oid)
+    .filter(
+      (attacker) =>
+        hasCombatModificationMatching(
+          state,
+          attacker,
+          (modification) =>
+            modification.kind === 'mustBeBlockedIfAble' &&
+            modification.printedSentence === 'mustBeBlocked',
+        ) || hasTurnCombatRule(state, attacker, 'mustBeBlockedThisTurnIfAble'),
+    );
+}
+
 /** Every CR 509.1c requirement in the declaration, without family priority. */
 export function blockRequirements(state: GameState): readonly BlockRequirement[] {
-  const attackers = state.combat.attacks
-    .map((attack) => attack.oid)
-    .filter((attacker) => hasCombatModification(state, attacker, 'mustBeBlockedIfAble'))
-    .map((oid): BlockRequirement => ({ kind: 'attacker', oid }));
-  const blockers = eligibleBlockers(state)
+  const eligible = eligibleBlockers(state);
+  const attackers = singularMustBeBlockedAttackers(state).map(
+    (oid): BlockRequirement => ({ kind: 'attacker', oid }),
+  );
+  const pairMap = new Map<string, BlockRequirement>();
+  for (const attacker of allAbleAttackers(state)) {
+    for (const blocker of eligible) {
+      if (!canBlock(state, blocker, attacker)) continue;
+      pairMap.set(pairKey(blocker, attacker), { kind: 'pair', blocker, attacker });
+    }
+  }
+  const eligibleSet = new Set(eligible);
+  const attacking = new Set(state.combat.attacks.map((attack) => attack.oid));
+  for (const rule of state.turnCombatRules) {
+    if (rule.rule !== 'blocksAttackerThisTurnIfAble') continue;
+    if (!eligibleSet.has(rule.subject) || !attacking.has(rule.attacker)) continue;
+    pairMap.set(pairKey(rule.subject, rule.attacker), {
+      kind: 'pair',
+      blocker: rule.subject,
+      attacker: rule.attacker,
+    });
+  }
+  const blockers = eligible
     .filter((blocker) => hasTurnCombatRule(state, blocker, 'blocksThisTurnIfAble'))
     .map((oid): BlockRequirement => ({ kind: 'blocker', oid }));
-  return [...attackers, ...blockers];
+  return [...attackers, ...pairMap.values(), ...blockers];
 }
 
 /** Requirements satisfied by one complete or partial declaration. */
@@ -54,15 +118,20 @@ export function blockRequirementCoverage(
 ): number {
   const attackerCounts = new Map<ObjectId, number>();
   const usedBlockers = new Set<ObjectId>();
+  const usedPairs = new Set<string>();
   for (const block of blocks) {
     attackerCounts.set(block.attacker, (attackerCounts.get(block.attacker) ?? 0) + 1);
     usedBlockers.add(block.blocker);
+    usedPairs.add(pairKey(block.blocker, block.attacker));
   }
-  return requirements.filter((requirement) =>
-    requirement.kind === 'attacker'
+  return requirements.filter((requirement) => {
+    if (requirement.kind === 'pair') {
+      return usedPairs.has(pairKey(requirement.blocker, requirement.attacker));
+    }
+    return requirement.kind === 'attacker'
       ? (attackerCounts.get(requirement.oid) ?? 0) >= blockersRequired(state, requirement.oid)
-      : usedBlockers.has(requirement.oid),
-  ).length;
+      : usedBlockers.has(requirement.oid);
+  }).length;
 }
 
 interface CostFlowEdge extends FlowEdge {
@@ -166,9 +235,11 @@ interface RequirementNetwork {
   readonly attackers: readonly ObjectId[];
   readonly available: readonly ObjectId[];
   readonly occupiedBlockers: ReadonlySet<ObjectId>;
+  readonly occupiedBlockerCounts: ReadonlyMap<ObjectId, number>;
   readonly occupiedCounts: ReadonlyMap<ObjectId, number>;
   readonly requiredBlockers: ReadonlySet<ObjectId>;
   readonly requiredAttackers: ReadonlySet<ObjectId>;
+  readonly requiredPairs: ReadonlySet<string>;
   readonly pairEdges: Map<string, CostFlowEdge>;
   readonly forcedMenaceEdges: Map<ObjectId, CostFlowEdge>;
   readonly forceCost: number;
@@ -191,8 +262,10 @@ function addBlockerSide(
         (network.occupiedCounts.get(attacker) ?? 0) >= 2 ||
         options.blockedMenace.has(attacker),
     );
-    const used = network.occupiedBlockers.has(blocker);
-    const upper = canBlockAnyNumber(state, blocker) ? legal.length : used ? 0 : Math.min(1, legal.length);
+    const usedCount = network.occupiedBlockerCounts.get(blocker) ?? 0;
+    const used = usedCount > 0;
+    const remaining = Math.max(0, blockerCapacity(state, blocker) - usedCount);
+    const upper = Math.min(remaining, legal.length);
     if (options.forcedBlocker === blocker && !used && upper === 0) return null;
     if (upper === 0) continue;
     const reward = network.requiredBlockers.has(blocker) && !used ? 1 : 0;
@@ -216,7 +289,7 @@ function addBlockerSide(
           network.blockerOffset + index,
           network.attackerOffset + attackerIndex,
           1,
-          0,
+          network.requiredPairs.has(pairKey(blocker, attacker)) ? -1 : 0,
         ),
       );
     }
@@ -289,8 +362,10 @@ function costedRequirementFlow(
 ): readonly BlockDeclaration[] | null {
   const attackers = state.combat.attacks.map((attack) => attack.oid);
   const occupiedBlockers = new Set(occupied.map((block) => block.blocker));
+  const occupiedBlockerCounts = new Map<ObjectId, number>();
   const occupiedCounts = new Map<ObjectId, number>();
   for (const block of occupied) {
+    occupiedBlockerCounts.set(block.blocker, (occupiedBlockerCounts.get(block.blocker) ?? 0) + 1);
     occupiedCounts.set(block.attacker, (occupiedCounts.get(block.attacker) ?? 0) + 1);
   }
   const requiredBlockers = new Set(
@@ -302,6 +377,11 @@ function costedRequirementFlow(
     requirements
       .filter((requirement) => requirement.kind === 'attacker')
       .map((requirement) => requirement.oid),
+  );
+  const requiredPairs = new Set(
+    requirements
+      .filter((requirement) => requirement.kind === 'pair')
+      .map((requirement) => pairKey(requirement.blocker, requirement.attacker)),
   );
 
   const source = 0;
@@ -317,9 +397,11 @@ function costedRequirementFlow(
     attackers,
     available,
     occupiedBlockers,
+    occupiedBlockerCounts,
     occupiedCounts,
     requiredBlockers,
     requiredAttackers,
+    requiredPairs,
     pairEdges: new Map(),
     forcedMenaceEdges: new Map(),
     forceCost: requirements.length + available.length + attackers.length + 1,
@@ -431,9 +513,12 @@ interface RelaxationContext {
   /** Each available blocker's legal attackers, without the pairs already declared. */
   readonly legal: ReadonlyMap<ObjectId, readonly ObjectId[]>;
   readonly occupiedBlockers: ReadonlySet<ObjectId>;
+  readonly occupiedBlockerCounts: ReadonlyMap<ObjectId, number>;
   readonly occupiedCounts: ReadonlyMap<ObjectId, number>;
   readonly requiredAttackers: ReadonlySet<ObjectId>;
   readonly requiredBlockers: ReadonlySet<ObjectId>;
+  /** Eligible all-able (blocker, attacker) pairs, as `pairKey` strings. */
+  readonly requiredPairs: ReadonlySet<string>;
   /** Requirements the declared pairs already satisfy. */
   readonly satisfied: number;
 }
@@ -452,14 +537,15 @@ function unionRoot(parents: number[], node: number): number {
  * menace's lower quota, the forced menace choices and the cohort restrictions.
  * An unsatisfied requirement earns its point on its first unit (a blocker, an
  * ordinary attacker) or half a point on each of the two units a menace attacker
- * needs. Every legal declaration is an integral flow of that network earning at
+ * needs. All-able pairs earn their point on their own pair edge. Every legal
+ * declaration is an integral flow of that network earning at
  * least its coverage, so the maximum-reward flow bounds it; coverage is an
  * integer within each connected component, so each component's share rounds
  * down on its own. Rewards are doubled to stay integral. Pairs that can earn
  * nothing are left out, which changes no maximum and splits components further.
  */
 function relaxedCoverageBound(context: RelaxationContext, allowedMenace: ReadonlySet<ObjectId>): number {
-  const { state, available, attackers, occupiedBlockers, occupiedCounts } = context;
+  const { state, available, attackers, occupiedBlockers, occupiedBlockerCounts, occupiedCounts } = context;
   const need = (attacker: ObjectId): number =>
     context.requiredAttackers.has(attacker)
       ? Math.max(0, blockersRequired(state, attacker) - (occupiedCounts.get(attacker) ?? 0))
@@ -481,13 +567,15 @@ function relaxedCoverageBound(context: RelaxationContext, allowedMenace: Readonl
   for (const [index, blocker] of available.entries()) {
     const node = 1 + index;
     const pairs = (context.legal.get(blocker) ?? []).filter(
-      (attacker) => blockable(attacker) && (earns(blocker) || need(attacker) > 0),
+      (attacker) =>
+        blockable(attacker) &&
+        (earns(blocker) ||
+          need(attacker) > 0 ||
+          context.requiredPairs.has(pairKey(blocker, attacker))),
     );
-    const upper = canBlockAnyNumber(state, blocker)
-      ? pairs.length
-      : occupiedBlockers.has(blocker)
-        ? 0
-        : Math.min(1, pairs.length);
+    const usedCount = occupiedBlockerCounts.get(blocker) ?? 0;
+    const remaining = Math.max(0, blockerCapacity(state, blocker) - usedCount);
+    const upper = Math.min(remaining, pairs.length);
     if (upper === 0) continue;
     capacity += upper;
     const reward = earns(blocker) ? 1 : 0;
@@ -495,7 +583,14 @@ function relaxedCoverageBound(context: RelaxationContext, allowedMenace: Readonl
     if (upper > reward) addCostEdge(graph, source, node, upper - reward, 0);
     for (const attacker of pairs) {
       const attackerIndex = attackers.indexOf(attacker);
-      addCostEdge(graph, node, attackerOffset + attackerIndex, 1, 0);
+      const edge = addCostEdge(
+        graph,
+        node,
+        attackerOffset + attackerIndex,
+        1,
+        context.requiredPairs.has(pairKey(blocker, attacker)) ? -2 : 0,
+      );
+      if (context.requiredPairs.has(pairKey(blocker, attacker))) rewards.push({ node, edge });
       incoming[attackerIndex] = (incoming[attackerIndex] ?? 0) + 1;
       parents[unionRoot(parents, node)] = unionRoot(parents, attackerOffset + attackerIndex);
     }
@@ -577,10 +672,12 @@ export function maximizeBlockRequirements(
   const occupiedCounts = new Map<ObjectId, number>();
   const occupiedPairs = new Set<string>();
   const occupiedBlockers = new Set<ObjectId>();
+  const occupiedBlockerCounts = new Map<ObjectId, number>();
   for (const block of occupied) {
     occupiedCounts.set(block.attacker, (occupiedCounts.get(block.attacker) ?? 0) + 1);
     occupiedPairs.add(`${block.blocker}\u0000${block.attacker}`);
     occupiedBlockers.add(block.blocker);
+    occupiedBlockerCounts.set(block.blocker, (occupiedBlockerCounts.get(block.blocker) ?? 0) + 1);
   }
   const fallback = (): RequirementSolution => ({
     coverage: blockRequirementCoverage(state, occupied, requirements),
@@ -591,8 +688,16 @@ export function maximizeBlockRequirements(
       .filter((requirement) => requirement.kind === 'attacker')
       .map((requirement) => requirement.oid),
   );
+  const allAbleAttackers = new Set(
+    requirements
+      .filter((requirement) => requirement.kind === 'pair')
+      .map((requirement) => requirement.attacker),
+  );
   const requiredMenace = new Set(
     [...requiredAttackers].filter((attacker) => hasKeyword(state, attacker, 'menace')),
+  );
+  const allAbleMenace = new Set(
+    [...allAbleAttackers].filter((attacker) => hasKeyword(state, attacker, 'menace')),
   );
   const unmetRequiredBlockers = new Set(
     requirements
@@ -604,9 +709,11 @@ export function maximizeBlockRequirements(
     blockCohortRestriction(state, occupied) !== null ||
     available.some(
       (blocker) =>
-        hasCombatModification(state, blocker, 'cantAttackOrBlockAlone') &&
+        cannotActAlone(state, blocker, 'block') &&
         (unmetRequiredBlockers.has(blocker) ||
-          [...requiredAttackers].some((attacker) => canBlock(state, blocker, attacker))),
+          [...requiredAttackers, ...allAbleAttackers].some((attacker) =>
+            canBlock(state, blocker, attacker),
+          )),
     );
   const scoringMenace: ObjectId[] = [];
   const cohortOnlyMenace: ObjectId[] = [];
@@ -615,10 +722,15 @@ export function maximizeBlockRequirements(
     const occupiedCount = occupiedCounts.get(attacker) ?? 0;
     if (!hasKeyword(state, attacker, 'menace') || occupiedCount >= 2) continue;
     const legal = available.filter(
-      (blocker) => !occupiedPairs.has(`${blocker}\u0000${attacker}`) && canBlock(state, blocker, attacker),
+      (blocker) =>
+        !occupiedPairs.has(`${blocker}\u0000${attacker}`) &&
+        (occupiedBlockerCounts.get(blocker) ?? 0) < blockerCapacity(state, blocker) &&
+        canBlock(state, blocker, attacker),
     );
     const affectsScore =
-      requiredMenace.has(attacker) || legal.some((blocker) => unmetRequiredBlockers.has(blocker));
+      requiredMenace.has(attacker) ||
+      allAbleMenace.has(attacker) ||
+      legal.some((blocker) => unmetRequiredBlockers.has(blocker));
     if (!affectsScore && !cohortMayMatter && occupiedCount === 0) continue;
     if (legal.length < 2 - occupiedCount) {
       if (occupiedCount > 0) return fallback();
@@ -638,7 +750,8 @@ export function maximizeBlockRequirements(
   );
   const availableCapacity = available.reduce((sum, blocker) => {
     const legal = legalPairs.get(blocker)?.length ?? 0;
-    return sum + (canBlockAnyNumber(state, blocker) ? legal : Math.min(1, legal));
+    const remaining = Math.max(0, blockerCapacity(state, blocker) - (occupiedBlockerCounts.get(blocker) ?? 0));
+    return sum + Math.min(remaining, legal);
   }, 0);
   let fixedUpper = 0;
   const menaceNeeds: number[] = [];
@@ -653,6 +766,9 @@ export function maximizeBlockRequirements(
       }
       continue;
     }
+    // Pairs join the maximum through the pair count below, not here: one pair
+    // is one point with no quota, so no per-requirement satisfiability applies.
+    if (requirement.kind === 'pair') continue;
     const occupiedCount = occupiedCounts.get(requirement.oid) ?? 0;
     const needed = Math.max(0, blockersRequired(state, requirement.oid) - occupiedCount);
     if (needed === 0) {
@@ -674,7 +790,10 @@ export function maximizeBlockRequirements(
     menaceSlots += needed;
     menaceUpper += 1;
   }
-  const coverageUpper = fixedUpper + menaceUpper;
+  const coverageUpper =
+    fixedUpper +
+    menaceUpper +
+    requirements.filter((requirement) => requirement.kind === 'pair').length;
   let best: RequirementSolution | null = null;
   const blocked = new Set<ObjectId>();
   const optionalScoringMenace = scoringMenace.filter((attacker) => {
@@ -685,13 +804,24 @@ export function maximizeBlockRequirements(
   const grouped = new Map<string, { members: ObjectId[]; required: boolean }>();
   for (const attacker of optionalScoringMenace) {
     const legal = available.filter(
-      (blocker) => !occupiedPairs.has(`${blocker}\u0000${attacker}`) && canBlock(state, blocker, attacker),
+      (blocker) =>
+        !occupiedPairs.has(`${blocker}\u0000${attacker}`) &&
+        (occupiedBlockerCounts.get(blocker) ?? 0) < blockerCapacity(state, blocker) &&
+        canBlock(state, blocker, attacker),
     );
-    const required = requiredMenace.has(attacker);
-    const key = `${required ? 'required' : 'auxiliary'}|${legal.join(',')}`;
+    // Singular-required and all-able menace attackers earn differently (one
+    // attacker point versus one point per pair), so they never share a group:
+    // `visit` takes a group's first members as interchangeable, which holds
+    // only within one earning shape and one neighborhood.
+    const kind = requiredMenace.has(attacker)
+      ? 'required'
+      : allAbleMenace.has(attacker)
+        ? 'allAble'
+        : 'auxiliary';
+    const key = `${kind}|${legal.join(',')}`;
     const existing = grouped.get(key);
-    if (existing === undefined) grouped.set(key, { members: [attacker], required });
-    else grouped.set(key, { members: [...existing.members, attacker], required });
+    if (existing === undefined) grouped.set(key, { members: [attacker], required: kind !== 'auxiliary' });
+    else grouped.set(key, { members: [...existing.members, attacker], required: existing.required });
   }
   const groups: readonly MenaceChoiceGroup[] = [...grouped.values()].sort(
     (left, right) => Number(right.required) - Number(left.required),
@@ -706,12 +836,18 @@ export function maximizeBlockRequirements(
     attackers,
     legal: legalPairs,
     occupiedBlockers,
+    occupiedBlockerCounts,
     occupiedCounts,
     requiredAttackers,
     requiredBlockers: new Set(
       requirements
         .filter((requirement) => requirement.kind === 'blocker')
         .map((requirement) => requirement.oid),
+    ),
+    requiredPairs: new Set(
+      requirements
+        .filter((requirement) => requirement.kind === 'pair')
+        .map((requirement) => pairKey(requirement.blocker, requirement.attacker)),
     ),
     satisfied: blockRequirementCoverage(state, occupied, requirements),
   };

@@ -154,6 +154,7 @@ export interface PlayGameOptions {
    * asks for `digest`, because it reads outcomes and choices and nothing else.
    */
   readonly observations?: ObservationRetention;
+  readonly triggerOrderStops?: readonly [boolean, boolean];
 }
 
 /** Everything a run needs from one game; plain data, so it crosses a worker boundary. */
@@ -229,6 +230,7 @@ export function playSimGame(options: PlayGameOptions): GameOutcome {
       decks: options.decks,
       startingPlayer: options.startingPlayer,
       maximumTurns: options.maximumTurns ?? DEFAULT_MAXIMUM_TURNS,
+      ...(options.triggerOrderStops === undefined ? {} : { triggerOrderStops: options.triggerOrderStops }),
     });
 
     let state: GameState = created.state;

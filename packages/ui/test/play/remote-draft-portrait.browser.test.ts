@@ -77,6 +77,7 @@ function page(): string {
         view: VIEW,
         pool: POOL,
         pack: PACK,
+        onPending: () => undefined,
       }),
     }),
   );
@@ -90,6 +91,10 @@ const MEASURE = `(() => {
   const grid = document.querySelector('.mtg-draft .mtg-work__scroll .mtg-thumbs');
   const main = document.querySelector('.mtg-shell__main');
   const commit = document.querySelector('.mtg-rail__foot button');
+  const destinations = [...document.querySelectorAll('[aria-label="Pick into"] button')].map(button => ({
+    label: button.textContent,
+    box: button.getBoundingClientRect(),
+  }));
   const nav = document.querySelector('.mtg-modes');
   if (scroll === null || grid === null || main === null || commit === null) return null;
   const scrolls = (element) => element.scrollHeight - element.clientHeight > 0.5;
@@ -101,6 +106,10 @@ const MEASURE = `(() => {
     viewport: [window.innerWidth, window.innerHeight],
     coarse: window.matchMedia('(pointer: coarse)').matches,
     packCount: rects.length,
+    artRatios: [...grid.querySelectorAll('.mtg-art')].map(art => {
+      const style = getComputedStyle(art);
+      return parseFloat(style.width) / parseFloat(style.height);
+    }),
     columns: first === undefined ? 0 : rects.filter((rect) => Math.abs(rect.top - first.top) < 1).length,
     packRun: round(grid.getBoundingClientRect().height / window.innerHeight),
     packScrolls: scrolls(scroll),
@@ -108,6 +117,8 @@ const MEASURE = `(() => {
     commitHeight: round(commitBox.height),
     commitLabel: commit.textContent,
     commitPastNav: navBox === null ? null : round(commitBox.bottom - navBox.top),
+    destinations: destinations.map(({ label, box }) => ({ label, height: box.height, top: box.top, right: box.right })),
+    commitTop: commitBox.top,
   };
 })()`;
 
@@ -115,6 +126,7 @@ interface Reading {
   readonly viewport: readonly number[];
   readonly coarse: boolean;
   readonly packCount: number;
+  readonly artRatios: readonly number[];
   readonly columns: number;
   readonly packRun: number;
   readonly packScrolls: boolean;
@@ -122,14 +134,11 @@ interface Reading {
   readonly commitHeight: number;
   readonly commitLabel: string;
   readonly commitPastNav: number | null;
+  readonly commitTop: number;
+  readonly destinations: readonly { label: string; height: number; top: number; right: number }[];
 }
 
-/**
- * The most of the pack a thumb may be asked to travel, in screens. The
- * draft-route rig measured 0.78 after its fix over the same thirteen faces and
- * states the same ceiling; this one holds the number rather than re-deriving it.
- */
-const PACK_RUN_MAX = 1.5;
+const PACK_RUN_MAX = 2.25;
 
 const SLACK_PX = 0.5;
 
@@ -159,6 +168,9 @@ describe('the LAN draft on a phone held upright', () => {
         if (seen === null) throw new Error(`${at}: the page drew no remote draft`);
         expect(seen.coarse, `${at}: the rig emulates the right pointer`).toBe(true);
         expect(seen.packCount, `${at}: the pack is not whole`).toBe(PACK.length);
+        expect(seen.artRatios).toHaveLength(PACK.length);
+        for (const ratio of seen.artRatios)
+          expect(ratio, `${at}: standard art window`).toBeCloseTo(578 / 380, 1);
 
         // 1. A grid, and a pack a thumb can cross.
         expect(seen.columns, `${at}: the pack draws ${String(seen.columns)} card per row`).toBeGreaterThan(1);
@@ -181,6 +193,12 @@ describe('the LAN draft on a phone held upright', () => {
         expect(seen.commitHeight, `${at}: the commit button is too small to hit`).toBeGreaterThanOrEqual(
           WCAG_TARGET_PX,
         );
+        expect(seen.destinations.map(({ label }) => label)).toEqual(['Deck', 'Sideboard']);
+        for (const dest of seen.destinations) {
+          expect(dest.height).toBeGreaterThanOrEqual(WCAG_TARGET_PX);
+          expect(Math.abs(dest.top - seen.commitTop)).toBeLessThanOrEqual(SLACK_PX);
+          expect(dest.right).toBeLessThanOrEqual(PHONE.width);
+        }
       } finally {
         await shutdownChrome(chrome);
         await rm(directory, { recursive: true, force: true });

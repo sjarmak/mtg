@@ -82,13 +82,13 @@
  * asserts that by reading the tree, so it cannot reach `reduce`, `fork`,
  * `stateFingerprint` or the replay path by accident.
  */
-import { assertNever } from '@mtg/dsl';
+import { assertNever, cardColorIdentity } from '@mtg/dsl';
 import type { GameEvent } from './events';
 import type { ObjectId, PlayerId } from './ids';
 import type { RngState } from './rng';
 import type { GameObject, GameState, ZoneId } from './state';
 import { staticPlayerRuleApplies } from './player-rules';
-import { objectTable, tableEntries } from './object-table';
+import { lookupObject, objectTable, tableEntries } from './object-table';
 
 /** CR 400.2: the zones whose contents are not revealed to both players. */
 export const HIDDEN_ZONES: readonly ZoneId[] = ['library', 'hand'];
@@ -121,10 +121,24 @@ export function concealedFrom(state: GameState, viewer: PlayerId): ReadonlySet<O
     if (player.id === viewer) continue;
     for (const oid of player.hand) concealed.add(oid);
   }
+  for (const oid of state.exile) {
+    const exiled = lookupObject(state.objects, oid);
+    if (
+      exiled?.faceDown === true ||
+      (exiled?.faceDownInExile === true && exiled.foretold?.owner !== viewer)
+    ) {
+      concealed.add(oid);
+    }
+  }
   for (const player of state.players) {
     if (!staticPlayerRuleApplies(state, player.id, 'playWithTopLibraryRevealed')) continue;
     const top = player.library[0];
     if (top !== undefined) concealed.delete(top);
+  }
+  for (const player of state.players) {
+    if (player.id === viewer) continue;
+    if (!staticPlayerRuleApplies(state, player.id, 'playWithHandRevealed')) continue;
+    for (const oid of player.hand) concealed.delete(oid);
   }
   if (state.pendingScry?.player === viewer) {
     for (const oid of state.pendingScry.cards) concealed.delete(oid);
@@ -168,6 +182,18 @@ export function concealedFrom(state: GameState, viewer: PlayerId): ReadonlySet<O
   }
   if (state.pendingFreeCast?.player === viewer) {
     concealed.delete(state.pendingFreeCast.oid);
+  } else if (state.pendingFreeCast?.jhoira !== undefined) {
+    for (const offer of state.pendingFreeCast.jhoira.offers) concealed.add(offer.oid);
+  }
+  for (const reference of state.tokenLinkedExiles ?? []) {
+    if (reference.card === null) continue;
+    const exiled = lookupObject(state.objects, reference.card.oid);
+    if (
+      reference.controller !== viewer &&
+      exiled?.zone === 'exile' &&
+      exiled.incarnation === reference.card.incarnation
+    )
+      concealed.add(reference.card.oid);
   }
   return concealed;
 }
@@ -209,8 +235,10 @@ export function seatState(state: GameState, viewer: PlayerId, key: string): Game
     hand: projectedZone(player.hand, concealed, key, `seat:${String(player.id)}:hand`),
   })) as [GameState['players'][0], GameState['players'][1]];
   const commander = state.commander;
+  // The loop watch hashes whole positions, hidden cards included.
+  const { forcedRun: _hashes, ...shown } = state;
   const projected: GameState = {
-    ...state,
+    ...shown,
     ...(commander === undefined
       ? {}
       : {
@@ -219,10 +247,31 @@ export function seatState(state: GameState, viewer: PlayerId, key: string): Game
             casts: commander.casts,
             damage: commander.damage,
             returns: commander.returns,
+            colorIdentities: commander.colorIdentities ?? [
+              (() => {
+                const object = lookupObject(state.objects, commander.cards[0]);
+                return object === undefined ? [] : cardColorIdentity(object.card);
+              })(),
+              (() => {
+                const object = lookupObject(state.objects, commander.cards[1]);
+                return object === undefined ? [] : cardColorIdentity(object.card);
+              })(),
+            ],
           },
         }),
     objects: objectTable(objects),
     players,
+    exile: projectedZone(state.exile, concealed, key, 'exile'),
+    ...(state.tokenLinkedExiles === undefined
+      ? {}
+      : {
+          tokenLinkedExiles: state.tokenLinkedExiles.filter((reference) => reference.controller === viewer),
+        }),
+    stack: state.stack.map((entry) => {
+      if (entry.tokenLinkedExile === undefined || entry.tokenLinkedExile.controller === viewer) return entry;
+      const { tokenLinkedExile: _private, ...visible } = entry;
+      return visible;
+    }),
     rng: CONCEALED_RNG,
     config: { ...state.config, seed: '' },
   };
@@ -257,9 +306,22 @@ export function seatState(state: GameState, viewer: PlayerId, key: string): Game
     state.pendingRevealedHandChoice?.player === viewer
       ? withoutHandDiscard
       : withoutPendingRevealedHandChoice(withoutHandDiscard);
-  return state.pendingFreeCast?.player === viewer
-    ? withoutRevealedHandChoice
-    : withoutPendingFreeCast(withoutRevealedHandChoice);
+  const withFreeCast =
+    state.pendingFreeCast?.player === viewer
+      ? withoutRevealedHandChoice
+      : withoutPendingFreeCast(withoutRevealedHandChoice);
+  return withOwnMiracles(withFreeCast, viewer);
+}
+
+/**
+ * CR 702.94a: a drawn miracle card is private until its owner chooses to reveal
+ * it, so the other seat sees no record that one was drawn.
+ */
+function withOwnMiracles(state: GameState, viewer: PlayerId): GameState {
+  if (state.pendingMiracles === undefined) return state;
+  const own = state.pendingMiracles.filter((miracle) => miracle.player === viewer);
+  const { pendingMiracles: _concealed, ...concealed } = state;
+  return own.length === 0 ? concealed : { ...concealed, pendingMiracles: own };
 }
 
 function withoutSelection(state: GameState): GameState {
@@ -355,6 +417,8 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'cardDrawn':
       return event.player === viewer ? event : { ...event, oid: eventId('drawn') };
     case 'zoneChanged':
+      if (event.identityVisibleTo !== undefined)
+        return event.identityVisibleTo === viewer ? event : { ...event, oid: eventId('moved') };
       return event.owner === viewer || !isHiddenZone(event.to) ? event : { ...event, oid: eventId('moved') };
     case 'handKept':
       return event.player === viewer
@@ -405,6 +469,11 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'countersChanged':
     case 'battleDefeated':
     case 'freeCastDeclined':
+    case 'cardSuspended':
+    case 'cardForetold':
+    case 'creatureExploited':
+    case 'timeCounterRemoved':
+    case 'countersPlaced':
     case 'counterRemoved':
     case 'lifeChanged':
     case 'continuousEffectAdded':
@@ -412,6 +481,10 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'controlEffectAdded':
     case 'subtypeAdded':
     case 'keywordGranted':
+    case 'protectionGranted':
+    case 'playerProtectionGranted':
+    case 'becameMonstrous':
+    case 'becameRenowned':
     case 'keywordAbilityRemoved':
     case 'continuousEffectsExpired':
     case 'delayedZoneChangeScheduled':
@@ -427,16 +500,28 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'combatDamageStep':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'explored':
+    case 'creaturesPaired':
     case 'cardsSurveilled':
     case 'coinFlipped':
     case 'dieRolled':
     case 'popularityGained':
+    case 'monarchChanged':
     case 'handRevealed':
     case 'libraryTopRevealed':
     case 'libraryCardsRevealed':
     case 'librarySearched':
     case 'librarySearchRevealed':
     case 'cardsDiscarded':
+    case 'cardCycled':
+    case 'creatureExerted':
+    case 'energyChanged':
+    case 'creatureCrewedVehicle':
+    case 'turnedFaceUp':
+    case 'doorUnlocked':
+    case 'outlastActivated':
+    case 'cardsExiledFromGraveyard':
+    case 'lookedAt':
     case 'damageCleared':
     case 'playerLost':
     case 'gameEnded':
@@ -523,8 +608,10 @@ export function publiclyIdentified(event: GameEvent): readonly ObjectId[] {
     case 'libraryCardsRevealed':
     case 'librarySearchRevealed':
       return event.oids;
+    case 'cardSuspended':
+      return [event.oid];
     case 'zoneChanged':
-      return isHiddenZone(event.from) ? [] : [event.oid];
+      return event.identityVisibleTo !== undefined || isHiddenZone(event.from) ? [] : [event.oid];
     default:
       return [];
   }

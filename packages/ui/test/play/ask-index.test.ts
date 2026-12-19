@@ -29,7 +29,7 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { exampleCard } from '@mtg/dsl';
 import type { GameSession, GameState } from '@mtg/kernel';
 import { humanSeat, ownedDecision, scenario } from '@mtg/kernel';
@@ -142,14 +142,13 @@ describe('the ask names the groups it is holding, outside the scroller', () => {
     }
   });
 
-  it('draws concession in the Game group, whose count cannot read as a turn number', () => {
+  it('keeps concession out of the decision index and inside the Game menu', () => {
     play(manyGroupState());
-    const button = screen.getByRole('button', { name: 'Concede' }) as unknown as NodeLike;
-    expect(groupTitles()).toContain('Game');
-    expect(text(askIndex())).toContain('Game 1');
+    expect(groupTitles()).not.toContain('Game');
+    expect(text(askIndex())).not.toContain('Game 1');
     expect(text(askIndex())).not.toMatch(/Turn \d/u);
-    expect(button.getAttribute('data-kind')).toBe('concede');
-    expect(text(button.closest('.mtg-choices__group'))).toContain('Game');
+    fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+    expect(screen.getByRole('button', { name: 'Concede game…' })).not.toBeNull();
   });
 
   it('counts each group, so the shape of the list is readable without scrolling', () => {

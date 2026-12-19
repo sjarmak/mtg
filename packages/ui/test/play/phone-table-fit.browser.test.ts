@@ -48,6 +48,7 @@ function builtPage(): Promise<string> {
 }
 
 const VIEWPORTS = [
+  { width: 844, height: 340, finger: true },
   { width: 844, height: 390, finger: true },
   { width: 932, height: 430, finger: true },
   { width: 390, height: 844, finger: true },

@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
-    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
+    "bridgeSha256": "38cab9a317a9e0c3d154297fc71bc8c2c06d779f3ac664275373d9298c2967f8",
+    "adapterSha256": "f74a5b260ed0e7d1786d82d9e07d385d3cc9ebc32686e0c8b2fe62d541ec6b7f",
     "protocolVersion": 2
   },
   "sourceScript": {
@@ -107,49 +107,49 @@
     },
     "coverageReport": {
       "path": "script-coverage.json",
-      "sha256": "b21d8e41a71abaf4a9e96c2753b197aa8615fd6186905e239dce68599234e7e4"
+      "sha256": "693aaf90e8dac86540d407a6c6240265fc2834558f9bca32ae329f19c86aaab7"
     },
     "scenarioReceipts": [
       {
         "receiptId": "glorybringer-engine-exact-damage-scenario-v1",
         "file": {
           "path": "probes/glorybringer-engine-exact-damage-scenario-v1.json",
-          "sha256": "c7f74e55f2e2f7d84f8937d203e7822307ec7d4b5e8a7115f4943c74cae6ebbd"
+          "sha256": "3a552ef555507a80fd2618a1534982f544f8d4fc98b91d82eea934846402f00a"
         }
       },
       {
         "receiptId": "glorybringer-engine-exert-scenario-v1",
         "file": {
           "path": "probes/glorybringer-engine-exert-scenario-v1.json",
-          "sha256": "9bf642153f7f0c00fb45fd7336e7d549ab3c66d1553f45673a8ac9151415c2be"
+          "sha256": "a0c095dd95bed5dd5dbf387f4c31efa8cd816d321d876bb7622e0756764898e1"
         }
       },
       {
         "receiptId": "glorybringer-engine-haste-scenario-v1",
         "file": {
           "path": "probes/glorybringer-engine-haste-scenario-v1.json",
-          "sha256": "f98bf09f3ad941f3a4861f881d68c473c608966b4c9686aab4a923e1a20151b5"
+          "sha256": "30e91e91f9b653c2d457744e94f43787169b673ad636c1bed6168326dacff9be"
         }
       },
       {
         "receiptId": "glorybringer-local-exact-damage-scenario-v1",
         "file": {
           "path": "probes/glorybringer-local-exact-damage-scenario-v1.json",
-          "sha256": "d3c0f2c04dc677a699ec7777b53f6147068a7815b32b36b7c313232b57847355"
+          "sha256": "81701bf4fcf47894f9c336c3a17c69cc46112111a1ceee430abfcc21ba127533"
         }
       },
       {
         "receiptId": "glorybringer-local-exert-scenario-v1",
         "file": {
           "path": "probes/glorybringer-local-exert-scenario-v1.json",
-          "sha256": "dc614eb7b21b9a4ae9c84b141fe45f10513275ac010e61ae1983bb57619f3071"
+          "sha256": "106f6f89ffa9880ac7ca3f1b5e5d86140ba12079e95eb27eb6f0157adf1f6a3f"
         }
       },
       {
         "receiptId": "glorybringer-local-haste-scenario-v1",
         "file": {
           "path": "probes/glorybringer-local-haste-scenario-v1.json",
-          "sha256": "1d29f904a9b7dea8709d0844f85cbfc52224c4bc84ae253b89d1ae9d08086388"
+          "sha256": "05251d099cfde482d9a8a2f0c8efa357e73e9b27ec44c14665a3a773b244eac3"
         }
       }
     ],

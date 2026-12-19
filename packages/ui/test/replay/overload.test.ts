@@ -250,7 +250,7 @@ describe('an overloaded cast from live enumeration to replay frame', () => {
     );
 
     const frame = boardFrame(game, step.state, step.active, null, namesFor(game, step.seq));
-    const stackEntry = frame.stack.entries.find((entry) => entry.card.id === DOWNSIZE.id);
+    const stackEntry = frame.stack.entries.find((entry) => entry.card?.id === DOWNSIZE.id);
     expect(stackEntry).toMatchObject({ modeLabel: 'Overloaded' });
   });
 

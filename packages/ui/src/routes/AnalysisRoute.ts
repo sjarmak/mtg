@@ -220,6 +220,13 @@ export interface RunSummaryPanelsProps {
 export const NO_LOG_HINT =
   'Run `npm run slice` to produce `out/slice/logs/replay.jsonl`, then load it into this view.';
 
+const NATIVE_NO_LOG_HINT =
+  'No match log is bundled for this set yet. Play matches in The Taproom or bundle a run log to view game summaries here.';
+
+function isNativeApp(): boolean {
+  return typeof (globalThis as { readonly __TAURI__?: unknown }).__TAURI__ !== 'undefined';
+}
+
 /**
  * The panels without the page heading, so another route can mount them.
  *
@@ -229,12 +236,17 @@ export const NO_LOG_HINT =
  */
 export function RunSummaryPanels(props: RunSummaryPanelsProps): ReactElement {
   const { state } = props;
+  const native = isNativeApp();
   if (state.status === 'loading') return empty('Reading the statistics log…', 'One moment.');
-  if (state.status === 'absent') return empty('Nothing measured yet', props.sourceHint ?? NO_LOG_HINT);
+  if (state.status === 'absent') {
+    return empty('Nothing measured yet', props.sourceHint ?? (native ? NATIVE_NO_LOG_HINT : NO_LOG_HINT));
+  }
   if (state.status === 'elsewhere') {
     return empty(
       'The measured games are of another set',
-      `The staged statistics log measured ${state.belongsTo}, and this tab is showing ${state.showing}. Choose ${state.belongsTo} in the set picker to read it, or run \`npm run slice\` on ${state.showing} to measure a sweep of its own.`,
+      native
+        ? `The bundled match log measured ${state.belongsTo}, and this tab is showing ${state.showing}. Choose ${state.belongsTo} in the set picker to read it.`
+        : `The staged statistics log measured ${state.belongsTo}, and this tab is showing ${state.showing}. Choose ${state.belongsTo} in the set picker to read it, or run \`npm run slice\` on ${state.showing} to measure a sweep of its own.`,
     );
   }
   if (state.status === 'failed') return empty('That statistics log could not be read', state.message);

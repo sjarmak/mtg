@@ -42,7 +42,7 @@
  */
 import { CARD_TRIM_MM, COMPACT_FACE_WIDTH_REM } from '../../card/anatomy';
 import { cssNumber } from '../number';
-import { HOVER_SCALE } from './geometry';
+import { HOVER_SCALE, PLAY, TABLE, playedPlace } from './geometry';
 
 /** A slot holds one compact face, so it is that face's width. */
 const SLOT_WIDTH_REM = COMPACT_FACE_WIDTH_REM;
@@ -224,6 +224,8 @@ const ART_ANCHOR = '--mtg-art-anchor';
  */
 const COST_ANCHOR = '--mtg-cost-anchor';
 
+const STATUS_SCROLL_ROW = `${TABLE} .mtg-board__spells[data-status-scroll='true']`;
+
 export const SLOT_CSS = `
 /* container-type, so the face inside can be *measured* rather than guessed at.
    ../card.ts draws the identity frame as a share of the card's own width
@@ -257,6 +259,12 @@ export const SLOT_CSS = `
 }
 .mtg-zone[data-tone='rail'] .mtg-slot[data-empty='true'] {
   background: var(--mtg-surface-sunken); border-color: var(--mtg-line-strong);
+}
+/* Empty hand placeholders keep their geometry in the rail without drawing
+   dashed empty boxes on the Deep Slate playmat. */
+${PLAY} .mtg-slot[data-slot='hand'][data-empty='true'],
+${PLAY} .mtg-zone[data-tone='rail'] .mtg-slot[data-empty='true'] {
+  background: transparent; border-color: transparent;
 }
 /* The face is the trim's shape, and min-height: 0 is what makes that true rather
    than aspirational. A box with a preferred aspect ratio takes its *content* as
@@ -359,6 +367,7 @@ export const SLOT_CSS = `
    the card's own shadow as its last layer instead of replacing it, so a lit card
    is still a card sitting on the mat. */
 .mtg-slot > .mtg-card[data-interactive='true'] {
+  transition: none;
   filter: var(--mtg-ready-lift);
   box-shadow:
     0 0 0 2px var(--mtg-ready),
@@ -507,6 +516,26 @@ export const SLOT_CSS = `
 .mtg-slot:not([data-tapped='true']) > .mtg-slot__marks .mtg-mark {
   white-space: nowrap;
 }
+/* Several stack objects can target one small permanent. Repeating the reticle
+   in every pill made seven targets a 120px column on a 64px tapped slot.
+   The dashed target ring already identifies the relationship: keep every
+   numbered mark and its accessible source name, but spend the picture's room
+   on the matching numbers rather than seven copies of the same icon.
+   On a tapped card the cost and P/T are below the art's leading edge: use that
+   whole edge rather than wrapping a narrow column down into those badges.
+   Native-ratio art can still wrap seven numbers into two rows: a unit line
+   height keeps those rows above P/T without shrinking the 9px digits. */
+.mtg-slot__marks:has(> [data-mark^='targeted-'] ~ [data-mark^='targeted-']) { gap: 1px; }
+.mtg-slot[data-tapped='true'] > .mtg-slot__marks:has(> [data-mark^='targeted-'] ~ [data-mark^='targeted-']) {
+  inset-inline-end: auto; width: anchor-size(width);
+}
+.mtg-slot__marks:has(> [data-mark^='targeted-'] ~ [data-mark^='targeted-']) > [data-mark^='targeted-'] {
+  padding-inline: 0; justify-content: center;
+  font-size: 9px; line-height: 1;
+}
+.mtg-slot__marks:has(> [data-mark^='targeted-'] ~ [data-mark^='targeted-']) > [data-mark^='targeted-'] > .mtg-mark__glyph {
+  display: none;
+}
 /* The number beside a glyph, in tabular figures for the reason a scoreboard
    uses them: the two ends of the mark are read against each other, and a 1 that
    is half the width of a 2 makes the same badge two shapes. */
@@ -618,4 +647,48 @@ export const SLOT_CSS = `
 .mtg-mark[data-tone='negative'] { background: var(--mtg-negative); }
 .mtg-mark[data-tone='positive'] { background: var(--mtg-positive); }
 .mtg-mark[data-tone='pending'] { background: var(--mtg-pending); color: var(--mtg-ink-inverse); }
+${STATUS_SCROLL_ROW} {
+  flex-wrap: nowrap; overflow: auto hidden; padding-block-end: var(--mtg-space-1);
+}
+${playedPlace(STATUS_SCROLL_ROW)} {
+  margin-block-end: 0;
+}
+.mtg-slot:has(> .mtg-slot__status) {
+  /* Element-local measurements, like --card-w, not palette tokens. */
+  --status-width: 1.5rem; --status-overhang: 0px;
+  margin-inline-end: calc(var(--status-width) + var(--status-overhang) + 2px);
+}
+.mtg-slot__status {
+  position: absolute; inset-block-start: 50%; translate: 0 -50%;
+  inset-inline-start: calc(100% + var(--status-overhang) + var(--target-gutter-width, 0px) + 2px);
+  display: flex; align-items: center; gap: 2px;
+  width: max-content; white-space: nowrap;
+}
+.mtg-slot__status > .mtg-mark {
+  flex: none; gap: 1px; padding: 0 2px;
+  border: 1px solid color-mix(in oklab, currentColor 28%, transparent);
+  border-radius: 3px; background: var(--mtg-status-neutral); color: var(--mtg-status-neutral-ink);
+  min-block-size: 13px; box-sizing: border-box;
+  font-size: 10px; font-weight: 600; line-height: 1.1;
+}
+.mtg-slot__status > .mtg-mark[data-tone='negative'] { background: var(--mtg-status-negative); color: var(--mtg-status-negative-ink); }
+.mtg-slot__status > .mtg-mark[data-tone='positive'] { background: var(--mtg-status-positive); color: var(--mtg-status-positive-ink); }
+.mtg-slot__status > .mtg-mark[data-tone='pending'] { background: var(--mtg-status-pending); color: var(--mtg-status-pending-ink); }
+.mtg-slot__status > .mtg-mark[data-mark='blocking'],
+.mtg-slot__status > .mtg-mark[data-mark='granted'] { padding-inline: 1px; }
+.mtg-slot__status > .mtg-mark[data-mark='blocking'] > .mtg-mark__glyph,
+.mtg-slot__status > .mtg-mark[data-mark='granted'] > .mtg-mark__glyph {
+  width: 7px; height: 7px;
+}
+/* Damage leads without separating its amount from the impact glyph. */
+.mtg-slot__status > .mtg-mark[data-mark='damage'] {
+  order: -1; flex-direction: row-reverse; white-space: nowrap; padding-inline: 1px;
+}
+.mtg-slot__status > .mtg-mark[data-mark='damage'] > .mtg-mark__glyph {
+  width: 7px; height: 7px;
+}
+.mtg-slot:has(.mtg-mark[data-mark='stolen']) > .mtg-card {
+  outline: 2px dashed var(--mtg-ready);
+  outline-offset: 1px;
+}
 `;

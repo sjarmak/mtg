@@ -112,8 +112,10 @@ describe("the targeting mode that names the ability's own source as a permanent"
       'returnToHand',
       'putCounters',
       'putOnLibrary',
+      'preventAllDamageToTarget',
       'sacrificeSelf',
       'animateSourceUntilEndOfTurn',
+      'blinkPermanent',
     ]);
     expect(legalTargetsFor('pumpUntilEndOfTurn')).not.toContain(SELF_PERMANENT_KIND);
     expect(legalTargetsFor('putCounters')).toContain('selfCreature');

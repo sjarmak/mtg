@@ -33,6 +33,7 @@ import {
   actionKey,
   agentView,
   createRng,
+  hasLandStation,
   lookupObject,
   NO_COUNTERS,
   objectId,
@@ -49,6 +50,9 @@ import {
 import type { Action, AgentView, GameObject, GameState, ObjectId, PlayerAgent, PlayerId } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from './config';
 import { decideGreedy, greedyBot } from './greedy-bot';
+import { createFreeEquipGuard } from './policies/free-equip';
+import { stealsMomirMana } from './policies/momir';
+import { createTapUntapGuard } from './policies/tap-untap';
 import { STRONG_BOT_MODEL } from './strong-bot-model';
 
 export interface ValueModel {
@@ -85,6 +89,12 @@ export interface StrongBotConfig {
    */
   readonly decisionBudget: number;
   readonly model: ValueModel;
+  /**
+   * Two-stage world screening: when `alternatives.length > screenTopK` and
+   * `worlds > 1`, score all alternatives on world 0 first and run the
+   * remaining worlds only on Greedy plus the top `screenTopK` survivors.
+   */
+  readonly screenTopK?: number;
 }
 
 export const STRONG_BOT_CONFIG: StrongBotConfig = {
@@ -94,6 +104,7 @@ export const STRONG_BOT_CONFIG: StrongBotConfig = {
   combatCandidates: 12,
   decisionBudget: 6000,
   model: STRONG_BOT_MODEL,
+  screenTopK: 2,
 };
 
 const SEARCHED = new Set([
@@ -162,10 +173,23 @@ function side(state: GameState, seat: PlayerId, viewer: PlayerId): number[] {
       if (card.keywords.includes('flying')) flyingPower += p;
     } else others += 1;
   }
+  const commander = state.commander;
+  const commanderObj =
+    commander !== undefined ? lookupObject(state.objects, commander.cards[seat]) : undefined;
+  const commanderInCommand = commanderObj?.zone === 'command';
+  const lifeFeature =
+    commander !== undefined
+      ? Math.min(
+          player.life / Math.max(1, state.config.startingLife),
+          Math.max(0, 21 - commander.damage[seat][opponentOf(seat)]) / 21,
+        )
+      : player.life / 20;
+  const handCount = player.hand.length + (commanderInCommand ? 1 : 0);
+  const libraryDivisor = commander !== undefined ? 100 : 40;
   const base = [
-    player.life / 20,
-    player.hand.length / 7,
-    player.library.length / 40,
+    lifeFeature,
+    handCount / 7,
+    player.library.length / libraryDivisor,
     player.graveyard.length / 20,
     lands / 8,
     untappedLands / 8,
@@ -187,6 +211,15 @@ function side(state: GameState, seat: PlayerId, viewer: PlayerId): number[] {
     const card = lookupObject(state.objects, oid)?.card;
     if (card === undefined) continue;
     const value = manaValueOf(card);
+    if (card.kind !== 'land') {
+      mv += value;
+      if (value <= lands + 1) castable += 1;
+    }
+    if (card.kind === 'creature') handCreatures += 1;
+  }
+  if (commander !== undefined && commanderInCommand && commanderObj !== undefined) {
+    const card = commanderObj.card;
+    const value = manaValueOf(card) + 2 * commander.casts[seat];
     if (card.kind !== 'land') {
       mv += value;
       if (value <= lands + 1) castable += 1;
@@ -429,7 +462,56 @@ export function decideStrong(
 
 /** A hash of what the seat is shown and asked, which seeds its guesses and keys its memo. */
 function positionKey(view: AgentView): string {
-  return fnv(JSON.stringify(view.state) + JSON.stringify(view.decision));
+  const state =
+    view.state.momir === undefined
+      ? view.state
+      : {
+          ...view.state,
+          momir: {
+            lastActivationTurn: view.state.momir.lastActivationTurn,
+            ...(view.state.momir.jhoiraLastActivationTurn === undefined
+              ? {}
+              : { jhoiraLastActivationTurn: view.state.momir.jhoiraLastActivationTurn }),
+          },
+        };
+  return fnv(JSON.stringify(state) + JSON.stringify(view.decision));
+}
+
+function priorityAlternatives(
+  state: GameState,
+  player: PlayerId,
+  options: readonly Action[],
+  greedy: Action,
+  greedyKey: string,
+): Action[] {
+  const momir = state.momir;
+  if (
+    momir !== undefined &&
+    (greedy.type === 'activateMomir' || greedy.type === 'activateJhoira' || greedy.type === 'playLand')
+  ) {
+    return [];
+  }
+  const battleBox = hasLandStation(state);
+  if (battleBox && greedy.type === 'playLand') {
+    return [];
+  }
+  const out: Action[] = [];
+  for (const option of options) {
+    if (option.type === 'activateManaAbility' || option.type === 'concede') continue;
+    if (actionKey(option) === greedyKey) continue;
+    if (
+      momir !== undefined &&
+      (option.type === 'activateMomir' || option.type === 'activateJhoira' || option.type === 'playLand')
+    ) {
+      continue;
+    }
+    if (battleBox && option.type === 'playLand') continue;
+    if (momir !== undefined && option.type === 'activateAbility' && stealsMomirMana(state, player, option)) {
+      continue;
+    }
+    out.push(option);
+  }
+  return out;
 }
 
 function searched(
@@ -445,30 +527,75 @@ function searched(
     return greedy;
   }
   const observation = view.state as unknown as GameState;
+  const greedyKey = actionKey(greedy);
+  const alternatives = combat
+    ? combatAlternatives(decision.options, greedy, config.combatCandidates)
+    : priorityAlternatives(observation, view.player, decision.options, greedy, greedyKey);
+  if (alternatives.length === 0) return greedy;
   const worlds = Array.from({ length: config.worlds }, (_, w) =>
     guessHiddenCards(observation, view.player, knowledge, `${seed}/${String(w)}`),
   );
   const budget = { left: config.decisionBudget };
+  const scoreWorld = (world: GameState, action: Action): number | null => {
+    const end = playForward(world, action, config.turnHorizon, budget);
+    if (end === null) return null;
+    return positionValue(config.model, end, view.player);
+  };
+  if (config.screenTopK !== undefined && config.worlds > 1 && alternatives.length > config.screenTopK) {
+    const w0 = worlds[0]!;
+    const baseW0 = scoreWorld(w0, greedy);
+    if (baseW0 === null) return greedy;
+    const screened: { readonly option: Action; readonly idx: number; readonly w0Score: number }[] = [];
+    for (let idx = 0; idx < alternatives.length; idx += 1) {
+      const option = alternatives[idx]!;
+      const w0Score = scoreWorld(w0, option);
+      if (w0Score === null) break;
+      screened.push({ option, idx, w0Score });
+    }
+    if (screened.length === 0) return greedy;
+    const survivors = screened
+      .sort((a, b) => (b.w0Score !== a.w0Score ? b.w0Score - a.w0Score : a.idx - b.idx))
+      .slice(0, config.screenTopK);
+    let baseTotal = baseW0;
+    for (let w = 1; w < worlds.length; w += 1) {
+      const s = scoreWorld(worlds[w]!, greedy);
+      if (s === null) return greedy;
+      baseTotal += s;
+    }
+    const base = baseTotal / worlds.length;
+    let best = greedy;
+    let bestScore = base;
+    for (const survivor of survivors) {
+      let total = survivor.w0Score;
+      let complete = true;
+      for (let w = 1; w < worlds.length; w += 1) {
+        const s = scoreWorld(worlds[w]!, survivor.option);
+        if (s === null) {
+          complete = false;
+          break;
+        }
+        total += s;
+      }
+      if (!complete) break;
+      const value = total / worlds.length;
+      if (value > bestScore) {
+        best = survivor.option;
+        bestScore = value;
+      }
+    }
+    return best !== greedy && bestScore > base + config.margin ? best : greedy;
+  }
   const score = (action: Action): number | null => {
     let total = 0;
     for (const world of worlds) {
-      const end = playForward(world, action, config.turnHorizon, budget);
-      if (end === null) return null;
-      total += positionValue(config.model, end, view.player);
+      const s = scoreWorld(world, action);
+      if (s === null) return null;
+      total += s;
     }
     return total / worlds.length;
   };
   const base = score(greedy);
   if (base === null) return greedy;
-  const greedyKey = actionKey(greedy);
-  const alternatives = combat
-    ? combatAlternatives(decision.options, greedy, config.combatCandidates)
-    : decision.options.filter(
-        (option) =>
-          option.type !== 'activateManaAbility' &&
-          option.type !== 'concede' &&
-          actionKey(option) !== greedyKey,
-      );
   let best = greedy;
   let bestScore = base;
   for (const option of alternatives) {
@@ -492,15 +619,19 @@ export function strongBot(
   config: StrongBotConfig = STRONG_BOT_CONFIG,
 ): PlayerAgent {
   const memo = new Map<string, Action>();
+  const freeEquipGuard = createFreeEquipGuard();
+  const tapUntapGuard = createTapUntapGuard();
   return {
     name,
     decide(view: AgentView): Action {
-      if (!SEARCHED.has(view.decision.kind)) return decideGreedy(view, DEFAULT_GREEDY_CONFIG);
-      const key = positionKey(view);
+      const filtered = tapUntapGuard.filterView(freeEquipGuard.filterView(view));
+      if (!SEARCHED.has(filtered.decision.kind)) return decideGreedy(filtered, DEFAULT_GREEDY_CONFIG);
+      const key = positionKey(filtered);
       const hit = memo.get(key);
-      if (hit !== undefined) return hit;
-      const action = searched(view, knowledge, config, key);
-      memo.set(key, action);
+      const action = hit ?? searched(filtered, knowledge, config, key);
+      if (hit === undefined) memo.set(key, action);
+      freeEquipGuard.record(view.state, action);
+      tapUntapGuard.record(view.state, action);
       return action;
     },
   };

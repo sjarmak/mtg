@@ -100,7 +100,7 @@ describe('heterogeneous per-filter search quotas', () => {
 
   it('prints Gem of Becoming’s search clause exactly', () => {
     expect(oracleFor(gemSearch)).toBe(
-      'Search your library for an Island card, a Swamp card, and a Mountain card, reveal those cards, put them into your hand, then shuffle.',
+      'Search your library for an Island card, a Swamp card, and a Mountain card. Reveal those cards, put them into your hand, then shuffle.',
     );
   });
 

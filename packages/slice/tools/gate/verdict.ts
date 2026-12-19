@@ -254,6 +254,7 @@ export function decideReuse({ wanted, stored, now, refresh }: ReuseInput): Reuse
 export interface ReviewIdentity {
   /** `git rev-parse HEAD^{tree}`. The content, not the commit that names it. */
   readonly tree: string;
+  readonly scopeDigest?: string | undefined;
   readonly suite: string;
   readonly bar: GateBar;
   readonly changedFiles: readonly string[];
@@ -280,7 +281,7 @@ export interface ReviewRecord {
 /** The review identity's address in the store. Mirrors `identityDigest`. */
 export function reviewIdentityDigest(identity: ReviewIdentity): string {
   const canonical = [
-    `tree=${identity.tree}`,
+    identity.scopeDigest === undefined ? `tree=${identity.tree}` : `scope=${identity.scopeDigest}`,
     `suite=${identity.suite}`,
     `bar=${identity.bar}`,
     `changedFiles=${[...identity.changedFiles].sort().join(',')}`,
@@ -294,7 +295,9 @@ export function reviewIdentityDigest(identity: ReviewIdentity): string {
 /** Whether two review identities are the same question. Mirrors `sameIdentity`. */
 export function sameReviewIdentity(left: ReviewIdentity, right: ReviewIdentity): boolean {
   return (
-    left.tree === right.tree &&
+    (left.scopeDigest === undefined && right.scopeDigest === undefined
+      ? left.tree === right.tree
+      : left.scopeDigest === right.scopeDigest) &&
     left.suite === right.suite &&
     left.bar === right.bar &&
     [...left.changedFiles].sort().join(',') === [...right.changedFiles].sort().join(',') &&
@@ -365,7 +368,7 @@ export function decideReviewReuse({ wanted, stored, now, refresh }: ReviewReuseI
 function describeReviewIdentity(identity: ReviewIdentity): string {
   const artifacts =
     identity.artifacts.length === 0 ? 'no artifacts' : [...identity.artifacts].sort().join('+');
-  return `${identity.tree.slice(0, 8)} / ${identity.bar} / ${identity.changedFiles.length} changed / ${identity.suite} / ${artifacts} / ${identity.runtime} / forgeBridge=${identity.forgeBridge}`;
+  return `${identity.scopeDigest === undefined ? identity.tree.slice(0, 8) : `scope ${identity.scopeDigest.slice(0, 8)}`} / ${identity.bar} / ${identity.changedFiles.length} changed / ${identity.suite} / ${artifacts} / ${identity.runtime} / forgeBridge=${identity.forgeBridge}`;
 }
 
 /**

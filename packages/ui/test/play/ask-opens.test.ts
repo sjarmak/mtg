@@ -28,6 +28,7 @@ describe('askOpensItself', () => {
       'scry',
       'discard',
       'manaColor',
+      'tapOrUntap',
       'openingHandAction',
       'unless',
     ];

@@ -50,6 +50,7 @@ import {
   PlayView,
 } from '../../src/routes/play/PlayView';
 import { beatSentence } from '../../src/routes/play/rail';
+import { PRIORITY_LABEL } from '../../src/routes/play/priority';
 import type { SeatNames } from '../../src/routes/play/position';
 import { clearPreferences } from '../support/preferences';
 
@@ -199,7 +200,7 @@ describe('which beats are drawn as motion', () => {
 });
 
 describe('a pause that reports something happening to a permanent', () => {
-  it('offers the continue on the board, with no panel in front of it', () => {
+  it('offers Continue in the priority rail instead of a board overlay', () => {
     const { state, mine } = twoSides();
     renderPaused(deathBeat(mine), state, vi.fn());
 
@@ -208,8 +209,8 @@ describe('a pause that reports something happening to a permanent', () => {
     // one fact: it is inside the element the sheet positions it against. Where
     // on that element, and what it is therefore not covering, is
     // `beat-motion.browser.test.ts`.
-    expect(nodeOf(button).closest('.mtg-board__divider')).not.toBeNull();
-    expect(nodeOf(button).closest('.mtg-board__lanes')).not.toBeNull();
+    expect(nodeOf(button).closest(`[aria-label="${PRIORITY_LABEL}"]`)).not.toBeNull();
+    expect(nodeOf(button).closest('.mtg-board__divider')).toBeNull();
     // And not in a panel, which is the half of the bead that is a removal. A
     // Continue inside `.mtg-panel` is the old presentation, wherever it is drawn.
     expect(nodeOf(button).closest('.mtg-panel')).toBeNull();
@@ -262,22 +263,40 @@ describe('a pause that reports something happening to a permanent', () => {
     expect(screen.queryByRole('status', { name: ASK_ALERT_STATUS_LABEL })).toBeNull();
     // And the pause is still answerable at that width, which is the property the
     // alert exists to guarantee everywhere else.
-    expect(nodeOf(continueButton()).closest('.mtg-board__lanes')).not.toBeNull();
+    expect(nodeOf(continueButton()).closest(`[aria-label="${PRIORITY_LABEL}"]`)).not.toBeNull();
   });
 });
 
 describe('a pause with nothing to animate', () => {
+  it('continues from the priority rail without covering the landscape phone board', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('pointer: coarse') && query.includes('orientation: landscape'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const advance = vi.fn();
+      renderPaused({ kind: 'attackers' }, twoSides().state, advance);
+      expect(screen.queryByText('Attackers declared')).toBeNull();
+      expect(nodeOf(continueButton()).closest(`[aria-label="${PRIORITY_LABEL}"]`)).not.toBeNull();
+      fireEvent.click(continueButton());
+      expect(advance).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   /**
    * `attackers` is the game stopping at a step boundary so a still board can be
    * read. Nothing moved, so the panel is not a fallback here in any apologetic
    * sense — it is the only presentation that says anything at all.
    */
-  it('falls back to the panel, unchanged', () => {
+  it('continues from the rail at a desktop combat pause', () => {
     renderPaused({ kind: 'attackers' }, twoSides().state, vi.fn());
 
-    expect(screen.getByText('Attackers declared')).toBeTruthy();
-    expect(nodeOf(continueButton()).closest('.mtg-panel')).not.toBeNull();
-    expect(screen.queryByRole('status', { name: BEAT_MOTION_STATUS_LABEL })).toBeNull();
+    expect(screen.queryByText('Attackers declared')).toBeNull();
+    expect(nodeOf(continueButton()).closest(`[aria-label="${PRIORITY_LABEL}"]`)).not.toBeNull();
+    expect(screen.getByRole('status', { name: BEAT_MOTION_STATUS_LABEL })).toBeTruthy();
   });
 });
 
@@ -288,18 +307,15 @@ describe('a player who asked for less motion', () => {
    * beat routed to the board here would draw one control over a board that never
    * moved, with the report of what happened nowhere on screen.
    */
-  it('gets the panel for a beat that would otherwise have played on the board', () => {
+  it('keeps the same rail control and announcement under reduced motion', () => {
     const { state, mine } = twoSides();
     underReducedMotion((): void => {
       const beat = deathBeat(mine);
       renderPaused(beat, state, vi.fn());
 
-      expect(screen.getByText('Destroyed')).toBeTruthy();
-      expect(nodeOf(continueButton()).closest('.mtg-panel')).not.toBeNull();
-      expect(nodeOf(continueButton()).closest('.mtg-board__lanes')).toBeNull();
-      // The sentence is in the panel's own region rather than this lane's, so
-      // there is exactly one of it either way.
-      expect(screen.queryByRole('status', { name: BEAT_MOTION_STATUS_LABEL })).toBeNull();
+      expect(screen.queryByText('Destroyed')).toBeNull();
+      expect(nodeOf(continueButton()).closest(`[aria-label="${PRIORITY_LABEL}"]`)).not.toBeNull();
+      expect(screen.getByRole('status', { name: BEAT_MOTION_STATUS_LABEL })).toBeTruthy();
       expect(screen.getByText(beatSentence(beat, state, NAMES))).toBeTruthy();
     });
   });

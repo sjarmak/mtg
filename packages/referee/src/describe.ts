@@ -26,6 +26,7 @@ import {
   spellCardByOid,
   toughnessOf,
   triggerOnStack,
+  triggerOrderWords,
   tryObject,
 } from '@mtg/kernel';
 
@@ -72,8 +73,13 @@ export function describeTarget(state: GameState, target: Target): string {
       return describePermanent(state, target.oid);
     case 'card':
       return `the card ${nameOf(state, target.oid)}`;
-    case 'spell':
+    case 'spell': {
+      const entry = state.stack.find((candidate) => candidate.oid === target.oid);
+      if (entry?.ability !== null && entry?.ability !== undefined) {
+        return `the ability of ${nameOf(state, entry.ability.sourceOid)} [${target.oid}]`;
+      }
       return `the spell ${nameOf(state, target.oid)}`;
+    }
   }
 }
 
@@ -91,6 +97,23 @@ function describeCastingCost(castingCost: CastingCostChoice | undefined): string
       return ' using its alternative cost';
     case 'overload':
       return ' using its overload cost';
+    case 'bestow':
+      return ' using its bestow cost';
+    case 'flashback':
+    case 'grantedFlashback':
+      return ' using its flashback cost';
+    case 'retrace':
+      return ' using retrace';
+    case 'jumpStart':
+      return ' using jump-start';
+    case 'escape':
+      return ' using its escape cost';
+    case 'miracle':
+      return ' using its miracle cost';
+    case 'evoke':
+      return ' using its evoke cost';
+    case 'foretell':
+      return ' using its foretell cost';
     case 'withoutMana':
       return ' using no mana payment';
     default:
@@ -103,6 +126,28 @@ export function describeAction(state: GameState, action: Action): string {
   switch (action.type) {
     case 'passPriority':
       return 'pass priority';
+    case 'answerResolutionChoice':
+      return action.option;
+    case 'suspendCard':
+      return `suspend ${nameOf(state, action.oid)}`;
+    case 'foretellCard':
+      return `foretell ${nameOf(state, action.oid)}`;
+    case 'castMorph':
+      return `cast ${nameOf(state, action.oid)} face down as a 2/2 creature for {3}`;
+    case 'turnFaceUp':
+      return `turn ${nameOf(state, action.oid)} face up`;
+    case 'unlockDoor':
+      return `unlock door ${String(action.door + 1)} of ${nameOf(state, action.oid)}`;
+    case 'activateNinjutsu':
+      return `activate ninjutsu on ${nameOf(state, action.oid)}, returning ${nameOf(state, action.returnAttacker)} to hand`;
+    case 'answerEntryRevealSubtype':
+      return action.reveal
+        ? `reveal a card from hand so ${nameOf(state, action.oid)} enters untapped`
+        : `don't reveal; ${nameOf(state, action.oid)} enters tapped`;
+    case 'activateMomir':
+      return `activate Momir (X=${String(action.x)}), discarding ${nameOf(state, action.discard)}`;
+    case 'activateJhoira':
+      return `activate Jhoira (${action.kind}), discarding ${nameOf(state, action.discard)}`;
     case 'playLand':
       return `play ${nameOf(state, action.oid)}`;
     case 'castSpell': {
@@ -135,6 +180,12 @@ export function describeAction(state: GameState, action: Action): string {
       return `put its entry counter on ${nameOf(state, action.permanent)}`;
     case 'chooseEntryAuraHost':
       return `have ${nameOf(state, action.oid)} enter attached to ${nameOf(state, action.host)}`;
+    case 'chooseTriggerNext': {
+      const trigger = state.pendingTriggerOrder?.remaining[action.position];
+      return trigger === undefined
+        ? `put trigger ${String(action.position + 1)} on the stack next`
+        : `put ${nameOf(state, trigger.sourceOid)}'s ${triggerOrderWords(trigger.condition)} on the stack next`;
+    }
     case 'chooseEntryTimestampNext':
       return `give ${nameOf(state, action.oid)} the next timestamp among simultaneous entrants`;
     case 'chooseEntryCharacteristics':
@@ -148,16 +199,48 @@ export function describeAction(state: GameState, action: Action): string {
         ? `pay ${String(action.life)} life as ${nameOf(state, action.oid)} enters`
         : `have ${nameOf(state, action.oid)} enter tapped without paying ${String(action.life)} life`;
     }
+    case 'chooseEntryCreatureType':
+      return `choose ${action.creatureType} as ${nameOf(state, action.oid)} enters`;
+    case 'chooseEntryBasicLandType':
+      return `choose ${action.basicLandType} as ${nameOf(state, action.oid)} enters`;
     case 'chooseEntryPlayer':
       return `choose player ${String(action.chosen)} as ${nameOf(state, action.oid)} enters`;
     case 'chooseEntryColors':
       return `choose ${action.colors.join(' and ')} as ${nameOf(state, action.oid)} enters`;
+    case 'chooseEntryLandSacrifice':
+      return action.sacrifices === null
+        ? `put ${nameOf(state, action.oid)} into its owner's graveyard without entering`
+        : `sacrifice ${action.sacrifices.map((oid) => nameOf(state, oid)).join(' and ')} before ${nameOf(state, action.oid)} enters`;
     case 'allocateDamagePrevention':
-      return `prevent ${String(action.amount)} damage from ${nameOf(state, action.sourceOid)}`;
+      return action.recipient === undefined
+        ? `prevent ${String(action.amount)} damage from ${nameOf(state, action.sourceOid)}`
+        : `redirect ${String(action.amount)} damage from ${nameOf(state, action.sourceOid)} to ${action.recipient.kind === 'player' ? `player ${String(action.recipient.player)}` : nameOf(state, action.recipient.oid)}`;
     case 'activateManaAbility':
       return `tap ${nameOf(state, action.oid)} for ${action.amount === undefined ? '' : `${String(action.amount)} `}{${action.color}}`;
     case 'chooseManaColor':
       return `choose {${action.color}} for the resolving mana effect`;
+    case 'chooseProtectionColor':
+      return `choose protection from color ${action.color}`;
+    case 'chooseBasicLandType':
+      return `choose basic land type ${action.landType}`;
+    case 'chooseGrantKeyword':
+      return `choose keyword ${action.keyword}`;
+    case 'chooseDredge':
+      return action.oid === null ? 'draw a card normally' : `dredge ${nameOf(state, action.oid)}`;
+    case 'chooseDamageSource':
+      return `choose ${nameOf(state, action.oid)} as the source of the damage`;
+    case 'chooseTapOrUntap':
+      return action.choice === 'decline' ? 'leave the permanent as it is' : `${action.choice} the permanent`;
+    case 'adjustCounterKind':
+      return `${action.direction === 'add' ? 'put' : 'remove'} a ${action.counter} counter on ${nameOf(state, action.oid)}`;
+    case 'payEnergy':
+      return action.amount === 0 ? 'pay no energy' : `pay ${'{E}'.repeat(action.amount)}`;
+    case 'payXReveal':
+      return action.x === 0 ? 'pay nothing' : `pay {${String(action.x)}} and reveal top ${String(action.x)}`;
+    case 'crewVehicle':
+      return `crew ${nameOf(state, action.oid)}`;
+    case 'chooseLinkedExileCreature':
+      return `put ${nameOf(state, action.oid)} onto the battlefield`;
     case 'activateAbility': {
       // The printed line, not "ability 1": a frame that named an index would
       // ask the model to rule on text it was never shown, and the source's own
@@ -225,6 +308,14 @@ export function describeAction(state: GameState, action: Action): string {
         : `begin with ${nameOf(state, action.oid)} on the battlefield`;
     case 'chooseTriggerMode':
       return `choose mode ${String(action.mode + 1)} for ${describeTriggerOnStack(state, action.oid)}`;
+    case 'answerMiracleReveal':
+      return action.reveal
+        ? `reveal ${nameOf(state, action.oid)} for its miracle cost`
+        : `keep ${nameOf(state, action.oid)} hidden`;
+    case 'chooseOptionalSacrifice':
+      return action.oid === null
+        ? 'decline to sacrifice a creature'
+        : `sacrifice ${nameOf(state, action.oid)}, then destroy target creature or planeswalker`;
     case 'chooseTriggerTargets':
       // The printed line, for the reason `activateAbility` above prints one: a
       // model asked to rule on "aim ab7" has been shown an id and no text.
@@ -247,11 +338,19 @@ export function describeAction(state: GameState, action: Action): string {
       return action.returnToCommand
         ? 'move the commander to the command zone'
         : 'leave the commander in the destination zone';
+    case 'chooseExert':
+      return action.exert ? 'exert the attacking creature' : 'do not exert the attacking creature';
     // CR 701.17a: the sacrificing player's own choice, not the caster's — the
     // frame that reaches this arm is always addressed to the player who is
     // giving something up.
     case 'sacrificePermanent':
       return `sacrifice ${nameOf(state, action.oid)}`;
+    case 'choosePermanentToKeep':
+      return `keep ${nameOf(state, action.oid)}`;
+    case 'assignPermanentToPile':
+      return `put ${nameOf(state, action.oid)} in ${action.pile === 0 ? 'the first' : 'the second'} pile`;
+    case 'chooseSacrificePile':
+      return `sacrifice ${action.pile === 0 ? 'the first' : 'the second'} pile`;
     case 'choosePermanentToUntap':
       return action.oid === null
         ? 'finish choosing permanents to untap'
@@ -268,6 +367,8 @@ export function describeAction(state: GameState, action: Action): string {
     case 'chooseTopLibraryShuffle':
       return action.shuffle ? 'shuffle their library' : 'keep the chosen order';
     case 'selectFromTopLibrary':
+      if (action.alsoChosen !== undefined)
+        return `take ${String(1 + action.alsoChosen.length)} cards and order the rest`;
       return action.chosen === null ? 'take no card and order the rest' : 'take one card and order the rest';
     case 'separateTopLibraryPiles':
       return `separate the cards into piles of ${String(action.first.length)} and ${String(action.second.length)}`;
@@ -288,6 +389,8 @@ export function describeAction(state: GameState, action: Action): string {
         : `take ${nameOf(state, action.chosen)} out of the graveyard`;
     case 'chooseFromBattlefield':
       return `return ${nameOf(state, action.chosen)} to its owner's hand`;
+    case 'chooseSoulbondPair':
+      return action.partner === null ? 'decline to pair' : `pair with ${nameOf(state, action.partner)}`;
     case 'choosePopulateToken':
       return `create a copy of ${nameOf(state, action.token)}`;
     case 'chooseCardName':
@@ -318,9 +421,11 @@ function describeTriggerOnStack(state: GameState, oid: ObjectId): string {
   if (pending === null) return `the ability ${oid}`;
   const source = tryObject(state, pending.source);
   const printed =
-    source === undefined
-      ? `ability ${String(pending.index + 1)}`
-      : renderAbility(pending.ability, copiableValuesOf(state, pending.source).name);
+    pending.ability === null
+      ? 'Destroy target creature or planeswalker.'
+      : source === undefined
+        ? `ability ${String(pending.index + 1)}`
+        : renderAbility(pending.ability, copiableValuesOf(state, pending.source).name);
   return `${nameOf(state, pending.source)} — ${printed}`;
 }
 

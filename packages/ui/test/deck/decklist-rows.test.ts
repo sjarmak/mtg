@@ -28,8 +28,7 @@ import {
   cutCopyLabel,
 } from '../../src/routes/deck/ConstructedBuilder';
 import { deckRowLabel } from '../../src/routes/deck/DeckListRows';
-import { DECK_VIEW_LABEL, DECK_VIEW_LABELS, readDeckViewMode } from '../../src/routes/deck/view-mode';
-import { PANE_DECKLIST_VIEWS } from '../../src/routes/deck/DeckPane';
+import { DECK_VIEW_LABEL, DECK_VIEW_LABELS } from '../../src/routes/deck/view-mode';
 import { addCopy, deckFor, emptyBuild, selectable } from '../../src/routes/deck/build';
 import type { ConstructedBuild } from '../../src/routes/deck/build';
 
@@ -95,6 +94,7 @@ function builderWith(build: ConstructedBuild): Moves {
       onPlay: () => undefined,
     }),
   );
+  fireEvent.click(screen.getByRole('button', { name: DECK_VIEW_LABELS.list }));
   return moves;
 }
 
@@ -110,12 +110,6 @@ function deckList(): ReturnType<typeof screen.getByRole> {
 }
 
 describe('the deck pane on arrival', () => {
-  it('is the decklist, before anybody has chosen a drawing', () => {
-    expect(
-      readDeckViewMode('constructed-deck', PANE_DECKLIST_VIEWS.offered, PANE_DECKLIST_VIEWS.fallback),
-    ).toBe('list');
-  });
-
   /**
    * Two drawings on the deck's control, three in the file. Offering `compact`
    * beside `list` would be offering two answers to "the deck, small", one of

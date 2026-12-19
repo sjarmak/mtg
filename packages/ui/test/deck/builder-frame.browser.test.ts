@@ -35,31 +35,6 @@
  *    expectation here was a claim about how wide this fixture's pool happens to
  *    be.
  *
- * # And the sizes where the frame is the wrong answer
- *
- * A frame divides what the chrome above the panes leaves, and a pane spends
- * what it gets before it draws a card: its header, and then the curve and the
- * basics on one side and the filters on the other, about 180px of apparatus.
- * Framed at 844x390 the panes came to 162px and every scrollport inside them
- * measured zero; at 390x844, 397px and the same zero. A deckbuilder with no
- * cards in it is worse than one that scrolls.
- *
- * So the frame has a gate of its own, `../../src/styles/deck.ts`'s
- * `BUILDER_FRAME_QUERY`, and it is not the query that puts the panes side by
- * side. Two panes abreast and enough height to divide between them are two
- * claims, and the split query says yes to a landscape phone on purpose. Below
- * the frame the screen still fills the viewport once while the column inside it
- * scrolls, which is what this route did everywhere until now.
- *
- * `SIZES` is both queries restated as a table, and the unframed rows are
- * asserted the other way round rather than skipped, because the failure they
- * guard is a frame quietly coming back. 1024x640 is the interesting one: wide
- * enough, and 128px short.
- *
- * The narrow rows also draw one pane at a time since `mtg-nqms`, so the rig
- * names the pool before it measures it. That is a fact about the arrangement
- * rather than about this file's claims: below the frame the column scrolls and
- * the pane is not a box, whichever of the two panes is on the screen.
  */
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -164,6 +139,7 @@ const MEASURE = `(() => {
   pool.scrollTop = 4000;
   void document.documentElement.offsetHeight;
   const poolBox = pool.getBoundingClientRect();
+  const deck = document.querySelector('[data-pane="deck"]');
   return {
     viewport: window.innerHeight,
     documentHeight: document.documentElement.scrollHeight,
@@ -177,6 +153,9 @@ const MEASURE = `(() => {
     sidewaysExtent: round(pool.scrollWidth - pool.clientWidth),
     curveSideways: round(curve.scrollLeft),
     poolTop: round(poolBox.top),
+    poolHeight: round(poolBox.height),
+    poolWidth: round(pool.getBoundingClientRect().width),
+    deckWidth: round(deck?.getBoundingClientRect().width ?? 0),
     headBottom: round(headBefore.bottom),
     headAfter: round(head.getBoundingClientRect().top),
     headBefore: round(headBefore.top),
@@ -197,6 +176,9 @@ interface Reading {
   readonly sidewaysExtent: number;
   readonly curveSideways: number;
   readonly poolTop: number;
+  readonly poolHeight: number;
+  readonly poolWidth: number;
+  readonly deckWidth: number;
   readonly headBottom: number;
   readonly headAfter: number;
   readonly headBefore: number;
@@ -206,20 +188,12 @@ interface Reading {
 /** Sub-pixel slack, the same allowance the other rigs on this harness use. */
 const SLACK_PX = 0.5;
 
-/**
- * The sizes, and whether each one is a frame.
- *
- * 1024x768 is `BUILDER_FRAME_QUERY` at both its edges at once, and it is where
- * the floor was measured: the panes are 151px and 177px there and 74 and 100 one
- * step down. The three unframed rows fail it three different ways — too short,
- * too short and too narrow, too narrow.
- */
 const SIZES = [
-  { width: 1024, height: 768, framed: true },
-  { width: 1440, height: 900, framed: true },
-  { width: 1024, height: 640, framed: false },
-  { width: 844, height: 390, framed: false },
-  { width: 390, height: 844, framed: false },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1024, height: 640 },
+  { width: 844, height: 390 },
+  { width: 390, height: 844 },
 ] as const;
 
 describe('the Constructed builder as a frame', () => {
@@ -244,22 +218,18 @@ describe('the Constructed builder as a frame', () => {
         )) as unknown as Reading | null;
         if (seen === null) throw new Error(`${at}: the page drew no builder pane`);
         expect(seen.panes, `${at}: the builder drew something other than two panes`).toBe(2);
+        expect(seen.poolHeight, `${at}: the collection has no usable card viewport`).toBeGreaterThan(44);
+        if (size.width >= 1024) {
+          expect(seen.deckWidth, `${at}: the art curve is narrower than the collection`).toBeGreaterThan(
+            seen.poolWidth,
+          );
+        }
 
         // The screen fills the window once at every size: that is `.mtg-screen`,
         // and it is what both arrangements are built inside.
         expect(seen.documentHeight, `${at}: the page itself scrolls under the app bar`).toBeLessThanOrEqual(
           seen.viewport + SLACK_PX,
         );
-
-        if (!size.framed) {
-          // Below the gate the column scrolls and the panes are as tall as
-          // their cards. Asserted rather than skipped: a frame here is two
-          // zero-height panes, which is what these sizes measured before the
-          // gate was split off the two-column one.
-          expect(seen.workScrollable, `${at}: the column refuses to scroll`).toBeGreaterThan(0);
-          expect(seen.scrollable, `${at}: the pool is a box below the frame`).toBeLessThanOrEqual(SLACK_PX);
-          continue;
-        }
 
         // The panes divide the frame; none of them runs past its bottom edge.
         expect(

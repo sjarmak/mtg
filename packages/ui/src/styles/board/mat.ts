@@ -52,23 +52,30 @@
  * the extra gap back on the play route, where a gap is a card.
  */
 import { cssNumber } from '../number';
-import { NARROW_TABLE_QUERY } from './geometry';
+import { NARROW_TABLE_QUERY, PLAY } from './geometry';
 import { POD_WIDTH_REM } from './status';
 
 export const MAT_CSS = `
 .mtg-board {
+  --play-reading-height: clamp(112px, 25dvh, 280px);
   display: grid;
   grid-template-columns: ${cssNumber(POD_WIDTH_REM)}rem minmax(0, 1fr) 16rem;
   gap: var(--mtg-space-4); align-items: start;
   padding: var(--mtg-space-3);
   background-color: var(--mtg-mat);
-  background-image:
-    repeating-linear-gradient(45deg, var(--mtg-mat-weave) 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, var(--mtg-mat-weave) 0 1px, transparent 1px 5px);
+  background-image: radial-gradient(
+    ellipse 88% 76% at 50% 48%,
+    var(--mtg-mat) 0%,
+    var(--mtg-mat-weave) 100%
+  );
   border: 1px solid var(--mtg-mat-edge);
   border-radius: var(--mtg-radius-lg);
   box-shadow: var(--mtg-shadow-table);
 }
+@media (min-width: 900px) and (min-height: 600px) {
+  ${PLAY} .mtg-board { --play-reading-height: clamp(112px, 35dvh, 384px); }
+}
+${PLAY} .mtg-board { box-shadow: none; }
 .mtg-board__pods {
   display: flex; flex-direction: column; justify-content: space-between;
   align-items: stretch; min-width: 0;

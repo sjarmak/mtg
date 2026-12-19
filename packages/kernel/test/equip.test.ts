@@ -25,7 +25,9 @@ import {
   attachmentOf,
   deriveLayers,
   effectsApplyingTo,
+  eligibleAttackers,
   getObject,
+  hasGrantableKeyword,
   hasKeyword,
   IllegalActionError,
   legalActions,
@@ -758,5 +760,192 @@ describe('a weapon that grants two modifications', () => {
       ]);
       expect(powerOf(withBounty, host)).toBe(106);
     }
+  });
+});
+
+describe('explicit Equip {0} (Lightning Greaves)', () => {
+  const LIGHTNING_GREAVES: Card = parseCard({
+    kind: 'artifact',
+    id: 'tst-lightning-greaves',
+    name: 'Lightning Greaves',
+    rarity: 'uncommon',
+    set: { code: 'TST', collectorNumber: 470 },
+    manaCost: { generic: 2 },
+    subtypes: ['Equipment'],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: { generic: 0 } },
+        attach: {
+          explicitZeroCost: true,
+          modifications: [
+            { kind: 'grantKeyword', keyword: 'haste' },
+            { kind: 'grantKeyword', keyword: 'shroud' },
+          ],
+        },
+        effects: [],
+      },
+    ],
+  });
+
+  const OPPONENT_BEAR = creature('Bear', 2, 2, { cost: { generic: 1 } });
+
+  function greavesScenario(seed = 'kernel/equip-zero/greaves'): GameState {
+    return scenario({
+      seed,
+      battlefield: [
+        { card: LIGHTNING_GREAVES, controller: 0 },
+        { card: KAELEN, controller: 0, summoningSick: true },
+        { card: SERAPHINE, controller: 0, summoningSick: true },
+        { card: OPPONENT_BEAR, controller: 1 },
+        ...lands(FOREST, 2).map((card) => ({ card, controller: 0 as const })),
+      ],
+      hands: [[ANCIENT_BLADE], []],
+    }).state;
+  }
+
+  it('targets only creatures you control, enforces shroud on the equipped host, reattaches for {0}, and updates haste/shroud cleanly', () => {
+    const start = greavesScenario();
+    const greaves = named(start, 'Lightning Greaves');
+    const link = named(start, 'Kaelen');
+    const seraphine = named(start, 'Seraphine');
+    const bear = named(start, 'Bear');
+
+    // Opponent's creature is never offered and is rejected by validateAction.
+    expect(equipAction(start, greaves, bear)).toBeUndefined();
+    expect(
+      validateAction(start, {
+        type: 'activateAbility',
+        player: 0,
+        oid: greaves,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: bear }],
+        sacrifices: [],
+      }),
+    ).toBe('equip targets a creature you control');
+
+    // Equip Kaelen for {0}: no lands are tapped, Kaelen gets haste + shroud and can attack despite summoning sickness.
+    const onLink = equip(start, greaves, link).state;
+    expect(attachmentOf(onLink, greaves)).toBe(link);
+    expect(onLink.battlefield.filter((oid) => lookupObject(onLink.objects, oid)?.tapped)).toEqual([]);
+    expect(hasKeyword(onLink, link, 'haste')).toBe(true);
+    expect(hasGrantableKeyword(onLink, link, 'shroud')).toBe(true);
+    expect(eligibleAttackers(onLink)).toEqual([link]);
+
+    // Shroud prevents re-targeting Kaelen — both from legalActions and direct validateAction.
+    expect(equipAction(onLink, greaves, link)).toBeUndefined();
+    expect(
+      validateAction(onLink, {
+        type: 'activateAbility',
+        player: 0,
+        oid: greaves,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: link }],
+        sacrifices: [],
+      }),
+    ).toBe('equip targets a creature you control');
+
+    // Reattach from Kaelen to Seraphine for {0}: Kaelen loses haste & shroud (becomes targetable again), Seraphine gains both.
+    const linkEffects = effectsApplyingTo(onLink, link).map((effect) => effect.id);
+    const reattached = equip(onLink, greaves, seraphine);
+    const onZelda = reattached.state;
+    expect(attachmentOf(onZelda, greaves)).toBe(seraphine);
+    expect(hasKeyword(onZelda, link, 'haste')).toBe(false);
+    expect(hasGrantableKeyword(onZelda, link, 'shroud')).toBe(false);
+    expect(hasKeyword(onZelda, seraphine, 'haste')).toBe(true);
+    expect(hasGrantableKeyword(onZelda, seraphine, 'shroud')).toBe(true);
+    expect(eligibleAttackers(onZelda)).toEqual([seraphine]);
+    expect(equipAction(onZelda, greaves, link)).toBeDefined();
+    expect(equipAction(onZelda, greaves, seraphine)).toBeUndefined();
+    expect(
+      reattached.events.some(
+        (event) =>
+          event.type === 'continuousEffectsExpired' && linkEffects.every((id) => event.ids.includes(id)),
+      ),
+    ).toBe(true);
+  });
+
+  it('enforces sorcery-speed timing on Equip {0}: refused with non-empty stack, during combat, and on the opponent turn', () => {
+    const start = greavesScenario('kernel/equip-zero/sorcery');
+    const greaves = named(start, 'Lightning Greaves');
+    const link = named(start, 'Kaelen');
+    const bear = named(start, 'Bear');
+
+    // With a spell on the stack, Equip {0} is unavailable and rejected.
+    const blade = start.players[0].hand[0]!;
+    const stackNonEmpty = reduce(start, {
+      type: 'castSpell',
+      player: 0,
+      oid: blade,
+      targets: [{ kind: 'permanent', oid: bear }],
+    }).state;
+    expect(stackNonEmpty.stack).toHaveLength(1);
+    expect(equipAction(stackNonEmpty, greaves, link)).toBeUndefined();
+    expect(
+      validateAction(stackNonEmpty, {
+        type: 'activateAbility',
+        player: 0,
+        oid: greaves,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: link }],
+        sacrifices: [],
+      }),
+    ).toBe('equip is activated only as a sorcery');
+
+    // In combat (beginCombat), Equip {0} is unavailable and rejected.
+    const inCombat = reduceAll(start, PASS).state;
+    expect(inCombat.turn.step).toBe('beginCombat');
+    expect(equipAction(inCombat, greaves, link)).toBeUndefined();
+    expect(
+      validateAction(inCombat, {
+        type: 'activateAbility',
+        player: 0,
+        oid: greaves,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: link }],
+        sacrifices: [],
+      }),
+    ).toBe('equip is activated only as a sorcery');
+
+    // On opponent's turn, even when player 0 holds priority, Equip {0} is refused.
+    const opponentTurnStart = scenario({
+      seed: 'kernel/equip-zero/opponent-turn',
+      active: 1,
+      battlefield: [
+        { card: LIGHTNING_GREAVES, controller: 0 },
+        { card: KAELEN, controller: 0 },
+      ],
+    }).state;
+    const opponentTurn = reduce(opponentTurnStart, { type: 'passPriority', player: 1 }).state;
+    expect(opponentTurn.turn.priority).toBe(0);
+    const oppTurnGreaves = named(opponentTurn, 'Lightning Greaves');
+    const oppTurnLink = named(opponentTurn, 'Kaelen');
+    expect(equipAction(opponentTurn, oppTurnGreaves, oppTurnLink)).toBeUndefined();
+    expect(
+      validateAction(opponentTurn, {
+        type: 'activateAbility',
+        player: 0,
+        oid: oppTurnGreaves,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: oppTurnLink }],
+        sacrifices: [],
+      }),
+    ).toBe('equip is activated only as a sorcery');
+  });
+
+  it('replays Equip {0} attachment and reattachment deterministically from the same seed', () => {
+    const runSequence = (): Played => {
+      const start = greavesScenario('kernel/equip-zero/replay');
+      const greaves = named(start, 'Lightning Greaves');
+      const link = named(start, 'Kaelen');
+      const seraphine = named(start, 'Seraphine');
+      const first = equip(start, greaves, link);
+      const second = equip(first.state, greaves, seraphine);
+      return { state: second.state, events: [...first.events, ...second.events] };
+    };
+    const a = runSequence();
+    const b = runSequence();
+    expect(a.state).toStrictEqual(b.state);
+    expect(a.events).toStrictEqual(b.events);
   });
 });

@@ -37,10 +37,6 @@ export function finalRound(roll: OpeningRoll): RollPair {
 }
 
 export function openingRollText(roll: OpeningRoll, names: SeatNames): string {
-  const last = finalRound(roll);
-  const loser: PlayerId = roll.winner === 0 ? 1 : 0;
   const winner = names[roll.winner];
-  const ties = roll.rounds.length - 1;
-  const after = ties === 0 ? '' : ties === 1 ? ' after one tie' : ` after ${String(ties)} ties`;
-  return `${winner} won the die roll ${String(last[roll.winner])} to ${String(last[loser])}${after} and ${seatVerb(winner, 'plays', 'play')} first.`;
+  return `${winner} ${seatVerb(winner, 'plays', 'play')} first`;
 }

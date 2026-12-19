@@ -6,6 +6,9 @@ import type { PrintedCardCatalogEntry, PrintedCardFace, PrintedRarity } from '@m
 import type { CardArt } from './ArtSlot';
 import { manaOutputLabel } from './mana-output';
 
+/** Optional packaged illustrations; admission catalogs keep their original bytes. */
+declare const __MTG_PRINTED_ART_ALIASES__: Readonly<Record<string, string>>;
+
 /**
  * The printing facts a browser needs to present a card.
  *
@@ -97,7 +100,10 @@ function imageForFace(
     card.art.images[index] ??
     card.art.images[0];
   const src = image?.uris['art_crop'];
-  return src === undefined ? undefined : { src, alt: `${face.name} illustration` };
+  if (src === undefined) return undefined;
+  const local =
+    typeof __MTG_PRINTED_ART_ALIASES__ === 'undefined' ? undefined : __MTG_PRINTED_ART_ALIASES__[src];
+  return { src: local ?? src, alt: `${face.name} illustration` };
 }
 
 /** Illustration-only art plus exact fields for the ordinary shared frame. */

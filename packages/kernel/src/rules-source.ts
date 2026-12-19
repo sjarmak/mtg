@@ -1,5 +1,6 @@
 /** Source qualities shared by targeting, protection, countering, and replacement rules. */
-import type { Card, Color } from '@mtg/dsl';
+import type { Card, CardKind, Color } from '@mtg/dsl';
+import { printedCardTypes } from '@mtg/dsl';
 import type { ObjectId } from './ids';
 import { characteristicsOf } from './layers';
 import type { GameState, SourceCharacteristics } from './state';
@@ -9,6 +10,7 @@ export type RulesSource = ObjectId | Card | SourceCharacteristics;
 
 export interface RulesSourceQualities {
   readonly kind: 'spell' | 'ability';
+  readonly cardTypes: readonly CardKind[];
   readonly colors: readonly Color[];
   readonly subtypes: readonly string[];
 }
@@ -26,15 +28,26 @@ export interface RulesSourceQualities {
 export function rulesSourceQualities(state: GameState, source: RulesSource): RulesSourceQualities | null {
   if (typeof source !== 'string') {
     if ('kind' in source) {
-      return { kind: 'spell', colors: source.colors, subtypes: source.subtypes };
+      return {
+        kind: 'spell',
+        cardTypes: printedCardTypes(source),
+        colors: source.colors,
+        subtypes: source.subtypes,
+      };
     }
-    return { kind: 'ability', colors: source.colors, subtypes: source.subtypes };
+    return {
+      kind: 'ability',
+      cardTypes: source.cardTypes ?? [],
+      colors: source.colors,
+      subtypes: source.subtypes,
+    };
   }
   const object = lookupObject(state.objects, source);
   if (object === undefined) return null;
   const current = characteristicsOf(state, source);
   return {
     kind: object.zone === 'hand' || object.zone === 'stack' ? 'spell' : 'ability',
+    cardTypes: current.cardTypes,
     colors: current.colors,
     subtypes: current.subtypes,
   };

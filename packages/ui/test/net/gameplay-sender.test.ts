@@ -77,6 +77,12 @@ describe('the wire form of a finished game', () => {
     });
     expect(JSON.stringify(wire)).not.toContain('"cards"');
   });
+
+  it('carries the selected bot policy for replay', () => {
+    expect(wireOf({ ...GAME, config: { ...GAME.config, botPolicy: 'strong' } })).toMatchObject({
+      botPolicy: 'strong',
+    });
+  });
 });
 
 describe('the http sender', () => {

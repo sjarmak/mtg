@@ -1,0 +1,188 @@
+/**
+ * A card's full view (space economy #6, shared by phone and desktop).
+ *
+ * Opened by a mouse double-click or two touches on a hand card, and closed by
+ * a press outside the card or by Escape. A touch inspection must not submit
+ * the hand card's move on the first tap.
+ */
+import { createElement, Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import type { MouseEvent, PointerEvent, ReactElement, ReactNode } from 'react';
+import { modalBackFaceOf, modalLandFaceOf, transformedBackFaceOf } from '@mtg/dsl';
+import { Card } from '../../card/Card';
+import { FaceFlip } from '../../card/FaceFlip';
+import { LONG_PRESS_MS, REPEAT_PRESS_MS } from '../../card/press';
+import { useDismissable } from './dismiss';
+import { asClosest, asContainer } from './focus';
+import type { ContainerNode } from './focus';
+import type { InspectedCard } from './inspect';
+import { inspectedKey } from './inspect';
+
+export const FULL_VIEW_SUFFIX = 'full card';
+
+export interface FullView {
+  readonly key: string | null;
+  readonly open: (key: string) => void;
+  readonly onDoubleClick: (event: { readonly target: unknown }) => void;
+  readonly close: () => void;
+}
+
+export function useFullView(): FullView {
+  const [key, setKey] = useState<string | null>(null);
+  const open = useCallback((found: string): void => {
+    setKey(found);
+  }, []);
+  const onDoubleClick = useCallback((event: { readonly target: unknown }): void => {
+    const found = inspectedKey(event.target);
+    if (found !== null) setKey(found);
+  }, []);
+  const close = useCallback((): void => setKey(null), []);
+  return { key, open, onDoubleClick, close };
+}
+
+/** Split an ordinary hand tap from an inspection without committing the first tap. */
+export function useHandTouchInspect(
+  select: (key: string) => void,
+  inspect: FullView['onDoubleClick'],
+  inspectInRail: (event: { target: unknown; currentTarget: unknown }) => void,
+  enabled: boolean,
+  revision: number,
+): {
+  readonly onTouchClick: (event: MouseEvent) => void;
+  readonly onPointerDownCapture: (event: PointerEvent) => void;
+  readonly onDoubleClickCapture: (event: MouseEvent) => void;
+} {
+  const pending = useRef<{ key: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const downAt = useRef(0);
+  const inspectedTouch = useRef<string | null>(null);
+  const clear = useCallback((): void => {
+    if (pending.current !== null) clearTimeout(pending.current.timer);
+    pending.current = null;
+  }, []);
+  useEffect(() => clear, [clear, enabled, revision]);
+
+  function handFace(target: unknown): ReturnType<typeof asClosest> {
+    return asClosest(asClosest(target)?.closest('[data-slot="hand"] > .mtg-card'));
+  }
+
+  return {
+    onPointerDownCapture(event): void {
+      inspectedTouch.current = null;
+      if (!enabled || event.pointerType !== 'touch') return;
+      downAt.current = Date.now();
+      if (pending.current === null) return;
+      const card = handFace(event.target);
+      // Do not also run the card's repeat-press activation on the second touch.
+      if (card !== null && inspectedKey(card) === pending.current.key) event.stopPropagation();
+    },
+    onDoubleClickCapture(event): void {
+      if (inspectedTouch.current === null || inspectedKey(event.target) !== inspectedTouch.current) return;
+      // Chromium may also synthesize a mouse double click for those touches.
+      inspectedTouch.current = null;
+      event.stopPropagation();
+    },
+    onTouchClick(event): void {
+      if (
+        !enabled ||
+        (event.nativeEvent as { pointerType?: string }).pointerType !== 'touch' ||
+        Date.now() - downAt.current >= LONG_PRESS_MS
+      )
+        return;
+      const card = handFace(event.target);
+      const key = inspectedKey(card);
+      if (key === null) return;
+      const repeated = pending.current?.key === key;
+      clear();
+      if (repeated) {
+        inspectedTouch.current = key;
+        event.stopPropagation();
+        inspect(event);
+        return;
+      }
+      const interactive = card !== null && card.closest('[data-interactive="true"]') !== null;
+      // Opening the rail on the first inert tap can move the hand as well.
+      event.stopPropagation();
+      const { target, currentTarget } = event;
+      pending.current = {
+        key,
+        timer: setTimeout(() => {
+          pending.current = null;
+          if (interactive) select(key);
+          else inspectInRail({ target, currentTarget });
+        }, REPEAT_PRESS_MS),
+      };
+    },
+  };
+}
+
+export function ReadCard({ inspected }: { readonly inspected: InspectedCard }): ReactElement {
+  const { card, art, stats } = inspected;
+  const other =
+    modalLandFaceOf(card) ??
+    modalBackFaceOf(card) ??
+    (card.kind === 'battle' || card.kind === 'creature' ? transformedBackFaceOf(card) : null);
+  const [index, setIndex] = useState(0);
+  const face = index === 1 && other !== null ? other : card;
+  return createElement(
+    Fragment,
+    null,
+    createElement(Card, {
+      card: face,
+      art: face === card ? art : null,
+      size: 'full',
+      ...(face !== card || stats === undefined ? {} : { stats }),
+    }),
+    other === null
+      ? null
+      : createElement(FaceFlip, {
+          cardName: card.name,
+          faces: [card.name, other.name],
+          index,
+          onFlip: setIndex,
+        }),
+  );
+}
+
+export function FullCardView(props: {
+  readonly card: InspectedCard;
+  readonly onClose: () => void;
+  readonly phone?: boolean;
+  readonly showClose?: boolean;
+  readonly controls?: ReactNode;
+}): ReactElement {
+  const box = useRef<ContainerNode | null>(null);
+  useDismissable({ open: true, within: (): ContainerNode | null => box.current, onDismiss: props.onClose });
+  const { card } = props;
+  const closeVisible = props.phone === true || props.showClose === true;
+  return createElement(
+    'div',
+    {
+      className: 'mtg-fullview',
+      role: 'dialog',
+      'aria-label': `${card.card.name}, ${FULL_VIEW_SUFFIX}`,
+      'aria-modal': props.phone === true ? true : undefined,
+    },
+    createElement(
+      'div',
+      {
+        className: 'mtg-fullview__card',
+        ref: (node: unknown): void => {
+          box.current = asContainer(node);
+        },
+      },
+      createElement(ReadCard, { key: card.key, inspected: card }),
+      props.controls ?? null,
+      closeVisible
+        ? createElement(
+            'button',
+            {
+              className: 'mtg-btn mtg-fullview__close',
+              type: 'button',
+              autoFocus: props.phone === true,
+              onClick: props.onClose,
+            },
+            'Close',
+          )
+        : null,
+    ),
+  );
+}

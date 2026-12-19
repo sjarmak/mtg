@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import type { ViteDevServer } from 'vite';
@@ -19,9 +19,10 @@ import { resolveOutDir } from './out-path';
 import { installedPrintedAdmissions } from './printed-format-registry';
 import { stagePrintedFormats } from './stage-printed-formats';
 import { storeReleaseDates } from './printed-release-dates';
-import { readUiProbeArgs } from './ui-probe-args';
+import { readUiProbeArgs, VISUAL_VIEWPORTS } from './ui-probe-args';
 import type { UiProbeArgs, UiProbeStep } from './ui-probe-args';
 import { SYMBOL_TOKENS, symbolAssetName } from '../src/card/symbols';
+import { CLOSE_OPENED_SESSIONS, SESSION_TRACKER_SOURCE, closedSessionCount } from './ui-probe-sessions';
 
 const UI_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REPO_ROOT = resolve(UI_ROOT, '..', '..');
@@ -39,12 +40,16 @@ interface ProbeMeasure {
   readonly boxes: readonly ProbeBox[];
 }
 
-export interface UiProbeResult {
+interface UiProbeEvidence {
   readonly screenshots: readonly string[];
   readonly page: string;
   readonly controls: string;
   readonly measures: string;
   readonly evidence: string;
+}
+
+export interface UiProbeResult extends UiProbeEvidence {
+  readonly sessionsClosed: number;
 }
 
 function routeWithSource(route: string, source: string | undefined): string {
@@ -73,7 +78,7 @@ function pageHelpers(body: string): string {
       if (parent !== null) return (parent.textContent ?? '').trim();
       return (node.getAttribute('alt') ?? node.getAttribute('title') ?? node.getAttribute('placeholder') ?? node.textContent ?? '').trim();
     };
-    const controls = () => Array.from(document.querySelectorAll('button, a, input, textarea, select, [role="button"], [role="link"], [role="tab"]')).filter(visible);
+    const controls = () => Array.from(document.querySelectorAll('button, a, input, textarea, select, summary, [role="button"], [role="link"], [role="tab"]')).filter(visible);
     const named = (want) => controls().filter((node) => nameOf(node) === want);
     const near = (want) => {
       const names = [...new Set(controls().map(nameOf).filter((name) => name.length > 0))];
@@ -269,6 +274,7 @@ async function stage(args: UiProbeArgs, publicDir: string): Promise<void> {
 async function startServer(
   args: UiProbeArgs,
   publicDir: string,
+  isolated: boolean,
 ): Promise<{ server: ViteDevServer; origin: string }> {
   if (args.publicDir === undefined) await stage(args, publicDir);
   else if (!(await stat(publicDir)).isDirectory())
@@ -278,6 +284,16 @@ async function startServer(
     publicDir,
     configFile: join(UI_ROOT, 'vite.config.ts'),
     define: await stagedAssetDefines(publicDir),
+    plugins: isolated
+      ? [
+          {
+            name: 'ui-probe-no-backend',
+            configResolved: (config) => {
+              delete config.server.proxy;
+            },
+          },
+        ]
+      : [],
     server: { port: 0, strictPort: false, host: '127.0.0.1' },
     logLevel: 'error',
   });
@@ -321,6 +337,7 @@ async function openPage(
   if (args.viewport.pointer === 'coarse') {
     await client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
   }
+  await client.call('Page.addScriptToEvaluateOnNewDocument', { source: SESSION_TRACKER_SOURCE }, sessionId);
   const route = routeWithSource(args.route, args.source);
   const navigation = await client.call('Page.navigate', { url: `${origin}/${route}` }, sessionId);
   if (navigation['errorText'] !== undefined) {
@@ -344,20 +361,30 @@ async function captureEvidence(
   sessionId: string,
   args: UiProbeArgs,
   out: string,
-): Promise<UiProbeResult> {
+  finalOnly: boolean,
+): Promise<UiProbeEvidence> {
   const screenshots: string[] = [];
   const frames: Record<string, unknown>[] = [];
   const measures: ProbeMeasure[] = [];
-  const initial = join(out, 'step-00.png');
-  frames.push(await capture(client, sessionId, initial));
-  screenshots.push(initial);
+  if (!finalOnly) {
+    const initial = join(out, 'step-00.png');
+    frames.push(await capture(client, sessionId, initial));
+    screenshots.push(initial);
+  }
   for (const [index, step] of args.steps.entries()) {
     if (step.kind === 'hover') await hover(client, sessionId, step.selector);
     else {
       const value = await evaluate<readonly ProbeBox[]>(client, sessionId, stepExpression(step));
       if (step.kind === 'measure') measures.push({ selector: step.selector, boxes: value });
     }
-    const path = join(out, `step-${String(index + 1).padStart(2, '0')}.png`);
+    if (!finalOnly) {
+      const path = join(out, `step-${String(index + 1).padStart(2, '0')}.png`);
+      frames.push(await capture(client, sessionId, path));
+      screenshots.push(path);
+    }
+  }
+  if (finalOnly) {
+    const path = join(out, 'final.png');
     frames.push(await capture(client, sessionId, path));
     screenshots.push(path);
   }
@@ -390,6 +417,10 @@ async function captureEvidence(
             cwd: REPO_ROOT,
             encoding: 'utf8',
           }).trim(),
+          candidateTree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+            cwd: REPO_ROOT,
+            encoding: 'utf8',
+          }).trim(),
           candidateDirty:
             execFileSync('git', ['status', '--porcelain'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim() !==
             '',
@@ -417,34 +448,90 @@ async function captureEvidence(
   return { screenshots, page, controls, measures: measuresPath, evidence };
 }
 
-export async function runUiProbe(args: UiProbeArgs): Promise<UiProbeResult> {
+async function closeOpenedSessions(client: CdpClient, sessionId: string): Promise<number> {
+  return closedSessionCount(await evaluate<readonly number[]>(client, sessionId, CLOSE_OPENED_SESSIONS));
+}
+
+function messageOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function probePage(
+  client: CdpClient,
+  sessionId: string,
+  args: UiProbeArgs,
+  origin: string,
+  out: string,
+  finalOnly: boolean,
+): Promise<UiProbeResult> {
+  let evidence: UiProbeEvidence;
+  try {
+    await openPage(client, sessionId, args, origin);
+    evidence = await captureEvidence(client, sessionId, args, out, finalOnly);
+  } catch (cause) {
+    const unclosed = await closeOpenedSessions(client, sessionId).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    if (unclosed === null) throw cause;
+    throw new Error(`${messageOf(cause)}; and then ${messageOf(unclosed)}`, { cause });
+  }
+  return { ...evidence, sessionsClosed: await closeOpenedSessions(client, sessionId) };
+}
+
+async function probeViewport(
+  client: CdpClient,
+  args: UiProbeArgs,
+  origin: string,
+  out: string,
+  matrix: boolean,
+): Promise<UiProbeResult> {
+  const context = matrix ? await client.call('Target.createBrowserContext') : undefined;
+  const browserContextId = context === undefined ? undefined : String(context['browserContextId']);
+  let targetId: string | null = null;
+  let sessionId: string | null = null;
+  try {
+    const target = await client.call('Target.createTarget', { url: 'about:blank', browserContextId });
+    targetId = String(target['targetId']);
+    const attached = await client.call('Target.attachToTarget', { targetId, flatten: true });
+    sessionId = String(attached['sessionId']);
+    return await probePage(client, sessionId, args, origin, out, matrix);
+  } finally {
+    if (browserContextId !== undefined) {
+      await client.call('Target.disposeBrowserContext', { browserContextId });
+    } else if (targetId !== null) {
+      await cleanupTarget(client, targetId, sessionId).catch(() => undefined);
+    }
+  }
+}
+
+async function runUiProbes(args: UiProbeArgs, matrix: boolean): Promise<readonly UiProbeResult[]> {
   if (!browserPresent) throw new Error(missingBrowserMessage());
   const out = resolveOutDir(args.out, REPO_ROOT);
-  await mkdir(out, { recursive: true });
+  if (matrix) {
+    await mkdir(dirname(out), { recursive: true });
+    await mkdir(out);
+  } else await mkdir(out, { recursive: true });
   const stagingDir = await mkdtemp(join(tmpdir(), 'mtg-ui-probe-public-'));
   const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-ui-probe-chrome-'));
   let server: ViteDevServer | null = null;
   let chrome: Awaited<ReturnType<typeof launchChrome>> | null = null;
-  let targetId: string | null = null;
-  let sessionId: string | null = null;
   try {
     const running =
       args.url === undefined
-        ? await startServer(args, args.publicDir === undefined ? stagingDir : resolve(args.publicDir))
+        ? await startServer(args, args.publicDir === undefined ? stagingDir : resolve(args.publicDir), matrix)
         : null;
     server = running?.server ?? null;
     const origin = (running?.origin ?? args.url!).replace(/\/$/u, '');
     chrome = await launchChrome(userDataDir);
-    const target = await chrome.client.call('Target.createTarget', { url: 'about:blank' });
-    targetId = String(target['targetId']);
-    const attached = await chrome.client.call('Target.attachToTarget', { targetId, flatten: true });
-    sessionId = String(attached['sessionId']);
-    await openPage(chrome.client, sessionId, args, origin);
-    return await captureEvidence(chrome.client, sessionId, args, out);
-  } finally {
-    if (chrome !== null && targetId !== null) {
-      await cleanupTarget(chrome.client, targetId, sessionId).catch(() => undefined);
+    const results: UiProbeResult[] = [];
+    for (const viewport of matrix ? VISUAL_VIEWPORTS : [args.viewport]) {
+      const directory = matrix ? join(out, viewport.name) : out;
+      if (matrix) await mkdir(directory);
+      results.push(await probeViewport(chrome.client, { ...args, viewport }, origin, directory, matrix));
     }
+    return results;
+  } finally {
     if (chrome !== null) await shutdownChrome(chrome).catch(() => undefined);
     if (server !== null) await server.close().catch(() => undefined);
     await Promise.all([
@@ -454,18 +541,29 @@ export async function runUiProbe(args: UiProbeArgs): Promise<UiProbeResult> {
   }
 }
 
+export async function runUiProbe(args: UiProbeArgs): Promise<UiProbeResult> {
+  return (await runUiProbes(args, false))[0]!;
+}
+
 async function main(): Promise<void> {
-  const args = readUiProbeArgs(process.argv.slice(2));
-  if (typeof args === 'string') throw new Error(args);
-  const result = await runUiProbe(args);
-  for (const path of [
-    ...result.screenshots,
-    result.page,
-    result.controls,
-    result.measures,
-    result.evidence,
-  ]) {
-    process.stdout.write(`${path}\n`);
+  const parsed = readUiProbeArgs(process.argv.slice(2));
+  if (typeof parsed === 'string') throw new Error(parsed);
+  const { viewportMatrix, ...args } = parsed;
+  if (viewportMatrix)
+    process.stderr.write('Visual preview only: no backend, landing tests or native acceptance.\n');
+  for (const result of await runUiProbes(args, viewportMatrix)) {
+    for (const path of [
+      ...result.screenshots,
+      result.page,
+      result.controls,
+      result.measures,
+      result.evidence,
+    ]) {
+      process.stdout.write(`${path}\n`);
+    }
+    if (result.sessionsClosed > 0) {
+      process.stderr.write(`closed ${String(result.sessionsClosed)} game session(s) this probe opened\n`);
+    }
   }
 }
 
@@ -474,8 +572,7 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   main().catch((cause: unknown) => {
-    const message = cause instanceof Error ? cause.message : String(cause);
-    process.stderr.write(`${message}\n`);
+    process.stderr.write(`${messageOf(cause)}\n`);
     process.exitCode = 1;
   });
 }

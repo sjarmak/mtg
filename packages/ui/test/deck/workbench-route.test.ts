@@ -26,7 +26,7 @@
  * arrangement argues itself in `../../src/styles/workbench.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { DECK_DETAILS_LABEL } from '../../src/routes/deck/OpenDeckScreen';
 import { NO_SERVER_NOTE } from '../../src/routes/deck/workbench/client';
@@ -90,6 +90,7 @@ interface StubOptions {
   /** Started without a spend ceiling: the build route answers 404 and says so. */
   readonly unarmed?: boolean;
   readonly variations?: readonly unknown[];
+  readonly savedVariations?: Readonly<Record<string, unknown>>;
   /** Job states handed out in order, so a test can watch running become done. */
   readonly jobStates?: readonly string[];
   /**
@@ -124,7 +125,11 @@ function stubFetch(options: StubOptions = {}): void {
     if (url.endsWith('/deck-api/variations')) {
       return answer(200, { variations: options.variations ?? [], unreadable: [] });
     }
-    if (url.includes('/deck-api/variations/')) return answer(200, VARIATION);
+    if (url.includes('/deck-api/variations/')) {
+      if (options.savedVariations === undefined) return answer(200, VARIATION);
+      const saved = options.savedVariations[url.split('/').at(-1) ?? ''];
+      return saved === undefined ? answer(404, { refused: 'Variation not found' }) : answer(200, saved);
+    }
     if (url.endsWith('/deck-api/criteria/validate')) {
       return answer(200, {
         ok: false,
@@ -180,6 +185,10 @@ interface ElementLike {
   readonly getAttribute: (name: string) => string | null;
   readonly querySelector: (selector: string) => ElementLike | null;
   readonly querySelectorAll: (selector: string) => Iterable<ElementLike>;
+}
+
+function renderedText(node: unknown): string | null {
+  return (node as ElementLike).textContent;
 }
 
 async function openWorkbench(props: Record<string, unknown> = {}): Promise<ElementLike> {
@@ -389,6 +398,97 @@ describe('the deck it shows', () => {
       ['sets', 'true'],
       ['archetype', 'false'],
     ]);
+  });
+});
+
+describe('comparing saved variations', () => {
+  const card = VARIATION.spells[0]!;
+  const base = {
+    ...VARIATION,
+    name: 'First build',
+    spells: [card, { ...card, id: 'lion', name: 'Silvercoat Lion', count: 2, criteria: [] }],
+  };
+  const candidate = {
+    ...VARIATION,
+    id: 'v2',
+    name: 'Second build',
+    parentId: base.id,
+    statedCriteria: [
+      { ...VARIATION.statedCriteria[0], id: 'sets', kind: 'structural', statement: 'from another pool' },
+    ],
+    spells: [
+      { ...card, count: 3 },
+      { ...card, id: 'guard', name: 'Dawn Guard', count: 2 },
+    ],
+    basics: [{ color: 'W', count: 22, id: 'xmp-plains' }],
+  };
+  const shelf = [base, candidate].map((variation) => ({
+    ...variation,
+    prompt: variation.criteria.prompt,
+    sets: variation.criteria.sets,
+    totalCards: 27,
+    shortfallCount: 0,
+  }));
+
+  async function compareTo(id: string): Promise<void> {
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare variations' }));
+    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: id } });
+  }
+
+  it('aligns additions, removals, copy changes and provenance against each saved build', async () => {
+    stubFetch({ unarmed: true, variations: shelf, savedVariations: { v1: base, v2: candidate } });
+    await openWorkbench();
+    expect(await screen.findByText('No criteria cited')).toBeTruthy();
+    await compareTo('v2');
+
+    const table = within(await screen.findByRole('table', { name: 'Variation comparison' }));
+    expect(table.getAllByRole('columnheader').map(renderedText)).toEqual([
+      'Card',
+      'First build',
+      'Second build',
+    ]);
+    const cells = (name: string) =>
+      within(table.getByRole('row', { name: new RegExp(name) })).getAllByRole('cell');
+    expect(cells('Skyborn Fledgling').map(renderedText)).toEqual([
+      expect.stringMatching(/4 copies.*(?=.*printed in XMP)(?=.*Unresolved: archetype)/),
+      expect.stringMatching(/3 copies.*(?=.*from another pool)(?=.*Unresolved: archetype)/),
+    ]);
+    expect(cells('Silvercoat Lion').map(renderedText)).toEqual([
+      expect.stringContaining('No criteria cited'),
+      'Not in deck',
+    ]);
+    expect(cells('Dawn Guard').map(renderedText)).toEqual([
+      'Not in deck',
+      expect.stringContaining('2 copies'),
+    ]);
+    expect(cells('Plains').map(renderedText)).toEqual([
+      expect.stringContaining('21 copies'),
+      expect.stringContaining('22 copies'),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+    expect(screen.queryByRole('table', { name: 'Variation comparison' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'First build' })).toBeTruthy();
+  });
+
+  it('shows read failures and compares provenance even when all copy counts match', async () => {
+    const revised = {
+      ...base,
+      id: candidate.id,
+      name: candidate.name,
+      statedCriteria: candidate.statedCriteria,
+    };
+    const missing = { ...shelf[1], id: 'missing', name: 'Missing build' };
+    stubFetch({ variations: [...shelf, missing], savedVariations: { v1: base, v2: revised } });
+    await openWorkbench();
+    await compareTo('missing');
+    expect(renderedText(await screen.findByRole('alert'))).toContain('Variation not found');
+    expect(screen.queryByRole('table', { name: 'Variation comparison' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Compare with'), { target: { value: 'v2' } });
+    const table = within(await screen.findByRole('table', { name: 'Variation comparison' }));
+    expect(table.getByRole('rowheader', { name: 'Skyborn Fledgling' })).toBeTruthy();
+    expect(table.queryByRole('rowheader', { name: 'Silvercoat Lion' })).toBeNull();
+    expect(table.queryByRole('rowheader', { name: 'Plains' })).toBeNull();
   });
 });
 

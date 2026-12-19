@@ -225,19 +225,112 @@ function castability(
  * number and not a castability one. The module docstring records why the
  * castability floor decklab derives is not used at 40 cards.
  */
-function enforceFloors(counts: number[], shares: readonly number[], config: ManaBaseConfig): void {
+function creditRetainedLands(
+  retainedLands: readonly Card[],
+  paid: readonly Color[],
+  sourcesByColor: Record<Color, number>,
+): void {
+  for (const land of retainedLands) {
+    if (land.kind !== 'land') continue;
+    if (isBasicFetchLand(land)) {
+      for (const color of paid) sourcesByColor[color] += 1;
+      continue;
+    }
+    for (const mana of land.producesMana) {
+      if (mana !== 'C') sourcesByColor[mana] += 1;
+    }
+  }
+}
+
+/**
+ * Exact concave marginal castability gain of adding one source of a color:
+ * delta(N, s, d, k) = (d / N) * (1 - P(X >= k | N - 1, s, d - 1)).
+ */
+function marginalCastabilityGain(deckSize: number, sources: number, draws: number, pips: number): number {
+  if (deckSize <= 1 || draws <= 0 || sources >= deckSize - 1) return 0;
+  const clampedDraws = Math.min(deckSize, draws);
+  return (
+    (clampedDraws / deckSize) * (1 - hypergeometricAtLeast(pips, sources, clampedDraws - 1, deckSize - 1))
+  );
+}
+
+function allocateBasicsHypergeometric(
+  spells: readonly PoolCard[],
+  paid: readonly Color[],
+  demand: Readonly<Record<Color, ColorDemand>>,
+  existingByColor: Readonly<Record<Color, number>>,
+  landSlots: number,
+  deckSize: number,
+  manaConfig: ManaBaseConfig,
+): number[] {
+  const counts = paid.map(() => 0);
+  if (landSlots <= 0 || paid.length === 0) return counts;
+
+  const requirementsByColor: readonly (readonly ColorRequirement[])[] = paid.map((color) => {
+    const reqs: ColorRequirement[] = [];
+    for (const spell of spells) {
+      for (const req of requirementsFor(spell, color)) reqs.push(req);
+    }
+    return reqs;
+  });
+
+  for (let slot = 0; slot < landSlots; slot += 1) {
+    let bestIndex = -1;
+    let bestGain = -1;
+    let bestWeight = -1;
+
+    for (let index = 0; index < paid.length; index += 1) {
+      const color = paid[index];
+      if (color === undefined) continue;
+      if (demand[color].pipCount <= 0) continue;
+      const reqs = requirementsByColor[index] ?? [];
+      const currentSources = (existingByColor[color] ?? 0) + (counts[index] ?? 0);
+      let gain = 0;
+      for (const req of reqs) {
+        const turn = Math.max(1, Math.min(8, Math.round(req.manaValue)));
+        const dPlay = Math.min(deckSize, 6 + turn);
+        const dDraw = Math.min(deckSize, 7 + turn);
+        const avgDelta =
+          0.5 *
+          (marginalCastabilityGain(deckSize, currentSources, dPlay, req.pips) +
+            marginalCastabilityGain(deckSize, currentSources, dDraw, req.pips));
+        gain += (pipWeight(req.manaValue, manaConfig) / Math.sqrt(req.pips)) * avgDelta;
+      }
+      const weight = demand[color].weightedDemand;
+      if (gain > bestGain || (gain === bestGain && weight > bestWeight)) {
+        bestGain = gain;
+        bestWeight = weight;
+        bestIndex = index;
+      }
+    }
+
+    if (bestIndex < 0) break;
+    counts[bestIndex] = (counts[bestIndex] ?? 0) + 1;
+  }
+
+  return counts;
+}
+
+function enforceFloors(
+  counts: number[],
+  existing: readonly number[],
+  shares: readonly number[],
+  config: ManaBaseConfig,
+): void {
   const floorFor = (index: number): number =>
     (shares[index] ?? 0) >= config.colorFloorShareThreshold ? config.minSourcesPerColor : 0;
 
   for (let index = 0; index < counts.length; index += 1) {
     for (;;) {
       const current = counts[index] ?? 0;
-      if (current >= floorFor(index)) break;
+      const currentTotal = (existing[index] ?? 0) + current;
+      if (currentTotal >= floorFor(index)) break;
       let donor = -1;
       let donorSurplus = 0;
       for (let other = 0; other < counts.length; other += 1) {
         if (other === index) continue;
-        const surplus = (counts[other] ?? 0) - floorFor(other);
+        const otherBasics = counts[other] ?? 0;
+        const surplus = Math.min(otherBasics, (existing[other] ?? 0) + otherBasics - floorFor(other));
         if (surplus > donorSurplus) {
           donor = other;
           donorSurplus = surplus;
@@ -398,13 +491,19 @@ function landEntryCost(card: LandCard, paid: readonly Color[]): number {
   if (replacement === undefined) return 0;
   switch (replacement.kind) {
     case 'entersWithCounters':
+    case 'chooseCreatureType':
       return 0;
     case 'entersTappedUnless':
+    case 'entersTappedUnlessRevealFromHand':
+    case 'entersTappedUnlessCondition':
       return 1;
     case 'entersTappedUnlessControlsLandSubtype':
       return replacement.landTypes.some((type) => paid.includes(BASIC_LAND_COLOR[type])) ? 1 : 2;
     case 'entersTapped':
+    case 'entersTappedChooseColor':
       return 2;
+    case 'sacrificeTwoUntappedLandsOrGraveyard':
+      return 3;
     case 'payLifeOrEntersTapped':
       return 0;
     default:
@@ -412,68 +511,135 @@ function landEntryCost(card: LandCard, paid: readonly Color[]): number {
   }
 }
 
+function isBasicFetchLand(card: LandCard): boolean {
+  return card.abilities.some(
+    (ability) =>
+      ability.kind === 'activated' &&
+      ability.effects.some(
+        (effect) =>
+          effect.kind === 'searchLibrary' &&
+          effect.filter?.cardTypes?.includes('land') === true &&
+          effect.filter?.supertypes?.includes('basic') === true,
+      ),
+  );
+}
+
+function basicFetchEntryCost(card: LandCard): number {
+  for (const ability of card.abilities) {
+    if (ability.kind !== 'activated') continue;
+    for (const effect of ability.effects) {
+      if (
+        effect.kind === 'searchLibrary' &&
+        effect.filter?.cardTypes?.includes('land') === true &&
+        effect.filter?.supertypes?.includes('basic') === true
+      ) {
+        return effect.destination === 'battlefieldTapped' ? 2 : 0;
+      }
+    }
+  }
+  return 2;
+}
+
+function isUsableColorlessUtilityLand(card: LandCard, paid: readonly Color[]): boolean {
+  if (card.producesMana.length !== 1 || card.producesMana[0] !== 'C') return false;
+  const activated = card.abilities.filter((ability) => ability.kind === 'activated');
+  const triggered = card.abilities.filter((ability) => ability.kind === 'triggered');
+  if (activated.length === 0 && triggered.length === 0) return false;
+  if (activated.length > 0) {
+    const canActivate = activated.some((ability) =>
+      COLORS.every((color) => ability.cost.mana[color] === 0 || paid.includes(color)),
+    );
+    if (!canActivate) return false;
+  }
+  return true;
+}
+
 /**
  * The nonbasic lands a deck paying `paid` may play, best first.
  *
- * The filter is unchanged and is the whole of what a nonbasic land has to be to
- * belong in this deck at all: it produces at least one color the deck pays for,
- * and it produces nothing else. A land that taps for a color the deck does not
- * pay is a land whose second half is dead, and this file has no way to weigh
- * whatever else it does, because a land scores zero in `evaluate.ts` by design.
+ * Eligible nonbasics fall into three tiers:
+ *  1. Colored fixing lands: either every colored mana they produce is in `paid`
+ *     (on-color duals and monocolor utility lands), or they produce at least
+ *     two distinct colors in `paid` (5-color fixing lands like Transguild
+ *     Promenade / Transfer Station and tri-lands).
+ *  2. Basic-land fetch lands (e.g. Evolving Wilds, Terramorphic Expanse,
+ *     Stairwell) in 2+ color decks, which serve every color in `paid`.
+ *  3. Strong colorless utility lands (activated/triggered board abilities whose
+ *     colored activation costs are payable in `paid`), capped so they never
+ *     starve colored pip sources.
  *
- * What changed is the order (`mtg-h6ut`). It used to be the pool's, so which
- * duals a deck played was whichever the set happened to list first, and a
- * Guildgate outranked an untapped dual for no reason but collector number. Two
- * keys, in this order:
- *
- *  1. The share of the deck's weighted pip demand the land actually serves,
- *     summed over the distinct paid colors it produces. This is the figure
- *     `measureDemand` computes two lines up and that the basics are already
- *     apportioned by, so a dual for the deck's two real colors outranks a
- *     nonbasic that taps for one of them and a colorless splash outranks
- *     neither.
- *  2. What it costs to play, from `landEntryCost`. Second rather than first
- *     because fixing is why a nonbasic land is in the deck: a tapped dual for
- *     both of the deck's colors beats an untapped land that taps for one, and
- *     that ordering is the one every Limited deck plays.
- *
- * Ties keep the pool's order, which is what `Array.prototype.sort`'s stability
- * gives, so a build stays reproducible on a pool the two keys cannot separate.
- *
- * The cap is `landCount` and it is a bound rather than a target: a pool holding
- * fewer matching nonbasics than the deck plays lands keeps all of them, which is
- * every sealed pool this repo opens today. It binds on a cube, and the order is
- * what decides which lands fall off the end when it does.
+ * Ranked by demand served (descending), then entry cost (ascending). Ties keep
+ * pool order via `Array.prototype.sort` stability.
  */
 function rankNonbasicLands(
   pool: readonly Card[],
   paid: readonly Color[],
   demand: Readonly<Record<Color, ColorDemand>>,
   landCount: number,
+  manaConfig: ManaBaseConfig,
 ): readonly Card[] {
   const shares = demandShares(demand);
-  const ranked = pool
-    .filter(isLand)
-    .filter(
-      (card) =>
-        card.basicLandType === undefined &&
-        card.producesMana.some((mana) => mana !== 'C' && paid.includes(mana)) &&
-        card.producesMana.every((mana) => mana === 'C' || paid.includes(mana)),
-    )
-    .map((card) => {
-      const colors = new Set(card.producesMana.filter((mana): mana is Color => mana !== 'C'));
-      return {
+  interface RankedLand {
+    readonly card: LandCard;
+    readonly served: number;
+    readonly cost: number;
+    readonly isColorlessUtility: boolean;
+  }
+  const ranked: RankedLand[] = [];
+  for (const card of pool) {
+    if (!isLand(card) || card.basicLandType !== undefined) continue;
+    if (isBasicFetchLand(card)) {
+      if (paid.length < 2) continue;
+      const served = paid.reduce((sum, color) => sum + shares[color], 0);
+      const cost = Math.max(landEntryCost(card, paid), basicFetchEntryCost(card));
+      ranked.push({ card, served, cost, isColorlessUtility: false });
+      continue;
+    }
+    const paidColors = new Set(
+      card.producesMana.filter((mana): mana is Color => mana !== 'C' && paid.includes(mana)),
+    );
+    const allColoredInPaid = card.producesMana.every((mana) => mana === 'C' || paid.includes(mana));
+    if (paidColors.size > 0 && (allColoredInPaid || paidColors.size >= 2)) {
+      const served = [...paidColors].reduce((sum, color) => sum + shares[color], 0);
+      const extraDrawback =
+        !allColoredInPaid && card.abilities.some((ability) => ability.kind === 'triggered') ? 0.5 : 0;
+      ranked.push({
         card,
-        served: [...colors].reduce((sum, color) => sum + shares[color], 0),
+        served,
+        cost: landEntryCost(card, paid) + extraDrawback,
+        isColorlessUtility: false,
+      });
+      continue;
+    }
+    if (isUsableColorlessUtilityLand(card, paid)) {
+      ranked.push({
+        card,
+        served: 0,
         cost: landEntryCost(card, paid),
-      };
-    });
+        isColorlessUtility: true,
+      });
+    }
+  }
   ranked.sort((left, right) => {
     const byDemand = right.served - left.served;
     if (byDemand !== 0) return byDemand;
     return left.cost - right.cost;
   });
-  return ranked.slice(0, landCount).map((entry) => entry.card);
+
+  const maxColorless = paid.length <= 1 ? 2 : 1;
+  const minColoredSlots = paid.length * manaConfig.minSourcesPerColor;
+  const kept: Card[] = [];
+  let colorlessKept = 0;
+  for (const entry of ranked) {
+    if (kept.length >= landCount) break;
+    if (entry.isColorlessUtility) {
+      if (colorlessKept >= maxColorless) continue;
+      if (landCount - (colorlessKept + 1) < minColoredSlots) continue;
+      colorlessKept += 1;
+    }
+    kept.push(entry.card);
+  }
+  return kept;
 }
 
 /**
@@ -495,32 +661,42 @@ export function buildManaBase(
   const manaConfig = config.manaBase;
   const paid = sortColors(colors);
   const demand = measureDemand(spells, manaConfig);
-  const retainedLands = rankNonbasicLands(pool, paid, demand, config.landCount);
+  const retainedLands = rankNonbasicLands(pool, paid, demand, config.landCount, manaConfig);
   const landSlots = config.landCount - retainedLands.length;
-  const weights = paid.map((color) => demand[color].weightedDemand);
-  const totalDemand = weights.reduce((sum, weight) => sum + weight, 0);
+  const existingByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  creditRetainedLands(retainedLands, paid, existingByColor);
+  const totalDemand = paid.reduce((sum, color) => sum + demand[color].weightedDemand, 0);
   // An all-colorless deck has no pip demand at all; split the basics evenly
   // rather than dividing by zero.
-  const counts = apportion(landSlots, totalDemand > 0 ? weights : paid.map(() => 1));
+  const counts =
+    totalDemand > 0
+      ? allocateBasicsHypergeometric(
+          spells,
+          paid,
+          demand,
+          existingByColor,
+          landSlots,
+          config.deckSize,
+          manaConfig,
+        )
+      : apportion(
+          landSlots,
+          paid.map(() => 1),
+        );
   const shares = demandShares(demand);
   enforceFloors(
     counts,
+    paid.map((color) => existingByColor[color]),
     paid.map((color) => shares[color]),
     manaConfig,
   );
 
   const basicsByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  const sourcesByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sourcesByColor: Record<Color, number> = { ...existingByColor };
   paid.forEach((color, index) => {
     basicsByColor[color] = counts[index] ?? 0;
-    sourcesByColor[color] = basicsByColor[color];
+    sourcesByColor[color] += basicsByColor[color];
   });
-  for (const land of retainedLands) {
-    if (land.kind !== 'land') continue;
-    for (const mana of land.producesMana) {
-      if (mana !== 'C') sourcesByColor[mana] += 1;
-    }
-  }
   const reported = sortColors([...new Set([...paid, ...demandedColors(demand)])]);
   return describeManaBase(reported, sourcesByColor, basicsByColor, retainedLands, demand, pool, config);
 }
@@ -544,9 +720,10 @@ export function buildChosenManaBase(
   basics: BasicLandCounts,
   pool: readonly Card[],
   config: DeckBuildConfig,
+  retainedLands: readonly Card[] = [],
 ): ManaBase {
   const demand = measureDemand(spells, config.manaBase);
-  const sourcesByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const basicsByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   for (const color of COLORS) {
     const count = basics[color] ?? 0;
     if (!Number.isInteger(count) || count < 0) {
@@ -554,8 +731,11 @@ export function buildChosenManaBase(
         `buildChosenManaBase: ${color} basics must be a non-negative integer, got ${String(count)}`,
       );
     }
-    sourcesByColor[color] = count;
+    basicsByColor[color] = count;
   }
+  const paid = COLORS.filter((color) => basicsByColor[color] > 0 || demand[color].pipCount > 0);
+  const sourcesByColor: Record<Color, number> = { ...basicsByColor };
+  creditRetainedLands(retainedLands, paid, sourcesByColor);
   const reported = COLORS.filter((color) => sourcesByColor[color] > 0 || demand[color].pipCount > 0);
-  return describeManaBase(reported, sourcesByColor, sourcesByColor, [], demand, pool, config);
+  return describeManaBase(reported, sourcesByColor, basicsByColor, retainedLands, demand, pool, config);
 }

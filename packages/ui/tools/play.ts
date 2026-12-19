@@ -58,7 +58,6 @@ import { claimPublicDir, releaseLauncherClaim } from './launcher-lock';
 import { clearStagedDeck, describeClearedDeck } from './stage-deck';
 import { DEFAULT_DECK_PORT, deckLibraryArgv, planDeckServer } from './deck-server';
 import type { DeckServerPlan } from './deck-server';
-import { launchFeedback } from './feedback/launch';
 import { describeSymbols, stageSymbols } from './stage-symbols';
 import type { StagedSymbols } from './stage-symbols';
 import {
@@ -575,16 +574,6 @@ async function main(): Promise<void> {
     busy: await portIsBusy(DEFAULT_DECK_PORT, '127.0.0.1'),
   });
   process.stdout.write(`${deckPlan.message}\n\n`);
-  // The feedback server, on the same terms as the deck server: a singleton on
-  // a known port, told to Vite before Vite boots (`feedback/plan.ts`).
-  const feedback = await launchFeedback({
-    repoRoot: REPO_ROOT,
-    staged: `${result.what} (${result.path})`,
-    envPort: process.env['MTG_FEEDBACK_PORT'],
-    portIsBusy,
-    model: args.feedbackModel,
-  });
-  process.stdout.write(`${feedback.message}\n\n`);
   // Started before Vite because Vite is told its port. The page reaches it at
   // `/api` on its own origin and never learns the number.
   const services = await startPlayServices({
@@ -618,12 +607,10 @@ async function main(): Promise<void> {
       // Spelled even when it equals the proxy's own default, so the page and
       // this process cannot disagree about where the decks are being kept.
       MTG_DECK_PORT: String(deckPlan.port),
-      ...feedback.env,
       ...(backend.gateway === null ? {} : { MTG_BACKEND_GATEWAY_PORT: String(backend.gateway.port) }),
     },
   });
-  const closeAll = (): Promise<void> =>
-    Promise.all([services.close(), feedback.close()]).then(() => undefined);
+  const closeAll = (): Promise<void> => services.close();
   vite.on('error', (cause: Error) => {
     void closeAll().then(
       () => fail(`could not start Vite (${cause.message}). Install dependencies at the repo root first.`),

@@ -149,6 +149,7 @@ describe('what a card may aim each at', () => {
       'targetCreatureYouControl',
       'selfCreature',
       'thatCreature',
+      'noTarget',
     ]);
     expect(legalTargetsFor('attacksYouThisTurnIfAble')).toStrictEqual(['targetCreatureYouDontControl']);
   });

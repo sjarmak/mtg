@@ -1,4 +1,4 @@
-import { COLORS, manaValue, type ManaCost } from '@mtg/dsl';
+import { COLORS, manaValue, type Card, type ManaCost } from '@mtg/dsl';
 import type { ConvokePayment } from './actions';
 import type { ObjectId, PlayerId } from './ids';
 import { characteristicsOf, controllerOf, isCreatureObject } from './layers';
@@ -38,7 +38,14 @@ export function costAfterConvoke(
 }
 
 /** Enumerate distinct payment choices up to the action budget, in board order. */
-export function convokePayments(state: GameState, player: PlayerId, cost: ManaCost, cap: number) {
+export function convokePayments(
+  state: GameState,
+  player: PlayerId,
+  cost: ManaCost,
+  cap: number,
+  card: Card,
+  genericReserve = 0,
+) {
   const bodies = state.battlefield
     .filter((oid) => eligible(state, player, oid))
     .map((oid) => ({ oid, colors: characteristicsOf(state, oid).colors }));
@@ -53,17 +60,22 @@ export function convokePayments(state: GameState, player: PlayerId, cost: ManaCo
       complete = false;
       return;
     }
-    if (manaValue(remaining) > mana + bodies.length - start) return;
+    if (manaValue(remaining) > mana + genericReserve + bodies.length - start) return;
     for (const color of COLORS) {
       if (colors.has(color)) continue;
       if (remaining[color] > bodies.slice(start).filter((body) => body.colors.includes(color)).length) return;
     }
+    const payable =
+      genericReserve > 0
+        ? { ...remaining, generic: Math.max(0, remaining.generic - genericReserve) }
+        : remaining;
     if (
       canPay(
         state,
         player,
-        remaining,
+        payable,
         paid.map(({ oid }) => oid),
+        card,
       )
     )
       items.push(paid);

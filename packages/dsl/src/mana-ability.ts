@@ -62,8 +62,10 @@
  */
 import type { ActivatedAbility, Ability } from './abilities';
 import type { Card } from './card';
-import { effectChoosesTarget, isManaEffect } from './effects';
+import { isLandCreature } from './card';
+import { effectChoosesTarget, isManaEffect, isStaticManaProduces } from './effects';
 import type { ManaColor } from './vocabulary';
+import { BASIC_LAND_COLOR, BASIC_LAND_TYPES } from './vocabulary';
 
 /**
  * True when this printed ability is a mana ability: activated, able to add
@@ -83,6 +85,17 @@ export function isManaAbility(ability: Ability): boolean {
     ability.loyaltyCost === undefined &&
     ability.effects.some((effect) => isManaEffect(effect.kind)) &&
     !ability.effects.some((effect) => effectChoosesTarget(effect))
+  );
+}
+
+/** CR 605.1b: triggered ability that triggers on tapping a permanent for mana and adds mana without targeting. */
+export function isTriggeredManaAbility(ability: Ability): boolean {
+  return (
+    ability.kind === 'triggered' &&
+    ability.condition === 'structured' &&
+    ability.event?.kind === 'tapsForMana' &&
+    ability.effects.length > 0 &&
+    ability.effects.every((effect) => effect.kind === 'addMana')
   );
 }
 
@@ -112,10 +125,51 @@ export function manaAbilityOf(card: Card): ActivatedAbility | null {
  */
 export function manaSourceColors(card: Card): readonly ManaColor[] {
   const colors = new Set<ManaColor>(card.kind === 'land' ? card.producesMana : []);
+  if (isLandCreature(card)) {
+    for (const landType of BASIC_LAND_TYPES) {
+      if (card.subtypes.includes(landType)) colors.add(BASIC_LAND_COLOR[landType]);
+    }
+  }
   for (const ability of card.abilities) {
-    if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+    if (ability.kind !== 'activated') continue;
     for (const effect of ability.effects) {
-      if (effect.kind === 'addMana') for (const color of effect.produces) colors.add(color);
+      if (isManaAbility(ability) && effect.kind === 'addMana' && isStaticManaProduces(effect.produces)) {
+        for (const color of effect.produces) colors.add(color);
+      } else if (
+        effect.kind === 'addManaAnyCombinationRemovedCounters' ||
+        effect.kind === 'addManaPerRemovedCounter'
+      ) {
+        for (const color of effect.produces) colors.add(color);
+      } else if (effect.kind === 'addManaUrzaTron') {
+        colors.add('C');
+      } else if (effect.kind === 'addManaChosenColorEqualChosenTypeCount') {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (effect.kind === 'addManaConditional') {
+        for (const color of effect.baseProduces) colors.add(color);
+        for (const color of effect.bonusProduces) colors.add(color);
+      } else if (effect.kind === 'addManaDifferentColors') {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      }
+    }
+  }
+  if (
+    (card.kind === 'creature' ||
+      card.kind === 'artifact' ||
+      card.kind === 'enchantment' ||
+      card.kind === 'land' ||
+      card.kind === 'planeswalker') &&
+    card.backFace !== undefined
+  ) {
+    if (card.backFace.kind === 'land') {
+      for (const color of card.backFace.producesMana) colors.add(color);
+    }
+    for (const ability of card.backFace.abilities) {
+      if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+      for (const effect of ability.effects) {
+        if (effect.kind === 'addMana' && isStaticManaProduces(effect.produces)) {
+          for (const color of effect.produces) colors.add(color);
+        }
+      }
     }
   }
   return [...colors];

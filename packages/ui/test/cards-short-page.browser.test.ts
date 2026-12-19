@@ -137,7 +137,7 @@ const CONTROLS = 14;
  * bound is a rule that reaches a desktop window nobody has maximized.
  */
 const SIZES = [
-  { width: 844, height: 390, coarse: true, rows: 2 },
+  { width: 844, height: 390, coarse: true, rows: 1 },
   { width: 844, height: 900, coarse: true, rows: 2 },
   { width: 1440, height: 900, coarse: false, rows: 1 },
 ] as const;
@@ -169,10 +169,25 @@ describe('the Cards tab on a phone held sideways', () => {
           if (reading === null) throw new Error(`${at}: the page drew no control bar`);
           seen.set(at, reading);
 
-          // The route still works: every control is on the bar, on two rows,
-          // and the page does not go sideways to hold them.
           expect(reading.coarse, `${at}: the rig emulates the wrong pointer`).toBe(size.coarse);
-          expect(reading.controls, `${at}: the bar lost a control`).toBe(CONTROLS);
+          expect(reading.controls, `${at}: the bar lost a control`).toBe(size.height === 390 ? 2 : CONTROLS);
+          if (size.height === 390) {
+            const expanded = (await measurePage(
+              chrome.client,
+              file,
+              size.width,
+              size.height,
+              `document.querySelector('.mtg-cardbar__bank').setAttribute('data-open', 'true'); ${MEASURE}`,
+              `${at}-filters`,
+              '.mtg-cardbar',
+              true,
+              { mobile: true, pointer: 'coarse' },
+            )) as unknown as Reading | null;
+            expect(expanded?.controls, 'expanded filters retain every control and the toggle').toBe(
+              CONTROLS + 1,
+            );
+            expect(expanded?.pageOverflowX, 'expanded filters overflow the page').toBeLessThanOrEqual(0.5);
+          }
           expect(reading.controlRows, `${at}: the bar wraps to the wrong number of rows`).toBe(size.rows);
           expect(reading.pageOverflowX, `${at}: the page scrolls sideways`).toBeLessThanOrEqual(0.5);
 

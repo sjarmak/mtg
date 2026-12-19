@@ -89,10 +89,7 @@ describe('the targeting mode that names an opponent', () => {
    * `discardCards` is the seventh and arrives from the other direction: it is
    * unpriced, so no prompt ever prints its targets, and it is here only because
    * `targetPlayer` is the kind a looting spell aims at itself and
-   * `targetOpponent` is the kind an attack on a hand aims elsewhere. Its
-   * sibling `chooseDiscard` is absent from this list on purpose — it names an
-   * opponent and nothing else, so it has no hand-authored widening to hold, the
-   * same shape as `revealHand`.
+   * `targetOpponent` is the kind an attack on a hand aims elsewhere.
    *
    * `millCards` is the eighth and repeats `returnFromGraveyard`'s argument on a
    * different zone: it is priced, so the fill prompt prints its generatable
@@ -119,21 +116,27 @@ describe('the targeting mode that names an opponent', () => {
       'dealDamage',
       'destroyPermanent',
       'pumpUntilEndOfTurn',
+      'createToken',
       'tapPermanent',
       'millCards',
       'putCounters',
       'exileTarget',
       'returnFromGraveyard',
       'revealHand',
+      'giveEmblem',
       'discardCards',
+      'chooseDiscard',
       // `loseLife` reads as an opponent slot here and always did; what put it
       // in this list is that it now hand-authors something (`thatPlayer`, for
       // Sign in Blood's second half), so it has a row in the table this
       // enumeration walks.
       'loseLife',
+      'setPlayerLifeTotal',
       'sacrificePermanent',
       'nameNonlandCardAndExileMatchingOpponentZones',
       'targetPlayerGainsControlOfSelfPermanent',
+      'givePoisonCounters',
+      'creaturesAttackSourceNextTurnIfAble',
       'chooseFromRevealedHand',
     ]);
   });

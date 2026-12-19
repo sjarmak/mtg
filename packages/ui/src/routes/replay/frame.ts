@@ -224,22 +224,30 @@ function seatSide(
 function stackItems(game: ReplayGameLog, snapshot: LogSnapshot, names: ReplayNames): readonly StackItem[] {
   const items: StackItem[] = [];
   for (const entry of snapshot.stack) {
-    const card = entry.sourceCard ?? cardOf(game, entry.card);
-    if (card === null) continue;
+    const emblem = entry.sourceEmblem;
+    const card = emblem === undefined ? (entry.sourceCard ?? cardOf(game, entry.card)) : null;
+    const face =
+      emblem !== undefined
+        ? { card: null, emblem: { id: emblem.id, name: emblem.name }, ability: true as const }
+        : card !== null
+          ? { card }
+          : null;
+    if (face === null) continue;
     const targets = entry.targets
       .filter((target) => target !== null)
       .map((target) => describeTarget(target, names));
     const base = {
       key: entry.oid,
-      card,
       controller: names.player(entry.controller),
       ...(entry.source === null ? {} : { ability: true }),
     };
-    const mode = stackModeLabel(card, entry.mode, entry.abilityIndex);
-    const overload = entry.castingCost === 'overload' ? 'Overloaded' : null;
-    const modeLabel = [overload, mode].filter((part): part is string => part !== null).join(' ');
+    const mode = card === null ? null : stackModeLabel(card, entry.mode, entry.abilityIndex);
+    const costMode =
+      entry.castingCost === 'overload' ? 'Overloaded' : entry.castingCost === 'bestow' ? 'Bestow' : null;
+    const modeLabel = [costMode, mode].filter((part): part is string => part !== null).join(' ');
     items.push({
       ...base,
+      ...face,
       ...(modeLabel === '' ? {} : { modeLabel }),
       ...(targets.length === 0 ? {} : { targetLabel: `→ ${targets.join(', ')}` }),
     });

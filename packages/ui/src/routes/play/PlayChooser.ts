@@ -61,9 +61,11 @@ import { readSealedSession, resumeSealed, sessionSummary } from './sealed-sessio
 import type { SealedBuild } from './sealed';
 import type { PlaySource } from './sources';
 
-/** What the Sealed section was pressed for: a fresh pool, or the stored one. */
+/** What the Sealed section was pressed for: a fresh pool, a resumed pool, or 1-tap Pack Wars. */
 export type SealedStart =
-  { readonly kind: 'new' } | { readonly kind: 'resume'; readonly build: SealedBuild; readonly seed: string };
+  | { readonly kind: 'new' }
+  | { readonly kind: 'resume'; readonly build: SealedBuild; readonly seed: string }
+  | { readonly kind: 'pack-wars' };
 
 export interface PlayChooserProps {
   /** The set's own name, when the page knows which set it is showing. */
@@ -98,7 +100,11 @@ export interface PlayChooserProps {
    */
   readonly decks?: (onPlayingChange: (playing: boolean) => void) => ReactElement;
   /** The sealed builder, over a fresh pool or a resumed one. */
-  readonly sealed: (start: SealedStart, onPlayingChange: (playing: boolean) => void) => ReactElement;
+  readonly sealed: (
+    start: SealedStart,
+    onPlayingChange: (playing: boolean) => void,
+    onBack: () => void,
+  ) => ReactElement;
   /** The cards a stored pool would be re-dealt from, so Resume can be checked. */
   readonly set: readonly Card[];
   /** The sheets that dealt it, when this document carries any. */
@@ -180,9 +186,7 @@ export const PLAY_NO_DECKS_NOTE =
 
 /** A stored pool this page can reopen, one it cannot, or no stored pool at all. */
 type ResumeOffer =
-  | { readonly kind: 'offer'; readonly start: SealedStart; readonly note: string }
-  | { readonly kind: 'stale' }
-  | { readonly kind: 'none' };
+  { readonly kind: 'offer'; readonly start: SealedStart; readonly note: string } | { readonly kind: 'none' };
 
 /**
  * Whether the stored pool can be put back on this page, worked out once.
@@ -203,7 +207,7 @@ function useResume(
     const session = readSealedSession();
     if (session === null) return { kind: 'none' };
     const resumed = resumeSealed(session, set, collation ?? null);
-    if (!resumed.ok) return { kind: 'stale' };
+    if (!resumed.ok) return { kind: 'none' };
     const summary = sessionSummary(session);
     return {
       kind: 'offer',
@@ -224,6 +228,7 @@ function lanKind(sub: PlayFormat): LanKind | null {
       return 'draft';
     case 'commander':
     case 'momir':
+    case 'battle-box':
       return null;
   }
 }
@@ -278,12 +283,16 @@ function botColumn(
         onGenerate: () => {
           onStart({ kind: 'new' });
         },
+        onPackWars: () => {
+          onStart({ kind: 'pack-wars' });
+        },
         ...(props.sealedProblem === undefined ? {} : { problem: props.sealedProblem }),
       });
     case 'draft':
       return props.draft ?? null;
     case 'commander':
     case 'momir':
+    case 'battle-box':
       return null;
   }
 }
@@ -313,7 +322,11 @@ export function PlayChooser(props: PlayChooserProps): ReactElement {
     setStarted(null);
     report(false);
   }, [landing, report]);
-  if (started !== null) return props.sealed(started, report);
+  const leaveSealed = useCallback((): void => {
+    setStarted(null);
+    report(false);
+  }, [report]);
+  if (started !== null) return props.sealed(started, report, leaveSealed);
   return createElement(PlayLanding, {
     setKind: 'kernel',
     format: props.sub,

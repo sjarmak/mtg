@@ -1,14 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The plain DSL sealed pool at compact (`../../src/routes/play/SealedBuilder.ts`'s
- * own `cardPane`), which `mtg-eeqnj` moved from small card-shaped tiles onto
- * the same name strips the deck pane beside it already draws.
- *
- * The pane has exactly one gesture -- a click toggles a pool position into the
- * deck -- so the compact strip carries only `onSelect`; there is no second
- * click or right click to preserve here the way the Constructed pool and the
- * physical pool both have.
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,23 +65,23 @@ function deckTotal(): number {
 function switchPoolToCompact(): void {
   fireEvent.click(
     within(screen.getByRole('group', { name: `${SEALED_POOL_LABEL}, View` })).getByRole('button', {
-      name: 'Compact list',
+      name: 'Stacked columns',
     }),
   );
 }
 
-describe('the sealed pool pane at compact, drawn as strips', () => {
-  it('draws one strip per pool position, with no picture', () => {
+describe('the sealed pool pane in stacked columns', () => {
+  it('draws one full face per pool position', () => {
     render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
     generateSealed();
     switchPoolToCompact();
     const pool = asElement(screen.getByRole('group', { name: SEALED_POOL_LABEL }));
-    expect(pool.getAttribute('data-density')).toBe('compact');
-    expect(pool.querySelectorAll('.mtg-art').length).toBe(0);
+    expect(pool.getAttribute('data-density')).toBe('full');
+    expect(pool.querySelectorAll('.mtg-art').length).toBeGreaterThan(0);
     expect(pool.querySelectorAll('img').length).toBe(0);
   });
 
-  it('toggles a position into the deck on a click, the pane’s one move', () => {
+  it('selects without moving a card until Add selected is pressed', () => {
     render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
     generateSealed();
     switchPoolToCompact();
@@ -100,6 +90,25 @@ describe('the sealed pool pane at compact, drawn as strips', () => {
     const strip = within(pool).getAllByRole('button')[0];
     if (strip === undefined) throw new Error('the compact pool drew no strips');
     fireEvent.click(strip);
+    expect(deckTotal()).toBe(before);
+    expect(asElement(strip).getAttribute('data-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected' }));
     expect(deckTotal()).toBe(before + 1);
+  });
+
+  it('adds the filtered group in one undoable action', () => {
+    render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
+    generateSealed();
+    const before = deckTotal();
+    fireEvent.click(screen.getByRole('button', { name: /^Blue$/ }));
+    const status = within(screen.getByRole('group', { name: 'Narrow the pool' })).getByRole('status');
+    const shown = Number((status as unknown as { readonly textContent: string }).textContent.split('/')[0]);
+    expect(shown).toBeGreaterThan(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Select shown' }));
+    expect(deckTotal()).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected' }));
+    expect(deckTotal()).toBe(before + shown);
+    fireEvent.click(screen.getByRole('button', { name: /^Undo / }));
+    expect(deckTotal()).toBe(before);
   });
 });

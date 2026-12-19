@@ -101,6 +101,7 @@ export const END_REASONS = [
   'concede',
   'turnLimit',
   'commanderDamage',
+  'mandatoryLoop',
   'boardCap',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];

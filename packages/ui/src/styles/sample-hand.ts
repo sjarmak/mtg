@@ -19,6 +19,9 @@ export const SAMPLE_HAND_CSS = `
 .mtg-sample__summary[aria-expanded='true'] { color: var(--mtg-ink); }
 .mtg-sample__summary[aria-expanded='true']::before { content: '\\25BE\\00A0'; }
 .mtg-sample__summary:focus-visible { outline: 2px solid var(--mtg-accent); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .mtg-sample__summary { display: inline-flex; align-items: center; box-sizing: border-box; min-block-size: 44px; }
+}
 .mtg-sample__controls { flex-wrap: wrap; gap: var(--mtg-space-1); }
 .mtg-sample__seed .mtg-input { inline-size: 14rem; max-inline-size: 100%; font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xs); }
 .mtg-sample__body { display: grid; gap: var(--mtg-space-2); padding-block-start: var(--mtg-space-2); }

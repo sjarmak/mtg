@@ -15,92 +15,92 @@
       "sourceSha256": "fa4223a808e08b009bea51d99f00b8449c8eba1e54e26d8542c217b8bd175a3a",
       "mainSetPositions": 306
     },
-    "kept": 75,
-    "dropped": 231,
+    "kept": 108,
+    "dropped": 198,
     "census": {
       "kept": {
-        "positions": 75,
+        "positions": 108,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 52
+            "positions": 69
           },
           {
             "rarity": "uncommon",
-            "positions": 15
+            "positions": 25
           },
           {
             "rarity": "rare",
-            "positions": 8
+            "positions": 14
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 9
+            "positions": 19
           },
           {
             "color": "U",
-            "positions": 8
+            "positions": 11
           },
           {
             "color": "B",
-            "positions": 10
-          },
-          {
-            "color": "R",
-            "positions": 8
-          },
-          {
-            "color": "G",
             "positions": 15
           },
           {
+            "color": "R",
+            "positions": 17
+          },
+          {
+            "color": "G",
+            "positions": 28
+          },
+          {
             "color": "colorless",
-            "positions": 31
+            "positions": 35
           }
         ]
       },
       "dropped": {
-        "positions": 231,
+        "positions": 198,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 78
+            "positions": 61
           },
           {
             "rarity": "uncommon",
-            "positions": 73
+            "positions": 63
           },
           {
             "rarity": "rare",
-            "positions": 80
+            "positions": 74
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 60
+            "positions": 50
           },
           {
             "color": "U",
-            "positions": 47
+            "positions": 44
           },
           {
             "color": "B",
-            "positions": 59
-          },
-          {
-            "color": "R",
-            "positions": 47
-          },
-          {
-            "color": "G",
             "positions": 54
           },
           {
+            "color": "R",
+            "positions": 38
+          },
+          {
+            "color": "G",
+            "positions": 41
+          },
+          {
             "color": "colorless",
-            "positions": 22
+            "positions": 18
           }
         ]
       }
@@ -112,37 +112,54 @@
           "name": "common",
           "foil": false,
           "sourceCards": 110,
-          "cards": 32,
+          "cards": 49,
           "weights": {
+            "rav-212": 1,
             "rav-102": 1,
             "rav-232": 1,
             "rav-138": 1,
+            "rav-183": 1,
             "rav-163": 1,
             "rav-149": 1,
             "rav-34": 1,
             "rav-128": 1,
+            "rav-162": 1,
+            "rav-275": 1,
             "rav-74": 1,
+            "rav-15": 1,
             "rav-270": 1,
             "rav-73": 1,
+            "rav-144": 1,
+            "rav-276": 1,
             "rav-52": 1,
             "rav-262": 1,
             "rav-210": 1,
+            "rav-142": 1,
             "rav-141": 1,
+            "rav-199": 1,
             "rav-181": 1,
-            "rav-49": 1,
-            "rav-164": 1,
+            "rav-64": 1,
+            "rav-228": 1,
+            "rav-114": 1,
+            "rav-278": 1,
             "rav-157": 1,
             "rav-255": 1,
+            "rav-281": 1,
+            "rav-184": 1,
             "rav-26": 1,
             "rav-80": 1,
+            "rav-148": 1,
             "rav-165": 1,
             "rav-260": 1,
+            "rav-67": 1,
             "rav-93": 1,
             "rav-12": 1,
+            "rav-104": 1,
             "rav-41": 1,
             "rav-91": 1,
             "rav-120": 1,
             "rav-9": 1,
+            "rav-143": 1,
             "rav-35": 1,
             "rav-68": 1,
             "rav-185": 1
@@ -152,57 +169,74 @@
           "name": "foilCommonOrBasic",
           "foil": true,
           "sourceCards": 130,
-          "cards": 52,
+          "cards": 69,
           "weights": {
+            "rav-212": 1,
             "rav-102": 1,
             "rav-232": 1,
             "rav-291": 1,
             "rav-138": 1,
+            "rav-183": 1,
             "rav-163": 1,
             "rav-300": 1,
             "rav-149": 1,
             "rav-34": 1,
             "rav-128": 1,
+            "rav-162": 1,
+            "rav-275": 1,
             "rav-74": 1,
+            "rav-15": 1,
             "rav-301": 1,
             "rav-270": 1,
             "rav-73": 1,
+            "rav-144": 1,
+            "rav-276": 1,
             "rav-305": 1,
             "rav-52": 1,
             "rav-262": 1,
             "rav-289": 1,
             "rav-210": 1,
             "rav-292": 1,
+            "rav-142": 1,
             "rav-141": 1,
             "rav-295": 1,
+            "rav-199": 1,
             "rav-181": 1,
             "rav-306": 1,
-            "rav-49": 1,
+            "rav-64": 1,
             "rav-287": 1,
-            "rav-164": 1,
             "rav-294": 1,
             "rav-304": 1,
+            "rav-228": 1,
             "rav-290": 1,
+            "rav-114": 1,
+            "rav-278": 1,
             "rav-157": 1,
             "rav-297": 1,
             "rav-255": 1,
+            "rav-281": 1,
+            "rav-184": 1,
             "rav-26": 1,
             "rav-293": 1,
             "rav-296": 1,
             "rav-80": 1,
+            "rav-148": 1,
             "rav-299": 1,
             "rav-303": 1,
             "rav-302": 1,
             "rav-288": 1,
             "rav-165": 1,
             "rav-260": 1,
+            "rav-67": 1,
             "rav-93": 1,
             "rav-12": 1,
+            "rav-104": 1,
             "rav-41": 1,
             "rav-91": 1,
             "rav-298": 1,
             "rav-120": 1,
             "rav-9": 1,
+            "rav-143": 1,
             "rav-35": 1,
             "rav-68": 1,
             "rav-185": 1
@@ -212,15 +246,21 @@
           "name": "foilRare",
           "foil": true,
           "sourceCards": 88,
-          "cards": 8,
+          "cards": 14,
           "weights": {
+            "rav-130": 1,
             "rav-189": 1,
             "rav-279": 1,
             "rav-280": 1,
             "rav-286": 1,
             "rav-177": 1,
+            "rav-81": 1,
+            "rav-207": 1,
             "rav-208": 1,
+            "rav-191": 1,
+            "rav-188": 1,
             "rav-284": 1,
+            "rav-182": 1,
             "rav-153": 1
           }
         },
@@ -228,8 +268,9 @@
           "name": "foilUncommon",
           "foil": true,
           "sourceCards": 88,
-          "cards": 15,
+          "cards": 25,
           "weights": {
+            "rav-221": 1,
             "rav-264": 1,
             "rav-248": 1,
             "rav-13": 1,
@@ -237,29 +278,44 @@
             "rav-277": 1,
             "rav-155": 1,
             "rav-285": 1,
+            "rav-242": 1,
             "rav-168": 1,
+            "rav-206": 1,
+            "rav-252": 1,
             "rav-129": 1,
+            "rav-209": 1,
+            "rav-174": 1,
+            "rav-175": 1,
             "rav-159": 1,
+            "rav-27": 1,
             "rav-92": 1,
             "rav-216": 1,
             "rav-178": 1,
             "rav-28": 1,
-            "rav-79": 1
+            "rav-79": 1,
+            "rav-213": 1,
+            "rav-50": 1
           }
         },
         {
           "name": "rare",
           "foil": false,
           "sourceCards": 88,
-          "cards": 8,
+          "cards": 14,
           "weights": {
+            "rav-130": 1,
             "rav-189": 1,
             "rav-279": 1,
             "rav-280": 1,
             "rav-286": 1,
             "rav-177": 1,
+            "rav-81": 1,
+            "rav-207": 1,
             "rav-208": 1,
+            "rav-191": 1,
+            "rav-188": 1,
             "rav-284": 1,
+            "rav-182": 1,
             "rav-153": 1
           }
         },
@@ -267,8 +323,9 @@
           "name": "uncommon",
           "foil": false,
           "sourceCards": 88,
-          "cards": 15,
+          "cards": 25,
           "weights": {
+            "rav-221": 1,
             "rav-264": 1,
             "rav-248": 1,
             "rav-13": 1,
@@ -276,14 +333,23 @@
             "rav-277": 1,
             "rav-155": 1,
             "rav-285": 1,
+            "rav-242": 1,
             "rav-168": 1,
+            "rav-206": 1,
+            "rav-252": 1,
             "rav-129": 1,
+            "rav-209": 1,
+            "rav-174": 1,
+            "rav-175": 1,
             "rav-159": 1,
+            "rav-27": 1,
             "rav-92": 1,
             "rav-216": 1,
             "rav-178": 1,
             "rav-28": 1,
-            "rav-79": 1
+            "rav-79": 1,
+            "rav-213": 1,
+            "rav-50": 1
           }
         }
       ],
@@ -377,94 +443,55 @@
           "sheet": "common",
           "need": 11,
           "sourceCards": 110,
-          "cards": 32,
+          "cards": 49,
           "sourceTotalWeight": 110,
-          "totalWeight": 32,
-          "concentration": 3.44,
-          "detail": "the common sheet fell from 110 distinct cards to 32 and from 110 weight to 32, so a card off this slot repeats 3.44 times as often as it did; the slot deals 11 per pack and still fills"
-        },
-        {
-          "kind": "concentrated",
-          "sheet": "foilCommonOrBasic",
-          "need": 1,
-          "sourceCards": 130,
-          "cards": 52,
-          "sourceTotalWeight": 130,
-          "totalWeight": 52,
-          "concentration": 2.5,
-          "detail": "the foilCommonOrBasic sheet fell from 130 distinct cards to 52 and from 130 weight to 52, so a card off this slot repeats 2.5 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 49,
+          "concentration": 2.24,
+          "detail": "the common sheet fell from 110 distinct cards to 49 and from 110 weight to 49, so a card off this slot repeats 2.24 times as often as it did; the slot deals 11 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "foilRare",
           "need": 1,
           "sourceCards": 88,
-          "cards": 8,
+          "cards": 14,
           "sourceTotalWeight": 88,
-          "totalWeight": 8,
-          "concentration": 11,
-          "detail": "the foilRare sheet fell from 88 distinct cards to 8 and from 88 weight to 8, so a card off this slot repeats 11 times as often as it did; the slot deals 1 per pack and still fills"
-        },
-        {
-          "kind": "colorAbsent",
-          "sheet": "foilRare",
-          "need": 1,
-          "colors": [
-            "W",
-            "R"
-          ],
-          "sourceCounts": {
-            "W": 24,
-            "R": 16
-          },
-          "detail": "the foilRare sheet deals no W, R card at all, against 24 W, 16 R on the source sheet; a drafter in those colors can never open one"
+          "totalWeight": 14,
+          "concentration": 6.29,
+          "detail": "the foilRare sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "foilUncommon",
           "need": 1,
           "sourceCards": 88,
-          "cards": 15,
+          "cards": 25,
           "sourceTotalWeight": 88,
-          "totalWeight": 15,
-          "concentration": 5.87,
-          "detail": "the foilUncommon sheet fell from 88 distinct cards to 15 and from 88 weight to 15, so a card off this slot repeats 5.87 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 25,
+          "concentration": 3.52,
+          "detail": "the foilUncommon sheet fell from 88 distinct cards to 25 and from 88 weight to 25, so a card off this slot repeats 3.52 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "rare",
           "need": 1,
           "sourceCards": 88,
-          "cards": 8,
+          "cards": 14,
           "sourceTotalWeight": 88,
-          "totalWeight": 8,
-          "concentration": 11,
-          "detail": "the rare sheet fell from 88 distinct cards to 8 and from 88 weight to 8, so a card off this slot repeats 11 times as often as it did; the slot deals 1 per pack and still fills"
-        },
-        {
-          "kind": "colorAbsent",
-          "sheet": "rare",
-          "need": 1,
-          "colors": [
-            "W",
-            "R"
-          ],
-          "sourceCounts": {
-            "W": 24,
-            "R": 16
-          },
-          "detail": "the rare sheet deals no W, R card at all, against 24 W, 16 R on the source sheet; a drafter in those colors can never open one"
+          "totalWeight": 14,
+          "concentration": 6.29,
+          "detail": "the rare sheet fell from 88 distinct cards to 14 and from 88 weight to 14, so a card off this slot repeats 6.29 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "uncommon",
           "need": 3,
           "sourceCards": 88,
-          "cards": 15,
+          "cards": 25,
           "sourceTotalWeight": 88,
-          "totalWeight": 15,
-          "concentration": 5.87,
-          "detail": "the uncommon sheet fell from 88 distinct cards to 15 and from 88 weight to 15, so a card off this slot repeats 5.87 times as often as it did; the slot deals 3 per pack and still fills"
+          "totalWeight": 25,
+          "concentration": 3.52,
+          "detail": "the uncommon sheet fell from 88 distinct cards to 25 and from 88 weight to 25, so a card off this slot repeats 3.52 times as often as it did; the slot deals 3 per pack and still fills"
         }
       ]
     },
@@ -635,21 +662,6 @@
         }
       },
       {
-        "collectorNumber": 15,
-        "name": "Dromad Purebred",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 15 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 16,
         "name": "Faith's Fetters",
         "rarity": "common",
@@ -793,21 +805,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 25 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 27,
-        "name": "Oathsworn Giant",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 27 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1070,14 +1067,14 @@
         }
       },
       {
-        "collectorNumber": 50,
-        "name": "Flow of Ideas",
-        "rarity": "uncommon",
+        "collectorNumber": 49,
+        "name": "Flight of Fancy",
+        "rarity": "common",
         "colors": [
           "U"
         ],
         "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 50 has no coverage row",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 49 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1265,21 +1262,6 @@
         }
       },
       {
-        "collectorNumber": 64,
-        "name": "Snapping Drake",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 64 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 65,
         "name": "Spawnbroker",
         "rarity": "rare",
@@ -1303,21 +1285,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 66 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 67,
-        "name": "Surveilling Sprite",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 67 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1438,21 +1405,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 78 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 81,
-        "name": "Dark Confidant",
-        "rarity": "rare",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 81 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1730,21 +1682,6 @@
         }
       },
       {
-        "collectorNumber": 104,
-        "name": "Sewerdreg",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 104 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 105,
         "name": "Shred Memory",
         "rarity": "common",
@@ -1873,21 +1810,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 113 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 114,
-        "name": "Barbarian Riftcutter",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 114 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2075,21 +1997,6 @@
         }
       },
       {
-        "collectorNumber": 130,
-        "name": "Hammerfist Giant",
-        "rarity": "rare",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 130 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 131,
         "name": "Hunted Dragon",
         "rarity": "rare",
@@ -2225,51 +2132,6 @@
         }
       },
       {
-        "collectorNumber": 142,
-        "name": "Sell-Sword Brute",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 142 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 143,
-        "name": "Smash",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 143 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 144,
-        "name": "Sparkmage Apprentice",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 144 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 145,
         "name": "Stoneshaker Shaman",
         "rarity": "uncommon",
@@ -2308,21 +2170,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 147 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 148,
-        "name": "Viashino Fangtail",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 148 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2450,14 +2297,14 @@
         }
       },
       {
-        "collectorNumber": 162,
-        "name": "Elvish Skysweeper",
+        "collectorNumber": 164,
+        "name": "Fists of Ironwood",
         "rarity": "common",
         "colors": [
           "G"
         ],
         "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 162 has no coverage row",
+        "reason": "Executable reference MISSING_POSITION: RAV collector position 164 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2570,36 +2417,6 @@
         }
       },
       {
-        "collectorNumber": 174,
-        "name": "Nullmage Shepherd",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 174 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 175,
-        "name": "Overwhelm",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 175 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 176,
         "name": "Perilous Forays",
         "rarity": "uncommon",
@@ -2645,51 +2462,6 @@
         }
       },
       {
-        "collectorNumber": 182,
-        "name": "Scion of the Wild",
-        "rarity": "rare",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 182 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 183,
-        "name": "Siege Wurm",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 183 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 184,
-        "name": "Stone-Seeder Hierophant",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 184 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 186,
         "name": "Transluminant",
         "rarity": "common",
@@ -2720,21 +2492,6 @@
         }
       },
       {
-        "collectorNumber": 188,
-        "name": "Ursapine",
-        "rarity": "rare",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 188 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 190,
         "name": "Agrus Kos, Wojek Veteran",
         "rarity": "rare",
@@ -2744,22 +2501,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 190 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 191,
-        "name": "Autochthon Wurm",
-        "rarity": "rare",
-        "colors": [
-          "W",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 191 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2863,22 +2604,6 @@
         }
       },
       {
-        "collectorNumber": 199,
-        "name": "Consult the Necrosages",
-        "rarity": "common",
-        "colors": [
-          "U",
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 199 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 200,
         "name": "Dark Heart of the Wood",
         "rarity": "uncommon",
@@ -2975,54 +2700,6 @@
         }
       },
       {
-        "collectorNumber": 206,
-        "name": "Flame-Kin Zealot",
-        "rarity": "uncommon",
-        "colors": [
-          "W",
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 206 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 207,
-        "name": "Glare of Subdual",
-        "rarity": "rare",
-        "colors": [
-          "W",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 207 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 209,
-        "name": "Golgari Germination",
-        "rarity": "uncommon",
-        "colors": [
-          "B",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 209 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 211,
         "name": "Grave-Shell Scarab",
         "rarity": "rare",
@@ -3032,38 +2709,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 211 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 212,
-        "name": "Guardian of Vitu-Ghazi",
-        "rarity": "common",
-        "colors": [
-          "W",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 212 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 213,
-        "name": "Lightning Helix",
-        "rarity": "uncommon",
-        "colors": [
-          "W",
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 213 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3167,22 +2812,6 @@
         }
       },
       {
-        "collectorNumber": 221,
-        "name": "Putrefy",
-        "rarity": "uncommon",
-        "colors": [
-          "B",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 221 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 222,
         "name": "Rally the Righteous",
         "rarity": "common",
@@ -3272,22 +2901,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 227 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 228,
-        "name": "Selesnya Evangel",
-        "rarity": "common",
-        "colors": [
-          "W",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 228 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3487,22 +3100,6 @@
         }
       },
       {
-        "collectorNumber": 242,
-        "name": "Boros Guildmage",
-        "rarity": "uncommon",
-        "colors": [
-          "W",
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 242 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 243,
         "name": "Boros Recruit",
         "rarity": "common",
@@ -3624,22 +3221,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: RAV collector position 251 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 252,
-        "name": "Selesnya Guildmage",
-        "rarity": "uncommon",
-        "colors": [
-          "W",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 252 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3871,58 +3452,6 @@
         }
       },
       {
-        "collectorNumber": 275,
-        "name": "Boros Garrison",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 275 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 276,
-        "name": "Dimir Aqueduct",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 276 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 278,
-        "name": "Golgari Rot Farm",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 278 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 281,
-        "name": "Selesnya Sanctuary",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: RAV collector position 281 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 282,
         "name": "Sunhome, Fortress of the Legion",
         "rarity": "uncommon",
@@ -4064,6 +3593,58 @@
       }
     },
     {
+      "id": "rav-15",
+      "name": "Dromad Purebred",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 15
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Camel",
+        "Beast"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "event": {
+            "kind": "damageReceived"
+          },
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-26",
       "name": "Nightguard Patrol",
       "rarity": "common",
@@ -4098,6 +3679,63 @@
       "manaCost": {
         "generic": 2,
         "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-27",
+      "name": "Oathsworn Giant",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 27
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Giant",
+        "Soldier"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 0,
+            "toughness": 2
+          },
+          "printedStaticRunLength": 2
+        },
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "vigilance"
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 2,
         "U": 0,
         "B": 0,
         "R": 0,
@@ -4312,57 +3950,49 @@
       }
     },
     {
-      "id": "rav-49",
-      "name": "Flight of Fancy",
-      "rarity": "common",
+      "id": "rav-50",
+      "name": "Flow of Ideas",
+      "rarity": "uncommon",
       "set": {
         "code": "RAV",
-        "collectorNumber": 49
+        "collectorNumber": 50
       },
       "colors": [
         "U"
       ],
       "supertypes": [],
-      "subtypes": [
-        "Aura"
-      ],
+      "subtypes": [],
       "keywords": [],
-      "effects": [],
-      "abilities": [
+      "effects": [
         {
-          "kind": "triggered",
-          "condition": "selfEnters",
-          "effects": [
-            {
-              "kind": "drawCards",
-              "count": 2,
-              "target": {
-                "kind": "noTarget"
-              }
-            }
-          ],
-          "printedSourceReference": "thisAura"
+          "kind": "drawCards",
+          "count": {
+            "kind": "filteredCount",
+            "zone": "battlefield",
+            "whose": "you",
+            "filter": {
+              "subtypes": [
+                "Island"
+              ]
+            },
+            "printed": "forEach"
+          },
+          "target": {
+            "kind": "noTarget"
+          }
         }
       ],
+      "abilities": [],
       "costReduction": null,
-      "kind": "enchantment",
+      "kind": "sorcery",
       "manaCost": {
-        "generic": 3,
+        "generic": 5,
         "W": 0,
         "U": 1,
         "B": 0,
         "R": 0,
         "G": 0,
         "hasX": false
-      },
-      "aura": {
-        "enchant": "creature",
-        "modifications": [
-          {
-            "kind": "grantKeyword",
-            "keyword": "flying"
-          }
-        ]
       }
     },
     {
@@ -4395,6 +4025,96 @@
       "kind": "creature",
       "manaCost": {
         "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-64",
+      "name": "Snapping Drake",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 64
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Drake"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "printedKeywordReminders": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-67",
+      "name": "Surveilling Sprite",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 67
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Faerie",
+        "Rogue"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
         "W": 0,
         "U": 1,
         "B": 0,
@@ -4612,7 +4332,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4669,6 +4390,59 @@
           }
         ]
       }
+    },
+    {
+      "id": "rav-81",
+      "name": "Dark Confidant",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 81
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfYourUpkeep",
+          "effects": [
+            {
+              "kind": "revealTopCardToHand"
+            },
+            {
+              "kind": "loseLife",
+              "amount": {
+                "kind": "revealedCardManaValueThisResolution"
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "rav-91",
@@ -4866,6 +4640,139 @@
       "artifact": false
     },
     {
+      "id": "rav-104",
+      "name": "Sewerdreg",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 104
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "landwalk",
+          "landType": "Swamp"
+        }
+      ],
+      "printedKeywordReminders": [
+        "swampwalk"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "exileTarget",
+              "target": {
+                "kind": "targetCardInAGraveyard"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-114",
+      "name": "Barbarian Riftcutter",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 114
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Barbarian"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "land"
+                  ]
+                }
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-120",
       "name": "Dogpile",
       "rarity": "common",
@@ -4991,7 +4898,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -5000,6 +4908,77 @@
       "kind": "creature",
       "manaCost": {
         "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-130",
+      "name": "Hammerfist Giant",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 130
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Giant",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 4,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "allPermanents",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ],
+                "excludeKeywords": [
+                  "flying"
+                ]
+              },
+              "players": "eachPlayer"
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
         "W": 0,
         "U": 0,
         "B": 0,
@@ -5100,6 +5079,215 @@
       }
     },
     {
+      "id": "rav-142",
+      "name": "Sell-Sword Brute",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 142
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Mercenary"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-143",
+      "name": "Smash",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 143
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetPermanent",
+            "filter": {
+              "cardTypes": [
+                "artifact"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectParagraphBreaks": [
+        1
+      ]
+    },
+    {
+      "id": "rav-144",
+      "name": "Sparkmage Apprentice",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 144
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-148",
+      "name": "Viashino Fangtail",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 148
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Lizard",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-149",
       "name": "Viashino Slasher",
       "rarity": "common",
@@ -5142,7 +5330,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -5400,6 +5589,77 @@
       "artifact": false
     },
     {
+      "id": "rav-162",
+      "name": "Elvish Skysweeper",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 162
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetCreature",
+                "restriction": {
+                  "kind": "withKeyword",
+                  "keyword": "flying"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-163",
       "name": "Farseek",
       "rarity": "common",
@@ -5438,69 +5698,6 @@
         "R": 0,
         "G": 1,
         "hasX": false
-      }
-    },
-    {
-      "id": "rav-164",
-      "name": "Fists of Ironwood",
-      "rarity": "common",
-      "set": {
-        "code": "RAV",
-        "collectorNumber": 164
-      },
-      "colors": [
-        "G"
-      ],
-      "supertypes": [],
-      "subtypes": [
-        "Aura"
-      ],
-      "keywords": [],
-      "effects": [],
-      "abilities": [
-        {
-          "kind": "triggered",
-          "condition": "selfEnters",
-          "effects": [
-            {
-              "kind": "createToken",
-              "count": 2,
-              "token": {
-                "name": "Saproling",
-                "power": 1,
-                "toughness": 1,
-                "colors": [
-                  "G"
-                ],
-                "subtypes": [
-                  "Saproling"
-                ],
-                "keywords": []
-              }
-            }
-          ],
-          "printedSourceReference": "thisAura"
-        }
-      ],
-      "costReduction": null,
-      "kind": "enchantment",
-      "manaCost": {
-        "generic": 1,
-        "W": 0,
-        "U": 0,
-        "B": 0,
-        "R": 0,
-        "G": 1,
-        "hasX": false
-      },
-      "aura": {
-        "enchant": "creature",
-        "modifications": [
-          {
-            "kind": "grantKeyword",
-            "keyword": "trample"
-          }
-        ]
       }
     },
     {
@@ -5575,6 +5772,120 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "rav-174",
+      "name": "Nullmage Shepherd",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 174
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 4,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "targetArtifactOrEnchantment"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-175",
+      "name": "Overwhelm",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 175
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 3,
+          "toughness": 3,
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "permanentsYouControl",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      }
     },
     {
       "id": "rav-177",
@@ -5717,6 +6028,168 @@
       }
     },
     {
+      "id": "rav-182",
+      "name": "Scion of the Wild",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 182
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Avatar"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 0,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "both",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "battlefield",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-183",
+      "name": "Siege Wurm",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 183
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 5,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-184",
+      "name": "Stone-Seeder Hierophant",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 184
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Druid"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "controlledLandEnters",
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "land"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-185",
       "name": "Sundering Vitae",
       "rarity": "common",
@@ -5751,6 +6224,66 @@
         "G": 1,
         "hasX": false
       }
+    },
+    {
+      "id": "rav-188",
+      "name": "Ursapine",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 188
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Beast"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "rav-189",
@@ -5802,6 +6335,46 @@
       "artifact": false
     },
     {
+      "id": "rav-191",
+      "name": "Autochthon Wurm",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 191
+      },
+      "colors": [
+        "G",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 9,
+      "toughness": 14,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 10,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 3,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-193",
       "name": "Boros Swiftblade",
       "rarity": "uncommon",
@@ -5842,6 +6415,198 @@
       "artifact": false
     },
     {
+      "id": "rav-199",
+      "name": "Consult the Necrosages",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 199
+      },
+      "colors": [
+        "B",
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "modes": [
+        {
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        },
+        {
+          "effects": [
+            {
+              "kind": "discardCards",
+              "count": 2,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-206",
+      "name": "Flame-Kin Zealot",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 206
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental",
+        "Berserker"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            },
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "haste",
+              "printedJoinedWithPump": true,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-207",
+      "name": "Glare of Subdual",
+      "rarity": "rare",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 207
+      },
+      "colors": [
+        "G",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "tapPermanent",
+              "target": {
+                "kind": "targetPermanent",
+                "filter": {
+                  "cardTypes": [
+                    "artifact",
+                    "creature"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
       "id": "rav-208",
       "name": "Glimpse the Unthinkable",
       "rarity": "rare",
@@ -5875,6 +6640,70 @@
         "B": 1,
         "R": 0,
         "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-209",
+      "name": "Golgari Germination",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 209
+      },
+      "colors": [
+        "B",
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Saproling",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Saproling"
+                ],
+                "keywords": []
+              }
+            }
+          ],
+          "event": {
+            "kind": "dies",
+            "subject": {
+              "controller": "you",
+              "nontoken": true,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 1,
         "hasX": false
       }
     },
@@ -5948,6 +6777,93 @@
       "artifact": false
     },
     {
+      "id": "rav-212",
+      "name": "Guardian of Vitu-Ghazi",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 212
+      },
+      "colors": [
+        "G",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 7,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-213",
+      "name": "Lightning Helix",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 213
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 3,
+          "target": {
+            "kind": "anyTarget"
+          }
+        },
+        {
+          "kind": "gainLife",
+          "amount": 3,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectAndJoins": [
+        1
+      ]
+    },
+    {
       "id": "rav-216",
       "name": "Moroii",
       "rarity": "uncommon",
@@ -5998,6 +6914,127 @@
       "artifact": false
     },
     {
+      "id": "rav-221",
+      "name": "Putrefy",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 221
+      },
+      "colors": [
+        "B",
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetPermanent",
+            "filter": {
+              "cardTypes": [
+                "artifact",
+                "creature"
+              ]
+            }
+          },
+          "noRegenerate": true
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "rav-228",
+      "name": "Selesnya Evangel",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 228
+      },
+      "colors": [
+        "G",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Saproling",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Saproling"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "rav-232",
       "name": "Skyknight Legionnaire",
       "rarity": "common",
@@ -6032,6 +7069,95 @@
         "R": 1,
         "G": 0,
         "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-242",
+      "name": "Boros Guildmage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 242
+      },
+      "colors": [
+        "R",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "haste",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "firstStrike",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false,
+        "hybrid": {
+          "R/W": 2
+        }
       },
       "artifact": false
     },
@@ -6133,6 +7259,111 @@
         "hasX": false,
         "hybrid": {
           "B/G": 2
+        }
+      },
+      "artifact": false
+    },
+    {
+      "id": "rav-252",
+      "name": "Selesnya Guildmage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 252
+      },
+      "colors": [
+        "G",
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Saproling",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Saproling"
+                ],
+                "keywords": []
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl",
+              "scopeFilter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false,
+        "hybrid": {
+          "G/W": 2
         }
       },
       "artifact": false
@@ -6416,6 +7647,138 @@
       }
     },
     {
+      "id": "rav-275",
+      "name": "Boros Garrison",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 275
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "R",
+                "W"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "chooseFromBattlefield",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              },
+              "destination": "hand"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "rav-276",
+      "name": "Dimir Aqueduct",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 276
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "U",
+                "B"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "chooseFromBattlefield",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              },
+              "destination": "hand"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
       "id": "rav-277",
       "name": "Duskmantle, House of Shadow",
       "rarity": "uncommon",
@@ -6460,6 +7823,72 @@
       "producesMana": [
         "C"
       ]
+    },
+    {
+      "id": "rav-278",
+      "name": "Golgari Rot Farm",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 278
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "B",
+                "G"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "chooseFromBattlefield",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              },
+              "destination": "hand"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
     },
     {
       "id": "rav-279",
@@ -6520,6 +7949,72 @@
       },
       "printedEntryReference": "thisLand",
       "printedManaAbilityFirst": true
+    },
+    {
+      "id": "rav-281",
+      "name": "Selesnya Sanctuary",
+      "rarity": "common",
+      "set": {
+        "code": "RAV",
+        "collectorNumber": 281
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "G",
+                "W"
+              ],
+              "amount": 1,
+              "distribution": "fixed"
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "chooseFromBattlefield",
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              },
+              "destination": "hand"
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand"
     },
     {
       "id": "rav-284",

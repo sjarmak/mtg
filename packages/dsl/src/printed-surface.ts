@@ -14,7 +14,15 @@
 import type { Ability } from './abilities';
 import { hasAbilityEffects } from './abilities';
 import type { Card } from './card';
-import { adventureFaceOf, modalLandFaceOf, splitSpellFaceOf, transformedBackFaceOf } from './card';
+import {
+  adventureFaceOf,
+  hasTransformBackFace,
+  modalBackFaceOf,
+  modalLandFaceOf,
+  splitRoomFaceOf,
+  splitSpellFaceOf,
+  transformedBackFaceOf,
+} from './card';
 import type { Effect, TokenAbility, TokenSpec } from './effects';
 import { tokenAbilities } from './effects';
 
@@ -88,7 +96,9 @@ interface PrintedTokenSurface {
 }
 
 function tokensCreatedBy(effects: readonly Effect[]): readonly TokenSpec[] {
-  return effects.flatMap((effect) => (effect.kind === 'createToken' ? [effect.token] : []));
+  return effects.flatMap((effect) =>
+    effect.kind === 'createToken' || effect.kind === 'createTokenMillRepeat' ? [effect.token] : [],
+  );
 }
 
 /** Walks one token and every token its printed abilities declare, depth first. */
@@ -125,12 +135,16 @@ function printedFaceSurface(card: Card): PrintedCardSurface {
 
 /** Walks every structural surface printed on this physical card exactly once. */
 export function printedCardSurface(card: Card): PrintedCardSurface {
-  const splitFront = splitSpellFaceOf(card, 0);
+  const splitFront = splitSpellFaceOf(card, 0) ?? splitRoomFaceOf(card, 0);
   const front = printedFaceSurface(splitFront ?? card);
   const back =
-    card.kind === 'battle' || (card.kind === 'creature' && card.backFace !== undefined)
+    card.kind === 'battle' || hasTransformBackFace(card)
       ? transformedBackFaceOf(card)
-      : (splitSpellFaceOf(card, 1) ?? adventureFaceOf(card) ?? modalLandFaceOf(card));
+      : (splitSpellFaceOf(card, 1) ??
+        splitRoomFaceOf(card, 1) ??
+        adventureFaceOf(card) ??
+        modalLandFaceOf(card) ??
+        modalBackFaceOf(card));
   if (back === null) return front;
   const transformed = printedFaceSurface(back);
   return {

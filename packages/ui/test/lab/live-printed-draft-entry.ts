@@ -5,6 +5,8 @@ import akh from '../../../data/data/akh-hou/akh-printed-catalog-v1.json';
 import hou from '../../../data/data/akh-hou/hou-printed-catalog-v1.json';
 import mp2 from '../../../data/data/akh-hou/mp2-printed-catalog-v1.json';
 import format from '../../../data/data/akh-hou/akh-hou-limited-format-v1.json';
+import ori from '../../../data/data/ori/ori-printed-catalog-v1.json';
+import oriFormat from '../../../data/data/ori/ori-limited-format-v1.json';
 import { sha256Text } from '../../src/routes/analysis/calibration-read';
 import { PrintedDraftRoute } from '../../src/routes/printed/PrintedDraftRoute';
 import { mount } from '../../src/mount';
@@ -22,7 +24,13 @@ const backend: ObservedBackend = {
     }),
 };
 
-void preparePrintedLimitedFormat(format, [akh, hou, mp2], sha256Text).then(
+const location = (globalThis as unknown as { readonly location: { readonly search: string } }).location;
+const origins = new URLSearchParams(location.search).get('format') === 'ori';
+void preparePrintedLimitedFormat(
+  origins ? oriFormat : format,
+  origins ? [ori] : [akh, hou, mp2],
+  sha256Text,
+).then(
   (prepared) =>
     mount(
       'root',
@@ -46,7 +54,7 @@ void preparePrintedLimitedFormat(format, [akh, hou, mp2], sha256Text).then(
           { className: 'mtg-shell__main' },
           h(PrintedDraftRoute, {
             prepared,
-            seed: 'browser-draft',
+            seed: origins ? 'draft-227' : 'browser-draft',
             backend,
             printedCards: [],
             playAvailability: {

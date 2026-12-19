@@ -207,10 +207,44 @@ function tokenModificationKinds(card: Card): readonly PrintedModificationKind[] 
 
 /** What one printed ability changes: its static modification, its equip clause's, or neither. */
 function modificationKindsOf(ability: PrintedAbility): readonly PrintedModificationKind[] {
-  if (ability.kind === 'static') return [ability.modification.kind];
+  if (ability.kind === 'static') return [ability.modification.kind as PrintedModificationKind];
   if (ability.kind !== 'activated') return [];
   const attach = 'attach' in ability ? ability.attach : undefined;
-  return attach === undefined ? [] : attach.modifications.map((modification) => modification.kind);
+  return attach === undefined
+    ? []
+    : attach.modifications.flatMap((modification) =>
+        modification.kind === 'grantSacrificeDamageAbility' ||
+        modification.kind === 'grantUpkeepDrawAbility' ||
+        modification.kind === 'loseKeyword' ||
+        modification.kind === 'preventAllNoncombatDamage' ||
+        modification.kind === 'grantKeywordIfHostHasSubtype' ||
+        modification.kind === 'doesNotUntap' ||
+        modification.kind === 'grantTapDamageAbility' ||
+        modification.kind === 'grantBecomesTargetOfSpellDamageAbility' ||
+        modification.kind === 'setColorAndAddSubtype' ||
+        modification.kind === 'statBonusPerSameNameAsLinkedExile' ||
+        modification.kind === 'grantScryAbility' ||
+        modification.kind === 'cantBeBlockedExceptBySubtype' ||
+        modification.kind === 'equippedSubtypeStatBonus' ||
+        modification.kind === 'grantTapDamageAbilities' ||
+        modification.kind === 'preventDamageToEquipped' ||
+        modification.kind === 'asLongAsEquippedCreatureIsSubtype' ||
+        modification.kind === 'cantBeBlockedBySubtypes' ||
+        modification.kind === 'doubleEquippedCombatDamage' ||
+        modification.kind === 'copyEquippedNonManaActivatedAbility' ||
+        modification.kind === 'grantPowerTeamPumpAbility' ||
+        modification.kind === 'allCreatureTypes' ||
+        modification.kind === 'grantDefender' ||
+        modification.kind === 'addCreatureType' ||
+        modification.kind === 'yourTurnStatBonus' ||
+        modification.kind === 'asLongAsEquippedHost' ||
+        modification.kind === 'redirectControllerDamageToEquipped' ||
+        modification.kind === 'statBonusPerSelfCounter' ||
+        modification.kind === 'statBonusPerControlledColors' ||
+        modification.kind === 'opponentsCantCastDuringYourTurnWhileAttached'
+          ? []
+          : [modification.kind as PrintedModificationKind],
+      );
 }
 
 /**

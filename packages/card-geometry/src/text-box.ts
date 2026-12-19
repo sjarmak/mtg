@@ -198,6 +198,79 @@ export function lineRuns(block: TextBlock, line: string, wordsBefore = 0): LineR
   return { roman: head[0], rest: line.slice(head[0].length) };
 }
 
+/** One contiguous face run within a printed line (roman or italic). */
+export interface TextSegment {
+  readonly text: string;
+  readonly italic: boolean;
+}
+
+/**
+ * Per-word italic flags for a `rules` block that carries inline parenthetical
+ * reminder text: words inside `(...)` are italic, while rules text before `(`
+ * and after `)` (e.g. `Proliferate. (...) Draw a card.`) stays roman.
+ */
+function parentheticalWordItalics(text: string): readonly boolean[] {
+  const flags: boolean[] = [];
+  let depth = 0;
+  let inWord = false;
+  let wordItalic = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (/\s/.test(ch)) {
+      if (inWord) {
+        flags.push(wordItalic);
+        inWord = false;
+        wordItalic = false;
+      }
+      continue;
+    }
+    if (!inWord) {
+      inWord = true;
+      wordItalic = depth > 0;
+    }
+    if (ch === '(') {
+      depth += 1;
+      wordItalic = true;
+    } else if (ch === ')') {
+      wordItalic = true;
+      depth = Math.max(0, depth - 1);
+    } else if (depth > 0) {
+      wordItalic = true;
+    }
+  }
+  if (inWord) flags.push(wordItalic);
+  return flags;
+}
+
+/**
+ * Splits a single printed line of a block into alternating roman/italic runs,
+ * preserving the exact concatenation (`segments.map(s => s.text).join('') === line`).
+ */
+export function lineSegments(block: TextBlock, line: string, wordsBefore = 0): readonly TextSegment[] {
+  if (line.length === 0) return [];
+  if (block.kind === 'flavor') return [{ text: line, italic: true }];
+  if (block.kind === 'reminder') {
+    const { roman, rest } = lineRuns(block, line, wordsBefore);
+    const out: TextSegment[] = [];
+    if (roman.length > 0) out.push({ text: roman, italic: false });
+    if (rest.length > 0) out.push({ text: rest, italic: true });
+    return out;
+  }
+  if (block.roman === undefined) return [{ text: line, italic: false }];
+  const wordFlags = parentheticalWordItalics(block.text);
+  const tokens = line.match(/\s*\S+\s*/g);
+  if (tokens === null) return [{ text: line, italic: false }];
+  const segments: { text: string; italic: boolean }[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!;
+    const italic = wordFlags[wordsBefore + i] ?? false;
+    const prev = segments[segments.length - 1];
+    if (prev !== undefined && prev.italic === italic) prev.text += token;
+    else segments.push({ text: token, italic });
+  }
+  return segments;
+}
+
 /**
  * A card's rules text with no reminder on it: `oracleRows`' own rows, one block
  * each, cost and all.
@@ -361,6 +434,7 @@ function groupedKeywordBlocks(
  * row for.
  */
 export function remindedBlocks(card: Card): readonly TextBlock[] {
+  if (card.printedKeywordReminders !== undefined) return oracleBlocks(card);
   if (card.kind === 'land') {
     const blocks = oracleBlocks(card);
     const hasPrintedBasicLandSubtype =

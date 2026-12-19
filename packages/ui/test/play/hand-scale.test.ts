@@ -324,8 +324,9 @@ describe('the hand is sized from its row rather than from a share of the column'
       Number(boardBasisCap),
       'shrinking the hand also shrinks the battlefield width basis',
     ).toBeGreaterThan(Number(cap));
-    const crowdedHandCap =
-      /\[data-crowded='true'\]\):not\([^{]+\)\s*\{\s*--hand-face-cap:\s*([\d.]+)rem/.exec(SHEET)?.[1];
+    const crowdedHandCap = /\[data-crowded='true'\]:not\([^{]+\)\s*\{\s*--hand-face-cap:\s*([\d.]+)rem/.exec(
+      SHEET,
+    )?.[1];
     const crowdedBoardCap =
       /\.mtg-board__spells\[data-crowded='true'\]\s*\{\s*--board-face-max:\s*([\d.]+)rem/.exec(SHEET)?.[1];
     expect(
@@ -484,11 +485,13 @@ describe('the battlefield grows with the viewport to its own readable ceiling', 
    * is also about. Measured after: a left gap of 0 at all 24 readings.
    */
   it('reads the face back off the slot it was capped into, at the start edge', () => {
+    const slot = declarations(`${playedSlot(`${PLAY_SCOPE} .mtg-board__spells`)}:not([data-empty='true'])`);
+    expect(slot).toContain('container-type: size');
     const face = declarations(
       `${playedSlot(`${PLAY_SCOPE} .mtg-board__spells`)}:not([data-empty='true']):not([data-tapped='true']) > .mtg-card`,
     );
     expect(face, 'the face states a width of its own').toContain('width: auto');
-    expect(face, 'the face does not take the height the slot was capped to').toContain('height: 100%');
+    expect(face, 'the face does not take the height the slot was capped to').toContain('height: 100cqh');
     expect(face, 'nothing stops a face wider than the slot holding it').toContain('max-width: 100%');
     expect(face, 'a centered face takes the corner marks off it').toContain('margin-inline-end: auto');
     // A tapped face is excluded by name rather than by luck: four attribute
@@ -536,7 +539,9 @@ describe('the battlefield grows with the viewport to its own readable ceiling', 
     const faces = [...SHEET.matchAll(/\n([^\n{]*)\{[^}]*--board-face:/g)].map((m) => m[1] ?? '');
     expect(faces.length, 'nothing sizes a board face').toBeGreaterThan(0);
     for (const rule of faces)
-      expect(rule, 'a rule that sizes a face names a seat').not.toContain('data-seat');
+      expect(rule, 'a rule that sizes a face selects a particular seat').not.toMatch(
+        /\[\s*data-seat\s*[^\]]*=/,
+      );
   });
 
   /**
@@ -580,7 +585,7 @@ describe('the battlefield grows with the viewport to its own readable ceiling', 
    */
   it('bounds the face by the row it is in, off combat', () => {
     const bounded = declarations(
-      `${playedSlot(`${PLAY_SCOPE} .mtg-board:not(:has(.mtg-board__divider[data-combat='true'])) .mtg-board__spells`)}:not([data-empty='true'])`,
+      `${playedSlot(`${PLAY_SCOPE} .mtg-board:not([data-combat='true']) .mtg-board__spells`)}:not([data-empty='true'])`,
     );
     const room = /--board-room:\s*([^;]*);/.exec(bounded)?.[1]?.replace(/\s+/g, ' ').trim();
     const share = /^calc\(([\d.]+)cqh[^)]*\)$/.exec(room ?? '');
@@ -604,11 +609,9 @@ describe('the battlefield grows with the viewport to its own readable ceiling', 
     ).toBeGreaterThanOrEqual(6);
     // And the row is a size container off combat, or the cqh above is the small
     // viewport rather than the row.
-    expect(
-      declarations(
-        `${PLAY_SCOPE} .mtg-board:not(:has(.mtg-board__divider[data-combat='true'])) .mtg-board__spells`,
-      ),
-    ).toContain('container-type: size');
+    expect(declarations(`${PLAY_SCOPE} .mtg-board:not([data-combat='true']) .mtg-board__spells`)).toContain(
+      'container-type: size',
+    );
   });
 
   it('floors the board face, gives it the available hand-slot width, and caps it independently', () => {

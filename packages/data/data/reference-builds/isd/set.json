@@ -15,66 +15,66 @@
       "sourceSha256": "a0369b21b6270268594d780d1f5f120883481dc0ccb0bc6d07f85bd94d762d73",
       "mainSetPositions": 264
     },
-    "kept": 54,
-    "dropped": 210,
+    "kept": 83,
+    "dropped": 181,
     "census": {
       "kept": {
-        "positions": 54,
+        "positions": 83,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 44
+            "positions": 54
           },
           {
             "rarity": "uncommon",
-            "positions": 9
+            "positions": 18
           },
           {
             "rarity": "rare",
-            "positions": 1
+            "positions": 11
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 13
+            "positions": 18
           },
           {
             "color": "U",
-            "positions": 6
+            "positions": 11
           },
           {
             "color": "B",
-            "positions": 8
+            "positions": 10
           },
           {
             "color": "R",
-            "positions": 4
+            "positions": 8
           },
           {
             "color": "G",
-            "positions": 6
+            "positions": 9
           },
           {
             "color": "colorless",
-            "positions": 17
+            "positions": 27
           }
         ]
       },
       "dropped": {
-        "positions": 210,
+        "positions": 181,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 78
+            "positions": 68
           },
           {
             "rarity": "uncommon",
-            "positions": 58
+            "positions": 49
           },
           {
             "rarity": "rare",
-            "positions": 58
+            "positions": 48
           },
           {
             "rarity": "mythic",
@@ -84,27 +84,27 @@
         "byColor": [
           {
             "color": "W",
-            "positions": 30
+            "positions": 25
           },
           {
             "color": "U",
-            "positions": 39
+            "positions": 34
           },
           {
             "color": "B",
-            "positions": 39
-          },
-          {
-            "color": "R",
-            "positions": 40
-          },
-          {
-            "color": "G",
             "positions": 37
           },
           {
+            "color": "R",
+            "positions": 36
+          },
+          {
+            "color": "G",
+            "positions": 34
+          },
+          {
             "color": "colorless",
-            "positions": 32
+            "positions": 22
           }
         ]
       }
@@ -139,9 +139,10 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 264,
-          "cards": 54,
+          "cards": 83,
           "weights": {
             "isd-135": 804,
+            "isd-17": 366,
             "isd-234": 804,
             "isd-29": 804,
             "isd-259": 804,
@@ -151,28 +152,47 @@
             "isd-7": 804,
             "isd-151": 804,
             "isd-197": 804,
+            "isd-247": 366,
+            "isd-62": 610,
             "isd-22": 610,
+            "isd-19": 610,
             "isd-1": 804,
+            "isd-249": 366,
+            "isd-63": 804,
             "isd-262": 804,
             "isd-239": 366,
+            "isd-196": 804,
             "isd-126": 804,
+            "isd-156": 804,
             "isd-16": 610,
             "isd-254": 804,
+            "isd-229": 610,
             "isd-74": 804,
+            "isd-171": 610,
             "isd-45": 610,
+            "isd-245": 366,
             "isd-257": 804,
             "isd-256": 804,
             "isd-255": 804,
+            "isd-163": 610,
+            "isd-4": 804,
+            "isd-238": 366,
             "isd-120": 804,
             "isd-79": 804,
             "isd-258": 804,
             "isd-20": 610,
+            "isd-248": 366,
             "isd-172": 610,
             "isd-253": 804,
+            "isd-219": 804,
             "isd-169": 804,
             "isd-142": 804,
             "isd-252": 804,
             "isd-162": 610,
+            "isd-53": 610,
+            "isd-241": 366,
+            "isd-82": 366,
+            "isd-73": 804,
             "isd-42": 804,
             "isd-264": 804,
             "isd-251": 804,
@@ -182,26 +202,35 @@
             "isd-175": 804,
             "isd-263": 804,
             "isd-39": 804,
+            "isd-24": 804,
             "isd-260": 804,
+            "isd-242": 366,
             "isd-31": 804,
             "isd-35": 610,
+            "isd-157": 610,
             "isd-123": 804,
+            "isd-246": 804,
             "isd-96": 804,
+            "isd-191": 610,
             "isd-108": 804,
             "isd-30": 804,
             "isd-107": 804,
             "isd-59": 804,
             "isd-11": 804,
+            "isd-6": 366,
             "isd-60": 610,
             "isd-106": 804,
-            "isd-98": 610
+            "isd-86": 804,
+            "isd-98": 610,
+            "isd-97": 610,
+            "isd-166": 804
           }
         },
         {
           "name": "sfcCommon",
           "foil": false,
           "sourceCards": 101,
-          "cards": 29,
+          "cards": 39,
           "weights": {
             "isd-135": 1,
             "isd-234": 1,
@@ -212,52 +241,81 @@
             "isd-151": 1,
             "isd-197": 1,
             "isd-1": 1,
+            "isd-63": 1,
+            "isd-196": 1,
             "isd-126": 1,
+            "isd-156": 1,
             "isd-74": 1,
+            "isd-4": 1,
             "isd-120": 1,
             "isd-79": 1,
+            "isd-219": 1,
             "isd-169": 1,
             "isd-142": 1,
+            "isd-73": 1,
             "isd-42": 1,
             "isd-200": 1,
             "isd-69": 1,
             "isd-175": 1,
             "isd-39": 1,
+            "isd-24": 1,
             "isd-31": 1,
             "isd-123": 1,
+            "isd-246": 1,
             "isd-96": 1,
             "isd-108": 1,
             "isd-30": 1,
             "isd-107": 1,
             "isd-59": 1,
             "isd-11": 1,
-            "isd-106": 1
+            "isd-106": 1,
+            "isd-86": 1,
+            "isd-166": 1
           }
         },
         {
           "name": "sfcRareMythic",
           "foil": false,
           "sourceCards": 68,
-          "cards": 1,
+          "cards": 11,
           "weights": {
-            "isd-239": 2
+            "isd-17": 2,
+            "isd-247": 2,
+            "isd-249": 2,
+            "isd-239": 2,
+            "isd-245": 2,
+            "isd-238": 2,
+            "isd-248": 2,
+            "isd-241": 2,
+            "isd-82": 2,
+            "isd-242": 2,
+            "isd-6": 2
           }
         },
         {
           "name": "sfcUncommon",
           "foil": false,
           "sourceCards": 60,
-          "cards": 9,
+          "cards": 18,
           "weights": {
+            "isd-62": 1,
             "isd-22": 1,
+            "isd-19": 1,
             "isd-16": 1,
+            "isd-229": 1,
+            "isd-171": 1,
             "isd-45": 1,
+            "isd-163": 1,
             "isd-20": 1,
             "isd-172": 1,
             "isd-162": 1,
+            "isd-53": 1,
             "isd-35": 1,
+            "isd-157": 1,
+            "isd-191": 1,
             "isd-60": 1,
-            "isd-98": 1
+            "isd-98": 1,
+            "isd-97": 1
           }
         }
       ],
@@ -300,21 +358,6 @@
         }
       },
       {
-        "collectorNumber": 4,
-        "name": "Avacynian Priest",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 4 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 5,
         "name": "Bonds of Faith",
         "rarity": "common",
@@ -323,21 +366,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 5 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 6,
-        "name": "Champion of the Parish",
-        "rarity": "rare",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 6 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -451,21 +479,6 @@
         }
       },
       {
-        "collectorNumber": 17,
-        "name": "Geist-Honored Monk",
-        "rarity": "rare",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 17 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 18,
         "name": "Ghostly Possession",
         "rarity": "common",
@@ -474,21 +487,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 18 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 19,
-        "name": "Intangible Virtue",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 19 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -519,21 +517,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 23 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 24,
-        "name": "Moment of Heroism",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 24 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -842,21 +825,6 @@
         }
       },
       {
-        "collectorNumber": 53,
-        "name": "Dissipate",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 53 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 54,
         "name": "Dream Twist",
         "rarity": "common",
@@ -940,36 +908,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 61 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 62,
-        "name": "Lantern Spirit",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 62 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 63,
-        "name": "Lost in the Mist",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 63 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1097,21 +1035,6 @@
         }
       },
       {
-        "collectorNumber": 73,
-        "name": "Selhoff Occultist",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 73 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 75,
         "name": "Silent Departure",
         "rarity": "common",
@@ -1202,21 +1125,6 @@
         }
       },
       {
-        "collectorNumber": 82,
-        "name": "Sturmgeist",
-        "rarity": "rare",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 82 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 83,
         "name": "Think Twice",
         "rarity": "common",
@@ -1255,21 +1163,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 85 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 86,
-        "name": "Altar's Reap",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 86 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1405,21 +1298,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 95 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 97,
-        "name": "Diregraf Ghoul",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 97 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2147,36 +2025,6 @@
         }
       },
       {
-        "collectorNumber": 156,
-        "name": "Pitchburn Devils",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 156 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 157,
-        "name": "Rage Thrower",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 157 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 158,
         "name": "Rakish Heir",
         "rarity": "uncommon",
@@ -2237,21 +2085,6 @@
         }
       },
       {
-        "collectorNumber": 163,
-        "name": "Skirsdag Cultist",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 163 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 164,
         "name": "Stromkirk Noble",
         "rarity": "rare",
@@ -2282,21 +2115,6 @@
         }
       },
       {
-        "collectorNumber": 166,
-        "name": "Traitorous Blood",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 166 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 167,
         "name": "Vampiric Fury",
         "rarity": "common",
@@ -2320,21 +2138,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 168 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 171,
-        "name": "Boneyard Wurm",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 171 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2598,21 +2401,6 @@
         }
       },
       {
-        "collectorNumber": 191,
-        "name": "Lumberknot",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 191 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 192,
         "name": "Make a Wish",
         "rarity": "uncommon",
@@ -2666,21 +2454,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 195 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 196,
-        "name": "Mulch",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 196 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2986,19 +2759,6 @@
         }
       },
       {
-        "collectorNumber": 219,
-        "name": "Cobbled Wings",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 219 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 220,
         "name": "Creepy Doll",
         "rarity": "rare",
@@ -3116,19 +2876,6 @@
         }
       },
       {
-        "collectorNumber": 229,
-        "name": "Mask of Avacyn",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 229 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 230,
         "name": "One-Eyed Scarecrow",
         "rarity": "common",
@@ -3220,51 +2967,12 @@
         }
       },
       {
-        "collectorNumber": 238,
-        "name": "Clifftop Retreat",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 238 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 240,
         "name": "Ghost Quarter",
         "rarity": "uncommon",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 240 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 241,
-        "name": "Hinterland Harbor",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 241 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 242,
-        "name": "Isolated Chapel",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 242 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3291,71 +2999,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ISD collector position 244 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 245,
-        "name": "Nephalia Drownyard",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 245 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 246,
-        "name": "Shimmering Grotto",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 246 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 247,
-        "name": "Stensia Bloodhall",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 247 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 248,
-        "name": "Sulfur Falls",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 248 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 249,
-        "name": "Woodland Cemetery",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ISD collector position 249 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3392,6 +3035,131 @@
       "kind": "creature",
       "manaCost": {
         "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-4",
+      "name": "Avacynian Priest",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 4
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Cleric"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "tapPermanent",
+              "target": {
+                "kind": "targetCreature",
+                "filter": {
+                  "excludeSubtypes": [
+                    "Human"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-6",
+      "name": "Champion of the Parish",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 6
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ],
+          "event": {
+            "kind": "enters",
+            "subject": {
+              "controller": "you",
+              "other": true,
+              "filter": {
+                "subtypes": [
+                  "Human"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
         "W": 1,
         "U": 0,
         "B": 0,
@@ -3543,6 +3311,137 @@
       "artifact": false
     },
     {
+      "id": "isd-17",
+      "name": "Geist-Honored Monk",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 17
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Monk"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 2,
+              "token": {
+                "name": "Spirit",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "W"
+                ],
+                "subtypes": [
+                  "Spirit"
+                ],
+                "keywords": [
+                  "flying"
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 0,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "both",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "battlefield",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-19",
+      "name": "Intangible Virtue",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 19
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "token": true
+          },
+          "printedStaticRunLength": 2
+        },
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "vigilance"
+          },
+          "filter": {
+            "token": true
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "isd-20",
       "name": "Mausoleum Guard",
       "rarity": "uncommon",
@@ -3641,6 +3540,45 @@
       "kind": "instant",
       "manaCost": {
         "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "isd-24",
+      "name": "Moment of Heroism",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 24
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 2,
+          "toughness": 2,
+          "target": {
+            "kind": "targetCreature"
+          },
+          "keyword": "lifelink",
+          "printedReminder": "standard"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
         "W": 1,
         "U": 0,
         "B": 0,
@@ -4041,6 +3979,39 @@
       "artifact": false
     },
     {
+      "id": "isd-53",
+      "name": "Dissipate",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 53
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "destination": "exile"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "isd-59",
       "name": "Hysterical Blindness",
       "rarity": "common",
@@ -4133,6 +4104,105 @@
       "artifact": false
     },
     {
+      "id": "isd-62",
+      "name": "Lantern Spirit",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 62
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "returnToHand",
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-63",
+      "name": "Lost in the Mist",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 63
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell"
+        },
+        {
+          "kind": "returnToHand",
+          "target": {
+            "kind": "targetPermanent"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "isd-69",
       "name": "Moon Heron",
       "rarity": "common",
@@ -4159,6 +4229,67 @@
       "kind": "creature",
       "manaCost": {
         "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-73",
+      "name": "Selhoff Occultist",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 73
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Rogue"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "millCards",
+              "count": 1,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ],
+          "event": {
+            "kind": "dies",
+            "subject": {
+              "other": true,
+              "filter": {
+                "orSelf": true,
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
         "W": 0,
         "U": 1,
         "B": 0,
@@ -4253,6 +4384,112 @@
       }
     },
     {
+      "id": "isd-82",
+      "name": "Sturmgeist",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 82
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Spirit"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDealsCombatDamageToPlayer",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 0,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "both",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "hand",
+          "whose": "you",
+          "filter": {}
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-86",
+      "name": "Altar's Reap",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 86
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "drawCards",
+          "count": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "additionalCost": {
+        "sacrificeMatching": {
+          "count": 1,
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "isd-96",
       "name": "Dead Weight",
       "rarity": "common",
@@ -4290,6 +4527,43 @@
             "toughness": -2
           }
         ]
+      }
+    },
+    {
+      "id": "isd-97",
+      "name": "Diregraf Ghoul",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 97
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEntryReference": "thisCreature",
+      "artifact": false,
+      "entryReplacement": {
+        "kind": "entersTapped"
       }
     },
     {
@@ -4702,7 +4976,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4780,6 +5055,114 @@
       "artifact": false
     },
     {
+      "id": "isd-156",
+      "name": "Pitchburn Devils",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 156
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Devil"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 3,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-157",
+      "name": "Rage Thrower",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 157
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "targetPlayerOrPlaneswalker"
+              }
+            }
+          ],
+          "event": {
+            "kind": "dies",
+            "subject": {
+              "other": true,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "isd-162",
       "name": "Scourge of Geier Reach",
       "rarity": "uncommon",
@@ -4833,6 +5216,128 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "isd-163",
+      "name": "Skirsdag Cultist",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 163
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-166",
+      "name": "Traitorous Blood",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 166
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "gainControlUntilEndOfTurn",
+          "target": {
+            "kind": "targetCreature"
+          }
+        },
+        {
+          "kind": "untapPermanent",
+          "target": {
+            "kind": "thatCreature"
+          },
+          "printedSubject": "it"
+        },
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "trample",
+          "additionalKeywords": [
+            "haste"
+          ],
+          "printedSubject": "it",
+          "target": {
+            "kind": "thatCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "isd-169",
@@ -4935,6 +5440,53 @@
       "artifact": false
     },
     {
+      "id": "isd-171",
+      "name": "Boneyard Wurm",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 171
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 0,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "both",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "graveyard",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "isd-172",
       "name": "Bramblecrush",
       "rarity": "uncommon",
@@ -5017,7 +5569,8 @@
               }
             }
           ],
-          "activateOnlyOnceEachTurn": true
+          "activateOnlyOnceEachTurn": true,
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -5034,6 +5587,110 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "isd-191",
+      "name": "Lumberknot",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 191
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Treefolk"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "hexproof"
+        }
+      ],
+      "printedKeywordReminders": [
+        "hexproof"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ],
+          "event": {
+            "kind": "dies",
+            "subject": {
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "isd-196",
+      "name": "Mulch",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 196
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "revealTopCardsToHandMatching",
+          "count": 4,
+          "filter": {
+            "cardTypes": [
+              "land"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
     },
     {
       "id": "isd-197",
@@ -5109,6 +5766,121 @@
       }
     },
     {
+      "id": "isd-219",
+      "name": "Cobbled Wings",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 219
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "printedReminder": true,
+            "modifications": [
+              {
+                "kind": "grantKeyword",
+                "keyword": "flying"
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "isd-229",
+      "name": "Mask of Avacyn",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 229
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "printedKeywordReminder": "standard",
+            "modifications": [
+              {
+                "kind": "statBonus",
+                "power": 1,
+                "toughness": 2
+              },
+              {
+                "kind": "grantKeyword",
+                "keyword": "hexproof"
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "isd-234",
       "name": "Traveler's Amulet",
       "rarity": "common",
@@ -5168,6 +5940,35 @@
       }
     },
     {
+      "id": "isd-238",
+      "name": "Clifftop Retreat",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 238
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "R",
+        "W"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Mountain",
+          "Plains"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
       "id": "isd-239",
       "name": "Gavony Township",
       "rarity": "rare",
@@ -5223,6 +6024,265 @@
       "producesMana": [
         "C"
       ]
+    },
+    {
+      "id": "isd-241",
+      "name": "Hinterland Harbor",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 241
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "G",
+        "U"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Forest",
+          "Island"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "isd-242",
+      "name": "Isolated Chapel",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 242
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "W",
+        "B"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Plains",
+          "Swamp"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "isd-245",
+      "name": "Nephalia Drownyard",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 245
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 1,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "millCards",
+              "count": 3,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "isd-246",
+      "name": "Shimmering Grotto",
+      "rarity": "common",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 246
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "isd-247",
+      "name": "Stensia Bloodhall",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 247
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "targetPlayerOrPlaneswalker"
+              }
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "isd-248",
+      "name": "Sulfur Falls",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 248
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "U",
+        "R"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Island",
+          "Mountain"
+        ]
+      },
+      "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "isd-249",
+      "name": "Woodland Cemetery",
+      "rarity": "rare",
+      "set": {
+        "code": "ISD",
+        "collectorNumber": 249
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "B",
+        "G"
+      ],
+      "entryReplacement": {
+        "kind": "entersTappedUnlessControlsLandSubtype",
+        "landTypes": [
+          "Swamp",
+          "Forest"
+        ]
+      },
+      "printedEntryReference": "thisLand"
     },
     {
       "id": "isd-250",

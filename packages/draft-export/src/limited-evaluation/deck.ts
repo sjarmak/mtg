@@ -29,6 +29,21 @@ function scorePlan(
   };
 }
 
+function unsupportedRequirements(card: EvaluationCard, colors: readonly Color[]): number {
+  const hasHybrid = (card.hybridPips?.length ?? 0) > 0;
+  if (!hasHybrid) {
+    return card.colors.filter((color) => !colors.includes(color)).length;
+  }
+  let unsupported = 0;
+  for (const color of COLORS) {
+    if ((card.pips[color] ?? 0) > 0 && !colors.includes(color)) unsupported += 1;
+  }
+  for (const group of card.hybridPips ?? []) {
+    if (!group.some((color) => colors.includes(color))) unsupported += 1;
+  }
+  return unsupported;
+}
+
 function candidate(
   pool: readonly EvaluationCard[],
   colors: readonly Color[],
@@ -41,12 +56,10 @@ function candidate(
     .map((c, index) => ({
       c,
       index,
-      score:
-        c.quality -
-        c.colors.filter((color) => !colors.includes(color)).length * DECK_MODEL.unsupportedPenalty,
+      score: c.quality - unsupportedRequirements(c, colors) * DECK_MODEL.unsupportedPenalty,
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
-  const compatible = ranked.filter(({ c }) => c.colors.every((color) => colors.includes(color)));
+  const compatible = ranked.filter(({ c }) => unsupportedRequirements(c, colors) === 0);
   let selected = (complete ? ranked : compatible).slice(0, DECK_MODEL.deckSize - landCount).map(({ c }) => c);
   const availableLands = pool
     .filter(
@@ -121,4 +134,61 @@ export function projectedPoolValue(input: readonly EvaluationCard[]): number {
 export function projectedPoolValueOfChecked(pool: readonly EvaluationCard[]): number {
   if (pool.length === 0) return 0;
   return Math.max(...COLOR_PLANS.map((colors) => candidate(pool, colors, false, DECK_MODEL.landCount).value));
+}
+
+function isCompatibleColorPlan(plan: readonly Color[], basePlan: readonly Color[]): boolean {
+  return plan.every((color) => basePlan.includes(color)) || basePlan.every((color) => plan.includes(color));
+}
+
+/**
+ * Marginal pool gain of adding `candidateCard` to `picked`, with a smooth Pack 2-3
+ * color-commitment stabilizer that penalizes late pivots off the incumbent color plan.
+ */
+export function projectedPoolGain(picked: readonly EvaluationCard[], candidateCard: EvaluationCard): number {
+  const checked = checkedPool([...picked, candidateCard]);
+  return projectedPoolGainOfChecked(checked.slice(0, picked.length), checked[picked.length]!);
+}
+
+export interface BasePoolPlan {
+  readonly value: number;
+  readonly colors: readonly Color[];
+}
+
+/** Precompute the incumbent best color plan on an already-validated pool. */
+export function basePoolPlanOfChecked(picked: readonly EvaluationCard[]): BasePoolPlan {
+  if (picked.length === 0) return { value: 0, colors: COLOR_PLANS[0]! };
+  let baseBest = Number.NEGATIVE_INFINITY;
+  let basePlan: readonly Color[] = COLOR_PLANS[0]!;
+  for (const colors of COLOR_PLANS) {
+    const value = candidate(picked, colors, false, DECK_MODEL.landCount).value;
+    if (value > baseBest) {
+      baseBest = value;
+      basePlan = colors;
+    }
+  }
+  return { value: baseBest, colors: basePlan };
+}
+
+/** Internal fast path for `projectedPoolGain` on already-validated cards. */
+export function projectedPoolGainOfChecked(
+  picked: readonly EvaluationCard[],
+  candidateCard: EvaluationCard,
+  base?: BasePoolPlan,
+): number {
+  const nextPool = [...picked, candidateCard];
+  if (picked.length === 0) {
+    return projectedPoolValueOfChecked(nextPool);
+  }
+  const { value: baseBest, colors: basePlan } = base ?? basePoolPlanOfChecked(picked);
+  const switchPenalty = picked.length >= 14 ? Math.min(2.5, 0.15 * (picked.length - 13)) : 0;
+  let nextBest = Number.NEGATIVE_INFINITY;
+  for (const colors of COLOR_PLANS) {
+    const rawValue = candidate(nextPool, colors, false, DECK_MODEL.landCount).value;
+    const penalized =
+      switchPenalty > 0 && !isCompatibleColorPlan(colors, basePlan) ? rawValue - switchPenalty : rawValue;
+    if (penalized > nextBest) {
+      nextBest = penalized;
+    }
+  }
+  return nextBest - baseBest;
 }

@@ -32,67 +32,65 @@ no residual. Qualification uses the reusable real-Forge scenario contracts and
 all four match probes. The observed catalog sweep opens 30 coverage-directed
 sealed games with a ten-turn, 600-decision bound.
 
-## Constructed pilot decks
+## Constructed decks (#75, #411)
 
-The mtg-lab#371 batch 4 rebuild keeps two of the three previously staged archetypes
-at 60 cards and 24 lands each. All colors pass the conditional source floors
-in [`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
+The four-deck roster adds Blue-Black Faeries to the White-Blue Merfolk redesign
+and the two decks retained by #371. The three existing deck objects are unchanged.
+Each list has 60 cards and exactly 24 lands, using only installed Forge-admitted
+printings. All colors pass the conditional source floors in
+[`decklab-castability.md`](../../../../docs/research/decklab-castability.md).
 
 | Deck | Sources / calibrated floor |
 | --- | --- |
+| White-Blue Merfolk | W 13/13; U 19/18 |
+| Blue-Black Faeries | U 14/13; B 14/13 |
 | Five-Color Elementals | W 11/11; U 10/9; B 9/9; R 16/15; G 10/10 |
 | White-Black-Green Treefolk | W 12/11; B 14/13; G 18/15 |
 
-White-Blue Merfolk failed at an unreviewed `ability-selection` action and
-is dropped. Elementals and Treefolk
-each use eight Vivid lands, whose off-color production consumes counters;
-the diagnostic counts their colors without tracking those finite charges.
-Elementals also has Smokebraider for tribal mana, while Treefolk has four
-Gilt-Leaf Palace. Neither list includes Cloudthresher's four-green cost.
-Tapped-land timing, finite charges and simultaneous multicolor costs keep a
-floor pass from establishing an overall on-curve cast rate.
+Merrow Reejerey strengthens Merfolk and taps blockers, Tideshaper Mystic
+enables islandwalk, and Mirror Entity turns the board into a combat finish.
+Sygg, River Guide protects creatures; Oblivion Ring, Crib Swap and Faerie
+Trickery provide interaction. Summon the School and Drowner of Secrets remain
+excluded. The first redesign candidate used Broken Ambitions and failed at
+an unreviewed `library-top-or-bottom` choice; its Clash script requests that
+choice. The revised list omits Clash cards without changing the bridge.
 
-The handoff requests, answers, deck artifacts, candidate, Forge receipt and
-CPU measurements are retained at `out/constructed-rebuild-371-batch4/` on
-ds-5090. Staging requires completed games bound to the exact candidate
-checksum. The five previously excluded archetypes remain outside this batch.
-Both surviving decks completed fresh games at their final candidate checksum.
+Faeries uses flash creatures and instant removal to trigger Dreamspoiler Witches,
+with Scion of Oona protecting and strengthening its evasive threats. Its lands
+are four Secluded Glen, ten Island and ten Swamp.
 
-### Historical pilot recipe
+Merfolk uses four Wanderwine Hub, four Vivid Creek, five Plains and eleven
+Island. The Elementals and Treefolk deck objects are unchanged. Their eight
+Vivid lands, and Merfolk's four, have finite counters for off-color mana;
+the diagnostic does not track those charges. Tapped-land timing, reveal
+conditions, finite charges and simultaneous multicolor costs keep a floor
+pass from establishing an overall on-curve cast rate or matchup strength.
 
-`lrw-constructed-format-v1.json` contains White-Blue Merfolk, Five-Color
-Elementals and White-Black-Green Treefolk. Each deck passed structural
-validation and completed a game against the Forge bot.
+The decklab handoff selections used `openai/gpt-6.1-sol` through the approved
+ChatGPT subscription, without metered API calls. All four decks completed
+fresh Forge games: Merfolk in 320 decisions, Faeries in 204, Elementals in 150,
+and Treefolk in 169. The receipt binds to content SHA-256
+`4bd2ab6b40a094dca18a4314cbad7b17640def79fa98247631f6de1f4ecc14f3`.
+Finalization reproduced that candidate byte-for-byte. No deck failed the final
+run, and no admission, bridge or adapter changed. Requests, answers, artifacts,
+audits and receipts are retained in `out/constructed-variety/lrw/` on ds-5090;
+the earlier Merfolk redesign evidence remains in `out/lrw-merfolk-411/` in its
+redesign worktree.
 
-White-Green Kithkin and Black-Green Elves failed at an unreviewed
-`ability-selection` action. Blue-Black Faeries failed at an unreviewed
-`confirm-action` action. Black-Red Goblins and Red-White Giants failed at an
-unreviewed `library-top-or-bottom` action. Those five decks remain excluded
-from the constructed format.
-
-Build each archetype artifact from `archetypes-v1.json` with an explicit model
-ceiling and the account selected at dispatch time:
-
-```sh
-CLAUDE_CONFIG_DIR=<claude-config> npx tsx packages/decklab/src/cli.ts --printed-format lrw --archetype 'White-Blue Merfolk' --colors W,U --prompt 'Build around Summon the School: Use Merfolk tap and untap synergies to create a widening board, then turn repeated token production into inevitability.' --lands 24 --max-usd 20 --output out/lrw-constructed/white-blue-merfolk.json
-```
-
-After every archetype artifact exists, assemble the candidate, run the serial
-Forge proof through the Constructed page's table builder and HTTP gateway, then
-emit only completed decks:
+Build through decklab with `--printed-format lrw`, the exact archetype name,
+plan and colors from `archetypes-v1.json`, `--lands 24`, and
+`MTG_LLM_PROVIDER=handoff` with a fresh `MTG_LLM_HANDOFF_DIR`. Preserve existing
+deck artifacts, then build and prove the exact candidate:
 
 ```sh
-npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifacts out/lrw-constructed --candidate --out out/lrw-constructed/candidate.json
-MTG_TEST_WORKERS=1 npx tsx packages/ui/tools/verify-printed-constructed.ts --format lrw --candidate out/lrw-constructed/candidate.json --out out/lrw-constructed/forge-receipt.json
-npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifacts out/lrw-constructed --receipt out/lrw-constructed/forge-receipt.json --out packages/data/data/lrw/lrw-constructed-format-v1.json
+npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifacts out/constructed-variety/lrw/artifacts --candidate --out out/constructed-variety/lrw/candidate.json
+MTG_TEST_WORKERS=1 npx tsx packages/slice/tools/test-load/with-forge-lock.ts --label lrw-four-matchups -- npx tsx packages/ui/tools/verify-printed-constructed.ts --format lrw --candidate out/constructed-variety/lrw/candidate.json --out out/constructed-variety/lrw/forge-receipt.json
+npx tsx packages/data/tools/build-printed-constructed.ts --format lrw --artifacts out/constructed-variety/lrw/artifacts --receipt out/constructed-variety/lrw/forge-receipt.json --out packages/data/data/lrw/lrw-constructed-format-v1.json
 ```
 
-### Cost-refusal repair (#371, after #323)
-
-White-Blue Merfolk is no longer staged. Both Summon the School and Drowner of
-Secrets are excluded by the strict cost admission. Losing the recurring token
-maker and the tap-to-mill payoff removes the deck's central engine; replacing
-eight cards with generic Merfolk would make a different deck, not repair this
-one. The two remaining decks retain every card and their 24-land mana bases.
-Their fresh exact-candidate Forge receipt and passing conditional color floors
-are retained under `out/constructed-cost-refused-371/` on ds-5090.
+The original #371 pilot and its cost-refusal repair are historical. The repair
+dropped Merfolk because the excluded recurring token maker and tap-to-mill
+payoff defined that deck; #411 authorizes the new plan. Four other
+previously excluded archetypes remain outside this roster. Historical
+receipts are retained in `out/constructed-rebuild-371-batch4/` and
+`out/constructed-cost-refused-371/` in the main checkout on ds-5090.

@@ -1,13 +1,9 @@
 /**
  * Mana-cost well-formedness and color-identity consistency.
- *
- * Color identity is *derived* from the cost, so the declared `colors` field
- * is a redundancy check: any disagreement means the generator produced a card
- * whose color the kernel and the color-pie gates would read differently.
  */
 import type { Card } from '../card';
-import { isCastable } from '../card';
-import { colorsFromCost, isColorless, manaValue } from '../mana';
+import { isCastable, isLandCreature } from '../card';
+import { colorsFromCost, manaValue } from '../mana';
 import { withArticle } from '../text-util';
 import type { Violation } from '../violations';
 import { violation } from '../violations';
@@ -50,6 +46,24 @@ function sameColorList(a: readonly Color[], b: readonly Color[]): boolean {
  * `putCounters` — expressible by hand, unreachable from the generator.
  */
 export function checkManaCost(card: Card): Violation[] {
+  if (isLandCreature(card)) {
+    const { manaCost } = card;
+    if (
+      manaValue(manaCost) !== 0 ||
+      manaCost.hasX ||
+      manaCost.xSymbols !== undefined ||
+      colorsFromCost(manaCost).length > 0
+    ) {
+      return [
+        violation(
+          'MANA_COST_OUT_OF_RANGE',
+          'manaCost',
+          'a land creature has no mana cost; use canonical zero storage',
+        ),
+      ];
+    }
+    return [];
+  }
   if (!isCastable(card)) return [];
   const found: Violation[] = [];
   const { manaCost } = card;
@@ -73,6 +87,11 @@ export function checkManaCost(card: Card): Violation[] {
       );
     }
   }
+  if (manaCost.xSymbols !== undefined && !manaCost.hasX) {
+    found.push(
+      violation('MANA_COST_OUT_OF_RANGE', 'manaCost.xSymbols', 'a repeated {X} symbol requires hasX'),
+    );
+  }
   const value = manaValue(manaCost);
   if (value > MAX_MANA_VALUE) {
     found.push(
@@ -89,8 +108,31 @@ export function checkManaCost(card: Card): Violation[] {
 export function checkColorIdentity(card: Card): Violation[] {
   if (card.kind === 'land') return checkLandColors(card);
   const found: Violation[] = [];
+  if (isLandCreature(card)) {
+    if (new Set(card.colors).size !== card.colors.length) {
+      found.push(
+        violation('COLOR_IDENTITY_MISMATCH', 'colors', 'a land creature must list each color indicator once'),
+      );
+    }
+    return found;
+  }
   const derived = colorsFromCost(card.manaCost);
-  if (!sameColorList(card.colors, derived)) {
+  if (card.devoid === true) {
+    if (card.colors.length !== 0 || derived.length === 0) {
+      found.push(
+        violation('COLOR_IDENTITY_MISMATCH', 'colors', 'Devoid requires no colors and a colored mana cost'),
+      );
+    }
+  } else if (
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.colorIndicator === true &&
+    manaValue(card.manaCost) === 0 &&
+    !card.manaCost.hasX &&
+    card.colors.length > 0 &&
+    new Set(card.colors).size === card.colors.length
+  ) {
+    // CR 204: color indicator on a {0}-cost spell establishes its colors.
+  } else if (!sameColorList(card.colors, derived)) {
     found.push(
       violation(
         'COLOR_IDENTITY_MISMATCH',
@@ -99,15 +141,9 @@ export function checkColorIdentity(card: Card): Violation[] {
       ),
     );
   }
-  if (card.kind === 'artifact' && !isColorless(card.manaCost)) {
-    found.push(
-      violation(
-        'ARTIFACT_NOT_COLORLESS',
-        'manaCost',
-        'noncreature artifacts must have a colourless mana cost',
-      ),
-    );
-  }
+  // CR 202.2: an artifact's color comes from its mana cost like any other card's. A colorless
+  // cost is the common case, not a rule, so a noncreature artifact with colored pips (an
+  // Equipment, a Vehicle) is held to the same `colors` equality enforced above.
   return found;
 }
 
@@ -121,7 +157,18 @@ export function checkColorIdentity(card: Card): Violation[] {
  */
 export function checkCostReduction(card: Card): Violation[] {
   if (card.costReduction === null) return [];
-  if (card.kind === 'creature' || card.kind === 'artifact') return [];
+  if (
+    (card.kind === 'creature' && !isLandCreature(card)) ||
+    card.kind === 'artifact' ||
+    card.kind === 'enchantment'
+  )
+    return [];
+  if (
+    (card.kind === 'planeswalker' || card.kind === 'land') &&
+    'colorless' in card.costReduction &&
+    card.costReduction.colorless === true
+  )
+    return [];
   return [
     violation(
       'COST_REDUCTION_ILLEGAL_ON_CARD_TYPE',

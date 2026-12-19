@@ -180,6 +180,10 @@ export function eventRole(event: GameEvent): EventRole {
     case 'controlEffectAdded':
     case 'subtypeAdded':
     case 'keywordGranted':
+    case 'protectionGranted':
+    case 'playerProtectionGranted':
+    case 'becameMonstrous':
+    case 'becameRenowned':
     case 'keywordAbilityRemoved':
     case 'continuousEffectsExpired':
     case 'combatDamageStep':
@@ -216,8 +220,13 @@ export function eventRole(event: GameEvent): EventRole {
     case 'damageDealt':
     case 'damagePrevented':
     case 'countersChanged':
+    case 'countersPlaced':
     case 'battleDefeated':
     case 'freeCastDeclined':
+    case 'cardSuspended':
+    case 'cardForetold':
+    case 'creatureExploited':
+    case 'timeCounterRemoved':
     case 'counterRemoved':
     case 'lifeChanged':
     case 'permanentDestroyed':
@@ -229,11 +238,23 @@ export function eventRole(event: GameEvent): EventRole {
     case 'attackerOrderChosen':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'explored':
+    case 'creaturesPaired':
     case 'cardsSurveilled':
     case 'coinFlipped':
     case 'dieRolled':
     case 'popularityGained':
+    case 'monarchChanged':
     case 'cardsDiscarded':
+    case 'cardCycled':
+    case 'creatureExerted':
+    case 'energyChanged':
+    case 'creatureCrewedVehicle':
+    case 'turnedFaceUp':
+    case 'doorUnlocked':
+    case 'outlastActivated':
+    case 'cardsExiledFromGraveyard':
+    case 'lookedAt':
     case 'handRevealed':
     case 'libraryTopRevealed':
     case 'libraryCardsRevealed':
@@ -464,10 +485,9 @@ function narrate(event: GameEvent, viewer: PlayerId, names: LogNames): Narrated 
   return { text: describeEvent(event, watched), objects: spoken };
 }
 
-export function buildLog(input: LogInput): readonly LogTurn[] {
+export function buildLog(input: LogInput, roles = logRoles(input.events)): readonly LogTurn[] {
   const { events, viewer, density } = input;
   const names = withAbilityNames(input.names, events);
-  const roles = logRoles(events);
   const keepEmptySteps = density === 'everything';
   let turn: OpenTurn = { key: 'turn-pre', title: PREGAME_TURN, owner: null, steps: [] };
   const turns: OpenTurn[] = [turn];

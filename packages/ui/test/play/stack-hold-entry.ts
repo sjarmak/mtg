@@ -62,15 +62,17 @@ const query = new URLSearchParams(
   (globalThis as typeof globalThis & { readonly location: { readonly search: string } }).location.search,
 );
 const combat = query.get('beat') === 'combat';
+const polish = query.get('polish') === 'true';
 
 function KernelTable(): ReactElement {
-  const [beats, setBeats] = useState<BeatSet>(DEFAULT_BEATS);
+  const beats: BeatSet = DEFAULT_BEATS;
   const [session, setSession] = useState<GameSession>(() => {
     const state = combat
       ? scenario({
           seed: 'ui/stack-hold-combat',
           battlefield: [{ card: RAIDER, controller: 1 }],
           hands: [[], []],
+          graveyards: polish ? [[MOUNTAIN, LASH, RAIDER], []] : [[], []],
           active: 1,
           step: 'beginCombat',
         }).state
@@ -112,8 +114,8 @@ function KernelTable(): ReactElement {
     },
     autoPass: DEFAULT_AUTO_PASS,
     onAutoPass: () => undefined,
+    ...(polish ? { canUndo: true, onUndo: (): void => undefined } : {}),
     beats,
-    onBeats: setBeats,
   });
 }
 
@@ -199,7 +201,17 @@ async function forgeTable(): Promise<void> {
 }
 
 function played(table: ReactElement): ReactElement {
-  return h(Shell, { mode: 'play', sub: 'constructed', onSelectMode: () => undefined, children: table });
+  return h(PlayableShell, { table });
+}
+
+function PlayableShell(props: { readonly table: ReactElement }): ReactElement {
+  const [exited, setExited] = useState(false);
+  return h(Shell, {
+    mode: 'play',
+    sub: 'constructed',
+    onSelectMode: (): void => setExited(true),
+    children: exited ? h('p', { role: 'status' }, 'Returned to main') : props.table,
+  });
 }
 
 if (query.get('table') === 'forge') {

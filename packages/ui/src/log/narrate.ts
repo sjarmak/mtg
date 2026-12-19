@@ -142,6 +142,7 @@ const END_WORDS = {
   concede: 'conceded',
   turnLimit: 'the turn limit was reached',
   commanderDamage: 'one commander dealt 21 or more combat damage',
+  mandatoryLoop: 'only mandatory actions were left, repeating forever',
 } as const;
 
 const DESTROY_WORDS = {
@@ -165,11 +166,16 @@ const TRIGGER_WORDS = {
   selfAttacks: 'attacking',
   selfAttacksAlone: 'attacking alone',
   selfAndThreeOthersAttack: 'attacking with at least three other creatures',
+  selfAndTwoOthersAttack: 'attacking with at least two other creatures',
+  selfBecomesUntapped: 'becoming untapped',
   selfDies: 'dying',
   selfLeavesBattlefield: 'leaving the battlefield',
   selfPutIntoGraveyardFromBattlefield: 'being put into a graveyard from the battlefield',
   selfPutIntoGraveyardFromAnywhere: 'being put into a graveyard from anywhere',
   enchantedCreatureDies: 'its enchanted creature dying',
+  enchantedPermanentLeavesBattlefield: 'its enchanted permanent leaving the battlefield',
+  selfPutIntoGraveyardFromLibrary: 'being put into a graveyard from a library',
+  oneOrMoreControlledCreaturesAttack: 'one or more controlled creatures attacking',
   enchantedLandBecomesTapped: 'its enchanted land becoming tapped',
   controlledCreatureDealsCombatDamageToPlayer:
     'a creature its controller controls dealing combat damage to a player',
@@ -180,8 +186,12 @@ const TRIGGER_WORDS = {
   selfDealsCombatDamageToCreature: 'dealing combat damage to a creature',
   beginningOfYourUpkeep: "the beginning of its controller's upkeep",
   beginningOfEachPlayersUpkeep: "the beginning of each player's upkeep",
+  beginningOfEachPlayersDrawStep: "the beginning of each player's draw step",
   beginningOfYourEndStep: "the beginning of its controller's end step",
   beginningOfEndStep: 'the beginning of the end step',
+  selfBecomesMonstrous: 'becoming monstrous',
+  selfBecomesRenowned: 'becoming renowned',
+  controlledCreatureBecomesRenowned: 'a creature its controller controls becoming renowned',
   anotherControlledPermanentEnters: 'another permanent its controller controls entering the battlefield',
   controlledLandEnters: 'a land its controller controls entering the battlefield',
   controlledLandSubtypeEnters: 'a land of the declared type entering under its control',
@@ -190,35 +200,122 @@ const TRIGGER_WORDS = {
   anotherCreatureEnters: 'another creature entering the battlefield',
   controlledCreatureDies: 'a creature its controller controlled dying',
   youCastSpell: 'its controller casting a spell',
+  youCastThisSpell: 'its controller casting it',
   youCastSpellTargetingSelf: 'its controller casting a spell that targets it',
   youCastInstantOrSorcery: 'its controller casting an instant or sorcery spell',
   youCastNoncreatureSpell: 'its controller casting a noncreature spell',
   selfDealsCombatDamageToPlayer: 'dealing combat damage to a player',
   selfBlocks: 'blocking',
   enchantedCreatureAttacksOrBlocks: 'its enchanted creature attacking or blocking',
+  enchantedCreatureAttacks: 'its enchanted creature attacking',
+  selfSacrificed: 'being sacrificed',
+  selfIsCycled: 'being cycled',
+  youExertACreature: 'its controller exerting a creature',
+  enchantedPermanentBecomesTapped: 'its enchanted permanent becoming tapped',
+  combatDamageDealtToYouOrPlaneswalkerYouControl:
+    'combat damage being dealt to its controller or a planeswalker they control',
+  opponentDealtDamageBySpellOrPlaneswalkerYouControl:
+    'an opponent being dealt damage by a matching spell or planeswalker they control',
+  permanentDealsDamageToYou: 'a permanent dealing damage to its controller',
+  opponentCastsSpell: 'an opponent casting a spell',
+  youSacrificeAnotherPermanent: 'its controller sacrificing another permanent',
+  artifactPutIntoOpponentGraveyardFromBattlefield:
+    "an artifact being put into an opponent's graveyard from the battlefield",
+  nontokenCreatureDies: 'a nontoken creature dying',
+  nontokenCreaturePutIntoYourGraveyardFromBattlefield:
+    "a nontoken creature being put into its controller's graveyard from the battlefield",
+  opponentLandEnters: "a land entering under an opponent's control",
+  equippedCreatureBecomesBlocked: 'its equipped creature becoming blocked',
+  equipmentBecomesUnattached: 'this Equipment becoming unattached',
+  aPlayerCastsInstantOrSorceryTargetingSingleSubtype:
+    'a player casting an instant or sorcery targeting only a single matching creature',
+  equippedCreatureDealsCombatDamageToPlayer: 'its equipped creature dealing combat damage to a player',
+  equippedCreatureIsDealtDamage: 'its equipped creature being dealt damage',
+  equippedCreatureDies: 'its equipped creature dying',
+  equippedCreatureAttacksAlone: 'its equipped creature attacking alone',
   enchantedCreatureBecomesTarget: 'its enchanted creature becoming the target of a spell or ability',
   selfBlocksCreature: 'blocking a creature',
   selfBlocksOrIsBlockedByGreaterPower: 'meeting a creature with greater power in a block',
+  selfBlocksOrIsBlockedByCreature: 'meeting a creature in a block',
   youGainLife: 'its controller gaining life',
   youDrawCard: 'its controller drawing a card',
   opponentDrawsCard: 'an opponent drawing a card',
   opponentDiscardsCard: 'an opponent discarding a card',
+  aPlayerTapsLandForMana: 'a player tapping a land for mana',
   selfPlusOnePlusOneCounterRemoved: 'a +1/+1 counter being removed from it',
   creatureAttacksYouOrPlaneswalkerYouControl:
     'a creature attacking its controller or a planeswalker they control',
   selfIsDealtDamage: 'being dealt damage',
   selfEntersOrAttacks: 'entering the battlefield or attacking',
+  selfTransformsInto: 'transforming into its other face',
+  selfEntersOrTransformsInto: 'entering the battlefield or transforming into this face',
+  youCreatureCardsPutIntoGraveyardFromLibrary:
+    'creature cards being put into your graveyard from your library',
   aPlayerCastsWhiteSpell: 'a player casting a white spell',
   aPlayerCastsBlueSpell: 'a player casting a blue spell',
   aPlayerCastsBlackSpell: 'a player casting a black spell',
   aPlayerCastsRedSpell: 'a player casting a red spell',
   aPlayerCastsGreenSpell: 'a player casting a green spell',
   opponentDealtNoncombatDamage: 'an opponent of its controller being dealt noncombat damage',
+  opponentDealtDamageByControlledSource:
+    'an opponent being dealt damage by a matching source its controller controls',
+  controlledCreatureWithPowerFourOrGreaterEnters:
+    'a creature its controller controls with power 4 or greater entering the battlefield',
   anotherControlledCreatureWithPowerThreeOrGreaterEnters:
     'another creature its controller controls with power 3 or greater entering the battlefield',
+  anotherControlledCreatureSubtypeEnters:
+    'another creature of the declared type entering under its controller control',
   controllerControlsNoPermanentWithCounter:
     'its controller controlling no permanent with the required counter',
+  selfLoyaltyAtMost: 'having two or fewer loyalty counters on it',
   siegeDefeated: 'its last defense counter being removed',
+  selfBecomesBlocked: 'this creature becoming blocked',
+  selfEntersFromGraveyard: 'entering the battlefield from a graveyard',
+  selfBecomesBlockedByCreature: 'becoming blocked by a creature',
+  selfAttacksOrBlocks: 'attacking or blocking',
+  controlledCreatureAttacks: 'a creature you control attacking',
+  opponentLosesLife: 'an opponent losing life',
+  controlledCreatureBecomesTargetOfInstantOrSorcerySpell:
+    'a creature you control becoming the target of an instant or sorcery spell',
+  equippedCreatureAttacks: 'equipped creature attacking',
+  enchantedCreatureBecomesTargetOfSpell: 'enchanted creature becoming the target of a spell',
+  selfDiesDuringCombat: 'dying during combat',
+  opponentShufflesLibrary: 'an opponent shuffling their library',
+  enchantedPermanentPutIntoGraveyard: 'its enchanted permanent being put into a graveyard',
+  beginningOfEnchantedPermanentsControllersUpkeep:
+    "the beginning of its enchanted permanent's controller's upkeep",
+  landWithLinkedExileNameEntersUnderOpponent:
+    "a land with the same name as the exiled card entering under an opponent's control",
+  youTapLandForMana: 'its controller tapping a land for mana',
+  opponentTapsLandForMana: 'an opponent tapping a land for mana',
+  landAbilityAddsChosenColorMana: "a land's ability adding mana of the chosen color",
+  youCastPhyrexianSpell: 'its controller casting a spell with Phyrexian mana in its cost',
+  youAreDealtDamage: 'its controller being dealt damage',
+  youBecomeTargetOfSpell: 'its controller becoming the target of a spell',
+  opponentSacrificesNontokenPermanent: 'an opponent sacrificing a nontoken permanent',
+  playerSacrificesCreature: 'a player sacrificing a creature',
+  playerCastsSpellOfChosenColor: 'a player casting a spell of the chosen color',
+  creatureWithFlyingAttacks: 'a creature with flying attacking',
+  oneOrMoreCreaturesAttack: 'one or more creatures attacking',
+  controlledCreatureWithPowerAtMostAttacks: 'a creature its controller controls with low power attacking',
+  controlledSpellOrAbilityCountersSpell: 'a spell or ability you control countering a spell',
+  cardPutIntoYourGraveyardFromAnywhere: 'a card being put into your graveyard from anywhere',
+  cardPutIntoOpponentsGraveyardFromAnywhere: "a card being put into an opponent's graveyard from anywhere",
+  controlledSourceDealsDamageToOpponent: 'a source you control dealing damage to an opponent',
+  selfDealsDamageToOpponent: 'dealing damage to an opponent',
+  controlledCreatureDealsCombatDamageToCreature: 'a creature you control dealing combat damage to a creature',
+  beginningOfEachOpponentsEndStep: "the beginning of each opponent's end step",
+  beginningOfEachPlayersEndStep: "the beginning of each player's end step",
+  enchantedCreatureDealsCombatDamageToPlayer: 'enchanted creature dealing combat damage to a player',
+  enchantedCreatureIsDealtDamage: 'enchanted creature being dealt damage',
+  controlledInstantOrSorcerySameNameInGraveyard:
+    'casting an instant or sorcery matching a card in your graveyard',
+  enchantedCreatureBlocks: 'enchanted creature blocking',
+  enchantedPlayerUpkeep: "the beginning of enchanted player's upkeep",
+  enchantedPlayerCastsInstantOrSorcery: 'enchanted player casting an instant or sorcery spell',
+  aPlayerLosesTheGame: 'a player losing the game',
+  subtypeCreatureDealsDamageToYou: 'a matching creature dealing damage to its controller',
+  creatureEntersFromYourGraveyard: 'a creature entering from its controller graveyard',
 } as const;
 
 /*
@@ -373,7 +470,50 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'activates', 'activate')} ${names.card(event.source)} ability ${event.index + 1}${chosenXClause(event.chosenX)}${targetClause(event.targets, names)}.`;
     case 'abilityTriggered':
       if (event.condition === 'cascade') return `${names.card(event.source)}'s Cascade triggers.`;
+      if (event.condition === 'persist') return `${names.card(event.source)}'s Persist triggers.`;
+      if (event.condition === 'undying') return `${names.card(event.source)}'s Undying triggers.`;
+      if (event.condition === 'evoke') return `${names.card(event.source)}'s evoke sacrifice triggers.`;
+      if (event.condition === 'echo') return `${names.card(event.source)}'s Echo triggers.`;
+      if (event.condition === 'vanishingTick')
+        return `${names.card(event.source)}'s Vanishing removes a time counter.`;
+      if (event.condition === 'vanishingSacrifice')
+        return `${names.card(event.source)}'s Vanishing sacrifice triggers.`;
+      if (event.condition === 'suspendTick')
+        return `${names.card(event.source)}'s suspend removes a time counter.`;
+      if (event.condition === 'suspendCast')
+        return `${names.card(event.source)}'s suspend lets its controller cast it.`;
+      if (event.condition === 'miracle') return `${names.card(event.source)}'s Miracle triggers.`;
+      if (event.condition === 'rebound') return `${names.card(event.source)}'s Rebound triggers.`;
+      if (event.condition === 'haunt') return `${names.card(event.source)}'s Haunt triggers.`;
+      if (event.condition === 'livingWeapon') return `${names.card(event.source)}'s Living weapon triggers.`;
+      if (event.condition === 'forMirrodin') return `${names.card(event.source)}'s For Mirrodin! triggers.`;
+      if (event.condition === 'jobSelect') return `${names.card(event.source)}'s Job select triggers.`;
+      if (event.condition === 'bushido') return `${names.card(event.source)}'s Bushido triggers.`;
+      if (event.condition === 'flanking') return `${names.card(event.source)}'s Flanking triggers.`;
+      if (event.condition === 'soulshift') return `${names.card(event.source)}'s Soulshift triggers.`;
+      if (event.condition === 'afterlife') return `${names.card(event.source)}'s Afterlife triggers.`;
+      if (event.condition === 'mobilize') return `${names.card(event.source)}'s Mobilize triggers.`;
+      if (event.condition === 'mentor') return `${names.card(event.source)}'s Mentor triggers.`;
+      if (event.condition === 'training') return `${names.card(event.source)}'s Training triggers.`;
+      if (event.condition === 'stonehewer') return `${names.card(event.source)}'s Stonehewer triggers.`;
+      if (event.condition === 'reflexiveSacrifice')
+        return `${names.card(event.source)}'s destruction ability triggers after the sacrifice.`;
+      if (event.condition === 'selfExerted') return `${names.card(event.source)}'s exert ability triggers.`;
+      if (event.condition === 'replicate') return `${names.card(event.source)}'s Replicate triggers.`;
+      if (event.condition === 'cipher') return `${names.card(event.source)}'s Cipher triggers.`;
+      if (event.condition === 'cumulativeUpkeep')
+        return `${names.card(event.source)}'s cumulative upkeep triggers.`;
+      if (event.condition === 'exploit') return `${names.card(event.source)}'s exploit triggers.`;
+      if (event.condition === 'partnerWith') return `${names.card(event.source)}'s partner with triggers.`;
       return `${names.card(event.source)}'s ability ${event.index + 1} triggers on ${TRIGGER_WORDS[event.condition]}, under ${whose(event.player, names)} control.`;
+    case 'cardSuspended':
+      return `${acts(event.player, names, 'suspends', 'suspend')} ${names.card(event.oid)} with ${String(event.time)} time counter${event.time === 1 ? '' : 's'}.`;
+    case 'cardForetold':
+      return `${acts(event.player, names, 'foretells', 'foretell')} a card face down.`;
+    case 'creatureExploited':
+      return `${names.card(event.exploiter)} exploits ${names.card(event.exploited)}.`;
+    case 'timeCounterRemoved':
+      return `A time counter is removed from ${names.card(event.oid)}; ${String(event.remaining)} left.`;
     case 'triggerModeChosen':
       return `${names.card(event.source)}'s triggered ability goes on the stack with mode ${String(event.mode + 1)} chosen.`;
     case 'triggerTargetsChosen':
@@ -418,6 +558,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
         : event.loyalty === undefined
           ? `${names.card(event.oid)} now has ${event.plusOnePlusOne} +1/+1 and ${event.minusOneMinusOne} -1/-1 counters.`
           : `${names.card(event.oid)} now has ${event.loyalty} loyalty counter${event.loyalty === 1 ? '' : 's'}.`;
+    case 'countersPlaced':
+      return `${names.player(event.by)} ${acts(event.by, names, 'puts', 'put')} ${event.count} ${COUNTER_DECLARATIONS[event.counter].printName} counter${event.count === 1 ? '' : 's'} on ${names.card(event.oid)}.`;
     case 'battleDefeated':
       return `${names.card(event.oid)} is defeated.`;
     case 'counterRemoved':
@@ -440,7 +582,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
         : `${names.card(event.targetOid)} gets ${event.power >= 0 ? '+' : ''}${event.power}/${event.toughness >= 0 ? '+' : ''}${event.toughness} in layer ${event.layer}.`;
     case 'permanentAnimated': {
       const colors = event.colors.map((color) => COLOR_WORDS[color]).join(' and ');
-      return `${names.card(event.targetOid)} becomes a ${event.power}/${event.toughness} ${colors} ${event.subtypes.join(' ')} creature in addition to its other types for as long as ${names.card(event.sourceOid)} remains on the battlefield.`;
+      const traits = [colors, ...event.subtypes].filter((word) => word !== '').join(' ');
+      return `${names.card(event.targetOid)} becomes a ${event.power}/${event.toughness} ${traits === '' ? '' : `${traits} `}creature in addition to its other types for as long as ${names.card(event.sourceOid)} remains on the battlefield.`;
     }
     case 'controlEffectAdded':
       return `${names.player(event.controller)} gains control of ${names.card(event.targetOid)} in layer ${event.layer}.`;
@@ -448,6 +591,14 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${names.card(event.targetOid)} becomes a ${event.subtype} in addition to its other types in layer ${event.layer}.`;
     case 'keywordGranted':
       return `${names.card(event.targetOid)} gains ${GRANTABLE_KEYWORD_PRINT_NAMES[event.keyword]} in layer ${event.layer}.`;
+    case 'becameMonstrous':
+      return `${names.card(event.oid)} becomes monstrous with ${String(event.count)} +1/+1 counter${event.count === 1 ? '' : 's'}.`;
+    case 'becameRenowned':
+      return `${names.card(event.oid)} becomes renowned with ${String(event.count)} +1/+1 counter${event.count === 1 ? '' : 's'}.`;
+    case 'protectionGranted':
+      return `${names.card(event.targetOid)} gains protection from ${COLOR_WORDS[event.color]} in layer ${event.layer}.`;
+    case 'playerProtectionGranted':
+      return `${acts(event.player, names, 'gains', 'gain')} protection from ${COLOR_WORDS[event.color]} until end of turn.`;
     case 'keywordAbilityRemoved':
       return `${names.card(event.targetOid)} loses defender in layer ${event.layer}.`;
     case 'continuousEffectsExpired':
@@ -487,6 +638,10 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'mills', 'mill')} ${listPhrase(event.oids.map((oid) => names.card(oid)))}.`;
     case 'cardsScried':
       return `${acts(event.player, names, 'scries', 'scry')} ${event.count}, putting ${event.bottom} on the bottom.`;
+    case 'creaturesPaired':
+      return `${names.card(event.oid)} becomes paired with ${names.card(event.partner)}.`;
+    case 'explored':
+      return `${names.card(event.oid)} explores${event.land ? ', revealing a land card' : ', revealing a nonland card'}.`;
     case 'cardsSurveilled':
       return `${acts(event.player, names, 'surveils', 'surveil')} ${event.count}, putting ${event.graveyard} in the graveyard.`;
     case 'coinFlipped':
@@ -495,6 +650,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'rolls', 'roll')} a ${event.natural} on a d${event.sides} for ${names.card(event.sourceOid)}, ${event.total} in total.`;
     case 'popularityGained':
       return `${acts(event.player, names, 'gains', 'gain')} ${event.amount} popularity, ${event.total} in all.`;
+    case 'monarchChanged':
+      return `${acts(event.player, names, 'becomes', 'become')} the monarch.`;
     case 'cardsDiscarded':
       return `${acts(event.player, names, 'discards', 'discard')} ${listPhrase(event.oids.map((oid) => names.card(oid)))}.`;
     case 'handRevealed':
@@ -549,6 +706,28 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
           )} on the bottom of ${ownFor(event.player, names)} library.`;
     case 'damageCleared':
       return `Marked damage wears off at the end of turn ${event.turn}.`;
+    case 'cardCycled':
+      return `${acts(event.player, names, 'cycles', 'cycle')} ${names.card(event.oid)}.`;
+    case 'creatureExerted':
+      return `${acts(event.player, names, 'exerts', 'exert')} ${names.card(event.oid)}.`;
+    case 'energyChanged':
+      return event.delta >= 0
+        ? `${acts(event.player, names, 'gets', 'get')} ${String(event.delta)} energy (now ${String(event.total)}).`
+        : `${acts(event.player, names, 'pays', 'pay')} ${String(-event.delta)} energy (now ${String(event.total)}).`;
+    case 'creatureCrewedVehicle':
+      return `${names.card(event.crewOid)} crews ${names.card(event.vehicleOid)}.`;
+    case 'turnedFaceUp':
+      return `${acts(event.controller, names, 'turns', 'turn')} ${names.card(event.oid)} face up.`;
+    case 'doorUnlocked':
+      return `${acts(event.controller, names, 'unlocks', 'unlock')} door ${String(event.door + 1)} of ${names.card(event.oid)}.`;
+    case 'outlastActivated':
+      return `${acts(event.controller, names, 'activates', 'activate')} ${names.card(event.oid)}'s outlast ability.`;
+    case 'cardsExiledFromGraveyard':
+      return `${String(event.count)} card${event.count === 1 ? '' : 's'} exiled from ${names.player(event.player)}'s graveyard.`;
+    case 'lookedAt':
+      return event.aspect === 'hand'
+        ? `${acts(event.player, names, 'looks', 'look')} at ${names.player(event.target as PlayerId)}'s hand.`
+        : `${acts(event.player, names, 'looks', 'look')} at a face-down permanent.`;
     case 'emblemCreated':
       return `${acts(event.player, names, 'gets', 'get')} ${event.name}.`;
     case 'delayedZoneChangeScheduled':
@@ -579,6 +758,23 @@ function castingCostWords(
       return 'the alternative cost';
     case 'overload':
       return 'its overload cost';
+    case 'bestow':
+      return 'its bestow cost';
+    case 'flashback':
+    case 'grantedFlashback':
+      return 'its flashback cost';
+    case 'retrace':
+      return 'retrace';
+    case 'jumpStart':
+      return 'jump-start';
+    case 'escape':
+      return 'its escape cost';
+    case 'evoke':
+      return 'its evoke cost';
+    case 'foretell':
+      return 'its foretell cost';
+    case 'miracle':
+      return 'its miracle cost';
     case 'withoutMana':
       return 'no mana payment';
     default:
@@ -591,6 +787,24 @@ export function describeAction(action: Action, names: LogNames): string {
   switch (action.type) {
     case 'passPriority':
       return 'pass priority';
+    case 'suspendCard':
+      return `suspend ${names.card(action.oid)}`;
+    case 'foretellCard':
+      return `foretell ${names.card(action.oid)}`;
+    case 'castMorph':
+      return `cast ${names.card(action.oid)} face down`;
+    case 'turnFaceUp':
+      return `turn ${names.card(action.oid)} face up`;
+    case 'unlockDoor':
+      return `unlock door ${String(action.door + 1)} of ${names.card(action.oid)}`;
+    case 'activateNinjutsu':
+      return `ninjutsu ${names.card(action.oid)} returning ${names.card(action.returnAttacker)}`;
+    case 'answerEntryRevealSubtype':
+      return action.reveal ? 'reveal a matching card from hand' : 'do not reveal';
+    case 'activateMomir':
+      return `activate Momir (X=${String(action.x)}), discarding ${names.card(action.discard)}`;
+    case 'activateJhoira':
+      return `activate Jhoira (${action.kind}), discarding ${names.card(action.discard)}`;
     case 'playLand':
       return `play ${names.card(action.oid)}`;
     case 'castSpell': {
@@ -601,10 +815,28 @@ export function describeAction(action: Action, names: LogNames): string {
       const discarded = action.discards ?? [];
       const discard =
         discarded.length === 0 ? '' : ` discarding ${listPhrase(discarded.map((oid) => names.card(oid)))}`;
-      return `cast ${names.card(action.oid)}${chosenXClause(action.x)}${cost}${sacrifice}${discard}${targetClause(action.targets, names, action.multiTargets, action.damageAllocations)}`;
+      const exiled = action.exiles ?? [];
+      const exile =
+        exiled.length === 0
+          ? ''
+          : ` exiling ${listPhrase(exiled.map((oid) => names.card(oid)))} from ${action.castingCost === 'evoke' ? 'hand' : 'graveyard'}`;
+      const revealed = action.reveals ?? [];
+      const reveal =
+        revealed.length === 0
+          ? ''
+          : ` revealing ${listPhrase(revealed.map((oid) => names.card(oid)))} from hand`;
+      return `cast ${names.card(action.oid)}${chosenXClause(action.x)}${cost}${sacrifice}${discard}${exile}${reveal}${targetClause(action.targets, names, action.multiTargets, action.damageAllocations)}`;
     }
-    case 'activateManaAbility':
-      return `tap ${names.card(action.oid)} for ${action.amount === undefined ? '' : `${String(action.amount)} `}${manaWord(action.color)}`;
+    case 'activateManaAbility': {
+      const taps = action.taps ?? [];
+      const sacrifices = action.sacrifices ?? [];
+      const tapped = taps.length === 0 ? '' : ` tapping ${listPhrase(taps.map((oid) => names.target(oid)))}`;
+      const sacrificed =
+        sacrifices.length === 0
+          ? ''
+          : ` sacrificing ${listPhrase(sacrifices.map((oid) => names.target(oid)))}`;
+      return `tap ${names.card(action.oid)} for ${action.amount === undefined ? '' : `${String(action.amount)} `}${manaWord(action.color)}${tapped}${sacrificed}`;
+    }
     case 'activateAbility':
       // The index rather than the printed line: a viewer holds a card
       // dictionary, not a renderer, and a log that re-derived oracle text
@@ -651,6 +883,10 @@ export function describeAction(action: Action, names: LogNames): string {
         : `begin with ${names.card(action.oid)} on the battlefield`;
     case 'chooseTriggerMode':
       return `choose mode ${String(action.mode + 1)} for ${names.card(action.oid)}`;
+    case 'answerMiracleReveal':
+      return action.reveal
+        ? `reveal ${names.card(action.oid)} for its miracle cost`
+        : `keep ${names.card(action.oid)} hidden`;
     case 'chooseTriggerTargets':
       return `aim ${names.card(action.oid)}${targetClause(action.targets, names, action.multiTargets, action.damageAllocations)}`;
     case 'answerOptionalTrigger':
@@ -665,6 +901,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.returnToCommand
         ? 'move the commander to the command zone'
         : 'leave the commander in the destination zone';
+    case 'chooseExert':
+      return action.exert ? 'exert the attacking creature' : 'do not exert the attacking creature';
     case 'keepLegend':
       // Every option under this decision names the same card, so this line is
       // one `optionLabels` always disambiguates by object id. That is right: the
@@ -675,6 +913,14 @@ export function describeAction(action: Action, names: LogNames): string {
     // made it happen — the seat in the subject is the one who chose.
     case 'sacrificePermanent':
       return `sacrifice ${names.card(action.oid)}`;
+    case 'chooseOptionalSacrifice':
+      return action.oid === null ? 'decline to sacrifice' : `sacrifice ${names.card(action.oid)}`;
+    case 'choosePermanentToKeep':
+      return `keep ${names.card(action.oid)}`;
+    case 'assignPermanentToPile':
+      return `put ${names.card(action.oid)} in ${action.pile === 0 ? 'the first' : 'the second'} pile`;
+    case 'chooseSacrificePile':
+      return `sacrifice ${action.pile === 0 ? 'the first' : 'the second'} pile`;
     case 'choosePermanentToUntap':
       return action.oid === null ? 'finish choosing permanents to untap' : `untap ${names.card(action.oid)}`;
     case 'chooseProliferate':
@@ -689,6 +935,8 @@ export function describeAction(action: Action, names: LogNames): string {
     case 'chooseTopLibraryShuffle':
       return action.shuffle ? 'shuffle their library' : 'leave their library in order';
     case 'selectFromTopLibrary':
+      if (action.alsoChosen !== undefined)
+        return `put ${String(1 + action.alsoChosen.length)} cards into their hand`;
       return action.chosen === null
         ? 'take no card and order the rest'
         : `take ${names.card(action.chosen)} and order the rest`;
@@ -697,7 +945,13 @@ export function describeAction(action: Action, names: LogNames): string {
     case 'chooseTopLibraryPile':
       return `choose pile ${String(action.pile + 1)}`;
     case 'searchLibrary':
-      return action.found === null ? 'find nothing' : `take ${names.card(action.found)}`;
+      return action.answer === 'decline'
+        ? 'decline to search'
+        : action.answer === 'accept'
+          ? 'search their library'
+          : action.found === null
+            ? 'find nothing'
+            : `take ${names.card(action.found)}`;
     case 'chooseSearchDestination':
       return `assign ${names.card(action.one)} to the one-card destination`;
     // "take nothing", where the search above says "find nothing": failing to
@@ -710,6 +964,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.chosen === null
         ? 'choose no card from hand'
         : `choose ${names.card(action.chosen)} from hand`;
+    case 'chooseSoulbondPair':
+      return action.partner === null ? 'decline to pair' : `pair with ${names.card(action.partner)}`;
     case 'chooseFromBattlefield':
       return `return ${names.card(action.chosen)} to its owner's hand`;
     case 'choosePopulateToken':
@@ -744,6 +1000,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return `put the entry counter on ${names.card(action.permanent)}`;
     case 'chooseEntryAuraHost':
       return `have ${names.card(action.oid)} enter attached to ${names.card(action.host)}`;
+    case 'chooseTriggerNext':
+      return `put trigger ${String(action.position + 1)} on the stack next`;
     case 'chooseEntryTimestampNext':
       return `give ${names.card(action.oid)} the next timestamp among simultaneous entrants`;
     case 'chooseEntryCharacteristics':
@@ -757,16 +1015,52 @@ export function describeAction(action: Action, names: LogNames): string {
         ? `pay ${String(action.life)} life as ${names.card(action.oid)} enters`
         : `have ${names.card(action.oid)} enter tapped without paying ${String(action.life)} life`;
     }
+    case 'chooseEntryLandSacrifice':
+      return action.sacrifices === null
+        ? `put ${names.card(action.oid)} into its owner's graveyard without entering`
+        : `sacrifice ${listPhrase(action.sacrifices.map((oid) => names.target(oid)))} to put ${names.card(action.oid)} onto the battlefield`;
+    case 'chooseEntryCreatureType':
+      return `choose ${action.creatureType} as ${names.card(action.oid)} enters`;
+    case 'chooseEntryBasicLandType':
+      return `choose ${action.basicLandType} as ${names.card(action.oid)} enters`;
     case 'chooseEntryPlayer':
       return `choose ${names.player(action.chosen)} as ${names.card(action.oid)} enters`;
     case 'chooseEntryColors':
       return `choose ${action.colors.join(' and ')} as ${names.card(action.oid)} enters`;
     case 'chooseManaColor':
       return `choose {${action.color}} for the resolving mana effect`;
+    case 'chooseProtectionColor':
+      return `choose protection from ${COLOR_WORDS[action.color]}`;
+    case 'chooseBasicLandType':
+      return `choose ${action.landType}`;
+    case 'chooseGrantKeyword':
+      return `choose ${action.keyword}`;
+    case 'chooseDredge':
+      return action.oid === null ? 'draw normally' : `dredge ${names.card(action.oid)}`;
+    case 'chooseDamageSource':
+      return `choose ${names.card(action.oid)} as the source of the damage`;
+    case 'chooseTapOrUntap':
+      return action.choice === 'decline' ? 'leave the permanent as it is' : `${action.choice} the permanent`;
+    case 'adjustCounterKind':
+      return `${action.direction === 'add' ? 'put' : 'remove'} a ${COUNTER_DECLARATIONS[action.counter].printName} counter ${
+        action.direction === 'add' ? 'on' : 'from'
+      } ${names.card(action.oid)}`;
+    case 'payEnergy':
+      return action.amount === 0 ? 'pay no energy' : `pay ${'{E}'.repeat(action.amount)}`;
+    case 'payXReveal':
+      return action.x === 0 ? 'pay nothing' : `pay {${String(action.x)}} and reveal top ${String(action.x)}`;
+    case 'crewVehicle':
+      return `crew ${names.card(action.oid)}`;
+    case 'chooseLinkedExileCreature':
+      return `put ${names.card(action.oid)} onto the battlefield`;
     case 'allocateDamagePrevention':
-      return `prevent ${String(action.amount)} damage from ${names.card(action.sourceOid)}`;
+      return action.recipient === undefined
+        ? `prevent ${String(action.amount)} damage from ${names.card(action.sourceOid)}`
+        : `redirect ${String(action.amount)} damage from ${names.card(action.sourceOid)} to ${action.recipient.kind === 'player' ? `player ${String(action.recipient.player)}` : names.card(action.recipient.oid)}`;
     case 'concede':
       return 'concede';
+    case 'answerResolutionChoice':
+      return action.option;
     default:
       return assertNever(action, 'describeAction');
   }
@@ -783,6 +1077,8 @@ function actionOid(action: Action): string | null {
     case 'activateAbility':
     case 'keepLegend':
     case 'sacrificePermanent':
+    case 'choosePermanentToKeep':
+    case 'assignPermanentToPile':
     case 'chooseSpellTargets':
     case 'chooseEntryCopy':
     case 'chooseEntryCounterPermanent':
@@ -791,8 +1087,12 @@ function actionOid(action: Action): string | null {
     case 'chooseEntryCharacteristics':
     case 'chooseEntryOptionalCounter':
     case 'chooseEntryPayLife':
+    case 'chooseEntryLandSacrifice':
+    case 'chooseEntryCreatureType':
+    case 'chooseEntryBasicLandType':
     case 'chooseEntryPlayer':
       return action.oid;
+    case 'chooseOptionalSacrifice':
     case 'choosePermanentToUntap':
       return action.oid;
     case 'chooseProliferate':
@@ -841,6 +1141,17 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   openingHandAction: 'chooses which eligible opening-hand cards begin on the battlefield',
   priority: 'holds priority and may act',
   manaColor: 'chooses which color a resolving mana effect produces',
+  tapOrUntap: 'chooses whether to tap, untap, or leave a permanent as it is',
+  resolutionChoice: 'makes a resolution choice',
+  adjustCounterKind: 'chooses whether to add or remove a counter of a kind on a permanent',
+  payEnergy: 'chooses how much energy to pay',
+  payXReveal: 'chooses X mana to pay and reveal',
+  linkedExileCreature: 'chooses an exiled creature card to put onto the battlefield',
+  protectionColor: 'chooses the color a resolving protection grant names',
+  basicLandType: 'chooses the basic land type a resolving land-type override names',
+  grantKeyword: 'chooses the keyword a resolving grant names',
+  dredge: 'decides whether to draw normally or dredge from their graveyard',
+  damageSource: 'chooses the source a resolving damage redirect applies to',
   declareAttackers: 'declares attackers',
   declareBlockers: 'declares blockers',
   orderBlockers: 'orders blockers for damage assignment',
@@ -855,6 +1166,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   unless: 'decides whether to pay the cost a spell aimed at them printed',
   legendRule: 'chooses which of their same-named legendary permanents to keep',
   commanderReturn: 'decides whether to move their commander to the command zone',
+  exertChoice: 'decides whether to exert an attacking creature',
   scry: 'orders the cards they looked at while scrying',
   surveil: 'chooses which looked-at cards to put in the graveyard',
   topLibraryOrder: 'orders the cards they looked at',
@@ -863,6 +1175,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   topLibraryPartition: 'separates revealed cards into piles',
   topLibraryPile: 'chooses one of two piles',
   freeCast: 'chooses how to cast the revealed card without paying its mana cost',
+  miracleReveal: 'decides whether to reveal the card they drew for its miracle cost',
   searchLibrary: 'chooses which card to take out of their library, or to find nothing',
   searchDestination: 'chooses which found card goes to the one-card destination',
   // "a graveyard", not "their graveyard": the effect may read either seat's,
@@ -871,6 +1184,7 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   graveyardChoice: 'chooses which card to take out of a graveyard, or to take none',
   revealedHandChoice: 'chooses from a hand',
   battlefieldChoice: 'chooses which controlled permanent a resolving effect returns',
+  soulbondPair: 'chooses whether to pair a soulbond creature, and with which creature',
   populate: 'chooses which controlled creature token to copy with Populate',
   // Deliberately not "discards down to hand size", which is what `discard`
   // above says: this one is a resolving effect's discard and the seat asked is
@@ -881,16 +1195,24 @@ const DECISION_QUESTIONS: Readonly<Record<DecisionKind, string>> = {
   // this choice with the permanent's controller, unlike `handDiscard`, whose
   // asked seat is sometimes choosing about somebody else's hand.
   permanentSacrifice: 'chooses which of their own permanents a resolving effect sacrifices',
+  optionalSacrifice: 'chooses whether to sacrifice a creature they control',
+  permanentToKeep: 'chooses a permanent of the required type to keep before sacrificing the rest',
+  permanentPiles: 'separates permanents into two piles, or chooses which pile is sacrificed',
   permanentUntap: 'chooses which permanents a resolving effect untaps, or stops choosing',
   proliferate: 'chooses which permanents and players receive more counters',
   entryCopy: 'chooses copied values for an entering permanent',
   entryCounter: 'chooses a permanent to receive an entry counter',
   entryAura: 'chooses what a non-targeted Aura enters attached to',
+  triggerOrder: 'orders their simultaneous triggered abilities',
   entryTimestampOrder: 'orders simultaneous entrants they control by timestamp',
   entryCharacteristics: 'chooses how a creature enters',
   entryOptionalCounter: 'chooses whether a permanent enters with a +1/+1 counter',
   entryPayLife: 'chooses whether to pay life as a permanent enters',
+  entryRevealSubtype: 'chooses whether to reveal a card from hand as a permanent enters',
+  entryLandSacrifice: 'chooses whether to sacrifice two untapped lands before a land enters',
   entryPlayer: 'chooses a player as a permanent enters',
+  entryCreatureType: 'chooses a creature type as a permanent enters',
+  entryBasicLandType: 'chooses a basic land type as a permanent enters',
   entryColors: 'chooses two colors as a permanent enters',
   spellTargets: 'chooses new targets for a spell',
   damagePrevention: 'allocates a finite prevention shield among simultaneous damage sources',

@@ -160,11 +160,11 @@ function focus(node: unknown): void {
   (node as { focus(): void }).focus();
 }
 
-async function withCoarsePointer<T>(body: () => Promise<T>): Promise<T> {
+async function withTabletPointer<T>(body: () => Promise<T>): Promise<T> {
   vi.stubGlobal(
     'matchMedia',
     (query: string): { matches: boolean; addEventListener: () => void; removeEventListener: () => void } => ({
-      matches: query.includes('pointer: coarse'),
+      matches: query === '(pointer: coarse)',
       addEventListener: (): void => undefined,
       removeEventListener: (): void => undefined,
     }),
@@ -273,7 +273,7 @@ describe('the backend-neutral live table', () => {
   it.each([
     ['Play first', 'opaque-local-start'],
     ['Play second', 'opaque-engine-start'],
-  ] as const)('lets the local die-roll winner choose %s', async (choice, expectedMove) => {
+  ] as const)('offers %s in the themed chooser', async (choice, expectedMove) => {
     const base = await openedScript();
     const mulligan: ObservedSession = {
       ...base,
@@ -335,11 +335,13 @@ describe('the backend-neutral live table', () => {
       }),
     );
 
-    expect(await screen.findByText('You won the die roll')).not.toBeNull();
-    expect(screen.getByText('Choose whether to play first or second.')).not.toBeNull();
+    const opening = await screen.findByRole('dialog', { name: 'North chooses who plays first' });
+    expect(within(opening).getByRole('group', { name: 'Legal moves' })).not.toBeNull();
+    expect(screen.queryByText(/die roll/)).toBeNull();
     expect(chooseStart).not.toHaveBeenCalled();
     expect(screen.queryByText('first opaque option')).toBeNull();
     expect(screen.queryByText('second opaque option')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: choice }));
     fireEvent.click(screen.getByRole('button', { name: choice }));
     expect(chooseStart).toHaveBeenCalledOnce();
     expect(chooseStart).toHaveBeenCalledWith(expectedMove);
@@ -935,6 +937,45 @@ describe('the backend-neutral live table', () => {
         DEFAULT_AUTO_PASS,
       ),
     ).toBeNull();
+    expect(
+      automaticBackendPass(
+        {
+          ...session,
+          play: {
+            ...session.play,
+            turnStep: 'beginCombat',
+            objectActions: [{ oid: 'opaque-ability', move: 'play-opaque', category: 'ability' }],
+          },
+        },
+        0,
+        DEFAULT_AUTO_PASS,
+      ),
+    ).toBeNull();
+    expect(
+      automaticBackendPass(
+        {
+          ...session,
+          decision: { ...decision, options: decision.options.slice(0, 2) },
+          play: { ...session.play, turnStep: 'beginCombat' },
+        },
+        0,
+        DEFAULT_AUTO_PASS,
+      ),
+    ).toBe('pass-opaque');
+    expect(
+      automaticBackendPass(
+        {
+          ...session,
+          play: {
+            ...session.play,
+            turnStep: 'beginCombat',
+            objectActions: [{ oid: 'opaque-mana-source', move: 'play-opaque', category: 'mana' }],
+          },
+        },
+        0,
+        DEFAULT_AUTO_PASS,
+      ),
+    ).toBe('pass-opaque');
     expect(automaticBackendPass({ ...session, play: undefined }, 0, DEFAULT_AUTO_PASS)).toBeNull();
   });
 
@@ -1442,16 +1483,16 @@ describe('the backend-neutral live table', () => {
     expect(screen.queryByRole('region', { name: 'Current ask' })).toBeNull();
     fireEvent.click(confirm);
     expect(committed).toHaveBeenCalledWith('opaque-finish-attackers');
-    expect(await screen.findByText('Attackers declared')).not.toBeNull();
+    expect(await screen.findByRole('status', { name: 'Paused on the board' })).not.toBeNull();
+    expect(screen.queryByText('Attackers declared')).toBeNull();
     expect(screen.getByText('North is attacking with 1 creature.')).not.toBeNull();
-    expect(
-      (screen.getByRole('button', { name: 'Pass' }) as unknown as QueryNode).getAttribute('disabled'),
-    ).not.toBeNull();
     expect(continued).not.toHaveBeenCalled();
     const declared = (rendered.container as unknown as QueryRoot).querySelector('[data-state="declared"]');
     expect(declared).not.toBeNull();
     expect(declared?.querySelector('[data-tapped="true"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Priority' })).getByRole('button', { name: 'Continue' }),
+    );
     expect(continued).toHaveBeenCalledWith('opaque-pass-after-attack');
   });
 
@@ -1550,6 +1591,14 @@ describe('the backend-neutral live table', () => {
     const card = await screen.findByRole('button', { name: /^Grizzly Bears\./ });
     expect(screen.getByText('Cast Grizzly Bears')).not.toBeNull();
     fireEvent.click(card);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel casting Grizzly Bears' }));
+    expect(cast).not.toHaveBeenCalled();
+    fireEvent.click(card);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Casting Grizzly Bears' })).getByRole('button', {
+        name: 'Cast Grizzly Bears',
+      }),
+    );
     await waitFor(() => {
       expect(cast).toHaveBeenCalledWith('opaque-cast-bear');
       expect(pay).toHaveBeenCalledWith('opaque-use-forest');
@@ -1795,6 +1844,11 @@ describe('the backend-neutral live table', () => {
     );
 
     fireEvent.click(await screen.findByRole('button', { name: /^Tangled Florahedron\./ }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Casting Tangled Florahedron' })).getByRole('button', {
+        name: 'Cast Tangled Florahedron',
+      }),
+    );
     await waitFor(() => expect(pay).toHaveBeenCalledWith('opaque-use-island'));
 
     const root = rendered.container as unknown as QueryRoot;
@@ -1804,6 +1858,94 @@ describe('the backend-neutral live table', () => {
     expect(root.querySelector(`[data-permanent-key="${island.oid}"]`)?.getAttribute('data-tapped')).toBe(
       'true',
     );
+  });
+
+  it('keeps confirmations with shared contextual card references as noncard answers', async () => {
+    const base = await openedScript();
+    const source = observedObject('payment-source', 'Courier', 'Artifact Creature');
+    const submit = vi.fn<(move: string) => Promise<SubmitResult<ObservedSession>>>();
+    const session: ObservedSession = {
+      ...base,
+      decision: {
+        seat: 0,
+        kind: 'opaque-payment-confirmation',
+        prompt: 'Discard your hand to pay this cost?',
+        complete: true,
+        options: ['Discard your hand', 'Cancel cost payment'].map((text, index) => ({
+          id: `answer-${String(index)}`,
+          text,
+          targets: [{ oid: source.oid, name: source.name }],
+        })),
+      },
+      play: { turnStep: 'precombatMain', passPriority: null, concede: null, objectActions: [] },
+      submit,
+    };
+    render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel cost payment' }));
+    expect(submit).toHaveBeenCalledWith('answer-1');
+  });
+
+  it('stages off-board card choices and confirms their exact mode from the action strip', async () => {
+    const base = await openedScript();
+    const first = observedObject('grave-card', 'Mountain', 'Basic Land — Mountain');
+    const second = observedObject('source-card', 'Island', 'Basic Land — Island');
+    const submit = vi.fn<(move: string) => Promise<SubmitResult<ObservedSession>>>(() =>
+      Promise.resolve({ ok: true, session: { ...base, submitted: 2, decision: null } }),
+    );
+    const session: ObservedSession = {
+      ...base,
+      decision: {
+        seat: 0,
+        kind: 'opaque-card-choice',
+        prompt: 'Choose cards and an order',
+        complete: true,
+        options: [
+          ...['Top', 'Bottom'].map((text) => ({
+            id: `pick-${text}`,
+            text,
+            targets: [first, second].map((object) => ({ oid: object.oid, name: object.name })),
+          })),
+          { id: 'pick-neither', text: 'Cancel', targets: [] },
+        ],
+      },
+      view: {
+        ...base.view,
+        seats: [{ ...base.view.seats[0], graveyard: [first, second] }, base.view.seats[1]],
+      },
+      play: { turnStep: 'precombatMain', passPriority: null, concede: null, objectActions: [] },
+      submit,
+    };
+    const rendered = render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+      }),
+    );
+    const strip = await screen.findByRole('group', { name: 'Card selection' });
+    const confirm = within(strip).getByRole('button', { name: 'Confirm' });
+    expect(within(strip).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+    const root = rendered.container as unknown as QueryRoot;
+    const pressCard = (key: string): void => {
+      const face = root.querySelector(`.mtg-card-choices [data-permanent-key="${key}"] button.mtg-card`);
+      expect(face).not.toBeNull();
+      fireEvent.click(face!);
+    };
+    expect((confirm as unknown as QueryNode).getAttribute('disabled')).not.toBeNull();
+    pressCard(first.oid);
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(within(strip).getByRole('button', { name: 'Clear' }));
+    expect((confirm as unknown as QueryNode).getAttribute('disabled')).not.toBeNull();
+    pressCard(second.oid);
+    pressCard(first.oid);
+    fireEvent.click(within(strip).getByRole('button', { name: 'Bottom' }));
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('pick-Bottom'));
   });
 
   it('opens the shared card-local picker for multiple declared actions without hiding the complete rail', async () => {
@@ -1858,9 +2000,19 @@ describe('the backend-neutral live table', () => {
     const picker = screen.getByRole('group', { name: 'Moves for Mountain' });
     const pickerRoot = picker as unknown as QueryRoot;
     expect(pickerRoot.querySelectorAll('.mtg-choice')).toHaveLength(2);
-    expect(pickerRoot.querySelector('.mtg-btn')).toBeNull();
-    expect(within(picker).getByRole('button', { name: 'First Mountain action' })).not.toBeNull();
-    fireEvent.click(within(picker).getByRole('button', { name: 'Second Mountain action' }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group', { name: 'Moves for Mountain' })).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(firstCard!);
+    const reopened = screen.getByRole('group', { name: 'Moves for Mountain' });
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Inspect' }));
+    expect(screen.getByRole('dialog', { name: 'Mountain, full card' })).not.toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Mountain, full card' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Mountain, full card' })).toBeNull();
+    const confirmed = screen.getByRole('group', { name: 'Moves for Mountain' });
+    expect(within(confirmed).getByRole('button', { name: 'First Mountain action' })).not.toBeNull();
+    fireEvent.click(within(confirmed).getByRole('button', { name: 'Second Mountain action' }));
     expect(submit).toHaveBeenCalledWith('opaque-land-b');
   });
 
@@ -1920,7 +2072,7 @@ describe('the backend-neutral live table', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('scrolls the context rail into view when a coarse tap reads a hand card', async () => {
+  it('opens the full card reader when a tablet tap reads an inert hand card', async () => {
     const base = await openedScript();
     const mountain = observedObject('foreign:hand:mountain:solo', 'Mountain', 'Basic Land — Mountain');
     const session: ObservedSession = {
@@ -1944,7 +2096,7 @@ describe('the backend-neutral live table', () => {
       },
     };
 
-    await withCoarsePointer(async () => {
+    await withTabletPointer(async () => {
       const rendered = render(
         createElement(BackendGame, {
           backend: backendOpening(() => Promise.resolve({ ok: true, session })),
@@ -1963,9 +2115,13 @@ describe('the backend-neutral live table', () => {
 
       focus(card);
       expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: 'Mountain, full card' })).toBeNull();
       fireEvent.click(card!, { detail: 1 });
 
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      const dialog = screen.getByRole('dialog', { name: 'Mountain, full card' });
+      expect(dialog).not.toBeNull();
+      expect(within(dialog).getByRole('button', { name: 'Close' })).not.toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
   });
 
@@ -2126,6 +2282,7 @@ describe('the backend-neutral live table', () => {
             text: 'Choose the observed spell',
             targets: [{ oid: spell.oid, name: spell.name }],
           },
+          { id: 'opaque-player-target', text: 'Choose South', targets: [] },
         ],
         complete: true,
       },
@@ -2135,7 +2292,7 @@ describe('the backend-neutral live table', () => {
         passPriority: null,
         concede: null,
         objectActions: [],
-        seatActions: [],
+        seatActions: [{ seat: 1, move: 'opaque-player-target' }],
       },
       submit,
     };
@@ -2152,7 +2309,16 @@ describe('the backend-neutral live table', () => {
     );
     expect(entry?.getAttribute('data-aimable')).toBe('true');
     fireEvent.click(entry!);
-    expect(submit).toHaveBeenCalledWith('opaque-stack-target-9');
+    expect(entry?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: "South's status" }));
+    expect(entry?.getAttribute('aria-pressed')).toBe('false');
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(entry!);
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Card selection' })).getByRole('button', { name: 'Confirm' }),
+    );
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('opaque-stack-target-9'));
   });
 
   it('opens the exact printed face when a mapped stack spell is inspected', async () => {
@@ -2586,8 +2752,9 @@ describe('the backend-neutral live table', () => {
     render(createElement(BackendGame, { backend: scriptBackend(), table: TABLE }));
     await screen.findByRole('button', { name: 'Advance the clock' });
     fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
-    // The table mounts other live regions (Priority changes), so pick this one out by what it says.
-    expect((await screen.findAllByRole('status')).map(textOf)).toContain(CLOSED_SESSION_LABEL);
+    await waitFor(() => {
+      expect(screen.getAllByRole('status').map(textOf)).toContain(CLOSED_SESSION_LABEL);
+    });
   });
 });
 
@@ -2705,7 +2872,7 @@ describe('the opening roll', () => {
     return { mulligan, turnOne };
   }
 
-  it('says the other seat won the roll when the local seat sat through pregame unasked', async () => {
+  it('announces only the confirmed first player after pregame without claiming a roll winner', async () => {
     const { mulligan } = await pregame();
     render(
       createElement(BackendGame, {
@@ -2716,11 +2883,14 @@ describe('the opening roll', () => {
     await screen.findByText('Opening hand');
     expect(screen.queryByText(/won the die roll/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Keep this hand' }));
-    const notes = await screen.findAllByText('South won the die roll and plays first.');
-    expect(notes.length).toBeGreaterThan(0);
+    const opening = await screen.findByRole('dialog', { name: 'South plays first' });
+    expect(within(opening).queryByText(/won|roll|chooses/)).toBeNull();
+    fireEvent.click(within(opening).getByRole('button', { name: 'Begin' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getAllByText('South plays first').length).toBeGreaterThan(0);
   });
 
-  it('stays quiet when the local seat was the one asked', async () => {
+  it('keeps the chooser separate from the confirmed first player when choosing second', async () => {
     const { mulligan, turnOne } = await pregame();
     const starting: ObservedSession = {
       ...mulligan,
@@ -2748,15 +2918,60 @@ describe('the opening roll', () => {
         table: TABLE,
       }),
     );
-    await screen.findByText('You won the die roll');
+    await screen.findByRole('dialog', { name: 'North chooses who plays first' });
     fireEvent.click(screen.getByRole('button', { name: 'Play second' }));
     await screen.findByText('Opening hand');
     fireEvent.click(screen.getByRole('button', { name: 'Keep this hand' }));
+    const opening = await screen.findByRole('dialog', { name: 'South plays first' });
+    expect(screen.queryByText(/won the die roll/)).toBeNull();
+    fireEvent.click(within(opening).getByRole('button', { name: 'Begin' }));
     await waitFor(() => expect(screen.getByText(`${String(turnOne.submitted)} choices made`)).not.toBeNull());
-    expect(screen.queryByText(/won the die roll and/)).toBeNull();
   });
 
-  it('opens the play-or-draw choice on a shut column without a press on the alert', async () => {
+  it('starts the first stack read timer only after Begin', async () => {
+    const { mulligan, turnOne } = await pregame();
+    const submit = vi.fn<(move: string) => Promise<SubmitResult<ObservedSession>>>(() =>
+      Promise.resolve({ ok: true, session: { ...turnOne, decision: null } }),
+    );
+    const firstStack: ObservedSession = {
+      ...turnOne,
+      view: {
+        ...turnOne.view,
+        stack: [{ ...observedObject('first-upkeep-trigger', 'Upkeep trigger', 'Ability'), controller: 1 }],
+      },
+      submit,
+    };
+    render(
+      createElement(BackendGame, {
+        backend: backendOpening(() =>
+          Promise.resolve({
+            ok: true,
+            session: { ...mulligan, submit: () => Promise.resolve({ ok: true, session: firstStack }) },
+          }),
+        ),
+        table: TABLE,
+      }),
+    );
+    await screen.findByText('Opening hand');
+    vi.useFakeTimers();
+    try {
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Keep this hand' })));
+      expect(screen.getByRole('dialog', { name: 'South plays first' })).not.toBeNull();
+      await act(async () => vi.advanceTimersByTime(2000));
+      expect(submit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Continue' })).not.toBeNull();
+      await act(async () => vi.advanceTimersByTime(1499));
+      expect(submit).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(1));
+      expect(submit).toHaveBeenCalledExactlyOnceWith('opaque-pass');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the play-or-draw choice independently of a shut details column', async () => {
     const { mulligan } = await pregame();
     const starting: ObservedSession = {
       ...mulligan,
@@ -2783,13 +2998,8 @@ describe('the opening roll', () => {
         table: TABLE,
       }),
     );
-    await screen.findByText('You won the die roll');
-    fireEvent.click(screen.getByRole('button', { name: 'Game details' }));
-    expect(
-      (screen.getByRole('button', { name: 'Game details' }) as unknown as QueryNode).getAttribute(
-        'aria-expanded',
-      ),
-    ).toBe('false');
+    await screen.findByRole('dialog', { name: 'North chooses who plays first' });
+    expect(screen.queryByRole('button', { name: 'Game details' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Play first' })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Play second' })).not.toBeNull();
   });
@@ -2905,6 +3115,137 @@ describe('the opening roll', () => {
     expect(screen.queryByText(/opaque-cast-3[12]/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cast Lightning Lash (2 of 2)' }));
     expect(submit).toHaveBeenCalledWith('opaque-cast-32');
+  });
+
+  it('assigns and removes Forge blocks on the board before declaring', async () => {
+    const base = await openedScript();
+    const blocker = observedObject('blocker', 'Guard', 'Creature — Human');
+    const raiders = ['Scout', 'Runner'].map((name, i) => ({
+      ...observedObject(`attacker-${String(i)}`, name, 'Creature — Scout'),
+      attacking: true,
+      controller: 1 as const,
+    }));
+    const submit = vi.fn<(move: string) => Promise<SubmitResult<ObservedSession>>>((move) =>
+      Promise.resolve({ ok: true, session: move === 'done' ? { ...base, decision: null } : frame(move) }),
+    );
+    const frame = (move: string | null): ObservedSession => ({
+      ...base,
+      submitted: move === null ? 1 : move === 'second' ? 2 : 3,
+      view: {
+        ...base.view,
+        turn: { ...base.view.turn, active: 1 },
+        seats: [
+          { ...base.view.seats[0], battlefield: [blocker] },
+          {
+            ...base.view.seats[1],
+            battlefield: raiders.map((raider, i) => ({
+              ...raider,
+              blockedBy: move === 'second' && i === 1 ? [blocker.oid] : [],
+            })),
+          },
+        ],
+      },
+      decision: {
+        seat: 0,
+        kind: 'opaque combat question',
+        prompt: 'Opaque blocker instructions',
+        complete: true,
+        options: [
+          { id: 'done', text: 'Opaque finish', targets: [] },
+          ...(move === 'second'
+            ? [{ id: 'remove', text: 'Opaque remove', targets: [blocker, raiders[1]!] }]
+            : raiders.map((raider, i) => ({
+                id: i === 0 ? 'first' : 'second',
+                text: raider.name,
+                targets: [blocker, raider],
+              }))),
+        ],
+      },
+      play: {
+        turnStep: 'declareBlockers',
+        passPriority: null,
+        concede: null,
+        blockers: { confirm: 'done' },
+        objectActions: (move === 'second' ? ['remove'] : ['first', 'second']).map((id) => ({
+          oid: blocker.oid,
+          move: id,
+          category: 'combat',
+        })),
+      },
+      submit,
+    });
+    const { container } = render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session: frame(null) })),
+        table: TABLE,
+      }),
+    );
+    const card = (key: string): QueryNode | null =>
+      (container as unknown as QueryRoot).querySelector(`[data-permanent-key="${key}"] button.mtg-card`);
+    await screen.findByRole('button', { name: 'Declare blockers' });
+    fireEvent.click(card(blocker.oid)!);
+    expect(submit).not.toHaveBeenCalled();
+    expect((container as unknown as QueryRoot).querySelector('.mtg-picker')).toBeNull();
+    fireEvent.click(card(raiders[1]!.oid)!);
+    await waitFor(() => expect(submit).toHaveBeenLastCalledWith('second'));
+    await screen.findByRole('button', { name: 'Declare blockers' });
+    fireEvent.click(card(blocker.oid)!);
+    await waitFor(() => expect(submit).toHaveBeenLastCalledWith('remove'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Declare blockers' }));
+    await waitFor(() => expect(submit.mock.calls).toEqual([['second'], ['remove'], ['done']]));
+  });
+
+  it('selects the next combat damage recipient by its card', async () => {
+    const base = await openedScript();
+    const source = observedObject('attacker', 'Raider', 'Creature — Human');
+    const blockers = ['Watchguard', 'Gateward'].map((name, index) => ({
+      ...observedObject(`guard-${String(index)}`, name, 'Creature — Human'),
+      controller: 1 as const,
+    }));
+    const submit = vi.fn<(move: string) => Promise<SubmitResult<ObservedSession>>>(() =>
+      Promise.resolve({ ok: true, session: { ...base, submitted: 2, decision: null } }),
+    );
+    const session: ObservedSession = {
+      ...base,
+      submitted: 1,
+      view: {
+        ...base.view,
+        seats: [
+          { ...base.view.seats[0], battlefield: [source] },
+          { ...base.view.seats[1], battlefield: blockers },
+        ],
+      },
+      decision: {
+        seat: 0,
+        kind: 'opaque combat question',
+        prompt: 'Choose damage order',
+        complete: true,
+        options: blockers.map((blocker) => ({ id: blocker.oid, text: blocker.name, targets: [blocker] })),
+      },
+      play: {
+        turnStep: 'declareBlockers',
+        passPriority: null,
+        concede: null,
+        objectActions: blockers.map((blocker) => ({
+          oid: source.oid,
+          move: blocker.oid,
+          category: 'combat',
+        })),
+      },
+      submit,
+    };
+    const { container } = render(
+      createElement(BackendGame, {
+        backend: backendOpening(() => Promise.resolve({ ok: true, session })),
+        table: TABLE,
+      }),
+    );
+    await screen.findByRole('button', { name: /^Gateward\./ });
+    fireEvent.click(
+      (container as unknown as QueryRoot).querySelector('[data-permanent-key="guard-1"] button.mtg-card')!,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(submit.mock.calls).toEqual([['guard-1']]));
   });
 
   it('strips the card identifiers the bridge writes into combat labels', async () => {

@@ -60,9 +60,13 @@ function canonicalize(value: unknown): unknown {
 /**
  * Stable hash of a whole position. Two states with the same fingerprint are
  * the same game position; used by tests to prove `reduce` left its input alone.
+ *
+ * `forcedRun` is left out: it counts how the game reached the position
+ * (`mandatory-loop.ts`), not what the position is.
  */
 export function stateFingerprint(state: GameState): string {
+  const { forcedRun: _run, ...position } = state;
   return createHash('sha256')
-    .update(JSON.stringify(canonicalize({ ...state, objects: objectRecord(state.objects) })), 'utf8')
+    .update(JSON.stringify(canonicalize({ ...position, objects: objectRecord(state.objects) })), 'utf8')
     .digest('hex');
 }

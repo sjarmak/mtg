@@ -56,6 +56,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect } from 'vitest';
 import { Shell } from '../../src/app/Shell';
 import { PRIMARY_MODES } from '../../src/app/router';
+import { PreconPicker } from '../../src/routes/play/PreconPicker';
 import { uiStyleSheet } from '../../src/styles/index';
 import { BOTTOM_NAV_REM } from '../../src/styles/mobile';
 import { TOUCH_TARGET_PX } from '../../src/styles/touch';
@@ -70,10 +71,24 @@ import { browserIt, launchChrome, measurePage, shutdownChrome } from '../support
  * whether or not the page reserved any room for it. A claim that holds when the
  * rule under test is deleted is not a claim.
  */
-function page(play = false): string {
+function page(play = false, chooser = false): string {
   const list = h(
     'div',
     { className: 'mtg-panel' },
+    h(
+      'section',
+      { className: 'mtg-draft' },
+      h(
+        'div',
+        { className: 'mtg-rail__foot', style: { width: '300px' } },
+        h(
+          'button',
+          { className: 'mtg-btn', id: 'long-pick' },
+          'Pick ',
+          h('span', { className: 'mtg-draft__pick-name' }, 'An Extraordinary Creature with a Long Title'),
+        ),
+      ),
+    ),
     ...Array.from({ length: 60 }, (_unused, index) =>
       h('p', { key: index, className: 'mtg-page-note' }, `A row of a list, number ${String(index)}.`),
     ),
@@ -83,6 +98,28 @@ function page(play = false): string {
       play ? 'Play against bot' : 'The last row of the list.',
     ),
   );
+  const picker = h(PreconPicker, {
+    decks: Array.from({ length: 5 }, (_unused, index) => ({
+      id: String(index),
+      name: `Deck ${String(index)}`,
+      plan: 'A deck with a plan and a complete card count.',
+      cards: [],
+      colors: ['U', 'R'] as const,
+      spells: 36,
+      lands: 24,
+      creatures: 19,
+      rares: 14,
+      centerpiece: 'A large creature',
+      complete: true,
+      origin: 'precon' as const,
+      sets: ['TEST'],
+    })),
+    yourDeckId: '0',
+    opponentDeckId: '1',
+    onChooseYours: () => undefined,
+    onChooseTheirs: () => undefined,
+    onPlay: () => undefined,
+  });
   const markup = renderToStaticMarkup(
     h(Shell, {
       ...(play
@@ -90,19 +127,89 @@ function page(play = false): string {
         : ({ mode: 'customize', sub: 'decks' } as const)),
       onSelectMode: () => undefined,
       title: 'MTG Lab',
+      tools: h(
+        'div',
+        { style: { display: 'flex', gap: '4px' } },
+        h('a', { className: 'mtg-btn', href: '#/cards' }, 'Browse cards'),
+        h('button', { className: 'mtg-btn mtg-cardbar__toggle' }, 'Filters'),
+        h('button', { className: 'mtg-btn', hidden: true }, 'Remove item'),
+        h('a', { className: 'mtg-btn', href: '#/cards', hidden: true }, 'Hidden destination'),
+      ),
       children: play
-        ? h('div', { className: 'mtg-play-route' }, h('section', { className: 'mtg-playsection' }, list))
+        ? h(
+            'div',
+            { className: 'mtg-play-route' },
+            h('section', { className: 'mtg-playsection' }, chooser ? picker : list),
+          )
         : list,
     }),
   );
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bottom nav</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}</style></head><body>${markup}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Bottom nav</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}</style></head><body>${markup}</body></html>`;
 }
+
+/**
+ * Non-table shell padding at 844x390 (top/right/bottom/left, CSS px):
+ *
+ * | camera inset | before | symmetric frame |
+ * | --- | --- | --- |
+ * | left 59, bottom 21 | 0/0/21/59 | 0/59/21/59 |
+ * | right 59, bottom 21 | 0/59/21/0 | 0/59/21/59 |
+ * | top 47, bottom 34 after native rotation | 47/0/34/0 | 0/47/34/47 |
+ */
+browserIt(
+  'keeps non-table landscape pages inside symmetric camera gutters',
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mtg-page-camera-'));
+    const file = join(directory, 'index.html');
+    await writeFile(file, page());
+    const chrome = await launchChrome(join(directory, 'chrome'));
+    try {
+      for (const insets of [
+        { top: 0, right: 0, bottom: 21, left: 59 },
+        { top: 0, right: 59, bottom: 21, left: 0 },
+        { top: 47, right: 0, bottom: 34, left: 0 },
+      ]) {
+        const seen = await measurePage(
+          chrome.client,
+          file,
+          844,
+          390,
+          `(() => {
+        const shell = document.querySelector('.mtg-shell');
+        const css = getComputedStyle(shell);
+        const bar = document.querySelector('.mtg-shell__bar').getBoundingClientRect();
+        return { padding: [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft],
+          left: bar.left, right: bar.right, overflow: document.documentElement.scrollWidth - innerWidth };
+      })()`,
+          'landscape page camera clearance',
+          '.mtg-shell',
+          true,
+          { mobile: true, pointer: 'coarse', safeArea: insets },
+        );
+        const gutter = Math.max(insets.top, insets.left, insets.right);
+        expect(seen['padding']).toEqual([
+          '0px',
+          `${String(gutter)}px`,
+          `${String(insets.bottom)}px`,
+          `${String(gutter)}px`,
+        ]);
+        expect(seen['left']).toBe(gutter);
+        expect(seen['right']).toBe(844 - gutter);
+        expect(seen['overflow']).toBe(0);
+      }
+    } finally {
+      await shutdownChrome(chrome);
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+  120_000,
+);
 
 const MEASURE = `(() => {
   const round = (value) => Math.round(value * 100) / 100;
   const modes = document.querySelector('.mtg-modes');
   const main = document.querySelector('.mtg-shell__main');
-  const last = document.getElementById('last-row');
+  const last = document.getElementById('last-row') ?? document.querySelector('.mtg-deckcard:last-child .mtg-deckcard__actions');
   if (modes === null || main === null || last === null) return null;
   const box = modes.getBoundingClientRect();
   const items = [...modes.querySelectorAll('.mtg-modes__item')];
@@ -133,11 +240,31 @@ const MEASURE = `(() => {
     navLeft: round(box.left),
     navRight: round(box.right),
     navHeight: round(box.height),
+    hiddenControlCount: [...document.querySelectorAll('.mtg-btn[hidden]')].filter(item => item.getClientRects().length > 0).length,
+    pickVerbVisible: (() => {
+      const button = document.querySelector('#long-pick');
+      if (button === null) return null;
+      const range = document.createRange();
+      range.setStart(button.firstChild, 0);
+      range.setEnd(button.firstChild, 4);
+      const text = range.getBoundingClientRect();
+      const target = button.getBoundingClientRect();
+      return text.left >= target.left && text.right <= target.right;
+    })(),
+    labelCenterError: round(Math.max(...[...document.querySelectorAll('.mtg-modes__item, .mtg-subs__item, .mtg-btn')].filter(item => item.getClientRects().length > 0).map((item) => {
+      const target = item.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const text = range.getBoundingClientRect();
+      return Math.abs((target.top + target.bottom - text.top - text.bottom) / 2);
+    }))),
     itemCount: items.length,
     itemLabels: items.map((item) => item.textContent),
     shortestItem: round(Math.min(...items.map((item) => item.getBoundingClientRect().height))),
+    shortestSub: round(Math.min(...[...document.querySelectorAll('.mtg-subs__item')].map((item) => item.getBoundingClientRect().height))),
     narrowestItem: round(Math.min(...items.map((item) => item.getBoundingClientRect().width))),
     mainPadEnd: round(parseFloat(getComputedStyle(main).paddingBottom)),
+    mainBottom: round(main.getBoundingClientRect().bottom),
     pageOverflowX: round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
     lastRowCovered: lastBottom > navTop,
     worstLabelOverflow: round(Math.max(...overflow.map((entry) => entry.over))),
@@ -158,11 +285,16 @@ interface Reading {
   readonly navLeft: number;
   readonly navRight: number;
   readonly navHeight: number;
+  readonly hiddenControlCount: number;
+  readonly pickVerbVisible: boolean | null;
+  readonly labelCenterError: number;
   readonly itemCount: number;
   readonly itemLabels: readonly string[];
   readonly shortestItem: number;
+  readonly shortestSub: number;
   readonly narrowestItem: number;
   readonly mainPadEnd: number;
+  readonly mainBottom: number;
   readonly pageOverflowX: number;
   readonly lastRowCovered: boolean;
   readonly worstLabelOverflow: number;
@@ -176,12 +308,14 @@ const SLACK_PX = 0.5;
 const REM_PX = 16;
 
 const PHONE = { width: 390, height: 844, coarse: true } as const;
+const TABLET = { width: 1024, height: 768, coarse: true } as const;
 const DESKTOP = { width: 1440, height: 900, coarse: false } as const;
 
 async function read(
   client: Parameters<typeof measurePage>[0],
   file: string,
   size: { readonly width: number; readonly height: number; readonly coarse: boolean },
+  homeInset = 0,
 ): Promise<Reading> {
   const at = `${String(size.width)}x${String(size.height)}`;
   const seen = (await measurePage(
@@ -193,7 +327,9 @@ async function read(
     at,
     '.mtg-modes',
     true,
-    size.coarse ? { mobile: true, pointer: 'coarse' } : { mobile: false, pointer: 'fine' },
+    size.coarse
+      ? { mobile: true, pointer: 'coarse', safeArea: { top: 0, right: 0, bottom: homeInset, left: 0 } }
+      : { mobile: false, pointer: 'fine' },
   )) as unknown as Reading | null;
   if (seen === null) throw new Error(`${at}: the page drew no mode nav`);
   return seen;
@@ -210,6 +346,19 @@ describe('the destinations on a phone', () => {
       await writeFile(file, page(), 'utf8');
       try {
         const phone = await read(chrome.client, file, PHONE);
+        expect(phone.hiddenControlCount, 'hidden controls became visible').toBe(0);
+        expect(phone.pickVerbVisible, 'a long pick label loses its action verb').toBe(true);
+        expect(phone.labelCenterError, 'labels sit above their button centers').toBeLessThanOrEqual(2);
+        const tablet = await read(chrome.client, file, TABLET);
+        expect(tablet.labelCenterError, 'tablet controls have oversized lower areas').toBeLessThanOrEqual(2);
+        expect(tablet.shortestSub, 'tablet sections are too short to press').toBeGreaterThanOrEqual(44);
+        expect(phone.shortestSub, 'phone sections are too short to press').toBeGreaterThanOrEqual(44);
+        expect(phone.navHeight, 'the dock adds padding beyond its targets and border').toBeCloseTo(45, 0);
+        const safePhone = await read(chrome.client, file, PHONE, 34);
+        expect(safePhone.shortestItem, 'home clearance stretches the tab buttons').toBeCloseTo(44, 0);
+        expect(safePhone.navHeight, 'home clearance is missing or counted twice').toBeCloseTo(79, 0);
+        expect(safePhone.labelCenterError, 'home clearance shifts the tab labels').toBeLessThanOrEqual(2);
+        expect(safePhone.lastRowCovered, 'home clearance covers the final row').toBe(false);
 
         // 1. On the bottom edge, spanning it, holding the four and only the four.
         expect(phone.position, 'the nav is not pinned to the viewport').toBe('fixed');
@@ -262,6 +411,13 @@ describe('the destinations on a phone', () => {
         await writeFile(file, page(true), 'utf8');
         const play = await read(chrome.client, file, PHONE);
         expect(play.lastRowCovered, 'the Play against bot button is under the nav').toBe(false);
+
+        await writeFile(file, page(true, true), 'utf8');
+        const chooser = await read(chrome.client, file, PHONE);
+        expect(chooser.mainBottom, 'the chooser scrollport extends behind the dock').toBeLessThanOrEqual(
+          chooser.navTop,
+        );
+        expect(chooser.lastRowCovered, 'the final deck actions cannot scroll above the dock').toBe(false);
 
         // 5. A desktop window is the bar it always was.
         const desktop = await read(chrome.client, file, DESKTOP);

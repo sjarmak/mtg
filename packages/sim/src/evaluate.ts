@@ -19,7 +19,14 @@ import type {
   Keyword,
   StaticModification,
 } from '@mtg/dsl';
-import { assertNever, cardManaValue, isGrantableKeywordAbilityKind, KEYWORDS, manaValue } from '@mtg/dsl';
+import {
+  assertNever,
+  cardManaValue,
+  isGrantableKeywordAbilityKind,
+  isSagaCard,
+  KEYWORDS,
+  manaValue,
+} from '@mtg/dsl';
 import type { GameObject, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import {
   copiableValuesOf,
@@ -29,6 +36,7 @@ import {
   hasCombatModification,
   hasGrantableKeyword,
   hasKeyword,
+  hasKeywordAbility,
   isDetained,
   opponentOf,
   powerOf,
@@ -119,9 +127,16 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'doubleDamage':
     case 'doubleLifeGain':
     case 'doublePlusOnePlusOneCountersOnCreaturesYouControl':
+    case 'addCountersOnControlledPermanents':
+    case 'addCountersOnYou':
     case 'damageCannotReduceControllerLifeBelow':
     case 'discardedByOpponentEntersBattlefield':
+    case 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard':
+    case 'otherCreaturesYouControlEnterWithCountersEqualToPower':
     case 'preventDamageToSelfAndRemoveCounters':
+    case 'preventDamageToYouFromOpponentSources':
+    case 'shuffleIntoLibraryInsteadOfGraveyard':
+    case 'exileInsteadOfDying':
       return 0;
     // The combat class (`static-modification-class.ts`) is zero for the same
     // scale reason as the replacement effects above: this function prices a
@@ -142,19 +157,74 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'attacksEachCombatIfAble':
     case 'mustBeBlockedIfAble':
     case 'canBlockAnyNumber':
+    case 'canBlockAdditionalCreature':
     case 'canAttackAsThoughNoDefender':
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
+    case 'cantBeBlockedExceptBySubtype':
     case 'cantBeBlockedByFilter':
     case 'cantBeBlockedByLowerPowerThanSource':
+    case 'cantBeBlockedExceptByMinBlockers':
+    case 'cantAttackUnlessDefendingControls':
+    case 'cantAttackDuringExtraTurns':
     case 'addSubtype':
+    case 'addChosenCreatureType':
+    case 'addChosenBasicLandType':
+    case 'grantKeywordToCombatPartners':
+    case 'removeKeywordAbility':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'statBonusFromLinkedExile':
+    case 'becomesArtifactCreature':
+    case 'notACreature':
+    case 'loseAndCantHaveKeyword':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
+    case 'cantAttackUnlessDefendingPlayerControlsLandType':
+    case 'statBonusPerSharedCreatureType':
+    case 'cantBeBlockedByMoreThanOne':
     case 'preventCombatDamage':
+    case 'cantTransform':
     case 'grantTriggeredAbility':
+    case 'grantActivatedAbility':
     case 'grantAnyColorManaAbility':
+    case 'grantManaAbility':
+    case 'gainActivatedAbilitiesOfOtherCreaturesWithCounter':
+    case 'addCardType':
+    case 'hasActivatedAbilitiesOfLinkedExile':
+    case 'cantHaveCounters':
+    case 'preventDamagePutMinusOneCounters':
+    case 'addColorsAndCreatureType':
+    case 'cantBlockSubtype':
+    case 'cantBeBlockedByKeyword':
+    case 'selfDamageCantBePrevented':
+    case 'doubleDamageToOpponentsAndPreventHalfToYou':
+    case 'preventCombatDamageToSelfAndExileTopLibrary':
+    case 'hasActivatedAbilitiesOfExiledCreatureCards':
+    case 'mayChooseNotToUntap':
+    case 'gainsActivatedAbilitiesFromAllGraveyardCreatures':
+    case 'landsWithCounterAreCreatures':
+    case 'cantBeBlockedExceptByCount':
+    case 'doesNotUntap':
+    case 'reduceActivatedAbilityCost':
+    case 'preventDamageToYouAndCreaturesYouControl':
+    case 'opponentsCreaturesEnterTapped':
+    case 'addDamageFromControlledSources':
+    case 'cantBlockWithPowerAtMost':
+    case 'grantSacrificeSourceDamageAbility':
+    case 'nonbasicLandwalk':
+    case 'cantBeBlockedBySubtypes':
+    case 'becomesBasicLandType':
+    case 'ifSelfWouldDiePutOnBottomOfLibrary':
+    case 'creaturesYouControlEnterAsCopyOfSelf':
+    case 'subtypeCombatDamageToPlayerMillsInstead':
+    case 'doesNotUntapDuringUntapStep':
+    case 'preventDamageToYouFromCreatures':
+    case 'animateOtherNonAuraEnchantments':
+    case 'cantBeBlockedExceptByAtLeast':
       return 0;
+    case 'statBonusOfChosenColor':
+      return (modification.power + modification.toughness) * 1.5;
     default:
       return assertNever(modification, 'modificationValue');
   }
@@ -224,6 +294,8 @@ export function printedAbilityValue(config: CastPolicyConfig, ability: Ability):
     case 'staticActivationRule':
       // The named opposing source is unavailable while this card is in hand.
       return 0;
+    case 'exertOnAttack':
+      return ability.effects.length === 0 ? 0.15 : 0.7;
     default:
       return assertNever(ability, 'printedAbilityValue');
   }
@@ -262,10 +334,15 @@ function boardStaticReach(config: CastPolicyConfig, scope: EngineStaticScope): n
     case 'creaturesYouControl':
       return Math.max(0, config.staticAbilityReach - 1);
     case 'otherCreaturesYouControl':
+    case 'otherPermanentsYouControl':
       return config.staticAbilityReach;
     case 'landsYouControl':
     case 'allLands':
     case 'allCreatures':
+    case 'allPermanents':
+    case 'permanentsYouControl':
+    case 'creaturesOpponentsControl':
+    case 'pairedCreatures':
       return 0;
     default:
       return assertNever(scope, 'boardStaticReach');
@@ -379,7 +456,7 @@ export function copiedCreatureValue(config: CastPolicyConfig, state: GameState, 
 export function printedCardValue(config: CastPolicyConfig, card: Card): number {
   if (card.kind === 'creature') return printedCreatureValue(config, card);
   if (card.kind === 'land') return 0;
-  if (card.kind === 'artifact') {
+  if (card.kind === 'artifact' || (card.kind === 'enchantment' && isSagaCard(card))) {
     return config.spellBaseValue + cardManaValue(card) * 0.5 + printedAbilitiesValue(config, card);
   }
   return config.spellBaseValue;
@@ -430,23 +507,46 @@ export interface CombatExchange {
 }
 
 /**
- * Resolves one attacker against one blocker, respecting first strike and
- * deathtouch. First strike is decisive here: a first striker that kills its
- * blocker never takes damage back.
+ * Resolves one attacker against one blocker, respecting first strike, double
+ * strike, deathtouch, and indestructible. First-strike damage is resolved
+ * before regular damage so a creature that dies in step 1 deals no step-2
+ * damage back.
  */
 export function resolveExchange(state: GameState, attacker: ObjectId, blocker: ObjectId): CombatExchange {
   const attackerPower = Math.max(0, powerOf(state, attacker));
   const blockerPower = Math.max(0, powerOf(state, blocker));
   const attackerDeathtouch = hasKeyword(state, attacker, 'deathtouch');
   const blockerDeathtouch = hasKeyword(state, blocker, 'deathtouch');
-  const attackerFirst = hasKeyword(state, attacker, 'firstStrike');
-  const blockerFirst = hasKeyword(state, blocker, 'firstStrike');
+  const attackerDouble = hasKeywordAbility(state, attacker, 'doubleStrike');
+  const blockerDouble = hasKeywordAbility(state, blocker, 'doubleStrike');
+  const attackerFirst = hasKeyword(state, attacker, 'firstStrike') || attackerDouble;
+  const blockerFirst = hasKeyword(state, blocker, 'firstStrike') || blockerDouble;
+  const attackerRegular = !hasKeyword(state, attacker, 'firstStrike') || attackerDouble;
+  const blockerRegular = !hasKeyword(state, blocker, 'firstStrike') || blockerDouble;
+  const attackerIndestructible = hasKeywordAbility(state, attacker, 'indestructible');
+  const blockerIndestructible = hasKeywordAbility(state, blocker, 'indestructible');
 
-  const blockerDies = isLethalDamage(state, blocker, attackerPower, attackerDeathtouch);
-  const attackerDies = isLethalDamage(state, attacker, blockerPower, blockerDeathtouch);
+  let damageToBlocker = 0;
+  let damageToAttacker = 0;
 
-  if (attackerFirst && !blockerFirst && blockerDies) return { attackerDies: false, blockerDies: true };
-  if (blockerFirst && !attackerFirst && attackerDies) return { attackerDies: true, blockerDies: false };
+  if (attackerFirst || blockerFirst) {
+    if (attackerFirst) damageToBlocker += attackerPower;
+    if (blockerFirst) damageToAttacker += blockerPower;
+    const blockerDiesFirst =
+      !blockerIndestructible && isLethalDamage(state, blocker, damageToBlocker, attackerDeathtouch);
+    const attackerDiesFirst =
+      !attackerIndestructible && isLethalDamage(state, attacker, damageToAttacker, blockerDeathtouch);
+    if (attackerDiesFirst || blockerDiesFirst) {
+      return { attackerDies: attackerDiesFirst, blockerDies: blockerDiesFirst };
+    }
+  }
+
+  if (attackerRegular) damageToBlocker += attackerPower;
+  if (blockerRegular) damageToAttacker += blockerPower;
+  const blockerDies =
+    !blockerIndestructible && isLethalDamage(state, blocker, damageToBlocker, attackerDeathtouch);
+  const attackerDies =
+    !attackerIndestructible && isLethalDamage(state, attacker, damageToAttacker, blockerDeathtouch);
   return { attackerDies, blockerDies };
 }
 

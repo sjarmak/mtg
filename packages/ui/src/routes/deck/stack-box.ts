@@ -50,7 +50,7 @@
  * boundary, no query string spelled twice, and a surface that never opts in
  * keeps the constant it has always had.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { STACK_BOX_FROM_PANE, STACK_BOX_SOURCE_PROPERTY } from '../../styles/stack-box';
 import type { StackBox } from './strips';
 
@@ -186,11 +186,13 @@ interface Host {
  */
 export function useStackRoom(): {
   readonly room: StackRoom | null;
+  readonly width: number | null;
   readonly ref: (element: unknown) => void;
 } {
   const [room, setRoom] = useState<StackRoom | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
   const region = useRef<ElementLike | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = globalThis as Host;
     const Observer = host.ResizeObserver;
     const styleOf = host.getComputedStyle;
@@ -199,10 +201,12 @@ export function useStackRoom(): {
     const scrollport = element.parentElement;
     if (scrollport === null) return;
     const measure = (): void => {
+      setWidth(element.clientWidth);
       setRoom(roomOf(element, (target) => styleOf(target)));
     };
     const observer = new Observer(measure);
     observer.observe(scrollport);
+    observer.observe(element);
     measure();
     return (): void => {
       observer.disconnect();
@@ -210,6 +214,7 @@ export function useStackRoom(): {
   }, []);
   return {
     room,
+    width,
     ref: (element: unknown): void => {
       region.current = element as ElementLike | null;
     },

@@ -48,6 +48,9 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
  * Keyed by class, valued by why. Sorted by key so a diff to it is one line.
  */
 const MARKERS: Readonly<Record<string, string>> = {
+  'mtg-basics-disclosure__close':
+    'The Done button that closes the lands disclosure. A .mtg-btn draws it; the ' +
+    'suffix only names it for the markup.',
   'mtg-card__type-kind':
     'The middle segment of the type line, and the one that never drops. Its two ' +
     'siblings are hidden by name at small sizes (styles/card.ts hides ' +
@@ -63,7 +66,9 @@ const MARKERS: Readonly<Record<string, string>> = {
   'mtg-fixtures-picker':
     'The dev fixture harness, which styles itself inline (PICKER_STYLE) rather ' +
     'than through the app sheet, because it is not the app.',
-  'mtg-gamemenu__head': 'A narrower handle beside .mtg-btn, which draws it.',
+  'mtg-limited__details-close':
+    'The close control of the sealed details panel. A .mtg-btn draws it; the suffix ' +
+    'only names it for the markup.',
   'mtg-log__head': 'A narrower handle beside .mtg-browser__head, which draws it.',
   'mtg-log__turn':
     'A list item inside .mtg-log__turns, which is the flex column that lays the ' +
@@ -72,6 +77,15 @@ const MARKERS: Readonly<Record<string, string>> = {
     'The turn number inside .mtg-log__turn-title, which is the row. Its sibling ' +
     '.mtg-log__turn-owner is drawn because it is the muted half; this is the ' +
     'plain half.',
+  'mtg-playsection__note':
+    'The curated Momir note, a plain paragraph of running text in the section it sits ' +
+    'in, which draws its own frame.',
+  'mtg-sample__close':
+    'The close control of the sample hand panel. A .mtg-btn draws it; the suffix only ' +
+    'names it for the markup.',
+  'mtg-scry-card__fallback':
+    'The card name shown in place of a face that has not loaded. It is running text ' +
+    'inside .mtg-scry-card, which draws the frame.',
   'mtg-seat-rail__poison-label':
     'The word beside the figure. .mtg-seat-rail__poison is the row and carries ' +
     'the size, the faint color and the three data-tone recolorings; ' +
@@ -80,6 +94,9 @@ const MARKERS: Readonly<Record<string, string>> = {
   'mtg-setpick--only':
     'The one-set case, where the picker is a static span rather than a select. ' +
     '.mtg-setpick does the layout and there is no control to restyle.',
+  'mtg-stack__state':
+    'The spoken resolution state beside .mtg-sr-only, which hides it visually. ' +
+    'The stack compaction rig uses this hook to verify that it stays spoken only.',
   'mtg-steps':
     'A test hook for the stepwise panel beside .mtg-picker and .mtg-cast, ' +
     'which draw its box and contents.',

@@ -12,138 +12,180 @@ const sources: readonly PlaySource[] = [
   { kind: 'cube', stem: LEGACY_CUBE_FORMAT, name: 'MTGO Legacy Cube' },
 ];
 
-function printedSources(count: number): readonly PlaySource[] {
-  return Array.from({ length: count }, (_, index): PlaySource => ({
-    kind: 'printed',
-    stem: `printed:set-${String(index + 1)}`,
-    name: `Printed format ${String(index + 1)}`,
-  }));
-}
-
-/** The attribute a node carries, without the DOM lib (`./opponent-choice.test.ts`). */
 function attr(node: unknown, name: string): string | null {
-  return (node as { readonly getAttribute: (name: string) => string | null }).getAttribute(name);
+  return (node as { getAttribute(name: string): string | null }).getAttribute(name);
 }
 
-/** The text under a node, on the same terms. */
-function text(node: unknown): string {
-  return (node as { readonly textContent: string | null }).textContent ?? '';
+function text(node: unknown): string | null {
+  return (node as { textContent: string | null }).textContent;
 }
 
 afterEach(cleanup);
 
-it('names every source and marks the one this section is showing', () => {
-  render(h(SourceChoice, { sources, selected: 'printed:akh-hou', onSource: () => undefined }));
-  expect(screen.getByRole('heading', { level: 2, name: 'Playing with' })).toBeTruthy();
-  const group = screen.getByRole('group', { name: SOURCE_CHOICE_LABEL });
-  expect(screen.getByRole('heading', { level: 3, name: 'Generated sets' })).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 3, name: 'Magic printed formats' })).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 3, name: 'Cube' })).toBeTruthy();
-  expect(text(group)).toContain('MTGO Legacy Cube');
-  expect(attr(screen.getByRole('button', { name: 'the flagship set' }), 'aria-pressed')).toBe('false');
-  const chosen = screen.getByRole('button', { name: 'Amonkhet / Hour of Devastation' });
-  expect(attr(chosen, 'aria-pressed')).toBe('true');
-  expect(attr(chosen, 'data-selected')).toBe('true');
+it('offers every source in Custom, DSL, and Forge groups with native selected state, not pills', () => {
+  render(h(SourceChoice, { sources, selected: 'printed:akh-hou', onSource: vi.fn() }));
+  const picker = screen.getByRole('combobox', { name: SOURCE_CHOICE_LABEL });
+  expect((picker as unknown as { value: string }).value).toBe('printed:akh-hou');
+  expect(within(screen.getByRole('group', { name: 'Custom' })).getAllByRole('option')).toHaveLength(1);
+  expect(within(screen.getByRole('group', { name: /^Forge$/ })).getAllByRole('option')).toHaveLength(2);
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
-it('draws nothing when there is one source or none, because that is not a choice', () => {
-  const { container } = render(
-    h(SourceChoice, { sources: sources.slice(0, 1), selected: 'xmp', onSource: () => undefined }),
+it('keeps the single-source and empty-section behavior', () => {
+  const { container, rerender } = render(
+    h(SourceChoice, { sources: sources.slice(0, 1), selected: 'xmp', onSource: vi.fn() }),
   );
   expect(text(container)).toBe('');
-  cleanup();
-  const empty = render(h(SourceChoice, { sources: [], selected: null, onSource: () => undefined }));
-  expect(text(empty.container)).toBe('');
+  rerender(h(SourceChoice, { sources: [], selected: null, onSource: vi.fn() }));
+  expect(text(container)).toBe('');
 });
 
-it('hands the pressed chip’s stem back', () => {
+it('searches case-insensitively without changing selection and returns the chosen stem', () => {
   const onSource = vi.fn();
-  render(h(SourceChoice, { sources, selected: 'xmp', onSource }));
-  fireEvent.click(screen.getByRole('button', { name: 'MTGO Legacy Cube' }));
-  expect(onSource).toHaveBeenCalledWith(LEGACY_CUBE_FORMAT);
+  const { rerender } = render(h(SourceChoice, { sources, selected: 'xmp', onSource }));
+  const search = screen.getByRole('combobox', { name: 'Search formats' });
+  fireEvent.change(search, { target: { value: '  LEGACY  ' } });
+  expect(screen.queryByRole('option', { name: 'the flagship set (DSL)' })).toBeNull();
+  expect(text(screen.getByRole('status'))).toContain('Selected: the flagship set (DSL)');
+  expect(onSource).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', { name: 'MTGO Legacy Cube (Forge)' }),
+  );
+  expect(onSource).toHaveBeenCalledExactlyOnceWith(LEGACY_CUBE_FORMAT);
+  rerender(h(SourceChoice, { sources, selected: LEGACY_CUBE_FORMAT, onSource }));
+  fireEvent.change(search, { target: { value: '' } });
+  const list = within(screen.getByRole('listbox'));
+  expect(list.getByRole('option', { name: 'MTGO Legacy Cube (Forge)', selected: true })).toBeTruthy();
+  expect(list.getAllByRole('option')).toHaveLength(3);
 });
 
-it('keeps an unavailable source visible, disabled, and explained', () => {
+it('announces an empty search and restores all options on clear without changing format', () => {
   const onSource = vi.fn();
-  const unavailable: readonly PlaySource[] = [
-    {
-      kind: 'printed',
-      stem: 'printed:no-draft',
-      name: 'Unavailable format',
-      unavailableReason: 'Draft is not available for this printed format.',
-    },
-  ];
-  render(h(SourceChoice, { sources: unavailable, selected: null, onSource }));
-  const row = screen.getByRole('button', { name: /Unavailable format/u });
-  expect(attr(row, 'aria-disabled')).toBe('true');
-  expect(text(row)).toContain('Draft is not available for this printed format.');
-  fireEvent.click(row);
+  render(h(SourceChoice, { sources, selected: 'printed:akh-hou', onSource }));
+  const search = screen.getByRole('combobox', { name: 'Search formats' });
+  fireEvent.change(search, { target: { value: 'no such format' } });
+  expect(attr(screen.getByRole('combobox', { name: SOURCE_CHOICE_LABEL }), 'disabled')).not.toBeNull();
+  expect(within(screen.getByRole('listbox')).getByText('No matching formats')).toBeTruthy();
+  expect(text(screen.getByRole('status'))).toContain('0 matching formats');
+  expect(onSource).not.toHaveBeenCalled();
+  fireEvent.change(search, { target: { value: '' } });
+  expect(
+    within(screen.getByRole('listbox')).getByRole('option', {
+      name: 'Amonkhet / Hour of Devastation (Forge)',
+      selected: true,
+    }),
+  ).toBeTruthy();
+});
+
+it('retains and explains unavailable formats without letting search select one', () => {
+  const onSource = vi.fn();
+  render(
+    h(SourceChoice, {
+      sources: [
+        {
+          kind: 'printed',
+          stem: 'printed:no-draft',
+          name: 'Unavailable format',
+          unavailableReason: 'Draft is not available.',
+        },
+      ],
+      selected: null,
+      onSource,
+    }),
+  );
+  const option = screen.getByRole('option', { name: /Unavailable format \(Forge\)/u });
+  expect(attr(option, 'disabled')).not.toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: SOURCE_CHOICE_LABEL }), {
+    target: { value: 'printed:no-draft' },
+  });
   expect(onSource).not.toHaveBeenCalled();
 });
 
-it('separates duplicate generated and printed names by their named groups', () => {
-  const duplicateSources: readonly PlaySource[] = [
-    { kind: 'kernel', stem: 'm11', name: 'Magic 2011', origin: 'official' },
-    { kind: 'printed', stem: 'printed:m11', name: 'Magic 2011' },
-  ];
-  render(h(SourceChoice, { sources: duplicateSources, selected: 'm11', onSource: () => undefined }));
-  const generated = screen.getByRole('group', { name: 'Generated sets' });
-  const printed = screen.getByRole('group', { name: 'Magic printed formats' });
-  expect(within(generated).getByRole('button', { name: 'Magic 2011' })).toBeTruthy();
-  expect(within(printed).getByRole('button', { name: 'Magic 2011' })).toBeTruthy();
-});
-
-it('keeps eight printed formats as chips', () => {
-  const printed = printedSources(8);
-  render(
-    h(SourceChoice, {
-      sources: [...printed, { kind: 'cube', stem: LEGACY_CUBE_FORMAT, name: 'MTGO Legacy Cube' }],
-      selected: 'printed:set-1',
-      onSource: () => undefined,
-    }),
-  );
-  expect(screen.queryByRole('combobox', { name: 'Magic printed formats' })).toBeNull();
-  expect(screen.getAllByRole('button')).toHaveLength(9);
-});
-
-it('puts more than eight printed formats in a native select and returns its choice', () => {
+it('opens grouped suggestions immediately, navigates enabled matches and commits only an explicit choice', () => {
   const onSource = vi.fn();
-  const printed = printedSources(9);
   render(
     h(SourceChoice, {
-      sources: [sources[0]!, ...printed],
+      sources: [
+        sources[0]!,
+        {
+          kind: 'printed',
+          stem: 'printed:closed',
+          name: 'Unavailable format',
+          unavailableReason: 'Draft is unavailable.',
+        },
+        sources[1]!,
+        sources[2]!,
+      ],
       selected: 'xmp',
       onSource,
     }),
   );
-  const picker = screen.getByRole('combobox', { name: 'Magic printed formats' });
-  expect((picker as unknown as { readonly value: string }).value).toBe('');
-  expect(screen.getAllByRole('option')).toHaveLength(10);
-  expect(screen.getByRole('button', { name: 'the flagship set' })).toBeTruthy();
-  fireEvent.change(picker, { target: { value: 'printed:set-9' } });
-  expect(onSource).toHaveBeenCalledWith('printed:set-9');
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  fireEvent.focus(input);
+  expect(attr(input, 'aria-expanded')).toBe('true');
+  const list = screen.getByRole('listbox');
+  expect(attr(input, 'aria-controls')).toBe(attr(list, 'id'));
+  expect(within(list).getByRole('group', { name: 'Custom' })).toBeTruthy();
+  expect(within(list).getByRole('group', { name: /^Forge$/ })).toBeTruthy();
+  fireEvent.click(within(list).getByRole('option', { name: /Unavailable format \(Forge\)/u }));
+  expect(onSource).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onSource).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  const match = within(list).getByRole('option', { name: 'Amonkhet / Hour of Devastation (Forge)' });
+  expect(attr(input, 'aria-activedescendant')).toBe(attr(match, 'id'));
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onSource).toHaveBeenCalledExactlyOnceWith('printed:akh-hou');
+  expect(screen.queryByRole('listbox')).toBeNull();
 });
 
-it('shows the selected printed format in the native select', () => {
-  const printed = printedSources(9);
-  render(h(SourceChoice, { sources: printed, selected: 'printed:set-9', onSource: () => undefined }));
-  const picker = screen.getByRole('combobox', { name: 'Magic printed formats' });
-  expect((picker as unknown as { readonly value: string }).value).toBe('printed:set-9');
+it('dismisses an uncommitted query on Escape or outside focus and clears without selecting', () => {
+  const onSource = vi.fn();
+  render(h(SourceChoice, { sources, selected: 'xmp', onSource }));
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  fireEvent.change(input, { target: { value: 'legacy' } });
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(attr(input, 'aria-expanded')).toBe('false');
+  expect(attr(input, 'aria-activedescendant')).toBeNull();
+  expect((input as unknown as { value: string }).value).toBe('the flagship set (DSL)');
+  expect(onSource).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: 'none found' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear format search' }));
+  expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(3);
+  fireEvent.blur(input, { relatedTarget: null });
+  expect(screen.queryByRole('listbox')).toBeNull();
+  expect(onSource).not.toHaveBeenCalled();
 });
 
-it('disables and explains an unavailable printed format in the native select', () => {
-  const printed = [
-    ...printedSources(8),
-    {
-      kind: 'printed' as const,
-      stem: 'printed:no-draft' as const,
-      name: 'Unavailable format',
-      unavailableReason: 'Draft is not available for this printed format.',
-    },
+it('distinguishes official DSL and Forge entries sharing a set name and lets players filter by engine', () => {
+  const onSource = vi.fn();
+  const collided: readonly PlaySource[] = [
+    sources[0]!,
+    { kind: 'kernel', stem: 'm11', name: 'Magic 2011', origin: 'official' },
+    { kind: 'printed', stem: 'printed:rtr', name: 'Return to Ravnica', nativeEngine: true },
+    { kind: 'printed', stem: 'printed:m11', name: 'Magic 2011' },
+    sources[1]!,
   ];
-  render(h(SourceChoice, { sources: printed, selected: 'printed:set-1', onSource: () => undefined }));
-  const option = screen.getByRole('option', { name: /Unavailable format/u });
-  expect(attr(option, 'aria-disabled')).toBe('true');
-  expect(attr(option, 'disabled')).not.toBeNull();
-  expect(text(option)).toContain('Draft is not available for this printed format.');
+  render(h(SourceChoice, { sources: collided, selected: 'm11', onSource }));
+  const custom = within(screen.getByRole('group', { name: 'Custom' }));
+  const dsl = within(screen.getByRole('group', { name: 'DSL' }));
+  const forge = within(screen.getByRole('group', { name: /^Forge$/ }));
+  expect(custom.getByRole('option', { name: 'the flagship set (DSL)' })).toBeTruthy();
+  expect(dsl.getByRole('option', { name: 'Magic 2011 (DSL)' })).toBeTruthy();
+  expect(dsl.getByRole('option', { name: 'Return to Ravnica (DSL)' })).toBeTruthy();
+  expect(forge.getByRole('option', { name: 'Magic 2011 (Forge)' })).toBeTruthy();
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  expect((input as unknown as { value: string }).value).toBe('Magic 2011 (DSL)');
+  fireEvent.change(input, { target: { value: 'DSL' } });
+  const list = within(screen.getByRole('listbox'));
+  expect(list.getByRole('option', { name: 'the flagship set (DSL)' })).toBeTruthy();
+  expect(list.getByRole('option', { name: 'Magic 2011 (DSL)' })).toBeTruthy();
+  expect(list.queryByRole('option', { name: /Forge/u })).toBeNull();
+  fireEvent.change(input, { target: { value: 'forge' } });
+  expect(list.getByRole('option', { name: 'Magic 2011 (Forge)' })).toBeTruthy();
+  expect(list.queryByRole('option', { name: /DSL/u })).toBeNull();
+  fireEvent.click(list.getByRole('option', { name: 'Magic 2011 (Forge)' }));
+  expect(onSource).toHaveBeenCalledExactlyOnceWith('printed:m11');
 });

@@ -34,7 +34,13 @@ import {
 } from '@mtg/kernel';
 import { CAST_CHOICE_STAGES, castPlansFor, castStage } from '../../src/routes/play/cast';
 import type { CastPick, CastPlan, CastStep } from '../../src/routes/play/cast';
-import { CAST_BACK_LABEL, castCancelLabel, castLabel, PlayView } from '../../src/routes/play/PlayView';
+import {
+  CAST_BACK_LABEL,
+  castCancelLabel,
+  castInspectLabel,
+  castLabel,
+  PlayView,
+} from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
 import { choiceText } from '../../src/routes/play/prompt';
 import { LEGAL_MOVES_LABEL } from '../../src/routes/play/rail';
@@ -228,10 +234,17 @@ function openCast(cardName: string): Found {
  * legal aims; on the payment stage it is the single press that casts.
  */
 function castActions(cardName: string): readonly Found[] {
-  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName)]);
+  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName), castInspectLabel(cardName)]);
   return within(openCast(cardName))
     .getAllByRole('button')
-    .filter((button) => !controls.has(textOfNode(button)));
+    .filter(
+      (button) =>
+        !controls.has(
+          (button as unknown as { getAttribute: (key: string) => string | null }).getAttribute(
+            'aria-label',
+          ) ?? textOfNode(button),
+        ),
+    );
 }
 
 /** The step strip, in order, and which one the panel says is current. */
@@ -279,10 +292,15 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     // The near seat as the pronoun, beside the possessives: a target is said the
     // same way here as it is on the rail, where the phrase sits mid-label after
     // an arrow and a capital would read as a player called You (`mtg-crv`).
-    expect(castActions('Lightning Lash').map(textOfNode)).toEqual(['you', 'Bot', "Bot's Windrider Drake"]);
+    expect(castActions('Lightning Lash').map(textOfNode)).toEqual(['you', 'Bot']);
     expect(onChoose).not.toHaveBeenCalled();
 
-    press(castActions('Lightning Lash'), 2, 'the aim at the Drake');
+    clickCard(
+      view.container,
+      session.state.battlefield.find(
+        (oid) => lookupObject(session.state.objects, oid)?.card.name === DRAKE.name,
+      )!,
+    );
 
     expect(currentStep('Lightning Lash')).toBe('Payment');
     expect(onChoose).not.toHaveBeenCalled();
@@ -375,9 +393,14 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     expect(
       within(openCast('Split Decision')).getByText('Split Decision deals 2 damage to any target.'),
     ).toBeDefined();
-    expect(castActions('Split Decision').map(textOfNode)).toEqual(['you', 'Bot', "Bot's Windrider Drake"]);
+    expect(castActions('Split Decision').map(textOfNode)).toEqual(['you', 'Bot']);
 
-    press(castActions('Split Decision'), 2, 'the aim at the Drake');
+    clickCard(
+      view.container,
+      session.state.battlefield.find(
+        (oid) => lookupObject(session.state.objects, oid)?.card.name === DRAKE.name,
+      )!,
+    );
 
     const panel = openCast('Split Decision');
     expect(textOfNode(panel)).toContain(
@@ -403,17 +426,131 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     expect(onChoose).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the cost with the same pips the card face wears', () => {
+  it('offers confirmation outside the hand without accepting the card tap as a cast', () => {
     const session = seated(skirmish());
-    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose: vi.fn() }));
+    const onChoose = vi.fn();
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
     clickCard(view.container, handOid(session.state, 'Emberflow Raider'));
 
-    // One registry for every mana symbol on this surface (`card/ManaPips.ts`),
-    // which is also what spells the cost for a screen reader — so the panel says
-    // `Pay` and the pips say the rest, rather than the two saying it twice.
     const panel = openCast('Emberflow Raider');
-    expect(within(panel).getByRole('img', { name: 'Mana cost {1}{R}' })).toBeDefined();
-    expect(textOfNode(panel)).toContain('Pay');
+    const cast = within(panel).getByRole('button', { name: 'Cast Emberflow Raider' });
+    const root = view.container as { querySelector(selector: string): unknown };
+    expect(root.querySelector('.mtg-slot .mtg-inline-cast')).toBeNull();
+    expect(
+      root.querySelector(
+        `.mtg-card-popover[data-anchor-key="${handOid(session.state, 'Emberflow Raider')}"] .mtg-inline-cast`,
+      ),
+    ).not.toBeNull();
+    expect(textOfNode(panel)).toContain('Emberflow Raider');
+    expect(textOfNode(cast)).toBe('Cast');
+    const inspect = within(panel).getByRole('button', { name: castInspectLabel('Emberflow Raider') });
+    expect(textOfNode(inspect)).toBe('Inspect');
+    expect(textOfNode(within(panel).getByRole('button', { name: 'Cancel casting Emberflow Raider' }))).toBe(
+      'Cancel',
+    );
+    expect(within(panel).queryByRole('img', { name: 'Mana cost {1}{R}' })).toBeNull();
+    fireEvent.click(inspect);
+    expect(screen.getByRole('dialog', { name: 'Emberflow Raider, full card' })).toBeTruthy();
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Emberflow Raider, full card' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Emberflow Raider, full card' })).toBeNull();
+    expect(openCast('Emberflow Raider')).toBeTruthy();
+    fireEvent.click(cast, { detail: 1 });
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(cast);
+    fireEvent.click(cast, { detail: 1 });
+    expect(onChoose).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-inspects inert cards in hand and on the battlefield on a single click', () => {
+    const state = scenario({
+      battlefield: [
+        { card: MOUNTAIN, controller: 0, tapped: true },
+        { card: DRAKE, controller: 1 },
+      ],
+      hands: [[RAIDER], []],
+    }).state;
+    const session = seated(state);
+    const onChoose = vi.fn();
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+    const root = view.container as { querySelector(selector: string): unknown };
+
+    const handFace = root.querySelector(
+      `[data-permanent-key="${handOid(state, 'Emberflow Raider')}"] .mtg-card`,
+    ) as Parameters<typeof fireEvent.click>[0] | null;
+    if (handFace === null) throw new Error('expected inert hand face');
+    fireEvent.click(handFace);
+    expect(screen.getByRole('dialog', { name: 'Emberflow Raider, full card' })).toBeTruthy();
+    expect(castGroup('Emberflow Raider')).toBeNull();
+    expect(onChoose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Emberflow Raider, full card' }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Emberflow Raider, full card' })).toBeNull();
+
+    const drakeOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === DRAKE.name,
+    )!;
+    const drakeFace = root.querySelector(`[data-permanent-key="${drakeOid}"] .mtg-card`) as
+      Parameters<typeof fireEvent.click>[0] | null;
+    if (drakeFace === null) throw new Error('expected inert battlefield face');
+    fireEvent.click(drakeFace);
+    expect(screen.getByRole('dialog', { name: 'Windrider Drake, full card' })).toBeTruthy();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it('activates graveyard abilities from the card inside the graveyard browser rather than the side panel', () => {
+    const returningRaider = parseCard({
+      ...RAIDER,
+      abilities: [
+        {
+          kind: 'activated',
+          activationZone: 'graveyard',
+          cost: { mana: { generic: 1, R: 1 } },
+          effects: [{ kind: 'returnSourceFromGraveyard', destination: 'battlefieldTapped' }],
+        },
+      ],
+    });
+    const state = scenario({
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
+      graveyards: [[returningRaider], []],
+    }).state;
+    const session = seated(state);
+    const onChoose = vi.fn();
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+
+    // Side panel does not show the graveyard card's ability as a text move.
+    const legalMoves = screen.getByRole('group', { name: LEGAL_MOVES_LABEL });
+    expect(within(legalMoves).queryByRole('button', { name: /Emberflow Raider/ })).toBeNull();
+
+    // Graveyard trigger signals available actions and opens the graveyard browser.
+    const gyButton = screen.getByRole('button', { name: /your graveyard, 1 card, actions available/i });
+    fireEvent.click(gyButton);
+
+    const root = view.container as { querySelector(selector: string): unknown };
+    const dialog = root.querySelector('.mtg-zone-dialog') as Found | null;
+    if (dialog === null) throw new Error('expected graveyard dialog');
+    const cardButton = within(dialog).getAllByRole('button', {
+      name: /Emberflow Raider/,
+      hidden: true,
+    })[0];
+    if (cardButton === undefined) throw new Error('expected graveyard card button');
+    fireEvent.click(cardButton);
+
+    const actionModal = within(dialog).getByRole('group', {
+      name: `Actions for ${RAIDER.name}`,
+      hidden: true,
+    });
+    const activateButton = within(actionModal).getAllByRole('button', { hidden: true })[0];
+    if (activateButton === undefined) throw new Error('expected ability button on graveyard card');
+    fireEvent.click(activateButton);
+
+    const wanted = session.pending?.options.findIndex((option) => option.type === 'activateAbility');
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(onChoose).toHaveBeenCalledWith(wanted);
+    expect(root.querySelector('.mtg-zone-dialog')).toBeNull();
   });
 
   it('names the lands the payment will tap, and they are the lands it taps', () => {
@@ -427,7 +564,7 @@ describe('a cast walks the stages in the order the rules put them in', () => {
     if (submit === undefined) throw new Error('the payment stage drew no cast');
     // `{1}{R}` off two Mountains, so the line is not a tautology: it names two
     // sources by the name the table draws them under.
-    expect(textOfNode(submit)).toContain('Taps Mountain, Mountain');
+    expect(textOfNode(openCast('Emberflow Raider'))).toContain('Taps Mountain, Mountain');
 
     // The claim under test is that the panel is reading the kernel rather than
     // guessing: `planPayment` is the same function `onCastSpell` calls, so the
@@ -467,7 +604,7 @@ describe('every stage can be backed out of', () => {
     // The near seat as the pronoun, beside the possessives: a target is said the
     // same way here as it is on the rail, where the phrase sits mid-label after
     // an arrow and a capital would read as a player called You (`mtg-crv`).
-    expect(castActions('Lightning Lash').map(textOfNode)).toEqual(['you', 'Bot', "Bot's Windrider Drake"]);
+    expect(castActions('Lightning Lash').map(textOfNode)).toEqual(['you', 'Bot']);
     expect(onChoose).not.toHaveBeenCalled();
   });
 
@@ -534,7 +671,12 @@ describe('the spell reaches the stack only when the cast is submitted', () => {
     );
     clickCard(view.container, handOid(session.state, 'Lightning Lash'));
 
-    press(castActions('Lightning Lash'), 2, 'the aim at the Drake');
+    clickCard(
+      view.container,
+      session.state.battlefield.find(
+        (oid) => lookupObject(session.state.objects, oid)?.card.name === DRAKE.name,
+      )!,
+    );
     // Halfway through: aimed, priced, and still not cast. The panel is the only
     // thing that has changed — the kernel has not been asked anything.
     expect(currentStep('Lightning Lash')).toBe('Payment');
@@ -577,6 +719,43 @@ describe('the plan is the kernel enumeration read one slot at a time', () => {
     expect(plansOf(state).has(mana.oid)).toBe(false);
     expect(choiceText(state, NAMES, convoke).detail).toBe('Convoke: tap Emberflow Raider for {R}');
     expect(choiceText(state, NAMES, mana).detail).toBeNull();
+  });
+
+  it('picks a Convoke creature on the board before choosing which pip it pays', () => {
+    const spell = parseCard({
+      ...RAIDER,
+      name: 'Convoke Recruit',
+      manaCost: { generic: 1, R: 1 },
+      convoke: true,
+    });
+    const state = scenario({
+      hands: [[spell], []],
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+        { card: RAIDER, controller: 0 },
+      ],
+    }).state;
+    const session = seated(state);
+    const onChoose = vi.fn();
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+    clickCard(view.container, handOid(state, spell.name));
+    expect(screen.queryByRole('button', { name: /pay \{1\}/ })).toBeNull();
+    const creature = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === RAIDER.name,
+    )!;
+    clickCard(view.container, creature);
+    expect(screen.getByRole('button', { name: /pay \{R\}/ })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /pay \{1\}/ }));
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Choosing for Convoke Recruit' })).getByRole('button', {
+        name: /^Cast Convoke Recruit/,
+      }),
+    );
+    const chosen = session.pending?.options[onChoose.mock.calls[0]?.[0] as number];
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(chosen).toMatchObject({ type: 'castSpell', convoke: [{ oid: creature, pip: 'generic' }] });
   });
 
   it('leaves both Adventure faces in the rail with different cast names', () => {

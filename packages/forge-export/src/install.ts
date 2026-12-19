@@ -1,9 +1,8 @@
 /**
  * Locating the Forge artifact.
  *
- * Forge is GPL-3.0. It is never vendored, never linked, and never imported —
- * it lives as a downloaded distribution under `tools/forge/dist/` (gitignored)
- * and is only ever driven as a subprocess. This module answers one question:
+ * Forge lives as a downloaded distribution under `tools/forge/dist/`
+ * (gitignored) and is driven as a subprocess. This module answers one question:
  * is that artifact present, and where.
  *
  * Every consumer must handle `null` as "Forge is not installed" and degrade to

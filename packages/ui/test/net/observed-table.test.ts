@@ -230,6 +230,86 @@ describe('observedTableOf', () => {
 });
 
 describe('observedSeatBackend', () => {
+  it.each(['network', 'server'] as const)(
+    'does not let an older poll restore a decision after a %s failure',
+    async (failure) => {
+      const dealer = dealerOf(4);
+      const { table, tokens } = await seated(dealer);
+      const initial = wire(table.frameFor(0));
+      const reads: string[] = [];
+      let finishPoll: (response: Response) => void = () => {};
+      const request: typeof globalThis.fetch = (input, init) => {
+        if (init?.method === 'POST')
+          return failure === 'network'
+            ? Promise.reject(new Error('move response lost'))
+            : Promise.resolve(Response.json({ refused: 'upstream interrupted' }, { status: 503 }));
+        reads.push(String(input));
+        if (reads.length === 1) return Promise.resolve(Response.json(initial));
+        if (reads.length === 2)
+          return new Promise((resolve) => {
+            finishPoll = resolve;
+          });
+        if (reads.length === 3)
+          return Promise.resolve(Response.json({ refused: 'still submitting' }, { status: 409 }));
+        if (reads.length === 4) return Promise.resolve(Response.json(wire(table.frameFor(0))));
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('closed')));
+        });
+      };
+      const client = observedSeatBackend(WIRE_BASE, tokens[0], { fetch: request });
+      const stop = client.connect();
+      try {
+        await once(client, atPhase('playing'));
+        const opened = await client.backend.open(SEAT_TABLE);
+        if (!opened.ok) throw new Error(opened.error.message);
+        expect((await opened.session.submit('advance')).ok).toBe(false);
+        const busy = once(client, (state) => state.problem === 'still submitting');
+        finishPoll(Response.json(initial));
+        await busy;
+        expect((await opened.session.submit('advance')).ok).toBe(false);
+        expect(reads[2]).toBe(`${WIRE_BASE}/observed/${tokens[0]}`);
+        await table.submit(0, 'advance');
+        const recovered = await once(client, (state) => state.problem === null);
+        expect(recovered.frame?.revision).toBe(table.frameFor(0).revision);
+      } finally {
+        stop();
+        await dealer.close();
+      }
+    },
+  );
+
+  it('blocks stale choices after a drop and reconnects with an immediate snapshot, not a held revision poll', async () => {
+    const dealer = dealerOf(4);
+    const { table, tokens } = await seated(dealer);
+    const urls: string[] = [];
+    let drop: (cause: Error) => void = () => {};
+    const request: typeof globalThis.fetch = (input, init) => {
+      urls.push(String(input));
+      if (urls.length === 1 || urls.length === 3)
+        return Promise.resolve(Response.json(wire(table.frameFor(0))));
+      return new Promise((_resolve, reject) => {
+        drop = reject;
+        init?.signal?.addEventListener('abort', () => reject(new Error('closed')));
+      });
+    };
+    const client = observedSeatBackend(WIRE_BASE, tokens[0], { fetch: request });
+    const stop = client.connect();
+    await once(client, atPhase('playing'));
+    const opened = await client.backend.open(SEAT_TABLE);
+    if (!opened.ok) throw new Error(opened.error.message);
+    const disconnected = once(client, (state) => state.problem !== null);
+    drop(new Error('network lost'));
+    await disconnected;
+    expect((await opened.session.submit('advance')).ok).toBe(false);
+    expect(urls).toHaveLength(2);
+    await table.submit(0, 'advance');
+    const recovered = await once(client, (state) => state.problem === null && state.frame?.revision !== 0);
+    expect(recovered.frame?.revision).toBe(table.frameFor(0).revision);
+    expect(urls[2]).toBe(`${WIRE_BASE}/observed/${tokens[0]}`);
+    stop();
+    await dealer.close();
+  });
+
   it('follows the table from seating to playing and pushes the other seat through the feed', async () => {
     const dealer = dealerOf(3);
     const { table, tokens } = await opened(dealer);

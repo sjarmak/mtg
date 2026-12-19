@@ -301,26 +301,23 @@ describe('an object on the stack is aimed at by pressing its entry', () => {
     expect(entry.getAttribute('tabindex')).toBe('0');
   });
 
-  it('attaches the object the entry stands for, not the first one the slot offered', () => {
-    // Both entries in turn, for the reason the two pods are pressed in turn
-    // above: a strip that sent the slot's first candidate whatever was pressed
-    // passes on one of these and fails on the other.
-    for (const position of [0, 1]) {
-      const state = renderAt(overStack());
-      clickCard(oneOf(state, COUNTER.name));
-      const entry = all('.mtg-stack__entry[data-aimable]')[position];
-      if (entry === undefined) throw new Error('the strip lit fewer than two entries');
-      const wanted = entry.getAttribute('data-permanent-key');
+  it.each(['', ' .mtg-stack__thumb', ' .mtg-stack__meta'])(
+    'attaches the chosen stack object through entry surface %s',
+    (surface) => {
+      for (const position of [0, 1]) {
+        const state = renderAt(overStack());
+        clickCard(oneOf(state, COUNTER.name));
+        const entry = all('.mtg-stack__entry[data-aimable]')[position];
+        if (entry === undefined) throw new Error('the strip lit fewer than two entries');
+        const wanted = entry.getAttribute('data-permanent-key');
 
-      click(entry);
+        click(one(`.mtg-stack__entry[data-aimable]:nth-child(${String(position + 1)})${surface}`));
 
-      // The `spell` shape and that entry's own id, so a strip that pressed with
-      // the wrong key or the wrong kind fails rather than passing on a target
-      // that happens to be legal.
-      expect(submittedAim(COUNTER.name, state)).toEqual({ kind: 'spell', oid: wanted });
-      cleanup();
-    }
-  });
+        expect(submittedAim(COUNTER.name, state)).toEqual({ kind: 'spell', oid: wanted });
+        cleanup();
+      }
+    },
+  );
 
   it('answers the keyboard, which is the whole of what role button promises', () => {
     const state = renderAt(overStack());

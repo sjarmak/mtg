@@ -25,11 +25,15 @@
  * screens where a misplaced tap is likeliest. The foot survives both: it is
  * where `./pass.ts` sits for the same reason.
  */
-import { createElement } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { triggerHaptic } from '../../haptics';
+import { useCoarsePointer } from './pointer';
 
 /** The accessible name, read by the surface and by every test that finds it. */
 export const UNDO_LABEL = 'Take back';
+
+const TOUCH_ARM_MS = 3000;
 
 export interface UndoProps {
   /**
@@ -40,16 +44,52 @@ export interface UndoProps {
   readonly onUndo: () => void;
 }
 
-export function undoButton(props: UndoProps): ReactElement {
+function UndoControl(props: UndoProps): ReactElement {
+  const coarse = useCoarsePointer();
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    if (!props.canUndo) {
+      setArmed(false);
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      setArmed(false);
+    }, TOUCH_ARM_MS);
+    return (): void => {
+      globalThis.clearTimeout(timer);
+    };
+  }, [armed, props.canUndo]);
+
+  const handleClick = (): void => {
+    if (coarse && props.canUndo && !armed) {
+      triggerHaptic('selection');
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
+    triggerHaptic(props.canUndo ? 'medium' : 'light');
+    props.onUndo();
+  };
+
   return createElement(
     'button',
     {
       type: 'button',
       className: 'mtg-btn mtg-undo',
-      'aria-label': UNDO_LABEL,
+      'aria-label': armed ? `Confirm ${UNDO_LABEL.toLowerCase()}` : UNDO_LABEL,
+      title: armed ? 'Tap again to take back' : UNDO_LABEL,
       'data-available': props.canUndo ? 'true' : 'false',
-      onClick: props.onUndo,
+      ...(armed ? { 'data-armed': 'true' } : {}),
+      onClick: handleClick,
     },
+    createElement('span', { className: 'mtg-undo__icon', 'aria-hidden': 'true' }, '↶'),
+    armed ? createElement('span', { className: 'mtg-undo__confirm', 'aria-hidden': 'true' }, 'Undo?') : null,
     createElement('span', { className: 'mtg-undo__label' }, UNDO_LABEL),
   );
+}
+
+export function undoButton(props: UndoProps): ReactElement {
+  return createElement(UndoControl, props);
 }

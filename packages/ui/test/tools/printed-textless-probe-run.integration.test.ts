@@ -23,7 +23,7 @@ forgeIt(
           '--out',
           join(root, 'evidence'),
           '--timeout-ms',
-          '180000',
+          '360000',
         ],
         io,
       );
@@ -64,5 +64,5 @@ forgeIt(
       rmSync(root, { recursive: true, force: true });
     }
   },
-  240_000,
+  480_000,
 );

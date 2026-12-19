@@ -27,6 +27,7 @@
  * asserted is the markup, the order and the split.
  */
 import { createElement as h } from 'react';
+import './support/dialog';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';

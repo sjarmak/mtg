@@ -90,8 +90,12 @@ describe('the printed sentence', () => {
 });
 
 describe('the target rules', () => {
-  it('names no generatable target but one hand-authored one', () => {
-    expect([...legalTargetsFor('preventAllDamageToTarget')]).toEqual(['targetCreature']);
+  it('names one generatable target and the source for a heroic or printed-pronoun shield', () => {
+    expect([...legalTargetsFor('preventAllDamageToTarget')]).toEqual([
+      'targetCreature',
+      'selfPermanent',
+      'selfCreature',
+    ]);
   });
 
   it('parses a card that names the one legal target', () => {

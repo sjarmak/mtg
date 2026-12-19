@@ -64,9 +64,12 @@ export function playableLands(prompt: PlayPrompt | null): number {
  * than as advice, for the reason above — this surface does not know why the
  * land is being held.
  */
-export function landDropNote(prompt: PlayPrompt | null): string | null {
+export function landDropNote(prompt: PlayPrompt | null, fromLandStation = false): string | null {
   const count = playableLands(prompt);
   if (count === 0) return null;
+  if (fromLandStation) {
+    return 'Land drop unspent — pick a land from your Land Station';
+  }
   if (count === 1) return 'Land drop unspent, and a land in hand would take it';
   return `Land drop unspent, and ${String(count)} lands in hand would take it`;
 }

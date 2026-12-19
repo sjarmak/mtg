@@ -67,6 +67,13 @@ import {
   drawColorBalancedSheet,
   type CollationColors,
 } from './color-balanced-sheet';
+import {
+  canDrawPrintRun,
+  drawPrintRunSheet,
+  resolvePrintRuns,
+  type CollationPrintRuns,
+  type ResolvedPrintRuns,
+} from './print-run-sheet';
 
 /** One sheet: which cards it deals, and at what relative odds. */
 export interface CollationSheet {
@@ -84,6 +91,15 @@ export interface CollationSheet {
    * MTGJSON's own, so nothing here reads the sheet's name to decide.
    */
   readonly foil?: boolean | undefined;
+  /**
+   * Optional verified factory print-run tracks and weighted slice layouts.
+   *
+   * When present and able to fill a booster slot cleanly over the surviving
+   * cards on this sheet, `openCollatedPool` slices circularly from these runs
+   * instead of drawing independently; otherwise it falls back cleanly to
+   * `balanceColors` (`color-balanced-sheet.ts`) or `weighted-sheet.ts`.
+   */
+  readonly printRuns?: CollationPrintRuns | undefined;
 }
 
 /** One booster configuration: how many cards it draws off each named sheet. */
@@ -113,6 +129,7 @@ interface ResolvedSheet<CardType> {
   readonly name: string;
   readonly foil: boolean | null;
   readonly entries: readonly (readonly [CardType, number])[];
+  readonly printRuns: ResolvedPrintRuns<CardType> | null;
 }
 
 /** The existing sampler draws a 32-bit value; larger totals make entries unreachable. */
@@ -152,6 +169,7 @@ function resolve<CardType extends { readonly id: string }>(
       throw new SealedPoolError(`a collation cannot carry the sheet ${sheet.name} twice`);
     }
     const entries: (readonly [CardType, number])[] = [];
+    const sheetCardsById = new Map<string, CardType>();
     for (const [id, weight] of Object.entries(sheet.weights)) {
       const card = byId.get(id);
       if (card === undefined) {
@@ -163,17 +181,21 @@ function resolve<CardType extends { readonly id: string }>(
         );
       }
       entries.push([card, weight]);
+      sheetCardsById.set(id, card);
     }
     if (entries.length === 0) throw new SealedPoolError(`sheet ${sheet.name} deals no card at all`);
     assertWeightTotal(
       entries.reduce((sum, [, weight]) => sum + weight, 0),
       `sheet ${sheet.name}`,
     );
+    const resolvedPrintRuns =
+      sheet.printRuns === undefined ? null : resolvePrintRuns(sheet.name, sheet.printRuns, sheetCardsById);
     sheets.set(sheet.name, {
       name: sheet.name,
       foil: sheet.foil ?? null,
       entries,
       balanceColors: sheet.balanceColors ?? false,
+      printRuns: resolvedPrintRuns,
     });
   }
   if (collation.boosters.length === 0) {
@@ -200,7 +222,9 @@ function resolve<CardType extends { readonly id: string }>(
             `${String(sheet.entries.length)}`,
         );
       }
-      if (sheet.balanceColors) assertColorBalancedSheet(sheet.entries, count, colorsOf);
+      if (!canDrawPrintRun(sheet.printRuns, count) && sheet.balanceColors) {
+        assertColorBalancedSheet(sheet.entries, count, colorsOf);
+      }
       size += count;
     }
     if (size === 0) throw new SealedPoolError('a booster configuration deals no cards at all');
@@ -274,9 +298,12 @@ export function openCollatedPool<CardType extends { readonly id: string }>(
     for (const [name, slot] of Object.entries(booster.contents)) {
       const sheet = sheets.get(name);
       if (sheet === undefined) throw new SealedPoolError(`sheet ${name} vanished between checks`);
-      const [drawn, advanced] = sheet.balanceColors
-        ? drawColorBalancedSheet(sheet.entries, slot, rng, options.colorsOf!)
-        : drawWeightedEntries(sheet.entries, slot, rng);
+      const [drawn, advanced] =
+        sheet.printRuns !== null && canDrawPrintRun(sheet.printRuns, slot)
+          ? drawPrintRunSheet(sheet.printRuns, slot, rng)
+          : sheet.balanceColors
+            ? drawColorBalancedSheet(sheet.entries, slot, rng, options.colorsOf!)
+            : drawWeightedEntries(sheet.entries, slot, rng);
       rng = advanced;
       cards.push(...drawn);
       dealtOff.push(...drawn.map(() => ({ sheet: sheet.name, foil: sheet.foil })));

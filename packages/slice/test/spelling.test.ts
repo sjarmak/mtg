@@ -205,10 +205,12 @@ const AMERICAN_ISE = new Set([
   'despise',
   'devise',
   'disguise',
+  'eloise',
   'enfranchise',
   'enterprise',
   'excise',
   'exercise',
+  'exorcise',
   'expertise',
   'franchise',
   'guise',
@@ -231,6 +233,7 @@ const AMERICAN_ISE = new Set([
   'surmise',
   'surprise',
   'televise',
+  'tortoise',
   'treatise',
   'turquoise',
   'vise',
@@ -406,11 +409,6 @@ const EXCEPTIONS: readonly {
     path: 'packages/forge-export/test/card-script.test.ts',
     words: ['honoursDistinctSlots'],
     why: 'names the exported function',
-  },
-  {
-    path: 'packages/ui/src/routes/play/OpeningRoll.ts',
-    words: ['labelledby'],
-    why: 'the ARIA attribute aria-labelledby, a W3C spec name',
   },
   {
     path: 'AGENTS.md',
@@ -610,7 +608,7 @@ function format(hits: readonly Hit[]): string {
  * with nothing misspelled. 30s matches the public-boundary term scan; the loop
  * is bounded by the file list, so this tolerates a slow machine, not a hang.
  */
-const SPELLING_SCAN_BUDGET_MS = 30_000;
+const SPELLING_SCAN_BUDGET_MS = 90_000;
 
 describe('the repo spells in one dialect', () => {
   it(

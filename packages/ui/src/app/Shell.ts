@@ -6,7 +6,7 @@
  * the selected mode is announced rather than merely darker. Under it, a mode
  * with more than one section draws a second row of the same shape for them.
  */
-import { createElement } from 'react';
+import { createContext, createElement } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react';
 import { ROUTE_SCOPE_ATTRIBUTE, SUB_SCOPE_ATTRIBUTE } from '../styles/tokens';
 import { DEFAULT_SUBS, MODE_LABELS, PRIMARY_MODES, SUB_LABELS, UI_SUBS, routeHash } from './router';
@@ -33,6 +33,8 @@ export type ShellProps = ShellAt & {
    * set's name is already on the picker two inches to the right.
    */
   readonly title?: string;
+  /** Sections omitted from the shell's section row for builds that do not ship them. */
+  readonly hiddenSubs?: readonly UiSub[];
   /**
    * Which set the page is browsing, and the control that changes it.
    *
@@ -54,14 +56,15 @@ export type ShellProps = ShellAt & {
    */
   readonly notice?: ReactNode;
   /**
-   * Controls drawn at the bar's far end, after the spacer: the feedback
-   * helper's switch (`../feedback/FeedbackToggle.ts`). The bar has one right
+   * Controls drawn at the bar's far end, after the spacer. The bar has one right
    * edge and this is the slot for it, so a second control lands beside the
    * first rather than in a second header.
    */
   readonly tools?: ReactNode;
   readonly children: ReactNode;
 };
+
+export const ShellModeNavigation = createContext<ShellProps['onSelectMode'] | null>(null);
 
 /**
  * The accessible name of the notice region, named once so the shell and the
@@ -167,12 +170,89 @@ function subItem(
  */
 const MARK_DESTINATION: UiMode = 'play';
 
+function homeEmblem(): ReactElement {
+  return createElement(
+    'svg',
+    {
+      className: 'mtg-shell__emblem',
+      viewBox: '0 0 28 28',
+      width: 24,
+      height: 24,
+      fill: 'none',
+      'aria-hidden': true,
+    },
+    /* Shaded icosahedron facets matching the gilded tavern D20 */
+    createElement('polygon', { points: '14,1.8 24.4,7.8 14,7.2', fill: 'currentColor', fillOpacity: 0.92 }),
+    createElement('polygon', { points: '14,1.8 3.6,7.8 14,7.2', fill: 'currentColor', fillOpacity: 1 }),
+    createElement('polygon', { points: '3.6,7.8 14,7.2 7.2,18.2', fill: 'currentColor', fillOpacity: 0.86 }),
+    createElement('polygon', { points: '24.4,7.8 14,7.2 20.8,18.2', fill: 'currentColor', fillOpacity: 0.7 }),
+    createElement('polygon', {
+      points: '3.6,7.8 7.2,18.2 3.6,20.2',
+      fill: 'currentColor',
+      fillOpacity: 0.62,
+    }),
+    createElement('polygon', {
+      points: '24.4,7.8 20.8,18.2 24.4,20.2',
+      fill: 'currentColor',
+      fillOpacity: 0.5,
+    }),
+    createElement('polygon', {
+      points: '7.2,18.2 20.8,18.2 14,26.2',
+      fill: 'currentColor',
+      fillOpacity: 0.62,
+    }),
+    createElement('polygon', {
+      points: '3.6,20.2 7.2,18.2 14,26.2',
+      fill: 'currentColor',
+      fillOpacity: 0.48,
+    }),
+    createElement('polygon', {
+      points: '24.4,20.2 20.8,18.2 14,26.2',
+      fill: 'currentColor',
+      fillOpacity: 0.38,
+    }),
+    /* Front face */
+    createElement('polygon', {
+      points: '14,7.2 20.8,18.2 7.2,18.2',
+      fill: 'currentColor',
+      fillOpacity: 0.96,
+    }),
+    /* Crisp facet bevels */
+    createElement('polygon', {
+      points: '14,1.8 24.4,7.8 24.4,20.2 14,26.2 3.6,20.2 3.6,7.8',
+      stroke: 'var(--mtg-accent-hover)',
+      strokeWidth: 0.9,
+      strokeLinejoin: 'round',
+    }),
+    createElement('path', {
+      d: 'M14 1.8 V7.2 M3.6 7.8 L14 7.2 L24.4 7.8 M14 7.2 L7.2 18.2 H20.8 Z M3.6 7.8 L7.2 18.2 L3.6 20.2 M24.4 7.8 L20.8 18.2 L24.4 20.2 M7.2 18.2 L14 26.2 L20.8 18.2',
+      stroke: 'var(--mtg-accent-ink)',
+      strokeOpacity: 0.45,
+      strokeWidth: 0.75,
+      strokeLinejoin: 'round',
+    }),
+    createElement(
+      'text',
+      {
+        x: 14,
+        y: 16.4,
+        textAnchor: 'middle',
+        fill: 'var(--mtg-accent-ink)',
+        fontSize: 6.4,
+        fontWeight: 800,
+        fontFamily: 'var(--mtg-font-mono)',
+      },
+      '20',
+    ),
+  );
+}
+
 function homeMark(
   current: UiMode,
   props: ShellProps,
   onSelect: (mode: UiMode, params?: Readonly<Record<string, string>>) => void,
 ): ReactElement {
-  const label = props.title ?? 'MTG Lab';
+  const label = props.title ?? 'The Taproom';
   return createElement(
     'a',
     {
@@ -186,6 +266,7 @@ function homeMark(
         onSelect(MARK_DESTINATION, {});
       },
     },
+    homeEmblem(),
     createElement('span', { className: 'mtg-shell__title' }, label),
   );
 }
@@ -223,7 +304,9 @@ export function Shell(props: ShellProps): ReactElement {
     createElement(
       'nav',
       { className: 'mtg-subs', 'aria-label': subsLabel(mode) },
-      ...UI_SUBS[mode].map((item) => subItem(mode, sub, item, params)),
+      ...UI_SUBS[mode]
+        .filter((item) => !(props.hiddenSubs?.includes(item) ?? false))
+        .map((item) => subItem(mode, sub, item, params)),
     ),
     props.notice === undefined
       ? null
@@ -232,6 +315,10 @@ export function Shell(props: ShellProps): ReactElement {
           { className: 'mtg-shell__notice', role: 'status', 'aria-label': SHELL_NOTICE_LABEL },
           props.notice,
         ),
-    createElement('main', { className: 'mtg-shell__main' }, props.children),
+    createElement(
+      'main',
+      { className: 'mtg-shell__main' },
+      createElement(ShellModeNavigation.Provider, { value: onSelectMode }, props.children),
+    ),
   );
 }

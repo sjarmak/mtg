@@ -67,8 +67,8 @@ export interface BuilderPaneState {
  * you last happened to leave it on is a builder that opens somewhere different
  * every time.
  */
-export function useBuilderPane(): BuilderPaneState {
-  const [showing, setShowing] = useState<BuilderPaneName>(BUILDER_FIRST_PANE);
+export function useBuilderPane(firstPane: BuilderPaneName = BUILDER_FIRST_PANE): BuilderPaneState {
+  const [showing, setShowing] = useState<BuilderPaneName>(firstPane);
   const [expanded, setExpanded] = useState<BuilderPaneName | null>(null);
   return {
     showing,
@@ -92,6 +92,10 @@ export interface BuilderPaneSwitchProps {
   readonly deckLabel: string;
   /** The other pane's name: a Constructed collection, a sealed pool. */
   readonly poolLabel: string;
+  /** Optional compact count badge displayed beside the deck label (visual only). */
+  readonly deckBadge?: string;
+  /** Optional compact count badge displayed beside the pool label (visual only). */
+  readonly poolBadge?: string;
 }
 
 /** The label the two buttons are grouped under, and the one the rigs find it by. */
@@ -143,26 +147,30 @@ export function builderPaneExpansionControl(props: BuilderPaneExpansionProps): R
  */
 export function builderPaneSwitch(props: BuilderPaneSwitchProps): ReactElement {
   const { state } = props;
-  const names: readonly (readonly [BuilderPaneName, string])[] = [
-    ['deck', props.deckLabel],
-    ['pool', props.poolLabel],
+  const names: readonly (readonly [BuilderPaneName, string, string | undefined])[] = [
+    ['deck', props.deckLabel, props.deckBadge],
+    ['pool', props.poolLabel, props.poolBadge],
   ];
   return createElement(
     'div',
     { className: 'mtg-builder__switch', role: 'group', 'aria-label': BUILDER_PANE_SWITCH_LABEL },
-    ...names.map(([pane, label]) =>
+    ...names.map(([pane, label, badge]) =>
       createElement(
         'button',
         {
           key: pane,
           type: 'button',
           className: 'mtg-btn mtg-builder__switch-btn',
+          ...(badge === undefined ? {} : { 'aria-label': label }),
           'aria-pressed': state.showing === pane,
           onClick: (): void => {
             state.show(pane);
           },
         },
         label,
+        badge === undefined
+          ? null
+          : createElement('span', { className: 'mtg-builder__switch-count', 'aria-hidden': true }, badge),
       ),
     ),
   );

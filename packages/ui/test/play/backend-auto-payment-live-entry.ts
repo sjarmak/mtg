@@ -47,6 +47,10 @@ interface BrowserLike {
 }
 
 async function main(): Promise<void> {
+  const query = new URLSearchParams(
+    (globalThis as typeof globalThis & { location: { search: string } }).location.search,
+  );
+  const command = query.has('command');
   const opened = await scriptBackend({ clock: 3 }).open(TABLE);
   if (!opened.ok) throw new Error(opened.error.message);
   const base = opened.session;
@@ -129,8 +133,9 @@ async function main(): Promise<void> {
       seats: [
         {
           ...base.view.seats[0],
-          hand: [florahedron],
-          handSize: 1,
+          hand: command ? [] : [florahedron],
+          handSize: command ? 0 : 1,
+          ...(command ? { commandZone: [florahedron], commanderCasts: { [florahedron.oid]: 0 } } : {}),
           battlefield: [birds, island],
         },
         base.view.seats[1],
@@ -162,13 +167,24 @@ async function main(): Promise<void> {
 
   mount('root', createElement(BackendGame, { backend, table: TABLE }));
 
+  if (query.has('manual')) return;
   const browser = (globalThis as typeof globalThis & { readonly window: BrowserLike }).window;
+  let confirmationRequested = false;
   const press = browser.setInterval(() => {
+    if (confirmationRequested) {
+      const cast = Array.from(browser.document.querySelectorAll('.mtg-inline-cast button')).find(
+        (button) => button.textContent === 'Cast',
+      );
+      if (cast === undefined) return;
+      browser.clearInterval(press);
+      cast.click();
+      return;
+    }
     const card = [...Array.from(browser.document.querySelectorAll('button.mtg-card'))].find((candidate) =>
       (candidate.textContent ?? '').includes('Tangled Florahedron'),
     );
     if (card === undefined) return;
-    browser.clearInterval(press);
+    confirmationRequested = true;
     card.click();
   }, 10);
 }

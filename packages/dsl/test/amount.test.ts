@@ -401,7 +401,7 @@ describe('the filtered-count schemas keep one validation contract', () => {
     ).toBe(false);
     expect(
       schema.safeParse({ ...live, filter: { cardTypes: ['creature'], subtypes: ['Elf'] } }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(schema.safeParse({ ...live, zone: 'graveyard', filter: { orSelf: true } }).success).toBe(false);
     expect(schema.safeParse({ ...live, zone: 'graveyard', excludeSource: true }).success).toBe(false);
   });

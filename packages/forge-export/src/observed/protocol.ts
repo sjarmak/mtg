@@ -98,16 +98,27 @@ const objectView = z
       })
       .optional(),
   })
-  .transform(({ blockedBy, characteristics, keywords, pairedWith, attachedTo, faceDownCard, stackItem, ...object }) => ({
-    ...object,
-    ...(blockedBy === undefined ? {} : { blockedBy }),
-    ...(characteristics === undefined ? {} : { characteristics }),
-    ...(keywords === undefined ? {} : { keywords }),
-    ...(pairedWith === undefined ? {} : { pairedWith }),
-    ...(attachedTo === undefined ? {} : { attachedTo }),
-    ...(faceDownCard === undefined ? {} : { faceDownCard }),
-    ...(stackItem === undefined ? {} : { stackItem }),
-  }));
+  .transform(
+    ({
+      blockedBy,
+      characteristics,
+      keywords,
+      pairedWith,
+      attachedTo,
+      faceDownCard,
+      stackItem,
+      ...object
+    }) => ({
+      ...object,
+      ...(blockedBy === undefined ? {} : { blockedBy }),
+      ...(characteristics === undefined ? {} : { characteristics }),
+      ...(keywords === undefined ? {} : { keywords }),
+      ...(pairedWith === undefined ? {} : { pairedWith }),
+      ...(attachedTo === undefined ? {} : { attachedTo }),
+      ...(faceDownCard === undefined ? {} : { faceDownCard }),
+      ...(stackItem === undefined ? {} : { stackItem }),
+    }),
+  );
 const seatView = z
   .strictObject({
     id: seatId,

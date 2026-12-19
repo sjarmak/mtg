@@ -12,7 +12,7 @@ describe('which helper server a path belongs to', () => {
     expect(helperServing('/design-api')).toBe('design');
     expect(helperServing('/design-api/brief/validate')).toBe('design');
     expect(helperServing('/deck-api/sets')).toBe('deck');
-    expect(helperServing('/feedback-api/status')).toBe('feedback');
+    expect(helperServing('/feedback-api/status')).toBeNull();
     expect(helperServing('/curation-api/state')).toBe('curation');
   });
 

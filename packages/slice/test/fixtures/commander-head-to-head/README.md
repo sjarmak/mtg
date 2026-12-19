@@ -23,14 +23,14 @@ Everything before `Simulation mode` (Forge's startup log) and every other line
 of a game (phases, mana, the stack, combat, a warning Forge prints about an AI
 default) was dropped. A non-quiet game is about 32 KB before the filter.
 
-| File | Invocation |
-| --- | --- |
-| `seed-20261011-three-games.txt` | `sim -d <a> <b> -f Commander -n 3 -s 20261011` |
-| `seed-20261011-three-games-quiet.txt` | the same with `-q` |
-| `seed-<n>-one-game.txt`, n = 1 to 6 | `sim -d <a> <b> -f Commander -n 1 -s <n>` |
-| `unseeded-three-games.txt` | `sim -d <a> <b> -f Commander -n 3` |
-| `unseeded-four-games-quiet.txt` | `sim -d <a> <b> -f Commander -n 4 -q` |
-| `clock-one-second-two-games-quiet.txt` | `sim -d <a> <b> -f Commander -n 2 -c 1 -q` |
+| File                                   | Invocation                                     |
+| -------------------------------------- | ---------------------------------------------- |
+| `seed-20261011-three-games.txt`        | `sim -d <a> <b> -f Commander -n 3 -s 20261011` |
+| `seed-20261011-three-games-quiet.txt`  | the same with `-q`                             |
+| `seed-<n>-one-game.txt`, n = 1 to 6    | `sim -d <a> <b> -f Commander -n 1 -s <n>`      |
+| `unseeded-three-games.txt`             | `sim -d <a> <b> -f Commander -n 3`             |
+| `unseeded-four-games-quiet.txt`        | `sim -d <a> <b> -f Commander -n 4 -q`          |
+| `clock-one-second-two-games-quiet.txt` | `sim -d <a> <b> -f Commander -n 2 -c 1 -q`     |
 
 What they show, and what a parser has to get right:
 
@@ -48,4 +48,4 @@ What they show, and what a parser has to get right:
   `Game Result: ... has won!`. No `ended in a Draw!` line appears.
 - **`Game Outcome: Turn <n>` is not the number of turns logged.** Seed 3 logs
   sixteen `Turn:` lines and reports `Game Outcome: Turn 8`.
-| `commander-damage-loss.txt` | the `Game Outcome:` and `Game Result:` lines of game 9 of `chaos-incarnate` vs `draconic-destruction` from the 2026-10-22 40-game run (seed 20261022), copied unchanged from the error the tool raised on it; the `Turn:` and `Mulligan:` lines of that game were not kept |
+  | `commander-damage-loss.txt` | the `Game Outcome:` and `Game Result:` lines of game 9 of `chaos-incarnate` vs `draconic-destruction` from the 2026-10-22 40-game run (seed 20261022), copied unchanged from the error the tool raised on it; the `Turn:` and `Mulligan:` lines of that game were not kept |

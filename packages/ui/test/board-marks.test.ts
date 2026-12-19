@@ -183,10 +183,11 @@ describe('damage marked on a creature', () => {
    * question the badge is asked during combat: what dies.
    */
   it('says damage rather than a negative number', () => {
-    const marks = permanentMarks(permanent({ damage: 3 }));
-    const damage = marks.find((mark) => mark.key === 'damage');
-    expect(damage?.label).toBe('3 dmg');
-    expect(damage?.tone).toBe('negative');
+    show(permanent({ damage: 12 }));
+    const damage = screen.getByRole('img', {
+      name: '12 damage marked against 5 toughness, which is lethal.',
+    });
+    expect(textOf(damage)).toBe('12');
   });
 
   it('counts what is left before lethal, against the toughness it has now', () => {
@@ -224,7 +225,7 @@ describe('a keyword the card does not print', () => {
   it('is a mark that names the keyword and the weapon that granted it', () => {
     show(permanent({ gainedKeywords: ['flying'], attachments: ['Moonblade'] }));
     const mark = screen.getByRole('img', { name: 'Gains flying, from Moonblade.' });
-    expect(textOf(mark)).toBe('+flying');
+    expect(textOf(mark)).toBe('');
   });
 
   it('names no source when the grant did not come from something attached', () => {
@@ -236,6 +237,12 @@ describe('a keyword the card does not print', () => {
 
   it('is absent when nothing was granted', () => {
     expect(markKeys(permanent({}))).not.toContain('granted');
+  });
+
+  it('counts several gained abilities without losing their full names or confusing them with counters', () => {
+    show(permanent({ gainedKeywords: ['deathtouch', 'flying'], counters: 2 }));
+    expect(textOf(screen.getByRole('img', { name: 'Gains deathtouch, flying.' }))).toBe('2');
+    expect(textOf(screen.getByRole('img', { name: '2 +1/+1 counters.' }))).toBe('+2');
   });
 });
 
@@ -420,7 +427,8 @@ describe('where the marks row sits', () => {
     // so a badge moved inside an interactive face would be stripped from the
     // accessibility tree — and these badges are the only path a screen reader
     // has to the three facts the drawing carries silently. So the row is drawn
-    // beside the face and anchored to it, rather than in it.
+    // beside the face rather than in it. Status has its own in-flow gutter;
+    // targeting and silent marks retain the anchored row.
     const markup = renderToStaticMarkup(
       h(Battlefield, {
         label: 'Battlefield',
@@ -430,10 +438,9 @@ describe('where the marks row sits', () => {
     );
     expect(markup).toContain('<button');
     const face = markup.indexOf('<button');
-    const row = markup.indexOf('mtg-slot__marks');
+    const row = markup.indexOf('mtg-slot__status');
     expect(row).toBeGreaterThan(-1);
-    // After the face, which is what makes the face an acceptable anchor for it:
-    // an anchor has to precede the element positioned against it in tree order.
+    // A sibling after the button keeps every status sentence accessible.
     expect(row).toBeGreaterThan(face);
     expect(markup.slice(face, row)).toContain('</button>');
   });

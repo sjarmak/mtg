@@ -20,6 +20,7 @@ import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { Action, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import {
+  agentView,
   attachmentOf,
   effectsApplyingTo,
   hasKeyword,
@@ -28,6 +29,7 @@ import {
   reduce,
   reduceAll,
   scenario,
+  settleAgentAction,
   toughnessOf,
   validateAction,
   lookupObject,
@@ -35,7 +37,18 @@ import {
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
 import type { GreedyBotConfig } from '@mtg/sim';
-import { chooseActivation, decideGreedy, DEFAULT_GREEDY_CONFIG, greedyConfig } from '@mtg/sim';
+import {
+  chooseActivation,
+  decideGreedy,
+  DEFAULT_GREEDY_CONFIG,
+  greedyBot,
+  greedyConfig,
+  randomBot,
+  rolloutBot,
+  searchBot,
+  strongBot,
+  withRolloutPreview,
+} from '@mtg/sim';
 import { creature, FOREST } from './cards';
 
 const config = DEFAULT_GREEDY_CONFIG;
@@ -426,5 +439,140 @@ describe('a weapon on the battlefield', () => {
     const dying = withDamage(equipped, warden, 7);
     expect(activationFor(dying)).toBeNull();
     expect(decide(dying).type).toBe('passPriority');
+  });
+});
+
+describe('bounded Equip {0} bot behavior', () => {
+  const LIGHTNING_GREAVES: Card = parseCard({
+    kind: 'artifact',
+    id: 'tst-lightning-greaves',
+    name: 'Lightning Greaves',
+    rarity: 'uncommon',
+    set: { code: 'TST', collectorNumber: 814 },
+    manaCost: { generic: 2 },
+    subtypes: ['Equipment'],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: { generic: 0 } },
+        attach: {
+          explicitZeroCost: true,
+          modifications: [
+            { kind: 'grantKeyword', keyword: 'haste' },
+            { kind: 'grantKeyword', keyword: 'shroud' },
+          ],
+        },
+        effects: [],
+      },
+    ],
+  });
+
+  const SWIFT_CAVALIER = creature('Swift Cavalier', 2, 2, ['flying', 'haste']);
+  const BEAR = creature('Bear', 2, 2);
+
+  function finishPrecombatMain(
+    initial: GameState,
+    seat0: ReturnType<typeof greedyBot>,
+    seat1: ReturnType<typeof greedyBot> = greedyBot('g1'),
+    wrap?: (
+      view: ReturnType<typeof agentView>,
+      state: GameState,
+      step: number,
+    ) => ReturnType<typeof agentView>,
+  ): { readonly state: GameState; readonly equips: number; readonly steps: number } {
+    let state = initial;
+    let equips = 0;
+    let steps = 0;
+    const bots = [seat0, seat1] as const;
+    while (state.turn.step === 'precombatMain' && steps < 60) {
+      const decision = pendingDecision(state, 512);
+      if (decision === null) break;
+      const at = state;
+      const baseView = agentView(at, decision.player, decision, `bot-equip-zero:${String(steps)}`, (action) =>
+        settleAgentAction(at, action),
+      );
+      const view = decision.player === 0 && wrap !== undefined ? wrap(baseView, at, steps) : baseView;
+      const action = bots[decision.player].decide(view);
+      expect(validateAction(state, action)).toBeNull();
+      if (action.type === 'activateAbility') equips += 1;
+      state = reduce(state, action).state;
+      steps += 1;
+    }
+    return { state, equips, steps };
+  }
+
+  it('greedyBot equips Lightning Greaves once and passes without looping, even at minimumValue 0', () => {
+    const start = board(LIGHTNING_GREAVES, [KAELEN, SERAPHINE], 'sim/equip-zero/greedy');
+    const zeroThreshold = greedyConfig({ activate: { minimumValue: 0 } });
+    const result = finishPrecombatMain(start, greedyBot('g0', zeroThreshold));
+    expect(result.state.turn.step).not.toBe('precombatMain');
+    expect(result.equips).toBe(1);
+  });
+
+  it('searchBot does not enter an Equip {0} ping-pong loop when greedy and evaluateState disagree on hosts', () => {
+    const start = contested(
+      LIGHTNING_GREAVES,
+      [BEAR, BEAR, SWIFT_CAVALIER],
+      [BEAR],
+      'sim/equip-zero/search-loop',
+    );
+    const result = finishPrecombatMain(start, searchBot('s0'));
+    expect(result.state.turn.step).not.toBe('precombatMain');
+    expect(result.equips).toBeGreaterThanOrEqual(1);
+    expect(result.equips).toBeLessThanOrEqual(2);
+  });
+
+  it('randomBot is strictly bounded per Equipment per step on a wide board with multiple Equip {0} artifacts', () => {
+    for (let seedIndex = 0; seedIndex < 5; seedIndex += 1) {
+      const start = scenario({
+        seed: `sim/equip-zero/random-${String(seedIndex)}`,
+        battlefield: [
+          { card: LIGHTNING_GREAVES, controller: 0 },
+          { card: LIGHTNING_GREAVES, controller: 0 },
+          ...Array.from({ length: 6 }, () => ({ card: BEAR, controller: 0 as const })),
+          { card: BEAR, controller: 1 },
+        ],
+        hands: [[], []],
+      }).state;
+      const result = finishPrecombatMain(
+        start,
+        randomBot('r0', `equip-zero-r0-${String(seedIndex)}`),
+        randomBot('r1', `equip-zero-r1-${String(seedIndex)}`),
+      );
+      expect(result.state.turn.step).not.toBe('precombatMain');
+      // At most 2 free equips per Equipment in one step -> at most 4 across 2 Greaves.
+      expect(result.equips).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('rolloutBot and strongBot both finish precombatMain cleanly with bounded Equip {0} activations', () => {
+    const start = scenario({
+      seed: 'sim/equip-zero/rollout-strong',
+      battlefield: [
+        { card: LIGHTNING_GREAVES, controller: 0 },
+        { card: BEAR, controller: 0 },
+        { card: BEAR, controller: 0 },
+        { card: SWIFT_CAVALIER, controller: 0 },
+        { card: BEAR, controller: 1 },
+      ],
+      libraries: [Array.from({ length: 10 }, () => BEAR), Array.from({ length: 10 }, () => BEAR)],
+      hands: [[], []],
+    }).state;
+    const ownDeck = [LIGHTNING_GREAVES, ...Array.from({ length: 12 }, () => BEAR), SWIFT_CAVALIER];
+    const opponentPool = Array.from({ length: 15 }, () => BEAR);
+
+    const strongResult = finishPrecombatMain(start, strongBot('strong0', { ownDeck, opponentPool }));
+    expect(strongResult.state.turn.step).not.toBe('precombatMain');
+    expect(strongResult.equips).toBeLessThanOrEqual(2);
+
+    const rolloutResult = finishPrecombatMain(
+      start,
+      rolloutBot('rollout0', 'sim/equip-zero/rollout'),
+      greedyBot('g1'),
+      (view, state, step) =>
+        withRolloutPreview(view, state, { ownDeck, opponentPool, previewSeed: `equip-zero:${String(step)}` }),
+    );
+    expect(rolloutResult.state.turn.step).not.toBe('precombatMain');
+    expect(rolloutResult.equips).toBeLessThanOrEqual(2);
   });
 });

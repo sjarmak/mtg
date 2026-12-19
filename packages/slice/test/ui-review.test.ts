@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 
-it('runs related unit and browser tests for the whole UI batch and propagates a unit failure', () => {
+it('reviews every path in a batch larger than the Git buffer and preserves a failing test exit', () => {
   const root = mkdtempSync(join(tmpdir(), 'mtg-ui-review-'));
   try {
     const git = (...args: string[]): string => {
@@ -24,6 +24,18 @@ it('runs related unit and browser tests for the whole UI batch and propagates a 
     const base = git('rev-parse', 'HEAD');
     writeFileSync(join(root, 'packages/ui/src/selection.ts'), 'export const selection = 1;\n');
     git('add', 'packages');
+    const blob = git('hash-object', '-w', '--stdin');
+    const paths = Array.from(
+      { length: 10_000 },
+      (_, at) => `packages/ui/src/${'long-path-segment/'.repeat(6)}file-${String(at).padStart(5, '0')}.ts`,
+    );
+    expect(Buffer.byteLength(`${paths.join('\n')}\n`)).toBeGreaterThan(1024 * 1024);
+    const indexed = spawnSync('git', ['update-index', '--index-info'], {
+      cwd: root,
+      encoding: 'utf8',
+      input: paths.map((path) => `100644 ${blob}\t${path}\n`).join(''),
+    });
+    expect(indexed.status, indexed.stderr).toBe(0);
     git('commit', '--quiet', '-m', 'UI batch');
     mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
     writeFileSync(
@@ -36,9 +48,14 @@ it('runs related unit and browser tests for the whole UI batch and propagates a 
     const result = spawnSync(
       process.execPath,
       [resolve('node_modules/tsx/dist/cli.mjs'), resolve('packages/slice/tools/gate/ui-review.ts'), base],
-      { cwd: root, encoding: 'utf8' },
+      {
+        cwd: root,
+        env: { ...process.env, MTG_REQUIRE_BROWSER: '0' },
+        encoding: 'utf8',
+      },
     );
     expect(result.status, result.stderr).toBe(17);
+    expect(result.stdout).toContain('10001 changed files');
     expect(JSON.parse(readFileSync(join(root, 'invocation.json'), 'utf8'))).toEqual({
       args: [
         'related',
@@ -48,8 +65,7 @@ it('runs related unit and browser tests for the whole UI batch and propagates a 
         'unit',
         '--project',
         'browser',
-        'packages/ui/src/selection.ts',
-        'packages/ui/test/task.test.ts',
+        ...[...paths, 'packages/ui/src/selection.ts', 'packages/ui/test/task.test.ts'].sort(),
       ],
       browser: '1',
     });

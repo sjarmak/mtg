@@ -208,7 +208,14 @@ describe('the LAN sealed build screen', () => {
   it('sends pool positions, never card names', async () => {
     const asked = lab(() => json(wire()));
     show(h(RemoteSealed, { base: '/api', token: 'token-one' }));
-    fireEvent.click(await screen.findByRole('button', { name: ROOM_SEND_LABEL }));
+    await screen.findByRole('button', { name: ROOM_SEND_LABEL });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    const send = screen.getByRole('button', { name: ROOM_SEND_LABEL }) as unknown as {
+      readonly disabled: boolean;
+    };
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send as never);
 
     await waitFor(() => {
       expect(asked.some((ask) => ask.method === 'POST')).toBe(true);

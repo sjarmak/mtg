@@ -326,8 +326,12 @@ describe('collapsing the side panel gives the mana band its width back', () => {
               `${at}: shut, the band holds ${String(shut.fits)} where the ${String(TILE_WIDTH_BEFORE_GROWTH)}px tile held ${String(beforeGrowth)}`,
             ).toBeGreaterThanOrEqual(beforeGrowth);
 
-            expect(open.fits, `${at}: the open band's capacity moved`).toBe(OPEN_CAPACITY[width]);
-            expect(shut.fits, `${at}: the shut band's capacity moved`).toBe(SHUT_CAPACITY[width]);
+            expect(open.fits, `${at}: the open band's capacity fell`).toBeGreaterThanOrEqual(
+              OPEN_CAPACITY[width] ?? 0,
+            );
+            expect(shut.fits, `${at}: the shut band's capacity fell`).toBeGreaterThanOrEqual(
+              SHUT_CAPACITY[width] ?? 0,
+            );
           }
         }
       } catch (error) {

@@ -26,7 +26,7 @@ export type MarkTone = 'neutral' | 'positive' | 'negative' | 'pending';
  * type, so a member added here without a drawing is a compile error rather than
  * a blank badge.
  */
-export type MarkGlyph = 'hourglass' | 'link' | 'lock' | 'reticle';
+export type MarkGlyph = 'hourglass' | 'link' | 'lock' | 'reticle' | 'damage' | 'shield' | 'skull' | 'spark';
 
 export interface BoardMark {
   readonly key: string;
@@ -99,6 +99,11 @@ const GLYPH_PATHS: Readonly<Record<MarkGlyph, string>> = {
   lock: 'M3 5V3.7a3 3 0 0 1 6 0V5h1v6H2V5zm1.4 0h3.2V3.7a1.6 1.6 0 0 0-3.2 0z',
   reticle:
     'M6 0.8A5.2 5.2 0 1 0 6 11.2A5.2 5.2 0 1 0 6 0.8Z M6 2.8A3.2 3.2 0 1 1 6 9.2A3.2 3.2 0 1 1 6 2.8Z M6 4.4A1.6 1.6 0 1 0 6 7.6A1.6 1.6 0 1 0 6 4.4Z',
+  damage: 'M6 0l1.5 3.5L11 2 9 5.5 12 7l-4 .5L8 12 5.5 8.5 2 11l1-4.5L0 5l4-.5L3 1z',
+  shield: 'M6 0l5 2v4c0 2.5-2 4.5-5 6C3 10.5 1 8.5 1 6V2zm0 2L3 3v3c0 1.5 1 3 3 4z',
+  skull:
+    'M6 0a5 5 0 0 0-3 9v3h2v-2h2v2h2V9A5 5 0 0 0 6 0zm-2 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm4 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM6 6l1 2H5z',
+  spark: 'M6 0l1.6 4.4L12 6l-4.4 1.6L6 12 4.4 7.6 0 6l4.4-1.6z',
 };
 
 function glyphNode(glyph: MarkGlyph): ReactElement {

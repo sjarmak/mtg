@@ -55,7 +55,7 @@
  * the badge, which is the control the panel came out of and the one place a
  * player can predict finding it.
  */
-import { createElement, useRef, useState } from 'react';
+import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { AutoPassSettings, YieldBoundary } from '@mtg/kernel';
 import { YIELDS } from './yields';
@@ -69,6 +69,8 @@ import { HAND_ORDER_WORDS, nextHandOrder } from './hand-order';
 import type { HandOrder } from './hand-order';
 import { StopHelp } from './stop-help';
 import type { IgnoredCard } from './ignored-cards';
+import { ReadPaceControl } from './read-pace';
+import type { ReadPacePreference } from './read-pace';
 
 export interface TurnStopsProps {
   /**
@@ -132,6 +134,7 @@ export interface TurnStopsProps {
    */
   readonly ignoredCards?: readonly IgnoredCard[] | undefined;
   readonly onClearIgnoredCard?: ((key: string) => void) | undefined;
+  readonly readPace?: ReadPacePreference | undefined;
 }
 
 /** The accessible name of the panel the indicator expands into. */
@@ -304,7 +307,11 @@ function ignoredCardList(cards: readonly IgnoredCard[], onClear: (key: string) =
  * itself, and a second opinion about what this panel is made of is worth less
  * than an export.
  */
-export function turnStopsPanel(props: TurnStopsProps, onClose: () => void): ReactElement {
+export function turnStopsPanel(
+  props: TurnStopsProps,
+  onClose: () => void,
+  availableHeight?: number,
+): ReactElement {
   const { settings } = props;
   const fullControl = !settings.enabled;
   return createElement(
@@ -314,6 +321,10 @@ export function turnStopsPanel(props: TurnStopsProps, onClose: () => void): Reac
       className: 'mtg-turnstops__panel',
       role: 'group',
       'aria-label': TURN_STOPS_LABEL,
+      style: {
+        transitionProperty: 'none',
+        ...(availableHeight === undefined ? {} : { maxHeight: `min(60dvh, ${availableHeight}px)` }),
+      },
     },
     // First, and drawn at the top right, because a control that dismisses the
     // thing you are looking at is looked for before the thing is read.
@@ -327,6 +338,7 @@ export function turnStopsPanel(props: TurnStopsProps, onClose: () => void): Reac
       },
       'Close',
     ),
+    props.readPace === undefined ? null : createElement(ReadPaceControl, props.readPace),
     createElement(
       'div',
       { className: 'mtg-turnstops__row' },
@@ -388,7 +400,7 @@ export function turnStopsPanel(props: TurnStopsProps, onClose: () => void): Reac
     createElement(
       'p',
       { className: 'mtg-turnstops__hint' },
-      `Space or Enter takes the pass, and continues a combat pause. Press a phase on the bar to cycle its stop. A stop asks only where you have a play to make; full control asks everywhere. Only my stops passes everything the bar does not name.${props.onYield === undefined ? '' : ' A yield stops early for anything the other seat casts that you could answer.'} Watch, at the end of the bar, is the pause itself: it shows combat and deaths, and holds what the other seat plays on the stack for a moment at the table pace. It asks nothing and records nothing, so it is not a stop and no step holds it. Always take and Always decline, on an optional trigger, settle the answer for that ability for the rest of the game; the ones you have settled are listed here.${props.onClearIgnoredCard === undefined ? '' : ' I on a focused permanent, or Ignore for stops in its card info, keeps its abilities from holding a stop; the card stays playable.'}`,
+      `Space or Enter takes the pass, and continues a combat pause. Press a phase on the bar to cycle its stop. A stop asks only where you have a play to make; full control asks everywhere. Only my stops passes everything the bar does not name.${props.onYield === undefined ? '' : ' A yield stops early for anything the other seat casts that you could answer.'} Watch, at the end of the bar, is the pause itself: it shows combat and deaths. Card read time holds bot spells and abilities on the stack before an automatic pass; Until Continue waits for your tap or key. It never answers a game choice. It is not a stop and no step holds it. Always take and Always decline, on an optional trigger, settle the answer for that ability for the rest of the game; the ones you have settled are listed here.${props.onClearIgnoredCard === undefined ? '' : ' I on a focused permanent, or Ignore for stops in its card info, keeps its abilities from holding a stop; the card stays playable.'}`,
     ),
     // Keyed: the lists above come and go, and an unkeyed help would remount
     // and close the moment one of them did.
@@ -421,12 +433,37 @@ function handOrderRow(order: HandOrder, onHandOrder: (next: HandOrder) => void):
 
 export function TurnStops(props: TurnStopsProps): ReactElement {
   const [open, setOpen] = useState(false);
+  const [availableHeight, setAvailableHeight] = useState<number | undefined>(undefined);
   // The badge, caught while it is drawn, so every exit but the outside press can
   // hand the ring back to it. A ref rather than `focusedNode()` at opening time:
   // the panel is now dismissed from presses that never touched the badge, and
   // "wherever the ring happened to be" is not a place a player can predict.
   const badge = useRef<FocusableNode | null>(null);
   const root = useRef<ContainerNode | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const host = globalThis as {
+      readonly requestAnimationFrame?: (callback: () => void) => number;
+      readonly cancelAnimationFrame?: (frame: number) => void;
+    };
+    let frame: number | undefined;
+    const measure = (): void => {
+      const node = root.current as {
+        readonly getBoundingClientRect?: () => { readonly top: number };
+        readonly closest?: (selector: string) => {
+          readonly getBoundingClientRect?: () => { readonly top: number };
+        } | null;
+      } | null;
+      const top = node?.getBoundingClientRect?.().top;
+      const boundary = Math.max(0, node?.closest?.('.mtg-shell__main')?.getBoundingClientRect?.().top ?? 0);
+      if (top !== undefined && top > 0) setAvailableHeight(Math.max(0, top - boundary - 16));
+      frame = host.requestAnimationFrame?.(measure);
+    };
+    measure();
+    return () => {
+      if (frame !== undefined) host.cancelAnimationFrame?.(frame);
+    };
+  }, [open]);
 
   function close(returnRing: boolean): void {
     setOpen(false);
@@ -476,9 +513,13 @@ export function TurnStops(props: TurnStopsProps): ReactElement {
       createElement('span', { className: 'mtg-turnstops__label' }, props.label),
     ),
     open
-      ? turnStopsPanel(props, (): void => {
-          close(true);
-        })
+      ? turnStopsPanel(
+          props,
+          (): void => {
+            close(true);
+          },
+          availableHeight,
+        )
       : null,
   );
 }

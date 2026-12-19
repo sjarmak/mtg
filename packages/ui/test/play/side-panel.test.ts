@@ -51,11 +51,11 @@ import {
   SIDE_PANEL_LABEL,
 } from '../../src/routes/play/PlayView';
 import { STACK_NOTE } from '../../src/board/StackZone';
+import { COARSE_POINTER_QUERY } from '../../src/routes/play/pointer';
 import type { SeatNames } from '../../src/routes/play/position';
 import {
   CRAMPED_TABLE_QUERY,
   NARROW_TABLE_QUERY,
-  PHONE_MAX_REM,
   SHORT_VIEWPORT_QUERY,
 } from '../../src/styles/board/geometry';
 import { PLAY_RAIL_REM, RAIL_WIDTH_VAR } from '../../src/styles/board/rail';
@@ -307,9 +307,7 @@ describe('what a collapse may not take with it', () => {
     expect(before.closest('.mtg-board__rail')).toBeNull();
     expect(before.closest('.mtg-board__lanes')).not.toBeNull();
     expect(before.textContent).toContain(BOLT.name);
-    // The standing rule went from printed chrome to the group's description
-    // when the block became a 32px strip; it still has to be reachable.
-    expect(before.getAttribute('title')).toBe(STACK_NOTE);
+    expect(before.getAttribute('aria-description')).toBe(STACK_NOTE);
 
     fireEvent.click(toggle() as unknown as Element);
     expect(mat().getAttribute('data-rail')).toBe('shut');
@@ -354,7 +352,7 @@ describe('the unanswered default', () => {
     vi.stubGlobal('matchMedia', (query: string) => {
       asked.push(query);
       return {
-        matches: query === CRAMPED_TABLE_QUERY && cramped,
+        matches: query === 'all' || (query === CRAMPED_TABLE_QUERY && cramped),
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       };
@@ -362,20 +360,20 @@ describe('the unanswered default', () => {
     return { asked };
   }
 
-  it('shuts the column on a table that cannot afford it, and asks the shared query', () => {
+  it('docks the reader until the player opens it', () => {
     const host = viewportSaying(true);
     renderAt(openState());
     expect(mat().getAttribute('data-rail')).toBe('shut');
-    expect(host.asked, 'the hook watched a query of its own').toContain(CRAMPED_TABLE_QUERY);
+    expect(host.asked).toContain('all');
     // The control says what the board says. A pure-CSS force would not.
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('leaves it open on a table that can', () => {
+  it('docks the reader on a roomy table too', () => {
     viewportSaying(false);
     renderAt(openState());
-    expect(mat().getAttribute('data-rail')).toBe('open');
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(mat().getAttribute('data-rail')).toBe('shut');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('opens it anyway once the player says so, and remembers that', () => {
@@ -405,20 +403,22 @@ describe('the unanswered default', () => {
 /**
  * The same third state on the other column, and why the two answer differently.
  *
- * A narrow desktop still keeps the ask column open. A touch phone instead puts
- * it in a flyout so the opening hand and battlefield can share the viewport.
+ * A narrow desktop still keeps the ask column open. Touch surfaces (tablets as
+ * well as phones) instead default to the compact strip and flyout so the
+ * battlefield and hand keep the width.
  */
 describe('the unanswered default, on the ask column', () => {
   /** A window of a stated shape, answering either query the way a browser would. */
-  function viewportThatIs(narrow: boolean, short: boolean, phone = false): void {
+  function viewportThatIs(narrow: boolean, short: boolean, coarse = false): void {
     vi.stubGlobal('matchMedia', (query: string) => {
       const arms = query.split(', ');
       return {
         matches: arms.some(
           (arm) =>
+            arm === 'all' ||
             (arm === NARROW_TABLE_QUERY && narrow) ||
             (arm === SHORT_VIEWPORT_QUERY && short) ||
-            (arm === `(max-width: ${String(PHONE_MAX_REM)}rem) and (pointer: coarse)` && phone),
+            (arm === COARSE_POINTER_QUERY && coarse),
         ),
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
@@ -447,6 +447,26 @@ describe('the unanswered default, on the ask column', () => {
     renderAt(openState());
     expect(mat().getAttribute('data-ask')).toBe('open');
     expect(askToggle().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shuts it on a roomy touch tablet (iPad) and remembers explicit open/close taps', () => {
+    viewportThatIs(false, false, true);
+    renderAt(openState());
+    expect(mat().getAttribute('data-ask')).toBe('shut');
+    expect(askToggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(askToggle() as unknown as Element);
+    expect(mat().getAttribute('data-ask')).toBe('open');
+    expect(askToggle().getAttribute('aria-expanded')).toBe('true');
+    cleanup();
+    renderAt(openState());
+    expect(mat().getAttribute('data-ask')).toBe('open');
+    expect(askToggle().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(askToggle() as unknown as Element);
+    expect(mat().getAttribute('data-ask')).toBe('shut');
+    cleanup();
+    renderAt(openState());
+    expect(mat().getAttribute('data-ask')).toBe('shut');
+    expect(askToggle().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('keeps it open on a table that is merely narrow, where the rail shuts', () => {

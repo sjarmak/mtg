@@ -143,15 +143,15 @@ describe('a printed format’s landing', () => {
     expect(screen.queryByRole('button', { name: PLAY_GENERATE_LABEL })).toBeNull();
   });
 
-  it('darkens the cell with Forge’s own sentence when it serves other formats', async () => {
+  it('explains why the network control is disabled without adding setup copy', async () => {
     setup(`#/play/sealed?source=printed:${PRINTED_FORMAT}&vs=lan`, ['scd']);
     const rendered = render(h(LabApp, props));
 
     const cell = await lanCell();
     expect(attr(cell, 'disabled')).not.toBeNull();
-    expect(text(rendered.container)).toContain(
-      `Forge on this lab does not serve ${PRINTED_FORMAT} over the network; it serves scd.`,
-    );
+    const reason = `Forge on this lab does not serve ${PRINTED_FORMAT} over the network; it serves scd.`;
+    expect(attr(cell, 'aria-description')).toBe(reason);
+    expect(text(rendered.container)).not.toContain(reason);
     expect(screen.queryByRole('button', { name: LAN_FORGE_START_LABEL })).toBeNull();
   });
 });
@@ -167,15 +167,15 @@ describe('the Legacy Cube’s landing', () => {
     expect(await screen.findByRole('button', { name: LAN_FORGE_START_LABEL })).toBeTruthy();
   });
 
-  it('darkens the cell with Forge’s own sentence when it serves other formats', async () => {
+  it('explains why the network control is disabled without adding setup copy', async () => {
     setup(`#/play/draft?source=${LEGACY_CUBE_FORMAT}&vs=lan`, [PRINTED_FORMAT]);
     const rendered = render(h(LabApp, props));
 
     const cell = await lanCell();
     expect(attr(cell, 'disabled')).not.toBeNull();
-    expect(text(rendered.container)).toContain(
-      `Forge on this lab does not serve ${LEGACY_CUBE_FORMAT} over the network; it serves ${PRINTED_FORMAT}.`,
-    );
+    const reason = `Forge on this lab does not serve ${LEGACY_CUBE_FORMAT} over the network; it serves ${PRINTED_FORMAT}.`;
+    expect(attr(cell, 'aria-description')).toBe(reason);
+    expect(text(rendered.container)).not.toContain(reason);
     expect(screen.queryByRole('button', { name: LAN_FORGE_START_LABEL })).toBeNull();
   });
 });

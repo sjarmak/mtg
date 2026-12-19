@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { z } from 'zod';
 import { BASIC_LANDS, CardSchema } from '@mtg/dsl';
 import { createGame } from '@mtg/kernel';
+import { CommanderDecks, type CommanderTable } from '../src/lab/commander-table';
 import labViteConfig from '../vite.config';
 import { readSetCards } from './set-file';
 
@@ -26,80 +27,89 @@ const TableFile = z.strictObject({
     .length(2),
 });
 
-const [, , path, portInput = '5321'] = process.argv;
-if (path === undefined)
-  throw new Error('Usage: tsx packages/ui/tools/local-commander.ts <table.json> [port]');
-const port = z.coerce.number().int().min(1024).max(65535).parse(portInput);
-const table = TableFile.parse(JSON.parse(readFileSync(path, 'utf8')));
-const pool = new Map(
-  [...BASIC_LANDS, ...table.setPaths.flatMap((file) => readSetCards(resolve(file))), ...table.cards].map(
-    (card) => [card.id, card],
-  ),
-);
-function cardOf(id: string) {
-  const card = pool.get(id);
-  if (card === undefined) throw new Error(`${path}: unknown card ${id}`);
-  return card;
-}
-
-const [first, second] = table.decks.map((deck) => ({
-  id: deck.id,
-  name: deck.name,
-  commander: cardOf(deck.commander),
-  alternativeCommanders: (deck.alternativeCommanders ?? []).map(cardOf),
-  cards: deck.cards.flatMap(({ id, count }) => Array.from({ length: count }, () => cardOf(id))),
-}));
-if (first === undefined || second === undefined || first.id === second.id) {
-  throw new Error(`${path}: expected two decks with distinct IDs`);
-}
-for (const [you, opponent] of [
-  [first, second],
-  [second, first],
-] as const) {
-  for (const commander of [you.commander, ...you.alternativeCommanders]) {
-    createGame({ seed: 'table-validation', decks: [{ ...you, commander }, opponent] });
+export function readCommanderTable(path: string): CommanderTable {
+  const table = TableFile.parse(JSON.parse(readFileSync(path, 'utf8')));
+  const repo = fileURLToPath(new URL('../../../', import.meta.url));
+  const pool = new Map(
+    [
+      ...BASIC_LANDS,
+      ...table.setPaths.flatMap((file) => readSetCards(resolve(repo, file))),
+      ...table.cards,
+    ].map((card) => [card.id, card]),
+  );
+  function cardOf(id: string) {
+    const card = pool.get(id);
+    if (card === undefined) throw new Error(`${path}: unknown card ${id}`);
+    return card;
   }
+  const decks = CommanderDecks.parse(
+    table.decks.map((deck) => ({
+      id: deck.id,
+      name: deck.name,
+      commander: cardOf(deck.commander),
+      alternativeCommanders: (deck.alternativeCommanders ?? []).map(cardOf),
+      cards: deck.cards.flatMap(({ id, count }) => Array.from({ length: count }, () => cardOf(id))),
+    })),
+  );
+  const [first, second] = decks;
+  if (first.id === second.id) throw new Error(`${path}: expected two decks with distinct IDs`);
+  for (const [you, opponent] of [
+    [first, second],
+    [second, first],
+  ] as const) {
+    for (const commander of [you.commander, ...you.alternativeCommanders]) {
+      createGame({ seed: 'table-validation', decks: [{ ...you, commander }, opponent] });
+    }
+  }
+  return { setCode: table.setCode, decks };
 }
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const html = readFileSync(resolve(root, 'index.html'), 'utf8')
-  .replace('MTG Lab', 'Local Commander')
-  .replace('/src/main.ts', '/src/local-commander.ts');
-const server = await createServer({
-  ...labViteConfig,
-  configFile: false,
-  // Reuse the lab's browser aliases, not its feedback or shared game proxies.
-  server: {
-    host: '127.0.0.1',
-    port,
-    strictPort: true,
-    allowedHosts: labViteConfig.server?.allowedHosts ?? [],
-  },
-  plugins: [
-    ...(labViteConfig.plugins ?? []),
-    {
-      name: 'local-commander',
-      configureServer(vite) {
-        vite.middlewares.use((request, response, next) => {
-          const url = new URL(request.url ?? '/', 'http://localhost');
-          if (url.pathname === '/commander-table.json') {
-            response.setHeader('Content-Type', 'application/json');
-            response.end(JSON.stringify([first, second]));
-          } else if (url.pathname === '/') {
-            void vite.transformIndexHtml(url.pathname, html).then((page) => {
-              response.setHeader('Content-Type', 'text/html; charset=utf-8');
-              response.end(page);
-            }, next);
-          } else next();
-        });
-      },
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const [, , path, portInput = '5321'] = process.argv;
+  if (path === undefined)
+    throw new Error('Usage: tsx packages/ui/tools/local-commander.ts <table.json> [port]');
+  const port = z.coerce.number().int().min(1024).max(65535).parse(portInput);
+  const { decks } = readCommanderTable(path);
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const html = readFileSync(resolve(root, 'index.html'), 'utf8')
+    .replace('MTG Lab', 'Local Commander')
+    .replace('/src/main.ts', '/src/local-commander.ts');
+  const server = await createServer({
+    ...labViteConfig,
+    configFile: false,
+    // Reuse the lab's browser aliases, not its feedback or shared game proxies.
+    server: {
+      host: '127.0.0.1',
+      port,
+      strictPort: true,
+      allowedHosts: labViteConfig.server?.allowedHosts ?? [],
     },
-  ],
-});
-await server.listen();
-for (const deck of [first, second]) {
-  for (const commander of [deck.commander, ...deck.alternativeCommanders]) {
-    const query = commander === deck.commander ? '' : `&commander=${commander.id}`;
-    process.stdout.write(`${commander.name}: http://127.0.0.1:${String(port)}/?deck=${deck.id}${query}\n`);
+    plugins: [
+      ...(labViteConfig.plugins ?? []),
+      {
+        name: 'local-commander',
+        configureServer(vite) {
+          vite.middlewares.use((request, response, next) => {
+            const url = new URL(request.url ?? '/', 'http://localhost');
+            if (url.pathname === '/commander-table.json') {
+              response.setHeader('Content-Type', 'application/json');
+              response.end(JSON.stringify(decks));
+            } else if (url.pathname === '/') {
+              void vite.transformIndexHtml(url.pathname, html).then((page) => {
+                response.setHeader('Content-Type', 'text/html; charset=utf-8');
+                response.end(page);
+              }, next);
+            } else next();
+          });
+        },
+      },
+    ],
+  });
+  await server.listen();
+  for (const deck of decks) {
+    for (const commander of [deck.commander, ...deck.alternativeCommanders]) {
+      const query = commander === deck.commander ? '' : `&commander=${commander.id}`;
+      process.stdout.write(`${commander.name}: http://127.0.0.1:${String(port)}/?deck=${deck.id}${query}\n`);
+    }
   }
 }

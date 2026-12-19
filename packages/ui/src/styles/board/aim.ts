@@ -81,7 +81,7 @@ export const AIM_CSS = `
   opacity: ${cssNumber(AIM_DIM)};
 }
 .mtg-board[data-aiming='true'] .mtg-pod:not([data-aimable]),
-.mtg-board[data-aiming='true'] .mtg-stack__entry:not([data-aimable]) {
+.mtg-board[data-aiming='true'] .mtg-stack__entry:not([data-aimable]) .mtg-stack__meta {
   opacity: ${cssNumber(AIM_DIM)};
 }
 .mtg-board[data-aiming='true'] .mtg-pod[data-aimable],
@@ -91,4 +91,5 @@ export const AIM_CSS = `
     0 0 0 2px var(--mtg-ready),
     0 0 10px 2px var(--mtg-ready-soft);
 }
+.mtg-stack__entry[aria-pressed='true'] { outline: 3px solid var(--mtg-accent); outline-offset: 3px; }
 `;

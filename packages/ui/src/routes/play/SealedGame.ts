@@ -18,13 +18,15 @@ import type { PackCollation } from '@mtg/deckbuild';
 import type { Card, Color } from '@mtg/dsl';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
+import { playButton } from './PlayLanding';
 import { SealedBuilder } from './SealedBuilder';
 import type { DeckSetRef } from '../deck/library';
 import { dealSealedGame } from './deal';
-import { readOpponent } from './opponent';
+import { BotChoice, useOpponent } from './opponent';
 import type { PositionArt } from './position';
 import {
   adjustBasics,
+  applySealedSwap,
   clearSelection,
   deckFor,
   openSealed,
@@ -35,13 +37,12 @@ import {
 } from './sealed';
 import { newSeed } from './seed';
 import { writeSealedSession } from './sealed-session';
-import type { SealedBuild } from './sealed';
+import type { SealedBuild, SealedSwap } from './sealed';
 import { useEditHistory } from '../deck/edit-history';
 import type { PlayConfig } from './use-session';
 
 /** What the builder says about the one button under it: who the opponent is and where its deck comes from. */
-const BUILDER_NOTE =
-  'Play the deck against a bot, which opens its own six packs of this set and builds from them.';
+const BUILDER_NOTE = 'Opponent: bot-built sealed deck.';
 
 export interface SealedGameProps {
   readonly set: readonly Card[];
@@ -60,6 +61,8 @@ export interface SealedGameProps {
   readonly artFor?: PositionArt;
   /** Lets the setup switch disappear once this child becomes a table. */
   readonly onPlayingChange?: (playing: boolean) => void;
+  /** Returns to the Play/Sealed landing screen without losing the auto-saved build. */
+  readonly onBack?: () => void;
   /**
    * A pool already opened and already cut from, put back the way it was.
    *
@@ -80,6 +83,7 @@ export interface SealedGameProps {
 }
 
 export function SealedGame(props: SealedGameProps): ReactElement {
+  const opponent = useOpponent();
   // A fresh seed per mount when the caller names none, held in state so it
   // survives re-renders: the pool is dealt once, and a seed regenerated on
   // render would re-deal it under someone mid-cut. The old fallback here was
@@ -94,7 +98,9 @@ export function SealedGame(props: SealedGameProps): ReactElement {
   const history = useEditHistory<SealedBuild>(
     () =>
       props.resume ??
-      openSealed(props.set, seed, props.collation === undefined ? {} : { collation: props.collation }),
+      clearSelection(
+        openSealed(props.set, seed, props.collation === undefined ? {} : { collation: props.collation }),
+      ),
     sealedTally,
   );
   const { value: build, edit: setBuild } = history;
@@ -130,7 +136,7 @@ export function SealedGame(props: SealedGameProps): ReactElement {
     [edit],
   );
   const onSuggest = useCallback((): void => {
-    edit(resuggest);
+    edit((current) => resuggestBasics(resuggest(current)));
   }, [edit]);
   const onClear = useCallback((): void => {
     edit(clearSelection);
@@ -144,38 +150,52 @@ export function SealedGame(props: SealedGameProps): ReactElement {
   const onSuggestBasics = useCallback((): void => {
     edit(resuggestBasics);
   }, [edit]);
+  const onApplySwap = useCallback(
+    (swap: SealedSwap): void => {
+      edit((current) => applySealedSwap(current, swap));
+    },
+    [edit],
+  );
   // The deal: `dealSealedGame` opens the opponent's pool from the derived seed
   // and builds out of it, so one seed is the whole account of the match.
   const start = useCallback((): void => {
     const dealt = dealSealedGame(deck.deck, props.set, {
       seed,
-      opponent: readOpponent(),
+      opponent: opponent.kind,
       ...(props.youName === undefined ? {} : { youName: props.youName }),
       ...(props.opponentName === undefined ? {} : { opponentName: props.opponentName }),
       ...(props.collation === undefined ? {} : { collation: props.collation }),
     });
     setPlaying(dealt.config);
     props.onPlayingChange?.(true);
-  }, [deck.deck, props, seed]);
+  }, [deck.deck, props, seed, opponent.kind]);
 
   if (playing !== null) {
     return createElement(LiveGame, {
       config: playing,
       report: gameplayReport('sealed'),
+      gameUtilities: playButton('Back to sealed deck', null, () => {
+        setPlaying(null);
+        props.onPlayingChange?.(false);
+      }),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
     });
   }
 
   return createElement(SealedBuilder, {
+    botChoice: createElement(BotChoice, { engine: 'kernel', opponent }),
     history: history.controls,
     build,
     deck,
     onToggle,
+    onAdd: (indexes): void => edit((current) => indexes.reduce(toggle, current)),
     onSuggest,
     onClear,
     onAdjustBasics,
     onSuggestBasics,
+    onApplySwap,
     onPlay: start,
+    ...(props.onBack === undefined ? {} : { onBack: props.onBack }),
     seed,
     contextNote: BUILDER_NOTE,
     source: 'sealed',

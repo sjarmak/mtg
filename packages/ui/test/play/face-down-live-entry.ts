@@ -169,4 +169,4 @@ const views: UiViews = {
   analysis: () => h(Unrenderable),
 };
 
-mount('root', h(App, { views, withFeedback: false }));
+mount('root', h(App, { views }));

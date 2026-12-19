@@ -54,6 +54,11 @@ function abilityLabels(game: ReplayGameLog): ReadonlyMap<string, string> {
   for (const step of game.steps) {
     for (const entry of step.state.stack) {
       if (labels.has(entry.oid)) continue;
+      if (entry.sourceEmblem !== undefined) {
+        labels.set(entry.sourceEmblem.id, entry.sourceEmblem.name);
+        labels.set(entry.oid, abilityLabel(entry.sourceEmblem.name));
+        continue;
+      }
       if (entry.source !== null) {
         const source = entry.sourceCard ?? battlefieldCard(game, step.state, entry.source);
         // The phrase itself comes from `log/ability-names.ts`, which says it for

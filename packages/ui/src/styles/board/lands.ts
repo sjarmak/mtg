@@ -26,7 +26,7 @@
  * battlefield precedented: nobody scrolls one "except Arena, and Arena scrolls
  * only its land row".
  */
-import { ART_WINDOW } from '../../card/anatomy';
+import { ART_WINDOW, CARD_TRIM_MM } from '../../card/anatomy';
 import { cssNumber } from '../number';
 import { HOVER_SCALE } from './geometry';
 
@@ -202,17 +202,56 @@ export const LANDS_CSS = `
    back does not touch a single picture, and it returns the crowded lane the
    few pixels a wrapped spell row was already taking from it
    (mtg-t08c7, combat-allocation.browser.test.ts). */
-.mtg-zone__body[data-layout='board']:has(> .mtg-board__spells[data-crowded='true']) > .mtg-lands {
+.mtg-zone__body[data-layout='board'][data-crowded='true'] > .mtg-lands {
   padding-block: 0;
 }
-.mtg-zone__body[data-layout='board']:has(> .mtg-board__spells[data-crowded='true']) > .mtg-lands > .mtg-slot[data-slot='play'] {
+.mtg-zone__body[data-layout='board'][data-crowded='true'] > .mtg-lands > .mtg-slot[data-slot='play'] {
   height: ${cssNumber(CROWDED_LAND_TILE_HEIGHT_REM)}rem;
 }
+.mtg-lands > .mtg-slot[data-slot='play'] { container-type: size; }
+.mtg-lands > .mtg-slot[data-slot='play']:not([data-tapped='true']) > .mtg-card[data-size='board'] {
+  --card-w: calc(100cqh * ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)});
+  width: var(--card-w);
+}
+.mtg-lands .mtg-card[data-size='board'] > [data-region='title'] { padding-inline: 0; }
+.mtg-lands .mtg-card[data-size='board'] .mtg-card__name {
+  font-size: clamp(0.375rem, calc(var(--card-w) * 0.16), 0.625rem);
+}
+.mtg-lands .mtg-card[data-size='art'] .mtg-art__pending-label { display: none; }
+.mtg-lands .mtg-card__mana { font-size: 1rem; inset-block-start: 2px; inset-inline-end: 2px; }
+.mtg-lands .mtg-card__mana .mtg-symbol__art { scale: 1.52; }
+.mtg-lands > .mtg-slot[data-slot='play'] > .mtg-slot__marks:has(> [data-mark^='targeted-']) {
+  inset-inline-end: auto; width: calc(anchor-size(width) / 2);
+}
+.mtg-lands .mtg-mark[data-mark^='targeted-'] { padding-inline: 1px; font-size: 0.5625rem; line-height: 1; }
+.mtg-lands .mtg-mark[data-mark^='targeted-'] > .mtg-mark__glyph { display: none; }
 .mtg-slot > .mtg-card[data-size='art'] { width: 100%; height: 100%; max-height: 100%; aspect-ratio: auto; }
 .mtg-slot[data-tapped='true'] > .mtg-card[data-size='art'] {
   scale: ${cssNumber(TAPPED_TILE_SCALE)}; filter: grayscale(${cssNumber(TAPPED_TILE_GRAYSCALE)});
 }
 .mtg-slot[data-tapped='true'] > .mtg-card[data-size='art'][data-interactive='true']:hover {
   scale: ${cssNumber(TAPPED_TILE_SCALE * HOVER_SCALE)};
+}
+.mtg-zone__body[data-layout='board'][data-lands-toggle='true'] {
+  display: grid; grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.mtg-zone__body[data-layout='board'][data-lands-toggle='true'] > .mtg-board__spells {
+  grid-column: 1 / -1; grid-row: 1;
+}
+.mtg-play .mtg-zone__body[data-layout='board'][data-lands-toggle='true'] > .mtg-lands {
+  grid-column: 2; grid-row: 2; align-self: stretch; max-height: none;
+}
+.mtg-lands-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  grid-column: 1; grid-row: 2; align-self: center; flex: none;
+  min-block-size: 1.5rem; padding: 0 var(--mtg-space-1);
+  border: 0; border-radius: var(--mtg-radius-sm); background: transparent;
+  color: var(--mtg-ink-muted); font: inherit; font-size: var(--mtg-text-xs); cursor: pointer;
+}
+.mtg-lands-toggle:hover:not(:disabled) { color: var(--mtg-ink); background: var(--mtg-surface-inset); }
+.mtg-lands-toggle:disabled { cursor: default; }
+@media (pointer: coarse) {
+  .mtg-lands-toggle { min-block-size: 1.75rem; min-inline-size: 2.75rem; }
 }
 `;

@@ -20,32 +20,41 @@
  * purpose — it is what a `BotSpec` carries across the worker boundary, so a
  * profile a caller sets is the profile every thread plays.
  */
-import { isCastable, spellEffectsFor } from '@mtg/dsl';
+import { counterStatBonus, isCastable, spellEffectsFor } from '@mtg/dsl';
 import {
   controllerOf,
   getObject,
+  hasCardType,
   playerOf,
   satisfyMustBeBlocked,
   lookupObject,
   tableObjects,
+  validateAction,
 } from '@mtg/kernel';
 import type { Action, AgentView, PlayerAgent } from '@mtg/kernel';
 import type { GreedyBotConfig } from './config';
 import { DEFAULT_GREEDY_CONFIG } from './config';
-import { chooseActivation } from './policies/activate';
+import {
+  chooseActivation,
+  chooseJhoiraActivation,
+  chooseMomirActivation,
+  shouldPrioritizeJhoiraBeforeMomir,
+} from './policies/activate';
+import { createFreeEquipGuard } from './policies/free-equip';
+import { createTapUntapGuard } from './policies/tap-untap';
 import { bestTargetingPerCard, chooseCast } from './policies/cast';
 import { chooseLandDrop } from './policies/land';
 import { chooseAttackers } from './policies/attack';
 import { chooseBlocks } from './policies/block';
 import { chooseLegendToKeep } from './policies/legend';
-import { chooseBlockerOrder, chooseDiscards } from './policies/misc';
+import { chooseAttackerOrder, chooseBlockerOrder, chooseDiscards } from './policies/misc';
 import { chooseMulligan } from './policies/mulligan';
 import { choosePermanentToSacrifice } from './policies/sacrifice';
 import { chooseEntryCopy, choosePermanentToReturn, choosePopulateToken } from './policies/permanent-choice';
 import { chooseSpellTargets } from './policies/spell-targets';
-import { chooseSearchLibrary, chooseScry } from './policies/library';
+import { chooseSearchLibrary, chooseScry, createSearchExhaustionGuard } from './policies/library';
 import { answerMay, answerOptionalTrigger, answerUnless, chooseTriggerTargets } from './policies/trigger';
-import { boardCreatureValue } from './evaluate';
+import { boardCreatureValue, standingPermanentValue } from './evaluate';
 
 type PlayLandAction = Extract<Action, { type: 'playLand' }>;
 
@@ -111,10 +120,32 @@ function decidePriority(view: AgentView, config: GreedyBotConfig): Action {
   const cast = chooseCast(view, config);
   if (cast !== null) return cast;
 
+  // In Momir / MoJho / MoJhoSto, prioritize avatar activations before generic
+  // mana-sink abilities so creature abilities do not steal mana from them.
+  if (view.state.momir !== undefined) {
+    if (shouldPrioritizeJhoiraBeforeMomir(view)) {
+      const jhoiraFirst = chooseJhoiraActivation(view);
+      if (jhoiraFirst !== null) return jhoiraFirst;
+    }
+    const momir = chooseMomirActivation(view);
+    if (momir !== null) return momir;
+    const jhoira = chooseJhoiraActivation(view);
+    if (jhoira !== null) return jhoira;
+  }
+
   // After casting, never instead of it: the mana an activation spends is mana
   // `chooseCast` has already declined to use this window.
   const activation = chooseActivation(view, config);
   if (activation !== null) return activation;
+
+  const suspend = view.decision.options.find((option) => option.type === 'suspendCard');
+  if (suspend !== undefined) return suspend;
+
+  const turnFaceUp = view.decision.options.find((option) => option.type === 'turnFaceUp');
+  if (turnFaceUp !== undefined) return turnFaceUp;
+
+  const morph = view.decision.options.find((option) => option.type === 'castMorph');
+  if (morph !== undefined) return morph;
 
   return { type: 'passPriority', player: view.player };
 }
@@ -197,7 +228,8 @@ function decideAttacks(view: AgentView, config: GreedyBotConfig): Action {
   if (view.decision.kind !== 'declareAttackers') throw new Error('greedy bot: not an attack declaration');
   const intended = chooseAttackers(state, me, view.decision.eligible, config, view.decision.defenders);
   if (state.combat.attacksSettled === undefined) {
-    return { type: 'declareAttackers', player: me, attackers: intended };
+    const action: Action = { type: 'declareAttackers', player: me, attackers: intended };
+    if (validateAction(state, action) === null) return action;
   }
   const wanted = new Set(intended.map((attack) => `${attack.oid}>${JSON.stringify(attack.defender)}`));
   let best: Action | null = null;
@@ -226,11 +258,17 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
   const state = view.state;
   const me = view.player;
   switch (view.decision.kind) {
+    case 'resolutionChoice':
+      return view.decision.options[0]!;
     case 'cardName': {
       const name = tableObjects(state.objects)
         .filter((object) => object.owner === me && !object.token)
         .map((object) => object.card.name)
-        .sort((left, right) => left.localeCompare(right))[0];
+        .sort((left, right) => left.localeCompare(right))
+        .find(
+          (candidate) =>
+            validateAction(state, { type: 'chooseCardName', player: me, name: candidate }) === null,
+        );
       return { type: 'chooseCardName', player: me, name: name ?? 'Black Lotus' };
     }
     case 'namedZoneExile': {
@@ -240,9 +278,42 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
     }
     case 'priority':
       return decidePriority(view, config);
+    case 'tapOrUntap':
+    case 'damageSource':
+    case 'protectionColor':
+    case 'basicLandType':
+    case 'grantKeyword':
+    case 'dredge':
     case 'manaColor': {
       const chosen = view.decision.options[0];
-      if (chosen === undefined) throw new Error('greedy bot: mana-color choice offered no option');
+      if (chosen === undefined) throw new Error(`greedy bot: ${view.decision.kind} offered no option`);
+      return chosen;
+    }
+    case 'adjustCounterKind': {
+      const own = controllerOf(view.state, view.decision.oid) === me;
+      const bonus = counterStatBonus(view.decision.counter);
+      const goodCounter = bonus.power + bonus.toughness >= 0;
+      const preferredDirection = own === goodCounter ? 'add' : 'remove';
+      const chosen =
+        view.decision.options.find(
+          (option) => option.type === 'adjustCounterKind' && option.direction === preferredDirection,
+        ) ?? view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: adjustCounterKind offered no option');
+      return chosen;
+    }
+    case 'payEnergy': {
+      const chosen = view.decision.options[view.decision.options.length - 1];
+      if (chosen === undefined) throw new Error('greedy bot: payEnergy offered no option');
+      return chosen;
+    }
+    case 'payXReveal': {
+      const chosen = view.decision.options[view.decision.options.length - 1];
+      if (chosen === undefined) throw new Error('greedy bot: payXReveal offered no option');
+      return chosen;
+    }
+    case 'linkedExileCreature': {
+      const chosen = view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: linkedExileCreature offered no option');
       return chosen;
     }
     case 'freeCast': {
@@ -251,8 +322,9 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
         (best, candidate) => (best === null || candidate.value > best.value ? candidate : best),
         null as (typeof candidates)[number] | null,
       );
-      const fallback = view.decision.options[0];
-      if (chosen !== null) return chosen.action;
+      const decline = view.decision.options.find((option) => option.type === 'declineFreeCast');
+      if (chosen !== null && (decline === undefined || chosen.value > 0)) return chosen.action;
+      const fallback = decline ?? view.decision.options[0];
       if (fallback === undefined) throw new Error('greedy bot: free cast offered no legal option');
       return fallback;
     }
@@ -267,7 +339,10 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
     case 'spellTargets':
       return chooseSpellTargets(view, config, view.decision);
     case 'damagePrevention': {
-      const chosen = view.decision.options[0];
+      // A redirect slot (Harm's Way) is offered biggest damage first, and moving more of it is
+      // always better for the shield's owner; a prevention allocation takes the first legal share.
+      const options = view.decision.options;
+      const chosen = view.decision.source.recipient === undefined ? options[0] : options[options.length - 1];
       if (chosen === undefined) throw new Error('greedy bot: prevention allocation offered no legal option');
       return chosen;
     }
@@ -279,16 +354,13 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       return {
         type: 'orderBlockers',
         player: me,
-        orders: chooseBlockerOrder(state, view.decision.blocks),
+        orders: chooseBlockerOrder(state, view.decision.blocks, config.cast),
       };
     case 'orderAttackers':
       return {
         type: 'orderAttackers',
         player: me,
-        orders: view.decision.blocks.map((block) => ({
-          blocker: block.blocker,
-          attackers: block.attackers,
-        })),
+        orders: chooseAttackerOrder(state, view.decision.blocks, config.cast),
       };
     case 'discard':
       return {
@@ -319,6 +391,15 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       if (chosen === undefined) throw new Error('greedy bot: damage allocation offered no option');
       return chosen;
     }
+    case 'miracleReveal': {
+      // A revealed card is cast when a legal miracle cast exists and is otherwise
+      // left for later, so revealing is free for a seat that can pay the cost.
+      const chosen = view.decision.options.find(
+        (action) => action.type === 'answerMiracleReveal' && action.reveal,
+      );
+      if (chosen === undefined) throw new Error('greedy bot: miracle reveal offered no option');
+      return chosen;
+    }
     case 'optionalTrigger':
       return answerOptionalTrigger(view, config, view.decision);
     case 'may':
@@ -329,6 +410,23 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       return chooseLegendToKeep(view, config, view.decision);
     case 'commanderReturn':
       return { type: 'chooseCommanderReturn', player: view.player, returnToCommand: true };
+    case 'exertChoice': {
+      const attacker = lookupObject(view.state.objects, view.decision.oid);
+      const hasPayoff =
+        attacker?.card.abilities.some(
+          (ability) => ability.kind === 'exertOnAttack' && ability.effects.length > 0,
+        ) === true ||
+        view.state.battlefield.some((oid) => {
+          const obj = lookupObject(view.state.objects, oid);
+          return (
+            obj?.controller === view.player &&
+            obj.card.abilities.some(
+              (ability) => ability.kind === 'triggered' && ability.condition === 'youExertACreature',
+            )
+          );
+        });
+      return { type: 'chooseExert', player: view.player, exert: hasPayoff };
+    }
     case 'entryCopy':
       return chooseEntryCopy(view, config, view.decision);
     case 'entryCounter': {
@@ -337,11 +435,20 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       return chosen;
     }
     case 'entryOptionalCounter': {
-      const accepted = view.decision.options.find(
-        (action) => action.type === 'chooseEntryOptionalCounter' && action.accept,
+      const preferAccept = view.state.pendingEntryOptionalCounterChoice?.tribute !== true;
+      const preferred = view.decision.options.find(
+        (action) => action.type === 'chooseEntryOptionalCounter' && action.accept === preferAccept,
       );
-      if (accepted === undefined) throw new Error('greedy bot: optional entry counter offered no accept');
-      return accepted;
+      if (preferred === undefined) {
+        throw new Error('greedy bot: optional entry counter offered no preferred option');
+      }
+      return preferred;
+    }
+    case 'entryRevealSubtype': {
+      const reveal = view.decision.options.find(
+        (action) => action.type === 'answerEntryRevealSubtype' && action.reveal,
+      );
+      return reveal ?? view.decision.options[0]!;
     }
     case 'entryPayLife': {
       const alreadyTapped = view.state.pendingEntryPayLifeChoice?.entry.tapped === true;
@@ -359,7 +466,9 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       if (chosen === undefined) throw new Error('greedy bot: entry life payment offered no option');
       return chosen;
     }
+    case 'entryLandSacrifice':
     case 'entryAura':
+    case 'triggerOrder':
     case 'entryTimestampOrder': {
       const chosen = view.decision.options[0];
       if (chosen === undefined) throw new Error('greedy bot: entry choice offered no legal option');
@@ -371,6 +480,16 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
       );
       if (opponent === undefined) throw new Error('greedy bot: entry player choice offered no opponent');
       return opponent;
+    }
+    case 'entryCreatureType': {
+      const chosen = view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: entry creature type choice offered no option');
+      return chosen;
+    }
+    case 'entryBasicLandType': {
+      const chosen = view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: entry basic land type choice offered no option');
+      return chosen;
     }
     case 'entryColors': {
       const chosen = view.decision.options[0];
@@ -425,6 +544,17 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
     }
     case 'battlefieldChoice':
       return choosePermanentToReturn(view, config, view.decision);
+    case 'soulbondPair': {
+      // Every soulbond card gives its pair a bonus and costs nothing, so pair
+      // whenever the kernel offers it; the first pairing option is the first
+      // eligible partner, and declining is always the last option.
+      const pair = view.decision.options.find(
+        (action) => action.type === 'chooseSoulbondPair' && action.partner !== null,
+      );
+      const chosen = pair ?? view.decision.options[0];
+      if (chosen === undefined) throw new Error('greedy bot: soulbond pairing offered no legal option');
+      return chosen;
+    }
     case 'populate':
       return choosePopulateToken(view, config, view.decision);
     case 'handDiscard': {
@@ -463,6 +593,70 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
     }
     case 'permanentSacrifice':
       return choosePermanentToSacrifice(view, config, view.decision);
+    case 'optionalSacrifice': {
+      const choices = view.decision.options.filter((action) => action.type === 'chooseOptionalSacrifice');
+      const decline = choices.find((action) => action.oid === null);
+      if (decline === undefined) throw new Error('greedy bot: optional sacrifice offered no decline');
+      if (
+        !state.battlefield.some(
+          (oid) =>
+            controllerOf(state, oid) !== me &&
+            (hasCardType(state, oid, 'creature') || hasCardType(state, oid, 'planeswalker')),
+        )
+      )
+        return decline;
+      let best = decline;
+      let lowest = Number.POSITIVE_INFINITY;
+      for (const choice of choices) {
+        if (choice.oid === null) continue;
+        const value = standingPermanentValue(
+          config.cast,
+          config.target.auraCombatDenialShare,
+          state,
+          choice.oid,
+        );
+        if (value < lowest) {
+          best = choice;
+          lowest = value;
+        }
+      }
+      return best;
+    }
+    case 'permanentPiles': {
+      const decision = view.decision;
+      const valueOf = (oid: string): number =>
+        standingPermanentValue(config.cast, config.target.auraCombatDenialShare, state, oid);
+      const total = (oids: readonly string[]): number => oids.reduce((sum, oid) => sum + valueOf(oid), 0);
+      const [pileA, pileB] = decision.piles;
+      const totals = [total(pileA), total(pileB)] as const;
+      const choice = totals[0] <= totals[1] ? 0 : 1;
+      const pick = decision.options.find(
+        (option) =>
+          (option.type === 'assignPermanentToPile' || option.type === 'chooseSacrificePile') &&
+          option.pile === choice,
+      );
+      if (pick === undefined) throw new Error('greedy bot: pile decision offered no matching option');
+      return pick;
+    }
+    case 'permanentToKeep': {
+      let best: Action | null = null;
+      let bestValue = Number.NEGATIVE_INFINITY;
+      for (const action of view.decision.options) {
+        if (action.type !== 'choosePermanentToKeep') continue;
+        const value = standingPermanentValue(
+          config.cast,
+          config.target.auraCombatDenialShare,
+          state,
+          action.oid,
+        );
+        if (value > bestValue) {
+          best = action;
+          bestValue = value;
+        }
+      }
+      if (best === null) throw new Error('greedy bot: permanent keep offered no legal option');
+      return best;
+    }
     case 'permanentUntap': {
       const useful = view.decision.options.find(
         (action) =>
@@ -499,10 +693,20 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
 
 /** A tier-1 greedy bot bound to a heuristic profile. */
 export function greedyBot(name: string, config: GreedyBotConfig = DEFAULT_GREEDY_CONFIG): PlayerAgent {
+  const freeEquipGuard = createFreeEquipGuard();
+  const searchExhaustionGuard = createSearchExhaustionGuard();
+  const tapUntapGuard = createTapUntapGuard();
   return {
     name,
     decide(view: AgentView): Action {
-      return decideGreedy(view, config);
+      const action = decideGreedy(
+        tapUntapGuard.filterView(searchExhaustionGuard.filterView(freeEquipGuard.filterView(view))),
+        config,
+      );
+      freeEquipGuard.record(view.state, action);
+      searchExhaustionGuard.record(view.state, action);
+      tapUntapGuard.record(view.state, action);
+      return action;
     },
   };
 }
@@ -522,4 +726,5 @@ export { damageThrough } from './policies/combat';
  */
 export { costPayable, landSourcesOf, readCastability } from './policies/castability';
 export type { CastabilityReading, LandSources } from './policies/castability';
+export { landsWantedFor } from './policies/mulligan';
 export { DEFAULT_GREEDY_CONFIG } from './config';

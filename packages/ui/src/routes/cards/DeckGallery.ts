@@ -33,13 +33,7 @@
 import { createElement, useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { routeHash } from '../../app/router';
-import {
-  counted,
-  DECK_CARD_GRID_CLASS,
-  DECK_CARD_KIND_LABELS,
-  deckColorPips,
-  deckCountsLine,
-} from '../deck/DeckCard';
+import { counted, DECK_CARD_GRID_CLASS, DeckCard, deckCountsLine } from '../deck/DeckCard';
 import type { DeckCardKind } from '../deck/DeckCard';
 import { DECK_OPEN_PARAM, deckOpenParam } from '../deck/open';
 import type { DeckOpen } from '../deck/open';
@@ -80,11 +74,11 @@ export function deckGalleryTileLabel(name: string): string {
 }
 
 /** Where a tile leads: Customize's Decks section, open on this deck. */
-export function deckGalleryTileHref(open: DeckOpen): string {
+export function deckGalleryTileHref(open: DeckOpen, source?: string): string {
   return routeHash({
     mode: 'customize',
     sub: 'decks',
-    params: { [DECK_OPEN_PARAM]: deckOpenParam(open) },
+    params: { [DECK_OPEN_PARAM]: deckOpenParam(open), ...(source === undefined ? {} : { source }) },
   });
 }
 
@@ -104,31 +98,18 @@ interface GalleryRow {
 }
 
 function tile(row: GalleryRow): ReactElement {
-  return createElement(
-    'a',
-    {
-      key: row.key,
-      className: 'mtg-deckcard',
-      'data-kind': row.kind,
-      href: deckGalleryTileHref(row.open),
-      'aria-label': deckGalleryTileLabel(row.name),
-    },
-    createElement(
-      'span',
-      { className: 'mtg-deckcard__head' },
-      createElement('span', { className: 'mtg-deckcard__name' }, row.name),
-      createElement('span', { className: 'mtg-deckcard__kind' }, DECK_CARD_KIND_LABELS[row.kind]),
-      deckColorPips(row.colors),
-    ),
-    createElement(
-      'span',
-      { className: 'mtg-deckcard__counts' },
-      deckCountsLine([
-        counted(row.totalCards, 'card'),
-        row.sets.length === 0 ? DECK_GALLERY_NO_SET_LABEL : row.sets.join(', '),
-      ]),
-    ),
-  );
+  return createElement(DeckCard, {
+    key: row.key,
+    kind: row.kind,
+    name: row.name,
+    colors: row.colors,
+    href: deckGalleryTileHref(row.open),
+    actionLabel: deckGalleryTileLabel(row.name),
+    counts: deckCountsLine([
+      counted(row.totalCards, 'card'),
+      row.sets.length === 0 ? DECK_GALLERY_NO_SET_LABEL : row.sets.join(', '),
+    ]),
+  });
 }
 
 export function DeckGallery(props: DeckGalleryProps): ReactElement {

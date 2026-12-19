@@ -117,7 +117,7 @@ const LURE = creature('Mogg Lure', 2, 2, {
       kind: 'static',
       scope: 'self',
       subtype: null,
-      modification: { kind: 'mustBeBlockedIfAble' },
+      modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
     },
   ],
 });

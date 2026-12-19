@@ -277,7 +277,7 @@ describe('Legacy Cube route', () => {
     render(h(Journey, { initial: {} }));
 
     expect(currentPack()).toBeNull();
-    expect(screen.getByText(/600 admitted singleton cards/u)).toBeTruthy();
+    expect(screen.queryByText(/600 admitted singleton cards/u)).toBeNull();
 
     const start = screen.getByRole('button', { name: DRAFT_NEW_LABEL });
     expect((start as unknown as ElementLike).getAttribute('data-variant')).toBe('primary');
@@ -509,8 +509,8 @@ describe('Legacy Cube route', () => {
     // (`../../src/routes/play/sources.ts`).
     source.location.hash = '#/draft';
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'MTGO Legacy Cube' })).toBeTruthy();
-      expect(screen.getByText(/600 admitted singleton cards/u)).toBeTruthy();
+      expect(screen.getByRole('combobox', { name: 'Playing with' })).toBeTruthy();
+      expect(screen.queryByText(/600 admitted singleton cards/u)).toBeNull();
     });
     // And it is the landing every other draft has: the two cells above one
     // press, in the words every set uses (`../play/landing-shape.test.ts` is

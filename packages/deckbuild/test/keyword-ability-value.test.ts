@@ -231,6 +231,14 @@ describe('what each of the six does to a card score', () => {
     expect(delta(1, 4, [{ kind: 'doubleStrike' }])).toBeGreaterThan(0);
   });
 
+  it('zeroes intimidate on a body that deals no damage, the way it zeroes landwalk', () => {
+    // Intimidate is evasion read off the defender's colors (CR 702.13), so a
+    // 0-power creature that cannot be blocked has still dealt nothing. With no
+    // format stated it used to fall through to its flat row (mtg-lab issue 217).
+    expect(delta(0, 2, [{ kind: 'intimidate' }])).toBe(0);
+    expect(delta(1, 2, [{ kind: 'intimidate' }])).toBeGreaterThan(0);
+  });
+
   it('adds one component that the breakdown names and the score sums back to', () => {
     const evaluation = evaluateCard(withAbilities(2, 2, [{ kind: 'indestructible' }]), WEIGHTS);
     const named = evaluation.components.filter((component) => component.name === 'keywordAbilities');

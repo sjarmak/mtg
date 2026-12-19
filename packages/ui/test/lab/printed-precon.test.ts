@@ -178,35 +178,25 @@ it('lists every shipped deck with its commander, color identity and card count',
   expect(screen.queryByRole('region', { name: 'Chaos Incarnate list' })).toBeNull();
 });
 
-it('shows both seated commanders with their deck plans and opens either list', () => {
+it('inspects either seat and opens its list without changing the matchup', () => {
   const { props: view, setParams } = props(
     { mode: 'play', sub: 'constructed' },
     { deck: 'grave-danger', against: 'first-flight' },
   );
-  const { container } = render(h(PrintedPreconRoute, view));
-  expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe('grave-danger');
-  expect((screen.getByLabelText('Across the table') as unknown as { value: string }).value).toBe(
-    'first-flight',
+  render(h(PrintedPreconRoute, view));
+  expect(text(screen.getByRole('region', { name: /^Inspecting Grave Danger$/ }))).toContain(
+    'Gisa and Geralf',
   );
-  const yourDeck = screen.getByRole('region', { name: 'Your deck: Grave Danger' });
-  const theirDeck = screen.getByRole('region', { name: 'Across the table: First Flight' });
-  expect(text(yourDeck)).toContain('UB Commander deck led by Gisa and Geralf.');
-  expect(text(yourDeck)).toContain(
-    'When Gisa and Geralf enters, mill four cards. Once during each of your turns, you may cast a Zombie creature spell from your graveyard.',
-  );
-  expect(text(theirDeck)).toContain('WU Commander deck led by Isperia, Supreme Judge.');
-  expect(text(theirDeck)).toContain(
-    'Flying Whenever a creature attacks you or a planeswalker you control, you may draw a card.',
-  );
-  const commanderFaces = scope(container).querySelectorAll('.mtg-precon-matchup .mtg-card[data-size="full"]');
-  expect(commanderFaces).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: 'View First Flight' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Opp: First Flight' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'View First Flight' })[0]!);
   expect(screen.getByRole('region', { name: 'First Flight list' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: PRECON_BACK_LABEL }));
-  fireEvent.click(screen.getByRole('button', { name: 'View Grave Danger' }));
+  fireEvent.click(screen.getByRole('button', { name: 'You: Grave Danger' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'View Grave Danger' })[0]!);
   expect(screen.getByRole('region', { name: 'Grave Danger list' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: PRECON_BACK_LABEL }));
-  fireEvent.change(screen.getByLabelText('Across the table'), { target: { value: 'token-triumph' } });
+  expect(setParams).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Seat Token Triumph as Opp' }));
   expect(setParams).toHaveBeenCalledWith({ against: 'token-triumph' });
 });
 
@@ -489,7 +479,7 @@ it('draws no format census and no standing admission sentence on the play page',
   expect(screen.queryByText(/preconstructed decks/)).toBeNull();
   expect(screen.queryByRole('list', { name: 'Decks' })).toBeNull();
   expect(screen.queryByText(/Verified admission is installed/)).toBeNull();
-  expect(screen.getByText('Plays against Forge.')).toBeDefined();
+  expect(screen.queryByText('Plays against Forge.')).toBeNull();
   expect(screen.getByText('No Forge backend is connected.')).toBeDefined();
 });
 
@@ -571,7 +561,7 @@ it('draws the LAN press beside the Forge one, dark with the lab’s sentence bes
     getAttribute: (name: string) => string | null;
   };
   expect(button.disabled).toBe(false);
-  expect(button.getAttribute('data-variant')).toBe('primary');
+  expect(button.getAttribute('data-variant')).toBeNull();
   fireEvent.click(button);
   await waitFor(() => expect(ready.pressed).toHaveLength(1));
   live.unmount();
@@ -592,14 +582,17 @@ it('says what the lab said when it refuses to open the table', async () => {
   await waitFor(() => expect(text(screen.getByRole('alert'))).toContain('the lab answered 503'));
 });
 
-it('offers no LAN press from a seat at a LAN table, which is one already', () => {
+it('submits the guest deck without offering opponent or LAN controls', () => {
   const { props: view } = props({ mode: 'play', sub: 'constructed' });
-  render(h(PrintedPreconRoute, { ...view, lanPlay: lanPlay(null), onSubmitDeck: vi.fn() }));
+  const submit = vi.fn();
+  render(h(PrintedPreconRoute, { ...view, lanPlay: lanPlay(null), onSubmitDeck: submit }));
   // `mtg-r9vgk`. This arm is the deck chooser of a seat at a table somebody
   // already opened; a button offering to open a second one from inside the
   // first says nothing true.
   expect(screen.queryByRole('button', { name: LAN_PRECON_LABEL })).toBeNull();
-  expect(screen.queryByLabelText('Across the table')).toBeNull();
+  expect(screen.queryByRole('button', { name: /as Opp|Swap decks|Closest|H2H/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit this deck to the table' }));
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Chaos Incarnate' }));
 });
 
 it('seats the host at a LAN table on the deck he chose, in one write', async () => {
@@ -610,7 +603,7 @@ it('seats the host at a LAN table on the deck he chose, in one write', async () 
   // Choosing a deck is a write to the route, which the router answers by
   // rendering the page again at the new params; nothing here is a router, so
   // the answer is made by hand.
-  fireEvent.change(screen.getByLabelText('Your deck'), { target: { value: 'token-triumph' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Seat Token Triumph as You' }));
   expect(setParams).toHaveBeenCalledWith({ deck: 'token-triumph' });
   first.unmount();
 
@@ -619,7 +612,7 @@ it('seats the host at a LAN table on the deck he chose, in one write', async () 
     { deck: 'token-triumph' },
   );
   render(h(PrintedPreconRoute, { ...chosen, backend: SEAT_BACKEND, lanPlay: livePress(wrote) }));
-  expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe('token-triumph');
+  expect(screen.getByRole('button', { name: 'You: Token Triumph' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: LAN_PRECON_LABEL }));
   // `mtg-ei4n5`. One write carrying both halves of where the page goes: the
   // seat the table answered with, and the deck this band was showing. Written
@@ -640,7 +633,7 @@ it('leaves the page on the landing when the table refuses to open, saying what i
   // be written to is the one it is on, so half a write would move the reader's
   // deck under him and seat him at no table.
   expect(setParams).not.toHaveBeenCalled();
-  expect(screen.getByLabelText('Your deck')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'You: Chaos Incarnate' })).toBeDefined();
   expect(screen.getByRole('button', { name: LAN_PRECON_LABEL })).toBeDefined();
 });
 
@@ -667,5 +660,5 @@ it('gives up on a Forge match that never opens, says so, and goes back to the de
   expect(deadlines).toHaveLength(1);
   expect(deadlines[0]!.aborted).toBe(true);
   expect(screen.getByRole('button', { name: 'Play Forge match' })).toBeDefined();
-  expect(screen.getByLabelText('Your deck')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'You: Chaos Incarnate' })).toBeDefined();
 });

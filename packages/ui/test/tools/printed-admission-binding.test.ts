@@ -4,10 +4,11 @@
  * branch. Fixture trees prove both directions; the last test reads the real tree.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { measureForgeRuntime } from '@mtg/forge-export';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { bundleInstalledForgeAdapter } from '../../tools/installed-adapter-bundle';
 import {
@@ -98,6 +99,60 @@ it('flags only the format left behind when a lane re-binds some admissions and n
     staleAdmissionBindings({ repoRoot: root, adapterSha256: sha('adapter v1') }).map((s) => s.formatId),
   ).toEqual(['bbb']);
 });
+
+it('keeps custom edits out of the measured adapter and invalidates admissions on protocol or controller edits', async () => {
+  for (const name of ['dsl', 'engine', 'forge-export']) {
+    const source = `packages/${name}/src`;
+    mkdirSync(dirname(join(root, source)), { recursive: true });
+    cpSync(join(REPO_ROOT, source), join(root, source), { recursive: true });
+  }
+  symlinkSync(join(REPO_ROOT, 'node_modules'), join(root, 'node_modules'), 'dir');
+  const forgeHome = join(root, 'forge');
+  write(join(forgeHome, 'forge-gui-desktop-test-jar-with-dependencies.jar'), 'jar');
+  write(join(forgeHome, 'res/cardsfolder/cardsfolder.zip'), 'scripts');
+  const bridge = { kind: 'source' as const, path: join(root, BRIDGE_SOURCE) };
+  const build = async (label: string) => {
+    const adapterBundlePath = await bundleInstalledForgeAdapter(root, join(root, label));
+    return {
+      bytes: readFileSync(adapterBundlePath),
+      digest: measureForgeRuntime({ forgeHome, bridge, adapterBundlePath }).adapterSha256,
+    };
+  };
+  const edit = (file: string, before: string | RegExp, after: string) => {
+    const path = join(root, file);
+    const original = readFileSync(path, 'utf8');
+    const changed = original.replace(before, after);
+    expect(changed).not.toBe(original);
+    write(path, changed);
+    return () => write(path, original);
+  };
+
+  write(bridge.path, 'class ForgeBridge {}');
+  const baseline = await build('baseline');
+  tree(['aaa'], 'class ForgeBridge {}', baseline.digest);
+  edit('packages/dsl/src/validate/set.ts', 'return inputs.flatMap(', 'return inputs.slice(1).flatMap(');
+  edit(
+    'packages/forge-export/src/transpile.ts',
+    'card.name === card.basicLandType',
+    'card.name !== card.basicLandType',
+  );
+  const custom = await build('custom');
+  expect(custom.bytes.equals(baseline.bytes)).toBe(true);
+  expect(staleAdmissionBindings({ repoRoot: root, adapterSha256: custom.digest })).toEqual([]);
+
+  const mutations = [
+    ['protocol.ts', /FORGE_BRIDGE_PROTOCOL_VERSION = \d+/u, 'FORGE_BRIDGE_PROTOCOL_VERSION = 999'],
+    ['stock-backend.ts', "seat.controller === 'engine'", "seat.controller === 'local'"],
+  ] as const;
+  for (const [file, before, after] of mutations) {
+    const restore = edit(`packages/forge-export/src/observed/${file}`, before, after);
+    const { digest } = await build(file);
+    restore();
+    expect(staleAdmissionBindings({ repoRoot: root, adapterSha256: digest })).toMatchObject([
+      { formatId: 'aaa', moved: 'adapter', bound: baseline.digest, current: digest },
+    ]);
+  }
+}, 60_000);
 
 it('binds every committed printed admission to the bridge source and adapter bundle in this checkout', async () => {
   const bundle = await bundleInstalledForgeAdapter(REPO_ROOT, join(root, 'adapter'));

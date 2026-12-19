@@ -1063,16 +1063,9 @@ public final class ForgeBridge {
             return ability.getApi() == ApiType.Mana && part != null && !part.isAnyMana() && !part.isComboMana();
         }
 
-        /**
-         * Whether {@link #manaOutput} is everything the payment gains. A mana cost of
-         * the source's own (a Signet's {1}) is a nested payment, mana that goes to
-         * another player is not ours, and a ProduceMana replacement or a mana trigger
-         * (Mana Reflection, Wild Growth) changes what arrives. Each makes the amount
-         * unknown rather than wrong.
-         */
-        private boolean manaOutputIsExact(SpellAbility ability) {
-            if (ability.getPayCosts() != null && ability.getPayCosts().hasManaCost()) return false;
-            if (ability.hasParam("Defined") && !"You".equals(ability.getParam("Defined"))) return false;
+        private List<String> exactManaOutput(SpellAbility ability, List<String> output) {
+            if (ability.getPayCosts() != null && ability.getPayCosts().hasManaCost()) return null;
+            if (ability.hasParam("Defined") && !"You".equals(ability.getParam("Defined"))) return null;
             Card source = ability.getHostCard();
             Map<AbilityKey, Object> replacement = AbilityKey.mapFromAffected(source);
             replacement.put(AbilityKey.Mana, ability.getManaPart().getOrigProduced());
@@ -1082,17 +1075,57 @@ public final class ForgeBridge {
                 if (!game.getReplacementHandler()
                         .getReplacementList(ReplacementType.ProduceMana, replacement, layer)
                         .isEmpty()) {
-                    return false;
+                    return null;
                 }
             }
+            Map<AbilityKey, Object> tapped = AbilityKey.mapFromCard(source);
+            tapped.put(AbilityKey.Activator, ability.getActivatingPlayer());
+            tapped.put(AbilityKey.Player, ability.getActivatingPlayer());
+            tapped.put(AbilityKey.AbilityMana, ability.getRootAbility());
+            tapped.put(AbilityKey.Produced, String.join(" ", output));
+            List<String> gained = new ArrayList<>(output);
             for (Card card : game.getCardsInGame()) {
                 for (Trigger trigger : card.getTriggers()) {
-                    if (trigger.getMode() == TriggerType.TapsForMana || trigger.getMode() == TriggerType.ManaAdded) {
-                        return false;
+                    if (trigger.getMode() != TriggerType.TapsForMana && trigger.getMode() != TriggerType.ManaAdded) {
+                        continue;
                     }
+                    if (card.getZone() == null || !trigger.zonesCheck(card.getZone())) continue;
+                    if (!trigger.requirementsCheck(game)) continue;
+                    if (!trigger.performTest(tapped)) continue;
+                    List<String> added = fixedTriggeredMana(trigger, source, ability.getActivatingPlayer());
+                    if (added == null) return null;
+                    gained.addAll(added);
                 }
             }
-            return true;
+            return List.copyOf(gained);
+        }
+
+        private static final Set<String> FIXED_TRIGGERED_MANA_PARAMS =
+                Set.of("DB", "Produced", "Amount", "Defined", "SpellDescription", "StackDescription");
+
+        private List<String> fixedTriggeredMana(Trigger trigger, Card source, Player activator) {
+            if (trigger.getMode() != TriggerType.TapsForMana || !trigger.isStatic()) return null;
+            SpellAbility added = trigger.ensureAbility();
+            if (added == null || added.getApi() != ApiType.Mana || added.getSubAbility() != null) return null;
+            if (!FIXED_TRIGGERED_MANA_PARAMS.containsAll(added.getMapParams().keySet())) return null;
+            String defined = added.getParam("Defined");
+            if (defined != null
+                    && !"You".equals(defined)
+                    && !("TriggeredCardController".equals(defined) && activator.equals(source.getController()))) {
+                return null;
+            }
+            String produced = added.getParam("Produced");
+            if (produced == null) return null;
+            String amountParam = added.hasParam("Amount") ? added.getParam("Amount") : "1";
+            if (!amountParam.matches("[1-9][0-9]?")) return null;
+            List<String> once = new ArrayList<>();
+            for (String token : produced.trim().split(" ")) {
+                if (!token.matches("[WUBRGC]")) return null;
+                once.add(token);
+            }
+            List<String> gained = new ArrayList<>();
+            for (int copy = 0; copy < Integer.parseInt(amountParam); copy++) gained.addAll(once);
+            return gained;
         }
 
         /** Forge's generic canProduce route omits ManaReflected's live land-derived colors. */
@@ -2486,6 +2519,9 @@ public final class ForgeBridge {
                     player, ability, mode, options, cardToShow, params);
             boolean exploreGraveyard = isReviewedExploreGraveyardConfirmation(
                     player, ability, mode, options, cardToShow, params);
+            boolean optionalLandFromHand = isReviewedOptionalLandFromHand(player, ability);
+            boolean optionalSelfSacrifice = isReviewedOptionalSelfSacrifice(player, ability);
+            boolean optionalBasicLandSearch = isReviewedOptionalBasicLandSearch(player, ability);
             String kind = freeCast
                     ? "confirm-free-cast"
                     : revealedLibraryFreeCast
@@ -2500,6 +2536,12 @@ public final class ForgeBridge {
                     ? "confirm-optional-self-draw-" + optionalSelfDrawCount
                     : isReviewedRearrangeTopOfLibraryAbility(ability)
                     ? "confirm-library-shuffle-after-order"
+                    : optionalLandFromHand
+                    ? "confirm-optional-land-from-hand"
+                    : optionalSelfSacrifice
+                    ? "confirm-optional-self-sacrifice"
+                    : optionalBasicLandSearch
+                    ? "confirm-optional-basic-land-search"
                     : "confirm-action";
             List<ChoiceTarget> targets = freeCast || revealedLibraryFreeCast
                     ? List.of(cardTarget(cardToShow), cardTarget(ability.getHostCard()))
@@ -2535,6 +2577,39 @@ public final class ForgeBridge {
             if (source.isInZone(ZoneType.Graveyard)) return ZoneType.Graveyard;
             if (source.isInZone(ZoneType.Exile)) return ZoneType.Exile;
             return null;
+        }
+
+        private static boolean isReviewedOptionalLandFromHand(Player player, SpellAbility ability) {
+            return player != null
+                    && ability != null
+                    && ability.getApi() == ApiType.ChangeZone
+                    && ability.getActivatingPlayer() == player
+                    && "Hand".equals(ability.getParam("Origin"))
+                    && "Battlefield".equals(ability.getParam("Destination"))
+                    && "You".equals(ability.getParam("Optional"))
+                    && "Land".equals(ability.getParam("ChangeType"))
+                    && !ability.usesTargeting();
+        }
+
+        private static boolean isReviewedOptionalBasicLandSearch(Player player, SpellAbility ability) {
+            return player != null
+                    && ability != null
+                    && ability.getApi() == ApiType.ChangeZone
+                    && "Library".equals(ability.getParam("Origin"))
+                    && "Battlefield".equals(ability.getParam("Destination"))
+                    && ability.hasParam("Optional")
+                    && "Land.Basic".equals(ability.getParam("ChangeType"))
+                    && !ability.usesTargeting();
+        }
+
+        private static boolean isReviewedOptionalSelfSacrifice(Player player, SpellAbility ability) {
+            return player != null
+                    && ability != null
+                    && ability.getApi() == ApiType.Sacrifice
+                    && ability.getActivatingPlayer() == player
+                    && "You".equals(ability.getParam("Defined"))
+                    && ability.hasParam("Optional")
+                    && !ability.usesTargeting();
         }
 
         private static boolean isReviewedExploreGraveyardConfirmation(
@@ -2744,7 +2819,7 @@ public final class ForgeBridge {
                                                 ? MagicColor.toSymbol(color)
                                                 : output.stream().map(MagicColor::toSymbol).collect(Collectors.joining())),
                                 new ManaPaymentSelection(
-                                        ability, color, output != null && manaOutputIsExact(ability) ? output : null),
+                                        ability, color, output == null ? null : exactManaOutput(ability, output)),
                                 List.of(cardTarget(card))));
                         // A fixed output such as {W}{B} is the same activation whichever
                         // of its colors is named, so it is offered once.

@@ -17,11 +17,13 @@
  */
 import type { ComputedAmount, PumpAmount } from '../amount';
 import { isLiteralAmount, isRateAmount } from '../amount';
+import { CREATURE_TYPES } from '../creature-types';
+import { MAX_MODES } from '../modal';
 import type { Card } from '../card';
 import type {
   AnyEffectKind,
-  CardFilter,
   Effect,
+  EffectOf,
   GraveyardArrivalGrant,
   TargetedEffect,
   TokenSpec,
@@ -29,30 +31,42 @@ import type {
 import {
   effectUsesRevealedCardManaValue,
   effectUsesSacrificedPermanentPower,
+  effectUsesSacrificedPermanentToughness,
   effectUsesThatCreatureToughness,
   effectUsesThatPlayersHandSize,
   effectAllowsAnyNumberTargets,
   effectAllowsTargetCount,
   effectChoosesTarget,
+  effectUsesRetainedController,
   effectUsesPaidSacrificePower,
   effectUsesPaidSacrificeToughness,
   effectUsesPaidDiscardManaValue,
+  effectUsesPaidRevealManaValue,
   playerReferentAmountSourceIndex,
   hasTarget,
   isCreatureTokenSpec,
   isSourceBodyEffect,
   isSpellTargetEffect,
+  isReferentFight,
   isTargetedFight,
   isSourceLinkedExileWriter,
   MAX_MANA_PRODUCED,
   referentAmountSourceIndex,
+  retainedControllerSourceIndex,
   referentSourceIndex,
+  isScopedGrantThenPump,
+  isScopedPumpThenGrant,
+  namesAnyPermanentReferent,
+  targetNamesAnArtifactOrEnchantment,
   sacrificedPermanentAmountSourceIndex,
+  isSingleTopCardReveal,
   revealedCardAmountSourceIndex,
 } from '../effects';
-import { isStandardTreasureToken, tokenCard } from '../token';
+import { isStandardGoldToken, isStandardTreasureToken, tokenCard } from '../token';
 import { canonicalJson } from '../canonical-json';
 import { manaValue } from '../mana';
+import { renderEffectList } from '../oracle';
+import { spellEffectsFor } from '../overload';
 import { UNLESS_PAYER_TARGETS, unlessPayerPhrase } from '../unless';
 import { withArticle } from '../text-util';
 import { checkManaAbilities } from './mana-ability';
@@ -69,6 +83,8 @@ import {
   requiresDistinctTarget,
   restrictionFitsTargetKind,
   targetCountOf,
+  targetCountDevotionOf,
+  targetCountChosenX,
   targetMinimumOf,
   targetFilterIsEmpty,
   targetFilterOf,
@@ -81,21 +97,28 @@ import {
 } from '../targets';
 import type { Violation, ViolationCode } from '../violations';
 import { violation } from '../violations';
+import { ALL_EFFECT_KINDS } from '../effect-kinds';
+import type { FamilyEffect, FamilyEffectKind } from '../families';
+import { FAMILY_RULES } from '../families';
 import { checkAbilities } from './abilities';
+import { checkCardFilterLists } from './card-filter-lists';
 import { checkKeywords } from './typeline';
 import type { CardKind, Color } from '../vocabulary';
 import type { EffectScope } from '../vocabulary';
 import {
-  ALL_EFFECT_KINDS,
   BASIC_LAND_TYPES,
   CARD_KINDS,
+  COLORS,
   EFFECT_SCOPE_SUBJECT,
   PERMANENT_CARD_KINDS,
   SPELL_CARD_KINDS,
   PRINTED_SUBTYPE_PATTERN,
   TOKEN_NAME_MAX_LENGTH,
+  LEGENDARY_TOKEN_NAME_PATTERN,
   TOKEN_NAME_PATTERN,
 } from '../vocabulary';
+
+export { checkCardFilterLists };
 
 function checkGrantKeywordParams(effect: EffectOf<'grantKeywordUntilEndOfTurn'>, path: string): Violation[] {
   const keywords = [effect.keyword, ...(effect.additionalKeywords ?? [])];
@@ -111,9 +134,6 @@ function checkGrantKeywordParams(effect: EffectOf<'grantKeywordUntilEndOfTurn'>,
   }
   return [];
 }
-
-/** The one effect the union carries for a given kind. */
-type EffectOf<K extends AnyEffectKind> = Extract<Effect, { readonly kind: K }>;
 
 /** The structural contract shared by even division and chosen allocations. */
 function checkDamageDivision(effect: EffectOf<'dealDamage'>, path: string): Violation[] {
@@ -138,12 +158,16 @@ function checkDamageDivision(effect: EffectOf<'dealDamage'>, path: string): Viol
       ),
     ];
   }
-  if (effect.division.kind === 'asYouChoose' && !isLiteralAmount(effect.amount)) {
+  if (
+    effect.division.kind === 'asYouChoose' &&
+    !isLiteralAmount(effect.amount) &&
+    !(effect.amount.kind === 'chosenX' && targetsAnyNumber(effect.target))
+  ) {
     return [
       violation(
         'INVALID_DAMAGE_DIVISION',
         `${path}.amount`,
-        'a chosen allocation needs a fixed positive total when targets are chosen',
+        'a chosen allocation needs a fixed positive total or chosenX among any number of targets when targets are chosen',
       ),
     ];
   }
@@ -166,6 +190,21 @@ function checkDamageDivision(effect: EffectOf<'dealDamage'>, path: string): Viol
 /** Validates the three narrow, hand-authored riders used by M13 damage cohorts. */
 function checkDamageCohortRiders(effect: EffectOf<'dealDamage'>, path: string): Violation[] {
   const found: Violation[] = [];
+  if (
+    effect.sourceIsTriggeringCreature === true &&
+    (effect.scope !== undefined ||
+      effect.players !== undefined ||
+      effect.division !== undefined ||
+      effect.eachScopedPermanentDealsToItsController === true)
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        `${path}.sourceIsTriggeringCreature`,
+        'sourceIsTriggeringCreature is legal only on single-recipient damage, with no scope, player sweep, or division',
+      ),
+    );
+  }
   if (effect.eachScopedPermanentDealsToItsController === true) {
     const exactCohortSourceShape =
       effect.scope !== undefined &&
@@ -188,21 +227,46 @@ function checkDamageCohortRiders(effect: EffectOf<'dealDamage'>, path: string): 
     }
   }
   if (effect.exileDamagedCreatureIfItWouldDieThisTurn === true) {
+    const isAllCreaturesSweep =
+      effect.target.kind === 'noTarget' &&
+      effect.scope === 'allPermanents' &&
+      canonicalJson(effect.scopeFilter) === '{"cardTypes":["creature"]}';
     const hasExactLinkedShape =
-      effect.target.kind === 'anyTarget' &&
+      ((effect.target.kind === 'anyTarget' && effect.scope === undefined) || isAllCreaturesSweep) &&
+      effect.players === undefined &&
+      effect.division === undefined &&
+      effect.preventable !== false &&
+      effect.additionalScopeFilter === undefined &&
+      effect.scopeAmount === undefined &&
+      effect.tapScopeGroup !== true &&
+      effect.exileTargetCreatureIfItWouldDieThisTurn !== true;
+    if (!hasExactLinkedShape) {
+      found.push(
+        violation(
+          'ILLEGAL_EFFECT_SCOPE',
+          `${path}.exileDamagedCreatureIfItWouldDieThisTurn`,
+          'the damage-linked death replacement is source-attested only on one preventable any-target or all-creatures damage instruction',
+        ),
+      );
+    }
+  }
+  if (effect.exileTargetCreatureIfItWouldDieThisTurn === true) {
+    const hasTargetCreatureShape =
+      effect.target.kind === 'targetCreature' &&
       effect.scope === undefined &&
       effect.players === undefined &&
       effect.division === undefined &&
       effect.preventable !== false &&
       effect.additionalScopeFilter === undefined &&
       effect.scopeAmount === undefined &&
-      effect.tapScopeGroup !== true;
-    if (!hasExactLinkedShape) {
+      effect.tapScopeGroup !== true &&
+      effect.exileDamagedCreatureIfItWouldDieThisTurn !== true;
+    if (!hasTargetCreatureShape) {
       found.push(
         violation(
           'ILLEGAL_EFFECT_SCOPE',
-          `${path}.exileDamagedCreatureIfItWouldDieThisTurn`,
-          'the damage-linked death replacement is source-attested only on one preventable any-target damage instruction',
+          `${path}.exileTargetCreatureIfItWouldDieThisTurn`,
+          'the target-creature death replacement is legal only on one preventable single-creature damage instruction',
         ),
       );
     }
@@ -285,9 +349,11 @@ function checkDamageCohortRiders(effect: EffectOf<'dealDamage'>, path: string): 
  */
 const PUMP_KEYWORD_RIDER_TARGETS: readonly TargetKind[] = [
   'targetCreature',
+  'targetCreatureYouControl',
   'targetCreatureDefendingPlayerControls',
   'selfCreature',
   'thatCreature',
+  'equippedCreature',
 ];
 
 /**
@@ -307,8 +373,16 @@ const PUMP_KEYWORD_RIDER_TARGETS: readonly TargetKind[] = [
  * The target rule is the plain one: a rider needs a body to land on.
  */
 function checkPumpKeywordRider(effect: EffectOf<'pumpUntilEndOfTurn'>, path: string): readonly Violation[] {
-  if (effect.keyword === undefined) return [];
+  if (effect.keyword === undefined) {
+    return effect.additionalKeywords === undefined
+      ? []
+      : [violation('DUPLICATE_KEYWORD', path, 'additionalKeywords needs the first keyword of the rider')];
+  }
   const found: Violation[] = [];
+  const riders = [effect.keyword, ...(effect.additionalKeywords ?? [])];
+  if (new Set(riders).size !== riders.length) {
+    found.push(violation('DUPLICATE_KEYWORD', path, 'the keyword rider names a keyword more than once'));
+  }
   if (effect.scope !== undefined) {
     found.push(
       violation(
@@ -330,19 +404,174 @@ function checkPumpKeywordRider(effect: EffectOf<'pumpUntilEndOfTurn'>, path: str
   return found;
 }
 
-/** Chorus of Might's source-attested word order, withheld from every model-facing union. */
+/** Chorus of Might and Xenagos word-order presentation flags, withheld from every model-facing union. */
 function checkPumpPresentation(effect: EffectOf<'pumpUntilEndOfTurn'>, path: string): readonly Violation[] {
-  if (effect.printedDurationFirst !== true) return [];
-  if (effect.keyword !== undefined && isRateAmount(effect.power) && isRateAmount(effect.toughness)) {
-    return [];
+  const found: Violation[] = [];
+  if (
+    effect.printedDurationFirst === true &&
+    !(
+      (effect.keyword !== undefined && isRateAmount(effect.power) && isRateAmount(effect.toughness)) ||
+      (effect.scope === undefined && effect.keyword === undefined)
+    )
+  ) {
+    found.push(
+      violation(
+        'PUMP_PRESENTATION_INVALID',
+        `${path}.printedDurationFirst`,
+        'duration-first pump text is legal only for a rate-bearing pump with a same-target keyword rider',
+      ),
+    );
   }
-  return [
-    violation(
-      'PUMP_PRESENTATION_INVALID',
-      `${path}.printedDurationFirst`,
-      'duration-first pump text is legal only for a rate-bearing pump with a same-target keyword rider',
-    ),
+  if (
+    effect.printedKeywordFirst === true &&
+    !(
+      effect.keyword !== undefined &&
+      effect.printedDurationFirst !== true &&
+      !isRateAmount(effect.power) &&
+      !isRateAmount(effect.toughness)
+    )
+  ) {
+    found.push(
+      violation(
+        'PUMP_PRESENTATION_INVALID',
+        `${path}.printedKeywordFirst`,
+        'keyword-first pump text is legal only for a non-rate pump with a same-target keyword rider',
+      ),
+    );
+  }
+  return found;
+}
+
+function checkPrintedEffectForm(effects: readonly Effect[], index: number, pathPrefix: string): Violation[] {
+  const effect = effects[index]!;
+  const refuse = (field: string, why: string) => [
+    violation('EFFECT_CONDITION_INVALID', `${pathPrefix}[${index}].${field}`, `${field} ${why}`),
   ];
+  switch (effect.kind) {
+    case 'tapPermanent':
+      return [
+        ...(effect.printedStasisController === undefined ||
+        (effect.doesNotUntap === true &&
+          effect.scope === 'creaturesThatPlayerControls' &&
+          effect.target.kind === 'targetPlayer' &&
+          effect.stasisDuration === undefined)
+          ? []
+          : refuse(
+              'printedStasisController',
+              'is legal only on a doesNotUntap tap of all creatures a targeted player controls',
+            )),
+        ...(effect.doesNotUntapOnlyIf === undefined ||
+        (effect.doesNotUntap === true &&
+          effect.scope === undefined &&
+          effect.target.kind === 'targetCreature' &&
+          (effect.target.count !== undefined || effect.target.countChosenX === true))
+          ? []
+          : refuse('doesNotUntapOnlyIf', 'is legal only on a doesNotUntap tap of a counted creature slot')),
+        ...(effect.stasisDuration === undefined ||
+        (effect.doesNotUntap === true && effect.printedStasisController === undefined)
+          ? []
+          : refuse(
+              'stasisDuration',
+              'is legal only on a doesNotUntap tap without a printedStasisController override',
+            )),
+      ];
+    case 'searchLibrary':
+      if (
+        effect.printedRevealSplit !== undefined &&
+        !(effect.destination === 'libraryTop' && effect.reveal === true && effect.searcher === undefined)
+      )
+        return refuse(
+          'printedRevealSplit',
+          'is legal only on a reveal-then-put-on-top search of your own library',
+        );
+      return effect.printedThatCard === undefined ||
+        (effect.filter !== undefined &&
+          effect.filterQuotas === undefined &&
+          effect.anyNumber === undefined &&
+          (effect.searcher === undefined || effect.searcher === 'thatPermanentsController') &&
+          effect.castFoundWithoutManaUntilEndOfTurn === undefined &&
+          (effect.destination === 'hand' ||
+            effect.destination === 'battlefield' ||
+            effect.destination === 'battlefieldTapped'))
+        ? []
+        : refuse(
+            'printedThatCard',
+            'is legal only on a one-card search that puts the card into your hand or onto the battlefield, or that the controller of a destroyed or exiled permanent makes',
+          );
+    case 'untapPermanent':
+      return effect.printedSubject === undefined ||
+        effect.target.kind === 'thatCreature' ||
+        (effect.printedSubject === 'them' && effect.scope !== undefined)
+        ? []
+        : refuse('printedSubject', 'is legal only on an untap of the retained creature');
+    case 'putCounters':
+      return effect.printedSubject === undefined ||
+        effect.target.kind === 'triggeringCreature' ||
+        effect.target.kind === 'thatCreature' ||
+        effect.target.kind === 'selfCreature'
+        ? []
+        : refuse('printedSubject', 'is legal only on counters put on a retained or self creature');
+    case 'grantProtectionFromChosenColorUntilEndOfTurn':
+    case 'grantChosenKeywordUntilEndOfTurn':
+      return effect.printedSubject === undefined || effect.target.kind === 'thatCreature'
+        ? []
+        : refuse('printedSubject', 'is legal only on a grant to the retained creature');
+    case 'attacksYouThisTurnIfAble':
+      return effect.printedOpponentControls === undefined ||
+        effect.target.kind === 'targetCreatureYouDontControl'
+        ? []
+        : refuse('printedOpponentControls', "is legal only on a target creature you don't control");
+    case 'grantKeywordUntilEndOfTurn': {
+      const found: Violation[] = [];
+      if (
+        effect.printedSubject !== undefined &&
+        !(
+          effect.scope === undefined &&
+          (effect.target.kind === 'thatCreature' ||
+            (effect.target.kind === 'selfCreature' && effect.onlyIf !== undefined))
+        )
+      )
+        found.push(...refuse('printedSubject', 'is legal only on a grant to the retained creature'));
+      if (
+        effect.duration !== undefined &&
+        (effect.printedReminder !== undefined ||
+          effect.printedJoinedBeforePump !== undefined ||
+          effect.removeKeywordAbility !== undefined ||
+          effect.additionalKeywords !== undefined ||
+          effect.printedSubject !== undefined ||
+          (effect.duration !== 'untilYourNextTurn' &&
+            (effect.scope !== undefined || effect.printedJoinedWithPump !== undefined)))
+      )
+        found.push(
+          ...refuse(
+            'duration',
+            'is legal only on an unscoped, unglossed grant of one keyword to one chosen creature',
+          ),
+        );
+      if (effect.printedJoinedBeforePump !== undefined) {
+        const pump = effects[index + 1];
+        const plain =
+          effect.printedReminder === undefined &&
+          effect.printedJoinedWithPump === undefined &&
+          effect.additionalKeywords === undefined &&
+          effect.removeKeywordAbility === undefined &&
+          pump?.kind === 'pumpUntilEndOfTurn' &&
+          pump.printedDurationFirst === undefined &&
+          !isRateAmount(pump.power) &&
+          !isRateAmount(pump.toughness);
+        if (!plain || !isScopedGrantThenPump(effect, pump))
+          found.push(
+            ...refuse(
+              'printedJoinedBeforePump',
+              'is legal only on an unglossed scoped keyword grant directly followed by a keyword-free, rate-free scoped pump naming the same group',
+            ),
+          );
+      }
+      return found;
+    }
+    default:
+      return [];
+  }
 }
 
 /**
@@ -410,6 +639,50 @@ function checkLandAnimationParams(
   return found;
 }
 
+function checkTargetLandAnimationParams(effect: EffectOf<'animateTargetLands'>, path: string): Violation[] {
+  const found =
+    effect.powerToughnessFrom !== undefined
+      ? effect.power !== 0 || effect.toughness !== 0
+        ? [
+            violation(
+              'EFFECT_PARAM_OUT_OF_RANGE',
+              path,
+              'animateTargetLands with powerToughnessFrom must store power 0 and toughness 0',
+            ),
+          ]
+        : []
+      : [
+          ...checkRange(effect.power, LIMITS.basePower, `${path}.power`, 'base power'),
+          ...checkRange(effect.toughness, LIMITS.baseToughness, `${path}.toughness`, 'base toughness'),
+        ];
+  const filter = effect.target.filter;
+  const guaranteesLand =
+    filter?.cardTypes?.every((kind) => kind === 'land') === true ||
+    filter?.allCardTypes?.includes('land') === true ||
+    filter?.subtypes?.every((subtype) => BASIC_LAND_TYPES.some((landType) => landType === subtype)) === true;
+  if (!guaranteesLand) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${path}.target.filter`,
+        'animateTargetLands says the targets are still lands, so its filter must select only lands or basic land types',
+      ),
+    );
+  }
+  for (const [index, subtype] of effect.subtypes.entries()) {
+    if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
+      found.push(
+        violation(
+          'INVALID_SUBTYPE',
+          `${path}.subtypes[${String(index)}]`,
+          `animation subtype "${subtype}" must start with an uppercase letter and contain only letters, digits, spaces, apostrophes, or hyphens`,
+        ),
+      );
+    }
+  }
+  return found;
+}
+
 /** The two source-attested attachment sweeps currently executable end to end. */
 function checkDestroyAttachedPermanentsParams(
   effect: EffectOf<'destroyAttachedPermanents'>,
@@ -433,9 +706,58 @@ function checkDestroyAttachedPermanentsParams(
   ];
 }
 
-/** Locks the Destroy the Evidence rider to its one source-attested profile. */
 function checkDestroyPermanentParams(effect: EffectOf<'destroyPermanent'>, path: string): Violation[] {
+  if (
+    (effect.insteadIf !== undefined && effect.ifManaValueAtMost === undefined) ||
+    ((effect.insteadIf !== undefined || effect.ifManaValueAtMost !== undefined) && effect.scope !== undefined)
+  ) {
+    return [
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        path,
+        'a mana-value cap on a destroy needs a single target, and an instead-cap needs the base cap it replaces',
+      ),
+    ];
+  }
+  if (effect.noRegenerate === true && effect.scope !== undefined) {
+    if (effect.controllerLibraryFollowup !== undefined) {
+      return [
+        violation(
+          'ILLEGAL_TARGET_FILTER',
+          path,
+          'a sweep that cannot be regenerated has no library follow-up',
+        ),
+      ];
+    }
+  } else if (effect.noRegenerate === true) {
+    const target = canonicalJson(effect.target);
+    const polymorphAllowed =
+      effect.controllerLibraryFollowup === 'revealUntilCreatureToBattlefield' &&
+      target === '{"kind":"targetCreature"}';
+    if (effect.controllerLibraryFollowup !== undefined && !polymorphAllowed) {
+      return [
+        violation(
+          'ILLEGAL_TARGET_FILTER',
+          path,
+          'no regeneration cannot combine with that library follow-up',
+        ),
+      ];
+    }
+  }
   if (effect.controllerLibraryFollowup === undefined) return [];
+  if (effect.controllerLibraryFollowup === 'revealUntilCreatureToBattlefield') {
+    const exactCreatureTarget =
+      effect.scope === undefined && effect.target.kind === 'targetCreature' && !effect.target.filter;
+    return exactCreatureTarget
+      ? []
+      : [
+          violation(
+            'ILLEGAL_TARGET_FILTER',
+            path,
+            'revealUntilCreatureToBattlefield requires exactly one unqualified creature target',
+          ),
+        ];
+  }
   const exactLandTarget =
     effect.scope === undefined &&
     effect.target.kind === 'targetPermanent' &&
@@ -459,6 +781,24 @@ function checkSourceAnimationParams(
     ...checkRange(effect.power, LIMITS.basePower, `${path}.power`, 'base power'),
     ...checkRange(effect.toughness, LIMITS.baseToughness, `${path}.toughness`, 'base toughness'),
   ];
+  if (effect.allCreatureTypes === true && effect.subtypes.length > 0) {
+    found.push(
+      violation(
+        'INVALID_SUBTYPE',
+        `${path}.subtypes`,
+        'animateSourceUntilEndOfTurn with allCreatureTypes must not list subtypes',
+      ),
+    );
+  }
+  if (effect.allCreatureTypes !== true && effect.subtypes.length === 0) {
+    found.push(
+      violation(
+        'INVALID_SUBTYPE',
+        `${path}.subtypes`,
+        'animateSourceUntilEndOfTurn requires at least one subtype unless allCreatureTypes is true',
+      ),
+    );
+  }
   for (const [index, subtype] of effect.subtypes.entries()) {
     if (!PRINTED_SUBTYPE_PATTERN.test(subtype)) {
       found.push(
@@ -498,9 +838,11 @@ function checkSourceAnimationParams(
 }
 
 function checkPumpParams(effect: EffectOf<'pumpUntilEndOfTurn'>, path: string): Violation[] {
+  const powerLimit = isRateAmount(effect.power) ? LIMITS.pumpRateDelta : LIMITS.pumpDelta;
+  const toughnessLimit = isRateAmount(effect.toughness) ? LIMITS.pumpRateDelta : LIMITS.pumpDelta;
   const found = [
-    ...checkAmountRange(effect.power, LIMITS.pumpDelta, `${path}.power`, 'power delta'),
-    ...checkAmountRange(effect.toughness, LIMITS.pumpDelta, `${path}.toughness`, 'toughness delta'),
+    ...checkAmountRange(effect.power, powerLimit, `${path}.power`, 'power delta'),
+    ...checkAmountRange(effect.toughness, toughnessLimit, `${path}.toughness`, 'toughness delta'),
   ];
   const power = effect.power;
   const toughness = effect.toughness;
@@ -538,6 +880,22 @@ function checkPumpParams(effect: EffectOf<'pumpUntilEndOfTurn'>, path: string): 
       violation('EFFECT_PARAM_OUT_OF_RANGE', path, 'a +0/+0 pump is a no-op; give it a nonzero delta'),
     );
   }
+  if (
+    effect.duration !== undefined &&
+    (effect.keyword !== undefined ||
+      effect.printedReminder !== undefined ||
+      effect.printedDurationFirst !== undefined ||
+      !isLiteralAmount(effect.power) ||
+      !isLiteralAmount(effect.toughness))
+  ) {
+    found.push(
+      violation(
+        'PUMP_PRESENTATION_INVALID',
+        `${path}.duration`,
+        'an until-your-next-turn pump is legal only on one unscoped, literal, keyword-free body',
+      ),
+    );
+  }
   return [...found, ...checkPumpKeywordRider(effect, path), ...checkPumpPresentation(effect, path)];
 }
 
@@ -549,6 +907,20 @@ function checkPumpParams(effect: EffectOf<'pumpUntilEndOfTurn'>, path: string): 
  * generated slot may propose.
  */
 function checkDrawParams(effect: EffectOf<'drawCards'>, path: string): Violation[] {
+  if (effect.printedEqualTo === true && isLiteralAmount(effect.count))
+    return [
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        `${path}.printedEqualTo`,
+        '"draw cards equal to" prints only a computed count',
+      ),
+    ];
+  if (
+    effect.count === 7 &&
+    (effect.target.kind === 'noTarget' || effect.target.kind === 'targetPlayer') &&
+    effect.players === undefined
+  )
+    return [];
   const maximum =
     effect.players !== undefined ? 7 : isMultipleTargetSpec(effect.target) ? 20 : LIMITS.draw.max;
   const range = { min: LIMITS.draw.min, max: maximum };
@@ -672,7 +1044,10 @@ function checkCoinFlipParams(effect: EffectOf<'flipCoin'>, path: string): Violat
       if (
         (!singleChoice &&
           (effectChoosesTarget(nested) ||
-            (target !== null && target.kind !== 'noTarget' && !isSourceBodyOnlyTarget(target.kind)))) ||
+            (target !== null &&
+              target.kind !== 'noTarget' &&
+              target.kind !== 'triggeringCreature' &&
+              !isSourceBodyOnlyTarget(target.kind)))) ||
         (singleChoice && chosen > 1)
       ) {
         found.push(
@@ -707,34 +1082,151 @@ function checkExchangeControlParams(effect: EffectOf<'exchangeControl'>, path: s
       ];
 }
 
-/** Keeps Augur's legacy selector and Grisly Salvage's new bundle indivisible. */
 function checkSelectFromTopLibraryParams(
   effect: EffectOf<'selectFromTopLibrary'>,
   path: string,
 ): Violation[] {
+  if (effect.destination === 'top' || effect.target !== undefined) {
+    const targetedTopGraveyard =
+      effect.destination === 'top' &&
+      effect.target?.kind === 'targetPlayer' &&
+      !effect.optional &&
+      !effect.reveal &&
+      effect.rest === 'graveyard' &&
+      effect.count >= 2 &&
+      effect.count <= 6 &&
+      canonicalJson(effect.filter) === '{}' &&
+      effect.grislySalvageProfile === undefined &&
+      effect.revealAll === undefined &&
+      effect.ifNoneTaken === undefined &&
+      effect.take === undefined &&
+      effect.printedThenPut === undefined &&
+      effect.printedThatCard === undefined &&
+      effect.printedHistoricReminder === undefined &&
+      effect.printedProliferateReminder === undefined;
+    return targetedTopGraveyard
+      ? []
+      : [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            path,
+            'targeted top-destination selectFromTopLibrary requires an unrevealed mandatory graveyard-rest selection of two to six unfiltered cards from target player',
+          ),
+        ];
+  }
+  const mayReveal = effect.optional && effect.reveal;
+  const subtypeUnionSeven =
+    mayReveal &&
+    effect.count === 7 &&
+    effect.destination === 'hand' &&
+    effect.rest === 'randomBottom' &&
+    effect.grislySalvageProfile === undefined &&
+    effect.revealAll === undefined &&
+    Object.keys(effect.filter).length === 1 &&
+    (effect.filter.anyOf?.length ?? 0) >= 2 &&
+    (effect.filter.anyOf ?? []).every(
+      (alternative) => Object.keys(alternative).length === 1 && alternative.subtypes?.length === 1,
+    );
+  const mandatoryPrivate =
+    !effect.optional &&
+    !effect.reveal &&
+    effect.grislySalvageProfile === undefined &&
+    effect.revealAll === undefined &&
+    effect.ifNoneTaken === undefined &&
+    effect.count >= 1 &&
+    (effect.count <= 6 ||
+      (effect.count === 7 &&
+        effect.take === 2 &&
+        (effect.rest === 'graveyard' || effect.rest === 'bottom'))) &&
+    (effect.rest === 'bottom' || effect.rest === 'randomBottom' || effect.rest === 'graveyard') &&
+    canonicalJson(effect.filter) === '{}' &&
+    (effect.take === undefined ||
+      (effect.rest === 'bottom' && effect.count >= 4) ||
+      (effect.rest === 'graveyard' && effect.count >= 3));
   const grisly =
+    mayReveal &&
     effect.grislySalvageProfile === true &&
     effect.count === 5 &&
     effect.rest === 'graveyard' &&
     effect.revealAll === true &&
     canonicalJson(effect.filter) === '{"cardTypes":["creature","land"]}';
   const legacy =
+    mayReveal &&
     effect.grislySalvageProfile === undefined &&
-    effect.count === 3 &&
-    effect.rest === 'bottom' &&
+    effect.count >= 1 &&
+    effect.count <= 6 &&
+    (effect.rest === 'bottom' || effect.rest === 'randomBottom') &&
     effect.revealAll === undefined;
-  return grisly || legacy
+  const revealedToGraveyard =
+    (mayReveal || (!effect.optional && !effect.reveal)) &&
+    effect.grislySalvageProfile === undefined &&
+    effect.count >= 1 &&
+    effect.count <= 6 &&
+    effect.rest === 'graveyard' &&
+    effect.revealAll === true;
+  const proliferateFallback =
+    legacy &&
+    effect.count === 4 &&
+    effect.rest === 'randomBottom' &&
+    effect.destination === 'hand' &&
+    effect.take === undefined &&
+    effect.printedThenPut === undefined &&
+    effect.printedThatCard === undefined &&
+    effect.printedHistoricReminder === undefined &&
+    canonicalJson(effect.filter) === '{"cardTypes":["land"]}';
+  const fallbackOnBottomProfile =
+    effect.ifNoneTaken === undefined || (effect.ifNoneTaken === 'proliferate' ? proliferateFallback : legacy);
+  const proliferateReminderProfile =
+    effect.printedProliferateReminder === undefined ||
+    (effect.ifNoneTaken === 'proliferate' && proliferateFallback);
+  const noTake = effect.take === undefined;
+  const printedThatCardProfile = effect.printedThatCard === undefined || legacy;
+  const printedThenProfile =
+    effect.printedThenPut === undefined ||
+    (mandatoryPrivate &&
+      (effect.rest === 'graveyard' || effect.rest === 'bottom') &&
+      noTake &&
+      effect.count >= 3) ||
+    (legacy &&
+      effect.rest === 'bottom' &&
+      noTake &&
+      effect.ifNoneTaken === undefined &&
+      canonicalJson(effect.filter) !== '{}');
+  if (
+    effect.printedHistoricReminder === true &&
+    !(
+      legacy &&
+      effect.count === 5 &&
+      effect.rest === 'randomBottom' &&
+      noTake &&
+      effect.ifNoneTaken === undefined &&
+      canonicalJson(effect.filter) === '{"historic":true}'
+    )
+  ) {
+    return [
+      violation(
+        'EFFECT_CONDITION_INVALID',
+        path,
+        'the printed historic reminder requires the exact five-card historic selection with optional reveal and random bottom',
+      ),
+    ];
+  }
+  return printedThenProfile &&
+    printedThatCardProfile &&
+    proliferateReminderProfile &&
+    (mandatoryPrivate ||
+      (noTake && fallbackOnBottomProfile && (grisly || legacy || revealedToGraveyard || subtypeUnionSeven)))
     ? []
     : [
         violation(
           'EFFECT_CONDITION_INVALID',
           path,
-          'selectFromTopLibrary admits only the legacy three-card bottom profile or the atomic Grisly Salvage five-card creature-or-land graveyard profile',
+          'selectFromTopLibrary admits only the mandatory unrevealed bottom or graveyard profile of one to six cards (take two only with the ordered bottom rest and four or more cards, or the graveyard rest and three or more), the ordered or random bottom profile of one to six cards, the revealed one-to-six-card graveyard profile, or the atomic Grisly Salvage five-card creature-or-land graveyard profile; printedThenPut requires optional single-card reveal with a filter, ordered bottom rest and no fallback, or the mandatory unrevealed three-card graveyard profile',
         ),
       ];
 }
 
-export const EFFECT_RULES: EffectRulesTable = {
+const BASE_EFFECT_RULES: Omit<EffectRulesTable, FamilyEffectKind> = {
   dealDamage: {
     generatableTargets: ['anyTarget', 'targetCreature', 'targetPlayer'],
     // `targetPlayerOrPlaneswalker` is the current Oracle wording of every burn
@@ -767,14 +1259,25 @@ export const EFFECT_RULES: EffectRulesTable = {
       'targetPlayerOrPlaneswalker',
       'noTarget',
       'thatCreaturesController',
+      'targetCreatureYouControl',
       'targetCreatureDefendingPlayerControls',
       'targetCreatureYouDontControl',
+      'targetPermanentYouDontControl',
+      'targetCreatureOpponentControls',
+      'targetPermanent',
       'chosenPlayer',
       'selfPermanent',
+      'selfCreature',
       'triggeringPlayer',
+      'triggeringAttackersTarget',
     ],
     checkParams: (effect, path) => [
-      ...checkAmountRange(effect.amount, LIMITS.damage, `${path}.amount`, 'damage'),
+      ...checkAmountRange(
+        effect.amount,
+        effect.scope !== undefined ? { min: LIMITS.damage.min, max: 20 } : LIMITS.damage,
+        `${path}.amount`,
+        'damage',
+      ),
       ...checkDamageDivision(effect, path),
       ...checkDamageCohortRiders(effect, path),
       ...(effect.opponentPlayerOrPlaneswalkerOnly === true &&
@@ -784,6 +1287,36 @@ export const EFFECT_RULES: EffectRulesTable = {
               'ILLEGAL_TARGET_FOR_EFFECT',
               `${path}.opponentPlayerOrPlaneswalkerOnly`,
               'opponentPlayerOrPlaneswalkerOnly requires targetPlayerOrPlaneswalker',
+            ),
+          ]
+        : []),
+      ...(effect.eachTargetDealsPowerToSource === true &&
+      (effect.division?.kind !== 'asYouChoose' || effect.target.kind !== 'targetCreatureOpponentControls')
+        ? [
+            violation(
+              'ILLEGAL_TARGET_FOR_EFFECT',
+              `${path}.eachTargetDealsPowerToSource`,
+              'eachTargetDealsPowerToSource requires asYouChoose divided damage targeting opponent creatures',
+            ),
+          ]
+        : []),
+      ...(effect.cantBlockThisTurn === true &&
+      effect.division?.kind !== 'asYouChoose' &&
+      !(effect.target.kind === 'targetCreature' && effect.target.count !== undefined)
+        ? [
+            violation(
+              'ILLEGAL_EFFECT_SCOPE',
+              `${path}.cantBlockThisTurn`,
+              'cantBlockThisTurn on dealDamage requires asYouChoose divided damage or multi-target creatures',
+            ),
+          ]
+        : []),
+      ...(effect.excludeSource === true && effect.scope !== 'allPermanents'
+        ? [
+            violation(
+              'ILLEGAL_EFFECT_SCOPE',
+              `${path}.excludeSource`,
+              'excludeSource on dealDamage requires scope allPermanents',
             ),
           ]
         : []),
@@ -814,14 +1347,25 @@ export const EFFECT_RULES: EffectRulesTable = {
     // needs a target spec that says so. `checkEffectScope` refuses an unscoped
     // destroy aimed at nobody.
     handAuthoredTargets: [
+      'noTarget',
       'targetPlayer',
       'targetOpponent',
       'targetCreatureOpponentControls',
+      'targetCreatureYouDontControl',
       'targetArtifactOrEnchantment',
       'targetArtifactYouDontControl',
       'targetPermanent',
-      'noTarget',
+      'targetPermanentOpponentControls',
+      'targetPermanentYouControl',
+      'targetPermanentYouDontControl',
+      'targetPermanentYouOwn',
+      'targetPermanentTriggeringPlayerControls',
       'selfPermanent',
+      'equippedCreature',
+      'enchantedPermanent',
+      'enchantedCreature',
+      // Grimgrin's attack trigger; the kind is validated against a source-attacking context.
+      'targetCreatureDefendingPlayerControls',
     ],
     checkParams: checkDestroyPermanentParams,
   },
@@ -852,10 +1396,13 @@ export const EFFECT_RULES: EffectRulesTable = {
       'targetCreatureDefendingPlayerControls',
       'targetCreatureYouControl',
       'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'targetPlayer',
       'targetOpponent',
       'selfCreature',
+      'selfPermanent',
       'enchantedCreature',
+      'equippedCreature',
       'noTarget',
       // Traitorous Instinct retains the creature chosen by its temporary-
       // control effect. This is a reference, not another target choice, and
@@ -869,14 +1416,17 @@ export const EFFECT_RULES: EffectRulesTable = {
     generatableTargets: ['noTarget', 'targetPlayer'],
     // Righteous Authority's retained active player. Whole-ability validation
     // admits this only inside the atomic enchanted-controller draw-step bundle.
-    handAuthoredTargets: ['triggeringPlayer'],
+    handAuthoredTargets: ['triggeringPlayer', 'thatCreaturesController', 'targetOpponent'],
     checkParams: checkDrawParams,
   },
   gainLife: {
     generatableTargets: ['noTarget', 'targetPlayer'],
-    handAuthoredTargets: ['thatCreaturesController'],
+    // `thatPlayer` is Devour Flesh's "then gains life": the player the edict named.
+    handAuthoredTargets: ['thatCreaturesController', 'thatPlayer'],
     checkParams: (effect, path) =>
-      effect.amountFrom === 'thatPlayersHandSize'
+      effect.amountFrom === 'thatPlayersHandSize' ||
+      effect.amountFrom === 'twiceControlledArtifacts' ||
+      effect.amountFrom === 'attackingCreatureCount'
         ? []
         : checkAmountRange(effect.amount, LIMITS.life, `${path}.amount`, 'life amount'),
   },
@@ -888,6 +1438,19 @@ export const EFFECT_RULES: EffectRulesTable = {
     // Scatter and Negate say which spell through `spellFilter` instead.
     checkParams: (effect, path) => {
       const found = checkSpellFilter(effect.spellFilter, `${path}.spellFilter`);
+      if (effect.unlessCost !== undefined && !('kind' in effect.unlessCost)) {
+        for (const color of COLORS) {
+          const pips = effect.unlessCost[color];
+          if (pips < 0)
+            found.push(
+              violation(
+                'MANA_COST_NEGATIVE',
+                `${path}.unlessCost.${color}`,
+                `${color} pips must be >= 0, got ${pips}`,
+              ),
+            );
+        }
+      }
       if (effect.unlessCost !== undefined && !('kind' in effect.unlessCost) && effect.unlessCost.hasX) {
         found.push(
           violation(
@@ -925,6 +1488,46 @@ export const EFFECT_RULES: EffectRulesTable = {
           ),
         );
       }
+      const controllerFollowUps = [
+        effect.dealDamageToControllerEqualToSpellPower === true,
+        effect.controllerMills !== undefined,
+        effect.controllerLosesLife !== undefined,
+        effect.controllerDiscards !== undefined,
+      ].filter(Boolean).length;
+      if (controllerFollowUps > 1) {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            path,
+            'a counterSpell instruction may carry at most one spell-controller follow-up',
+          ),
+        );
+      }
+      if (
+        effect.onlyIfControllerPoisoned === true &&
+        (effect.unlessCost !== undefined || effect.destination !== undefined || controllerFollowUps > 0)
+      ) {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            `${path}.onlyIfControllerPoisoned`,
+            'onlyIfControllerPoisoned cannot combine with a counter toll, destination replacement, or controller follow-up',
+          ),
+        );
+      }
+      if (
+        controllerFollowUps > 0 &&
+        effect.unlessCost !== undefined &&
+        effect.controllerDiscards === undefined
+      ) {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            `${path}.unlessCost`,
+            'a spell-controller follow-up cannot combine with a counter toll',
+          ),
+        );
+      }
       return found;
     },
   },
@@ -932,9 +1535,28 @@ export const EFFECT_RULES: EffectRulesTable = {
     generatableTargets: [],
     checkParams: (effect, path) => checkSpellFilter(effect.spellFilter, `${path}.spellFilter`),
   },
+  changeTargetToSelf: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  extraLandPlayThisTurn: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
   copySpell: {
     generatableTargets: [],
-    checkParams: (effect, path) => checkCopySpellFilter(effect.spellFilter, `${path}.spellFilter`),
+    checkParams: (effect, path) => [
+      ...checkCopySpellFilter(effect.spellFilter, `${path}.spellFilter`),
+      ...(effect.copies !== undefined && effect.spellSelection !== undefined
+        ? [
+            violation(
+              'EFFECT_PARAM_OUT_OF_RANGE',
+              `${path}.copies`,
+              'a spell copied twice is not selected by its controller',
+            ),
+          ]
+        : []),
+    ],
   },
   copyNextInstantOrSorceryThisTurn: {
     generatableTargets: [],
@@ -942,11 +1564,75 @@ export const EFFECT_RULES: EffectRulesTable = {
   },
   populate: { generatableTargets: [], checkParams: noParams },
   createTokenCopyOfSelf: { generatableTargets: [], checkParams: noParams },
+  sacrificeCreatureForReflexiveDestroy: { generatableTargets: [], checkParams: noParams },
+  createTokenMillRepeat: {
+    generatableTargets: [],
+    checkParams: (effect, path) => checkTokenSpec(effect.token, `${path}.token`),
+  },
   createToken: {
     generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent', 'targetPlayer', 'thatCreaturesController'],
     checkParams: (effect, path) => [
       ...checkAmountRange(effect.count, LIMITS.tokenCount, `${path}.count`, 'token count'),
       ...checkTokenSpec(effect.token, `${path}.token`),
+      ...checkLegendaryToken(effect.count, effect.token, path),
+      ...(effect.entersAttacking === true && !isCreatureTokenSpec(effect.token)
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.entersAttacking`,
+              'entersAttacking requires a creature token',
+            ),
+          ]
+        : []),
+      ...(effect.entersAttacking === true && effect.token.entersTapped === true
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.entersAttacking`,
+              'entersAttacking already enters tapped; omit token.entersTapped',
+            ),
+          ]
+        : []),
+      ...(effect.entersAttacking === true && effect.target !== undefined
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.entersAttacking`,
+              'entersAttacking tokens must be created under the active controller',
+            ),
+          ]
+        : []),
+      ...(effect.grantKeywordUntilEndOfTurn !== undefined && !isCreatureTokenSpec(effect.token)
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.grantKeywordUntilEndOfTurn`,
+              'grantKeywordUntilEndOfTurn requires a creature token',
+            ),
+          ]
+        : []),
+      ...(effect.insteadIf !== undefined &&
+      (!isLiteralAmount(effect.insteadIf.count) ||
+        effect.target !== undefined ||
+        effect.delayedDeparture !== undefined ||
+        effect.entersAttacking === true)
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.insteadIf`,
+              'conditional token count replacement requires a literal count on a plain controller token creation',
+            ),
+          ]
+        : []),
+      ...(effect.insteadIf !== undefined && isLiteralAmount(effect.insteadIf.count)
+        ? checkAmountRange(
+            effect.insteadIf.count,
+            { min: 1, max: 20 },
+            `${path}.insteadIf.count`,
+            'token count',
+          )
+        : []),
     ],
   },
   tapPermanent: {
@@ -964,11 +1650,19 @@ export const EFFECT_RULES: EffectRulesTable = {
     // of its own — a back-reference widens the row it is printed on, never the
     // row it points at.
     handAuthoredTargets: [
+      'noTarget',
       'targetPlayer',
       'targetOpponent',
       'targetPermanent',
+      'targetCreatureOpponentControls',
       'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
+      'targetCreatureDefendingPlayerControls',
+      'targetPermanentOpponentControls',
+      'selfCreature',
       'thatCreature',
+      'enchantedCreature',
+      'enchantedPermanent',
     ],
     checkParams: noParams,
   },
@@ -980,16 +1674,45 @@ export const EFFECT_RULES: EffectRulesTable = {
     // deliberate weakness. Hand-authored because the prompt prints the
     // generatable half verbatim and every recorded fixture is keyed to it.
     handAuthoredTargets: [
+      'targetCreatureYouControl',
+      'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouOwn',
+      'targetPermanentYouControl',
+      'targetPermanentYouDontControl',
+      'targetPermanentYouOwn',
       'targetNonlandPermanentOpponentControls',
+      'targetPermanentOpponentControls',
       'targetNonlandPermanentYouDontControl',
       'targetCreatureDefendingPlayerControls',
       'targetCardInYourGraveyard',
+      'noTarget',
       'targetCardInAGraveyard',
+      'targetExiledCardYouOwn',
       'selfPermanent',
+      'targetPlayer',
     ],
-    checkParams: noParams,
+    checkParams: (effect, path) => {
+      if (effect.includeControlledAttachedAuras !== true) return [];
+      if (
+        effect.scope !== undefined ||
+        effect.target.kind !== 'targetCreatureYouControl' ||
+        effect.excludeSource !== undefined ||
+        effect.excludeSubtypes !== undefined ||
+        effect.withoutPlusOneCounter !== undefined
+      ) {
+        return [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.includeControlledAttachedAuras`,
+            'includeControlledAttachedAuras is legal only on an unscoped returnToHand targeting targetCreatureYouControl',
+          ),
+        ];
+      }
+      return [];
+    },
   },
   millCards: {
     generatableTargets: ['noTarget', 'targetPlayer'],
@@ -1004,7 +1727,8 @@ export const EFFECT_RULES: EffectRulesTable = {
     // that event referent is not a CR 115 target and is available only inside
     // a trigger whose condition supplies it. The ability validator enforces
     // that second half, while keeping this widening outside the generator.
-    handAuthoredTargets: ['targetOpponent', 'triggeringPlayer'],
+    // `thatCreaturesController` is Grisly Spectacle's "Its controller mills cards equal to that creature's power".
+    handAuthoredTargets: ['targetOpponent', 'triggeringPlayer', 'thatPlayer', 'thatCreaturesController'],
     checkParams: checkMillParams,
   },
   putCounters: {
@@ -1062,17 +1786,47 @@ export const EFFECT_RULES: EffectRulesTable = {
     // there is exactly one earlier creature target, so this adds no choice and
     // does not widen the generator-facing target menu.
     handAuthoredTargets: [
+      'targetPermanent',
+      'targetPermanentYouControl',
+      'targetArtifactYouControl',
       'targetOpponent',
       'thatCreature',
       'selfCreature',
       'selfPermanent',
       'noTarget',
       'targetCreatureDefendingPlayerControls',
+      'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'enchantedCreature',
       'equippedCreature',
+      'triggeringCreature',
     ],
     checkParams: (effect, path) => [
-      ...checkAmountRange(effect.count, LIMITS.counterCount, `${path}.count`, 'counter count'),
+      ...checkAmountRange(
+        effect.count,
+        effect.target.kind === 'selfCreature' && effect.counter === 'plusOnePlusOne'
+          ? { min: 1, max: 20 }
+          : LIMITS.counterCount,
+        `${path}.count`,
+        'counter count',
+      ),
+      ...(effect.grantFlyingUntilYourNextTurn === true &&
+      (effect.counter !== 'plusOnePlusOne' ||
+        effect.count !== 1 ||
+        effect.scope !== 'permanentsYouControl' ||
+        canonicalJson(effect.scopeFilter) !== '{"cardTypes":["creature"]}' ||
+        canonicalJson(effect.target) !== '{"kind":"noTarget"}' ||
+        effect.keyword !== undefined ||
+        effect.timing !== undefined ||
+        effect.recipientCondition !== undefined)
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              path,
+              'next-turn flying requires one +1/+1 counter on each creature you control without other riders',
+            ),
+          ]
+        : []),
       ...(effect.timing === 'nextEndStep' &&
       (effect.target.kind !== 'selfPermanent' || effect.scope !== undefined || effect.keyword !== undefined)
         ? [
@@ -1083,6 +1837,25 @@ export const EFFECT_RULES: EffectRulesTable = {
             ),
           ]
         : []),
+      ...(effect.onlyIfPaidSacrificeHadSubtype === undefined
+        ? []
+        : !PRINTED_SUBTYPE_PATTERN.test(effect.onlyIfPaidSacrificeHadSubtype)
+          ? [
+              violation(
+                'INVALID_SUBTYPE',
+                `${path}.onlyIfPaidSacrificeHadSubtype`,
+                `subtype "${effect.onlyIfPaidSacrificeHadSubtype}" must be a capitalized word such as "Human"`,
+              ),
+            ]
+          : effect.scope !== undefined || effect.timing !== undefined || effect.keyword !== undefined
+            ? [
+                violation(
+                  'EFFECT_CONDITION_INVALID',
+                  `${path}.onlyIfPaidSacrificeHadSubtype`,
+                  'a paid-sacrifice subtype condition is legal only on a plain counter placement with no scope, timing, or keyword rider',
+                ),
+              ]
+            : []),
       ...(effect.recipientCondition !== undefined &&
       (effect.target.kind !== 'equippedCreature' || effect.scope !== undefined)
         ? [
@@ -1092,6 +1865,60 @@ export const EFFECT_RULES: EffectRulesTable = {
               'a counter recipient condition is legal only on one live equippedCreature referent',
             ),
           ]
+        : []),
+      ...(effect.insteadIfRecipientHasSubtype === undefined
+        ? []
+        : !PRINTED_SUBTYPE_PATTERN.test(effect.insteadIfRecipientHasSubtype.subtype)
+          ? [
+              violation(
+                'INVALID_SUBTYPE',
+                `${path}.insteadIfRecipientHasSubtype.subtype`,
+                `subtype "${effect.insteadIfRecipientHasSubtype.subtype}" must be a capitalized word such as "Human"`,
+              ),
+            ]
+          : effect.scope !== undefined ||
+              effect.timing !== undefined ||
+              effect.keyword !== undefined ||
+              effect.insteadIf !== undefined ||
+              effect.recipientCondition !== undefined ||
+              !isLiteralAmount(effect.count) ||
+              isMultipleTargetSpec(effect.target)
+            ? [
+                violation(
+                  'EFFECT_CONDITION_INVALID',
+                  `${path}.insteadIfRecipientHasSubtype`,
+                  'a subtype-conditional counter count replacement requires an unscoped, single-recipient literal counter placement without other riders',
+                ),
+              ]
+            : checkAmountRange(
+                effect.insteadIfRecipientHasSubtype.count,
+                LIMITS.counterCount,
+                `${path}.insteadIfRecipientHasSubtype.count`,
+                'counter count',
+              )),
+      ...(effect.division !== undefined
+        ? effect.division.kind !== 'asYouChoose' ||
+          !isMultipleTargetSpec(effect.target) ||
+          effect.scope !== undefined ||
+          effect.timing !== undefined ||
+          effect.keyword !== undefined ||
+          effect.grantFlyingUntilYourNextTurn !== undefined ||
+          effect.excludeSource !== undefined ||
+          effect.recipientCondition !== undefined ||
+          effect.insteadIfRecipientHasSubtype !== undefined ||
+          effect.onlyIfPaidSacrificeHadSubtype !== undefined ||
+          effect.insteadIf !== undefined ||
+          !isLiteralAmount(effect.count) ||
+          effect.count < 1 ||
+          targetMinimumOf(effect.target) > effect.count
+          ? [
+              violation(
+                'EFFECT_CONDITION_INVALID',
+                `${path}.division`,
+                'divided counter placement requires asYouChoose over a bounded plural target with fixed total at least its minimum',
+              ),
+            ]
+          : []
         : []),
     ],
   },
@@ -1123,12 +1950,24 @@ export const EFFECT_RULES: EffectRulesTable = {
       'targetOpponent',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouOwn',
+      'targetPermanentYouControl',
+      'targetPermanentYouDontControl',
+      'targetCreatureYouControl',
+      'targetCreatureYouDontControl',
       'targetCreatureOpponentControls',
       'targetPermanentOpponentControls',
+      'targetPermanentTriggeringPlayerControls',
       'targetNonlandPermanentOpponentControls',
+      'targetNonlandPermanentYouDontControl',
+      'targetCreatureDefendingPlayerControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',
+      'selfCreature',
+      'selfPermanent',
+      'thatCreature',
+      'enchantedCreature',
       'noTarget',
     ],
     checkParams: (effect, path) => {
@@ -1138,24 +1977,80 @@ export const EFFECT_RULES: EffectRulesTable = {
         effect.target.kind === 'targetPermanent' &&
         canonicalJson(effect.target) === '{"filter":{"excludeCardTypes":["land"]},"kind":"targetPermanent"}';
       return [
-        ...(effect.returnWhenSourceLeaves === true &&
+        ...(effect.returnEachAtNextEndStep === true &&
+        (effect.scope !== 'permanentsYouControl' ||
+          effect.target.kind !== 'noTarget' ||
+          canonicalJson(effect.scopeFilter ?? null) !== '{"cardTypes":["creature"]}' ||
+          effect.returnAtNextEndStep !== undefined ||
+          effect.returnWhenSourceLeaves === true ||
+          effect.linkToSource === true ||
+          cohort !== undefined ||
+          mixedCreatures)
+          ? [
+              violation(
+                'ILLEGAL_EFFECT_SCOPE',
+                `${path}.returnEachAtNextEndStep`,
+                'the group return is exactly "exile each creature you control" with no other exile rider',
+              ),
+            ]
+          : []),
+        ...(effect.ifExiledCardType !== undefined &&
         (effect.scope !== undefined ||
+          effect.linkToSource === true ||
+          effect.returnWhenSourceLeaves === true ||
+          effect.returnAtNextEndStep !== undefined ||
+          effect.returnEachAtNextEndStep === true ||
+          cohort !== undefined ||
+          mixedCreatures ||
+          !['targetCardInAGraveyard', 'targetCardInYourGraveyard', 'targetCardInOpponentsGraveyard'].includes(
+            effect.target.kind,
+          ))
+          ? [
+              violation(
+                'ILLEGAL_EFFECT_SCOPE',
+                `${path}.ifExiledCardType`,
+                'ifExiledCardType requires a single graveyard card exile with no other exile riders',
+              ),
+            ]
+          : []),
+        ...(effect.returnWhenSourceLeaves === true &&
+        ((effect.scope !== undefined && effect.scope !== 'permanentsOpponentsControl') ||
           effect.linkToSource === true ||
           effect.returnAtNextEndStep !== undefined ||
           cohort !== undefined ||
           mixedCreatures ||
           effect.target.count !== undefined ||
           effect.target.anyNumber !== undefined ||
-          ![
-            'targetCreatureOpponentControls',
-            'targetPermanentOpponentControls',
-            'targetNonlandPermanentOpponentControls',
-          ].includes(effect.target.kind))
+          (effect.scope === undefined &&
+            ![
+              'targetCreature',
+              'targetCreatureOpponentControls',
+              'targetPermanentOpponentControls',
+              'targetPermanentYouDontControl',
+              'targetNonlandPermanentOpponentControls',
+              'targetNonlandPermanentYouDontControl',
+              'targetCreatureDefendingPlayerControls',
+              'triggeringCreature',
+            ].includes(effect.target.kind) &&
+            !(
+              effect.target.kind === 'targetPermanent' &&
+              effect.target.excludeSource === true &&
+              effect.target.filter?.cardTypes !== undefined
+            )))
           ? [
               violation(
                 'SOURCE_LINKED_EXILE_INVALID',
                 path,
-                'source-duration exile moves one opponent-controlled permanent and cannot combine with other exile modes',
+                'source-duration exile moves one opponent-controlled or filtered other permanent and cannot combine with other exile modes',
+              ),
+            ]
+          : []),
+        ...(effect.mayCastWhileExiledWithAnyMana === true && effect.returnWhenSourceLeaves !== true
+          ? [
+              violation(
+                'SOURCE_LINKED_EXILE_INVALID',
+                `${path}.mayCastWhileExiledWithAnyMana`,
+                'mayCastWhileExiledWithAnyMana requires returnWhenSourceLeaves',
               ),
             ]
           : []),
@@ -1199,15 +2094,27 @@ export const EFFECT_RULES: EffectRulesTable = {
                     ),
                   ]
                 : []),
-              ...(effect.target.kind !== 'targetPermanent' ||
-              (cohort === undefined && effect.target.excludeSource !== true) ||
-              (cohort !== undefined && effect.target.excludeSource === true)
+              ...((
+                cohort === undefined
+                  ? !(
+                      (effect.target.kind === 'targetPermanent' &&
+                        (effect.target.excludeSource === true ||
+                          effect.target.filter?.cardTypes?.includes('land') === true ||
+                          effect.target.filter?.excludeCardTypes?.includes('land') === true)) ||
+                      effect.target.kind === 'targetCreature' ||
+                      effect.target.kind === 'targetCreatureYouControl' ||
+                      effect.target.kind === 'targetCreatureYouDontControl' ||
+                      effect.target.kind === 'targetArtifactOrEnchantment' ||
+                      effect.target.kind === 'targetCardInAGraveyard'
+                    )
+                  : effect.target.kind !== 'targetPermanent' || effect.target.excludeSource === true
+              )
                 ? [
                     violation(
                       'SOURCE_LINKED_EXILE_INVALID',
                       `${path}.target`,
                       cohort === undefined
-                        ? 'a source-linked targeted exile names another target permanent so the source cannot enter its own relation'
+                        ? 'a source-linked targeted exile names another target permanent, target creature, or target artifact or enchantment'
                         : 'the same-name cohort excludes every permanent with the printed forbidden name rather than only the source object',
                     ),
                   ]
@@ -1241,13 +2148,27 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: ['triggeringPlayer'],
     checkParams: noParams,
   },
-  scry: { generatableTargets: [], checkParams: noParams },
+  scry: {
+    generatableTargets: [],
+    checkParams: (effect, path) =>
+      effect.printedReminder === 'it' && effect.count !== 1
+        ? [
+            violation(
+              'SCHEMA_INVALID',
+              `${path}.printedReminder`,
+              'the singular scry reminder requires scry 1',
+            ),
+          ]
+        : [],
+  },
   surveil: { generatableTargets: [], checkParams: noParams },
+  explore: { generatableTargets: [], checkParams: noParams },
   proliferate: { generatableTargets: [], checkParams: noParams },
   investigate: { generatableTargets: [], checkParams: noParams },
   reorderTopLibrary: { generatableTargets: [], checkParams: noParams },
   selectFromTopLibrary: {
     generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer'],
     checkParams: checkSelectFromTopLibraryParams,
   },
   separateTopLibraryIntoPiles: { generatableTargets: [], checkParams: noParams },
@@ -1269,8 +2190,10 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: [
       'targetOpponent',
       'noTarget',
+      'triggeringCreature',
       'targetCardInYourGraveyard',
       'targetCardInAGraveyard',
+      'targetCardInOpponentsGraveyard',
     ],
     checkParams: checkReturnFromGraveyardParams,
   },
@@ -1283,6 +2206,19 @@ export const EFFECT_RULES: EffectRulesTable = {
       checkAmountRange(effect.amount, LIMITS.manaAmount, `${path}.amount`, 'mana amount'),
   },
   createEmblem: { generatableTargets: [], checkParams: noParams },
+  giveEmblem: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent'],
+    checkParams: noParams,
+  },
+  putThreeCountersAndAnimateArtifact: {
+    generatableTargets: ['targetArtifactYouControl'],
+    checkParams: noParams,
+  },
+  untapArtifactOrCreatureAndCounterIfArtifactCreature: {
+    generatableTargets: ['targetPermanent'],
+    checkParams: noParams,
+  },
   fight: {
     // Stated as generatable rather than hand-authored, and the generator still
     // cannot reach it. `LEGAL_TARGETS` is built from this half alone, and
@@ -1298,8 +2234,41 @@ export const EFFECT_RULES: EffectRulesTable = {
     // The target kind is hand-authored because it is legal only inside a
     // `selfAttacks` trigger, a placement constraint the generator schema does
     // not express; `checkAbilityEffectTarget` enforces that boundary.
-    handAuthoredTargets: ['targetCreatureDefendingPlayerControls'],
-    checkParams: noParams,
+    handAuthoredTargets: [
+      'targetCreatureDefendingPlayerControls',
+      'targetCreatureOpponentControls',
+      'thatCreature',
+      'targetCreature',
+    ],
+    checkParams: (effect, path) => {
+      if (effect.target.kind === 'thatCreature' && effect.fighter?.kind !== 'targetCreatureYouControl') {
+        return [
+          violation(
+            'ILLEGAL_TARGET_FOR_EFFECT',
+            `${path}.target`,
+            'fighting "that creature" requires fighter targetCreatureYouControl',
+          ),
+        ];
+      }
+      if (
+        effect.target.kind === 'targetCreature' &&
+        effect.target.excludeSource !== true &&
+        effect.fighter?.kind !== 'targetCreatureYouControl' &&
+        effect.fighter?.kind !== 'targetCreature' &&
+        !(effect.fighter === undefined && effect.printedSourceReference === 'thisCreature') &&
+        effect.printedExplicitDamage !== true &&
+        effect.target.excludeSource !== true
+      ) {
+        return [
+          violation(
+            'ILLEGAL_TARGET_FOR_EFFECT',
+            `${path}.target`,
+            'fighting "another target creature" requires fighter targetCreatureYouControl or targetCreature',
+          ),
+        ];
+      }
+      return [];
+    },
   },
   petrifyCreature: {
     // The primitive itself is absent from ModelEffectSchema; this nonempty row
@@ -1313,8 +2282,10 @@ export const EFFECT_RULES: EffectRulesTable = {
   // in a field of its own — the controller for three of them, `whose` for the
   // fourth. There is nothing left for a `TargetSpec` to name.
   shuffleLibrary: { generatableTargets: [], checkParams: noParams },
+  exileTopWithLinkedSpirit: { generatableTargets: [], checkParams: noParams },
   revealTopCards: { generatableTargets: [], checkParams: noParams },
   revealTopCardToHand: { generatableTargets: [], checkParams: noParams },
+  revealTopCardMayCastSharingType: { generatableTargets: [], checkParams: noParams },
   putOnLibrary: {
     // Library placement names a battlefield permanent or a public graveyard
     // card. Wider targets remain hand-authored, outside the model vocabulary.
@@ -1327,6 +2298,7 @@ export const EFFECT_RULES: EffectRulesTable = {
       'selfPermanent',
       'targetCardInYourGraveyard',
       'targetCardInAGraveyard',
+      'noTarget',
     ],
     checkParams: noParams,
   },
@@ -1337,15 +2309,37 @@ export const EFFECT_RULES: EffectRulesTable = {
   },
   exileGraveyard: {
     generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  shuffleGraveyardIntoLibrary: {
+    generatableTargets: [],
     handAuthoredTargets: ['targetPlayer'],
     checkParams: noParams,
   },
-  shuffleGraveyardIntoLibrary: { generatableTargets: [], checkParams: noParams },
+  shuffleTargetCardsFromGraveyardIntoLibrary: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer'],
+    checkParams: noParams,
+  },
   searchLibrary: {
     generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer'],
     checkParams: checkSearchLibraryParams,
   },
-  moveSourceLinkedExile: { generatableTargets: [], checkParams: noParams },
+  moveSourceLinkedExile: {
+    generatableTargets: [],
+    checkParams: (effect, path) =>
+      effect.printedReturn === true && (effect.destination !== 'hand' || effect.plural === true)
+        ? [
+            violation(
+              'SOURCE_LINKED_EXILE_INVALID',
+              `${path}.printedReturn`,
+              'printedReturn applies only to singular hand returns from source-linked exile',
+            ),
+          ]
+        : [],
+  },
   exileNonbasicGraveyardAndMatchingLibrary: {
     generatableTargets: [],
     handAuthoredTargets: ['targetPlayer'],
@@ -1357,7 +2351,81 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: ['targetOpponent'],
     checkParams: noParams,
   },
+  searchLibraryThenOwnerNamesCard: {
+    generatableTargets: [],
+    handAuthoredTargets: ['triggeringPlayer'],
+    checkParams: noParams,
+  },
   revealUntilCreatureCards: { generatableTargets: [], checkParams: noParams },
+  canAttackThisTurnAsThoughNoDefender: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature'],
+    checkParams: noParams,
+  },
+  exileTopCardsMayPlay: {
+    generatableTargets: [],
+    checkParams: (effect, path) =>
+      effect.printedReminder === true && effect.permission === 'cast'
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.printedReminder`,
+              'the printed reminder names playing a land, so it belongs only to the play permission',
+            ),
+          ]
+        : [],
+  },
+  exileTopCardsPutOntoBattlefield: {
+    generatableTargets: [],
+    checkParams: (effect, path) =>
+      Object.keys(effect.filter).join() === 'cardTypes' && (effect.filter.cardTypes?.length ?? 0) > 0
+        ? []
+        : [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.filter`,
+              'the cards put onto the battlefield are named by card type alone',
+            ),
+          ],
+  },
+  revealTopCardsToHandMatching: {
+    generatableTargets: [],
+    checkParams: (effect, path) => {
+      const violations = [];
+      if (Object.keys(effect.filter).length === 0) {
+        violations.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.filter`,
+            'revealTopCardsToHandMatching needs a filter that names at least one dimension; an unrestricted take-all is a draw of the whole window',
+          ),
+        );
+      }
+      if (effect.rest === 'bottom' && (effect.count < 2 || effect.count > 5)) {
+        violations.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.count`,
+            'bottom-ordered revealTopCardsToHandMatching needs a window of two to five cards, the largest the kernel enumerates orderings for',
+          ),
+        );
+      }
+      return violations;
+    },
+  },
+  revealTopCardToHandIfMatching: {
+    generatableTargets: [],
+    checkParams: (effect, path) =>
+      Object.keys(effect.filter).length === 0
+        ? [
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.filter`,
+              'revealTopCardToHandIfMatching needs a filter that names at least one dimension',
+            ),
+          ]
+        : [],
+  },
   // The hand block. Both reach a *player*, because a hand is somebody's, and
   // both stop the resolution to ask which cards leave it — so neither names a
   // card, and there is nothing here for a second `TargetSpec` slot to hold.
@@ -1384,44 +2452,60 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: [
       'targetOpponent',
       'noTarget',
+      'thatPlayer',
       // Rakdos Ringleader's combat-damage event supplies the damaged player;
       // this is a retained referent, not a second CR 115 choice.
       'triggeringPlayer',
       'thatCreaturesController',
       'thatPlayerOrPlaneswalkerController',
     ],
-    checkParams: (effect, path) =>
-      effect.countFrom === 'chosenX' && effect.count !== 1
-        ? [
+    checkParams: (effect, path) => {
+      const found: Violation[] = [];
+      if (
+        (effect.countFrom === 'chosenX' ||
+          effect.countFrom === 'timesKicked' ||
+          effect.countFrom === 'paidSacrificePower') &&
+        effect.count !== 1
+      ) {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            `${path}.count`,
+            `countFrom ${effect.countFrom} supplies the whole discard count, so the literal count sentinel must be 1`,
+          ),
+        );
+      }
+      if (effect.unlessDiscardCardType !== undefined) {
+        if (effect.count === 'all' || effect.count < 2) {
+          found.push(
             violation(
-              'ILLEGAL_REFERENT_AMOUNT',
-              `${path}.count`,
-              'countFrom chosenX supplies the whole discard count, so the literal count sentinel must be 1',
+              'EFFECT_CONDITION_INVALID',
+              `${path}.unlessDiscardCardType`,
+              'unlessDiscardCardType requires a literal discard count of at least 2',
             ),
-          ]
-        : [],
+          );
+        }
+        if (effect.players !== undefined || effect.random === true || effect.countFrom !== undefined) {
+          found.push(
+            violation(
+              'EFFECT_CONDITION_INVALID',
+              `${path}.unlessDiscardCardType`,
+              'unlessDiscardCardType cannot combine with player sweeps, random discard, or chosenX count',
+            ),
+          );
+        }
+      }
+      return found;
+    },
   },
   chooseDiscard: {
-    // `revealHand`'s row, narrowed the same way and for the same sentence: a
-    // hand is somebody's, and "reveal your own hand and choose a card you
-    // discard" is a clause no card in this vocabulary wants. It is the rider
-    // that row's docblock says the vocabulary had no way to print, so the two
-    // agree on width by construction rather than by coincidence.
     generatableTargets: ['targetOpponent'],
+    handAuthoredTargets: ['targetPlayer'],
     // The filter is optional here where `searchLibrary` and
     // `chooseFromGraveyard` both require one, so this is the row that has to
     // ask whether there is anything to check at all.
     checkParams: (effect, path) =>
       effect.filter === undefined ? [] : checkCardFilterLists(effect.filter, `${path}.filter`),
-  },
-  chooseFromRevealedHand: {
-    // Mindclaw chooses a target opponent when its trigger is stacked; Shimian
-    // reads the damaged player retained by its combat-damage trigger. Those are
-    // the two source-attested player slots and no permanent-shaped slot is
-    // admitted merely because every object has an owner.
-    generatableTargets: ['targetOpponent'],
-    handAuthoredTargets: ['triggeringPlayer'],
-    checkParams: (effect, path) => checkCardFilterLists(effect.filter, `${path}.filter`),
   },
   loseLife: {
     // `gainLife`'s two slots plus the one that says whose loss it is. All three
@@ -1455,14 +2539,15 @@ export const EFFECT_RULES: EffectRulesTable = {
     // hand-authored so this exact card does not widen the generator menu.
     handAuthoredTargets: ['thatPlayer', 'thatCreaturesController', 'triggeringPlayer'],
     checkParams: (effect, path) =>
-      effect.amountFrom === 'triggeringPlayerLifeHalfRoundedUp'
+      effect.amountFrom === 'triggeringPlayerLifeHalfRoundedUp' ||
+      effect.amountFrom === 'twiceControlledArtifacts'
         ? effect.amount === 0
           ? []
           : [
               violation(
                 'ILLEGAL_REFERENT_AMOUNT',
                 `${path}.amount`,
-                'triggeringPlayerLifeHalfRoundedUp supplies the whole live amount, so the literal amount field must be 0',
+                `${effect.amountFrom} supplies the whole live amount, so the literal amount field must be 0`,
               ),
             ]
         : checkAmountRange(effect.amount, LIMITS.life, `${path}.amount`, 'life amount'),
@@ -1481,23 +2566,343 @@ export const EFFECT_RULES: EffectRulesTable = {
     checkParams: (effect, path) =>
       checkAmountRange(effect.amount, LIMITS.life, `${path}.amount`, 'life total'),
   },
+  givePoisonCounters: {
+    generatableTargets: [],
+    handAuthoredTargets: [
+      'targetPlayer',
+      'targetOpponent',
+      'noTarget',
+      'triggeringPlayer',
+      'thatPlayer',
+      'thatCreaturesController',
+    ],
+    checkParams: noParams,
+  },
+  takeExtraTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'noTarget'],
+    checkParams: noParams,
+  },
+  additionalCombatPhase: { generatableTargets: [], checkParams: noParams },
+  grantFlashbackUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCardInYourGraveyard', 'noTarget'],
+    checkParams: (effect, path) => {
+      if (effect.scope === 'yourGraveyardInstantOrSorcery') {
+        return effect.target.kind === 'noTarget' && effect.printedReminder !== true
+          ? []
+          : [
+              violation(
+                'ILLEGAL_TARGET_FOR_EFFECT',
+                path,
+                'scoped grantFlashbackUntilEndOfTurn requires noTarget and no printedReminder',
+              ),
+            ];
+      }
+      if (effect.target.kind !== 'targetCardInYourGraveyard') {
+        return [
+          violation(
+            'ILLEGAL_TARGET_FOR_EFFECT',
+            path,
+            'unscoped grantFlashbackUntilEndOfTurn requires targetCardInYourGraveyard',
+          ),
+        ];
+      }
+      return [];
+    },
+  },
+  transformSelf: {
+    generatableTargets: [],
+    checkParams: (effect, path) => {
+      if (effect.tapFirst === true && effect.untapFirst === true) {
+        return [
+          violation('EFFECT_CONDITION_INVALID', path, 'transformSelf cannot both tapFirst and untapFirst'),
+        ];
+      }
+      return [];
+    },
+  },
+  transformMatching: {
+    generatableTargets: [],
+    checkParams: (effect, path) => {
+      if (effect.filter.subtypes.length === 0) {
+        return [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.filter.subtypes`,
+            'transformMatching requires at least one subtype',
+          ),
+        ];
+      }
+      return [];
+    },
+  },
+  preventCombatDamageExceptBySubtypes: {
+    generatableTargets: [],
+    checkParams: (effect, path) => {
+      if (effect.excludedSubtypes.length === 0) {
+        return [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.excludedSubtypes`,
+            'preventCombatDamageExceptBySubtypes requires at least one excluded subtype',
+          ),
+        ];
+      }
+      return [];
+    },
+  },
+  dealDamageToTargetAndControlledCreature: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayerOrPlaneswalker'],
+    checkParams: (effect, path) => [
+      ...checkAmountRange(effect.amount, LIMITS.damage, `${path}.amount`, 'damage'),
+      ...checkAmountRange(effect.creatureAmount, LIMITS.damage, `${path}.creatureAmount`, 'damage'),
+    ],
+  },
+  moveCounter: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureYouControl'],
+    checkParams: (effect, path) =>
+      effect.destination === 'selfCreature' && effect.target.kind !== 'targetCreatureYouControl'
+        ? [
+            violation(
+              'ILLEGAL_TARGET_FOR_EFFECT',
+              path,
+              'moveCounter onto selfCreature requires targetCreatureYouControl',
+            ),
+          ]
+        : effect.destination === 'otherTargetSameController' && effect.target.kind !== 'targetCreature'
+          ? [
+              violation(
+                'ILLEGAL_TARGET_FOR_EFFECT',
+                path,
+                'moveCounter onto otherTargetSameController requires targetCreature',
+              ),
+            ]
+          : [],
+  },
+  moveAura: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPermanent'],
+    checkParams: (effect, path) =>
+      effect.target.kind === 'targetPermanent' &&
+      canonicalJson(effect.target.filter?.subtypes ?? null) === '["Aura"]'
+        ? []
+        : [
+            violation(
+              'ILLEGAL_TARGET_FOR_EFFECT',
+              path,
+              'moveAura requires targetPermanent filtered to subtype Aura',
+            ),
+          ],
+  },
+  revealTopCardLandToBattlefieldOrHand: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  searchLibraryExileThenOpponentMayReturnOrDraw: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  lookAtTopPutMatchingToBattlefield: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  lookAtTopRevealToHandRestBottom: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  returnAllFromYourGraveyardToHand: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  grantNoMaximumHandSizeForRestOfGame: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  lookAtTopMayCastFree: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  becomeCopyOfTargetExceptSelfAbility: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
+  animateTargetArtifact: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPermanent'],
+    checkParams: noParams,
+  },
+  createTokenCopyOfTriggeringObject: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  imprintEachPlayerTopCards: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  exileTriggeringSpellMayCastOtherLinked: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  attachTargetEquipmentToTargetCreature: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  exileSelfUnlessSacrificeAnotherCreature: { generatableTargets: [], checkParams: noParams },
+  opponentMayTakeDamageToSacrificeSelf: { generatableTargets: [], checkParams: noParams },
+  sacrificeRandomPermanentRepeatIfNonland: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent'],
+    checkParams: noParams,
+  },
+  sacrificeSelfUnlessPayManaPerOtherCreature: { generatableTargets: [], checkParams: noParams },
+  exileXPerPlayerPermanentsOrHand: { generatableTargets: [], checkParams: noParams },
+  attachAurasToSelf: { generatableTargets: [], checkParams: noParams },
+  castSpellsAsThoughFlashThisTurn: { generatableTargets: [], checkParams: noParams },
+  putCardFromHandOnBottomOfLibrary: { generatableTargets: [], checkParams: noParams },
+  forEachCreatureSacrificeUnlessPayLife: { generatableTargets: [], checkParams: noParams },
+  exileTopPermanentRepeat: { generatableTargets: [], checkParams: noParams },
+  orderedTypeSacrifice: { generatableTargets: [], checkParams: noParams },
+  exileOpponentLibraryUntilNonlandMayCastFree: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent'],
+    checkParams: noParams,
+  },
+  preventAllCombatDamageToAndBySourceThisTurn: { generatableTargets: [], checkParams: noParams },
+  preventAllCombatDamageByOtherCreaturesThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
+  allCreaturesAbleToBlockTargetDoSoThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['thatCreature'],
+    checkParams: noParams,
+  },
+  preventNextDamageToYouAndPermanentsAndRetaliate: {
+    generatableTargets: [],
+    handAuthoredTargets: ['anyTarget'],
+    checkParams: noParams,
+  },
+  copyEnchantedCreatureOntoOtherNontokenControlledCreatures: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  damageCantBePreventedThisTurn: { generatableTargets: [], checkParams: noParams },
+  grantOpponentHexproofUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
+  loseKeywordUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature', 'targetCreature'],
+    checkParams: noParams,
+  },
+  chooseCardTypeEachPlayerSacrifices: { generatableTargets: [], checkParams: noParams },
+  doubleTargetControllerLifeTotal: { generatableTargets: [], checkParams: noParams },
+  putSelfAndBlockedCreaturesOnOwnersLibrariesThenShuffle: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  sacrificeSelfUnlessReturnLand: { generatableTargets: [], checkParams: noParams },
+  sacrificeSelfUnlessSacrificeLand: { generatableTargets: [], checkParams: noParams },
+  revealAndChooseDiscard: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  revealAllMatchingAndDiscard: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  defendingPlayerRevealsTopIfLandToHand: { generatableTargets: [], checkParams: noParams },
+  untapAllAttackingCreatures: { generatableTargets: [], checkParams: noParams },
+  putBlazeCounterOnLand: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPermanent'],
+    checkParams: noParams,
+  },
+  putMatchingCardFromHandOntoBattlefield: { generatableTargets: [], checkParams: noParams },
+  lookAtTopCardsMayPutCreatureOntoBattlefield: { generatableTargets: [], checkParams: noParams },
+  lookAtTopCardMayPutLandTapped: { generatableTargets: [], checkParams: noParams },
+  controlTargetPlayerNextTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  castMatchingFromGraveyardWithoutPayingManaCost: { generatableTargets: [], checkParams: noParams },
+  skipNextTurn: { generatableTargets: [], checkParams: noParams },
+  loseHalfLifeRoundedUp: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent', 'targetPlayer', 'triggeringPlayer'],
+    checkParams: noParams,
+  },
+  destroyCreatureAndCreateTokenWithItsStats: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
+  copyTriggeringSpell: { generatableTargets: [], checkParams: noParams },
+  doubleDamageFromYourSourcesThisTurn: { generatableTargets: [], checkParams: noParams },
+  putCountersOnCreaturesEnteredThisTurn: { generatableTargets: [], checkParams: noParams },
+  exileAnyNumberOfTargetSpells: { generatableTargets: [], checkParams: noParams },
+  setPlayerLifeTotal: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: (effect, path) =>
+      checkAmountRange(effect.amount, LIMITS.life, `${path}.amount`, 'life total'),
+  },
   loseGame: {
     generatableTargets: [],
     // Vraska's Assassin token retains the player it dealt combat damage to;
-    // this is a trigger referent, not a second CR 115 choice.
-    handAuthoredTargets: ['targetPlayer', 'triggeringPlayer'],
+    // Demonic Pact's fourth mode makes its controller lose the game (`noTarget`).
+    handAuthoredTargets: ['targetPlayer', 'triggeringPlayer', 'noTarget'],
     checkParams: noParams,
   },
   winGame: { generatableTargets: [], checkParams: noParams },
+  exileColoredPermanentsManaValueChosenX: { generatableTargets: [], checkParams: noParams },
+  chooseUpToSevenPermanentsFromHand: { generatableTargets: [], checkParams: noParams },
   preventCombatDamage: { generatableTargets: [], checkParams: noParams },
   preventCombatDamageToYou: { generatableTargets: [], checkParams: noParams },
+  transformCreatureUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetPlayer'],
+    checkParams: noParams,
+  },
   detainPermanent: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreatureOpponentControls', 'targetNonlandPermanentOpponentControls'],
+    handAuthoredTargets: [
+      'targetCreature',
+      'targetCreatureOpponentControls',
+      'targetNonlandPermanentOpponentControls',
+    ],
     checkParams: noParams,
   },
   chooseBlockersThisCombat: { generatableTargets: [], checkParams: noParams },
   preventAllDamageToYouAndCreaturesYouControl: { generatableTargets: [], checkParams: noParams },
+  preventNextDamage: {
+    generatableTargets: [],
+    handAuthoredTargets: [
+      'anyTarget',
+      'targetCreature',
+      'targetPlayer',
+      'targetPlayerOrPlaneswalker',
+      'noTarget',
+      'selfCreature',
+    ],
+    checkParams: noParams,
+  },
+  // Harm's Way aims the redirected damage at "any target", chosen as the spell is cast.
+  redirectNextDamageFromChosenSource: {
+    generatableTargets: [],
+    handAuthoredTargets: ['anyTarget'],
+    checkParams: noParams,
+  },
   preventNextDamageToYouAndRetaliate: {
     generatableTargets: ['targetPlayerOrPlaneswalker'],
     handAuthoredTargets: ['noTarget'],
@@ -1519,6 +2924,7 @@ export const EFFECT_RULES: EffectRulesTable = {
     },
   },
   cantCastSpellsThisTurn: { generatableTargets: [], checkParams: noParams },
+  castSorceriesAsThoughFlashUntilYourNextTurn: { generatableTargets: [], checkParams: noParams },
   rollForLootBox: { generatableTargets: [], checkParams: noParams },
   protectSpellsAndCreaturesFromSpellColorsThisTurn: {
     generatableTargets: [],
@@ -1532,7 +2938,20 @@ export const EFFECT_RULES: EffectRulesTable = {
   // widening a row that is otherwise reachable — this kind is not, the whole
   // of it is off `EFFECT_KINDS` and `MODEL_EFFECT_KINDS`, so there is nothing
   // for the target rider to widen past.
-  preventAllDamageToTarget: { generatableTargets: ['targetCreature'], checkParams: noParams },
+  preventAllDamageToTarget: {
+    generatableTargets: ['targetCreature'],
+    handAuthoredTargets: ['selfPermanent', 'selfCreature', 'thatCreature'],
+    checkParams: (effect, path) =>
+      effect.printedPronoun !== undefined && effect.target.kind !== 'selfPermanent'
+        ? [
+            violation(
+              'ILLEGAL_EFFECT_SCOPE',
+              `${path}.printedPronoun`,
+              'a printed pronoun names the source permanent itself',
+            ),
+          ]
+        : [],
+  },
   // `searchLibrary`'s targeting row exactly, and for its sentence: the effect
   // names no target, and the graveyard it reads is named by `whose` rather than
   // targeted, which is where this row would otherwise have had something to
@@ -1546,10 +2965,48 @@ export const EFFECT_RULES: EffectRulesTable = {
   chooseFromHand: { generatableTargets: [], checkParams: noParams },
   chooseFromBattlefield: {
     generatableTargets: [],
-    checkParams: (effect, path) =>
-      Object.keys(effect.filter).length === 0
+    checkParams: (effect, path) => {
+      if (
+        effect.surveilIfAnotherDesertReturned === true &&
+        (effect.excludeSource === true ||
+          Object.keys(effect.filter).length !== 1 ||
+          effect.filter.cardTypes?.length !== 1 ||
+          effect.filter.cardTypes[0] !== 'land')
+      )
+        return [
+          violation(
+            'EFFECT_PARAM_OUT_OF_RANGE',
+            path,
+            'Conditional Desert surveil requires returning any land you control, including the source',
+          ),
+        ];
+      return Object.keys(effect.filter).length === 0
         ? []
-        : checkPermanentFilterLists(effect.filter, `${path}.filter`),
+        : checkPermanentFilterLists(effect.filter, `${path}.filter`);
+    },
+  },
+  // CR 702.95a: `noTarget` is the controller's resolution-time choice of a
+  // partner (not a target); `triggeringCreature` is the creature a soulbond
+  // trigger retained when it entered.
+  // CR 400.7's blink: the source's own body (Deadeye Navigator's granted ability) or one chosen
+  // creature its controller already controls (Restoration Angel's "non-Angel" through the slot filter).
+  blinkPermanent: {
+    generatableTargets: [],
+    handAuthoredTargets: [
+      'selfCreature',
+      'selfPermanent',
+      'targetCreature',
+      'targetCreatureYouControl',
+      'targetPermanent',
+      'targetPermanentYouControl',
+      'targetPermanentYouOwn',
+    ],
+    checkParams: noParams,
+  },
+  pairCreatures: {
+    generatableTargets: [],
+    handAuthoredTargets: ['noTarget', 'triggeringCreature'],
+    checkParams: noParams,
   },
   // Three kinds and no `handAuthoredTargets`, `preventAllDamageToTarget`'s
   // arrangement one row up and for its reason: the whole of this kind is off
@@ -1571,7 +3028,19 @@ export const EFFECT_RULES: EffectRulesTable = {
   // so it creates no second choice.
   untapPermanent: {
     generatableTargets: ['targetPermanent', 'targetCreature', 'targetCreatureYouControl'],
-    handAuthoredTargets: ['selfCreature', 'thatCreature'],
+    handAuthoredTargets: [
+      'selfCreature',
+      'selfPermanent',
+      'thatCreature',
+      'enchantedCreature',
+      'targetPermanentYouControl',
+      'noTarget',
+    ],
+    checkParams: noParams,
+  },
+  tapOrUntapPermanent: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetPermanent', 'thatCreature'],
     checkParams: noParams,
   },
   // A resolution-time battlefield choice, not a CR 115 target. The schema
@@ -1583,6 +3052,7 @@ export const EFFECT_RULES: EffectRulesTable = {
   // grants the referent; `checkAbilityEffectTarget` checks both halves.
   skipNextUntap: {
     generatableTargets: ['targetPermanent', 'targetCreature'],
+    handAuthoredTargets: ['selfCreature', 'targetCreatureOpponentControls'],
     checkParams: noParams,
   },
   // Every creature slot the combat trick beside it reaches, and no wider.
@@ -1617,12 +3087,84 @@ export const EFFECT_RULES: EffectRulesTable = {
   // unscoped grant aimed at nothing lands on nobody.
   grantKeywordUntilEndOfTurn: {
     generatableTargets: ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'noTarget'],
-    handAuthoredTargets: ['thatCreature', 'equippedCreature'],
+    handAuthoredTargets: [
+      'thatCreature',
+      'equippedCreature',
+      'enchantedCreature',
+      'selfPermanent',
+      'targetPermanent',
+    ],
     checkParams: (effect, path) => checkGrantKeywordParams(effect, path),
+  },
+  // The retained-creature spelling is Feat of Resistance's "It gains"; the others are the
+  // printed target phrases of the spells and abilities that choose a color on resolution.
+  grantProtectionFromChosenColorUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: [
+      'targetCreature',
+      'targetCreatureYouControl',
+      'selfCreature',
+      'thatCreature',
+      'targetPermanentYouControl',
+      'noTarget',
+    ],
+    checkParams: (effect, path) =>
+      effect.fatefulHour === true && effect.target.kind !== 'targetPermanentYouControl'
+        ? [
+            violation(
+              'ILLEGAL_TARGET_FOR_EFFECT',
+              `${path}.fatefulHour`,
+              'fatefulHour is the second line of a chosen-permanent grant and needs targetPermanentYouControl',
+            ),
+          ]
+        : [],
+  },
+  grantChosenKeywordUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'thatCreature'],
+    checkParams: noParams,
+  },
+  exileTopLibrary: {
+    generatableTargets: [],
+    handAuthoredTargets: ['triggeringPlayer', 'targetPlayer', 'targetOpponent', 'noTarget'],
+    checkParams: noParams,
   },
   regeneratePermanent: {
     generatableTargets: [],
-    handAuthoredTargets: ['equippedCreature', 'noTarget'],
+    handAuthoredTargets: [
+      'equippedCreature',
+      'enchantedCreature',
+      'noTarget',
+      'targetCreature',
+      'targetCreatureYouControl',
+      'targetPermanent',
+      'targetPermanentYouControl',
+      'thatCreature',
+    ],
+    checkParams: (effect, path) => {
+      if (effect.printedAll === true && effect.scope === undefined) {
+        return [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.printedAll`,
+            'printedAll requires a scoped regeneratePermanent effect',
+          ),
+        ];
+      }
+      return [];
+    },
+  },
+  exileTargetsCreateTokenPerController: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
+  counterSpellCreateToken: {
+    generatableTargets: [],
+    checkParams: noParams,
+  },
+  createTokenEachOpponent: {
+    generatableTargets: [],
     checkParams: noParams,
   },
   // One creature, whoever controls it. The whole list sits in
@@ -1635,16 +3177,37 @@ export const EFFECT_RULES: EffectRulesTable = {
   // `TargetRestriction` rather than through a target kind, and nothing wider,
   // because CR 509.1b is a rule about blocking a *creature* and "target
   // permanent can't be blocked" is a sentence with no referent.
+  cantBeRegeneratedThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['thatCreature'],
+    checkParams: noParams,
+  },
   cantBeBlockedThisTurn: {
     generatableTargets: ['targetCreature'],
-    handAuthoredTargets: ['targetCreatureYouControl', 'selfCreature', 'thatCreature'],
-    checkParams: noParams,
+    handAuthoredTargets: ['targetCreatureYouControl', 'selfCreature', 'thatCreature', 'noTarget'],
+    checkParams: (effect, path) => {
+      if (effect.allCreatures === true && (effect.target.kind !== 'noTarget' || effect.scope !== undefined)) {
+        return [
+          violation(
+            'ILLEGAL_EFFECT_SCOPE',
+            `${path}.allCreatures`,
+            'the all-creatures form names neither a target nor a scope',
+          ),
+        ];
+      }
+      return [];
+    },
   },
   // The blocker-side restriction names exactly one creature. It is
   // hand-authored by containment, so this row changes no model prompt.
   cantBlockThisTurn: {
     generatableTargets: ['targetCreature'],
-    handAuthoredTargets: ['noTarget'],
+    handAuthoredTargets: [
+      'noTarget',
+      'thatPlayerOrPlaneswalkerController',
+      'targetCreatureOpponentControls',
+      'thatCreature',
+    ],
     checkParams: noParams,
   },
   // Courtly names one creature; Predatory Rampage names a controller-relative
@@ -1660,6 +3223,42 @@ export const EFFECT_RULES: EffectRulesTable = {
   // row that admits it would be a printed line the kernel silently ignores.
   // Alluring Siren says "target creature an opponent controls" for exactly this
   // reason and the row says the same thing.
+  blocksSourceThisTurnIfAble: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureDefendingPlayerControls'],
+    checkParams: noParams,
+  },
+  canBlockAdditionalCreatureThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature', 'targetCreature', 'thatCreature'],
+    checkParams: noParams,
+  },
+  mustBeBlockedThisTurnIfAble: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature', 'targetCreature', 'thatCreature', 'noTarget'],
+    checkParams: noParams,
+  },
+  watchCreatureDiesThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureYouDontControl', 'thatCreature'],
+    checkParams: (effect, path) => {
+      if (effect.printedOpponentControls === true && effect.target.kind !== 'targetCreatureYouDontControl') {
+        return [
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${path}.printedOpponentControls`,
+            'printedOpponentControls is legal only with targetCreatureYouDontControl',
+          ),
+        ];
+      }
+      return [];
+    },
+  },
+  cantBlockSourceThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
+  },
   attacksYouThisTurnIfAble: {
     generatableTargets: ['targetCreatureYouDontControl'],
     checkParams: noParams,
@@ -1701,10 +3300,25 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: [
       'targetOpponent',
       'triggeringPlayer',
+      'thatPlayer',
       'noTarget',
+      'targetCreature',
       'thatPlayerOrPlaneswalkerController',
     ],
     checkParams: checkSacrificePermanentParams,
+  },
+  keepPermanentOfEachTypeThenSacrificeRest: { generatableTargets: [], checkParams: noParams },
+  separateIntoPilesSacrifice: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer'],
+    checkParams: noParams,
+  },
+  // The retained attacker the Ordeal's counter just landed on. `targetCreature` stands in the
+  // list because `triggeringCreature` is admitted wherever a creature target is.
+  sacrificeSelfIfEnchantedCreatureHasCounters: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature'],
+    checkParams: noParams,
   },
   // `sacrificeSelf`'s empty generatable half, for the same reason stated one
   // different way: this kind is off `EFFECT_KINDS`, so no fill prompt prints
@@ -1713,7 +3327,7 @@ export const EFFECT_RULES: EffectRulesTable = {
   // is not a creature is a record layer 7b has nowhere to put.
   setBasePtUntilEndOfTurn: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreature'],
+    handAuthoredTargets: ['targetCreature', 'selfCreature', 'targetCreatureYouControl'],
     checkParams: checkBasePtParams,
   },
   animateLandWhileSourceOnBattlefield: {
@@ -1726,7 +3340,17 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: ['selfPermanent'],
     checkParams: checkSourceAnimationParams,
   },
+  animateTargetLands: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPermanent', 'targetPermanentYouControl'],
+    checkParams: checkTargetLandAnimationParams,
+  },
   returnSourceFromGraveyard: { generatableTargets: [], checkParams: noParams },
+  removeAllCounters: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPermanent', 'selfCreature', 'thatCreature', 'targetCreatureYouControl'],
+    checkParams: noParams,
+  },
   returnDepartedSourceToOwnerHand: { generatableTargets: [], checkParams: noParams },
   putDepartedSourceOnTopOfOwnerLibrary: { generatableTargets: [], checkParams: noParams },
   shuffleSourceIntoOwnerLibrary: { generatableTargets: [], checkParams: noParams },
@@ -1735,28 +3359,33 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: ['targetCreature'],
     checkParams: noParams,
   },
+  creatureAttacksSourceNextTurnIfAble: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreatureOpponentControls'],
+    checkParams: noParams,
+  },
+  creaturesAttackSourceNextTurnIfAble: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent'],
+    checkParams: noParams,
+  },
   attacksThisTurnIfAble: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreature', 'thatCreature'],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureOpponentControls', 'thatCreature'],
     checkParams: noParams,
   },
   shuffleHandsAndGraveyardsIntoLibraries: { generatableTargets: [], checkParams: noParams },
-  exileHandsAndGraveyards: { generatableTargets: [], checkParams: noParams },
   exileThisSpell: { generatableTargets: [], checkParams: noParams },
-  castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts: {
-    generatableTargets: [],
-    checkParams: noParams,
-  },
   // Act of Treason's first clause and nothing wider. Later effects retain this
   // slot through `thatCreature`; this effect itself is the one real choice.
   gainControlUntilEndOfTurn: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreature'],
+    handAuthoredTargets: ['targetCreature', 'targetCreatureOpponentControls', 'targetPermanent', 'noTarget'],
     checkParams: noParams,
   },
   gainControl: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetCreature'],
+    handAuthoredTargets: ['targetCreature', 'targetPermanent'],
     checkParams: noParams,
   },
   exchangeControl: {
@@ -1774,7 +3403,7 @@ export const EFFECT_RULES: EffectRulesTable = {
   // player-selection primitive the corpus has not established.
   targetPlayerGainsControlOfSelfPermanent: {
     generatableTargets: [],
-    handAuthoredTargets: ['targetOpponent'],
+    handAuthoredTargets: ['targetOpponent', 'triggeringPlayer'],
     checkParams: noParams,
   },
   returnSourceAuraAttached: {
@@ -1782,15 +3411,121 @@ export const EFFECT_RULES: EffectRulesTable = {
     handAuthoredTargets: ['targetCreatureYouDontControl'],
     checkParams: noParams,
   },
+  attachSource: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreatureYouControl'],
+    checkParams: noParams,
+  },
+  returnSourceAuraToOwnerHand: { generatableTargets: [], checkParams: noParams },
   doubleSourceCounters: {
     generatableTargets: [],
     checkParams: noParams,
   },
+  monstrosity: { generatableTargets: [], checkParams: noParams },
   destroyAttachedPermanents: {
     generatableTargets: [],
     handAuthoredTargets: ['thatCreature', 'targetPermanent'],
     checkParams: checkDestroyAttachedPermanentsParams,
   },
+  revealTopCardMayPlayOrExile: { generatableTargets: [], checkParams: noParams },
+  revealTopCardBranchByType: { generatableTargets: [], checkParams: noParams },
+  eachPlayerDiscardsHandDrawsGreatest: { generatableTargets: [], checkParams: noParams },
+  chooseCardInHandDiscardRest: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  setCreatureCharacteristicsUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'selfCreature', 'thatCreature'],
+    checkParams: noParams,
+  },
+  sacrificeSelfAtEndOfCombat: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature', 'selfPermanent'],
+    checkParams: noParams,
+  },
+  skipNextCombatPhase: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetOpponent', 'targetPlayer'],
+    checkParams: noParams,
+  },
+  endTheTurn: { generatableTargets: [], checkParams: noParams },
+  drawCardsWhenCreatureDealsCombatDamageThisTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreatureYouControl', 'targetCreature'],
+    checkParams: noParams,
+  },
+  controlPlayerNextTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  searchZonesForCardAndAttach: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetCreature', 'targetPermanent'],
+    checkParams: noParams,
+  },
+  searchLibraryForCopiesOfControlledCreatures: { generatableTargets: [], checkParams: noParams },
+  scrambleControl: { generatableTargets: [], checkParams: noParams },
+  putSourceCardOnTopOfLibrary: { generatableTargets: [], checkParams: noParams },
+  switchPowerAndToughnessUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['selfCreature', 'targetCreature', 'thatCreature'],
+    checkParams: noParams,
+  },
+  becomeCopyUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['triggeringCreature', 'targetCreature'],
+    checkParams: noParams,
+  },
+  attachAuraToCreature: { generatableTargets: [], checkParams: noParams },
+  sacrificeAllMatching: { generatableTargets: [], checkParams: noParams },
+  returnTriggeringCardToBattlefieldUnderYourControl: { generatableTargets: [], checkParams: noParams },
+  tapAnyNumberOfCreaturesGainLifePer: { generatableTargets: [], checkParams: noParams },
+  exileTopMayCastFree: { generatableTargets: [], checkParams: noParams },
+  castFromOutsideGame: { generatableTargets: [], checkParams: noParams },
+  lookAtTopLibrary: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+  revealTopCardManaValuePayoff: { generatableTargets: [], checkParams: noParams },
+  revealUntilNonlandDealDamageAndPutInHand: { generatableTargets: [], checkParams: noParams },
+  returnCardAtRandomFromGraveyard: { generatableTargets: [], checkParams: noParams },
+  searchLibraryOpponentSplitsToGraveyardAndHand: { generatableTargets: [], checkParams: noParams },
+  shuffleCardFromHandIntoLibrary: { generatableTargets: [], checkParams: noParams },
+  targetOpponentRevealsHandChooseToLibrary: { generatableTargets: [], checkParams: noParams },
+  equalizeLifeToLowest: { generatableTargets: [], checkParams: noParams },
+  exileXCardsFromGraveyardDrain: { generatableTargets: [], checkParams: noParams },
+  removeKeywordUntilEndOfTurn: {
+    generatableTargets: [],
+    handAuthoredTargets: ['triggeringCreature', 'targetCreature'],
+    checkParams: noParams,
+  },
+  eachControlledSubtypeDealsPowerDamage: {
+    generatableTargets: [],
+    handAuthoredTargets: ['targetPlayerOrPlaneswalker', 'targetPlayer', 'targetOpponent'],
+    checkParams: noParams,
+  },
+};
+
+/**
+ * The rows written here plus the rows each family in `../families` declares.
+ * Still total over `AnyEffectKind`: a kind with a row in neither is a compile error.
+ */
+/**
+ * Compile-time proof that every family effect is a member of `Effect`, so
+ * `FAMILY_RULES` (typed against `FamilyEffectByKind[K]`) supplies the exact
+ * `Pick<EffectRulesTable, FamilyEffectKind>` half without forcing tsgo to
+ * structurally re-verify all 600+ family schemas against `EffectByKind[K]`
+ * inside one object-spread check (TS2589).
+ */
+type FamilyRulesForTable = FamilyEffect extends Effect ? Pick<EffectRulesTable, FamilyEffectKind> : never;
+
+export const EFFECT_RULES: EffectRulesTable = {
+  ...BASE_EFFECT_RULES,
+  ...(FAMILY_RULES as unknown as FamilyRulesForTable),
 };
 
 /**
@@ -1850,16 +3585,17 @@ export function legalTargetsFor(kind: AnyEffectKind): readonly TargetKind[] {
  * asserted, by the seeded balance gate in `@mtg/metrics`.
  */
 export const LIMITS = {
-  damage: { min: 1, max: 12 },
-  pumpDelta: { min: -8, max: 8 },
+  damage: { min: 1, max: 20 },
+  pumpDelta: { min: -12, max: 12 },
+  pumpRateDelta: { min: -8, max: 8 },
   statBonusDelta: { min: -99, max: 99 },
   draw: { min: 1, max: 6 },
   life: { min: 1, max: 20 },
   mill: { min: 1, max: 20 },
   sacrificeCount: { min: 1, max: 20 },
-  tokenCount: { min: 1, max: 8 },
+  tokenCount: { min: 1, max: 20 },
   tokenPower: { min: 0, max: 12 },
-  tokenToughness: { min: 1, max: 12 },
+  tokenToughness: { min: 0, max: 12 },
   /**
    * What `setBasePtUntilEndOfTurn` may print, and deliberately the same two
    * bounds as the token stat line directly above rather than a reference to
@@ -1979,6 +3715,22 @@ function checkMillParams(effect: EffectOf<'millCards'>, path: string): Violation
     );
   }
   if (
+    effect.printedImperative === true &&
+    (effect.target.kind !== 'noTarget' ||
+      !isLiteralAmount(effect.count) ||
+      effect.printedOneCardReminder === true ||
+      effect.printedReminder === true ||
+      effect.printedVariable !== undefined)
+  ) {
+    found.push(
+      violation(
+        'MILL_PRESENTATION_INVALID',
+        `${path}.printedImperative`,
+        'the bare imperative mill is legal only on a literal-count mill of the controller own library with no reminder or X form',
+      ),
+    );
+  }
+  if (
     !isLiteralAmount(effect.count) &&
     effect.count.kind === 'halfTargetLibraryRoundedDown' &&
     effect.target.kind !== 'targetPlayer' &&
@@ -2001,12 +3753,30 @@ function checkSacrificePermanentParams(effect: EffectOf<'sacrificePermanent'>, p
     effect.count === undefined
       ? []
       : checkRange(effect.count, LIMITS.sacrificeCount, `${path}.count`, 'sacrifice count');
+  const fallback = effect.ifNoneSacrificed;
+  if (
+    fallback !== undefined &&
+    ((fallback.tapSource !== true && fallback.loseLife === undefined && fallback.sacrificeSelf !== true) ||
+      effect.target.kind !== 'noTarget' ||
+      effect.players !== undefined ||
+      (effect.count ?? 1) !== 1)
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        `${path}.ifNoneSacrificed`,
+        'ifNoneSacrificed names at least one consequence and is legal only on your own single-permanent sacrifice',
+      ),
+    );
+  }
   if (effect.filter !== undefined) {
     // Unlike an ordinary target filter, an empty sacrifice filter is not a
     // second spelling of omission: omission is the canonical one-creature
     // edict, while `{}` explicitly means every permanent.
-    if (!targetFilterIsEmpty(effect.filter)) {
-      found.push(...checkPermanentFilterLists(effect.filter, `${path}.filter`));
+    // Token status is the one field a sacrifice filter adds; the shared list checks never see it.
+    const { tokenStatus: _tokenStatus, ...lists } = effect.filter;
+    if (!targetFilterIsEmpty(lists)) {
+      found.push(...checkPermanentFilterLists(lists, `${path}.filter`));
     }
   }
   return found;
@@ -2016,10 +3786,71 @@ export function effectUsesChosenX(effect: unknown): boolean {
   const contains = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(contains);
     if (typeof value !== 'object' || value === null) return false;
+    if ('kind' in value && value.kind === 'exileColoredPermanentsManaValueChosenX') return true;
+    if ('kind' in value && value.kind === 'exileTopLibraryCastUpToXFree') return true;
+    if ('kind' in value && value.kind === 'putLinkedExileCreature') return true;
+    if ('kind' in value && value.kind === 'revealTopXPutLandsOntoBattlefieldTapped') return true;
+    if ('kind' in value && value.kind === 'returnNonlandPermanentsManaValueChosenXOrLess') return true;
+    if (
+      'manaValueEqualsChosenX' in value &&
+      (value as { readonly manaValueEqualsChosenX?: unknown }).manaValueEqualsChosenX === true
+    ) {
+      return true;
+    }
+    if ('kind' in value && value.kind === 'putXCountersAndAnimateLand') return true;
+    if (
+      'kind' in value &&
+      value.kind === 'animateLandSpecial' &&
+      ((value as { readonly power?: unknown }).power === 'chosenX' ||
+        (value as { readonly toughness?: unknown }).toughness === 'chosenX')
+    ) {
+      return true;
+    }
+    if (
+      'kind' in value &&
+      (value.kind === 'returnCreatureFromGraveyardMvAtMostX' ||
+        value.kind === 'upToXTargetCreaturesGainKeyword' ||
+        (value.kind === 'modifyCreatureTypesUntilEndOfTurn' &&
+          'basePower' in value &&
+          value.basePower === 'chosenX') ||
+        value.kind === 'destroyNonlandPermanentsMvXDamagedControllers' ||
+        value.kind === 'returnOpponentGraveyardCardMvXTappedAndMillX' ||
+        value.kind === 'removeUpToXCountersAndPumpSelf' ||
+        value.kind === 'counterSpellIfManaValueEqualsX' ||
+        (value.kind === 'createTokenCopyOfLinkedExile' &&
+          (value as { readonly printedXIsManaValue?: unknown }).printedXIsManaValue === true))
+    ) {
+      return true;
+    }
     if ('countFrom' in value && (value as { readonly countFrom?: unknown }).countFrom === 'chosenX') {
       return true;
     }
+    if ('countChosenX' in value && (value as { readonly countChosenX?: unknown }).countChosenX === true) {
+      return true;
+    }
+    if (
+      'powerAtMostChosenX' in value &&
+      (value as { readonly powerAtMostChosenX?: unknown }).powerAtMostChosenX === true
+    ) {
+      return true;
+    }
+    if (
+      'manaValueEqualsChosenX' in value &&
+      (value as { readonly manaValueEqualsChosenX?: unknown }).manaValueEqualsChosenX === true
+    ) {
+      return true;
+    }
     if ('kind' in value && (value as { readonly kind?: unknown }).kind === 'chosenX') return true;
+    if ('kind' in value && (value as { readonly kind?: unknown }).kind === 'chosenXPlus') return true;
+    if ('countChosenX' in value && (value as { readonly countChosenX?: unknown }).countChosenX === true) {
+      return true;
+    }
+    if (
+      'dealXDamageToController' in value &&
+      (value as { readonly dealXDamageToController?: unknown }).dealXDamageToController === true
+    ) {
+      return true;
+    }
     return Object.values(value).some(contains);
   };
   return contains(effect);
@@ -2123,7 +3954,7 @@ function underToken(path: string, found: readonly Violation[]): Violation[] {
  * it to say less.
  */
 function checkTokenName(token: TokenSpec, path: string): Violation[] {
-  if (!TOKEN_NAME_PATTERN.test(token.name)) {
+  if (!(token.legendary === true ? LEGENDARY_TOKEN_NAME_PATTERN : TOKEN_NAME_PATTERN).test(token.name)) {
     return [
       violation(
         'INVALID_TOKEN_NAME',
@@ -2157,66 +3988,6 @@ function checkTokenName(token: TokenSpec, path: string): Violation[] {
  * without types, which leaves `{}` as the one combination that adds nothing "in
  * addition to its other" anything.
  */
-/**
- * A `CardFilter` that cannot be satisfied, or that says one thing twice.
- *
- * `checkFilterLists` for the other filter, and only the two rules that survive
- * the move. That function also refuses card types the *slot* can never hold —
- * a permanent is never an instant — and there is no such rule here: this filter
- * reads a library, a graveyard or a revealed hand, and every card type reaches
- * all three. What is left is the pair of mistakes that are wrong about the
- * filter itself rather than about where it points.
- *
- * One function for all three effects that carry a `CardFilter`, which is
- * `asPrintedFilter`'s argument in `kernel/src/scry.ts` said on the validation
- * side: `searchLibrary`, `chooseFromGraveyard` and `chooseDiscard` read one
- * shape, so a rule wired into one of them and not the others would make the
- * same printed mistake legal on two cards out of three.
- *
- * It arrived with `excludeCardTypes` and it is why that field could be added
- * without widening a gap. Before it, this filter had no validator at all, on
- * the stated ground that "a `CardFilter` whose every field is absent is Demonic
- * Tutor rather than a mistake" — true of an *empty* filter, and no argument at
- * all about a filter that wants and refuses the same card type. That one names
- * the empty set while reading as though it selects, which is exactly the class
- * of card this lane was opened to stop shipping.
- */
-export function checkCardFilterLists(filter: CardFilter, path: string): Violation[] {
-  const found: Violation[] = [];
-  if (filter.anyOf !== undefined) {
-    return filter.anyOf.flatMap((alternative, index) =>
-      checkCardFilterLists(alternative, `${path}.anyOf[${String(index)}]`),
-    );
-  }
-  const lists: readonly (readonly [string, readonly string[] | undefined])[] = [
-    ['cardTypes', filter.cardTypes],
-    ['excludeCardTypes', filter.excludeCardTypes],
-    ['subtypes', filter.subtypes],
-    ['supertypes', filter.supertypes],
-    ['colors', filter.colors],
-    ['keywords', filter.keywords],
-    ['names', filter.names],
-  ];
-  for (const [field, list] of lists) {
-    if (list === undefined) continue;
-    if (new Set(list).size !== list.length) {
-      found.push(
-        violation('ILLEGAL_CARD_FILTER', `${path}.${field}`, `"${field}" names the same value twice`),
-      );
-    }
-  }
-  const both = (filter.cardTypes ?? []).filter((kind) => (filter.excludeCardTypes ?? []).includes(kind));
-  if (both.length > 0) {
-    found.push(
-      violation(
-        'ILLEGAL_CARD_FILTER',
-        path,
-        `card type "${both.join(', ')}" is listed as both wanted and excluded, so nothing can ever satisfy this filter`,
-      ),
-    );
-  }
-  return found;
-}
 
 function checkSearchLibraryParams(effect: EffectOf<'searchLibrary'>, path: string): Violation[] {
   const filterQuotas = effect.filterQuotas;
@@ -2254,6 +4025,22 @@ function checkSearchLibraryParams(effect: EffectOf<'searchLibrary'>, path: strin
       ),
     );
   }
+  if (effect.searcher !== undefined) {
+    const closed =
+      filterQuotas === undefined &&
+      (effect.count === undefined || effect.count === 1) &&
+      effect.reveal !== true &&
+      (effect.destination === 'battlefield' || effect.destination === 'battlefieldTapped');
+    if (!closed) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.searcher`,
+          'a search by another seat is a one-card unrevealed search onto the battlefield',
+        ),
+      );
+    }
+  }
   if (typeof effect.destination === 'string') return found;
   if (effect.destination.kind === 'oneAndRest' && effect.destination.one === effect.destination.rest) {
     found.push(
@@ -2281,7 +4068,7 @@ function checkSearchLibraryParams(effect: EffectOf<'searchLibrary'>, path: strin
 }
 
 function checkGraveyardArrivalParams(
-  destination: 'battlefield' | 'hand' | 'exile',
+  destination: 'battlefield' | 'hand' | 'exile' | 'libraryTop',
   control: 'you' | 'owner' | undefined,
   grant: GraveyardArrivalGrant | undefined,
   path: string,
@@ -2339,6 +4126,16 @@ function checkReturnFromGraveyardParams(effect: EffectOf<'returnFromGraveyard'>,
       effect.alsoBecomes,
       path,
     ),
+    ...(effect.players !== undefined &&
+    (effect.scope !== 'creatureCardsInPlayerGraveyard' || effect.target.kind !== 'noTarget')
+      ? [
+          violation(
+            'EFFECT_PARAM_OUT_OF_RANGE',
+            `${path}.players`,
+            "a players sweep returns each player's own creature cards to their hand and names no target",
+          ),
+        ]
+      : []),
     ...(effect.scope !== undefined && effect.alsoBecomes !== undefined
       ? [
           violation(
@@ -2349,6 +4146,88 @@ function checkReturnFromGraveyardParams(effect: EffectOf<'returnFromGraveyard'>,
         ]
       : []),
   ];
+  if (effect.withSacrificedAtNextUpkeep === true) {
+    if (effect.scope !== undefined) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.scope`,
+          'a delayed sacrifice-linked return chooses one graveyard target rather than a scope',
+        ),
+      );
+    }
+    if (effect.fromBattlefieldThisTurn === true) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.fromBattlefieldThisTurn`,
+          'withSacrificedAtNextUpkeep cannot combine with fromBattlefieldThisTurn',
+        ),
+      );
+    }
+    if (effect.destination === 'hand') {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.destination`,
+          'withSacrificedAtNextUpkeep returns the cards to the battlefield',
+        ),
+      );
+    }
+    if (effect.control !== 'you') {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.control`,
+          'withSacrificedAtNextUpkeep returns the cards under your control',
+        ),
+      );
+    }
+    if (effect.alsoBecomes !== undefined) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.alsoBecomes`,
+          'withSacrificedAtNextUpkeep grants no arrival characteristics',
+        ),
+      );
+    }
+    if (effect.target.kind !== 'targetCardInYourGraveyard') {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.target`,
+          'withSacrificedAtNextUpkeep targets a card in your graveyard',
+        ),
+      );
+    }
+  }
+  if (effect.ifManaValueAtMost !== undefined) {
+    if (
+      effect.scope !== undefined ||
+      (effect.destination ?? 'battlefield') !== 'battlefield' ||
+      effect.withSacrificedAtNextUpkeep === true ||
+      effect.fromBattlefieldThisTurn === true ||
+      !isGraveyardCardTargetKind(effect.target.kind)
+    ) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          `${path}.ifManaValueAtMost`,
+          'ifManaValueAtMost on returnFromGraveyard requires an unscoped, targeted graveyard-to-battlefield return',
+        ),
+      );
+    } else {
+      found.push(
+        ...checkAmountRange(
+          effect.ifManaValueAtMost,
+          { min: 0, max: 20 },
+          `${path}.ifManaValueAtMost`,
+          'mana value cap',
+        ),
+      );
+    }
+  }
   if (effect.fromBattlefieldThisTurn !== true) return found;
   if (effect.scope !== undefined) {
     found.push(
@@ -2405,6 +4284,18 @@ function checkGraveyardChoiceParams(effect: EffectOf<'chooseFromGraveyard'>, pat
   ];
 }
 
+function checkLegendaryToken(count: unknown, token: TokenSpec, path: string): Violation[] {
+  if (token.legendary !== true) return [];
+  if (isCreatureTokenSpec(token) && count === 1) return [];
+  return [
+    violation(
+      'EFFECT_CONDITION_INVALID',
+      `${path}.token.legendary`,
+      'a legendary token is one named creature token; a second copy would only fall to the legend rule',
+    ),
+  ];
+}
+
 function checkTokenSpec(token: TokenSpec, path: string): Violation[] {
   const found: Violation[] = [...checkTokenName(token, path), ...checkTokenBody(token, path)];
   if (token.inlineQuotedAbilities === true && token.quoteAbilities !== true) {
@@ -2416,7 +4307,11 @@ function checkTokenSpec(token: TokenSpec, path: string): Violation[] {
       ),
     );
   }
-  if (token.printedKeywordReminder !== undefined && !token.keywords.includes(token.printedKeywordReminder)) {
+  if (
+    token.printedKeywordReminder !== undefined &&
+    !token.keywords.includes(token.printedKeywordReminder as never) &&
+    !(token.keywordAbilities ?? []).some((ability) => ability.kind === token.printedKeywordReminder)
+  ) {
     found.push(
       violation(
         'EFFECT_CONDITION_INVALID',
@@ -2447,7 +4342,11 @@ function checkTokenSpec(token: TokenSpec, path: string): Violation[] {
     ...underToken(path, [
       ...checkKeywords(card),
       ...checkAbilities(card),
-      ...checkManaAbilities(card, isStandardTreasureToken(token)),
+      ...checkManaAbilities(
+        card,
+        isStandardTreasureToken(token) || isStandardGoldToken(token),
+        token.creationPowerToughness === undefined,
+      ),
     ]),
   );
   return found;
@@ -2464,6 +4363,7 @@ export function checkEffectParams(
   path: string,
   cardColors: readonly Color[],
   allowSourceExclusion = false,
+  allowSameNameAsSource = false,
 ): Violation[] {
   const rules: EffectRulesRow = EFFECT_RULES[effect.kind];
   // The one place this file narrows by assertion rather than by control flow.
@@ -2476,6 +4376,25 @@ export function checkEffectParams(
     hasTarget(effect) &&
     effect.target.excludeSource === true &&
     !isSourceLinkedExileWriter(effect) &&
+    effect.kind !== 'destroyUpToTargetCreaturesOrOtherPlaneswalkersReturnUnderYourControl' &&
+    effect.kind !== 'exileUntilNextEndStep' &&
+    !(effect.kind === 'grantKeywordUntilEndOfTurn' && effect.duration === 'whileYouControlSource') &&
+    !(effect.kind === 'exileTarget' && effect.returnWhenSourceLeaves === true) &&
+    effect.kind !== 'becomeCopyOfTargetExceptSelfAbility' &&
+    !(
+      (effect.kind === 'pumpUntilEndOfTurn' ||
+        effect.kind === 'putCounters' ||
+        effect.kind === 'exileTarget') &&
+      effect.target.kind === 'targetCreature'
+    ) &&
+    effect.kind !== 'returnToHand' &&
+    effect.kind !== 'blinkPermanent' &&
+    effect.kind !== 'fight' &&
+    (effect as Effect).kind !== 'becomeArtifactCreatureUntilEndOfTurn' &&
+    (effect as Effect).kind !== 'payEnergy' &&
+    effect.kind !== 'destroyTargetCreatureGainLifeEqualToToughness' &&
+    effect.kind !== 'exileAnotherReturnAtNextEndStep' &&
+    effect.kind !== 'chooseTargetAction' &&
     !allowSourceExclusion;
   const sourceExclusion = !sourceExclusionInvalid
     ? []
@@ -2494,17 +4413,32 @@ export function checkEffectParams(
             'excludeSource is legal only when the containing ability supplies a reviewed source-relative target context',
           ),
         ];
+  const sameNameAsSourceInvalid =
+    hasTarget(effect) &&
+    targetRestrictionOf(effect.target)?.kind === 'sameNameAsSource' &&
+    !allowSameNameAsSource;
+  const sameNameAsSource = sameNameAsSourceInvalid
+    ? [
+        violation(
+          'ILLEGAL_TARGET_RESTRICTION',
+          `${path}.target.restriction`,
+          'sameNameAsSource is legal only inside a creature permanent ability',
+        ),
+      ]
+    : [];
   const targetedFightShape =
-    isTargetedFight(effect) && canonicalJson(effect.target) !== '{"kind":"targetCreatureYouDontControl"}'
+    isTargetedFight(effect) &&
+    canonicalJson(effect.target) !== '{"kind":"targetCreatureYouDontControl"}' &&
+    canonicalJson(effect.target) !== '{"distinct":true,"kind":"targetCreature"}'
       ? [
           violation(
             'ILLEGAL_TARGET_FOR_EFFECT',
             `${path}.target`,
-            'the targeted fight form requires exactly targetCreatureYouDontControl with no riders',
+            'the targeted fight form requires exactly targetCreatureYouDontControl with no riders, or distinct targetCreature',
           ),
         ]
       : [];
-  return [...sourceExclusion, ...targetedFightShape, ...check(effect, path, cardColors)];
+  return [...sourceExclusion, ...sameNameAsSource, ...targetedFightShape, ...check(effect, path, cardColors)];
 }
 
 function checkEffectTarget(effect: Effect, path: string): Violation[] {
@@ -2654,7 +4588,14 @@ function checkFilterLists(
   subject: string,
 ): Violation[] {
   const found: Violation[] = [];
-  if (targetFilterIsEmpty(filter)) {
+  if (
+    targetFilterIsEmpty(filter) &&
+    !('manaValue' in filter && filter.manaValue !== undefined) &&
+    !('manaValueEqualsChosenX' in filter && filter.manaValueEqualsChosenX === true) &&
+    !('hasXInManaCost' in filter && filter.hasXInManaCost === true) &&
+    !('untapped' in filter && filter.untapped === true) &&
+    !('excludeSubtypes' in filter && filter.excludeSubtypes !== undefined)
+  ) {
     found.push(
       violation(
         'ILLEGAL_TARGET_FILTER',
@@ -2663,6 +4604,15 @@ function checkFilterLists(
       ),
     );
     return found;
+  }
+  if (filter.dealtDamageThisTurn !== undefined && filter.wasDealtDamageThisTurn !== undefined) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        path,
+        '"dealtDamageThisTurn" asks whether the object was a damage source and "wasDealtDamageThisTurn" whether it was the recipient; a filter carrying both states two different facts, and each is its own printed clause',
+      ),
+    );
   }
   if (filter.cardTypes !== undefined && filter.allCardTypes !== undefined) {
     found.push(
@@ -2679,7 +4629,16 @@ function checkFilterLists(
   // hands the noun to the subtype on `targetPermanent`, so a filter carrying
   // both would have two candidates for one noun and "target Forest land" would
   // be a second spelling of "target Forest" (`mtg-nhyv.56`).
-  if (filter.subtypes !== undefined && (filter.cardTypes ?? filter.allCardTypes) !== undefined) {
+  if (
+    filter.subtypes !== undefined &&
+    (filter.cardTypes ?? filter.allCardTypes) !== undefined &&
+    !(
+      'subtypeOrCardType' in filter &&
+      filter.subtypeOrCardType === true &&
+      filter.cardTypes !== undefined &&
+      filter.allCardTypes === undefined
+    )
+  ) {
     found.push(
       violation(
         'ILLEGAL_TARGET_FILTER',
@@ -2804,6 +4763,19 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
   const found: Violation[] = [];
   const graveyardTarget = isGraveyardCardTargetKind(target.kind);
   if (
+    filter.excludeSubtypes !== undefined &&
+    ((target.kind !== 'targetCreature' && target.kind !== 'targetPermanent') ||
+      !filter.excludeSubtypes.every((subtype) => PRINTED_SUBTYPE_PATTERN.test(subtype)))
+  ) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${at}.excludeSubtypes`,
+        'excludeSubtypes requires printed subtype names on a creature or permanent target',
+      ),
+    );
+  }
+  if (
     filter.orSelf === true &&
     (target.kind !== 'targetPermanent' ||
       target.excludeSource === true ||
@@ -2861,6 +4833,7 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
   }
   const wanted = filter.cardTypes ?? [];
   if (
+    target.kind === 'targetPermanent' &&
     !graveyardTarget &&
     wanted.length === 2 &&
     wanted.includes('artifact') &&
@@ -2884,12 +4857,30 @@ function checkTargetFilter(target: TargetSpec, path: string): Violation[] {
       ),
     );
   }
+  if (graveyardTarget && filter.levelUp !== undefined) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${at}.levelUp`,
+        'level up is read off a battlefield creature, not a card in a graveyard',
+      ),
+    );
+  }
   if (graveyardTarget && filter.dealtDamageThisTurn !== undefined) {
     found.push(
       violation(
         'ILLEGAL_TARGET_FILTER',
         `${at}.dealtDamageThisTurn`,
         'damage-source history names a live battlefield incarnation, not a card in a graveyard',
+      ),
+    );
+  }
+  if (graveyardTarget && filter.wasDealtDamageThisTurn !== undefined) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${at}.wasDealtDamageThisTurn`,
+        'damage-recipient history names a live battlefield incarnation, not a card in a graveyard',
       ),
     );
   }
@@ -2957,6 +4948,24 @@ export function checkSpellFilter(filter: TargetFilter | undefined, path: string)
       ),
     );
   }
+  if (filter.levelUp !== undefined) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${path}.levelUp`,
+        'level up is read off a battlefield creature, not a spell on the stack',
+      ),
+    );
+  }
+  if (filter.wasDealtDamageThisTurn !== undefined) {
+    found.push(
+      violation(
+        'ILLEGAL_TARGET_FILTER',
+        `${path}.wasDealtDamageThisTurn`,
+        'damage-recipient history names a live battlefield incarnation, not a spell on the stack',
+      ),
+    );
+  }
   return [...found, ...checkFilterLists(filter, path, SPELL_CASTABLE_CARD_KINDS, 'a spell on the stack')];
 }
 
@@ -3004,7 +5013,12 @@ function checkTargetRestriction(target: TargetSpec, path: string): Violation[] {
   const restriction = targetRestrictionOf(target);
   if (restriction === null) return [];
   if (restrictionFitsTargetKind(target.kind, restriction)) return [];
-  const expected = restriction.kind === 'playerLostLifeThisTurn' ? 'players' : 'creatures';
+  const expected =
+    restriction.kind === 'playerLostLifeThisTurn'
+      ? 'players'
+      : restriction.kind === 'controllerDealtCombatDamageBySubtypeAtLeast'
+        ? 'permanents'
+        : 'creatures';
   return [
     violation(
       'ILLEGAL_TARGET_RESTRICTION',
@@ -3039,16 +5053,71 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
   const count = targetCountOf(effect.target);
   const minimum = targetMinimumOf(effect.target);
   const anyNumber = targetsAnyNumber(effect.target);
-  if (count === null && !anyNumber && minimum === 0) return [];
+  const countDevotion = targetCountDevotionOf(effect.target);
+  const countChosenX = targetCountChosenX(effect.target);
+  if (count === null && !anyNumber && minimum === 0 && countDevotion === null && !countChosenX) return [];
   const found: Violation[] = [];
   const countKindIsLegal =
     effect.target.kind === 'targetCreature' ||
-    (effect.kind === 'returnToHand' && effect.target.kind === 'targetPermanent') ||
+    (effect.kind === 'returnToHand' &&
+      (effect.target.kind === 'targetPermanent' || effect.target.kind === 'targetCardInYourGraveyard')) ||
     (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard === true) ||
+    (effect.kind === 'exileTarget' && effect.target.kind === 'targetPermanent') ||
+    (count === 1 && effect.kind === 'destroyPermanent' && effect.target.kind === 'targetPermanent') ||
+    (count === 1 &&
+      effect.kind === 'returnFromGraveyard' &&
+      effect.target.kind === 'targetCardInAGraveyard') ||
+    (effect.kind === 'exileTarget' && effect.target.kind === 'targetCardInOpponentsGraveyard') ||
+    (effect.kind === 'tapPermanent' && effect.target.kind === 'targetPermanent') ||
+    (effect.kind === 'creatureAttacksSourceNextTurnIfAble' &&
+      effect.target.kind === 'targetCreatureOpponentControls') ||
+    (effect.kind === 'animateTargetLands' && effect.target.kind === 'targetPermanent') ||
+    (effect.kind === 'untapPermanent' &&
+      effect.target.kind === 'targetPermanent' &&
+      effect.target.filter !== undefined) ||
+    (effect.kind === 'skipNextUntap' && effect.target.kind === 'targetPermanent') ||
+    (effect.kind === 'tapPermanent' && effect.target.kind === 'targetCreatureOpponentControls') ||
     (effect.kind === 'detainPermanent' &&
       (effect.target.kind === 'targetCreatureOpponentControls' ||
         effect.target.kind === 'targetNonlandPermanentOpponentControls')) ||
-    (effect.kind === 'dealDamage' && effect.target.kind === 'anyTarget');
+    (effect.kind === 'blinkPermanent' &&
+      (effect.target.kind === 'targetPermanentYouControl' ||
+        effect.target.kind === 'targetCreatureYouControl')) ||
+    (effect.kind === 'putCounters' &&
+      (effect.target.kind === 'targetPermanent' ||
+        effect.target.kind === 'targetPermanentYouControl' ||
+        effect.target.kind === 'targetCreatureYouControl')) ||
+    ((effect.kind === 'tapPermanent' ||
+      effect.kind === 'skipNextUntap' ||
+      effect.kind === 'destroyPermanent') &&
+      (effect.target.kind === 'targetPermanent' || effect.target.kind === 'targetArtifactOrEnchantment')) ||
+    (effect.kind === 'pumpUntilEndOfTurn' && effect.target.kind === 'targetCreatureYouControl') ||
+    (effect.kind === 'dealDamage' && effect.target.kind === 'anyTarget') ||
+    ((effect as Effect).kind === 'payEnergy' &&
+      effect.target.kind === 'targetCreatureDefendingPlayerControls') ||
+    (effect.kind === 'returnFromGraveyard' && effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'exchangeLifeTotals' && effect.target.kind === 'targetPlayer' && count === 2) ||
+    (effect.kind === 'returnToHand' && effect.target.kind === 'targetCreatureOpponentControls') ||
+    (effect.kind === 'animateTargetLands' && effect.target.kind === 'targetPermanentYouControl') ||
+    (effect.kind === 'putTargetGraveyardCardsOnBottomOfLibrary' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'putUpToOneTargetCardFromGraveyardOnTopOfLibrary' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'grantTriggeredAbilityUntilEndOfTurn' &&
+      effect.target.kind === 'targetCreatureYouControl') ||
+    (effect.kind === 'destroyUpToTargetCreaturesOrOtherPlaneswalkersReturnUnderYourControl' &&
+      effect.target.kind === 'targetPermanent') ||
+    (effect.kind === 'exchangeLifeTotals' && effect.target.kind === 'targetPlayer') ||
+    (effect.kind === 'exileGraveyardCreaturesOpponentPilesReanimate' &&
+      effect.target.kind === 'targetCardInAGraveyard') ||
+    (effect.kind === 'victimizeReanimate' && effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'exileTarget' && effect.target.kind === 'targetArtifactOrEnchantment') ||
+    ((effect.kind === 'exileUpToCardsFromGraveyardsLinked' || effect.kind === 'exileTargetGraveyardCard') &&
+      effect.target.kind === 'targetCardInAGraveyard') ||
+    (effect.kind === 'pumpUntilEndOfTurn' && effect.target.kind === 'targetCreatureOpponentControls') ||
+    effect.kind === 'copyTargetsWithHasteExileAtEndStep' ||
+    effect.kind === 'chooseTargetAction' ||
+    effect.kind === 'chooseQualitySweep';
   if (count !== null && !countKindIsLegal) {
     found.push(
       violation(
@@ -3062,7 +5131,11 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     count !== null &&
     count > 1 &&
     (!effectAllowsTargetCount(effect.kind) ||
-      (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard !== true))
+      (effect.kind === 'exileTarget' &&
+        effect.creatureBattlefieldOrGraveyard !== true &&
+        effect.target.kind !== 'targetPermanent' &&
+        effect.target.kind !== 'targetArtifactOrEnchantment' &&
+        effect.target.kind !== 'targetCardInOpponentsGraveyard'))
   ) {
     found.push(
       violation(
@@ -3074,7 +5147,41 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
   }
   const anyNumberKindIsLegal =
     effect.target.kind === 'targetPlayer' ||
-    (effect.kind === 'dealDamage' && effect.target.kind === 'anyTarget');
+    (effect.kind === 'dealDamage' &&
+      (effect.target.kind === 'anyTarget' ||
+        effect.target.kind === 'targetCreature' ||
+        effect.target.kind === 'targetCreatureOpponentControls')) ||
+    (effect.kind === 'pumpUntilEndOfTurn' && effect.target.kind === 'targetCreature') ||
+    (effect.kind === 'putCounters' &&
+      (effect.target.kind === 'targetCreature' ||
+        (effect.division?.kind === 'asYouChoose' && effect.target.kind === 'targetCreatureYouControl'))) ||
+    (effect.kind === 'returnFromGraveyard' &&
+      effect.destination === 'libraryTop' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
+    (effect.kind === 'putOnLibrary' && effect.target.kind === 'targetCardInYourGraveyard') ||
+    ((effect.kind === 'grantKeywordUntilEndOfTurn' ||
+      effect.kind === 'cantBlockThisTurn' ||
+      effect.kind === 'gainControlUntilEndOfTurn' ||
+      effect.kind === 'untapPermanent' ||
+      effect.kind === 'doubleEachCounterKind' ||
+      effect.kind === 'switchPtAnyNumberOfTargetsUntilEot') &&
+      effect.target.kind === 'targetCreature') ||
+    (effect.kind === 'returnToHand' &&
+      (effect.target.kind === 'targetPermanent' ||
+        effect.target.kind === 'targetCreature' ||
+        effect.target.kind === 'targetPermanentYouOwn')) ||
+    (effect.kind === 'destroyPermanent' &&
+      (effect.target.kind === 'targetArtifactOrEnchantment' ||
+        effect.target.kind === 'targetPermanent' ||
+        effect.target.kind === 'targetCreature')) ||
+    (effect.kind === 'exileTarget' &&
+      (effect.target.kind === 'targetCreature' || effect.target.kind === 'targetPermanent')) ||
+    (effect.kind === 'putAnyNumberGraveyardCreaturesOnTop' &&
+      effect.target.kind === 'targetCardInYourGraveyard') ||
+    effect.kind === 'opponentsSacrificeGreatestPowerAndLoseLife' ||
+    effect.kind === 'copyTargetsWithHasteExileAtEndStep' ||
+    effect.kind === 'targetsBecomeCopyOfChosenCreature' ||
+    effect.kind === 'chooseTargetAction';
   if (anyNumber && !anyNumberKindIsLegal) {
     found.push(
       violation(
@@ -3101,6 +5208,55 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
         '"count" and "anyNumber" are two different maximums for one target slot; choose one cardinality',
       ),
     );
+  }
+  if (countDevotion !== null) {
+    if (effect.target.kind !== 'targetCreature') {
+      found.push(
+        violation(
+          'ILLEGAL_TARGET_COUNT',
+          `${path}.target.countDevotion`,
+          `a devotion-bounded target slot requires "targetCreature"; got "${effect.target.kind}"`,
+        ),
+      );
+    }
+    if (!effectAllowsTargetCount(effect.kind)) {
+      found.push(
+        violation(
+          'ILLEGAL_TARGET_COUNT',
+          `${path}.target.countDevotion`,
+          `${effect.kind} has no native way to apply itself to devotion-bounded targets`,
+        ),
+      );
+    }
+    if (count !== null || anyNumber || minimum > 0) {
+      found.push(
+        violation(
+          'ILLEGAL_TARGET_COUNT',
+          `${path}.target.countDevotion`,
+          '"countDevotion" cannot combine with "count", "minimum", or "anyNumber"',
+        ),
+      );
+    }
+  }
+  if (countChosenX) {
+    if (!effectAllowsTargetCount(effect.kind)) {
+      found.push(
+        violation(
+          'ILLEGAL_TARGET_COUNT',
+          `${path}.target.countChosenX`,
+          `${effect.kind} has no native way to apply itself to chosen-X targets`,
+        ),
+      );
+    }
+    if (count !== null || anyNumber || minimum > 0 || countDevotion !== null) {
+      found.push(
+        violation(
+          'ILLEGAL_TARGET_COUNT',
+          `${path}.target.countChosenX`,
+          '"countChosenX" cannot combine with "count", "minimum", "anyNumber", or "countDevotion"',
+        ),
+      );
+    }
   }
   if (minimum > 0 && count === null) {
     found.push(
@@ -3129,7 +5285,7 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
       ),
     );
   }
-  if (requiresDistinctTarget(effect.target)) {
+  if (requiresDistinctTarget(effect.target) && !(count === 1 && effect.kind === 'destroyPermanent')) {
     found.push(
       violation(
         'ILLEGAL_TARGET_COUNT',
@@ -3162,9 +5318,12 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
  * remembered, and the one place nothing would fail if it were forgotten: a kind
  * missing from it would simply never have its scope checked.
  */
-type ScopedEffectKind = {
-  [K in AnyEffectKind]: 'scope' extends keyof EffectOf<K> ? K : never;
-}[AnyEffectKind];
+type ExtractScopedEffectKind<E> = E extends { readonly kind: infer K extends AnyEffectKind }
+  ? 'scope' extends keyof E
+    ? K
+    : never
+  : never;
+type ScopedEffectKind = ExtractScopedEffectKind<Effect>;
 
 /**
  * Which scopes each scoped primitive admits, and the answers are not the same
@@ -3231,34 +5390,67 @@ const SCOPES_LEGAL_ON = {
     'creatureCardsInPlayerHand',
     'creatureCardsInPlayerGraveyard',
     'permanentsYouControl',
+    'permanentsOpponentsControl',
     'allPermanents',
+    'targetAndCreaturesSharingName',
   ],
   returnToHand: [
     'allPermanents',
     'permanentsYouControl',
     'permanentsOpponentsControl',
     'targetAndPermanentsItsPlayerControls',
+    'permanentsThatPlayerControls',
   ],
-  putCounters: ['creaturesThatPlayerControls', 'permanentsYouControl'],
-  returnFromGraveyard: ['creatureCardsInPlayerGraveyard', 'creatureCardsInAllGraveyards'],
+  putCounters: [
+    'creaturesThatPlayerControls',
+    'permanentsYouControl',
+    'permanentsOpponentsControl',
+    'allPermanents',
+  ],
+  returnFromGraveyard: [
+    'creatureCardsInPlayerGraveyard',
+    'creatureCardsInAllGraveyards',
+    'artifactAndEnchantmentCardsInAllGraveyards',
+    'yourGraveyardInstantOrSorcery',
+  ],
+  putOnLibrary: ['allPermanents'],
   dealDamage: [
     'creaturesThatPlayerControls',
     'allPermanents',
     'permanentsOpponentsControl',
     'targetAndPermanentsItsPlayerControls',
+    'targetAndCreaturesSharingColor',
+    'targetAndCreaturesSharingName',
+    'creaturesDefendingPlayerControls',
+    'attackingCreatures',
   ],
-  destroyPermanent: ['creaturesThatPlayerControls', 'allPermanents'],
+  destroyPermanent: [
+    'creaturesThatPlayerControls',
+    'allPermanents',
+    'permanentsOpponentsControl',
+    'targetAndPermanentsSharingName',
+  ],
   pumpUntilEndOfTurn: [
     'creaturesThatPlayerControls',
     'allPermanents',
     'permanentsYouControl',
     'permanentsOpponentsControl',
+    'targetAndCreaturesSharingColor',
+    'targetAndCreaturesSharingName',
   ],
-  tapPermanent: ['creaturesThatPlayerControls'],
-  grantKeywordUntilEndOfTurn: ['permanentsYouControl'],
+  tapPermanent: ['creaturesThatPlayerControls', 'allPermanents', 'permanentsOpponentsControl'],
+  untapPermanent: ['permanentsYouControl', 'allPermanents', 'targetAndCreaturesSharingColor'],
+  gainControlUntilEndOfTurn: ['allPermanents'],
+  grantKeywordUntilEndOfTurn: ['permanentsYouControl', 'allPermanents', 'targetAndCreaturesSharingColor'],
+  preventNextDamage: ['targetAndCreaturesSharingColor'],
   regeneratePermanent: ['permanentsYouControl'],
   blocksThisTurnIfAble: ['permanentsOpponentsControl'],
-  cantBlockThisTurn: ['permanentsOpponentsControl'],
+  cantBeBlockedThisTurn: ['permanentsYouControl'],
+  cantBlockThisTurn: ['permanentsOpponentsControl', 'allPermanents', 'targetAndPermanentsItsPlayerControls'],
+  mustBeBlockedThisTurnIfAble: ['permanentsYouControl'],
+  grantFlashbackUntilEndOfTurn: ['yourGraveyardInstantOrSorcery'],
+  transformCreatureUntilEndOfTurn: ['creaturesThatPlayerControls'],
+  eldraziGrantProtectionFromEachColor: ['permanentsYouControl'],
 } as const satisfies Readonly<Record<ScopedEffectKind, readonly EffectScope[]>>;
 
 /**
@@ -3339,10 +5531,19 @@ const UNSCOPED_MAY_NAME_A_PLAYER: Readonly<Record<ScopedEffectKind, boolean>> = 
   destroyPermanent: false,
   pumpUntilEndOfTurn: false,
   tapPermanent: false,
+  untapPermanent: false,
+  gainControlUntilEndOfTurn: false,
   grantKeywordUntilEndOfTurn: false,
   regeneratePermanent: false,
+  putOnLibrary: false,
   blocksThisTurnIfAble: false,
+  cantBeBlockedThisTurn: false,
   cantBlockThisTurn: false,
+  mustBeBlockedThisTurnIfAble: false,
+  grantFlashbackUntilEndOfTurn: false,
+  transformCreatureUntilEndOfTurn: false,
+  eldraziGrantProtectionFromEachColor: false,
+  preventNextDamage: true,
 };
 
 /** True when this primitive carries a `scope` field at all. */
@@ -3381,7 +5582,66 @@ export function checkEffectScope(
   effect: Effect,
   path: string,
   allowSourceReferentExclusion = false,
+  allowSevenPermanentUltimate = false,
 ): Violation[] {
+  if (effect.kind === 'chooseUpToSevenPermanentsFromHand' && !allowSevenPermanentUltimate) {
+    return [
+      violation(
+        'ILLEGAL_EFFECT_SCOPE',
+        path,
+        'seven-permanent hand placement requires its exact minus-ten loyalty activation',
+      ),
+    ];
+  }
+  const isOtherControlledSubtypePump =
+    effect.kind === 'pumpUntilEndOfTurn' &&
+    effect.excludeReferent !== true &&
+    effect.scope === 'permanentsYouControl' &&
+    effect.target.kind === 'noTarget' &&
+    effect.scopeFilter !== undefined &&
+    effect.scopeFilter.subtypes?.length === 1 &&
+    Object.keys(effect.scopeFilter).every((key) => key === 'subtypes' || key === 'cardTypes') &&
+    (effect.scopeFilter.cardTypes === undefined ||
+      (effect.scopeFilter.cardTypes.length === 1 && effect.scopeFilter.cardTypes[0] === 'creature'));
+  if (
+    (effect.kind === 'pumpUntilEndOfTurn' || effect.kind === 'putCounters') &&
+    effect.excludeSource === true &&
+    !isOtherControlledSubtypePump &&
+    (('excludeReferent' in effect && effect.excludeReferent === true) ||
+      !(
+        (effect.scope === 'permanentsYouControl' &&
+          (canonicalJson(effect.scopeFilter) === '{"cardTypes":["creature"]}' ||
+            canonicalJson(effect.scopeFilter) === '{"cardTypes":["creature"],"combat":"attacking"}')) ||
+        (effect.kind === 'pumpUntilEndOfTurn' &&
+          effect.scope === 'allPermanents' &&
+          (canonicalJson(effect.scopeFilter) === '{"cardTypes":["creature"],"combat":"attacking"}' ||
+            canonicalJson(effect.scopeFilter) === '{"cardTypes":["creature"]}'))
+      ) ||
+      effect.target.kind !== 'noTarget')
+  ) {
+    return [
+      violation(
+        'ILLEGAL_EFFECT_SCOPE',
+        `${path}.excludeSource`,
+        'excludeSource spells “other creatures you control” or “other attacking creatures” only on an untargeted creature sweep',
+      ),
+    ];
+  }
+  if (
+    effect.kind === 'untapPermanent' &&
+    effect.excludeSource === true &&
+    (effect.scope !== 'permanentsYouControl' ||
+      canonicalJson(effect.scopeFilter) !== '{"cardTypes":["creature"]}' ||
+      effect.target.kind !== 'noTarget')
+  ) {
+    return [
+      violation(
+        'ILLEGAL_EFFECT_SCOPE',
+        `${path}.excludeSource`,
+        'excludeSource on untapPermanent spells “all other creatures you control” only on an untargeted creature sweep of your permanents',
+      ),
+    ];
+  }
   if (
     effect.kind === 'pumpUntilEndOfTurn' &&
     effect.excludeReferent === true &&
@@ -3432,6 +5692,15 @@ export function checkEffectScope(
     ];
   }
   if (effect.kind === 'returnFromGraveyard' && effect.fromBattlefieldThisTurn === true) return [];
+  if (
+    effect.kind === 'returnFromGraveyard' &&
+    effect.scope === 'creatureCardsInPlayerGraveyard' &&
+    effect.target.kind === 'noTarget' &&
+    effect.subtypeFilter !== undefined
+  ) {
+    return [];
+  }
+  if (effect.kind === 'preventNextDamage' && effect.scope === undefined) return [];
   if (!isScopedEffect(effect)) return [];
   const resolvesToPlayer =
     targetKindNamesAPlayer(effect.target.kind) ||
@@ -3439,6 +5708,15 @@ export function checkEffectScope(
     effect.target.kind === 'thatCreaturesController';
   const legalScopes: readonly EffectScope[] = SCOPES_LEGAL_ON[effect.kind];
   const filter = scopeFilterOf(effect);
+  if (filter?.wasDealtDamageThisTurn !== undefined) {
+    return [
+      violation(
+        'ILLEGAL_EFFECT_SCOPE',
+        `${path}.scopeFilter.wasDealtDamageThisTurn`,
+        'received-damage history is admitted only on a target slot; no reviewed card prints it on a group',
+      ),
+    ];
+  }
   if (effect.scope === undefined) {
     if (
       effect.kind === 'returnToHand' &&
@@ -3461,6 +5739,7 @@ export function checkEffectScope(
       // The kernel reads the controller fixed on the resolving stack entry,
       // and Forge spells the same relation as `Defined$ You`.
       if (effect.kind === 'dealDamage') return [];
+      if (effect.kind === 'cantBeBlockedThisTurn' && effect.allCreatures === true) return [];
       // A player sweep supplies the recipients that an ordinary unscoped
       // effect reads from its target. Damage is the first scoped primitive to
       // carry both fields: it may hit players alone, or combine those players
@@ -3473,6 +5752,7 @@ export function checkEffectScope(
       // targets, and with no target either there is no object at all. That card
       // parses, prints a sentence and resolves into nothing, which is the
       // failure this whole check exists to refuse.
+      if (effect.kind === 'returnToHand' && effect.count !== undefined) return [];
       return [
         violation(
           'ILLEGAL_EFFECT_SCOPE',
@@ -3500,7 +5780,7 @@ export function checkEffectScope(
     ];
   }
   if (EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedPlayer') {
-    if (filter !== undefined) {
+    if (filter !== undefined && effect.scope !== 'permanentsThatPlayerControls') {
       return [
         violation(
           'ILLEGAL_EFFECT_SCOPE',
@@ -3509,7 +5789,7 @@ export function checkEffectScope(
         ),
       ];
     }
-    if (resolvesToPlayer) return [];
+    if (resolvesToPlayer || ('players' in effect && effect.players !== undefined)) return [];
     return [
       violation(
         'ILLEGAL_EFFECT_SCOPE',
@@ -3520,6 +5800,38 @@ export function checkEffectScope(
   }
   if (EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedPlayerOrPermanentController') {
     return checkTargetOrControllerScope(effect, effect.scope, filter, path);
+  }
+  if (
+    EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedCreatureAndColorMates' ||
+    EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedCreatureAndNameMates' ||
+    EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedPermanentAndNameMates'
+  ) {
+    // Maelstrom Pulse's group is permanents of any type, read off one targeted permanent.
+    const permanentGroup = EFFECT_SCOPE_SUBJECT[effect.scope] === 'targetedPermanentAndNameMates';
+    if (
+      permanentGroup
+        ? effect.target.kind !== 'targetPermanent'
+        : effect.target.kind !== 'targetCreature' && effect.target.kind !== 'thatCreature'
+    ) {
+      return [
+        violation(
+          'ILLEGAL_EFFECT_SCOPE',
+          `${path}.scope`,
+          `scope "${effect.scope}" reads the ${permanentGroup ? 'permanents' : 'creatures'} sharing ${permanentGroup ? 'a name' : 'a color or a name'} with one targeted ${permanentGroup ? 'permanent' : 'creature'}, and this effect targets "${effect.target.kind}"; aim it at ${permanentGroup ? 'a permanent slot' : 'a creature slot or an earlier creature target'}`,
+        ),
+      ];
+    }
+    const extra = 'players' in effect && effect.players !== undefined ? 'players' : null;
+    if (filter !== undefined || extra !== null) {
+      return [
+        violation(
+          'ILLEGAL_EFFECT_SCOPE',
+          `${path}.${filter === undefined ? (extra ?? 'scope') : 'scopeFilter'}`,
+          `scope "${effect.scope}" already names the creatures it reaches, so a filter or player sweep beside it would be a second, competing answer`,
+        ),
+      ];
+    }
+    return [];
   }
   if (EFFECT_SCOPE_SUBJECT[effect.scope] === 'allPlayers') {
     if (effect.target.kind !== 'noTarget') {
@@ -3552,7 +5864,11 @@ function checkTargetOrControllerScope(
   path: string,
 ): Violation[] {
   const required = effect.kind === 'returnToHand' ? 'targetPlayer' : 'targetPlayerOrPlaneswalker';
-  if (effect.target.kind !== required) {
+  const matchesRequired =
+    effect.target.kind === required ||
+    (effect.kind === 'cantBlockThisTurn' && effect.target.kind === 'thatPlayerOrPlaneswalkerController') ||
+    (effect.kind !== 'returnToHand' && effect.target.kind === 'targetPlayer');
+  if (!matchesRequired) {
     return [
       violation(
         'ILLEGAL_EFFECT_SCOPE',
@@ -3640,6 +5956,30 @@ function checkSpaceScope(
   if (filter === undefined || Object.keys(filter).length === 0) {
     if ((effect.kind === 'exileTarget' || effect.kind === 'returnToHand') && scope === 'allPermanents')
       return [];
+    if (
+      effect.kind === 'grantKeywordUntilEndOfTurn' &&
+      effect.keyword === 'hexproof' &&
+      scope === 'permanentsYouControl' &&
+      (effect.additionalKeywords === undefined ||
+        canonicalJson(effect.additionalKeywords) === '["indestructible"]')
+    )
+      return [];
+    if (
+      effect.kind === 'grantKeywordUntilEndOfTurn' &&
+      effect.keyword === 'indestructible' &&
+      effect.additionalKeywords === undefined &&
+      scope === 'permanentsYouControl'
+    )
+      return [];
+    if (
+      (effect.kind === 'grantFlashbackUntilEndOfTurn' || effect.kind === 'returnFromGraveyard') &&
+      scope === 'yourGraveyardInstantOrSorcery'
+    ) {
+      return [];
+    }
+    if (effect.kind === 'destroyPermanent' && scope === 'allPermanents' && effect.excludeSource === true) {
+      return [];
+    }
     return [
       violation(
         'ILLEGAL_EFFECT_SCOPE',
@@ -3660,7 +6000,9 @@ function checkSpaceScope(
   if (
     effect.kind === 'grantKeywordUntilEndOfTurn' ||
     effect.kind === 'blocksThisTurnIfAble' ||
+    effect.kind === 'cantBeBlockedThisTurn' ||
     effect.kind === 'cantBlockThisTurn' ||
+    effect.kind === 'mustBeBlockedThisTurnIfAble' ||
     (effect.kind === 'putCounters' && effect.keyword !== undefined)
   ) {
     const missed = unreachableSweepBodies(filter, KEYWORD_BEARING_CARD_KINDS);
@@ -3670,7 +6012,7 @@ function checkSpaceScope(
       violation(
         'ILLEGAL_EFFECT_SCOPE',
         `${path}.scopeFilter.${missed.field}`,
-        `${effect.kind === 'blocksThisTurnIfAble' ? 'a block requirement' : effect.kind === 'cantBlockThisTurn' ? 'a block restriction' : 'a granted keyword'} is a fact about combat and only a ${KEYWORD_BEARING_CARD_KINDS.join(' or a ')} takes part in one, and this sweep names ${describeSweepBodies(missed)}; narrow the filter to the permanents the combat rule can reach`,
+        `${effect.kind === 'blocksThisTurnIfAble' || effect.kind === 'mustBeBlockedThisTurnIfAble' ? 'a block requirement' : effect.kind === 'cantBlockThisTurn' ? 'a block restriction' : 'a granted keyword'} is a fact about combat and only a ${KEYWORD_BEARING_CARD_KINDS.join(' or a ')} takes part in one, and this sweep names ${describeSweepBodies(missed)}; narrow the filter to the permanents the combat rule can reach`,
       ),
     ];
   }
@@ -3712,6 +6054,14 @@ function unreachableSweepBodies(
 ): { readonly field: 'allCardTypes' | 'cardTypes'; readonly unreachable: readonly string[] } | null {
   const conjunction = filter.allCardTypes ?? [];
   if (conjunction.some((kind) => reachable.includes(kind))) return null;
+  if (
+    filter.cardTypes === undefined &&
+    conjunction.length === 0 &&
+    filter.subtypes !== undefined &&
+    filter.subtypes.every((subtype) => CREATURE_TYPES.includes(subtype))
+  ) {
+    return null;
+  }
   const field = conjunction.length > 0 ? 'allCardTypes' : 'cardTypes';
   const named = conjunction.length > 0 ? conjunction : (filter.cardTypes ?? []);
   const unreachable = named.filter((kind) => !reachable.includes(kind));
@@ -3786,9 +6136,11 @@ function checkDistinctTargets(effects: readonly Effect[]): Violation[] {
       continue;
     }
     const kind = effect.target.kind;
-    const collidable = effects
-      .slice(0, index)
-      .some((earlier) => hasTarget(earlier) && targetKindsCanCollide(earlier.target.kind, kind));
+    const collidable =
+      (isTargetedFight(effect) && targetKindsCanCollide(effect.fighter.kind, kind)) ||
+      effects
+        .slice(0, index)
+        .some((earlier) => hasTarget(earlier) && targetKindsCanCollide(earlier.target.kind, kind));
     if (collidable) continue;
     found.push(
       violation(
@@ -3832,8 +6184,127 @@ function checkDistinctTargets(effects: readonly Effect[]): Violation[] {
 export function checkReferentTargets(effects: readonly Effect[], pathPrefix: string): Violation[] {
   const found: Violation[] = [];
   for (const [index, effect] of effects.entries()) {
+    found.push(...checkPrintedEffectForm(effects, index, pathPrefix));
+    const before = effects[index - 1];
+    if (
+      effect.kind === 'dealDamage' &&
+      effect.onlyIfExiledCardNotCast === true &&
+      !(before?.kind === 'exileTopCardsMayPlay' && before.duration === 'duringResolution')
+    ) {
+      found.push(
+        violation(
+          'EFFECT_CONDITION_INVALID',
+          `${pathPrefix}[${index}].onlyIfExiledCardNotCast`,
+          'onlyIfExiledCardNotCast is legal only on damage that directly follows an exile-and-cast during resolution',
+        ),
+      );
+    }
+    if (
+      effect.kind === 'grantKeywordUntilEndOfTurn' &&
+      effect.printedJoinedWithPump === true &&
+      !isScopedPumpThenGrant(effects[index - 1], effect)
+    ) {
+      found.push(
+        violation(
+          'EFFECT_CONDITION_INVALID',
+          `${pathPrefix}[${index}].printedJoinedWithPump`,
+          'printedJoinedWithPump is legal only on a scoped keyword grant that directly follows a keyword-free scoped pump naming the same group',
+        ),
+      );
+    }
+    if (effect.kind === 'createToken' && effect.printedJoinedWithPrevious === true) {
+      const priorToken = effects[index - 1];
+      if (
+        priorToken?.kind !== 'createToken' ||
+        priorToken.delayedDeparture !== undefined ||
+        effect.delayedDeparture !== undefined ||
+        priorToken.entersAttacking === true ||
+        effect.entersAttacking === true ||
+        priorToken.target !== undefined ||
+        effect.target !== undefined
+      ) {
+        found.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${pathPrefix}[${index}].printedJoinedWithPrevious`,
+            'printedJoinedWithPrevious is legal only on a plain createToken that directly follows another plain createToken',
+          ),
+        );
+      }
+    }
+    if (effect.kind === 'mustBeBlockedThisTurnIfAble' && effect.printedJoinedWithPrevious === true) {
+      const prior = effects[index - 1];
+      const matchesSingle =
+        effect.scope === undefined &&
+        effect.target.kind === 'thatCreature' &&
+        (prior?.kind === 'pumpUntilEndOfTurn' || prior?.kind === 'grantKeywordUntilEndOfTurn') &&
+        prior.scope === undefined;
+      const matchesSweep =
+        effect.scope !== undefined &&
+        prior?.kind === 'pumpUntilEndOfTurn' &&
+        prior.scope === effect.scope &&
+        canonicalJson(prior.scopeFilter) === canonicalJson(effect.scopeFilter);
+      if (!matchesSingle && !matchesSweep) {
+        found.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${pathPrefix}[${index}].printedJoinedWithPrevious`,
+            'printedJoinedWithPrevious on mustBeBlockedThisTurnIfAble requires a preceding pump or keyword grant targeting the same creature or group',
+          ),
+        );
+      }
+    }
+    if (effect.kind === 'putCounters' && effect.printedJoinedWithPrevious === true) {
+      const priorCounters = effects[index - 1];
+      if (
+        priorCounters?.kind !== 'putCounters' ||
+        priorCounters.scope !== undefined ||
+        effect.scope !== undefined
+      ) {
+        found.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${pathPrefix}[${index}].printedJoinedWithPrevious`,
+            'printedJoinedWithPrevious on putCounters requires a directly preceding unscoped putCounters effect',
+          ),
+        );
+      }
+    }
+    if (effect.kind === 'pumpUntilEndOfTurn' && effect.printedJoinedWithPreviousPump === true) {
+      const priorPump = effects[index - 1];
+      const bothScoped =
+        priorPump?.kind === 'pumpUntilEndOfTurn' &&
+        priorPump.scope !== undefined &&
+        effect.scope !== undefined &&
+        priorPump.printedDurationFirst === undefined &&
+        effect.printedDurationFirst === undefined &&
+        priorPump.duration === undefined &&
+        effect.duration === undefined;
+      const bothUnscopedDurationFirst =
+        priorPump?.kind === 'pumpUntilEndOfTurn' &&
+        priorPump.scope === undefined &&
+        effect.scope === undefined &&
+        priorPump.printedDurationFirst === true &&
+        effect.printedDurationFirst === undefined &&
+        priorPump.duration === undefined &&
+        effect.duration === undefined;
+      if (!bothScoped && !bothUnscopedDurationFirst) {
+        found.push(
+          violation(
+            'EFFECT_CONDITION_INVALID',
+            `${pathPrefix}[${index}].printedJoinedWithPreviousPump`,
+            'printedJoinedWithPreviousPump is legal only on a scoped pump that directly follows another scoped pump sharing "until end of turn"',
+          ),
+        );
+      }
+    }
+  }
+  for (const [index, effect] of effects.entries()) {
     if (!hasTarget(effect)) continue;
-    const kind = effect.target.kind;
+    const kind =
+      effect.kind === 'fight' && effect.fighter?.kind === 'thatCreature'
+        ? effect.fighter.kind
+        : effect.target.kind;
     const space = referentSourceSpace(kind);
     if (space === null) continue;
     const sourceIndex = referentSourceIndex(effects, index);
@@ -3861,7 +6332,7 @@ export function checkReferentTargets(effects: readonly Effect[], pathPrefix: str
           effectChoosesTarget(earlier) &&
           !isMultipleTargetSpec(earlier.target) &&
           (space === 'creature'
-            ? targetKindNamesACreature(earlier.target.kind)
+            ? targetKindNamesACreature(earlier.target.kind) || namesAnyPermanentReferent(earlier)
             : space === 'player'
               ? targetKindNamesAPlayer(earlier.target.kind)
               : targetKindNamesAPlayerOrPlaneswalker(earlier.target.kind)),
@@ -3869,7 +6340,7 @@ export function checkReferentTargets(effects: readonly Effect[], pathPrefix: str
     found.push(
       violation(
         'ILLEGAL_REFERENT_TARGET',
-        `${pathPrefix}[${index}].target.kind`,
+        `${pathPrefix}[${index}]${effect.kind === 'fight' && effect.fighter?.kind === 'thatCreature' ? '.fighter' : '.target'}.kind`,
         earlierChoosers === 0
           ? `"${kind}" names what an earlier effect chose, and no effect before this one chooses a ${space}; give an earlier effect a ${space} slot or drop the back-reference`
           : `"${kind}" names what an earlier effect chose, and ${String(earlierChoosers)} earlier effects each choose a ${space}, so the phrase has more than one reading; split the card`,
@@ -3887,13 +6358,31 @@ function fieldsUsingAmountKind(effect: Effect, kind: ComputedAmount['kind']): st
     .map(([field]) => field);
 }
 
+function removalThenGain(effects: readonly Effect[], index: number): boolean {
+  const first = effects[0];
+  return (
+    index === 1 &&
+    first !== undefined &&
+    (first.kind === 'exileTarget' || first.kind === 'destroyPermanent') &&
+    referentAmountSourceIndex(effects, index) === 0
+  );
+}
+
 /** Every resolution-local amount has exactly one earlier writer it can read. */
 export function checkReferentAmounts(
   effects: readonly Effect[],
   pathPrefix: string,
   allowTriggeringCreatureAmounts = false,
-  triggeringDamageUse: 'none' | 'dealtDamage' | 'combatDamageMill' | 'combatDamageCounters' = 'none',
+  triggeringDamageUse:
+    | 'none'
+    | 'dealtDamage'
+    | 'damageDealtGainLife'
+    | 'combatDamageMill'
+    | 'combatDamageMillOrTokens'
+    | 'combatDamageCounters'
+    | 'lifeGained' = 'none',
   allowTriggeringSpellChosenColorCount = false,
+  allowTriggeringCounterCount = false,
 ): Violation[] {
   const found: Violation[] = [];
   for (const [index, effect] of effects.entries()) {
@@ -3924,12 +6413,41 @@ export function checkReferentAmounts(
     const damageFields = fieldsUsingAmountKind(effect, 'triggeringDamageAmount');
     for (const field of damageFields) {
       const legalDealtDamage =
-        triggeringDamageUse === 'dealtDamage' && effect.kind === 'dealDamage' && field === 'amount';
-      const legalCombatMill =
-        triggeringDamageUse === 'combatDamageMill' && effect.kind === 'millCards' && field === 'count';
+        triggeringDamageUse === 'dealtDamage' &&
+        (((effect.kind === 'dealDamage' ||
+          effect.kind === 'triggeringCreatureDealsTriggeringDamageToController') &&
+          field === 'amount') ||
+          (effect.kind === 'millCards' && field === 'count'));
+      const legalCombatCount =
+        (field === 'count' &&
+          ((effect.kind === 'millCards' &&
+            (triggeringDamageUse === 'combatDamageMill' ||
+              triggeringDamageUse === 'combatDamageMillOrTokens')) ||
+            (effect.kind === 'createToken' && triggeringDamageUse === 'combatDamageMillOrTokens'))) ||
+        (field === 'amount' &&
+          (effect.kind === 'dealDamage' || effect.kind === 'getEnergy') &&
+          triggeringDamageUse === 'combatDamageMillOrTokens');
       const legalCombatCounters =
         triggeringDamageUse === 'combatDamageCounters' && effect.kind === 'putCounters' && field === 'count';
-      if (legalDealtDamage || legalCombatMill || legalCombatCounters) continue;
+      const legalLifeGain =
+        triggeringDamageUse === 'lifeGained' && effect.kind === 'loseLife' && field === 'amount';
+      const legalDamageDealtGainLife =
+        triggeringDamageUse === 'damageDealtGainLife' &&
+        (effect.kind === 'gainLife' || effect.kind === 'dealDamage') &&
+        field === 'amount';
+      const legalCombatEnergy =
+        field === 'amount' &&
+        effect.kind === 'getEnergy' &&
+        (triggeringDamageUse === 'combatDamageMill' || triggeringDamageUse === 'combatDamageMillOrTokens');
+      if (
+        legalDealtDamage ||
+        legalCombatCount ||
+        legalCombatCounters ||
+        legalCombatEnergy ||
+        legalLifeGain ||
+        legalDamageDealtGainLife
+      )
+        continue;
       found.push(
         violation(
           'ILLEGAL_REFERENT_AMOUNT',
@@ -3938,9 +6456,13 @@ export function checkReferentAmounts(
             ? 'triggeringDamageAmount is legal only in dealDamage.amount'
             : triggeringDamageUse === 'combatDamageMill'
               ? 'triggeringDamageAmount is legal only in millCards.count'
-              : triggeringDamageUse === 'combatDamageCounters'
-                ? 'triggeringDamageAmount is legal only in putCounters.count'
-                : 'triggeringDamageAmount is legal only in dealDamage.amount on a selfIsDealtDamage trigger, millCards.count on a selfDealsCombatDamageToPlayer trigger, or putCounters.count on a controlledCreatureDealsCombatDamageToPlayer trigger',
+              : triggeringDamageUse === 'combatDamageMillOrTokens'
+                ? 'triggeringDamageAmount is legal only in millCards.count or createToken.count'
+                : triggeringDamageUse === 'combatDamageCounters'
+                  ? 'triggeringDamageAmount is legal only in putCounters.count'
+                  : triggeringDamageUse === 'lifeGained'
+                    ? 'triggeringDamageAmount is legal only in loseLife.amount on a youGainLife trigger'
+                    : 'triggeringDamageAmount is legal only in dealDamage.amount on a selfIsDealtDamage trigger, millCards.count or direct createToken.count on a selfDealsCombatDamageToPlayer trigger, or putCounters.count on a controlledCreatureDealsCombatDamageToPlayer trigger',
         ),
       );
     }
@@ -3955,6 +6477,31 @@ export function checkReferentAmounts(
           ),
         );
       }
+    }
+    const counterCountFields = fieldsUsingAmountKind(effect, 'triggeringCounterCount');
+    for (const field of counterCountFields) {
+      if (!allowTriggeringCounterCount || effect.kind !== 'createToken' || field !== 'count') {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            `${pathPrefix}[${index}].${field}.kind`,
+            'triggeringCounterCount is legal only in createToken.count on a countersPlaced trigger',
+          ),
+        );
+      }
+    }
+    if (
+      effect.kind === 'gainLife' &&
+      effect.onlyIfCounterRemovedThisResolution === true &&
+      effects[index - 1]?.kind !== 'removeCounters'
+    ) {
+      found.push(
+        violation(
+          'EFFECT_CONDITION_INVALID',
+          `${pathPrefix}[${index}].onlyIfCounterRemovedThisResolution`,
+          'onlyIfCounterRemovedThisResolution is legal only on gainLife directly following removeCounters',
+        ),
+      );
     }
     const fields = fieldsUsingAmountKind(effect, 'thatCreatureToughness');
     if (fields.length > 0 && referentAmountSourceIndex(effects, index) === null) {
@@ -3977,6 +6524,109 @@ export function checkReferentAmounts(
               : `"thatCreatureToughness" reads what an earlier effect chose, and ${String(earlierChoosers)} earlier effects each choose a creature, so the amount has more than one reading; split the card`,
           ),
         );
+      }
+    }
+
+    if (
+      effect.kind === 'dealDamage' &&
+      effect.source === 'thatCreature' &&
+      (isLiteralAmount(effect.amount) ||
+        effect.amount.kind !== 'thatCreaturePower' ||
+        effect.scope !== undefined ||
+        effect.players !== undefined ||
+        effect.division !== undefined)
+    ) {
+      found.push(
+        violation(
+          'ILLEGAL_REFERENT_AMOUNT',
+          `${pathPrefix}[${index}].source`,
+          'a creature that deals damage deals its own power to one recipient: the amount is thatCreaturePower, with no sweep, player sweep or division',
+        ),
+      );
+    }
+    const powerFields = fieldsUsingAmountKind(effect, 'thatCreaturePower');
+    if (powerFields.length > 0) {
+      const earlierChoosers = effects
+        .slice(0, index)
+        .filter(
+          (earlier) =>
+            hasTarget(earlier) &&
+            effectChoosesTarget(earlier) &&
+            !isMultipleTargetSpec(earlier.target) &&
+            targetKindNamesACreature(earlier.target.kind),
+        ).length;
+      for (const field of powerFields) {
+        const creatureDeals =
+          effect.kind === 'dealDamage' && effect.source === 'thatCreature' && field === 'amount';
+        const readsHere =
+          (effect.kind === 'gainLife' && field === 'amount') ||
+          (effect.kind === 'millCards' && field === 'count');
+        const message = creatureDeals
+          ? referentAmountSourceIndex(effects, index) === null
+            ? earlierChoosers === 0
+              ? '"thatCreaturePower" reads what an earlier effect chose, and no effect before this one chooses a creature; give an earlier effect a creature slot or use another amount'
+              : `"thatCreaturePower" reads what an earlier effect chose, and ${String(earlierChoosers)} earlier effects each choose a creature, so the amount has more than one reading; split the card`
+            : null
+          : !readsHere
+            ? '"thatCreaturePower" is legal only in the gainLife amount, the millCards count, or the amount of a damage effect its creature deals'
+            : referentAmountSourceIndex(effects, index) !== null
+              ? removalThenGain(effects, index)
+                ? null
+                : '"thatCreaturePower" is legal only in the gainLife amount or millCards count that directly follows the exile or destroy of the creature it reads, as the second effect of the card; the value is read before any earlier effect applies'
+              : earlierChoosers === 0
+                ? '"thatCreaturePower" reads what an earlier effect chose, and no effect before this one chooses a creature; give an earlier effect a creature slot or use another amount'
+                : `"thatCreaturePower" reads what an earlier effect chose, and ${String(earlierChoosers)} earlier effects each choose a creature, so the amount has more than one reading; split the card`;
+        if (message !== null)
+          found.push(violation('ILLEGAL_REFERENT_AMOUNT', `${pathPrefix}[${index}].${field}.kind`, message));
+      }
+    }
+
+    if (effectUsesRetainedController(effect) && retainedControllerSourceIndex(effects, index) === null) {
+      found.push(
+        violation(
+          'ILLEGAL_REFERENT_TARGET',
+          `${pathPrefix}[${index}].searcher`,
+          'a retained-controller searcher reads the controller of the one permanent the first effect destroys or exiles; it is legal only as the second effect after an unscoped destroy that chooses a single target, or after a plain exile of one target creature',
+        ),
+      );
+    }
+    const manaValueFields = fieldsUsingAmountKind(effect, 'thatPermanentManaValue');
+    if (
+      effect.kind === 'scry' &&
+      effect.ifPriorTargetManaValueAtMost !== undefined &&
+      referentAmountSourceIndex(effects, index) === null
+    ) {
+      found.push(
+        violation(
+          'ILLEGAL_REFERENT_AMOUNT',
+          `${pathPrefix}[${index}].ifPriorTargetManaValueAtMost`,
+          'ifPriorTargetManaValueAtMost on scry requires a unique preceding single-permanent target slot',
+        ),
+      );
+    }
+    if (manaValueFields.length > 0) {
+      const earlierChoosers = effects
+        .slice(0, index)
+        .filter(
+          (earlier) =>
+            hasTarget(earlier) &&
+            effectChoosesTarget(earlier) &&
+            !isMultipleTargetSpec(earlier.target) &&
+            targetNamesAnArtifactOrEnchantment(earlier.target),
+        ).length;
+      for (const field of manaValueFields) {
+        const message =
+          effect.kind !== 'gainLife' || field !== 'amount'
+            ? '"thatPermanentManaValue" is legal only in the gainLife amount'
+            : referentAmountSourceIndex(effects, index) !== null
+              ? removalThenGain(effects, index)
+                ? null
+                : '"thatPermanentManaValue" is legal only in the gainLife that directly follows the exile or destroy of the permanent it reads, as the second effect of the card; the value is read before any earlier effect applies'
+              : earlierChoosers === 0
+                ? '"thatPermanentManaValue" reads what an earlier effect chose, and no effect before this one chooses an artifact or enchantment; give an earlier effect an artifact-or-enchantment slot or use another amount'
+                : `"thatPermanentManaValue" reads what an earlier effect chose, and ${String(earlierChoosers)} earlier effects each choose an artifact or enchantment, so the amount has more than one reading; split the card`;
+        if (message !== null)
+          found.push(violation('ILLEGAL_REFERENT_AMOUNT', `${pathPrefix}[${index}].${field}.kind`, message));
       }
     }
 
@@ -4016,17 +6666,53 @@ export function checkReferentAmounts(
     if (revealedFields.length > 0 && revealedCardAmountSourceIndex(effects, index) === null) {
       const earlierWriters = effects
         .slice(0, index)
-        .filter((earlier) => earlier.kind === 'revealTopCardToHand').length;
+        .filter((earlier) => isSingleTopCardReveal(earlier)).length;
       for (const field of revealedFields) {
         found.push(
           violation(
             'ILLEGAL_REFERENT_AMOUNT',
             `${pathPrefix}[${index}].${field}.kind`,
             earlierWriters === 0
-              ? '"revealedCardManaValueThisResolution" reads a card an earlier effect revealed and moved, but no revealTopCardToHand effect precedes it'
-              : `"revealedCardManaValueThisResolution" has ${String(earlierWriters)} earlier revealTopCardToHand writers, so "its" has more than one reading; split the card`,
+              ? '"revealedCardManaValueThisResolution" reads a card an earlier effect revealed, but no single top-card reveal precedes it'
+              : `"revealedCardManaValueThisResolution" has ${String(earlierWriters)} earlier single top-card reveals, so "its" has more than one reading; split the card`,
           ),
         );
+      }
+    }
+
+    const triggeringHandFields = fieldsUsingAmountKind(effect, 'triggeringPlayerHandSize');
+    if (
+      triggeringHandFields.length > 0 &&
+      (!hasTarget(effect) || effect.target.kind !== 'triggeringPlayer')
+    ) {
+      for (const field of triggeringHandFields) {
+        found.push(
+          violation(
+            'ILLEGAL_REFERENT_AMOUNT',
+            `${pathPrefix}[${index}].${field}.kind`,
+            'triggeringPlayerHandSize requires an effect aimed at triggeringPlayer',
+          ),
+        );
+      }
+    }
+
+    const milledFields = fieldsUsingAmountKind(effect, 'milledCardManaValueThisResolution');
+    if (milledFields.length > 0) {
+      const earlierWriters = effects
+        .slice(0, index)
+        .filter((earlier) => earlier.kind === 'millCards' && earlier.count === 1).length;
+      if (earlierWriters !== 1) {
+        for (const field of milledFields) {
+          found.push(
+            violation(
+              'ILLEGAL_REFERENT_AMOUNT',
+              `${pathPrefix}[${index}].${field}.kind`,
+              earlierWriters === 0
+                ? '"milledCardManaValueThisResolution" reads a card an earlier effect milled, but no single-card mill precedes it'
+                : `"milledCardManaValueThisResolution" has ${String(earlierWriters)} earlier single-card mills, so "the milled card" has more than one reading; split the card`,
+            ),
+          );
+        }
       }
     }
 
@@ -4048,24 +6734,47 @@ export function checkReferentAmounts(
       }
     }
 
-    const sacrificedPowerFields = fieldsUsingAmountKind(effect, 'sacrificedPermanentPowerThisResolution');
-    if (sacrificedPowerFields.length > 0 && sacrificedPermanentAmountSourceIndex(effects, index) === null) {
-      const earlierSacrifices = effects
-        .slice(0, index)
-        .filter((earlier) => earlier.kind === 'sacrificePermanent');
-      const onePermanentSacrifices = earlierSacrifices.filter((earlier) => (earlier.count ?? 1) === 1);
-      for (const field of sacrificedPowerFields) {
-        let message =
-          'sacrificedPermanentPowerThisResolution needs an earlier sacrifice instruction affecting one player';
-        if (earlierSacrifices.length === 0) {
-          message = 'sacrificedPermanentPowerThisResolution has no earlier sacrifice to read';
-        } else if (earlierSacrifices.length > 1) {
-          message = `sacrificedPermanentPowerThisResolution has ${String(earlierSacrifices.length)} earlier sacrifices, so the power has more than one possible writer; split the card`;
-        } else if (onePermanentSacrifices.length === 0) {
-          message =
-            'sacrificedPermanentPowerThisResolution needs an earlier sacrifice of exactly one permanent';
+    for (const sacrificedKind of [
+      'sacrificedPermanentPowerThisResolution',
+      'sacrificedPermanentToughnessThisResolution',
+    ] as const) {
+      const sacrificedFields = fieldsUsingAmountKind(effect, sacrificedKind);
+      if (sacrificedFields.length === 0) continue;
+      const sourceIndex = sacrificedPermanentAmountSourceIndex(effects, index);
+      if (sourceIndex === null) {
+        const earlierSacrifices = effects
+          .slice(0, index)
+          .filter((earlier) => earlier.kind === 'sacrificePermanent');
+        const onePermanentSacrifices = earlierSacrifices.filter((earlier) => (earlier.count ?? 1) === 1);
+        for (const field of sacrificedFields) {
+          let message = `${sacrificedKind} needs an earlier sacrifice instruction affecting one player`;
+          if (earlierSacrifices.length === 0) {
+            message = `${sacrificedKind} has no earlier sacrifice to read`;
+          } else if (earlierSacrifices.length > 1) {
+            message = `${sacrificedKind} has ${String(earlierSacrifices.length)} earlier sacrifices, so the amount has more than one possible writer; split the card`;
+          } else if (onePermanentSacrifices.length === 0) {
+            message = `${sacrificedKind} needs an earlier sacrifice of exactly one permanent`;
+          }
+          found.push(violation('ILLEGAL_REFERENT_AMOUNT', `${pathPrefix}[${index}].${field}.kind`, message));
         }
-        found.push(violation('ILLEGAL_REFERENT_AMOUNT', `${pathPrefix}[${index}].${field}.kind`, message));
+      } else if (sacrificedKind === 'sacrificedPermanentToughnessThisResolution') {
+        // Printed as "that creature's toughness", so the antecedent must be a creature.
+        const sacrifice = effects[sourceIndex];
+        const creatureOnly =
+          sacrifice?.kind === 'sacrificePermanent' &&
+          canonicalJson(sacrifice.filter ?? { cardTypes: ['creature'] }) ===
+            canonicalJson({ cardTypes: ['creature'] });
+        if (!creatureOnly) {
+          for (const field of sacrificedFields) {
+            found.push(
+              violation(
+                'ILLEGAL_REFERENT_AMOUNT',
+                `${pathPrefix}[${index}].${field}.kind`,
+                `${sacrificedKind} reads a sacrificed creature; the earlier sacrifice must name exactly the creature filter`,
+              ),
+            );
+          }
+        }
       }
     }
   }
@@ -4105,6 +6814,7 @@ function checkDuplicateEffects(effects: readonly Effect[]): Violation[] {
       continue;
     }
     if (effects.length === 2 && effect.kind === 'putCounters' && effectChoosesTarget(effect)) continue;
+    if (effects.length === 2 && effect.kind === 'explore') continue;
     found.push(
       violation(
         'DUPLICATE_EFFECT',
@@ -4133,12 +6843,33 @@ function checkDuplicateEffects(effects: readonly Effect[]): Violation[] {
  * self-regeneration creature-only rule, which is the same shape.
  */
 function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
-  if (effect.kind === 'copyNextInstantOrSorceryThisTurn') {
+  if (
+    (effect.kind === 'pumpUntilEndOfTurn' || effect.kind === 'untapPermanent') &&
+    effect.excludeSource === true
+  ) {
     return [
       violation(
         'EFFECT_ILLEGAL_ON_CARD_TYPE',
         path,
-        'copyNextInstantOrSorceryThisTurn retains its permanent source through a delayed trigger and is legal only inside a permanent ability',
+        'excludeSource names the ability’s own battlefield source and is legal only inside a permanent ability',
+      ),
+    ];
+  }
+  if (effect.kind === 'attachSource') {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'attachSource attaches its battlefield source and is legal only inside an Equipment ability',
+      ),
+    ];
+  }
+  if (effect.kind === 'monstrosity') {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'monstrosity makes its battlefield source monstrous and is legal only inside a permanent ability',
       ),
     ];
   }
@@ -4178,7 +6909,10 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       ),
     ];
   }
-  if (effect.kind === 'exileTarget' && effect.returnWhenSourceLeaves === true) {
+  if (
+    (effect.kind === 'exileTarget' && effect.returnWhenSourceLeaves === true) ||
+    (effect.kind === 'chooseFromRevealedHand' && effect.outcome.kind === 'exileChosenUntilSourceLeaves')
+  ) {
     return [
       violation('SOURCE_LINKED_EXILE_INVALID', path, 'source-duration exile requires a selfEnters trigger'),
     ];
@@ -4220,13 +6954,7 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
     ];
   }
   if (effect.kind === 'shuffleSourceIntoOwnerLibrary') {
-    return [
-      violation(
-        'EFFECT_ILLEGAL_ON_CARD_TYPE',
-        path,
-        'shuffleSourceIntoOwnerLibrary reads graveyard provenance retained by a source trigger; a spell has no departed source',
-      ),
-    ];
+    return [];
   }
   if (effect.kind === 'targetPlayerGainsControlOfSelfPermanent') {
     return [
@@ -4246,12 +6974,33 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       ),
     ];
   }
+  if (effect.kind === 'tapPermanent' && effect.stasisDuration === 'whileYouControlSource') {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'stasisDuration whileYouControlSource reads a battlefield permanent source incarnation and is legal only inside a permanent ability',
+      ),
+    ];
+  }
   if (effect.kind === 'animateLandWhileSourceOnBattlefield') {
     return [
       violation(
         'EFFECT_ILLEGAL_ON_CARD_TYPE',
         path,
         'animateLandWhileSourceOnBattlefield reads the exact battlefield source retained by a selfEnters trigger; a resolving spell has no battlefield source incarnation',
+      ),
+    ];
+  }
+  if (
+    effect.kind === 'creaturesAttackSourceNextTurnIfAble' ||
+    effect.kind === 'creatureAttacksSourceNextTurnIfAble'
+  ) {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'creaturesAttackSourceNextTurnIfAble names its own planeswalker as the defender and is legal only inside that planeswalker activated ability',
       ),
     ];
   }
@@ -4264,7 +7013,43 @@ function checkSourceBodyEffect(effect: Effect, path: string): Violation[] {
       ),
     ];
   }
-  if (!isSourceBodyEffect(effect.kind) || isTargetedFight(effect)) return [];
+  if (effect.kind === 'changeTargetToSelf') {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        "changeTargetToSelf redirects a stack target to this creature and is legal only inside a permanent's ability",
+      ),
+    ];
+  }
+  if (effect.kind === 'putCounters' && effect.onlyIfPaidSacrificeHadSubtype !== undefined) {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'onlyIfPaidSacrificeHadSubtype reads the creature sacrificed to pay an activated ability; a spell has no such payment here',
+      ),
+    ];
+  }
+  if (effect.kind === 'dealDamage' && effect.sourceIsTriggeringCreature === true) {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        'sourceIsTriggeringCreature names the creature that caused a trigger; a spell has no triggering creature',
+      ),
+    ];
+  }
+  if (effect.kind === 'sacrificePermanent' && effect.ifNoneSacrificed?.tapSource === true) {
+    return [
+      violation(
+        'EFFECT_ILLEGAL_ON_CARD_TYPE',
+        path,
+        "ifNoneSacrificed.tapSource taps the source's own body, and a spell on the stack is not one; print it on a creature's triggered ability",
+      ),
+    ];
+  }
+  if (!isSourceBodyEffect(effect.kind) || isTargetedFight(effect) || isReferentFight(effect)) return [];
   return [
     violation(
       'EFFECT_ILLEGAL_ON_CARD_TYPE',
@@ -4291,7 +7076,18 @@ function checkEffectList(
   const tolledCounter = effects.find(
     (effect) => effect.kind === 'counterSpell' && effect.unlessCost !== undefined,
   );
-  if (tolledCounter !== undefined && effects.length !== 1) {
+  if (
+    tolledCounter !== undefined &&
+    !(
+      effects.length === 1 ||
+      (effects.length === 2 && effects[1]?.kind === 'scry') ||
+      (effects[0] === tolledCounter &&
+        effects.slice(1).every((e) => 'onlyIf' in e && e.onlyIf !== undefined)) ||
+      (effects.length === 2 && effects[0] === tolledCounter && effects[1]?.kind === 'drawCards') ||
+      (effects.length === 2 && effects[0] === tolledCounter && effects[1]?.kind === 'gainLife') ||
+      (effects.length === 2 && effects[0] === tolledCounter && effects[1]?.kind === 'clashWithOpponent')
+    )
+  ) {
     found.push(
       violation(
         'UNLESS_NEEDS_ONE_EFFECT',
@@ -4302,6 +7098,15 @@ function checkEffectList(
   }
   for (const [index, effect] of effects.entries()) {
     const path = `${pathPrefix}[${index}]`;
+    if (effect.kind === 'sacrificeSelfIfEnchantedCreatureHasCounters') {
+      found.push(
+        violation(
+          'EFFECT_ILLEGAL_ON_CARD_TYPE',
+          path,
+          'sacrificeSelfIfEnchantedCreatureHasCounters requires a triggered ability on an Aura',
+        ),
+      );
+    }
     if (effect.kind === 'loseLife' && effect.amountFrom === 'triggeringPlayerLifeHalfRoundedUp') {
       found.push(
         violation(
@@ -4394,18 +7199,79 @@ export function checkEffects(card: Card): Violation[] {
     );
   }
   const modeRange = card.modeRange;
+  if (modeRange !== undefined) {
+    const validRepeat =
+      modeRange.allowRepeat === true &&
+      isSpell &&
+      modes.length >= 2 &&
+      modeRange.min === modeRange.max &&
+      modeRange.min >= 2 &&
+      modeRange.max <= MAX_MODES;
+    const validDistinct =
+      modeRange.allowRepeat !== true &&
+      isSpell &&
+      modes.length > 0 &&
+      modeRange.min <= modeRange.max &&
+      modeRange.max <= modes.length &&
+      modeRange.min <= 2 &&
+      !(modeRange.min === 1 && modeRange.max !== modes.length) &&
+      !(modeRange.min === 2 && modeRange.max !== 2);
+    if (!validRepeat && !validDistinct) {
+      found.push(
+        violation(
+          'EFFECT_PARAM_OUT_OF_RANGE',
+          'modeRange',
+          'a modal spell can choose up to its mode count, one or more of all its modes, exactly two, or repeatable modes',
+        ),
+      );
+    }
+  }
   if (
-    modeRange !== undefined &&
-    (!isSpell ||
-      modes.length === 0 ||
-      modeRange.max > modes.length ||
-      (modeRange.min === 1 && modeRange.max !== modes.length))
+    isSpell &&
+    'conditionalModes' in card &&
+    card.conditionalModes !== undefined &&
+    (modes.length < 2 ||
+      modeRange !== undefined ||
+      card.entwine !== undefined ||
+      card.conditionalModes.min > card.conditionalModes.max ||
+      card.conditionalModes.max > modes.length ||
+      (card.conditionalModes.condition === 'kicked' && card.kicker === undefined))
   ) {
     found.push(
       violation(
         'EFFECT_PARAM_OUT_OF_RANGE',
-        'modeRange',
-        'a modal spell can choose up to its mode count, or one or more of all its modes',
+        'conditionalModes',
+        'conditionalModes requires a modal spell with valid range and matching keyword cost',
+      ),
+    );
+  }
+  if (
+    isSpell &&
+    'entwine' in card &&
+    card.entwine !== undefined &&
+    (modes.length < 2 ||
+      modeRange !== undefined ||
+      (card.entwine.cost === undefined && card.entwine.sacrificeLands === undefined))
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'entwine',
+        'entwine requires a choose-one modal spell with at least two modes and a cost',
+      ),
+    );
+  }
+  if (
+    isSpell &&
+    'modalBonus' in card &&
+    card.modalBonus !== undefined &&
+    (modes.length < 2 || modeRange !== undefined || card.entwine !== undefined)
+  ) {
+    found.push(
+      violation(
+        'EFFECT_PARAM_OUT_OF_RANGE',
+        'modalBonus',
+        'modalBonus requires a choose-one modal spell with at least two modes and no modeRange or entwine',
       ),
     );
   }
@@ -4490,6 +7356,21 @@ export function checkEffects(card: Card): Violation[] {
   found.push(...checkEffectList(card.effects, 'effects', card.colors));
   found.push(...checkChosenXOnSpell(card, card.effects, 'effects'));
   found.push(...checkPaidSacrificePowerOnSpell(card, card.effects, 'effects'));
+  if (
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.additionalCost !== undefined &&
+    'exileCardsFromGraveyard' in card.additionalCost &&
+    card.additionalCost.exileCardsFromGraveyard === 'X' &&
+    ![...card.effects, ...modes.flatMap((mode) => mode.effects)].some(effectUsesChosenX)
+  ) {
+    found.push(
+      violation(
+        'CHOSEN_X_WITHOUT_X_COST',
+        'additionalCost.exileCardsFromGraveyard',
+        'an exile-X-cards additional cost must be read by at least one chosenX effect',
+      ),
+    );
+  }
   for (const [modeIndex, mode] of modes.entries()) {
     const path = `modes[${modeIndex}].effects`;
     found.push(...checkEffectList(mode.effects, path, card.colors));
@@ -4506,6 +7387,7 @@ export function checkEffects(card: Card): Violation[] {
           effectUsesThatPlayersHandSize(effect) ||
           effectUsesRevealedCardManaValue(effect) ||
           effectUsesSacrificedPermanentPower(effect) ||
+          effectUsesSacrificedPermanentToughness(effect) ||
           (effect.kind === 'counterSpell' && effect.unlessCost !== undefined),
       )
     ) {
@@ -4516,6 +7398,28 @@ export function checkEffects(card: Card): Violation[] {
           'a mode that can resolve with other modes must not share its target or amount bookkeeping with them',
         ),
       );
+    }
+  }
+  if (found.length === 0 && isSpell && card.printedEffectAndJoins?.length) {
+    const sentenceCount =
+      card.modes === undefined
+        ? renderEffectList(spellEffectsFor(card, null, 'ordinary'), card.name).length
+        : 0;
+    for (const [index, sentenceIndex] of card.printedEffectAndJoins.entries()) {
+      const path = `printedEffectAndJoins[${String(index)}]`;
+      if (sentenceIndex >= sentenceCount) {
+        found.push(
+          violation(
+            'EFFECT_PARAM_OUT_OF_RANGE',
+            path,
+            'a join must name a rendered spell sentence after the first',
+          ),
+        );
+      } else if (card.printedEffectParagraphBreaks?.includes(sentenceIndex)) {
+        found.push(
+          violation('EFFECT_PARAM_OUT_OF_RANGE', path, 'a join cannot start a new printed paragraph'),
+        );
+      }
     }
   }
   return found;
@@ -4616,7 +7520,15 @@ function checkUnless(card: Card, isSpell: boolean, hasModes: boolean): Violation
  * `card.kind !== 'land'` guards this the same way `checkEffects` above does).
  */
 function checkChosenXOnSpell(card: Card, effects: readonly Effect[], pathPrefix: string): Violation[] {
-  if (card.kind === 'land' || card.manaCost.hasX) return [];
+  const definesX =
+    card.kind !== 'land' &&
+    (card.manaCost.hasX ||
+      ((card.kind === 'instant' || card.kind === 'sorcery') &&
+        card.additionalCost !== undefined &&
+        (('exileCardsFromGraveyard' in card.additionalCost &&
+          card.additionalCost.exileCardsFromGraveyard === 'X') ||
+          'sacrificeXMatching' in card.additionalCost)));
+  if (card.kind === 'land' || definesX) return [];
   const found: Violation[] = [];
   for (const [index, effect] of effects.entries()) {
     if (!effectUsesChosenX(effect)) continue;
@@ -4624,14 +7536,14 @@ function checkChosenXOnSpell(card: Card, effects: readonly Effect[], pathPrefix:
       violation(
         'CHOSEN_X_WITHOUT_X_COST',
         `${pathPrefix}[${index}]`,
-        'a chosen-X amount is legal only on a spell whose own mana cost contains X',
+        'a chosen-X amount is legal only on a spell whose own mana cost or additional cost defines X',
       ),
     );
   }
   return found;
 }
 
-/** A paid-sacrifice amount needs exactly one additional-cost permanent. */
+/** A paid-sacrifice or paid-reveal amount needs a matching additional cost on the spell. */
 function checkPaidSacrificePowerOnSpell(
   card: Card,
   effects: readonly Effect[],
@@ -4643,7 +7555,10 @@ function checkPaidSacrificePowerOnSpell(
         ? card.additionalCost.sacrificeMatching.count
         : undefined
       : undefined;
-  if (count === 1) return [];
+  const hasReveal =
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.additionalCost !== undefined &&
+    'revealMatching' in card.additionalCost;
   const found: Violation[] = [];
   for (const [index, effect] of effects.entries()) {
     if (effectUsesPaidDiscardManaValue(effect)) {
@@ -4655,7 +7570,27 @@ function checkPaidSacrificePowerOnSpell(
         ),
       );
     }
-    if (!effectUsesPaidSacrificePower(effect) && !effectUsesPaidSacrificeToughness(effect)) continue;
+    if (!hasReveal && effectUsesPaidRevealManaValue(effect)) {
+      found.push(
+        violation(
+          'ILLEGAL_REFERENT_AMOUNT',
+          `${pathPrefix}[${index}]`,
+          'a paid-reveal-mana-value amount needs an additional cost that reveals a card from your hand',
+        ),
+      );
+    }
+    if (count !== 1 && effect.kind === 'returnFromGraveyard' && effect.withSacrificedAtNextUpkeep === true) {
+      found.push(
+        violation(
+          'ILLEGAL_REFERENT_AMOUNT',
+          `${pathPrefix}[${index}].withSacrificedAtNextUpkeep`,
+          'withSacrificedAtNextUpkeep needs an additional cost that sacrifices exactly one permanent',
+        ),
+      );
+    }
+    if (count === 1 || (!effectUsesPaidSacrificePower(effect) && !effectUsesPaidSacrificeToughness(effect))) {
+      continue;
+    }
     found.push(
       violation(
         'ILLEGAL_REFERENT_AMOUNT',

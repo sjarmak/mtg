@@ -28,12 +28,6 @@ export function automaticBackendPass(
   if (play.turnStep === null || play.passPriority === null) return null;
   if (!decision.options.some((option) => option.id === play.passPriority)) return null;
 
-  // A configured stop is a visible beat even when pass is the only game move.
-  // In particular, the default owns both local main phases so an empty or
-  // landless hand cannot make the whole first turn disappear before paint.
-  const side = session.view.turn.active === viewer ? 'yourTurn' : 'theirTurn';
-  if (hasStop(settings.stops, side, play.turnStep)) return null;
-
   const substantive = decision.options.filter(
     (option) => option.id !== play.passPriority && option.id !== play.concede,
   );
@@ -47,6 +41,17 @@ export function automaticBackendPass(
     const categories = categoriesByMove.get(option.id);
     return categories === undefined || categories.size !== 1 || !categories.has('mana');
   });
+
+  // A configured stop is a visible beat even when pass is the only game move.
+  // In particular, the default owns both local main phases so an empty or
+  // landless hand cannot make the whole first turn disappear before paint.
+  // At `beginCombat`, only hold when the player actually has a non-mana play —
+  // matching the kernel's `stopWantsAQuestion` so combat with no instant-speed
+  // plays adds no extra pass click.
+  const side = session.view.turn.active === viewer ? 'yourTurn' : 'theirTurn';
+  if (hasStop(settings.stops, side, play.turnStep)) {
+    if (play.turnStep !== 'beginCombat' || responses.length > 0) return null;
+  }
   // Mana abilities do not use the stack and cannot answer what is on it. Every
   // undeclared or differently classified option remains fail-closed as a real
   // response, matching the kernel's `canRespond` boundary without reading ids

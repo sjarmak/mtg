@@ -119,6 +119,7 @@ export interface PlayConfig {
    * that is about to change. Absent for greedy, whose moves stay synchronous.
    */
   readonly botThinks?: boolean | undefined;
+  readonly botPolicy?: 'greedy' | 'strong';
 }
 
 export interface PlaySessionHandle {
@@ -325,12 +326,12 @@ export function usePlaySession(config: PlayConfig, saved?: LocalCheckpoint): Pla
   const [thinking, setThinking] = useState(false);
   const busy = useRef(false);
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   /**
    * Every path that moves the session, wrapped once.

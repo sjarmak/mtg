@@ -97,7 +97,10 @@ describe('a modal triggered ability', () => {
 
   it('records the chosen mode and then aims only that mode', () => {
     const asked = castHerald(true);
-    const moded = apply(asked, only(asked, (a) => a.type === 'chooseTriggerMode' && a.mode === 1));
+    const moded = apply(
+      asked,
+      only(asked, (a) => a.type === 'chooseTriggerMode' && a.mode === 1),
+    );
     const chosen = eventsOfType(moded.events, 'triggerModeChosen');
     expect(chosen.map((event) => event.mode)).toEqual([1]);
     expect(moded.state.stack.at(-1)?.mode).toBe(1);
@@ -110,7 +113,9 @@ describe('a modal triggered ability', () => {
       only(
         moded,
         (a) =>
-          a.type === 'chooseTriggerTargets' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === victim,
+          a.type === 'chooseTriggerTargets' &&
+          a.targets[0]?.kind === 'permanent' &&
+          a.targets[0].oid === victim,
       ),
     );
     for (let guard = 0; guard < 8 && current.state.stack.length > 0; guard += 1) {
@@ -125,7 +130,10 @@ describe('a modal triggered ability', () => {
   it('resolves an untargeted mode with no target question at all', () => {
     const asked = castHerald(true);
     const handBefore = asked.state.players[0].hand.length;
-    let current = apply(asked, only(asked, (a) => a.type === 'chooseTriggerMode' && a.mode === 0));
+    let current = apply(
+      asked,
+      only(asked, (a) => a.type === 'chooseTriggerMode' && a.mode === 0),
+    );
     expect(pendingDecision(current.state)?.kind).toBe('priority');
     for (let guard = 0; guard < 8 && current.state.stack.length > 0; guard += 1) {
       const decision = pendingDecision(current.state);

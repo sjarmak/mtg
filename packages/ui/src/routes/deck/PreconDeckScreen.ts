@@ -13,21 +13,34 @@ import type { Card as DslCard } from '@mtg/dsl';
 import type { PreconFile } from '@mtg/deckbuild';
 import { buildPrecon } from '@mtg/deckbuild';
 import { Card } from '../../card/Card';
+import { symbolizeLine } from '../../card/SymbolText';
 import type { CardArt } from '../../card/ArtSlot';
+import { DeckInspector } from './DeckInspector';
+import { BuilderLands } from './BuilderLands';
 import { CLEAR_SELECTION_LABEL } from './ConstructedBuilder';
 import { counted, deckCountsLine } from './DeckCard';
 import { DeckPane, PANE_CARD_VIEWS, usePaneControls } from './DeckPane';
-import { cardDensity } from './view-mode';
+import { cardDensity, DeckViewControl } from './view-mode';
 import { StripColumns } from './StripColumns';
 import type { StripFaceGestures } from './StripColumns';
 import { cardGroupingFacts, cardStripFacts } from './build';
 import { groupMembers } from './grouping';
 import type { Group, Grouping } from './grouping';
+import { GROUPING_LABEL } from './GroupingControl';
 import { MAIN_DECK_LABEL } from './pane-names';
 import { stripLabel } from './strips';
 import type { Strip } from './strips';
+import { FullCardView } from '../play/full-view';
+import { useCoarsePointer } from '../play/pointer';
 import { preconFacts } from '../play/precon-facts';
 import type { PositionArt } from '../play/position';
+
+const TOUCH_GROUPINGS: readonly { readonly value: Grouping; readonly label: string }[] = [
+  { value: 'manaValue', label: 'Mana' },
+  { value: 'cardType', label: 'Type' },
+  { value: 'color', label: 'Color' },
+  { value: 'rarity', label: 'Rarity' },
+];
 
 /** A precon's spell, paired with the card the staged set prints for it. */
 interface PreconEntry {
@@ -95,18 +108,17 @@ function PreconSelectionBar(props: {
       role: 'group',
       'aria-label': `Selected: ${stripLabel(props.strip)}`,
     },
-    createElement('span', { className: 'mtg-deck__selection-name' }, stripLabel(props.strip)),
-    createElement(
-      'button',
-      { type: 'button', className: 'mtg-btn', onClick: props.onClear },
-      CLEAR_SELECTION_LABEL,
-    ),
     createElement(Card, {
       card,
       size: 'full',
       art: props.art,
       footnote: `${String(count)} ${count === 1 ? 'copy' : 'copies'}`,
     }),
+    createElement(
+      'button',
+      { type: 'button', className: 'mtg-btn', onClick: props.onClear },
+      CLEAR_SELECTION_LABEL,
+    ),
   );
 }
 export function PreconDeckView(props: {
@@ -116,6 +128,7 @@ export function PreconDeckView(props: {
 }): ReactElement {
   // A precon's members are DSL cards, so every axis is answerable and the
   // default list is offered flat.
+  const touch = useCoarsePointer();
   const controls = usePaneControls(`precon-${props.deck.id}`, undefined, PANE_CARD_VIEWS);
   const view = controls.view;
   const facts = preconFacts(props.deck, props.cards);
@@ -126,13 +139,55 @@ export function PreconDeckView(props: {
   // looking at, and a reload that remembered it would reopen the deck with a
   // card outlined for no reason a reader could recall.
   const [selected, setSelected] = useState<Strip<PreconEntry> | null>(null);
-  // Both densities since `mtg-rgc.21`: the columns are the arrangement and the
-  // view control chooses how dense they are drawn, so a written deck reads as a
-  // curve whichever one is on.
-  const columns = true;
+  const basicEntries = Object.entries(props.deck.basics).filter(
+    (entry): entry is [string, number] => entry[1] !== undefined && entry[1] > 0,
+  );
+  const landSummary = createElement(
+    'div',
+    { className: 'mtg-builder-land-summary', role: 'group', 'aria-label': 'Basic lands' },
+    touch ? null : createElement('strong', null, `Lands ${String(facts.lands)}`),
+    ...basicEntries.map(([color, count]) =>
+      createElement('span', { key: color }, String(count), ' ', ...symbolizeLine(`{${color}}`)),
+    ),
+  );
+  const touchControls = touch
+    ? [
+        createElement(
+          'div',
+          {
+            key: 'grouping-pills',
+            className: 'mtg-deck__group-pills',
+            role: 'group',
+            'aria-label': `${MAIN_DECK_LABEL}, ${GROUPING_LABEL}`,
+          },
+          ...TOUCH_GROUPINGS.filter((item) => controls.offered.includes(item.value)).map((item) =>
+            createElement(
+              'button',
+              {
+                key: item.value,
+                type: 'button',
+                className: 'mtg-deck__group-pill',
+                'aria-pressed': controls.grouping.grouping === item.value,
+                onClick: (): void => controls.grouping.setGrouping(item.value),
+              },
+              item.label,
+            ),
+          ),
+        ),
+        createElement(DeckViewControl, {
+          key: 'view',
+          pane: MAIN_DECK_LABEL,
+          state: controls.view,
+          offered: controls.views,
+        }),
+      ]
+    : undefined;
   return createElement(
     'div',
-    { className: 'mtg-deck' },
+    {
+      className: touch ? 'mtg-deck mtg-deck--touch' : 'mtg-deck mtg-builder-inspector-work',
+      'data-builder': 'precon',
+    },
     createElement(
       DeckPane,
       {
@@ -149,23 +204,9 @@ export function PreconDeckView(props: {
           counted(facts.lands, 'land'),
         ]),
         controls,
-        above:
-          columns && selected !== null
-            ? createElement(PreconSelectionBar, {
-                strip: selected,
-                art: props.artFor?.(selected.member.card) ?? null,
-                onClear: () => {
-                  setSelected(null);
-                },
-              })
-            : null,
+        ...(touchControls === undefined ? {} : { controlContent: touchControls }),
+        ...(touch ? { tools: landSummary } : { above: landSummary }),
       },
-      // Under the deck's own name, not above it. The library shelves sit on this
-      // page too, so a plan drawn before the section heading was a paragraph
-      // about a deck that had not been named yet: the shipped page put "Curve
-      // out with tramplers…" directly beneath "No saved decks yet.", where it
-      // read as a note about the empty shelf.
-      createElement('p', { className: 'mtg-deck__plan' }, props.deck.plan),
       // A deck, drawn the way every other deck pane on the site draws one.
       // `mtg-pmpu.1` settled that out of the 2026-08-29 captures and moved the
       // built artifact's pane and the Constructed builder's onto
@@ -176,9 +217,15 @@ export function PreconDeckView(props: {
       // deck they are in to be drawn differently.
       createElement(StripColumns<PreconEntry>, {
         groups,
+        wrap: true,
+        compactPitch: touch,
+        lands:
+          view.mode === 'full'
+            ? createElement(BuilderLands, { lands: built.lands, artFor: props.artFor })
+            : undefined,
         factsOf: (entry: PreconEntry) => cardStripFacts(entry.card, entry.card.id, entry.count),
         density: cardDensity(view.mode),
-        selectedKey: selected?.key,
+        ...(touch ? {} : { selectedKey: selected?.key }),
         onSelect: setSelected,
         label: `${props.deck.name} cards`,
         // Only the full density draws anything here: at full every strip is a
@@ -197,14 +244,34 @@ export function PreconDeckView(props: {
             onSelect: gestures.onSelect,
           }),
       }),
-      createElement(
-        'p',
-        { className: 'mtg-deck__pane-note' },
-        `${String(built.deck.length)} cards total. Basic lands: ${Object.entries(props.deck.basics)
-          .filter((entry): entry is [string, number] => entry[1] !== undefined && entry[1] > 0)
-          .map(([color, count]) => `${color} ${String(count)}`)
-          .join(' · ')}`,
-      ),
     ),
+    touch
+      ? selected !== null
+        ? createElement(FullCardView, {
+            card: {
+              key: `precon-${selected.member.card.id}`,
+              card: selected.member.card,
+              art: props.artFor?.(selected.member.card) ?? null,
+            },
+            phone: true,
+            onClose: (): void => setSelected(null),
+            controls: createElement(
+              'span',
+              { className: 'mtg-badge' },
+              `${String(selected.member.count)} ${selected.member.count === 1 ? 'copy' : 'copies'} in deck`,
+            ),
+          })
+        : null
+      : createElement(
+          DeckInspector,
+          { name: selected?.member.card.name ?? null },
+          selected !== null
+            ? createElement(PreconSelectionBar, {
+                strip: selected,
+                art: props.artFor?.(selected.member.card) ?? null,
+                onClear: () => setSelected(null),
+              })
+            : null,
+        ),
   );
 }

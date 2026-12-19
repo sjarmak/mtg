@@ -66,6 +66,8 @@ export function zoneSelector(zone: ZoneId, seat: MotionSeat): string | null {
       return `.mtg-browser[data-seat='${seat}'][data-zone='graveyard']`;
     case 'exile':
       return `.mtg-browser[data-seat='${seat}'][data-zone='exile']`;
+    case 'landStation':
+      return `.mtg-land-station[data-seat='${seat}']`;
     case 'library':
       return null;
     default:

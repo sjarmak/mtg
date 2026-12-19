@@ -17,11 +17,13 @@
  * input (LLM output, JSON on disk) can carry values the types promise are
  * impossible.
  */
+import { unlistedFields } from './unlisted-fields';
 import type {
   AnyEffectKind,
   Amount,
   DeclaredPartialEffectKind,
   Effect,
+  EffectOf,
   EffectScope,
   PumpAmount,
   TargetFilter,
@@ -31,6 +33,7 @@ import type {
   TriggerCondition,
 } from '@mtg/dsl';
 import {
+  canonicalJson,
   hasTarget,
   isAllPlayersScope,
   isGraveyardCardTargetKind,
@@ -41,6 +44,7 @@ import {
   isSourceAttachmentTarget,
   isSourceBodyOnlyTarget,
   isSpaceScope,
+  isStaticManaProduces,
   requiresDistinctTarget,
   targetFilterOf,
   targetMinimumOf,
@@ -49,12 +53,11 @@ import {
   tokenAbilities,
 } from '@mtg/dsl';
 import type { ForgeAbility, ForgeParam } from './script-text';
-import { isScriptSafe, params, renderNamedSubAbilityChain, renderSubAbility } from './script-text';
+import { isScriptSafe, ok, params, renderNamedSubAbilityChain, renderSubAbility } from './script-text';
 import type { TranspileRejection } from './rejection';
 import { rejection } from './rejection';
 import {
   FORGE_CARD_DESTINATIONS,
-  FORGE_CARD_TYPES,
   FORGE_COLOR_WORDS,
   FORGE_COLOR_PROPERTIES,
   FORGE_COUNTER_TYPES,
@@ -82,6 +85,7 @@ import { transpileAbility } from './ability-script';
 import { NO_COMPUTED_AMOUNTS, REMEMBER_CHANGED, type ComputedAmounts } from './remember';
 import { forgeTokenScriptName } from './naming';
 import { forgeManaCost } from './mana-script';
+import { FAMILY_FORGE_EFFECTS } from './families';
 
 export interface ForgeEffectScript {
   readonly ability: ForgeAbility;
@@ -141,7 +145,13 @@ function sweepSelection(
   filter: TargetFilter | undefined,
 ): readonly ForgeParam[] | null {
   if (isAllPlayersScope(scope)) return null;
-  if (scope === 'targetAndPermanentsItsPlayerControls') return null;
+  if (
+    scope === 'targetAndPermanentsItsPlayerControls' ||
+    scope === 'targetAndCreaturesSharingColor' ||
+    scope === 'targetAndCreaturesSharingName' ||
+    scope === 'targetAndPermanentsSharingName'
+  )
+    return null;
   if (!isSpaceScope(scope)) {
     return [...ctx.targeting, ...params(['ValidCards', FORGE_SCOPE_CHANGE_TYPES[scope]])];
   }
@@ -166,6 +176,8 @@ const UNMAPPED_FILTER_REASONS: Readonly<Record<NonNullable<ReturnType<typeof unm
   {
     allCardTypes:
       'a conjunctive card type ("allCardTypes") has no Forge selector attested in res/cardsfolder, and this exporter does not guess one',
+    levelUp:
+      'a "with level up" qualifier has no Forge selector attested in res/cardsfolder, and this exporter does not guess one',
   };
 
 /**
@@ -292,9 +304,6 @@ interface EffectScriptContext extends TargetContext {
   readonly computed: ComputedAmounts;
 }
 
-/** The one effect the union carries for a given kind. */
-type EffectOf<K extends AnyEffectKind> = Extract<Effect, { readonly kind: K }>;
-
 /**
  * Everything the transpiler needs to know about one DSL effect primitive.
  *
@@ -374,13 +383,66 @@ export type ForgeEffectTable = {
  */
 type ForgeEffectRow = ForgeEffectTable[AnyEffectKind];
 
-export const FORGE_EFFECTS: ForgeEffectTable = {
+const BASE_FORGE_EFFECTS: Omit<ForgeEffectTable, keyof typeof FAMILY_FORGE_EFFECTS> = {
+  exileTopWithLinkedSpirit: {
+    api: 'Dig',
+    targets: [],
+    deckHas: 'Token',
+    script: (_effect, ctx) => {
+      const suffix = ctx.path.replace(/[^A-Za-z0-9]/g, '');
+      const [tokenName, effectName, triggerName, lookName, cleanupName, returnName, expireName] = [
+        'LinkedSpiritToken',
+        'LinkedSpiritEffect',
+        'LinkedSpiritTrigger',
+        'LinkedSpiritLook',
+        'LinkedSpiritCleanup',
+        'LinkedSpiritReturn',
+        'LinkedSpiritExpire',
+      ].map((name) => `${name}${suffix}`);
+      const token: TokenSpec = {
+        name: 'Spirit',
+        power: 2,
+        toughness: 2,
+        colors: [],
+        subtypes: ['Spirit'],
+        keywords: [],
+      };
+      return {
+        ok: true,
+        value: {
+          ability: {
+            api: ctx.api,
+            params: params(
+              ['DigNum', '1'],
+              ['ChangeNum', '1'],
+              ['DestinationZone', 'Exile'],
+              ['RememberChanged', 'True'],
+              ['ExileFaceDown', 'True'],
+              ['SubAbility', tokenName],
+            ),
+          },
+          token,
+          cleansRemembered: true,
+          supportingLines: [
+            `SVar:${tokenName}:DB$ Token | TokenScript$ ${forgeTokenScriptName(token)} | ImprintTokens$ True | SubAbility$ ${effectName}`,
+            `SVar:${effectName}:DB$ Effect | Triggers$ ${triggerName} | StaticAbilities$ ${lookName} | RememberObjects$ RememberedLKI | ForgetOnMoved$ Exile | ImprintCards$ Imprinted | Duration$ Permanent | SubAbility$ ${cleanupName}`,
+            `SVar:${cleanupName}:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True`,
+            `SVar:${triggerName}:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.IsImprinted | Execute$ ${returnName} | TriggerZones$ Command | TriggerDescription$ When that token leaves the battlefield, put the exiled card into your hand.`,
+            `SVar:${returnName}:DB$ ChangeZone | Defined$ RememberedLKI | Origin$ Exile | Destination$ Hand | SubAbility$ ${expireName}`,
+            `SVar:${expireName}:DB$ ChangeZone | Defined$ Self | Origin$ Command | Destination$ Exile`,
+            `SVar:${lookName}:Mode$ Continuous | MayLookAt$ You | Affected$ Card.IsRemembered | AffectedZone$ Exile | Description$ You may look at the exiled face-down card again any time you wish. If another player gains control of the Spirit token, that player can't look at the exiled card.`,
+          ],
+        },
+      };
+    },
+  },
   dealDamage: {
     api: 'DealDamage',
     targets: [
       'anyTarget',
       'targetCreature',
       'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'targetPlayer',
       'targetOpponent',
       'targetPlayerOrPlaneswalker',
@@ -393,6 +455,32 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     ],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.source === 'thatCreature') {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'damage dealt by a retained creature has no Forge script form here',
+            ),
+          ],
+        };
+      }
+      if (effect.eachTargetDealsPowerToSource === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.eachTargetDealsPowerToSource`,
+              'divided damage with target power retaliation has no exact Forge mapping yet',
+            ),
+          ],
+        };
+      }
       const chosenX = !isLiteralAmount(effect.amount) && effect.amount.kind === 'chosenX';
       const triggeringDamage =
         !isLiteralAmount(effect.amount) && effect.amount.kind === 'triggeringDamageAmount';
@@ -595,19 +683,16 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetArtifactYouDontControl',
       'targetPermanent',
       'noTarget',
+      'targetPermanentOpponentControls',
       'selfPermanent',
+      'equippedCreature',
+      // Grimgrin's attack trigger; the shared selector table maps it to Creature.DefenderCtrl.
+      'targetCreatureDefendingPlayerControls',
     ],
     deckHas: null,
     // Scoped, this is Mogg Infestation's first line: a different API, because
     // Forge separates destroying one permanent from destroying a group and the
     // DSL folds both into one primitive plus a scope word.
-    //
-    // No `NoRegen$ True`, which the two-sided wraths carry. The DSL primitive
-    // is CR 701.7b destruction and nothing else, and the kernel's arm goes
-    // through `destroyPermanent`, which spends a regeneration shield when the
-    // permanent has one. Suppressing it here would be a card that reads one way
-    // in Forge and another in the kernel, which is the single thing this
-    // transpiler exists to avoid.
     script: (effect, ctx) => {
       if (effect.controllerLibraryFollowup === 'revealUntilLandToGraveyard') {
         return {
@@ -628,9 +713,23 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           },
         };
       }
+      if (effect.controllerLibraryFollowup === 'revealUntilCreatureToBattlefield') {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'revealUntilCreatureToBattlefield has no exact Forge mapping yet',
+            ),
+          ],
+        };
+      }
       if (effect.scope === undefined) {
         return ok(ctx.api, [
           ...ctx.targeting,
+          ...params(['NoRegen', effect.noRegenerate === true ? 'True' : undefined]),
           ...monocoloredCreaturePrompt(effect.target),
           ...dealtDamageCreaturePrompt(effect.target),
         ]);
@@ -638,7 +737,10 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       const group = sweepSelection(ctx, effect.scope, effect.scopeFilter);
       return group === null
         ? unwritableSweepRejection(ctx, effect.scope, effect.scopeFilter)
-        : ok('DestroyAll', group);
+        : ok('DestroyAll', [
+            ...group,
+            ...params(['NoRegen', effect.noRegenerate === true ? 'True' : undefined]),
+          ]);
     },
   },
   destroyAttachedPermanents: {
@@ -683,11 +785,13 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetCreature',
       'targetCreatureYouControl',
       'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'targetCreatureDefendingPlayerControls',
       'targetPlayer',
       'targetOpponent',
       'selfCreature',
       'enchantedCreature',
+      'equippedCreature',
       'noTarget',
       'thatCreature',
       'thatCreaturesController',
@@ -721,7 +825,16 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       // and the two-effect spelling compiles to two lines that each choose.
       // `FORGE_KEYWORDS` is the same table the grant kind and a printed `K:`
       // line read, so a rider and a printed keyword spell identically.
-      const rider = effect.keyword === undefined ? [] : params(['KW', FORGE_KEYWORDS[effect.keyword]]);
+      // Two riders join with ` & `, the separator a grant of several keywords already uses.
+      const rider =
+        effect.keyword === undefined
+          ? []
+          : params([
+              'KW',
+              [effect.keyword, ...(effect.additionalKeywords ?? [])]
+                .map((keyword) => FORGE_GRANTABLE_KEYWORDS[keyword])
+                .join(' & '),
+            ]);
       const omitZero = effect.target.kind === 'selfCreature';
       // Forge's `IsCurse` is an AI hint rather than a rule the card carries,
       // so it is derived at this export boundary instead of entering the DSL.
@@ -747,6 +860,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ),
         ...curse,
         ...rider,
+        ...(effect.duration === 'untilYourNextTurn' ? params(['Duration', 'UntilYourNextTurn']) : []),
       ];
       if (effect.scope === undefined) return ok(ctx.api, [...ctx.targeting, ...deltas]);
       // Arms of Hadar, which is this row scoped: the same two deltas over a
@@ -754,7 +868,15 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       // Both APIs last until end of turn on their own, so neither line says so.
       const pumpedGroup = sweepSelection(ctx, effect.scope, effect.scopeFilter);
       if (pumpedGroup === null) return unwritableSweepRejection(ctx, effect.scope, effect.scopeFilter);
-      return ok('PumpAll', [...pumpedGroup, ...deltas]);
+      const othersOnly = effect.excludeSource === true;
+      const written = othersOnly
+        ? pumpedGroup.map(([key, value]): ForgeParam =>
+            key === 'ValidCards' && value === 'Creature.YouCtrl'
+              ? [key, 'Creature.StrictlyOther+YouCtrl']
+              : [key, value],
+          )
+        : pumpedGroup;
+      return ok('PumpAll', [...written, ...deltas]);
     },
   },
   drawCards: {
@@ -763,7 +885,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     // Authority bundle. The generic target mapper correctly contributes no
     // clause for a retained event player; the trigger writes `Defined$
     // TriggeredPlayer` at its effect seam.
-    targets: ['noTarget', 'targetPlayer', 'triggeringPlayer'],
+    targets: ['noTarget', 'targetPlayer', 'triggeringPlayer', 'thatCreaturesController'],
     deckHas: null,
     // `players` is Temple Bell, and Forge writes it the short way: `A:AB$ Draw |
     // Cost$ T | NumCards$ 1 | Defined$ Player`. `FORGE_PLAYER_SCOPE_DEFINED` is
@@ -806,9 +928,22 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   gainLife: {
     api: 'GainLife',
-    targets: ['noTarget', 'targetPlayer', 'thatCreaturesController'],
+    targets: ['noTarget', 'targetPlayer', 'thatCreaturesController', 'thatPlayer'],
     deckHas: 'LifeGain',
     script: (effect, ctx) => {
+      if (effect.onlyIfCounterRemovedThisResolution === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.onlyIfCounterRemovedThisResolution`,
+              'conditional counter-removal life gain has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
       const chosenX = !isLiteralAmount(effect.amount) && effect.amount.kind === 'chosenX';
       const chosenColorCount =
         !isLiteralAmount(effect.amount) && effect.amount.kind === 'triggeringSpellChosenColorCount';
@@ -852,6 +987,18 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         effect.spellFilter?.cardTypes?.length === 2 &&
         effect.spellFilter.cardTypes[0] === 'instant' &&
         effect.spellFilter.cardTypes[1] === 'sorcery';
+      const hasXRejection =
+        effect.spellFilter?.hasXInManaCost === true
+          ? [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                `${ctx.path}.spellFilter.hasXInManaCost`,
+                'filtering spells by {X} in mana cost has no Forge selector attested in res/cardsfolder',
+              ),
+            ]
+          : null;
+      if (hasXRejection !== null) return { ok: false, rejections: hasXRejection };
       const members =
         effect.spellFilter === undefined
           ? []
@@ -885,7 +1032,14 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
                     ? 'Select target noncreature spell'
                     : 'Select target spell',
           ],
-          ['Destination', effect.destination === 'exile' ? 'Exile' : undefined],
+          [
+            'Destination',
+            effect.destination === 'exile'
+              ? 'Exile'
+              : effect.destination === 'ownerHand'
+                ? 'Hand'
+                : undefined,
+          ],
           [
             'UnlessCost',
             effect.unlessCost === undefined
@@ -894,6 +1048,8 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
                 ? 'X'
                 : forgeManaCost(effect.unlessCost),
           ],
+          ['ConditionCheckSVar', effect.onlyIfControllerPoisoned === true ? 'Poisoned' : undefined],
+          ['ConditionSVarCompare', effect.onlyIfControllerPoisoned === true ? 'GE1' : undefined],
         ),
       );
       if (!result.ok) return result;
@@ -902,21 +1058,44 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ...(effect.dealDamageToControllerEqualToSpellPower === true
           ? ['SVar:Backlash:Targeted$CardPower']
           : []),
+        ...(effect.onlyIfControllerPoisoned === true
+          ? ['SVar:Poisoned:TargetedController$PlayerCountPoison']
+          : []),
       ];
+      const follow =
+        effect.dealDamageToControllerEqualToSpellPower === true
+          ? [
+              {
+                api: 'DealDamage',
+                params: params(['NumDmg', 'Backlash'], ['Defined', 'TargetedController']),
+              },
+            ]
+          : effect.controllerMills !== undefined
+            ? [
+                {
+                  api: 'Mill',
+                  params: params(
+                    ['NumCards', String(effect.controllerMills)],
+                    ['Defined', 'TargetedController'],
+                  ),
+                },
+              ]
+            : effect.controllerLosesLife !== undefined
+              ? [
+                  {
+                    api: 'LoseLife',
+                    params: params(
+                      ['LifeAmount', String(effect.controllerLosesLife)],
+                      ['Defined', 'TargetedController'],
+                    ),
+                  },
+                ]
+              : undefined;
       return {
         ok: true,
         value: {
           ...result.value,
-          ...(effect.dealDamageToControllerEqualToSpellPower === true
-            ? {
-                follow: [
-                  {
-                    api: 'DealDamage',
-                    params: params(['NumDmg', 'Backlash'], ['Defined', 'TargetedController']),
-                  },
-                ],
-              }
-            : {}),
+          ...(follow === undefined ? {} : { follow }),
           ...(supportingLines.length === 0 ? {} : { supportingLines }),
         },
       };
@@ -927,6 +1106,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.spellFilter?.hasXInManaCost === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.spellFilter.hasXInManaCost`,
+              'filtering spells by {X} in mana cost has no Forge selector attested in res/cardsfolder',
+            ),
+          ],
+        };
+      }
       const members =
         effect.spellFilter === undefined ? [] : forgeFilteredTargets('Card', effect.spellFilter, 'qualifier');
       if (members === null) {
@@ -945,11 +1137,56 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       );
     },
   },
+  changeTargetToSelf: {
+    api: 'ChangeTargets',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'redirecting a target of a spell or ability to this creature has no Forge script form here',
+        ),
+      ],
+    }),
+  },
+  extraLandPlayThisTurn: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'granting an additional land play for the turn has no Forge script form here',
+        ),
+      ],
+    }),
+  },
   copySpell: {
     api: 'CopySpellAbility',
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.spellFilter?.hasXInManaCost === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.spellFilter.hasXInManaCost`,
+              'filtering spells by {X} in mana cost has no Forge selector attested in res/cardsfolder',
+            ),
+          ],
+        };
+      }
       const controlled = effect.spellSelection === 'targetSpellYouControl';
       const members =
         effect.spellFilter === undefined ? [] : forgeFilteredTargets('Card', effect.spellFilter, 'base');
@@ -1011,11 +1248,121 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     deckHas: null,
     script: (_effect, ctx) => ok(ctx.api, params(['Defined', 'Self'])),
   },
+  sacrificeCreatureForReflexiveDestroy: {
+    api: 'ImmediateTrigger',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => {
+      const trigger = `ReflexiveDestroy${ctx.path.replace(/[^A-Za-z0-9]/g, '')}`;
+      return {
+        ok: true,
+        value: {
+          ability: {
+            api: ctx.api,
+            params: params(
+              ['Execute', trigger],
+              ['UnlessCost', 'Sac<1/Creature>'],
+              ['UnlessPayer', 'You'],
+              ['UnlessSwitched', 'True'],
+            ),
+          },
+          supportingLines: [
+            `SVar:${trigger}:DB$ Destroy | ValidTgts$ Creature,Planeswalker | TgtPrompt$ Select target creature or planeswalker`,
+          ],
+        },
+      };
+    },
+  },
+  createTokenMillRepeat: {
+    api: 'Repeat',
+    targets: [],
+    deckHas: 'Token',
+    script: (effect, ctx) => {
+      if (!/^[A-Z][A-Za-z]{0,39}$/.test(effect.subtype)) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'repeat subtype has no exact Forge selector',
+            ),
+          ],
+        };
+      }
+      const token = transpileEffect(
+        { kind: 'createToken', count: 1, token: effect.token },
+        ctx.cardId,
+        ctx.path,
+        ctx.computed,
+      );
+      if (!token.ok) return token;
+      const prefix = `TokenMillRepeat${ctx.path.replace(/[^A-Za-z0-9]/g, '')}`;
+      const begin = `${prefix}Begin`;
+      const create = `${prefix}Token`;
+      const mill = `${prefix}Mill`;
+      const counter = `${prefix}Counter`;
+      const count = `${prefix}Count`;
+      const cleanup = `${prefix}Cleanup`;
+      return {
+        ok: true,
+        value: {
+          ability: {
+            api: ctx.api,
+            params: params(
+              ['RepeatSubAbility', begin],
+              ['RepeatCheckSVar', count],
+              ['RepeatSVarCompare', 'EQ1'],
+              ['SubAbility', cleanup],
+            ),
+          },
+          token: effect.token,
+          cleansRemembered: true,
+          supportingLines: [
+            ...(token.value.supportingLines ?? []),
+            `SVar:${begin}:DB$ Cleanup | ClearRemembered$ True | SubAbility$ ${create}`,
+            `SVar:${create}:${renderSubAbility(token.value.ability)} | Planeswalker$ True | SubAbility$ ${mill}`,
+            `SVar:${mill}:DB$ Mill | Defined$ You | NumCards$ 1 | RememberMilled$ True | SubAbility$ ${counter}`,
+            `SVar:${counter}:DB$ PutCounter | Defined$ Self | CounterType$ LOYALTY | CounterNum$ 1 | ConditionDefined$ Remembered | ConditionPresent$ Card.${effect.subtype} | ConditionCompare$ EQ1`,
+            `SVar:${count}:Remembered$Valid Card.${effect.subtype}`,
+            `SVar:${cleanup}:DB$ Cleanup | ClearRemembered$ True`,
+          ],
+        },
+      };
+    },
+  },
   createToken: {
     api: 'Token',
     targets: [],
     deckHas: 'Token',
     script: (effect, ctx) => {
+      if (effect.insteadIf !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.insteadIf`,
+              'conditional token count replacement has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
+      if (effect.grantKeywordUntilEndOfTurn !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.grantKeywordUntilEndOfTurn`,
+              'temporary keyword grant on newly created tokens has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
       const lifeTotal = !isLiteralAmount(effect.count) && effect.count.kind === 'controllerLifeTotal';
       const tokenAmount = isLiteralAmount(effect.count)
         ? String(effect.count)
@@ -1059,11 +1406,17 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   tapPermanent: {
     api: 'Tap',
     targets: [
+      // Narcolepsy: resolved before this table to `Defined$ Enchanted`, as every
+      // Aura's own creature is.
+      'enchantedCreature',
       'targetCreature',
+      'targetCreatureOpponentControls',
       'targetCreatureYouDontControl',
+      'targetCreatureOpponentControls',
       'targetPlayer',
       'targetOpponent',
       'targetPermanent',
+      'targetPermanentOpponentControls',
       'thatCreature',
     ],
     deckHas: null,
@@ -1092,9 +1445,15 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'ChangeZone',
     targets: [
       'targetCreature',
+      'targetCreatureYouControl',
+      'targetCreatureYouDontControl',
       'targetCreatureDefendingPlayerControls',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouControl',
+      'targetPermanentYouDontControl',
+      'targetPermanentTriggeringPlayerControls',
+      'targetPermanentOpponentControls',
       'targetNonlandPermanentOpponentControls',
       'targetNonlandPermanentYouDontControl',
       'targetCardInYourGraveyard',
@@ -1103,6 +1462,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     ],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.includeControlledAttachedAuras === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'returnToHand with includeControlledAttachedAuras has no exported Forge form',
+            ),
+          ],
+        };
+      }
       if (effect.scope !== undefined) {
         const filter = effect.scopeFilter ?? {};
         const selector = forgeSweepSelector(
@@ -1153,7 +1525,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     // second parameter — only the DSL's permission, which arrived with the
     // hand-authored widening on this kind's rule.
     api: 'Mill',
-    targets: ['noTarget', 'targetPlayer', 'targetOpponent', 'triggeringPlayer'],
+    targets: ['noTarget', 'targetPlayer', 'targetOpponent', 'triggeringPlayer', 'thatCreaturesController'],
     deckHas: null,
     script: (effect, ctx) => {
       if (!isLiteralAmount(effect.count) && effect.count.kind === 'triggeringDamageAmount') {
@@ -1198,11 +1570,101 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'selfPermanent',
       'noTarget',
       'targetCreatureDefendingPlayerControls',
+      'targetCreatureOpponentControls',
+      'targetCreatureYouDontControl',
       'enchantedCreature',
       'equippedCreature',
+      'triggeringCreature',
+      'targetPermanent',
     ],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.target.kind === 'targetPermanent') {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.target`,
+              'a counter placed on any target permanent has no exported Forge form',
+            ),
+          ],
+        };
+      }
+      if (effect.division !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.division`,
+              'divided counter placement has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
+      if (effect.insteadIfRecipientHasSubtype !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.insteadIfRecipientHasSubtype`,
+              'subtype-conditional counter count replacement has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
+      if (effect.grantFlyingUntilYourNextTurn === true) {
+        if (
+          effect.counter !== 'plusOnePlusOne' ||
+          effect.count !== 1 ||
+          effect.scope !== 'permanentsYouControl' ||
+          canonicalJson(effect.scopeFilter) !== '{"cardTypes":["creature"]}' ||
+          canonicalJson(effect.target) !== '{"kind":"noTarget"}' ||
+          effect.keyword !== undefined ||
+          effect.timing !== undefined ||
+          effect.recipientCondition !== undefined
+        ) {
+          return {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                ctx.path,
+                'next-turn flying requires the exact own-creature counter sweep',
+              ),
+            ],
+          };
+        }
+        return {
+          ok: true,
+          value: {
+            ability: {
+              api: 'PutCounterAll',
+              params: params(
+                ['ValidCards', 'Creature.YouCtrl'],
+                ['CounterType', 'P1P1'],
+                ['CounterNum', '1'],
+              ),
+            },
+            follow: [
+              {
+                api: 'PumpAll',
+                params: params(
+                  ['ValidCards', 'Creature.YouCtrl'],
+                  ['KW', 'Flying'],
+                  ['Duration', 'UntilYourNextTurn'],
+                ),
+              },
+            ],
+          },
+        };
+      }
       if (effect.timing === 'nextEndStep') {
         return {
           ok: false,
@@ -1342,12 +1804,15 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetOpponent',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouOwn',
       'targetCreatureOpponentControls',
       'targetPermanentOpponentControls',
       'targetNonlandPermanentOpponentControls',
       'targetCardInYourGraveyard',
       'targetCardInOpponentsGraveyard',
       'targetCardInAGraveyard',
+      'selfCreature',
+      'selfPermanent',
       'noTarget',
     ],
     deckHas: null,
@@ -1359,7 +1824,33 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       // `RememberChanged$ True` only when a later clause counts what this one
       // exiled; `remember.ts` decides that from the whole chain, because this
       // writer can only see one effect.
+      if (effect.returnEachAtNextEndStep === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.returnEachAtNextEndStep`,
+              'the group return at the next end step has no Forge script mapping yet',
+            ),
+          ],
+        };
+      }
       const delayedReturn = effect.returnAtNextEndStep !== undefined;
+      if (effect.returnAtNextEndStep?.under === 'controller') {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.returnAtNextEndStep`,
+              "a delayed return under the exiling player's control requires a source-attested delayed-trigger envelope",
+            ),
+          ],
+        };
+      }
       const remembered = ctx.computed.remembers || delayedReturn ? [REMEMBER_CHANGED] : [];
       if (effect.scope === undefined) {
         const ability = {
@@ -1393,7 +1884,13 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               { api: 'Cleanup', params: params(['ClearRemembered', 'True']) },
             ],
             supportingLines: [
-              'SVar:DelayedZoneReturn:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | Defined$ DelayTriggerRememberedLKI | Tapped$ True',
+              `SVar:DelayedZoneReturn:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | Defined$ DelayTriggerRememberedLKI${
+                effect.returnAtNextEndStep !== undefined &&
+                'tapped' in effect.returnAtNextEndStep &&
+                effect.returnAtNextEndStep.tapped
+                  ? ' | Tapped$ True'
+                  : ''
+              }`,
             ],
             cleansRemembered: true,
           },
@@ -1409,7 +1906,12 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ]);
       }
       if (isAllPlayersScope(effect.scope)) return spaceScopeZoneMoveRejection(ctx, effect.scope);
-      if (effect.scope === 'targetAndPermanentsItsPlayerControls') {
+      if (
+        effect.scope === 'targetAndPermanentsItsPlayerControls' ||
+        effect.scope === 'targetAndCreaturesSharingColor' ||
+        effect.scope === 'targetAndCreaturesSharingName' ||
+        effect.scope === 'targetAndPermanentsSharingName'
+      ) {
         return unwritableSweepRejection(ctx, effect.scope, undefined);
       }
       return ok(FORGE_SCOPED_EFFECT_APIS[effect.scope], [
@@ -1483,64 +1985,6 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       },
     }),
   },
-  castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts: {
-    api: 'Play',
-    targets: [],
-    deckHas: null,
-    script: (effect, ctx) => {
-      if (effect.topXOriginalsProfile !== true) {
-        return ok(
-          ctx.api,
-          params(
-            ['Defined', 'Remembered'],
-            ['Amount', 'All'],
-            ['CopyCard', 'True'],
-            ['WithoutManaCost', 'True'],
-          ),
-        );
-      }
-      return {
-        ok: true,
-        value: {
-          ability: {
-            api: 'Dig',
-            params: params(
-              ['Defined', 'You'],
-              ['DigNum', 'X'],
-              ['ChangeNum', 'All'],
-              ['DestinationZone', 'Exile'],
-              ['RememberChanged', 'True'],
-            ),
-          },
-          follow: [
-            {
-              api: 'Play',
-              params: params(
-                ['Valid', 'Card.IsRemembered+YouOwn'],
-                ['ValidZone', 'Exile'],
-                ['ValidSA', 'Instant.cmcLEX,Sorcery.cmcLEX'],
-                ['Controller', 'You'],
-                ['WithoutManaCost', 'True'],
-                ['Optional', 'True'],
-                ['Amount', 'All'],
-              ),
-            },
-            {
-              api: 'ChangeZoneAll',
-              params: params(
-                ['Origin', 'Exile'],
-                ['Destination', 'Graveyard'],
-                ['ChangeType', 'Card.IsRemembered+YouOwn'],
-              ),
-            },
-            { api: 'Cleanup', params: params(['ClearRemembered', 'True']) },
-          ],
-          supportingLines: ['SVar:X:Count$xPaid'],
-          cleansRemembered: true,
-        },
-      };
-    },
-  },
   scry: {
     /**
      * The one row in this file that is not taken on faith. Every other carries
@@ -1576,6 +2020,12 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     deckHas: null,
     script: (effect, ctx) => ok(ctx.api, params(['Amount', String(effect.count)])),
   },
+  explore: {
+    api: 'Explore',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ok(ctx.api, params(['Defined', 'Self'])),
+  },
   proliferate: {
     api: 'Proliferate',
     targets: [],
@@ -1604,9 +2054,23 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'noTarget',
       'targetCardInYourGraveyard',
       'targetCardInAGraveyard',
+      'targetCardInOpponentsGraveyard',
     ],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.players !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.players`,
+              'a players-scoped graveyard return has no exact Forge mapping yet',
+            ),
+          ],
+        };
+      }
       if (effect.fromBattlefieldThisTurn === true) {
         return ok('ChangeZone', [
           ...params(
@@ -1618,6 +2082,27 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       }
       if (effect.scope === undefined) {
         const arrival = effect.alsoBecomes;
+        const mvCap = effect.ifManaValueAtMost;
+        let mvParams: readonly ForgeParam[] = [];
+        const supportingLines: string[] = [];
+        if (mvCap !== undefined) {
+          const bound = isLiteralAmount(mvCap) ? String(mvCap) : ctx.computed.numeral(mvCap);
+          if (bound === null) {
+            return {
+              ok: false,
+              rejections: [
+                rejection(
+                  'UNMAPPED_EFFECT_KIND',
+                  ctx.cardId,
+                  `${ctx.path}.ifManaValueAtMost`,
+                  'this mana-value cap on graveyard reanimation has no exported Forge spelling',
+                ),
+              ],
+            };
+          }
+          mvParams = params(['ConditionCheckSVar', 'TargetMV'], ['ConditionSVarCompare', `LE${bound}`]);
+          supportingLines.push('SVar:TargetMV:Targeted$CardManaCost');
+        }
         const ability: ForgeAbility = {
           api: 'ChangeZone',
           params: [
@@ -1627,25 +2112,33 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               ['Destination', FORGE_CARD_DESTINATIONS[effect.destination ?? 'battlefield']],
             ),
             ...(effect.control === 'you' ? params(['GainControl', 'True']) : []),
+            ...mvParams,
             ...(arrival === undefined ? [] : params(['StaticEffect', 'Animate'])),
           ],
         };
-        if (arrival === undefined) return { ok: true, value: { ability } };
-        return {
-          ok: true,
-          value: {
-            ability,
-            supportingLines: [
-              `SVar:Animate:Mode$ Continuous | Affected$ Card.IsRemembered${
-                arrival.subtypes === undefined ? '' : ` | AddType$ ${arrival.subtypes.join(',')}`
-              }${
-                arrival.colors === undefined
-                  ? ''
-                  : ` | AddColor$ ${arrival.colors.map((color) => FORGE_COLOR_PROPERTIES[color]).join(',')}`
-              }`,
-            ],
-          },
-        };
+        if (arrival !== undefined) {
+          supportingLines.push(
+            `SVar:Animate:Mode$ Continuous | Affected$ Card.IsRemembered${
+              arrival.subtypes === undefined ? '' : ` | AddType$ ${arrival.subtypes.join(',')}`
+            }${
+              arrival.colors === undefined
+                ? ''
+                : ` | AddColor$ ${arrival.colors.map((color) => FORGE_COLOR_PROPERTIES[color]).join(',')}`
+            }`,
+          );
+        }
+        return supportingLines.length === 0
+          ? { ok: true, value: { ability } }
+          : { ok: true, value: { ability, supportingLines } };
+      }
+      if (effect.scope === 'artifactAndEnchantmentCardsInAllGraveyards') {
+        return ok(ctx.api, [
+          ...params(
+            ['ChangeType', 'Artifact,Enchantment'],
+            ['Origin', 'Graveyard'],
+            ['Destination', FORGE_CARD_DESTINATIONS[effect.destination ?? 'battlefield']],
+          ),
+        ]);
       }
       if (effect.scope === 'creatureCardsInAllGraveyards') {
         return ok(ctx.api, [
@@ -1658,7 +2151,12 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ]);
       }
       if (isSpaceScope(effect.scope)) return spaceScopeZoneMoveRejection(ctx, effect.scope);
-      if (effect.scope === 'targetAndPermanentsItsPlayerControls') {
+      if (
+        effect.scope === 'targetAndPermanentsItsPlayerControls' ||
+        effect.scope === 'targetAndCreaturesSharingColor' ||
+        effect.scope === 'targetAndCreaturesSharingName' ||
+        effect.scope === 'targetAndPermanentsSharingName'
+      ) {
         return unwritableSweepRejection(ctx, effect.scope, undefined);
       }
       return ok(FORGE_SCOPED_EFFECT_APIS[effect.scope], [
@@ -1680,7 +2178,12 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   fight: {
     api: 'Fight',
-    targets: ['targetCreatureYouDontControl', 'targetCreatureDefendingPlayerControls'],
+    targets: [
+      'targetCreatureYouDontControl',
+      'targetCreatureDefendingPlayerControls',
+      'thatCreature',
+      'targetCreature',
+    ],
     deckHas: null,
     // Affectionate Indrik, verbatim: `DB$ Fight | Defined$ TriggeredCardLKICopy
     // | ValidTgts$ Creature.YouDontCtrl`. `Defined$` is the other fighter, and
@@ -1698,6 +2201,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     script: (effect, ctx) => {
       if (effect.fighter === undefined) {
         return ok(ctx.api, [...params(['Defined', 'TriggeredCardLKICopy']), ...ctx.targeting]);
+      }
+      if (effect.fighter.kind === 'thatCreature' || effect.target.kind === 'thatCreature') {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.fighter`,
+              'a fighter named by an earlier effect has no source-proven Forge spelling',
+            ),
+          ],
+        };
       }
       const fighterTargets = FORGE_VALID_TARGETS.targetCreatureYouControl;
       if (fighterTargets === null) {
@@ -1720,7 +2236,12 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
               params: [
                 ...params(['Defined', 'ParentTarget']),
                 ...ctx.targeting,
-                ...params(['TgtPrompt', "Select target creature you don't control"]),
+                ...params([
+                  'TgtPrompt',
+                  effect.target.kind === 'targetCreature'
+                    ? 'Select another target creature'
+                    : "Select target creature you don't control",
+                ]),
               ],
             },
           ],
@@ -1812,6 +2333,123 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ),
       ),
   },
+  revealTopCardMayCastSharingType: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a type-sharing free cast of the revealed top card has no source-proven Forge form',
+        ),
+      ],
+    }),
+  },
+  exileTopCardsMayPlay: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exiling the top cards with a permission to play them has no source-proven Forge form',
+        ),
+      ],
+    }),
+  },
+  exileTopCardsPutOntoBattlefield: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exiling the top cards and putting any number of them onto the battlefield has no source-proven Forge form',
+        ),
+      ],
+    }),
+  },
+  canAttackThisTurnAsThoughNoDefender: {
+    api: 'Effect',
+    targets: ['selfCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a one-turn permission to attack despite defender has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  revealTopCardsToHandMatching: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (effect, ctx) => {
+      const type =
+        canonicalJson(effect.filter) === '{"cardTypes":["land"]}'
+          ? 'Land'
+          : canonicalJson(effect.filter) === '{"cardTypes":["creature"]}'
+            ? 'Creature'
+            : canonicalJson(effect.filter) === '{"cardTypes":["artifact"]}'
+              ? 'Artifact'
+              : undefined;
+      if (type === undefined)
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'this take-all top-library selection has no exact source-attested Forge Dig export profile',
+            ),
+          ],
+        };
+      return ok(
+        ctx.api,
+        params(
+          ['DigNum', String(effect.count)],
+          ['Reveal', 'True'],
+          ['ChangeNum', 'All'],
+          ['ChangeValid', type],
+          ['DestinationZone2', 'Graveyard'],
+        ),
+      );
+    },
+  },
+  revealTopCardToHandIfMatching: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'conditional top-library reveal to hand has no Forge script form here',
+        ),
+      ],
+    }),
+  },
   revealUntilCreatureCards: {
     api: 'DigUntil',
     targets: [],
@@ -1859,6 +2497,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'selfPermanent',
       'targetCardInYourGraveyard',
       'targetCardInAGraveyard',
+      'targetCardInOpponentsGraveyard',
     ],
     deckHas: null,
     script: (effect, ctx) =>
@@ -1919,6 +2558,43 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.spentRider !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.spentRider`,
+              'mana that grants haste to the creature spell it is spent on is not exported',
+            ),
+          ],
+        };
+      }
+      if (effect.spendRestriction === 'notForNonartifactSpells') {
+        return ok(ctx.api, params(['Produced', 'C'], ['RestrictValid', 'CantCastNonArtifactSpells']));
+      }
+      if (effect.spendRestriction === 'creatureSpellOfChosenType') {
+        return ok(ctx.api, params(['Produced', 'Any'], ['RestrictValid', 'Creature.ChosenType']));
+      }
+      if (effect.spendRestriction === 'onlyForInstantOrSorcerySpells') {
+        const produced = isStaticManaProduces(effect.produces)
+          ? effect.produces.map((color) => FORGE_MANA_PRODUCED[color]).join(' ')
+          : 'Any';
+        const amount = forgeNumber(effect.amount, ctx.computed);
+        const qty: readonly ForgeParam[] =
+          amount === null || amount === '1' ? [] : params(['Amount', amount]);
+        return ok(ctx.api, [...params(['Produced', produced], ['RestrictValid', 'Instant,Sorcery']), ...qty]);
+      }
+      if (effect.spendRestriction === 'onlyForKickedSpells') {
+        const produced = isStaticManaProduces(effect.produces)
+          ? effect.produces.map((color) => FORGE_MANA_PRODUCED[color]).join(' ')
+          : 'Any';
+        const amount = forgeNumber(effect.amount, ctx.computed);
+        const qty: readonly ForgeParam[] =
+          amount === null || amount === '1' ? [] : params(['Amount', amount]);
+        return ok(ctx.api, [...params(['Produced', produced], ['RestrictValid', 'Spell.kicked']), ...qty]);
+      }
       if (effect.distribution === 'anyCombinationOfColors') {
         return {
           ok: true,
@@ -1930,6 +2606,9 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
             supportingLines: ['SVar:X:Count$Valid Creature.withDefender+YouCtrl'],
           },
         };
+      }
+      if (!isStaticManaProduces(effect.produces)) {
+        return computedRejection(ctx.cardId, `${ctx.path}.produces`);
       }
       const produced = effect.produces.map((color) => FORGE_MANA_PRODUCED[color]);
       if (effect.distribution === 'fixed') return ok(ctx.api, params(['Produced', produced.join(' ')]));
@@ -1952,6 +2631,74 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if ('castInstantAndSorceryFromGraveyardExile' in effect.emblem) {
+        return {
+          ok: false as const,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.emblem`,
+              'castInstantAndSorceryFromGraveyardExile emblem has no exact Forge mapping yet',
+            ),
+          ],
+        };
+      }
+      if ('beginCombatArtifactAnimation' in effect.emblem) {
+        const suffix = ctx.path.replace(/[^A-Za-z0-9]/g, '');
+        const triggerName = `EmblemArtifactCombat${suffix}`;
+        const counterName = `EmblemArtifactCounters${suffix}`;
+        const placement = transpileEffect(
+          { kind: 'putThreeCountersAndAnimateArtifact', target: { kind: 'targetArtifactYouControl' } },
+          ctx.cardId,
+          `${ctx.path}.emblem`,
+        );
+        if (!placement.ok) return placement;
+        return {
+          ok: true,
+          value: {
+            ability: {
+              api: ctx.api,
+              params: params(
+                ['Name', effect.emblem.name],
+                ['Triggers', triggerName],
+                ['Duration', 'Permanent'],
+              ),
+            },
+            supportingLines: [
+              `SVar:${triggerName}:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ ${counterName} | TriggerDescription$ At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.`,
+              `SVar:${counterName}:${renderSubAbility(placement.value.ability)}`,
+              ...(placement.value.supportingLines ?? []),
+            ],
+          },
+        };
+      }
+      if ('abilities' in effect.emblem || 'triggers' in effect.emblem) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.emblem`,
+              'an emblem carrying static or triggered abilities has no Forge script form here',
+            ),
+          ],
+        };
+      }
+      if (!('grantsManaAbility' in effect.emblem)) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.emblem`,
+              'this emblem shape has no Forge script form here',
+            ),
+          ],
+        };
+      }
       const grant = effect.emblem.grantsManaAbility;
       const subtype = grant.filter.subtypes[0];
       const color = grant.produces[0];
@@ -1974,6 +2721,65 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           supportingLines: [
             `SVar:${staticName}:Mode$ Continuous | Affected$ ${subtype}.YouCtrl | AffectedZone$ Battlefield | AddAbility$ ${abilityName} | Description$ ${subtype}s you control have "{T}: Add ${symbols}."`,
             `SVar:${abilityName}:AB$ Mana | Cost$ T | Produced$ ${FORGE_MANA_PRODUCED[color]} | Amount$ ${String(grant.amount)} | SpellDescription$ Add ${symbols}.`,
+          ],
+        },
+      };
+    },
+  },
+  giveEmblem: {
+    api: 'Effect',
+    targets: ['targetOpponent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'an emblem given to a targeted player has no Forge script form here',
+        ),
+      ],
+    }),
+  },
+  putThreeCountersAndAnimateArtifact: {
+    api: 'PutCounter',
+    targets: ['targetArtifactYouControl'],
+    deckHas: null,
+    script: (_effect, ctx) => {
+      const animateName = `ArtifactRobot${ctx.path.replace(/[^A-Za-z0-9]/g, '')}`;
+      return {
+        ok: true,
+        value: {
+          ability: {
+            api: ctx.api,
+            params: [
+              ...ctx.targeting,
+              ...params(['CounterType', 'P1P1'], ['CounterNum', '3'], ['SubAbility', animateName]),
+            ],
+          },
+          supportingLines: [
+            `SVar:${animateName}:DB$ Animate | Defined$ Targeted.!Creature | Power$ 0 | Toughness$ 0 | Types$ Artifact,Creature,Robot | Duration$ Permanent`,
+          ],
+        },
+      };
+    },
+  },
+  untapArtifactOrCreatureAndCounterIfArtifactCreature: {
+    api: 'Untap',
+    targets: ['targetPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => {
+      const counterName = `ArtifactCreatureCounter${ctx.path.replace(/[^A-Za-z0-9]/g, '')}`;
+      return {
+        ok: true,
+        value: {
+          ability: {
+            api: ctx.api,
+            params: [...ctx.targeting, ...params(['SubAbility', counterName])],
+          },
+          supportingLines: [
+            `SVar:${counterName}:DB$ PutCounter | Defined$ Targeted.Artifact+Creature | CounterType$ P1P1 | CounterNum$ 1`,
           ],
         },
       };
@@ -2075,6 +2881,22 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           'SVar:DBDig:DB$ Dig | DigNum$ 1 | Defined$ Player.IsRemembered | ChangeNum$ All | ChangeValid$ Card.NamedByRememberedPlayer | Reveal$ True',
         ],
       },
+    }),
+  },
+  searchLibraryThenOwnerNamesCard: {
+    api: 'NameCard',
+    targets: ['triggeringPlayer'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'the damaged player naming a card after the controller searches that library has no source-proven Forge form',
+        ),
+      ],
     }),
   },
   nameNonlandCardAndExileMatchingOpponentZones: {
@@ -2202,6 +3024,22 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       };
     },
   },
+  shuffleTargetCardsFromGraveyardIntoLibrary: {
+    api: 'ChangeZone',
+    targets: ['targetPlayer'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'shuffleTargetCardsFromGraveyardIntoLibrary has no exported Forge form',
+        ),
+      ],
+    }),
+  },
   searchLibrary: {
     // Demonic Tutor's line: `ChangeZone | Origin$ Library | Destination$ Hand |
     // ChangeType$ Card | ChangeNum$ 1 | Hidden$ True`. `Hidden$ True` is what
@@ -2224,6 +3062,72 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.countIfSpellMastery !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.countIfSpellMastery`,
+              'searchLibrary with Spell mastery count override has no exact Forge mapping yet',
+            ),
+          ],
+        };
+      }
+      if (effect.anyNumber !== undefined || effect.castFoundWithoutManaUntilEndOfTurn !== undefined) {
+        if (
+          effect.anyNumber !== true ||
+          effect.castFoundWithoutManaUntilEndOfTurn !== true ||
+          effect.destination !== 'exile' ||
+          canonicalJson(effect.filter) !== canonicalJson({ excludeCardTypes: ['land'], colorless: true }) ||
+          Object.entries(effect).some(
+            ([key, value]) =>
+              value !== undefined &&
+              !['kind', 'filter', 'destination', 'anyNumber', 'castFoundWithoutManaUntilEndOfTurn'].includes(
+                key,
+              ),
+          )
+        )
+          return {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                ctx.path,
+                'any-number search and free casting require the exact colorless nonland exile search',
+              ),
+            ],
+          };
+        const suffix = ctx.path.replace(/[^A-Za-z0-9]/g, '');
+        const permission = `SearchPermission${suffix}`;
+        const playable = `SearchPlayable${suffix}`;
+        const cleanup = `SearchCleanup${suffix}`;
+        return {
+          ok: true,
+          value: {
+            ability: {
+              api: ctx.api,
+              params: params(
+                ['Origin', 'Library'],
+                ['Destination', 'Exile'],
+                ['ChangeType', 'Card.nonLand+Colorless'],
+                ['ChangeNum', 'X'],
+                ['RememberChanged', 'True'],
+                ['SubAbility', permission],
+              ),
+            },
+            supportingLines: [
+              'SVar:X:Count$ValidLibrary Card.YouOwn+nonLand+Colorless',
+              `SVar:${permission}:DB$ Effect | StaticAbilities$ ${playable} | RememberObjects$ Remembered | ForgetOnMoved$ Exile | SubAbility$ ${cleanup}`,
+              `SVar:${playable}:Mode$ Continuous | Affected$ Card.IsRemembered+nonLand | AffectedZone$ Exile | MayPlay$ True | MayPlayWithoutManaCost$ True`,
+              `SVar:${cleanup}:DB$ Cleanup | ClearRemembered$ True`,
+            ],
+            cleansRemembered: true,
+          },
+        };
+      }
       const quotaTypes =
         effect.filterQuotas?.map((quota) => (quota.count === 1 ? forgeSearchType(quota.filter) : null)) ??
         null;
@@ -2515,11 +3419,61 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       );
     },
   },
+  blinkPermanent: {
+    api: 'ChangeZone',
+    targets: ['targetCreatureYouControl'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection('UNMAPPED_EFFECT_KIND', ctx.cardId, ctx.path, 'a blink has no source-proven Forge script'),
+      ],
+    }),
+  },
+  pairCreatures: {
+    api: 'Pair',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a soulbond pairing has no source-proven Forge script',
+        ),
+      ],
+    }),
+  },
   chooseFromBattlefield: {
     api: 'ChangeZone',
     targets: [],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.surveilIfAnotherDesertReturned === true) {
+        return {
+          ok: true,
+          value: {
+            ability: {
+              api: ctx.api,
+              params: params(
+                ['Origin', 'Battlefield'],
+                ['Destination', 'Hand'],
+                ['Hidden', 'True'],
+                ['Mandatory', 'True'],
+                ['ChangeType', 'Land.YouCtrl'],
+                ['RememberLKI', 'True'],
+                ['SubAbility', 'DBSurveil'],
+              ),
+            },
+            supportingLines: [
+              'SVar:DBSurveil:DB$ Surveil | Amount$ 1 | ConditionDefined$ RememberedLKI | ConditionPresent$ Desert.Other | SubAbility$ DBCleanup',
+              'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+            ],
+          },
+        };
+      }
       const changeType = forgeSweepSelector('permanentsYouControl', effect.filter);
       if (changeType === null) {
         return {
@@ -2569,6 +3523,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [
       'noTarget',
       'targetPlayer',
+      'thatPlayer',
       'targetOpponent',
       'triggeringPlayer',
       'thatCreaturesController',
@@ -2579,6 +3534,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     // bare `noTarget` is the resolving controller (Thoughtflare), so it writes
     // `Defined$ You` without turning the spell into a targeted one.
     script: (effect, ctx) => {
+      if (effect.unlessDiscardCardType !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.unlessDiscardCardType`,
+              'discardCards with unlessDiscardCardType has no exported Forge form',
+            ),
+          ],
+        };
+      }
       const targeting =
         effect.players !== undefined
           ? params(['Defined', FORGE_PLAYER_SCOPE_DEFINED[effect.players]])
@@ -2586,7 +3554,8 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
             ? params(['Defined', 'You'])
             : ctx.targeting;
       if (effect.count === 'all') return ok(ctx.api, [...targeting, ...params(['Mode', 'Hand'])]);
-      const count = effect.countFrom === 'chosenX' ? 'X' : String(effect.count);
+      const count =
+        effect.countFrom === 'chosenX' || effect.countFrom === 'timesKicked' ? 'X' : String(effect.count);
       const ability = {
         api: ctx.api,
         params: [
@@ -2596,7 +3565,9 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       };
       return effect.countFrom === 'chosenX'
         ? { ok: true, value: { ability, supportingLines: ['SVar:X:Count$xPaid'] } }
-        : { ok: true, value: { ability } };
+        : effect.countFrom === 'timesKicked'
+          ? { ok: true, value: { ability, supportingLines: ['SVar:X:Count$KickedTimes'] } }
+          : { ok: true, value: { ability } };
     },
   },
   /**
@@ -2611,7 +3582,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
    */
   chooseDiscard: {
     api: 'Discard',
-    targets: ['targetOpponent'],
+    targets: ['targetOpponent', 'targetPlayer'],
     deckHas: null,
     script: (effect, ctx) => {
       // Duress's narrow half goes in `DiscardValid$`, which Forge 2.0.14's
@@ -2647,171 +3618,6 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           ['Mode', 'RevealYouChoose'],
         ),
       ]);
-    },
-  },
-  /**
-   * The two linked revealed-hand shapes shipped on Mindclaw Shaman and
-   * Shimian Specter. Forge keeps the reveal, choice and use of the chosen
-   * object/name in one sub-ability chain, just as the kernel keeps them in one
-   * pending record; splitting the link would let a later effect read an
-   * unrelated card or leaked name.
-   */
-  chooseFromRevealedHand: {
-    api: 'RevealHand',
-    targets: ['targetOpponent', 'triggeringPlayer'],
-    deckHas: null,
-    script: (effect, ctx) => {
-      if (effect.outcome.kind === 'mayCastWithoutPayingManaCost') {
-        if (effect.target.kind !== 'targetOpponent') {
-          return {
-            ok: false,
-            rejections: [
-              rejection(
-                'UNMAPPED_EFFECT_KIND',
-                ctx.cardId,
-                `${ctx.path}.target`,
-                'Forge revealed-hand free casting is source-attested here only for Mindclaw Shaman targeting an opponent',
-              ),
-            ],
-          };
-        }
-        const kinds = effect.filter.cardTypes ?? [];
-        const unsupported =
-          kinds.length !== 2 ||
-          !kinds.includes('instant') ||
-          !kinds.includes('sorcery') ||
-          effect.filter.subtypes !== undefined ||
-          effect.filter.supertypes !== undefined ||
-          effect.filter.colors !== undefined ||
-          effect.filter.keywords !== undefined ||
-          effect.filter.maxManaValue !== undefined ||
-          effect.filter.excludeCardTypes !== undefined ||
-          effect.filter.names !== undefined;
-        if (unsupported) {
-          return {
-            ok: false,
-            rejections: [
-              rejection(
-                'UNMAPPED_EFFECT_KIND',
-                ctx.cardId,
-                `${ctx.path}.filter`,
-                "Forge Play from a revealed hand is source-attested here only for Mindclaw Shaman's instant-or-sorcery ValidSA selector",
-              ),
-            ],
-          };
-        }
-        return {
-          ok: true,
-          value: {
-            ability: { api: ctx.api, params: ctx.targeting },
-            follow: [
-              {
-                api: 'Play',
-                params: params(
-                  ['Valid', 'Card.TargetedPlayerCtrl'],
-                  ['ValidSA', kinds.map((kind) => FORGE_CARD_TYPES[kind]).join(',')],
-                  ['ValidZone', 'Hand'],
-                  ['WithoutManaCost', 'True'],
-                  ['Optional', 'True'],
-                ),
-              },
-            ],
-          },
-        };
-      }
-
-      if (effect.target.kind !== 'triggeringPlayer') {
-        return {
-          ok: false,
-          rejections: [
-            rejection(
-              'UNMAPPED_EFFECT_KIND',
-              ctx.cardId,
-              `${ctx.path}.target`,
-              "Forge remembered-name purging is source-attested here only for Shimian Specter's triggering player",
-            ),
-          ],
-        };
-      }
-
-      const excluded = effect.filter.excludeCardTypes ?? [];
-      const unsupported =
-        excluded.length !== 1 ||
-        excluded[0] !== 'land' ||
-        effect.filter.cardTypes !== undefined ||
-        effect.filter.subtypes !== undefined ||
-        effect.filter.supertypes !== undefined ||
-        effect.filter.colors !== undefined ||
-        effect.filter.keywords !== undefined ||
-        effect.filter.maxManaValue !== undefined ||
-        effect.filter.names !== undefined;
-      if (unsupported) {
-        return {
-          ok: false,
-          rejections: [
-            rejection(
-              'UNMAPPED_EFFECT_KIND',
-              ctx.cardId,
-              `${ctx.path}.filter`,
-              "Forge remembered-name choice is source-attested here only for Shimian Specter's nonland selector",
-            ),
-          ],
-        };
-      }
-      return {
-        ok: true,
-        value: {
-          ability: { api: ctx.api, params: ctx.targeting },
-          follow: [
-            {
-              api: 'ChooseCard',
-              params: params(
-                ['Choices', 'Card.nonLand+OwnedBy TriggeredTarget'],
-                ['ChoiceZone', 'Hand'],
-                ['RememberChosen', 'True'],
-              ),
-            },
-            {
-              api: 'ChangeZoneAll',
-              params: params(
-                ['Origin', 'Graveyard'],
-                ['Destination', 'Exile'],
-                ['Defined', 'TriggeredTarget'],
-                ['ChangeType', 'Remembered.sameName'],
-              ),
-            },
-            {
-              api: 'ChangeZone',
-              params: params(
-                ['Origin', 'Hand'],
-                ['Destination', 'Exile'],
-                ['DefinedPlayer', 'TriggeredTarget'],
-                ['ChangeType', 'Remembered.sameName'],
-                ['ChangeNum', 'NumInHand'],
-                ['Chooser', 'You'],
-              ),
-            },
-            {
-              api: 'ChangeZone',
-              params: params(
-                ['Origin', 'Library'],
-                ['Destination', 'Exile'],
-                ['DefinedPlayer', 'TriggeredTarget'],
-                ['ChangeType', 'Remembered.sameName'],
-                ['ChangeNum', 'NumInLib'],
-                ['Chooser', 'You'],
-                ['Shuffle', 'True'],
-              ),
-            },
-            { api: 'Cleanup', params: params(['ClearRemembered', 'True']) },
-          ],
-          supportingLines: [
-            'SVar:NumInHand:Count$Valid Remembered.sameName+inZoneHand',
-            'SVar:NumInLib:Count$Valid Remembered.sameName+inZoneLibrary',
-          ],
-          cleansRemembered: true,
-        },
-      };
     },
   },
   // `gainLife`'s row with Forge's other life API, and the same three parts.
@@ -2872,6 +3678,166 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       return ok(ctx.api, params(['Defined', defined], ['LifeAmount', life]));
     },
   },
+  takeExtraTurn: {
+    api: 'AddTurn',
+    targets: ['targetPlayer', 'noTarget'],
+    deckHas: null,
+    script: (_effect, ctx) => ok(ctx.api, [...ctx.targeting, ...params(['NumTurns', '1'])]),
+  },
+  setPlayerLifeTotal: {
+    api: 'SetLife',
+    targets: ['targetPlayer', 'targetOpponent'],
+    deckHas: null,
+    script: (effect, ctx) => {
+      const life = forgeNumber(effect.amount, ctx.computed);
+      if (life === null) return computedRejection(ctx.cardId, `${ctx.path}.amount`);
+      return ok(ctx.api, [...ctx.targeting, ...params(['LifeAmount', life])]);
+    },
+  },
+  creatureAttacksSourceNextTurnIfAble: {
+    api: 'Effect',
+    targets: ['targetCreatureOpponentControls'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a next-turn attack requirement on one creature naming the source planeswalker has no Forge script form here',
+        ),
+      ],
+    }),
+  },
+  animateTargetLands: {
+    api: 'Animate',
+    targets: ['targetPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a land animation that untaps its targets and lasts without an end has no Forge script form here',
+        ),
+      ],
+    }),
+  },
+  creaturesAttackSourceNextTurnIfAble: {
+    api: 'Effect',
+    targets: ['targetOpponent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a next-turn attack requirement naming the source planeswalker has no Forge script form here',
+        ),
+      ],
+    }),
+  },
+  givePoisonCounters: {
+    api: 'Poison',
+    targets: ['targetPlayer', 'targetOpponent', 'noTarget', 'triggeringPlayer'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'giving a player poison counters has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  blocksSourceThisTurnIfAble: {
+    api: 'Effect',
+    targets: ['targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a block requirement naming the ability source has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  canBlockAdditionalCreatureThisTurn: {
+    api: 'Effect',
+    targets: ['selfCreature', 'targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'canBlockAdditionalCreatureThisTurn has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  mustBeBlockedThisTurnIfAble: {
+    api: 'Effect',
+    targets: ['selfCreature', 'targetCreature', 'thatCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'mustBeBlockedThisTurnIfAble has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  watchCreatureDiesThisTurn: {
+    api: 'DelayedTrigger',
+    targets: ['targetCreature', 'targetCreatureYouDontControl', 'thatCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'watchCreatureDiesThisTurn has no exported Forge form',
+        ),
+      ],
+    }),
+  },
+  cantBlockSourceThisTurn: {
+    api: 'Effect',
+    targets: ['targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a block restriction naming the ability source has no exported Forge form',
+        ),
+      ],
+    }),
+  },
   loseGame: {
     api: 'LosesGame',
     targets: ['targetPlayer', 'triggeringPlayer'],
@@ -2882,7 +3848,57 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'WinsGame',
     targets: [],
     deckHas: null,
-    script: (_effect, ctx) => ok(ctx.api, params(['Defined', 'You'])),
+    script: (effect, ctx) =>
+      effect.onlyIfLibraryEmpty === true
+        ? {
+            ok: true,
+            value: {
+              ability: {
+                api: ctx.api,
+                params: params(
+                  ['Defined', 'You'],
+                  ['ConditionCheckSVar', 'X'],
+                  ['ConditionSVarCompare', 'EQ0'],
+                ),
+              },
+              supportingLines: ['SVar:X:Count$ValidLibrary Card.YouOwn'],
+            },
+          }
+        : ok(ctx.api, params(['Defined', 'You'])),
+  },
+  exileColoredPermanentsManaValueChosenX: {
+    api: 'ChangeZoneAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => {
+      const scripted = ok(
+        ctx.api,
+        params(
+          ['UseAllOriginZones', 'True'],
+          ['ChangeType', 'Permanent.nonColorless+cmcLEX'],
+          ['Origin', 'Battlefield'],
+          ['Destination', 'Exile'],
+        ),
+      );
+      return scripted.ok
+        ? { ...scripted, value: { ...scripted.value, supportingLines: ['SVar:X:Count$xPaid'] } }
+        : scripted;
+    },
+  },
+  chooseUpToSevenPermanentsFromHand: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) =>
+      ok(
+        ctx.api,
+        params(
+          ['Origin', 'Hand'],
+          ['Destination', 'Battlefield'],
+          ['ChangeType', 'Permanent'],
+          ['ChangeNum', '7'],
+        ),
+      ),
   },
   // Fog, copied from Forge master `forge-gui/res/cardsfolder/f/fog.txt`, whose
   // whole ability line is `A:SP$ Fog | SpellDescription$ Prevent all combat
@@ -2927,6 +3943,32 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         supportingLines: [
           'SVar:RPrevent:Event$ DamageDone | Prevent$ True | IsCombat$ True | ActiveZones$ Command | ValidTarget$ You | Description$ Prevent all combat damage that would be dealt to you this turn.',
         ],
+      },
+    }),
+  },
+  transformCreatureUntilEndOfTurn: {
+    api: 'Animate',
+    targets: ['targetCreature', 'targetPlayer'],
+    deckHas: null,
+    script: (effect, ctx) => ({
+      ok: true,
+      value: {
+        ability: {
+          api: ctx.api,
+          params: params(
+            ['Power', String(effect.power)],
+            ['Toughness', String(effect.toughness)],
+            ['Types', effect.subtypes.join(',')],
+            ['OverwriteTypes', 'True'],
+            ['Colors', effect.colors.map((c) => FORGE_COLOR_WORDS[c]).join(',')],
+            ['OverwriteColors', 'True'],
+            ['RemoveAllAbilities', 'True'],
+            ...(effect.scope === 'creaturesThatPlayerControls'
+              ? [['Defined', 'Creature.ControlledByTargeted'] as const]
+              : []),
+          ),
+        },
+        supportingLines: [],
       },
     }),
   },
@@ -2994,25 +4036,41 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'Effect',
     targets: ['targetCreature'],
     deckHas: null,
-    script: (_effect, ctx) => ({
-      ok: true,
-      value: {
-        ability: {
-          api: ctx.api,
-          params: [
-            ...ctx.targeting,
-            ...params(
-              ['ReplacementEffects', 'RPrevent'],
-              ['RememberObjects', 'Targeted'],
-              ['ExileOnMoved', 'Battlefield'],
-            ),
-          ],
-        },
-        supportingLines: [
-          'SVar:RPrevent:Event$ DamageDone | Prevent$ True | ValidTarget$ Card.IsRemembered | Description$ Prevent all damage that would be dealt to that creature this turn.',
-        ],
-      },
-    }),
+    // `selfPermanent` (27c49c42c8) resolves to `Defined$ Self` before this
+    // table, where `RememberObjects$ Targeted` would remember nothing, so it is
+    // refused here rather than written wrong (#433: not mirrored in Forge).
+    script: (effect, ctx) =>
+      effect.target.kind === 'selfPermanent'
+        ? {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_TARGET_FOR_EFFECT',
+                ctx.cardId,
+                `${ctx.path}.target.kind`,
+                'Forge mapping for "preventAllDamageToTarget" does not cover target "selfPermanent"',
+              ),
+            ],
+          }
+        : {
+            ok: true,
+            value: {
+              ability: {
+                api: ctx.api,
+                params: [
+                  ...ctx.targeting,
+                  ...params(
+                    ['ReplacementEffects', 'RPrevent'],
+                    ['RememberObjects', 'Targeted'],
+                    ['ExileOnMoved', 'Battlefield'],
+                  ),
+                ],
+              },
+              supportingLines: [
+                'SVar:RPrevent:Event$ DamageDone | Prevent$ True | ValidTarget$ Card.IsRemembered | Description$ Prevent all damage that would be dealt to that creature this turn.',
+              ],
+            },
+          },
   },
   // `AB$ Pump | KW$ Flying`, which is the same Forge API the P/T version uses
   // with the deltas left off and a keyword put on: Forge's `Pump` is
@@ -3059,6 +4117,9 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           .join(' & '),
       ]);
       if (effect.scope === undefined) {
+        if (effect.duration === 'untilYourNextTurn') {
+          return ok(ctx.api, [...ctx.targeting, ...granted, ...params(['Duration', 'UntilYourNextTurn'])]);
+        }
         if (effect.removeKeywordAbility === undefined) return ok(ctx.api, [...ctx.targeting, ...granted]);
         return {
           ok: true,
@@ -3071,7 +4132,15 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           },
         };
       }
-      const group = sweepSelection(ctx, effect.scope, effect.scopeFilter);
+      const group =
+        effect.scope === 'permanentsYouControl' &&
+        effect.scopeFilter === undefined &&
+        (effect.keyword === 'indestructible' ||
+          (effect.keyword === 'hexproof' &&
+            effect.additionalKeywords?.length === 1 &&
+            effect.additionalKeywords[0] === 'indestructible'))
+          ? params(['ValidCards', 'Permanent.YouCtrl'])
+          : sweepSelection(ctx, effect.scope, effect.scopeFilter);
       if (group === null) return unwritableSweepRejection(ctx, effect.scope, effect.scopeFilter);
       return ok('PumpAll', [...group, ...granted]);
     },
@@ -3099,11 +4168,40 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   // `AILogic$ Pump` is on 30 of the 206 and is not written here. It steers the
   // AI rather than the rule, and the majority omit it; a row that cannot see
   // whether the card is worth the hint should not invent one.
+  cantBeRegeneratedThisTurn: {
+    api: 'Effect',
+    targets: ['thatCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          `${ctx.path}.kind`,
+          'a creature that cannot be regenerated this turn has no Forge script mapping yet',
+        ),
+      ],
+    }),
+  },
   cantBeBlockedThisTurn: {
     api: 'Effect',
-    targets: ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'thatCreature'],
+    targets: ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'thatCreature', 'noTarget'],
     deckHas: null,
     script: (effect, ctx) => {
+      if (effect.allCreatures === true || effect.scope !== undefined || effect.by !== undefined) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              'a scoped, token-restricted, or all-creatures turn-long unblockable rule has no source-proven Forge form',
+            ),
+          ],
+        };
+      }
       const self = effect.target.kind === 'selfCreature';
       const retained = effect.target.kind === 'thatCreature';
       return {
@@ -3194,7 +4292,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   attacksThisTurnIfAble: {
     api: 'Effect',
-    targets: ['targetCreature', 'thatCreature'],
+    targets: ['targetCreature', 'targetCreatureOpponentControls', 'thatCreature'],
     deckHas: null,
     // Incite in Forge 2.0.14 creates a remembered battlefield effect whose
     // supporting static carries the actual MustAttack rule. `Defined$` is not
@@ -3222,7 +4320,15 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: ['targetCreature', 'noTarget'],
     deckHas: null,
     script: (effect, ctx) => {
-      const restriction = params(['IsCurse', 'True'], ['KW', "HIDDEN CARDNAME can't block."]);
+      const restriction = params(
+        ['IsCurse', 'True'],
+        [
+          'KW',
+          effect.alsoCantAttack === true
+            ? "HIDDEN CARDNAME can't attack or block."
+            : "HIDDEN CARDNAME can't block.",
+        ],
+      );
       if (effect.scope === undefined) return ok(ctx.api, [...ctx.targeting, ...restriction]);
       if (
         effect.scope !== 'permanentsOpponentsControl' ||
@@ -3297,26 +4403,6 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ),
       ),
   },
-  exileHandsAndGraveyards: {
-    api: 'ChangeZoneAll',
-    targets: [],
-    deckHas: null,
-    script: (_effect, ctx) => ({
-      ok: true,
-      value: {
-        ability: {
-          api: ctx.api,
-          params: params(['Origin', 'Hand'], ['Destination', 'Exile'], ['ChangeType', 'Card']),
-        },
-        follow: [
-          {
-            api: 'ChangeZoneAll',
-            params: params(['Origin', 'Graveyard'], ['Destination', 'Exile'], ['ChangeType', 'Card']),
-          },
-        ],
-      },
-    }),
-  },
   exileThisSpell: {
     api: 'ChangeZone',
     targets: [],
@@ -3336,9 +4422,23 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       'targetPermanent',
       'targetCreature',
       'targetCreatureYouControl',
+      'targetPermanentYouControl',
+      'noTarget',
       'selfCreature',
       'thatCreature',
     ],
+    deckHas: null,
+    script: (effect, ctx) => {
+      if (effect.scope === undefined) return ok(ctx.api, ctx.targeting);
+      const group = sweepSelection(ctx, effect.scope, effect.scopeFilter);
+      return group === null
+        ? unwritableSweepRejection(ctx, effect.scope, effect.scopeFilter)
+        : ok('UntapAll', group);
+    },
+  },
+  tapOrUntapPermanent: {
+    api: 'TapOrUntap',
+    targets: ['targetCreature', 'targetPermanent', 'thatCreature'],
     deckHas: null,
     script: (_effect, ctx) => ok(ctx.api, ctx.targeting),
   },
@@ -3422,6 +4522,19 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     ],
     deckHas: 'Sacrifice',
     script: (effect, ctx) => {
+      if (effect.greatestPower === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              `${ctx.path}.greatestPower`,
+              'greatest-power creature sacrifice has no Forge export mapping yet',
+            ),
+          ],
+        };
+      }
       const filter = effect.filter ?? { cardTypes: ['creature'] as const };
       if (unmappedFilterField(filter) !== null) {
         return { ok: false, rejections: unmappedFilterRejections(ctx, `${ctx.path}.filter`, filter) };
@@ -3459,6 +4572,47 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
         ...(count === 1 ? [] : params(['Amount', String(count)])),
       ]);
     },
+  },
+  keepPermanentOfEachTypeThenSacrificeRest: {
+    api: 'ChooseCard',
+    targets: [],
+    deckHas: 'Sacrifice',
+    script: (_effect, ctx) => ({
+      ok: true,
+      value: {
+        ability: {
+          api: ctx.api,
+          params: params(
+            ['Defined', 'Opponent'],
+            ['Choices', 'Permanent'],
+            ['ChooseEach', 'Artifact & Battle & Creature & Enchantment & Land & Planeswalker'],
+            ['ControlledByPlayer', 'Chooser'],
+            ['Mandatory', 'True'],
+            ['Reveal', 'True'],
+          ),
+        },
+        follow: [
+          { api: 'SacrificeAll', params: params(['ValidCards', 'Permanent.nonChosenCard+OppCtrl']) },
+          { api: 'Cleanup', params: params(['ClearChosenCard', 'True']) },
+        ],
+      },
+    }),
+  },
+  separateIntoPilesSacrifice: {
+    api: 'MultiplePiles',
+    targets: ['targetPlayer'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a pile separation that ends in a sacrifice has no Forge script form here',
+        ),
+      ],
+    }),
   },
   // Diminish, read off `res/cardsfolder/d/diminish.txt` rather than composed:
   // `A:SP$ Animate | ValidTgts$ Creature | Power$ 1 | Toughness$ 1 |
@@ -3509,25 +4663,47 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: ['selfPermanent'],
     deckHas: null,
     script: (effect, ctx) =>
-      ok(ctx.api, [
-        ...ctx.targeting,
-        ...params(
-          ['Power', String(effect.power)],
-          ['Toughness', String(effect.toughness)],
-          [
-            'Types',
-            [...(effect.sourceLand === true ? [] : ['Artifact']), 'Creature', ...effect.subtypes].join(','),
-          ],
-        ),
-        ...(effect.sourceLand === true ? [] : params(['RemoveCreatureTypes', 'True'])),
-        ...params(
-          ['Colors', effect.colors.map((color) => FORGE_COLOR_PROPERTIES[color]).join(',')],
-          ['OverwriteColors', 'True'],
-        ),
-        ...(effect.keywords.length === 0
-          ? []
-          : params(['Keywords', effect.keywords.map((keyword) => FORGE_KEYWORDS[keyword]).join(' & ')])),
-      ]),
+      effect.sourcePlaneswalker === true ||
+      effect.allCreatureTypes === true ||
+      effect.grantedTriggeredAbility !== undefined ||
+      (effect.keywordAbilities !== undefined && effect.keywordAbilities.length > 0) ||
+      effect.cantBeBlockedThisTurn === true
+        ? {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                ctx.path,
+                effect.allCreatureTypes === true
+                  ? 'an all-creature-types source animation has no Forge script form here'
+                  : effect.sourcePlaneswalker === true
+                    ? 'a planeswalker animation keeps its planeswalker type and has no Forge script form here'
+                    : 'this source animation rider has no Forge script form here',
+              ),
+            ],
+          }
+        : ok(ctx.api, [
+            ...ctx.targeting,
+            ...params(
+              ['Power', String(effect.power)],
+              ['Toughness', String(effect.toughness)],
+              [
+                'Types',
+                [...(effect.sourceLand === true ? [] : ['Artifact']), 'Creature', ...effect.subtypes].join(
+                  ',',
+                ),
+              ],
+            ),
+            ...(effect.sourceLand === true ? [] : params(['RemoveCreatureTypes', 'True'])),
+            ...params(
+              ['Colors', effect.colors.map((color) => FORGE_COLOR_PROPERTIES[color]).join(',')],
+              ['OverwriteColors', 'True'],
+            ),
+            ...(effect.keywords.length === 0
+              ? []
+              : params(['Keywords', effect.keywords.map((keyword) => FORGE_KEYWORDS[keyword]).join(' & ')])),
+          ]),
   },
   returnSourceFromGraveyard: {
     api: 'ChangeZone',
@@ -3571,14 +4747,14 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'ChangeZone',
     targets: [],
     deckHas: null,
-    script: (_effect, ctx) =>
+    script: (effect, ctx) =>
       ok(
         ctx.api,
         params(
-          ['Origin', 'Graveyard'],
+          ['Origin', effect.fromBattlefield === true ? 'Battlefield' : 'Graveyard'],
           ['Destination', 'Library'],
           ['Shuffle', 'True'],
-          ['Defined', 'TriggeredCardLKICopy'],
+          ['Defined', effect.fromBattlefield === true ? 'Self' : 'TriggeredCardLKICopy'],
         ),
       ),
   },
@@ -3587,7 +4763,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   // this row contains no card-specific flags.
   gainControlUntilEndOfTurn: {
     api: 'GainControl',
-    targets: ['targetCreature'],
+    targets: ['targetCreature', 'targetPermanent'],
     deckHas: null,
     script: (_effect, ctx) => ok(ctx.api, [...ctx.targeting, ...params(['LoseControl', 'EOT'])]),
   },
@@ -3598,7 +4774,20 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     api: 'GainControl',
     targets: ['targetCreature'],
     deckHas: null,
-    script: (_effect, ctx) => ok(ctx.api, ctx.targeting),
+    script: (effect, ctx) =>
+      effect.duration === 'whileYouControlSource' || effect.duration === 'whileSourceRemains'
+        ? {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                `${ctx.path}.duration`,
+                'duration-bound control gain has no Forge script mapping yet',
+              ),
+            ],
+          }
+        : ok(ctx.api, ctx.targeting),
   },
   addSubtype: {
     api: 'Animate',
@@ -3616,6 +4805,22 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     deckHas: null,
     script: (_effect, ctx) =>
       ok(ctx.api, [...params(['Defined', 'Self']), ...params(['ValidTgts', 'Opponent'])]),
+  },
+  monstrosity: {
+    api: 'PutCounter',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'Forge scripts Monstrosity with a Monstrosity API and a Monstrous trigger state that this export does not model',
+        ),
+      ],
+    }),
   },
   doubleSourceCounters: {
     api: 'MultiplyCounter',
@@ -3641,7 +4846,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   regeneratePermanent: {
     api: 'Regenerate',
-    targets: ['equippedCreature', 'noTarget'],
+    targets: ['equippedCreature', 'noTarget', 'targetCreature'],
     deckHas: null,
     script: (effect, ctx) => {
       if (effect.scope === undefined) return ok(ctx.api, ctx.targeting);
@@ -3715,6 +4920,40 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   // schema admits only `chosenX` and its placement validator admits this effect
   // only on an X activation, so the literal `Amount$ X` and `Count$xPaid` below
   // cannot silently rewrite another amount or read a value nobody announced.
+  preventNextDamage: {
+    api: 'PreventDamage',
+    targets: [
+      'anyTarget',
+      'targetCreature',
+      'targetPlayer',
+      'targetPlayerOrPlaneswalker',
+      'noTarget',
+      'selfCreature',
+    ],
+    deckHas: null,
+    script: (effect, ctx) =>
+      effect.target.kind === 'noTarget'
+        ? ok('PreventDamage', params(['Defined', 'You'], ['Amount', String(effect.amount)]))
+        : effect.target.kind === 'selfCreature'
+          ? ok('PreventDamage', params(['Defined', 'Self'], ['Amount', String(effect.amount)]))
+          : ok('PreventDamage', [...ctx.targeting, ...params(['Amount', String(effect.amount)])]),
+  },
+  redirectNextDamageFromChosenSource: {
+    api: 'ReplaceDamage',
+    targets: ['anyTarget'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a source chosen as the effect resolves has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
   preventNextDamageToYouAndRetaliate: {
     api: 'Pump',
     targets: ['targetPlayerOrPlaneswalker', 'noTarget'],
@@ -3752,6 +4991,1470 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
       };
     },
   },
+  attachSource: {
+    api: 'Attach',
+    targets: ['targetCreatureYouControl'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'attaching the source Equipment to a creature has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  returnSourceAuraToOwnerHand: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'returning the source Aura after its host dies has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantProtectionFromChosenColorUntilEndOfTurn: {
+    api: 'Pump',
+    targets: [
+      'targetCreature',
+      'targetCreatureYouControl',
+      'selfCreature',
+      'thatCreature',
+      'targetPermanentYouControl',
+      'noTarget',
+    ],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a color chosen as the effect resolves has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantChosenKeywordUntilEndOfTurn: {
+    api: 'Pump',
+    targets: ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'thatCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'a keyword chosen as the effect resolves has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  removeAllCounters: {
+    api: 'RemoveCounterAll',
+    targets: ['selfCreature', 'thatCreature', 'targetCreatureYouControl', 'targetPermanent'],
+    deckHas: null,
+    script: (effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          `removeAllCounters${effect.counter === undefined && effect.printedPronoun === undefined ? '' : ` (${effect.counter ?? 'all'}, ${effect.printedPronoun ?? 'target'})`} has no exact Forge mapping yet`,
+        ),
+      ],
+    }),
+  },
+  exileTopLibrary: {
+    api: 'ChangeZone',
+    targets: ['triggeringPlayer', 'targetPlayer', 'targetOpponent', 'noTarget'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exiling the top cards of a library with optional source linking has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  additionalCombatPhase: {
+    api: 'AddPhase',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'additionalCombatPhase has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantFlashbackUntilEndOfTurn: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'grantFlashbackUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  transformSelf: {
+    api: 'SetState',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'transformSelf has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  revealTopCardMayPlayOrExile: {
+    api: 'Reveal',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealTopCardMayPlayOrExile has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  revealTopCardBranchByType: {
+    api: 'Reveal',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealTopCardBranchByType has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  eachPlayerDiscardsHandDrawsGreatest: {
+    api: 'Discard',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'eachPlayerDiscardsHandDrawsGreatest has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  chooseCardInHandDiscardRest: {
+    api: 'Discard',
+    targets: ['targetPlayer', 'targetOpponent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'chooseCardInHandDiscardRest has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  setCreatureCharacteristicsUntilEndOfTurn: {
+    api: 'Animate',
+    targets: ['targetCreature', 'selfCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'setCreatureCharacteristicsUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  sacrificeSelfAtEndOfCombat: {
+    api: 'Sacrifice',
+    targets: ['selfCreature', 'selfPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'sacrificeSelfAtEndOfCombat has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  skipNextCombatPhase: {
+    api: 'SkipPhase',
+    targets: ['targetOpponent', 'targetPlayer'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'skipNextCombatPhase has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  endTheTurn: {
+    api: 'EndTurn',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection('UNMAPPED_EFFECT_KIND', ctx.cardId, ctx.path, 'endTheTurn has no exact Forge mapping yet'),
+      ],
+    }),
+  },
+  drawCardsWhenCreatureDealsCombatDamageThisTurn: {
+    api: 'DelayedTrigger',
+    targets: ['targetCreatureYouControl', 'targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'drawCardsWhenCreatureDealsCombatDamageThisTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  controlPlayerNextTurn: {
+    api: 'ControlPlayer',
+    targets: ['targetPlayer', 'targetOpponent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'controlPlayerNextTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  searchZonesForCardAndAttach: {
+    api: 'ChangeZone',
+    targets: ['targetCreature', 'targetPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'searchZonesForCardAndAttach has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  searchLibraryForCopiesOfControlledCreatures: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'searchLibraryForCopiesOfControlledCreatures has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  scrambleControl: {
+    api: 'GainControl',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'scrambleControl has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putSourceCardOnTopOfLibrary: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putSourceCardOnTopOfLibrary has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  transformMatching: {
+    api: 'SetState',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'transformMatching has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  preventCombatDamageExceptBySubtypes: {
+    api: 'PreventDamage',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'preventCombatDamageExceptBySubtypes has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  dealDamageToTargetAndControlledCreature: {
+    api: 'DealDamage',
+    targets: ['targetPlayerOrPlaneswalker'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'dealDamageToTargetAndControlledCreature has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  moveCounter: {
+    api: 'MoveCounter',
+    targets: ['targetCreature', 'targetCreatureYouControl'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection('UNMAPPED_EFFECT_KIND', ctx.cardId, ctx.path, 'moveCounter has no exact Forge mapping yet'),
+      ],
+    }),
+  },
+  moveAura: {
+    api: 'Attach',
+    targets: ['targetPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection('UNMAPPED_EFFECT_KIND', ctx.cardId, ctx.path, 'moveAura has no exact Forge mapping yet'),
+      ],
+    }),
+  },
+  revealTopCardLandToBattlefieldOrHand: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealTopCardLandToBattlefieldOrHand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  searchLibraryExileThenOpponentMayReturnOrDraw: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'searchLibraryExileThenOpponentMayReturnOrDraw has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  lookAtTopPutMatchingToBattlefield: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'lookAtTopPutMatchingToBattlefield has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  lookAtTopRevealToHandRestBottom: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'lookAtTopRevealToHandRestBottom has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  returnAllFromYourGraveyardToHand: {
+    api: 'ChangeZoneAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'returnAllFromYourGraveyardToHand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantNoMaximumHandSizeForRestOfGame: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'grantNoMaximumHandSizeForRestOfGame has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  lookAtTopMayCastFree: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'lookAtTopMayCastFree has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  becomeCopyOfTargetExceptSelfAbility: {
+    api: 'CopyPermanent',
+    targets: ['targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'becomeCopyOfTargetExceptSelfAbility has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  animateTargetArtifact: {
+    api: 'Animate',
+    targets: ['targetPermanent'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'animateTargetArtifact has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  createTokenCopyOfTriggeringObject: {
+    api: 'CopyPermanent',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'createTokenCopyOfTriggeringObject has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  imprintEachPlayerTopCards: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'imprintEachPlayerTopCards has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileTriggeringSpellMayCastOtherLinked: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileTriggeringSpellMayCastOtherLinked has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  attachTargetEquipmentToTargetCreature: {
+    api: 'Attach',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'attachTargetEquipmentToTargetCreature has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  preventCombatDamageToPlayers: {
+    api: 'PreventDamage',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'preventCombatDamageToPlayers has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  preventNextCombatDamageToYou: {
+    api: 'PreventDamage',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'preventNextCombatDamageToYou has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  creaturesAttackThisTurnIfAble: {
+    api: 'PumpAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'creaturesAttackThisTurnIfAble has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  returnCreatureFromGraveyardHasteExile: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'returnCreatureFromGraveyardHasteExile has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putTargetGraveyardCardsOnBottomOfLibrary: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putTargetGraveyardCardsOnBottomOfLibrary has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  addManaDevotionChosenColor: {
+    api: 'Mana',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'addManaDevotionChosenColor has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  revealHandDevotionChooseDiscard: {
+    api: 'Discard',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealHandDevotionChooseDiscard has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  tapBlockedByAtEndOfCombat: {
+    api: 'DelayedTrigger',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'tapBlockedByAtEndOfCombat has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantTriggeredAbilityUntilEndOfTurn: {
+    api: 'Pump',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'grantTriggeredAbilityUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  becomeBasicLandType: {
+    api: 'Animate',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'becomeBasicLandType has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  becomeCopyOfTargetCreature: {
+    api: 'CopyPermanent',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'becomeCopyOfTargetCreature has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  dealDamageToEachOpponentEqualToHandSize: {
+    api: 'DealDamage',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'dealDamageToEachOpponentEqualToHandSize has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileTargetAndControllerDraws: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileTargetAndControllerDraws has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  giveControlToOpponent: {
+    api: 'GainControl',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'giveControlToOpponent has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileTopLibraryFaceDownLinked: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileTopLibraryFaceDownLinked has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  turnFaceUpPutPermanentsFromLinkedExile: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'turnFaceUpPutPermanentsFromLinkedExile has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putLinkedExiledCreatureOntoBattlefield: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putLinkedExiledCreatureOntoBattlefield has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileTopAndCastAnyColorGainLife: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileTopAndCastAnyColorGainLife has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  chooseNonlandFromOpponentGraveyardOrHandExileCastAnyColor: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'chooseNonlandFromOpponentGraveyardOrHandExileCastAnyColor has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  returnEnchantedAndSelfAtEndStep: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'returnEnchantedAndSelfAtEndStep has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  returnAllCreatureCardsFromEachGraveyardToHand: {
+    api: 'ChangeZoneAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'returnAllCreatureCardsFromEachGraveyardToHand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  pumpSelfOrEnchantedUntilEndOfTurn: {
+    api: 'Pump',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'pumpSelfOrEnchantedUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileTargetsCreateTokenPerController: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileTargetsCreateTokenPerController has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  counterSpellCreateToken: {
+    api: 'Counter',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'counterSpellCreateToken has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  createTokenEachOpponent: {
+    api: 'Token',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'createTokenEachOpponent has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  damageCantBePreventedThisTurn: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'damageCantBePreventedThisTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  grantOpponentHexproofUntilEndOfTurn: {
+    api: 'Pump',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'grantOpponentHexproofUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  loseKeywordUntilEndOfTurn: {
+    api: 'Pump',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'loseKeywordUntilEndOfTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  chooseCardTypeEachPlayerSacrifices: {
+    api: 'ChooseType',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'chooseCardTypeEachPlayerSacrifices has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  doubleTargetControllerLifeTotal: {
+    api: 'SetLife',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'doubleTargetControllerLifeTotal has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putSelfAndBlockedCreaturesOnOwnersLibrariesThenShuffle: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putSelfAndBlockedCreaturesOnOwnersLibrariesThenShuffle has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  sacrificeSelfUnlessReturnLand: {
+    api: 'Sacrifice',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'sacrificeSelfUnlessReturnLand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  sacrificeSelfUnlessSacrificeLand: {
+    api: 'Sacrifice',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'sacrificeSelfUnlessSacrificeLand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  revealAndChooseDiscard: {
+    api: 'Discard',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealAndChooseDiscard has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  revealAllMatchingAndDiscard: {
+    api: 'Discard',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'revealAllMatchingAndDiscard has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  defendingPlayerRevealsTopIfLandToHand: {
+    api: 'Reveal',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'defendingPlayerRevealsTopIfLandToHand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  untapAllAttackingCreatures: {
+    api: 'UntapAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'untapAllAttackingCreatures has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putBlazeCounterOnLand: {
+    api: 'PutCounter',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putBlazeCounterOnLand has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putMatchingCardFromHandOntoBattlefield: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putMatchingCardFromHandOntoBattlefield has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  lookAtTopCardsMayPutCreatureOntoBattlefield: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'lookAtTopCardsMayPutCreatureOntoBattlefield has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  lookAtTopCardMayPutLandTapped: {
+    api: 'Dig',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'lookAtTopCardMayPutLandTapped has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  controlTargetPlayerNextTurn: {
+    api: 'ControlPlayer',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'controlTargetPlayerNextTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  castMatchingFromGraveyardWithoutPayingManaCost: {
+    api: 'Play',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'castMatchingFromGraveyardWithoutPayingManaCost has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  skipNextTurn: {
+    api: 'SkipTurn',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'skipNextTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  loseHalfLifeRoundedUp: {
+    api: 'LoseLife',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'loseHalfLifeRoundedUp has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  destroyCreatureAndCreateTokenWithItsStats: {
+    api: 'Destroy',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'destroyCreatureAndCreateTokenWithItsStats has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  copyTriggeringSpell: {
+    api: 'CopySpellAbility',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'copyTriggeringSpell has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  doubleDamageFromYourSourcesThisTurn: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'doubleDamageFromYourSourcesThisTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  putCountersOnCreaturesEnteredThisTurn: {
+    api: 'PutCounterAll',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'putCountersOnCreaturesEnteredThisTurn has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  exileAnyNumberOfTargetSpells: {
+    api: 'ChangeZone',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          'exileAnyNumberOfTargetSpells has no exact Forge mapping yet',
+        ),
+      ],
+    }),
+  },
+  sacrificeSelfIfEnchantedCreatureHasCounters: {
+    api: 'Sacrifice',
+    targets: ['targetCreature'],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          ctx.cardId,
+          ctx.path,
+          "a sacrifice conditioned on the enchanted creature's counters has no exact Forge mapping yet",
+        ),
+      ],
+    }),
+  },
   // Forge's RollDice can pick a token by total, but it has no popularity
   // counter for the natural 1, so a script would drop half the printed rule.
   // Refused by name rather than exported without it.
@@ -3769,6 +6472,23 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
           'Forge has no popularity counter for the natural-1 payout, so a RollDice script would drop part of the printed rule',
         ),
       ],
+    }),
+  },
+  castSorceriesAsThoughFlashUntilYourNextTurn: {
+    api: 'Effect',
+    targets: [],
+    deckHas: null,
+    script: (_effect, ctx) => ({
+      ok: true,
+      value: {
+        ability: {
+          api: ctx.api,
+          params: params(['StaticAbilities', 'STPlay'], ['Duration', 'UntilYourNextTurn']),
+        },
+        supportingLines: [
+          'SVar:STPlay:Mode$ CastWithFlash | ValidCard$ Sorcery | ValidSA$ Spell | Caster$ You',
+        ],
+      },
     }),
   },
   // Silence, copied from Forge master
@@ -3906,7 +6626,7 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
     targets: [],
     deckHas: null,
     script: (effect, ctx) =>
-      effect.count === 3
+      'mayShuffle' in effect && effect.mayShuffle === true
         ? ok('RearrangeTopOfLibrary', params(['Defined', 'You'], ['NumCards', '3'], ['MayShuffle', 'True']))
         : ok(ctx.api, [
             ['DigNum', String(effect.count)],
@@ -3917,40 +6637,641 @@ export const FORGE_EFFECTS: ForgeEffectTable = {
   },
   selectFromTopLibrary: {
     api: 'Dig',
-    targets: [],
+    targets: ['targetPlayer'],
     deckHas: null,
-    script: (effect, ctx) =>
-      effect.grislySalvageProfile === true
-        ? ok(ctx.api, [
+    script: (effect, ctx) => {
+      const selection = {
+        kind: 'selectFromTopLibrary',
+        count: effect.count,
+        optional: true,
+        reveal: true,
+        destination: 'hand',
+        rest: 'bottom',
+      };
+      const profile = canonicalJson(effect);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { cardTypes: ['land'] },
+          rest: 'randomBottom',
+          ifNoneTaken: 'proliferate',
+          ...(effect.printedProliferateReminder === true ? { printedProliferateReminder: true } : {}),
+        })
+      )
+        return {
+          ok: true,
+          value: {
+            ability: {
+              api: ctx.api,
+              params: params(
+                ['DigNum', '4'],
+                ['ChangeNum', '1'],
+                ['Optional', 'True'],
+                ['ChangeValid', 'Land'],
+                ['RestRandomOrder', 'True'],
+                ['ForceRevealToController', 'True'],
+                ['RememberChanged', 'True'],
+                ['SubAbility', 'DBProliferate'],
+              ),
+            },
+            supportingLines: [
+              'SVar:DBProliferate:DB$ Proliferate | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ EQ0 | SubAbility$ DBCleanup',
+              'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+            ],
+          },
+        };
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 2,
+          filter: {},
+          optional: false,
+          reveal: false,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '2'],
+          ['NoReveal', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 3,
+          filter: {},
+          optional: false,
+          reveal: false,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '3'],
+          ['ChangeNum', '1'],
+          ['NoReveal', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: {},
+          optional: false,
+          reveal: false,
+          rest: 'graveyard',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['DestinationZone2', 'Graveyard'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 3,
+          filter: {},
+          optional: false,
+          reveal: false,
+          rest: 'graveyard',
+          printedThenPut: true,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '3'],
+          ['ChangeNum', '1'],
+          ['DestinationZone2', 'Graveyard'],
+        ]);
+      if (
+        profile ===
+          canonicalJson({
+            ...selection,
+            count: effect.count,
+            filter: {},
+            optional: false,
+            reveal: false,
+            rest: 'graveyard',
+            take: 2,
+          }) &&
+        (effect.count === 3 || effect.count === 4 || effect.count === 7)
+      )
+        return ok(ctx.api, [
+          ['DigNum', String(effect.count)],
+          ['ChangeNum', '2'],
+          ['DestinationZone2', 'Graveyard'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({ ...selection, count: 5, filter: { colorless: true }, printedThenPut: true })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.Colorless'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 5,
+          filter: { historic: true },
+          rest: 'randomBottom',
+          printedHistoricReminder: true,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.Historic'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { subtypes: ['Equipment', 'Hero', 'Soldier'] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Equipment,Hero,Soldier'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: {
+            anyOf: [
+              { subtypes: ['Mutant'] },
+              { subtypes: ['Ninja'] },
+              { subtypes: ['Turtle'] },
+              { cardTypes: ['land'] },
+            ],
+          },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Mutant,Ninja,Turtle,Land'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({ ...selection, count: 6, filter: { subtypes: ['Dragon'] }, rest: 'randomBottom' })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '6'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.Dragon'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({ ...selection, count: 5, filter: { cardTypes: ['artifact'] }, rest: 'randomBottom' })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Artifact'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+          canonicalJson({
+            ...selection,
+            count: effect.count,
+            filter: { cardTypes: ['creature'] },
+            rest: 'randomBottom',
+          }) &&
+        (effect.count === 4 || effect.count === 5)
+      )
+        return ok(ctx.api, [
+          ['DigNum', String(effect.count)],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.Creature'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 6,
+          filter: { cardTypes: ['land'] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '6'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Land'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile === canonicalJson({ ...selection, count: 5, filter: { colors: ['G'] }, rest: 'randomBottom' })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.Green'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      for (const [color, name] of [
+        ['W', 'White'],
+        ['B', 'Black'],
+      ] as const)
+        if (
+          profile ===
+          canonicalJson({ ...selection, count: 5, filter: { colors: [color] }, rest: 'randomBottom' })
+        )
+          return ok(ctx.api, [
             ['DigNum', '5'],
-            ['Reveal', 'True'],
             ['ChangeNum', '1'],
-            ['ChangeValid', 'Creature,Land'],
-            ['DestinationZone2', 'Graveyard'],
             ['Optional', 'True'],
-          ])
-        : ok(ctx.api, [
-            ['DigNum', String(effect.count)],
+            ['ForceRevealToController', 'True'],
+            ['ChangeValid', `Card.${name}`],
+            ['RestRandomOrder', 'True'],
+          ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { cardTypes: ['artifact', 'enchantment'] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Artifact,Enchantment'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 6,
+          filter: { excludeCardTypes: ['creature', 'land'] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '6'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Card.nonCreature+nonLand'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 3,
+          filter: { cardTypes: ['land'] },
+          rest: 'randomBottom',
+          printedThatCard: true,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '3'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Land'],
+          ['DestinationZone', 'Hand'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({ ...selection, count: 4, filter: { cardTypes: ['artifact'] }, rest: 'randomBottom' })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Artifact'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { cardTypes: ['creature', 'enchantment'] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Creature,Enchantment'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      for (const subtypes of [
+        ['Goblin', 'Swamp', 'Mountain'],
+        ['Elf', 'Swamp', 'Forest'],
+        ['Elemental', 'Island', 'Mountain'],
+        ['Kithkin', 'Forest', 'Plains'],
+        ['Merfolk', 'Plains', 'Island'],
+      ])
+        if (profile === canonicalJson({ ...selection, count: 4, filter: { subtypes }, rest: 'randomBottom' }))
+          return ok(ctx.api, [
+            ['DigNum', '4'],
             ['ChangeNum', '1'],
-            ['ChangeValid', 'Card.Instant,Card.Sorcery'],
-            ['DestinationZone', 'Hand'],
-            ['RestRandomOrder', 'False'],
-            ['RestZone', 'Library'],
-            ['RestPosition', 'Bottom'],
-          ]),
+            ['Optional', 'True'],
+            ['ForceRevealToController', 'True'],
+            ['ChangeValid', subtypes.join(',')],
+            ['RestRandomOrder', 'True'],
+          ]);
+      if (
+        [5, 7].includes(effect.count) &&
+        profile ===
+          canonicalJson({
+            ...selection,
+            filter: { anyOf: ['Elf', 'Warrior', 'Tyvar'].map((subtype) => ({ subtypes: [subtype] })) },
+            rest: 'randomBottom',
+          })
+      )
+        return ok(ctx.api, [
+          ['DigNum', String(effect.count)],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Elf,Warrior,Tyvar'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { anyOf: [{ cardTypes: ['artifact'] }, { subtypes: ['Pirate'] }] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Pirate,Artifact'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 5,
+          filter: { anyOf: [{ cardTypes: ['creature'], subtypes: ['Mount'] }, { subtypes: ['Plains'] }] },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Creature.Mount,Plains'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 4,
+          filter: { cardTypes: ['creature'], maxManaValue: 3 },
+          rest: 'randomBottom',
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '4'],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Creature.cmcLE3'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        [4, 5].includes(effect.count) &&
+        profile ===
+          canonicalJson({
+            ...selection,
+            count: effect.count,
+            filter: { cardTypes: ['creature'], maxPower: 2 },
+            rest: 'randomBottom',
+          })
+      )
+        return ok(ctx.api, [
+          ['DigNum', String(effect.count)],
+          ['ChangeNum', '1'],
+          ['Optional', 'True'],
+          ['ForceRevealToController', 'True'],
+          ['ChangeValid', 'Creature.powerLE2'],
+          ['RestRandomOrder', 'True'],
+        ]);
+      if (
+        profile ===
+        canonicalJson({
+          ...selection,
+          count: 5,
+          filter: { cardTypes: ['creature', 'land'] },
+          rest: 'graveyard',
+          grislySalvageProfile: true,
+          revealAll: true,
+        })
+      )
+        return ok(ctx.api, [
+          ['DigNum', '5'],
+          ['Reveal', 'True'],
+          ['ChangeNum', '1'],
+          ['ChangeValid', 'Creature,Land'],
+          ['DestinationZone2', 'Graveyard'],
+          ['Optional', 'True'],
+        ]);
+      if (profile === canonicalJson({ ...selection, filter: { cardTypes: ['instant', 'sorcery'] } }))
+        return ok(ctx.api, [
+          ['DigNum', String(effect.count)],
+          ['ChangeNum', '1'],
+          ['ChangeValid', 'Card.Instant,Card.Sorcery'],
+          ['DestinationZone', 'Hand'],
+          ['RestRandomOrder', 'False'],
+          ['RestZone', 'Library'],
+          ['RestPosition', 'Bottom'],
+        ]);
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            ctx.cardId,
+            ctx.path,
+            'this top-library selection has no exact source-attested Forge Dig export profile',
+          ),
+        ],
+      };
+    },
   },
   separateTopLibraryIntoPiles: {
     api: 'MultiplePiles',
     targets: [],
     deckHas: null,
     script: (effect, ctx) =>
-      ok(ctx.api, [
-        ['Zone', 'Library'],
-        ['Amount', String(effect.count)],
-        ['Reveal', 'True'],
-      ]),
+      effect.separator === 'you'
+        ? {
+            ok: false,
+            rejections: [
+              rejection(
+                'UNMAPPED_EFFECT_KIND',
+                ctx.cardId,
+                `${ctx.path}.separator`,
+                'the controller separating the piles and an opponent choosing has no Forge script mapping yet',
+              ),
+            ],
+          }
+        : ok(ctx.api, [
+            ['Zone', 'Library'],
+            ['Amount', String(effect.count)],
+            ['Reveal', 'True'],
+          ]),
   },
+  ...(Object.fromEntries(
+    (
+      [
+        'exileSelfUnlessSacrificeAnotherCreature',
+        'opponentMayTakeDamageToSacrificeSelf',
+        'sacrificeRandomPermanentRepeatIfNonland',
+        'sacrificeSelfUnlessPayManaPerOtherCreature',
+        'exileXPerPlayerPermanentsOrHand',
+        'attachAurasToSelf',
+        'castSpellsAsThoughFlashThisTurn',
+        'putCardFromHandOnBottomOfLibrary',
+        'forEachCreatureSacrificeUnlessPayLife',
+        'exileTopPermanentRepeat',
+        'orderedTypeSacrifice',
+        'exileOpponentLibraryUntilNonlandMayCastFree',
+        'preventAllCombatDamageToAndBySourceThisTurn',
+        'preventAllCombatDamageByOtherCreaturesThisTurn',
+        'allCreaturesAbleToBlockTargetDoSoThisTurn',
+        'preventNextDamageToYouAndPermanentsAndRetaliate',
+        'copyEnchantedCreatureOntoOtherNontokenControlledCreatures',
+        'switchPowerAndToughnessUntilEndOfTurn',
+        'becomeCopyUntilEndOfTurn',
+        'attachAuraToCreature',
+        'sacrificeAllMatching',
+        'returnTriggeringCardToBattlefieldUnderYourControl',
+        'tapAnyNumberOfCreaturesGainLifePer',
+        'exileTopMayCastFree',
+        'castFromOutsideGame',
+        'lookAtTopLibrary',
+        'revealTopCardManaValuePayoff',
+        'revealUntilNonlandDealDamageAndPutInHand',
+        'returnCardAtRandomFromGraveyard',
+        'searchLibraryOpponentSplitsToGraveyardAndHand',
+        'shuffleCardFromHandIntoLibrary',
+        'targetOpponentRevealsHandChooseToLibrary',
+        'equalizeLifeToLowest',
+        'exileXCardsFromGraveyardDrain',
+        'removeKeywordUntilEndOfTurn',
+        'eachControlledSubtypeDealsPowerDamage',
+      ] as const
+    ).map((kind) => [
+      kind,
+      {
+        api: 'Effect',
+        targets: [],
+        deckHas: null,
+        script: (_effect: unknown, ctx: EffectScriptContext) => ({
+          ok: false as const,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              ctx.cardId,
+              ctx.path,
+              `effect "${kind}" has no Forge export mapping yet`,
+            ),
+          ],
+        }),
+      },
+    ]),
+  ) as unknown as Pick<
+    ForgeEffectTable,
+    | 'exileSelfUnlessSacrificeAnotherCreature'
+    | 'opponentMayTakeDamageToSacrificeSelf'
+    | 'sacrificeRandomPermanentRepeatIfNonland'
+    | 'sacrificeSelfUnlessPayManaPerOtherCreature'
+    | 'exileXPerPlayerPermanentsOrHand'
+    | 'attachAurasToSelf'
+    | 'castSpellsAsThoughFlashThisTurn'
+    | 'putCardFromHandOnBottomOfLibrary'
+    | 'forEachCreatureSacrificeUnlessPayLife'
+    | 'exileTopPermanentRepeat'
+    | 'orderedTypeSacrifice'
+    | 'exileOpponentLibraryUntilNonlandMayCastFree'
+    | 'preventAllCombatDamageToAndBySourceThisTurn'
+    | 'preventAllCombatDamageByOtherCreaturesThisTurn'
+    | 'allCreaturesAbleToBlockTargetDoSoThisTurn'
+    | 'preventNextDamageToYouAndPermanentsAndRetaliate'
+    | 'copyEnchantedCreatureOntoOtherNontokenControlledCreatures'
+    | 'switchPowerAndToughnessUntilEndOfTurn'
+    | 'becomeCopyUntilEndOfTurn'
+    | 'attachAuraToCreature'
+    | 'sacrificeAllMatching'
+    | 'returnTriggeringCardToBattlefieldUnderYourControl'
+    | 'tapAnyNumberOfCreaturesGainLifePer'
+    | 'exileTopMayCastFree'
+    | 'castFromOutsideGame'
+    | 'lookAtTopLibrary'
+    | 'revealTopCardManaValuePayoff'
+    | 'revealUntilNonlandDealDamageAndPutInHand'
+    | 'returnCardAtRandomFromGraveyard'
+    | 'searchLibraryOpponentSplitsToGraveyardAndHand'
+    | 'shuffleCardFromHandIntoLibrary'
+    | 'targetOpponentRevealsHandChooseToLibrary'
+    | 'equalizeLifeToLowest'
+    | 'exileXCardsFromGraveyardDrain'
+    | 'removeKeywordUntilEndOfTurn'
+    | 'eachControlledSubtypeDealsPowerDamage'
+  >),
 };
+
+/**
+ * The rows written above plus the rows each family in `./families` declares.
+ * Still total over `AnyEffectKind`: a kind with a row in neither is a compile error.
+ */
+export const FORGE_EFFECTS: ForgeEffectTable = { ...BASE_FORGE_EFFECTS, ...FAMILY_FORGE_EFFECTS };
 
 /**
  * Target clause for a targeted effect: `ValidTgts$ …` when the effect really
@@ -4079,7 +7400,7 @@ function targetParams(
     };
   }
   const mapping: ForgeEffectRow | undefined = FORGE_EFFECTS[effect.kind];
-  if (mapping === undefined || isForgeEffectRefusal(mapping)) {
+  if (mapping === undefined) {
     return {
       ok: false,
       rejections: [
@@ -4087,9 +7408,15 @@ function targetParams(
           'UNMAPPED_EFFECT_KIND',
           ctx.cardId,
           ctx.path,
-          mapping?.refusal.reason ?? `effect "${effect.kind}" has no Forge targeting table`,
+          `effect "${effect.kind}" has no Forge targeting table`,
         ),
       ],
+    };
+  }
+  if (isForgeEffectRefusal(mapping)) {
+    return {
+      ok: false,
+      rejections: [rejection('UNMAPPED_EFFECT_KIND', ctx.cardId, ctx.path, mapping.refusal.reason)],
     };
   }
   const allowed = mapping.targets;
@@ -4191,6 +7518,36 @@ function targetParams(
     };
   }
   if (validTgts === null) return { ok: true, params: [['Defined', 'You']] };
+  if (target.countDevotion !== undefined || target.countChosenX === true) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_TARGET_KIND',
+          ctx.cardId,
+          target.countChosenX === true
+            ? `${ctx.path}.target.countChosenX`
+            : `${ctx.path}.target.countDevotion`,
+          target.countChosenX === true
+            ? 'chosen-X plural targets have no exported Forge spelling'
+            : 'devotion-bounded plural targets have no exported Forge spelling',
+        ),
+      ],
+    };
+  }
+  if (target.countChosenX === true) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_TARGET_KIND',
+          ctx.cardId,
+          `${ctx.path}.target.countChosenX`,
+          'chosen-X plural targets have no exported Forge spelling',
+        ),
+      ],
+    };
+  }
   const cardinality: readonly ForgeParam[] = targetsAnyNumber(target)
     ? params(['TargetMin', '0'], ['TargetMax', target.kind === 'anyTarget' ? 'MaxTargets' : 'MaxTgt'])
     : target.count === undefined
@@ -4376,7 +7733,10 @@ function tokenRejections(token: TokenSpec, ctx: TargetContext): TranspileRejecti
  * numeric fallback would be a script that transpiles clean and plays a
  * different card.
  */
-function forgeNumber(amount: Amount, computed: ComputedAmounts): string | null {
+function forgeNumber(
+  amount: Amount | Extract<PumpAmount, { kind: 'ratePer' }>,
+  computed: ComputedAmounts,
+): string | null {
   return isLiteralAmount(amount) ? String(amount) : computed.numeral(amount);
 }
 
@@ -4493,6 +7853,20 @@ export function transpileEffect(
       rejections: [rejection(mapping.refusal.code, cardId, path, mapping.refusal.reason)],
     };
   }
+  const unlisted = unlistedFields(effect);
+  if (unlisted.length > 0) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          `effect "${effect.kind}" carries ${unlisted.map((field) => `"${field}"`).join(', ')}, which its Forge mapping does not list`,
+        ),
+      ],
+    };
+  }
   const target: TargetContext = {
     cardId,
     path,
@@ -4524,10 +7898,6 @@ export function transpileEffect(
       supportingLines: [...(result.value.supportingLines ?? []), ...computed.supportingLines],
     },
   };
-}
-
-function ok(api: string, abilityParams: readonly ForgeParam[]): EffectScriptResult {
-  return { ok: true, value: { ability: { api, params: abilityParams } } };
 }
 
 /**

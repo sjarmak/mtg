@@ -103,13 +103,15 @@ const STRIP_MEASURE = `(() => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5;
   };
-  return {
+  const reading = {
     timer: timer.textContent,
     timerInside: inside(timer),
     toggleInside: inside(toggle),
     pageOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     stripOverflow: strip.scrollWidth - strip.clientWidth,
   };
+  strip.querySelector('.mtg-draft__details').open = true;
+  return { ...reading, toggleInsideOpen: inside(toggle) };
 })()`;
 
 interface ReviewReading {
@@ -126,6 +128,7 @@ interface StripReading {
   readonly timer: string;
   readonly timerInside: boolean;
   readonly toggleInside: boolean;
+  readonly toggleInsideOpen: boolean;
   readonly pageOverflowX: number;
   readonly stripOverflow: number;
 }
@@ -134,7 +137,7 @@ const SIZES = [
   { width: 1024, height: 768, coarse: false },
   { width: 1280, height: 800, coarse: false },
   { width: 390, height: 844, coarse: true },
-  { width: 844, height: 390, coarse: true, setupHidden: true },
+  { width: 844, height: 390, coarse: true },
 ] as const;
 const SLACK_PX = 0.5;
 
@@ -228,12 +231,8 @@ describe('the draft review and the pick clock in a browser', () => {
           if (strip === null) throw new Error(`${at}: the strip drew no pick clock`);
           expect(strip.timer, `${at}: the countdown text`).toBe('1:20');
           expect(strip.timerInside, `${at}: the countdown is off screen`).toBe(true);
-          // A sideways phone hides the strip's setup group, New draft and the
-          // ratings switch with it (`../../src/styles/panel.ts`), and the clock
-          // switch lives there; the countdown itself stays.
-          expect(strip.toggleInside, `${at}: the clock switch drawn where the setup is`).toBe(
-            !('setupHidden' in size),
-          );
+          expect(strip.toggleInside, `${at}: the clock switch escaped its closed disclosure`).toBe(false);
+          expect(strip.toggleInsideOpen, `${at}: the open disclosure hides the clock switch`).toBe(true);
           expect(strip.pageOverflowX, `${at}: the strip widened the page`).toBeLessThanOrEqual(SLACK_PX);
           expect(strip.stripOverflow, `${at}: the strip's content overflows it`).toBeLessThanOrEqual(
             SLACK_PX,

@@ -140,32 +140,112 @@ export function scopedPalette(rawSelector: string, rawLight: string, rawDark: st
 const PAPER_PALETTE = `${LIGHT_TOKENS}${MAT_LIGHT_TOKENS}`;
 
 /**
+ * Replaces declared CSS properties in a palette block in place, keeping every
+ * untouched token (including every printed-card frame, pip, rarity, sheen, and
+ * pregame d20 token) inherited verbatim from `@mtg/render-spec`.
+ */
+function overridePalette(base: string, overrides: Readonly<Record<string, string>>): string {
+  let out = base;
+  for (const [property, value] of Object.entries(overrides)) {
+    const pattern = new RegExp(`((?:^|;)\\s*${property}\\s*:\\s*)[^;]*;`);
+    if (!pattern.test(out)) {
+      throw new Error(`cannot override undeclared palette property: ${property}`);
+    }
+    out = out.replace(pattern, `$1${value};`);
+  }
+  return out;
+}
+
+/** Reads a single declared value from a palette block so card faces never copy literals. */
+function tokenValueFrom(block: string, property: string): string {
+  const found = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]*);`).exec(block);
+  if (found === null) throw new Error(`${property} is not declared in palette block`);
+  return (found[1] ?? '').trim();
+}
+
+const PLAY_GUNMETAL_IVORY_OVERRIDES: Readonly<Record<string, string>> = {
+  'color-scheme': 'dark',
+  '--mtg-surface-page': 'oklch(0.162 0.015 50)',
+  '--mtg-surface-raised': 'oklch(0.244 0.019 52)',
+  '--mtg-surface-sunken': 'oklch(0.132 0.013 48)',
+  '--mtg-surface-rail': 'oklch(0.194 0.017 50)',
+  '--mtg-surface-inset': 'oklch(0.292 0.022 54)',
+  '--mtg-ink': 'oklch(0.942 0.014 82)',
+  '--mtg-ink-muted': 'oklch(0.778 0.020 74)',
+  '--mtg-ink-faint': 'oklch(0.688 0.018 70)',
+  '--mtg-ink-inverse': 'oklch(0.162 0.018 48)',
+  '--mtg-line': 'oklch(0.328 0.024 58)',
+  '--mtg-line-strong': 'oklch(0.460 0.036 64)',
+  '--mtg-accent': 'oklch(0.848 0.072 78)',
+  '--mtg-accent-hover': 'oklch(0.896 0.064 80)',
+  '--mtg-accent-soft': 'oklch(0.286 0.034 62)',
+  '--mtg-accent-ink': 'oklch(0.162 0.018 48)',
+  '--mtg-positive': 'oklch(0.735 0.082 150)',
+  '--mtg-negative': 'oklch(0.655 0.095 26)',
+  '--mtg-pending': 'oklch(0.815 0.068 78)',
+  '--mtg-status-negative': 'oklch(0.282 0.048 26)',
+  '--mtg-status-negative-ink': 'oklch(0.930 0.022 34)',
+  '--mtg-status-pending': 'oklch(0.280 0.030 74)',
+  '--mtg-status-pending-ink': 'oklch(0.924 0.024 82)',
+  '--mtg-ready': 'oklch(0.858 0.070 78)',
+  '--mtg-ready-soft': 'oklch(0.858 0.070 78 / 0.24)',
+  '--mtg-ready-lift': 'brightness(1.04)',
+  '--mtg-shadow-card': '0 2px 6px oklch(0.06 0.012 45 / 0.62), 0 8px 20px oklch(0.06 0.012 45 / 0.44)',
+  '--mtg-shadow-raised': '0 1px 2px oklch(0.06 0.012 45 / 0.54), inset 0 1px 0 oklch(0.88 0.045 78 / 0.10)',
+  '--mtg-scroll-edge': 'oklch(0.06 0.012 45 / 0.54)',
+  '--mtg-mat': 'oklch(0.208 0.019 52)',
+  '--mtg-mat-weave': 'oklch(0.164 0.015 48)',
+  '--mtg-mat-well': 'oklch(0.184 0.017 50)',
+  '--mtg-mat-edge': 'oklch(0.340 0.028 60)',
+  '--mtg-mat-seam': 'oklch(0.420 0.048 34)',
+  '--mtg-mat-band-far': 'oklch(0.278 0.020 52)',
+  '--mtg-mat-band-far-lit': 'oklch(0.298 0.022 54)',
+  '--mtg-mat-band-far-edge': 'oklch(0.415 0.032 60)',
+  '--mtg-mat-band-far-ink': 'oklch(0.850 0.016 78)',
+  '--mtg-mat-band-near': 'oklch(0.168 0.015 48)',
+  '--mtg-mat-band-near-lit': 'oklch(0.194 0.018 50)',
+  '--mtg-mat-band-near-edge': 'oklch(0.355 0.028 60)',
+  '--mtg-mat-band-near-ink': 'oklch(0.810 0.016 76)',
+  '--mtg-shadow-table':
+    '0 2px 6px oklch(0.06 0.012 45 / 0.54), 0 14px 32px oklch(0.06 0.012 45 / 0.48), inset 0 1px 0 oklch(0.76 0.040 72 / 0.20)',
+};
+
+export const PLAY_GUNMETAL_IVORY_PALETTE = overridePalette(PAPER_PALETTE, PLAY_GUNMETAL_IVORY_OVERRIDES);
+export const PLAY_DEEP_SLATE_PALETTE = PLAY_GUNMETAL_IVORY_PALETTE;
+
+/**
+ * Tokens that `.mtg-card` reads for its printed interior ink, pending art box,
+ * and card hairlines. Pinned back to `LIGHT_TOKENS` on the dark Deep Slate play
+ * surface so printed cards stay crisp dark serif text on light colored frames.
+ */
+const PRINTED_CARD_CHROME_TOKENS = [
+  '--mtg-ink',
+  '--mtg-ink-muted',
+  '--mtg-ink-faint',
+  '--mtg-ink-inverse',
+  '--mtg-surface-raised',
+  '--mtg-surface-sunken',
+  '--mtg-surface-inset',
+  '--mtg-line',
+  '--mtg-hatch',
+  '--mtg-pending',
+] as const;
+
+const PRINTED_CARD_FACE_CSS = `${UI_MODES.map((mode) => `${routeScope(mode)} :is(.mtg-card, .mtg-deck-card, .mtg-strips__card)`).join(',\n')} {
+  color: var(--mtg-ink);
+${PRINTED_CARD_CHROME_TOKENS.map((token) => `  ${token}: ${tokenValueFrom(LIGHT_TOKENS, token)};`).join('\n')}
+}
+`;
+
+/**
  * Routes that re-value tokens for themselves: all of them.
  *
- * `mtg-bc2.46` shipped the playmat as a recomposition of the document palette
- * and registered nothing here, which left a viewer whose system prefers dark
- * looking at a table that had never been reviewed: the dark half of the mat pair
- * is not a darker paper but the generic dark surface family's blue hue wearing
- * the mat's name. Registering the play route fixed the table and left the other
- * tabs following the system, on the reading that they are reading surfaces
- * and a person who set their machine to dark meant it about those. Looking at
- * the running app settled it the other way: the tabs are one app, the mockup
- * that was reviewed is hard-stamped `data-theme="light"`, and half a themed app
- * is a worse surface than either theme whole.
- *
- * Built from `UI_MODES` rather than written out entry by entry, because a list
- * of near-identical registrations is the shape where the sixth route is the one
- * nobody remembers: no test can miss a route that no source file names. The cost
- * of deriving it is that every future mode is paper by default and a mode that
- * wanted its own palette would have to say so here, which is the right way round
- * while the answer for every route is the same answer.
- *
- * A `Map` rather than a partial record because the sheet below iterates it and
- * a partial record's entries arrive as possibly-undefined, which would buy a
- * branch that can never run.
+ * All modes use the approved Deep Slate chrome. Printed card surfaces retain
+ * paper ink and panels independently of their surrounding application mode.
+ * Both theme halves stay pinned so OS preference never changes that contract.
  */
 export const SCOPED_PALETTES: ReadonlyMap<UiMode, ScopedPalette> = new Map(
-  UI_MODES.map((mode) => [mode, { light: PAPER_PALETTE, dark: PAPER_PALETTE }]),
+  UI_MODES.map((mode) => [mode, { light: PLAY_DEEP_SLATE_PALETTE, dark: PLAY_DEEP_SLATE_PALETTE }]),
 );
 
 /**
@@ -234,13 +314,14 @@ export function viewportScheme(rawSelector: string, rawLight: string, rawDark: s
  * Every registered scope, in one block, for `uiStyleSheet()` to append: the
  * palette on the shell, and the chrome the shell cannot reach on the root.
  */
-export const SCOPED_TOKEN_CSS: string = [...SCOPED_PALETTES]
-  .map(
-    ([mode, palette]) =>
-      `${scopedPalette(routeScope(mode), palette.light, palette.dark)}${viewportScheme(
-        routeScope(mode),
-        nativeDeclarations(palette.light),
-        nativeDeclarations(palette.dark),
-      )}`,
-  )
-  .join('\n');
+export const SCOPED_TOKEN_CSS: string =
+  [...SCOPED_PALETTES]
+    .map(
+      ([mode, palette]) =>
+        `${scopedPalette(routeScope(mode), palette.light, palette.dark)}${viewportScheme(
+          routeScope(mode),
+          nativeDeclarations(palette.light),
+          nativeDeclarations(palette.dark),
+        )}`,
+    )
+    .join('\n') + `\n${PRINTED_CARD_FACE_CSS}`;

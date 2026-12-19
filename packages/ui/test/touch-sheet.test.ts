@@ -74,6 +74,7 @@ describe('the touch target floor', () => {
       '.mtg-browser__row',
       '.mtg-shell__mark',
       '.mtg-modes__item',
+      '.mtg-subs__item',
       '.mtg-phasebar__node',
     ]);
     const { coarse } = split();

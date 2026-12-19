@@ -269,6 +269,7 @@ export const SIM_END_REASONS = [
   'concede',
   'turnLimit',
   'commanderDamage',
+  'mandatoryLoop',
   'boardCap',
 ] as const;
 export type SimEndReason = (typeof SIM_END_REASONS)[number];

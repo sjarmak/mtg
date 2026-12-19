@@ -246,10 +246,10 @@ describe('the Cards gallery viewer in a live browser', () => {
             expect(((await evaluate(VIEWER)) as Viewer | null)?.name).toBe(second.name);
 
             // A press outside the viewer, on the page head, closes it.
+            await evaluate(`document.querySelector('.mtg-page-title').scrollIntoView()`);
             const head = (await evaluate(
               `(() => { const r = document.querySelector('.mtg-page-title').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height / 2 }; })()`,
             )) as { x: number; y: number };
-            await evaluate(`document.querySelector('.mtg-page-title').scrollIntoView()`);
             await mouse(call, head, 'left');
             await evaluate(FRAME);
             expect(await evaluate(VIEWER), 'a click away closes the viewer').toBeNull();

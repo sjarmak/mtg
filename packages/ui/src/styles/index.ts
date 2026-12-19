@@ -25,14 +25,16 @@ import { TOUCH_CSS } from './touch';
 import { MOBILE_CSS } from './mobile';
 import { REPLAY_MOBILE_CSS } from './replay-mobile';
 import { DECK_MOBILE_CSS } from './deck-mobile';
+import { LIMITED_CSS } from './limited';
 import { DRAFT_MOBILE_CSS } from './draft-mobile';
 import { DRAFT_REVIEW_CSS } from './draft-review';
 import { CARDS_MOBILE_CSS } from './cards-mobile';
 import { ADVISOR_CSS } from './advisor';
+import { downlevelModernColors, needsColorDownlevel } from './color-compat';
 import { PRINTED_READING_CSS } from './printed-reading';
-import { FEEDBACK_CSS } from './feedback';
 import { OPENING_ROLL_CSS } from './opening-roll';
 import { SAMPLE_HAND_CSS } from './sample-hand';
+import { SWAP_COMPARE_CSS } from './swap-compare';
 
 /**
  * The whole sheet: document tokens first, then any per-route re-valuation of
@@ -89,6 +91,7 @@ export function uiStyleSheet(): string {
     DECK_CARD_CSS,
     DECK_CSS,
     SAMPLE_HAND_CSS,
+    SWAP_COMPARE_CSS,
     REPLAY_CSS,
     // One route's layout, like the two above it, and after them for the same
     // reason: it lays out regions the panel sheet has already styled.
@@ -117,10 +120,8 @@ export function uiStyleSheet(): string {
     // toolbar and mana-base rows `DECK_CSS` writes for a pane three times this
     // wide, ties with them on specificity, and wins on order.
     DECK_MOBILE_CSS,
+    LIMITED_CSS,
     OPENING_ROLL_CSS,
-    // The feedback helper floats over every route and every fitted layout, so
-    // it is read last: nothing under it may re-answer where it sits.
-    FEEDBACK_CSS,
   ].join('\n');
 }
 
@@ -129,8 +130,15 @@ export function uiStyleSheet(): string {
  * harmless but pointless. Consumers that own their own document head may skip
  * this and inline `uiStyleSheet()` themselves.
  */
+let cachedRawSheet: string | undefined;
+let cachedCompatSheet: string | undefined;
+
 export function GlobalStyles(): ReactElement {
-  return createElement('style', { 'data-mtg-ui': 'tokens' }, uiStyleSheet());
+  cachedRawSheet ??= uiStyleSheet();
+  const sheet = needsColorDownlevel()
+    ? (cachedCompatSheet ??= downlevelModernColors(cachedRawSheet))
+    : cachedRawSheet;
+  return createElement('style', { 'data-mtg-ui': 'tokens' }, sheet);
 }
 
 export { TOKEN_CSS } from './tokens';

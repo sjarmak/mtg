@@ -42,9 +42,16 @@ and [part two](https://articles.starcitygames.com/articles/the-wescoe-connection
 no residual. The reusable scenario contracts and all four match probes passed
 against real Forge. Six token printings are bound and have art.
 
-`m11-constructed-format-v1.json` ships the legal 60-card Red-Green Ramp deck
-rebuilt with the constructed power floor. Every card is in the catalog and the
-installed admission, and its full-game Forge pilot completed. White-Blue
-Flyers, Blue-Black Control, Black-Red Sacrifice and Green-White Creatures remain
-unshipped because exact-plan rebuilds failed structural deck or mana checks
-before the Forge sweep.
+`m11-constructed-format-v1.json` ships four distinct 60-card decks: White-Blue
+Flyers, Blue-Black Control, Black-Red Sacrifice and the unchanged Red-Green Ramp.
+The three additions were built through decklab's handoff provider using the
+approved ChatGPT `openai/gpt-6.1-sol` subscription with no API spend. Every deck
+has exactly 24 lands, passes the calibrated conditional color-source floors,
+and uses only installed Forge-admitted printings.
+
+All four completed fresh Forge games against candidate checksum
+`59d18ada007a38df2fb100aae4fd28bc19639ba8b924ef6a13edebedd91f9a21`:
+Flyers 222 decisions, Control 235, Sacrifice 195 and Ramp 144. Requests,
+answers, artifacts, candidate and receipt are retained under
+`out/constructed-variety/m11/` on ds-5090. No new deck failed Forge. Green-White
+Creatures remains unstaged; no admission, bridge or adapter changed.

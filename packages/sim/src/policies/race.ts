@@ -49,6 +49,22 @@ function attackPower(state: GameState, player: PlayerId): number {
   return total;
 }
 
+function commanderClock(state: GameState, attacker: PlayerId, defender: PlayerId): number {
+  const commander = state.commander;
+  if (commander === undefined) return Number.POSITIVE_INFINITY;
+  const commanderOid = commander.cards[attacker];
+  if (!attackCapableCreatures(state, attacker).includes(commanderOid)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const power = Math.max(0, powerOf(state, commanderOid));
+  const remaining = Math.max(0, 21 - commander.damage[defender][attacker]);
+  const turns = clock(remaining, power);
+  // Only override the life-based race clock when commander damage is an imminent
+  // 1-2 turn lethal threat; otherwise a raw 21/power clock makes the bot think
+  // it is "winning the race" at 40 life and stop blocking / hold no defenders.
+  return turns <= 2 ? turns : Number.POSITIVE_INFINITY;
+}
+
 /**
  * The race as it stands, from `me`'s side.
  *
@@ -62,8 +78,8 @@ export function assessRace(state: GameState, me: PlayerId, config: RacePolicyCon
   const them = opponentOf(me);
   const ourPower = attackPower(state, me);
   const theirPower = attackPower(state, them);
-  const ourClock = clock(state.players[them].life, ourPower);
-  const theirClock = clock(state.players[me].life, theirPower);
+  const ourClock = Math.min(clock(state.players[them].life, ourPower), commanderClock(state, me, them));
+  const theirClock = Math.min(clock(state.players[me].life, theirPower), commanderClock(state, them, me));
   return {
     ourClock,
     theirClock,

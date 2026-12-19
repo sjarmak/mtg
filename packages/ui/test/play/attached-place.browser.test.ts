@@ -273,7 +273,7 @@ const MEASURE = `(() => {
     controlsStart: board.querySelector('.mtg-board__pods').getBoundingClientRect().left,
     phaseLabel: [...board.querySelectorAll('[data-step="firstStrikeDamage"] .mtg-phasebar__text')]
       .find((label) => label.clientWidth > 0)?.textContent,
-    titleWrap: [titleStyle.overflowWrap, titleStyle.webkitLineClamp],
+    titleWrap: [titleStyle.overflowWrap, titleStyle.whiteSpace, titleStyle.textOverflow],
     overlap: host && held ? host.getBoundingClientRect().right - held.getBoundingClientRect().left : 0,
     heldArtHeight: held?.querySelector('[data-region="art"]').getBoundingClientRect().height ?? 0,
     unboxed: tray !== null && getComputedStyle(tray).borderTopWidth === '0px',
@@ -402,11 +402,11 @@ describe('a battlefield row whose eighth place is holding an Equipment', () => {
           )) as unknown as Reading;
           const detail = `${String(width)}×${String(height)} ${JSON.stringify(reading)}`;
           expect(reading.edges.map(Math.abs), detail).toEqual([0, 0, 0, 0]);
-          expect(reading.handGap, detail).toBeCloseTo(width === 725 && side === 'right' ? 59 : 4, 0);
-          expect(reading.controlsStart, detail).toBe(width === 725 && side === 'left' ? 59 : 4);
+          expect(reading.handGap, detail).toBeCloseTo(width === 725 ? 59 : 0, 0);
+          expect(reading.controlsStart, detail).toBe(width === 725 && side === 'left' ? 59 : 0);
           expect(reading.handBodyGap - reading.handGap, detail).toBe(5);
           expect(reading.phaseLabel, detail).toBe('1st hit');
-          expect(reading.titleWrap, detail).toEqual(['normal', '2']);
+          expect(reading.titleWrap, detail).toEqual(['normal', 'nowrap', 'ellipsis']);
           expect(reading.unboxed, detail).toBe(true);
           expect(reading.whole, detail).toEqual([true, true, true]);
           expect(reading.overlap, detail).toBeGreaterThan(5);

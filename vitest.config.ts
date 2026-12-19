@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { runsDirPath } from './packages/slice/tools/test-load/host-lock';
 import { liveRunCount } from './packages/slice/tools/test-load/run-claims';
+import {
+  groupPatterns,
+  memAvailableKiB,
+  memoryWorkerCount,
+} from './packages/slice/tools/test-load/forge-split';
 import { runSharers, testWorkerCount, testWorkerOverride } from './packages/slice/tools/test-load/workers';
 
 /**
@@ -271,11 +277,33 @@ export const CALIBRATION_PIPELINE_TEST = 'packages/metrics/test/legacy-cube-qual
  * count of live runs is the one concession to it, and it can only lower the cap
  * below that fixed share, never raise it.
  */
-const MAX_WORKERS = testWorkerCount({
-  cores: availableParallelism(),
-  override: testWorkerOverride(process.env),
-  sharers: runSharers({ slots: process.env.MTG_TEST_SLOTS, liveOthers: liveRunCount(runsDirPath()) }),
-});
+const SHARERS = runSharers({ slots: process.env.MTG_TEST_SLOTS, liveOthers: liveRunCount(runsDirPath()) });
+const GROUP = groupPatterns(process.env, (path) => JSON.parse(readFileSync(path, 'utf8')) as string[]);
+const PARALLEL_GROUP = process.env.MTG_GATE_GROUP === 'parallel';
+delete process.env.MTG_GATE_GROUP;
+delete process.env.MTG_GATE_FORGE_LIST;
+const FORGE_FLAG_GUARD = './packages/slice/tools/test-load/forge-flag-guard-setup.ts';
+
+/**
+ * The gate splits a Forge-required review in two: the files that can start the
+ * Forge bridge run serially under the Forge lock (`MTG_GATE_GROUP=forge`, flags
+ * set, one worker), and every other file runs without the flags in parallel
+ * (`MTG_GATE_GROUP=parallel`), sized by available memory unless
+ * `MTG_TEST_WORKERS` pins it. `forge-split.ts` has the classification and the
+ * guard that turns a misclassified file into a red.
+ */
+const MAX_WORKERS =
+  PARALLEL_GROUP && !process.env.MTG_TEST_WORKERS
+    ? memoryWorkerCount({
+        cores: availableParallelism(),
+        memAvailableKiB: memAvailableKiB(),
+        sharers: SHARERS,
+      })
+    : testWorkerCount({
+        cores: availableParallelism(),
+        override: testWorkerOverride(process.env),
+        sharers: SHARERS,
+      });
 
 export default defineConfig({
   test: {
@@ -308,15 +336,23 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['packages/*/test/**/*.test.ts'],
-          exclude: ['packages/metrics/test/balance/**', BROWSER_TESTS, CALIBRATION_PIPELINE_TEST],
+          include: GROUP.include ?? ['packages/*/test/**/*.test.ts'],
+          exclude: [
+            'packages/metrics/test/balance/**',
+            BROWSER_TESTS,
+            CALIBRATION_PIPELINE_TEST,
+            ...GROUP.exclude,
+          ],
+          ...(PARALLEL_GROUP ? { setupFiles: [FORGE_FLAG_GUARD] } : {}),
         },
         resolve: resolveLocalPackages,
       },
       {
         test: {
           name: 'browser',
-          include: [BROWSER_TESTS],
+          include: GROUP.include?.filter((file) => file.endsWith('.browser.test.ts')) ?? [BROWSER_TESTS],
+          exclude: [...GROUP.exclude],
+          ...(PARALLEL_GROUP ? { setupFiles: [FORGE_FLAG_GUARD] } : {}),
         },
         resolve: resolveLocalPackages,
       },

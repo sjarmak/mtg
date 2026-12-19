@@ -39,7 +39,7 @@ import { PLAY_DECKS_LABEL } from '../../src/routes/play/PlayChooser';
 import { PLAY_SEALED_LABEL } from '../../src/routes/play/SealedChooser';
 import { PRECON_PLAY_LABEL } from '../../src/routes/play/PreconPicker';
 import { LEGAL_MOVES_LABEL } from '../../src/routes/play/rail';
-import { DECK_LABEL } from '../../src/routes/play/SealedBuilder';
+import { SEALED_POOL_LABEL } from '../../src/routes/play/SealedBuilder';
 import { clearSealedSession } from '../../src/routes/play/sealed-session';
 import { generateSealed, offersResume } from '../support/play-chooser';
 
@@ -128,9 +128,9 @@ function appWith(play: UiView): ReactElement {
   return h(App, { views });
 }
 
-/** Presses `MTG Lab`, by the name a screen reader announces for it. */
+/** Presses `The Taproom`, by the name a screen reader announces for it. */
 function pressMark(): void {
-  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'MTG Lab, Play' }));
+  fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'The Taproom, Play' }));
 }
 
 function onChooser(): boolean {
@@ -141,28 +141,32 @@ function onChooser(): boolean {
 }
 
 describe('the mark, pressed from inside a game', () => {
-  it('puts the chooser back over a dealt precon table', () => {
-    render(
-      appWith((router) =>
-        h(PlayRoute, {
-          set: ready(SET),
-          precons: { state: readyPrecons(FILE) },
-          landing: router.landing,
-        }),
-      ),
-    );
-    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
-    expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
-    expect(onChooser()).toBe(false);
+  it.each(['mark', 'exit'] as const)(
+    'puts the chooser back over a dealt precon table through %s',
+    (control) => {
+      render(
+        appWith((router) =>
+          h(PlayRoute, {
+            set: ready(SET),
+            precons: { state: readyPrecons(FILE) },
+            landing: router.landing,
+          }),
+        ),
+      );
+      fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+      expect(screen.getByRole('group', { name: LEGAL_MOVES_LABEL })).toBeTruthy();
+      expect(onChooser()).toBe(false);
 
-    pressMark();
+      if (control === 'exit') {
+        fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+        fireEvent.click(screen.getByText('Exit game', { selector: 'a' }));
+      } else pressMark();
 
-    // The section's own chooser, which under Constructed is the decks: the
-    // sealed offer is the Sealed section's and is not drawn here (`mtg-a982g.1`).
-    expect(screen.getByRole('region', { name: PLAY_DECKS_LABEL })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: PLAY_SEALED_LABEL })).toBeNull();
-    expect(screen.queryByRole('group', { name: LEGAL_MOVES_LABEL })).toBeNull();
-  });
+      expect(screen.getByRole('region', { name: PLAY_DECKS_LABEL })).toBeTruthy();
+      expect(screen.queryByRole('region', { name: PLAY_SEALED_LABEL })).toBeNull();
+      expect(screen.queryByRole('group', { name: LEGAL_MOVES_LABEL })).toBeNull();
+    },
+  );
 
   it('puts the chooser back over the sealed builder, and offers the build again', () => {
     render(
@@ -175,16 +179,13 @@ describe('the mark, pressed from inside a game', () => {
       ),
     );
     generateSealed();
-    // The builder, by the pane a person builds in. Which panes are drawn at
-    // once is a width decision this environment does not make (jsdom lays out
-    // nothing), and the deck is the one that is always on screen.
-    expect(screen.getByRole('region', { name: DECK_LABEL })).toBeTruthy();
+    expect(screen.getByRole('region', { name: SEALED_POOL_LABEL })).toBeTruthy();
     expect(onChooser()).toBe(false);
 
     pressMark();
 
     expect(screen.getByRole('region', { name: PLAY_SEALED_LABEL })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: DECK_LABEL })).toBeNull();
+    expect(screen.queryByRole('region', { name: SEALED_POOL_LABEL })).toBeNull();
     // Going back is not throwing the pool away. The builder wrote every edit to
     // the stored session, so the screen it lands on offers it back.
     expect(offersResume()).toBe(true);

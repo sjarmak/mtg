@@ -41,6 +41,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
@@ -51,9 +52,11 @@ import { Shell } from '../../src/app/Shell';
 import { ASK_FLYOUT_LABEL } from '../../src/routes/play/ask-flyout';
 import { dealMirrorGame } from '../../src/routes/play/deal';
 import { PlayView } from '../../src/routes/play/PlayView';
+import { promptPanel } from '../../src/routes/play/rail';
 import { TOUCH_TARGET_PX } from '../../src/styles/touch';
 import { uiStyleSheet } from '../../src/styles/index';
 import { browserIt, launchChrome, measurePage, reason, shutdownChrome } from '../support/chrome';
+import { livePage } from '../support/live-page';
 
 /**
  * The one position no `scenario` spec reaches: what `createSession` stops at
@@ -124,6 +127,16 @@ const MEASURE = `(() => {
   const explain = flyout.querySelector('.mtg-prompt__explain');
   const actions = [...flyout.querySelectorAll('.mtg-choice')];
   const heads = [...flyout.querySelectorAll('.mtg-choices__group-title')].map((node) => node.textContent);
+  const bodyBounds = body.getBoundingClientRect();
+  const line = document.createRange();
+  line.selectNodeContents(explain);
+  const explanationLineVisible = [...line.getClientRects()].some(rect =>
+    rect.top >= bodyBounds.top && rect.bottom <= bodyBounds.bottom);
+  const yieldReachable = [...body.querySelectorAll('button')].map(button => {
+    button.scrollIntoView({block:'nearest'});
+    const box=button.getBoundingClientRect();
+    return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===button;
+  });
   return {
     coarse: window.matchMedia('(pointer: coarse)').matches,
     viewportHeight: window.innerHeight,
@@ -132,6 +145,8 @@ const MEASURE = `(() => {
     panelScroll: panel === null ? null : round(panel.scrollHeight - panel.clientHeight),
     bodyScroll: body === null ? null : round(body.scrollHeight - body.clientHeight),
     explainDrawn: explain === null ? 0 : round(explain.getBoundingClientRect().height),
+    explanationLineVisible,
+    yieldReachable,
     actionCount: actions.length,
     actionHeights: actions.map((node) => round(node.getBoundingClientRect().height)),
     actionBelow: actions.reduce(
@@ -155,6 +170,8 @@ interface Reading {
   readonly panelScroll: number | null;
   readonly bodyScroll: number | null;
   readonly explainDrawn: number;
+  readonly explanationLineVisible: boolean;
+  readonly yieldReachable: readonly boolean[];
   readonly actionCount: number;
   readonly actionHeights: readonly number[];
   readonly actionBelow: number;
@@ -173,6 +190,98 @@ const LANDSCAPE = [
 const SLACK_PX = 0.5;
 
 describe('the opening hand on a phone held sideways', () => {
+  browserIt(
+    'keeps live opening answers inside their panel with full-height touch controls',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-opening-tablet-'));
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      const file = join(directory, 'opening.html');
+      await writeFile(
+        file,
+        (
+          await livePage(
+            fileURLToPath(new URL('./opening-fit-live-entry.ts', import.meta.url)),
+            'Opening answers',
+          )
+        ).replace('initial-scale=1', 'initial-scale=1, viewport-fit=cover'),
+      );
+      try {
+        for (const [width, height, top, left, bottom] of [
+          [844, 390, 47, 0, 34],
+          [844, 390, 0, 59, 21],
+          [844, 390, 0, 0, 0],
+          [932, 430, 47, 0, 34],
+          [1024, 768, 0, 0, 0],
+          [1180, 820, 0, 0, 0],
+        ] as const) {
+          const seen = await measurePage(
+            chrome.client,
+            file,
+            width,
+            height,
+            `(() => {
+            const panel=document.querySelector('.mtg-board__pods > .mtg-prompt');
+            const body=panel.querySelector('.mtg-panel__body');
+            const bounds=panel.getBoundingClientRect();
+            return {
+              answers:[...panel.querySelectorAll('.mtg-choice')].map(button=>{
+                const box=button.getBoundingClientRect();
+                const label=button.querySelector('.mtg-choice__label');
+                const range=document.createRange();
+                range.selectNodeContents(label);
+                const ink=[...range.getClientRects()];
+                const labelBox=label.getBoundingClientRect();
+                return {
+                  name:button.textContent.trim(),
+                  inside:box.top>=bounds.top&&box.bottom<=bounds.bottom&&box.top>=0&&box.bottom<=innerHeight,
+                  reachable:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===button,
+                  labelFits:ink.every(line=>line.top>=labelBox.top&&line.bottom<=labelBox.bottom&&line.top>=box.top+1&&line.bottom<=box.bottom-1),
+                };
+              }),
+              priority:[...document.querySelectorAll('.mtg-play-menu, .mtg-ask__head > .mtg-btn, .mtg-priority > .mtg-btn, .mtg-priority > .mtg-pass > .mtg-btn')].map(button=>{
+                const owner=button.closest('.mtg-board__pods, .mtg-board__rail');
+                if(button.matches('.mtg-pod-controls > .mtg-play-menu')) owner.scrollTop=owner.scrollHeight;
+                const box=button.getBoundingClientRect();
+                const column=owner.getBoundingClientRect();
+                return {
+                  name:button.getAttribute('aria-label')??button.textContent.trim(),
+                  inside:box.left>=column.left&&box.right<=column.right&&box.top>=column.top&&box.bottom<=column.bottom+${String(SLACK_PX)}&&box.top>=0&&box.bottom<=innerHeight,
+                  touch:box.width>=${String(TOUCH_TARGET_PX)}&&box.height>=${String(TOUCH_TARGET_PX)},
+                  reachable:[.1,.5,.9].every(x=>[.1,.5,.9].every(y=>document.elementFromPoint(box.x+box.width*x,box.y+box.height*y)?.closest('button')===button)),
+                };
+              }),
+              horizontalScrollbar:body.offsetHeight-body.clientHeight,
+            };
+          })()`,
+            `${String(width)}x${String(height)} opening answers`,
+            '.mtg-prompt',
+            true,
+            {
+              mobile: true,
+              pointer: 'coarse',
+              safeArea: { top, right: 0, bottom, left },
+            },
+          );
+          expect(seen['answers'], `${String(width)}x${String(height)}`).toEqual([
+            { name: 'Keep this hand', inside: true, reachable: true, labelFits: true },
+            { name: 'Mulligan', inside: true, reachable: true, labelFits: true },
+          ]);
+          expect(seen['priority'], `${String(width)}x${String(height)} priority controls`).toEqual([
+            { name: 'Game details', inside: true, touch: true, reachable: true },
+            { name: 'Pass', inside: true, touch: true, reachable: true },
+            { name: 'Take back', inside: true, touch: true, reachable: true },
+            { name: 'Game menu', inside: true, touch: true, reachable: true },
+          ]);
+          expect(seen['horizontalScrollbar']).toBe(0);
+        }
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   browserIt(
     'answers from a foot that is drawn, not from under the fold',
     async () => {
@@ -198,9 +307,11 @@ describe('the opening hand on a phone held sideways', () => {
           if (seen === null) throw new Error('the opening hand drew no prompt to put in a flyout');
           expect(seen.coarse, `${at}: the rig is emulating a finger`).toBe(true);
 
-          expect(seen.actionCount, `${at}: the prompt does not hold every answer`).toBe(3);
+          expect(seen.actionCount, `${at}: the prompt does not hold both hand answers`).toBe(2);
           expect(seen.actionLabels.join(' | '), `${at}: the keep is not one of them`).toContain('Keep');
-          expect(seen.actionLabels.join(' | '), `${at}: concede is not one of them`).toContain('Concede');
+          expect(seen.actionLabels.join(' | '), `${at}: the mulligan is not one of them`).toContain(
+            'Mulligan',
+          );
 
           // The whole complaint: reaching either answer took a scroll.
           expect(seen.actionBelow, `${at}: an answer is under the box`).toBeLessThanOrEqual(SLACK_PX);
@@ -225,6 +336,7 @@ describe('the opening hand on a phone held sideways', () => {
           // The sentence is still drawn — the foot is not a fix that deleted the
           // half of the panel that says what the decision costs.
           expect(seen.explainDrawn, `${at}: the explanation is not drawn`).toBeGreaterThan(0);
+          expect(seen.explanationLineVisible, `${at}: no explanation line is visible`).toBe(true);
 
           expect(seen.headings, `${at}: the decision is drawn under a section heading`).toEqual([]);
         }
@@ -237,6 +349,62 @@ describe('the opening hand on a phone held sideways', () => {
       }
     },
     180_000,
+  );
+
+  browserIt(
+    'keeps optional-trigger settings reachable in an auto-height flyout',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-trigger-flyout-'));
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      const file = join(directory, 'trigger.html');
+      const panel = renderToStaticMarkup(
+        promptPanel(
+          {
+            headline: 'Use this ability?',
+            explain: 'You may gain 1 life from this ability.',
+            choices: [true, false].map((accept, index) => ({
+              index,
+              label: accept ? 'Take ability' : 'Decline ability',
+              detail: null,
+              kind: 'answerOptionalTrigger',
+              oids: [],
+            })),
+            textInput: null,
+            truncated: false,
+          },
+          () => undefined,
+          0,
+          null,
+          null,
+          { label: 'Dawn Herald', onYield: () => undefined },
+        ),
+      );
+      await writeFile(file, page(openingHand()));
+      try {
+        const seen = (await measurePage(
+          chrome.client,
+          file,
+          844,
+          390,
+          MEASURE.replace(
+            "const staged = document.querySelector('.mtg-board__pods .mtg-prompt');",
+            `document.querySelector('.mtg-board__pods .mtg-prompt').outerHTML=${JSON.stringify(panel)};
+             const staged = document.querySelector('.mtg-board__pods .mtg-prompt');`,
+          ),
+          'optional-trigger flyout',
+          '.mtg-prompt',
+          true,
+          { mobile: true, pointer: 'coarse' },
+        )) as unknown as Reading;
+        expect(seen.explanationLineVisible).toBe(true);
+        expect(seen.yieldReachable).toEqual([true, true]);
+        expect(seen.actionBelow).toBeLessThanOrEqual(SLACK_PX);
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
   );
 
   browserIt(

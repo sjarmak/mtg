@@ -21,7 +21,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ObservedBackend, SessionSpec } from '@mtg/engine';
 import { serveBackendGateway } from '@mtg/netplay';
-import { BackendGame, CLOSE_GAME_LABEL, httpObservedBackend } from '@mtg/ui';
+import { BackendGame, CLOSED_SESSION_LABEL, CLOSE_GAME_LABEL, httpObservedBackend } from '@mtg/ui';
 
 const TABLE: SessionSpec = {
   content: { kind: 'printed', format: 'legacy-cube-2021-08' },
@@ -127,25 +127,48 @@ function textOf(element: HTMLElement): string {
   return (element as unknown as { readonly textContent: string | null }).textContent ?? '';
 }
 
-// The prompt title is a `<span className="mtg-panel__title">` (rail.ts's
-// promptPanel), not a semantic heading, and it sits in the panel head beside
-// the "Legal moves" group rather than inside it -- the same selector
-// `active-task.test.ts` reads it through.
-function headline(container: HTMLElement): string {
-  const readable = container as unknown as {
-    readonly querySelector: (selector: string) => { readonly textContent: string | null } | null;
-  };
-  return readable.querySelector('.mtg-panel__title')?.textContent ?? '';
+async function waitForDecision(container: HTMLElement): Promise<void> {
+  const ui = within(container);
+  await waitFor(
+    () => {
+      if (ui.queryByRole('alert') !== null || ui.queryByRole('dialog', { busy: false }) !== null) return;
+      expect(phase(container)).not.toBeNull();
+      expect(phase(container)).not.toBe('submitting');
+    },
+    { timeout: 120_000 },
+  );
+  const alert = ui.queryByRole('alert');
+  if (alert !== null) throw new Error(`real Forge browser session failed: ${textOf(alert)}`);
+}
+
+async function playOpening(container: HTMLElement): Promise<void> {
+  const ui = within(container);
+  await waitForDecision(container);
+  const chooser = ui.getByRole('dialog', { name: 'Human chooses who plays first' });
+  fireEvent.click(within(chooser).getByRole('button', { name: 'Play first' }));
+  await waitForDecision(container);
+  expect(phase(container)).toBe('awaiting');
+  const moves = ui.getByRole('group', { name: 'Legal moves' });
+  fireEvent.click(within(moves).getByRole('button', { name: 'Keep this hand' }));
+  await waitForDecision(container);
+  const outcome = ui.getByRole('dialog', { name: 'Human plays first' });
+  expect(textOf(within(outcome).getByRole('status'))).toBe('Human plays first');
+  fireEvent.click(within(outcome).getByRole('button', { name: 'Begin' }));
+  expect(ui.getByRole('button', { name: CLOSE_GAME_LABEL })).toBeDefined();
 }
 
 function legalMove(container: HTMLElement): HTMLElement {
-  const moves = within(container).getByRole('group', { name: 'Legal moves' });
-  const options = within(moves).getAllByRole('button');
-  const proactive = options.find((button) => /Mountain|Flame Rift/.test(textOf(button)));
-  const playFirst = options.find((button) => textOf(button) === 'Play first');
-  const keep = options.find((button) => textOf(button) === 'Keep this hand');
-  const pass = options.find((button) => /pass/i.test(textOf(button)));
-  return (proactive ?? playFirst ?? keep ?? pass ?? options[0]) as HTMLElement;
+  const ui = within(container);
+  const moves = ui.queryByRole('group', { name: 'Legal moves' });
+  const options = moves === null ? [] : within(moves).queryAllByRole('button');
+  const proactive = options.find((button) => /Play Mountain|Flame Rift/.test(textOf(button)));
+  if (proactive !== undefined) return proactive;
+  const priority = ui.getByRole('group', { name: 'Priority' });
+  const action = within(priority).getByRole('button', { name: /^(Pass|Continue)$/ });
+  if ((action as unknown as { disabled: boolean }).disabled) {
+    throw new Error(`Unexpected Forge choices: ${options.map(textOf).join(', ')}`);
+  }
+  return action;
 }
 
 describe('installed Forge through the backend-neutral browser session', () => {
@@ -180,37 +203,14 @@ describe('installed Forge through the backend-neutral browser session', () => {
             baseUrl: `http://127.0.0.1:${String(gateway.port)}/engine-api`,
           });
           const rendered = render(createElement(BackendGame, { backend: browserBackend, table: TABLE }));
-          await within(rendered.container).findByRole(
-            'button',
-            { name: CLOSE_GAME_LABEL },
-            { timeout: 120_000 },
-          );
-
-          const answeredPrompts: string[] = [];
-          const submittedLabels: string[] = [];
-          for (
-            let submitted = 0;
-            phase(rendered.container) === 'awaiting' && submitted < 300;
-            submitted += 1
-          ) {
-            answeredPrompts.push(headline(rendered.container));
-            const move = legalMove(rendered.container);
-            submittedLabels.push(textOf(move));
-            fireEvent.click(move);
-            await waitFor(
-              () => {
-                expect(phase(rendered.container)).not.toBe('submitting');
-              },
-              { timeout: 120_000 },
-            );
-          }
-          expect(answeredPrompts.some((prompt) => prompt.includes('won the die roll'))).toBe(true);
-          expect(submittedLabels).toContain('Play first');
-          expect(submittedLabels).toContain('Keep this hand');
-
-          if (phase(rendered.container) === 'error') {
-            const alert = within(rendered.container).getByRole('alert');
-            throw new Error(`real Forge browser session failed: ${textOf(alert)}`);
+          await playOpening(rendered.container);
+          await waitForDecision(rendered.container);
+          expect(phase(rendered.container)).toBe('awaiting');
+          for (let submitted = 0; submitted < 300; submitted += 1) {
+            fireEvent.click(legalMove(rendered.container));
+            await waitForDecision(rendered.container);
+            if (phase(rendered.container) === 'finished') break;
+            expect(phase(rendered.container)).toBe('awaiting');
           }
           expect(phase(rendered.container)).toBe('finished');
           // Finished games expose the result through the flyout, not a standing banner.
@@ -226,6 +226,8 @@ describe('installed Forge through the backend-neutral browser session', () => {
             ),
           ).toBeDefined();
           expect(within(rendered.container).getByRole('region', { name: 'Game table' })).toBeDefined();
+          fireEvent.click(within(rendered.container).getByRole('button', { name: CLOSE_GAME_LABEL }));
+          expect(await within(rendered.container).findByText(CLOSED_SESSION_LABEL)).toBeDefined();
           rendered.unmount();
         } finally {
           await gateway.close();

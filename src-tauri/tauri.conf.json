@@ -1,0 +1,36 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "MTG Lab",
+  "version": "0.1.0",
+  "identifier": "com.sjarmak.mtg-lab",
+  "build": {
+    "frontendDist": "../out/apple-client-web",
+    "beforeDevCommand": "npm run native:web",
+    "beforeBuildCommand": "npm run native:web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "create": false,
+        "title": "MTG Lab",
+        "width": 1280,
+        "height": 800,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cards.scryfall.io https://api.scryfall.com/cards/; connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data:; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "iOS": {
+      "bundleVersion": "1",
+      "minimumSystemVersion": "26.0"
+    },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"]
+  }
+}

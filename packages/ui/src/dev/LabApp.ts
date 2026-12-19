@@ -30,16 +30,17 @@
  * section (`../routes/analysis/game-detail.ts`), and the route that used to
  * hold it is gone: `mtg-2ayr`.
  */
-import { createElement, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import type { GameBackend } from '@mtg/engine';
 import { App } from '../app/App';
 import type { UiView, UiViews } from '../app/App';
-import { analysisView } from '../routes/analysis';
+import { AnalysisStyles, analysisView } from '../routes/analysis';
 import type { AnalysisRunView, AnalysisRunsState } from '../routes/analysis';
 import { AnalysisDataError, readAnalysisRun } from '../routes/analysis';
+import { renderCopy } from '../copy';
 import { readEvidenceSnapshot } from '../routes/analysis/evidence-record';
 import type { EvidenceState } from '../routes/analysis/evidence-record';
 import {
@@ -66,10 +67,11 @@ import { useShelfPresence } from '../routes/play/built-decks';
 import { DeckRoute } from '../routes/DeckRoute';
 import type { DeckState } from '../routes/DeckRoute';
 import { DraftRoute } from '../routes/DraftRoute';
-import type { DraftSetState } from '../routes/DraftRoute';
+import type { ChaosSetOption, ChaosSetsState, DraftSetState, LoadedChaosSet } from '../routes/DraftRoute';
+import { CHAOS_DRAFT_MODE, readChaosPacks } from '../routes/draft/params';
 import { httpObservedBackend } from '../net/backend-gateway';
 import { useGatewayReadiness } from '../net/gateway-readiness';
-import { parsePrintedTokenPrintings } from '@mtg/printed-card';
+import { parsePrintedTokenPrintings, type PrintedTokenPrinting } from '@mtg/printed-card';
 import { LegacyCubeRoute } from '../routes/legacy-cube/LegacyCubeRoute';
 import { CUBE_SET_NAME, CubeCardsRoute } from '../routes/legacy-cube/CubeCardsRoute';
 import {
@@ -81,10 +83,45 @@ import { AGAINST_PARAM } from '../routes/play/availability';
 import type { AvailabilityFacts } from '../routes/play/availability';
 import { LanForgeStart, lanForgeSection } from '../routes/play/LanForgeStart';
 import { PLAY_UNNAMED_SET, PlayLanding } from '../routes/play/PlayLanding';
+import { playSourceEngineLabel, SourceChoice } from '../routes/play/SourceChoice';
+import { LocalCommander } from '../routes/play/LocalCommander';
+import type { CommanderTable } from '../lab/commander-table';
 import { preconLanPlay } from '../routes/printed/lan-precon';
-import { PRECON_DECK_PARAM } from '../routes/printed/PrintedPreconRoute';
+import { PRECON_DECK_PARAM, PRECON_OPPONENT_PARAM } from '../routes/printed/PrintedPreconRoute';
+import type { NativeConstructedLaunch } from '../routes/printed/PrintedPreconRoute';
+import {
+  NATIVE_CONSTRUCTED_FORMATS,
+  nativeConstructedQualified,
+  nativeFormatPinned,
+  readNativeConstructedInventory,
+} from '../lab/native-constructed';
+import type { NativeConstructedInventory } from '../lab/native-constructed';
+import {
+  NATIVE_MATCH_PARAM,
+  nativeMatchCheckpointKey,
+  readNativeMatch,
+  saveNativeMatch,
+} from '../routes/printed/native-saved-decks';
+import { dealNativeConstructedGame } from '../routes/play/deal';
+import { useOpponent, type OpponentKind } from '../routes/play/opponent';
+import { LiveGame } from '../routes/play/LiveGame';
+import type { PlayConfig } from '../routes/play/use-session';
+import { newSeed } from '../routes/play/seed';
+import { playButton } from '../routes/play/PlayLanding';
+import {
+  discardCheckpoint,
+  localCheckpointKey,
+  OLDER_RULES_MESSAGE,
+  openCheckpoint,
+  START_OVER_LABEL,
+} from '../routes/play/local-checkpoint';
+import type { LocalCheckpoint } from '../routes/play/local-checkpoint';
 import { forgeFormatId, movedPlaySource, playSources, resolvePlaySource } from '../routes/play/sources';
 import type { ForgeSource } from '../routes/play/sources';
+import { CuratedMomirRoute, useCompiledMomir } from '../routes/play/CuratedMomirRoute';
+import { compiledMomirName } from '../lab/compiled-momir';
+import { BattleBoxRoute, useCompiledBattleBox } from '../routes/play/BattleBoxRoute';
+import { battleBoxPresetChipName } from '../lab/battle-box';
 import { preconMatchRules } from '../routes/printed/precon-match';
 import { useTableServer } from '../net/invite';
 import { DEFAULT_TABLE_BASE } from '../routes/PlayRoute';
@@ -109,8 +146,14 @@ import { ReplayViewer } from '../routes/replay/ReplayViewer';
 import type { ReplayState } from '../routes/replay/ReplayViewer';
 import { EventLogError, readEventLog } from '../routes/replay/read-log';
 import { readDeckArtifact } from '../lab/deck-artifact';
-import { artResolver, readArtManifest } from '../lab/art-manifest';
+import {
+  artResolver,
+  readArtManifest,
+  withArtMapFallback,
+  withNativeInventoryArtFallback,
+} from '../lab/art-manifest';
 import type { ArtResolver } from '../lab/art-manifest';
+import { composeArtResolvers, officialTokenSheetUrls, withTokenArtFallback } from '../lab/token-art';
 import { readReduction, reducedNoticeText } from '../lab/reduced-notice';
 import type { SetReduction } from '../lab/reduced-notice';
 import { readStagedCollation } from '../lab/staged-collation';
@@ -118,14 +161,19 @@ import type { StagedCollation } from '../lab/staged-collation';
 import { readSetIndex, selectedRow } from '../lab/set-index';
 import type { SetIndex, StagedSetRow } from '../lab/set-index';
 import { setDisplayName, setKindFact } from '../lab/set-label';
-import { setKindLabel } from '../lab/set-origin';
+import { setKindLabel, setOrigin } from '../lab/set-origin';
+import type { SetOrigin } from '../lab/set-origin';
 import { SetPicker } from '../app/SetPicker';
-import { routeHash, useHashRoute } from '../app/router';
-import type { UiRouter } from '../app/router';
+import { DEFAULT_SUBS, routeHash, useHashRoute } from '../app/router';
+import type { UiRouter, UiSub } from '../app/router';
 import { DeckGallery } from '../routes/cards/DeckGallery';
 import { readReplayLog } from '../replay/timeline';
 
 export interface LabAppProps {
+  readonly commanderTable?: CommanderTable | null;
+  readonly hiddenSubs?: readonly UiSub[];
+  /** Restricts Play sources to native DSL sets/formats and skips Legacy Cube & Forge gateway checks. */
+  readonly nativeOnly?: boolean;
   /** URL of a statistics JSONL written by `@mtg/sim`; the Analysis tab reads it. */
   readonly replayUrl?: string;
   /**
@@ -135,6 +183,9 @@ export interface LabAppProps {
    */
   readonly eventLogUrl?: string;
   readonly cards: readonly DslCard[];
+  readonly compiledMomirUrl?: string;
+  readonly compiledBattleBoxUrl?: string;
+  readonly nativeTableArtUrl?: string;
   /**
    * URL of a set document to deal sealed packs from, staged by `npm run play`.
    * Absent or missing falls back to dealing from `cards`, which keeps the dev
@@ -155,6 +206,7 @@ export interface LabAppProps {
    * plain `vite dev`, and of a page staged by a launcher older than the index.
    */
   readonly setIndexUrl?: string;
+  readonly nativeConstructedInventoryUrl?: string;
   /**
    * URL of a deck artifact, staged by `npm run lab`. Absent or missing leaves
    * the Deck tab telling you how to stage one, which is the normal state of a
@@ -197,6 +249,8 @@ export interface LabAppProps {
   readonly legacyCubeForgeReadyUrl?: string;
   /** The token sheet staged beside the catalog; without it no cube token draws its art. */
   readonly legacyCubeTokensUrl?: string;
+  /** Unified official token sheet staged for cross-set and Momir fallback. */
+  readonly officialTokensUrl?: string;
   /** Injectable in tests; the page ordinarily uses the observed HTTP Forge gateway. */
   readonly legacyCubeBackend?: GameBackend;
   readonly title?: string;
@@ -228,6 +282,37 @@ const STAND_IN_HINT =
 const PRINTED_ONLY_HINT =
   'No generated set is staged, so this section has nothing to deal. The staged printed formats are drafted on Draft, opened on Sealed and played on Commander; run `npm run play` to stage a generated set as well.';
 
+const NATIVE_ANALYSIS_TITLE = 'No set report bundled yet';
+const NATIVE_ANALYSIS_HINT =
+  'No set report is bundled for this set yet. Play matches in The Taproom or bundle an analysis report to view set metrics here.';
+const WEB_ANALYSIS_HINT =
+  'Run `npm run analyze` to play a seeded sweep over the staged set and write its analysis document. It takes a few seconds and answers whether the set is fair.';
+const NATIVE_REPLAY_HINT =
+  'No recorded game is bundled for this set yet. Play matches in The Taproom or bundle a game recording to step through replays here.';
+
+function isNativeApp(): boolean {
+  return typeof (globalThis as { readonly __TAURI__?: unknown }).__TAURI__ !== 'undefined';
+}
+
+function analysisEmptyPage(title: string, body: string): ReactElement {
+  return createElement(
+    'div',
+    { className: 'mtg-analysis' },
+    createElement(AnalysisStyles, null),
+    createElement(
+      'div',
+      { className: 'mtg-page-head' },
+      createElement('h1', { className: 'mtg-page-title' }, 'Set analysis'),
+    ),
+    createElement(
+      'div',
+      { className: 'mtg-empty' },
+      createElement('span', { className: 'mtg-empty__title' }, title),
+      createElement('span', { className: 'mtg-empty__body' }, renderCopy(body)),
+    ),
+  );
+}
+
 /**
  * What the staged-set fetch knows, split by who reads it.
  *
@@ -239,6 +324,7 @@ const PRINTED_ONLY_HINT =
  */
 interface StagedSet {
   readonly state: PlaySetState;
+  readonly origin: SetOrigin;
   /** The set's own name, when the staged document names one; the shell title reads this. */
   readonly name: string | null;
   /** The artifact boundary uses this to reject another set's calibration. */
@@ -254,14 +340,24 @@ interface StagedSet {
 }
 
 /** The checked identity carried beside `@mtg/setgen`'s executable card list. */
-function setIdentityOf(raw: object): { readonly code: string | null; readonly name: string | null } {
-  if (!('set' in raw)) return { code: null, name: null };
+function setIdentityOf(raw: object): {
+  readonly code: string | null;
+  readonly name: string | null;
+  readonly origin: SetOrigin;
+} {
+  if (!('set' in raw)) return { code: null, name: null, origin: 'custom' };
   const { set } = raw as { set: unknown };
-  if (typeof set !== 'object' || set === null) return { code: null, name: null };
-  const value = set as { readonly code?: unknown; readonly name?: unknown };
+  if (typeof set !== 'object' || set === null) return { code: null, name: null, origin: 'custom' };
+  const value = set as {
+    readonly code?: unknown;
+    readonly name?: unknown;
+    readonly origin?: unknown;
+    readonly reduced?: unknown;
+  };
   return {
     code: typeof value.code === 'string' && value.code.length > 0 ? value.code : null,
     name: typeof value.name === 'string' && value.name.length > 0 ? value.name : null,
+    origin: setOrigin(value),
   };
 }
 
@@ -348,6 +444,7 @@ async function loadSet(url: string): Promise<StagedRead> {
       cards: parsed,
       name: identity.name,
       code: identity.code,
+      origin: identity.origin,
       fingerprint: `sha256:${await sha256Text(canonicalJsonText(raw))}`,
       reduction: readReduction(raw),
       // Read here rather than at the route, because the answer depends on both
@@ -378,6 +475,7 @@ type StagedRead =
       readonly cards: readonly DslCard[];
       readonly name: string | null;
       readonly code: string | null;
+      readonly origin: SetOrigin;
       readonly fingerprint: string;
       readonly reduction: SetReduction | null;
       readonly collation: StagedCollation;
@@ -449,12 +547,14 @@ function useStagedSet(url: string | undefined, fallback: readonly DslCard[]): St
         },
         name: read.name,
         code: read.code,
+        origin: read.origin,
         fingerprint: read.fingerprint,
         reduction: read.reduction,
       };
     case 'absent':
       return {
         state: { status: 'absent', cards: fallback },
+        origin: 'custom',
         name: null,
         code: null,
         fingerprint: null,
@@ -463,13 +563,21 @@ function useStagedSet(url: string | undefined, fallback: readonly DslCard[]): St
     case 'failed':
       return {
         state: { status: 'failed', message: read.message },
+        origin: 'custom',
         name: null,
         code: null,
         fingerprint: null,
         reduction: null,
       };
     case 'loading':
-      return { state: { status: 'loading' }, name: null, code: null, fingerprint: null, reduction: null };
+      return {
+        state: { status: 'loading' },
+        origin: 'custom',
+        name: null,
+        code: null,
+        fingerprint: null,
+        reduction: null,
+      };
   }
 }
 
@@ -629,16 +737,17 @@ function useSetIndex(url: string | undefined): SetIndexState {
  * validates the manifest before staging it and names what it could not stage.
  * This is the seam check, and a set with no art run is the ordinary case.
  */
-async function loadArt(url: string): Promise<ArtResolver | null> {
+async function loadArt(url: string, origin: SetOrigin): Promise<ArtResolver> {
   const response = await fetch(url).catch(() => null);
-  if (response === null || !response.ok || !servesJson(response)) return null;
+  if (response === null || !response.ok || !servesJson(response)) return artResolver(null, origin);
   const body: unknown = await response.json().catch(() => null);
   const parsed = readArtManifest(body, url);
-  return parsed.ok ? artResolver(parsed.manifest) : null;
+  return artResolver(parsed.ok ? parsed.manifest : null, origin);
 }
 
-function useArt(url: string | undefined): ArtResolver | null {
+function useArt(url: string | undefined, origin: SetOrigin): ArtResolver {
   const [resolver, setResolver] = useState<ArtResolver | null>(null);
+  const pending = useMemo(() => artResolver(null, origin), [origin]);
   useEffect(() => {
     // The row that names no manifest is the same statement as the row that
     // names a different one: this set's cards are not in the resolver we hold.
@@ -652,16 +761,57 @@ function useArt(url: string | undefined): ArtResolver | null {
     // resolve nothing — it can resolve the *wrong picture* for an id both sets
     // happen to print. The pending frame is the true statement in the gap.
     setResolver(() => null);
-    void loadArt(url).then((next) => {
+    void loadArt(url, origin).then((next) => {
       // Stored in a thunk: `setState` calls a function argument to compute the
       // next state, and the resolver *is* a function.
-      if (live && next !== null) setResolver(() => next);
+      if (live) setResolver(() => next);
     });
     return () => {
       live = false;
     };
-  }, [url]);
-  return resolver;
+  }, [url, origin]);
+  return resolver ?? pending;
+}
+
+const EMPTY_TOKEN_PRINTINGS: readonly PrintedTokenPrinting[] = [];
+const tokenSheetCache = new Map<string, Promise<readonly PrintedTokenPrinting[]>>();
+
+function loadTokenArtSheet(url: string): Promise<readonly PrintedTokenPrinting[]> {
+  const cached = tokenSheetCache.get(url);
+  if (cached !== undefined) return cached;
+  const read = fetch(url)
+    .then(async (response): Promise<readonly PrintedTokenPrinting[]> => {
+      if (!response.ok || !servesJson(response)) return EMPTY_TOKEN_PRINTINGS;
+      const body: unknown = await response.json().catch(() => null);
+      if (body === null) return EMPTY_TOKEN_PRINTINGS;
+      return parsePrintedTokenPrintings(body).tokens;
+    })
+    .catch(() => {
+      tokenSheetCache.delete(url);
+      return EMPTY_TOKEN_PRINTINGS;
+    });
+  tokenSheetCache.set(url, read);
+  return read;
+}
+
+function useTokenPrintings(urls: readonly string[]): readonly PrintedTokenPrinting[] {
+  const key = urls.join('\n');
+  const [tokens, setTokens] = useState<readonly PrintedTokenPrinting[]>(EMPTY_TOKEN_PRINTINGS);
+  useEffect(() => {
+    if (key.length === 0) {
+      setTokens(EMPTY_TOKEN_PRINTINGS);
+      return undefined;
+    }
+    let live = true;
+    const requested = key.split('\n');
+    void Promise.all(requested.map(loadTokenArtSheet)).then((sheets) => {
+      if (live) setTokens(sheets.flat());
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return key.length === 0 ? EMPTY_TOKEN_PRINTINGS : tokens;
 }
 
 /**
@@ -687,14 +837,94 @@ function useArt(url: string | undefined): ArtResolver | null {
 interface LibraryEntry {
   readonly row: StagedSetRow;
   readonly cards: readonly DslCard[];
+  readonly collation: StagedCollation;
   readonly artFor: ArtResolver | null;
 }
 
 async function loadLibraryEntry(row: StagedSetRow): Promise<LibraryEntry | null> {
   const read = await loadSet(row.setUrl);
   if (read.status !== 'ready') return null;
-  const artFor = row.artUrl === undefined ? null : await loadArt(row.artUrl);
-  return { row, cards: read.cards, artFor };
+  const artFor =
+    row.artUrl === undefined ? artResolver(null, row.origin) : await loadArt(row.artUrl, row.origin);
+  return { row, cards: read.cards, collation: read.collation, artFor };
+}
+
+/** Lazily loads only the unique native Limited sets referenced by an active Chaos Draft. */
+function useChaosDraftSets(
+  index: SetIndexState,
+  stems: readonly string[] | null,
+  tokens: readonly PrintedTokenPrinting[],
+): ChaosSetsState {
+  const uniqueKey = stems === null ? '' : [...new Set(stems)].sort().join('\n');
+  const [state, setState] = useState<{ readonly key: string; readonly value: ChaosSetsState }>({
+    key: '',
+    value: { status: 'idle' },
+  });
+  const rows = index.status === 'ready' ? index.index.sets : null;
+
+  useEffect(() => {
+    if (uniqueKey.length === 0) {
+      setState({ key: '', value: { status: 'idle' } });
+      return undefined;
+    }
+    if (index.status === 'loading') {
+      setState({ key: uniqueKey, value: { status: 'loading' } });
+      return undefined;
+    }
+    if (rows === null) {
+      setState({ key: uniqueKey, value: { status: 'idle' } });
+      return undefined;
+    }
+    const wanted = uniqueKey.split('\n');
+    const selectedRows: StagedSetRow[] = [];
+    for (const stem of wanted) {
+      const row = rows.find((candidate) => candidate.stem === stem);
+      if (row === undefined) {
+        setState({
+          key: uniqueKey,
+          value: { status: 'failed', message: `Native Limited set "${stem}" is not staged.` },
+        });
+        return undefined;
+      }
+      selectedRows.push(row);
+    }
+    let live = true;
+    setState({ key: uniqueKey, value: { status: 'loading' } });
+    void Promise.all(selectedRows.map(loadLibraryEntry)).then((entries) => {
+      if (!live) return;
+      const loaded: LoadedChaosSet[] = [];
+      for (let i = 0; i < selectedRows.length; i += 1) {
+        const row = selectedRows[i];
+        const entry = entries[i];
+        if (row === undefined || entry === undefined || entry === null) {
+          setState({
+            key: uniqueKey,
+            value: {
+              status: 'failed',
+              message: `Could not read ${row?.setUrl ?? 'Chaos Draft set'} for Chaos Draft.`,
+            },
+          });
+          return;
+        }
+        const resolvedArt =
+          entry.artFor === null ? undefined : withTokenArtFallback(entry.artFor, tokens, row.origin);
+        loaded.push({
+          stem: row.stem,
+          name: setDisplayName(row),
+          cards: entry.cards,
+          ...(entry.collation.kind === 'ready' ? { collation: entry.collation.collation } : {}),
+          ...(resolvedArt === undefined ? {} : { artFor: resolvedArt }),
+        });
+      }
+      setState({ key: uniqueKey, value: { status: 'ready', sets: loaded } });
+    });
+    return () => {
+      live = false;
+    };
+  }, [uniqueKey, index.status, rows, tokens]);
+
+  if (uniqueKey.length === 0) return { status: 'idle' };
+  return state.key === uniqueKey ? state.value : { status: 'loading' };
 }
 
 function useSetLibrary(index: SetIndexState, wanted: boolean): readonly LibraryEntry[] {
@@ -989,6 +1219,7 @@ function useRetune(url: string | undefined, calibration: CalibrationState): Retu
 /** The state a set is in while the index that names its url is still on its way. */
 const SET_PENDING: StagedSet = {
   state: { status: 'loading' },
+  origin: 'custom',
   name: null,
   code: null,
   fingerprint: null,
@@ -1051,7 +1282,10 @@ function setSources(index: SetIndexState, stem: string | null, props: LabAppProp
 function kernelSourceRows(
   index: SetIndexState,
   props: LabAppProps,
-): readonly Pick<StagedSetRow, 'stem' | 'name' | 'origin'>[] {
+): readonly Pick<
+  StagedSetRow,
+  'stem' | 'name' | 'origin' | 'nativeLimitedModes' | 'nativeConstructedInventoryUrl'
+>[] {
   if (index.status === 'ready') return index.index.sets;
   if (index.status === 'loading' || props.setUrl === undefined) return [];
   return [{ stem: '', name: PLAY_UNNAMED_SET, origin: 'custom' }];
@@ -1149,6 +1383,55 @@ function useLegacyCubeForgeReady(
   return state;
 }
 
+type NativeConstructedState =
+  | { readonly status: 'absent' | 'loading' }
+  | { readonly status: 'failed'; readonly message: string }
+  | {
+      readonly status: 'ready';
+      readonly inventory: NativeConstructedInventory;
+      readonly cards: ReadonlyMap<string, DslCard>;
+    };
+
+function useNativeConstructed(
+  inventoryUrl: string | undefined,
+  setUrl: string | undefined,
+  formatId: string | undefined,
+): NativeConstructedState {
+  const key =
+    inventoryUrl === undefined || setUrl === undefined ? null : JSON.stringify([inventoryUrl, setUrl]);
+  const [read, setRead] = useState<{ readonly key: string; readonly state: NativeConstructedState } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (key === null || inventoryUrl === undefined || setUrl === undefined || formatId === undefined) return;
+    const label = formatId.toUpperCase();
+    let live = true;
+    setRead({ key, state: { status: 'loading' } });
+    void Promise.all([fetch(inventoryUrl), loadSet(setUrl)])
+      .then(async ([response, set]): Promise<NativeConstructedState> => {
+        if (!response.ok || !servesJson(response)) throw new Error(`${inventoryUrl} is not available.`);
+        const inventory = readNativeConstructedInventory(await response.json());
+        if (set.status !== 'ready')
+          throw new Error(set.status === 'failed' ? set.message : `${setUrl} is not available.`);
+        if (set.code !== label) throw new Error(`Native ${label} requires the matching executable set.`);
+        if (!(await nativeConstructedQualified(inventory, set.cards)))
+          throw new Error(`Native ${label} assets do not match the qualified Constructed decks.`);
+        return { status: 'ready', inventory, cards: new Map(set.cards.map((card) => [card.id, card])) };
+      })
+      .catch((cause: unknown): NativeConstructedState => ({
+        status: 'failed',
+        message: `Native Constructed could not be loaded: ${cause instanceof Error ? cause.message : String(cause)}`,
+      }))
+      .then((state) => {
+        if (live) setRead({ key, state });
+      });
+    return () => {
+      live = false;
+    };
+  }, [key, inventoryUrl, setUrl]);
+  return key === null ? { status: 'absent' } : read?.key === key ? read.state : { status: 'loading' };
+}
+
 export function LabApp(props: LabAppProps): ReactElement {
   const analysis = useAnalysis(props.analysisUrl);
   const evidence = useEvidence(props.evidenceUrl);
@@ -1192,10 +1475,11 @@ export function LabApp(props: LabAppProps): ReactElement {
   const hasBuiltDecks = useShelfPresence();
   const browsing =
     browsingMode === 'cards' ||
-    (browsingMode === 'customize' && browsingSub === 'decks') ||
-    (browsingMode === 'play' && hasBuiltDecks);
+    ((browsingMode === 'play' || (browsingMode === 'customize' && browsingSub === 'decks')) && hasBuiltDecks);
   const printedIndex = usePrintedFormatIndex(props.printedFormatIndexUrl);
   const printedRows = printedFormatRows(printedIndex);
+  const compiledMomir = useCompiledMomir(props.compiledMomirUrl);
+  const compiledBattleBox = useCompiledBattleBox(props.compiledBattleBoxUrl);
   const linkedStem =
     sourceRouter.route.params['cube'] === LEGACY_CUBE_FORMAT
       ? LEGACY_CUBE_FORMAT
@@ -1217,7 +1501,18 @@ export function LabApp(props: LabAppProps): ReactElement {
   const playList = playSources(playSub(sourceRouter.route), {
     kernel: kernelSourceRows(setIndex, props),
     printed: printedRows,
-    cube: props.legacyCubeUrl !== undefined,
+    cube: props.nativeOnly === true ? false : props.legacyCubeUrl !== undefined,
+    localCommander: props.commanderTable !== undefined && props.commanderTable !== null,
+    ...(compiledMomir === null ? {} : { compiledMomir: compiledMomirName(compiledMomir) }),
+    ...(compiledBattleBox === null
+      ? {}
+      : {
+          battleBoxes: compiledBattleBox.presets.map((preset) => ({
+            stem: preset.id,
+            name: battleBoxPresetChipName(preset),
+          })),
+        }),
+    ...(props.nativeOnly === true ? { nativeOnly: true } : {}),
   });
   const onPlay = sourceRouter.route.mode === 'play';
   // Nothing is resolved while the generated index is still on its way. A lab
@@ -1235,7 +1530,225 @@ export function LabApp(props: LabAppProps): ReactElement {
   const chosenStem = onPlay ? (playSource?.stem ?? null) : linkedStem;
   const cubeSelected = chosenStem === LEGACY_CUBE_FORMAT;
   const printed = usePrintedSelection(printedIndex, chosenStem);
-  const gatewayReadiness = useGatewayReadiness(onPlay && printed.selected ? printed.formatId : null);
+  const gatewayReadiness = useGatewayReadiness(
+    props.nativeOnly === true ? null : onPlay && printed.selected ? printed.formatId : null,
+  );
+  const nativeFormatId =
+    printed.formatId !== null && NATIVE_CONSTRUCTED_FORMATS.has(printed.formatId)
+      ? printed.formatId
+      : undefined;
+  const nativeLabel = (nativeFormatId ?? 'm11').toUpperCase();
+  const nativeEligible =
+    onPlay &&
+    sourceRouter.route.sub === 'constructed' &&
+    nativeFormatId !== undefined &&
+    playOpponentProps(sourceRouter).opponent === 'bot';
+  const nativeRow =
+    setIndex.status === 'ready'
+      ? setIndex.index.sets.find(
+          (row) =>
+            row.code === nativeLabel &&
+            row.origin === 'official' &&
+            row.nativeConstructedInventoryUrl !== undefined,
+        )
+      : undefined;
+  const nativeInventoryUrl = nativeEligible
+    ? setIndex.status === 'ready'
+      ? nativeRow?.nativeConstructedInventoryUrl
+      : setIndex.status === 'absent'
+        ? props.nativeConstructedInventoryUrl
+        : undefined
+    : undefined;
+  const nativeSetUrl =
+    setIndex.status === 'ready' ? (nativeRow?.nativeConstructedSetUrl ?? nativeRow?.setUrl) : props.setUrl;
+  const nativeConstructed = useNativeConstructed(nativeInventoryUrl, nativeSetUrl, nativeFormatId);
+  const baseNativeArtFor = useArt(
+    nativeInventoryUrl === undefined ? undefined : nativeRow?.artUrl,
+    'official',
+  );
+  const nativeTokenUrls = useMemo(
+    () =>
+      nativeInventoryUrl === undefined
+        ? []
+        : officialTokenSheetUrls(
+            printedRows,
+            nativeRow?.stem ?? nativeFormatId ?? 'm11',
+            props.legacyCubeTokensUrl,
+            props.officialTokensUrl,
+          ),
+    [nativeInventoryUrl, printedRows, nativeRow?.stem, props.legacyCubeTokensUrl, props.officialTokensUrl],
+  );
+  const nativeTokens = useTokenPrintings(nativeTokenUrls);
+  const nativeInventory = nativeConstructed.status === 'ready' ? nativeConstructed.inventory : null;
+  const nativeArtFor = useMemo(
+    () =>
+      withTokenArtFallback(
+        withNativeInventoryArtFallback(baseNativeArtFor, nativeInventory, 'official'),
+        nativeTokens,
+        'official',
+      ),
+    [baseNativeArtFor, nativeInventory, nativeTokens],
+  );
+  const nativeGameKey = JSON.stringify([
+    routeHash(sourceRouter.route),
+    sourceRouter.landing,
+    nativeInventoryUrl,
+    nativeSetUrl,
+  ]);
+  const [nativeGame, setNativeGame] = useState<{
+    readonly key: string;
+    readonly config: PlayConfig;
+    readonly checkpoint: { readonly key: string; readonly saved: LocalCheckpoint | null };
+  } | null>(null);
+  if (nativeGame !== null && (nativeGame.key !== nativeGameKey || !nativeEligible)) setNativeGame(null);
+  const printedNativeFormat =
+    printed.state.status === 'ready'
+      ? (printed.state.value.kind === 'constructed'
+          ? printed.state.value.loaded
+          : printed.state.value.constructed
+        )?.format
+      : undefined;
+  const nativeReady =
+    nativeEligible &&
+    nativeConstructed.status === 'ready' &&
+    nativeFormatId !== undefined &&
+    printedNativeFormat !== undefined &&
+    nativeFormatPinned(nativeFormatId, printedNativeFormat.contentSha256)
+      ? nativeConstructed
+      : null;
+  const nativeMatchId = sourceRouter.route.params[NATIVE_MATCH_PARAM];
+  const yourNativeId = sourceRouter.route.params[PRECON_DECK_PARAM];
+  const theirNativeId = sourceRouter.route.params[PRECON_OPPONENT_PARAM];
+  const nativeSourceKey = JSON.stringify(['printed-native', nativeInventoryUrl, nativeSetUrl]);
+  const kernelOpponent = useOpponent();
+  const [startedOver, setStartedOver] = useState<readonly string[]>([]);
+  const savedNativeGame = useMemo(() => {
+    if (nativeMatchId === undefined || nativeReady === null || nativeFormatId === undefined) return null;
+    const snapshot = readNativeMatch(nativeFormatId, nativeMatchId);
+    if (
+      snapshot === null ||
+      snapshot.requested[0] !== (yourNativeId ?? null) ||
+      snapshot.requested[1] !== (theirNativeId ?? null)
+    )
+      return null;
+    const key = nativeMatchCheckpointKey(nativeSourceKey, nativeMatchId, snapshot.decks, snapshot.seed);
+    try {
+      const dealFor = (opponent: OpponentKind) =>
+        dealNativeConstructedGame(
+          nativeReady.inventory,
+          nativeReady.cards,
+          nativeFormatId,
+          snapshot.decks,
+          snapshot.seed,
+          { opponent },
+        );
+      if (startedOver.includes(key)) {
+        return {
+          config: dealFor(kernelOpponent.kind),
+          key,
+          checkpoint: { key, saved: null },
+          older: false,
+        };
+      }
+      const opened = openCheckpoint(key, snapshot.seed, (read) => dealFor(read.strong ? 'strong' : 'greedy'));
+      if ('refused' in opened) {
+        return {
+          config: dealFor(kernelOpponent.kind),
+          key,
+          checkpoint: { key, saved: null },
+          older: true,
+        };
+      }
+      if (opened.saved === null) return null;
+      return {
+        config: dealFor(opened.saved.strong ? 'strong' : 'greedy'),
+        key,
+        checkpoint: { key, saved: opened.saved },
+        older: false,
+      };
+    } catch {
+      return null;
+    }
+  }, [
+    nativeMatchId,
+    nativeReady,
+    nativeSourceKey,
+    nativeFormatId,
+    yourNativeId,
+    theirNativeId,
+    startedOver,
+    kernelOpponent.kind,
+  ]);
+  const nativeLaunch: NativeConstructedLaunch | undefined =
+    nativeReady !== null && nativeFormatId !== undefined
+      ? {
+          formatId: nativeFormatId,
+          parityVerified: true,
+          cards: nativeReady.cards,
+          availableDeckIds:
+            nativeReady.inventory.formats
+              .find((format) => format.id === nativeFormatId)
+              ?.decks.filter((deck) => deck.native.kind === 'available')
+              .map((deck) => deck.id) ?? [],
+          onPlay: (deckIds) => {
+            const seed = sourceRouter.route.params['seed'] ?? newSeed(`${nativeFormatId}/match`);
+            const dealFor = (opponent: OpponentKind) =>
+              dealNativeConstructedGame(
+                nativeReady.inventory,
+                nativeReady.cards,
+                nativeFormatId,
+                deckIds,
+                seed,
+                { opponent },
+              );
+            const config = dealFor(kernelOpponent.kind);
+            // A game started without a seed in its link, which is every game in a shell that cannot
+            // take a link, is kept as a saved match so the Resume list can reopen it.
+            if (
+              typeof deckIds[0] !== 'string' ||
+              typeof deckIds[1] !== 'string' ||
+              sourceRouter.route.params['seed'] === undefined
+            ) {
+              const id = newSeed(`${nativeFormatId}/saved-match`);
+              if (
+                !saveNativeMatch(nativeFormatId, id, {
+                  seed: config.setup.seed,
+                  requested: [yourNativeId ?? null, theirNativeId ?? null],
+                  decks: [...deckIds],
+                })
+              )
+                throw new Error(`This device could not save the ${nativeLabel} match.`);
+              const params = { ...sourceRouter.route.params, [NATIVE_MATCH_PARAM]: id };
+              const key = nativeMatchCheckpointKey(nativeSourceKey, id, deckIds, config.setup.seed);
+              setNativeGame({
+                key: JSON.stringify([
+                  routeHash({ ...sourceRouter.route, params }),
+                  sourceRouter.landing,
+                  nativeInventoryUrl,
+                  nativeSetUrl,
+                ]),
+                config,
+                checkpoint: { key, saved: null },
+              });
+              sourceRouter.setParams({ [NATIVE_MATCH_PARAM]: id });
+              return;
+            }
+            const key = localCheckpointKey(nativeSourceKey, deckIds[0], deckIds[1], config.setup.seed);
+            const opened = openCheckpoint(key, config.setup.seed, (read) =>
+              dealFor(read.strong ? 'strong' : 'greedy'),
+            );
+            if ('refused' in opened)
+              throw new Error(
+                `This ${nativeLabel} game has a saved checkpoint on older rules that cannot be reopened.`,
+              );
+            setNativeGame({
+              key: nativeGameKey,
+              config: opened.saved === null ? config : dealFor(opened.saved.strong ? 'strong' : 'greedy'),
+              checkpoint: { key, saved: opened.saved },
+            });
+          },
+        }
+      : undefined;
   // Asked once, here rather than in the cell, because the answer decides whether
   // the network column is live at all and the cell that would ask is the one the
   // answer draws (`../routes/play/OpponentChoice.ts` mounts the open column's
@@ -1248,6 +1761,89 @@ export function LabApp(props: LabAppProps): ReactElement {
     printed.state.status === 'ready' && printed.state.value.kind === 'constructed'
       ? preconMatchRules(printed.state.value.loaded.format)
       : undefined;
+  const localCommander = chosenStem === 'local-commander' ? (props.commanderTable ?? null) : null;
+  const commanderArtUrl =
+    localCommander !== null && setIndex.status === 'ready'
+      ? (setIndex.index.sets.find((row) => row.code === localCommander.setCode)?.artUrl ??
+        setIndex.index.sets.find(
+          (row) =>
+            row.origin === 'custom' &&
+            row.artUrl !== undefined &&
+            localCommander.decks.some((deck) => deck.cards.some((card) => card.set.code === row.code)),
+        )?.artUrl)
+      : undefined;
+  const tableArtNeeded =
+    localCommander !== null || playSource?.kind === 'compiled-momir' || playSource?.kind === 'battle-box';
+  const baseTableArtFor = useArt(
+    tableArtNeeded ? (props.nativeTableArtUrl ?? commanderArtUrl) : undefined,
+    'custom',
+  );
+  const commanderFallbackArtFor = useArt(
+    localCommander !== null && commanderArtUrl !== undefined && commanderArtUrl !== props.nativeTableArtUrl
+      ? commanderArtUrl
+      : undefined,
+    'custom',
+  );
+  const tableTokenUrls = useMemo(
+    () =>
+      tableArtNeeded
+        ? officialTokenSheetUrls(printedRows, null, props.legacyCubeTokensUrl, props.officialTokensUrl)
+        : [],
+    [tableArtNeeded, printedRows, props.legacyCubeTokensUrl, props.officialTokensUrl],
+  );
+  const tableTokens = useTokenPrintings(tableTokenUrls);
+  const tableArtFor = useMemo(() => {
+    const composed =
+      localCommander !== null && commanderArtUrl !== undefined && commanderArtUrl !== props.nativeTableArtUrl
+        ? composeArtResolvers(baseTableArtFor, commanderFallbackArtFor)
+        : baseTableArtFor;
+    return withTokenArtFallback(composed, tableTokens, 'custom');
+  }, [
+    baseTableArtFor,
+    commanderFallbackArtFor,
+    localCommander,
+    commanderArtUrl,
+    props.nativeTableArtUrl,
+    tableTokens,
+  ]);
+  const compiledMomirArtByName = useMemo(() => {
+    if (compiledMomir?.art === undefined) return null;
+    const byName: Record<string, string> = {};
+    const allCards = [
+      ...compiledMomir.cards,
+      ...(compiledMomir.jhoiraCards ?? []),
+      ...(compiledMomir.stonehewerCards ?? []),
+    ];
+    for (const card of allCards) {
+      const uri = compiledMomir.art[card.id];
+      if (uri === undefined || uri.length === 0) continue;
+      const key = card.name.trim().toLocaleLowerCase();
+      if (byName[key] === undefined) byName[key] = uri;
+    }
+    return byName;
+  }, [compiledMomir]);
+  const compiledMomirArtFor = useMemo(
+    () => withArtMapFallback(tableArtFor, compiledMomir?.art, 'official', compiledMomirArtByName),
+    [tableArtFor, compiledMomir?.art, compiledMomirArtByName],
+  );
+  const compiledBattleBoxArtByName = useMemo(() => {
+    if (compiledBattleBox?.art === undefined) return null;
+    const byName: Record<string, string> = {};
+    for (const card of [
+      ...compiledBattleBox.lands,
+      ...compiledBattleBox.presets.flatMap((preset) => preset.cards),
+    ]) {
+      const uri = compiledBattleBox.art[card.id];
+      if (uri === undefined || uri.length === 0) continue;
+      const key = card.name.trim().toLocaleLowerCase();
+      if (byName[key] === undefined) byName[key] = uri;
+    }
+    return byName;
+  }, [compiledBattleBox]);
+  const compiledBattleBoxArtFor = useMemo(
+    () => withArtMapFallback(tableArtFor, compiledBattleBox?.art, 'official', compiledBattleBoxArtByName),
+    [tableArtFor, compiledBattleBox?.art, compiledBattleBoxArtByName],
+  );
   const sources = setSources(setIndex, cubeSelected || printed.selected ? null : chosenStem, props);
   /**
    * Pressing a chip: the set this section plays, and nothing the last one left
@@ -1264,12 +1860,15 @@ export function LabApp(props: LabAppProps): ReactElement {
     sourceRouter.setParams({
       source: stem,
       cube: '',
+      mode: '',
+      packs: '',
       seed: '',
       picks: '',
       bot: '',
       pool: '',
       path: '',
       deck: '',
+      commander: '',
       [AGAINST_PARAM]: '',
       table: '',
       room: '',
@@ -1379,6 +1978,11 @@ export function LabApp(props: LabAppProps): ReactElement {
     const moved = movedPlaySource(sourceRouter.route.sub, sourceRouter.route.params, printedRows);
     if (moved !== null) sourceRouter.goToSub(moved);
   }, [sourceRouter, printedRows]);
+  useEffect(() => {
+    if (props.hiddenSubs?.includes(sourceRouter.route.sub)) {
+      sourceRouter.goToSub(DEFAULT_SUBS[sourceRouter.route.mode]);
+    }
+  }, [props.hiddenSubs, sourceRouter]);
   // Without the `(reduced)` suffix the document carries in its own name: what
   // that suffix says is said by the kind line under it, and saying it twice put
   // a build word in the largest text on the page. `setDisplayName` is the one
@@ -1429,7 +2033,32 @@ export function LabApp(props: LabAppProps): ReactElement {
   const deck = useDeck(props.deckUrl);
   const fetchedPrecons = usePrecons(cubeSelected ? undefined : sources.preconUrl);
   const precons: PreconState = sources.pending ? { status: 'loading' } : fetchedPrecons;
-  const artFor = useArt(cubeSelected ? undefined : sources.artUrl);
+  const origin = sources.row?.origin ?? stagedSet.origin;
+  const baseArtFor = useArt(cubeSelected ? undefined : sources.artUrl, origin);
+  const activeTokenUrls = useMemo(
+    () =>
+      !cubeSelected && origin === 'official'
+        ? officialTokenSheetUrls(
+            printedRows,
+            sources.row?.stem,
+            props.legacyCubeTokensUrl,
+            props.officialTokensUrl,
+          )
+        : [],
+    [
+      cubeSelected,
+      origin,
+      printedRows,
+      sources.row?.stem,
+      props.legacyCubeTokensUrl,
+      props.officialTokensUrl,
+    ],
+  );
+  const activeTokens = useTokenPrintings(activeTokenUrls);
+  const artFor = useMemo(
+    () => withTokenArtFallback(baseArtFor, activeTokens, origin),
+    [baseArtFor, activeTokens, origin],
+  );
   // The art of the set this lab's *server* deals, which is not always the set
   // this tab is reading.
   //
@@ -1449,8 +2078,33 @@ export function LabApp(props: LabAppProps): ReactElement {
   // would paint one set's pictures onto another set's ids.
   const dealtRow = setIndex.status === 'ready' ? selectedRow(setIndex.index, null) : null;
   const dealtArtUrl = dealtRow?.artUrl;
-  const dealtIsBrowsed = dealtArtUrl === sources.artUrl;
-  const otherArtFor = useArt(dealtIsBrowsed ? undefined : dealtArtUrl);
+  const dealtOrigin = dealtRow?.origin ?? origin;
+  const dealtIsBrowsed = dealtArtUrl === sources.artUrl && dealtOrigin === origin;
+  const baseOtherArtFor = useArt(dealtIsBrowsed ? undefined : dealtArtUrl, dealtOrigin);
+  const dealtTokenUrls = useMemo(
+    () =>
+      !dealtIsBrowsed && dealtOrigin === 'official'
+        ? officialTokenSheetUrls(
+            printedRows,
+            dealtRow?.stem,
+            props.legacyCubeTokensUrl,
+            props.officialTokensUrl,
+          )
+        : [],
+    [
+      dealtIsBrowsed,
+      dealtOrigin,
+      printedRows,
+      dealtRow?.stem,
+      props.legacyCubeTokensUrl,
+      props.officialTokensUrl,
+    ],
+  );
+  const dealtTokens = useTokenPrintings(dealtTokenUrls);
+  const otherArtFor = useMemo(
+    () => withTokenArtFallback(baseOtherArtFor, dealtTokens, dealtOrigin),
+    [baseOtherArtFor, dealtTokens, dealtOrigin],
+  );
   const dealtArtFor = dealtIsBrowsed ? artFor : otherArtFor;
   const libraryEntries = useSetLibrary(setIndex, browsing);
   // Undefined rather than an empty library, because the two say different
@@ -1515,6 +2169,51 @@ export function LabApp(props: LabAppProps): ReactElement {
         ? { status: 'ready', cards: stagedSet.state.cards }
         : stagedSet.state;
 
+  const chaosOptions = useMemo<readonly ChaosSetOption[]>(() => {
+    if (setIndex.status !== 'ready') return [];
+    return setIndex.index.sets
+      .filter((row) => row.origin === 'custom' || row.nativeLimitedModes?.includes('draft') === true)
+      .map((row) => ({
+        stem: row.stem,
+        name: setDisplayName(row),
+        code: row.code,
+        origin: row.origin,
+      }));
+  }, [setIndex]);
+  const activeChaosStems = useMemo<readonly string[] | null>(() => {
+    if (
+      sourceRouter.route.mode !== 'play' ||
+      sourceRouter.route.sub !== 'draft' ||
+      sourceRouter.route.params['mode'] !== CHAOS_DRAFT_MODE
+    ) {
+      return null;
+    }
+    const parsed = readChaosPacks(sourceRouter.route.params['packs']);
+    return typeof parsed === 'string' ? null : parsed;
+  }, [sourceRouter.route]);
+  const activeChaosHasOfficial = useMemo(() => {
+    if (activeChaosStems === null || setIndex.status !== 'ready') return false;
+    return activeChaosStems.some(
+      (stem) => setIndex.index.sets.find((row) => row.stem === stem)?.origin === 'official',
+    );
+  }, [activeChaosStems, setIndex]);
+  const chaosTokenUrls = useMemo(
+    () =>
+      activeChaosHasOfficial && activeTokenUrls.length === 0
+        ? officialTokenSheetUrls(printedRows, null, props.legacyCubeTokensUrl, props.officialTokensUrl)
+        : [],
+    [
+      activeChaosHasOfficial,
+      activeTokenUrls.length,
+      printedRows,
+      props.legacyCubeTokensUrl,
+      props.officialTokensUrl,
+    ],
+  );
+  const extraChaosTokens = useTokenPrintings(chaosTokenUrls);
+  const chaosTokens = activeTokens.length > 0 ? activeTokens : extraChaosTokens;
+  const chaosSets = useChaosDraftSets(setIndex, activeChaosStems, chaosTokens);
+
   // One body per section, then the four modes dispatch on `route.sub` below.
   const sections = {
     // The art manifest reaches the table as well as the Cards tab: a board
@@ -1565,7 +2264,9 @@ export function LabApp(props: LabAppProps): ReactElement {
         // the category comes only off the row, since `setOrigin` reads the
         // document the index was built from and nothing else here has read it.
         ...(playSetName === null ? {} : { setName: playSetName }),
-        ...(sources.row === null ? {} : { setKind: setKindFact(sources.row) }),
+        ...(sources.row === null
+          ? {}
+          : { setKind: `${setKindFact(sources.row)} · ${playSourceEngineLabel('kernel')}` }),
         // The same reference the Decks route records on a saved deck, so a deck
         // kept off the sealed build screen shelves beside the ones built on the
         // Decks tab rather than under no set at all. Same condition as there:
@@ -1632,15 +2333,18 @@ export function LabApp(props: LabAppProps): ReactElement {
         params: {
           ...(router.route.params['seed'] === undefined ? {} : { seed: router.route.params['seed'] }),
           ...(router.route.params['picks'] === undefined ? {} : { picks: router.route.params['picks'] }),
+          ...(router.route.params['bot'] === undefined ? {} : { bot: router.route.params['bot'] }),
           ...(router.route.params['view'] === undefined ? {} : { view: router.route.params['view'] }),
+          ...(router.route.params['mode'] === undefined ? {} : { mode: router.route.params['mode'] }),
+          ...(router.route.params['packs'] === undefined ? {} : { packs: router.route.params['packs'] }),
         },
         onSetParams: router.setParams,
+        ...(chaosOptions.length > 0 ? { chaosOptions } : {}),
+        ...(selectedStem === null ? {} : { defaultChaosStem: selectedStem }),
+        ...(chaosSets.status === 'idle' ? {} : { chaosSets }),
         // The printing's own sheets when the staged document carries them, so
         // this tab opens the pack the Play tab opens (`mtg-nmqp`).
         ...(stagedSet.state.status === 'ready' ? { collation: stagedSet.state.collation } : {}),
-        // Named on the chooser so "New draft" says what it will deal; the chips
-        // above the landing are what chooses it (`../routes/play/SourceChoice.ts`).
-        ...(playSetName === null ? {} : { setName: playSetName }),
         // A drafted deck records the set it was drafted out of, on the same
         // terms as the sealed one above.
         ...(sources.row === null || playSetName === null
@@ -1672,27 +2376,83 @@ export function LabApp(props: LabAppProps): ReactElement {
                 ? {}
                 : { set: { name: playSetName, origin: sources.row.origin } }),
               ...(artFor === null ? {} : { artFor }),
-              // The Constructed pool is every staged set, not only the header's
-              // (`mtg-nwn1`). The set facet in the builder's pool pane was already
-              // written for several and had never seen more than one.
-              ...(library === undefined ? {} : { poolSets: library.sets }),
+              // Scope the Customize deck editor pool to the currently selected set
+              // (#538, #537) instead of merging every staged set (including large
+              // art-less promotion pools like NPF). Built workbench variations still
+              // receive the full staged library when a deck server is live.
+              ...(hasBuiltDecks && library !== undefined ? { workbenchPoolSets: library.sets } : {}),
             }),
     // The dashboard over measured documents, with the statistics log alongside
     // it as its `games` section. Both are four-state and neither is flattened.
-    analysis: (router) => analysisView(analysis, runLog, calibration, retune, evidence, subjectKey)(router),
+    analysis: (router) => {
+      const native = isNativeApp();
+      const hasRuns = analysis.status === 'ready' && analysis.runs.length > 0;
+      const hasOtherData =
+        calibration.status === 'ready' || evidence.status === 'ready' || runLog.status === 'ready';
+      const hasFailure =
+        analysis.status === 'failed' ||
+        calibration.status === 'invalid' ||
+        calibration.status === 'stale' ||
+        evidence.status === 'failed' ||
+        runLog.status === 'failed';
+      const isLoading =
+        analysis.status === 'loading' || calibration.status === 'loading' || evidence.status === 'loading';
+      if (!hasRuns && !hasOtherData && !hasFailure) {
+        if (native) {
+          return isLoading
+            ? analysisEmptyPage('Reading set report…', 'One moment.')
+            : analysisEmptyPage(NATIVE_ANALYSIS_TITLE, NATIVE_ANALYSIS_HINT);
+        }
+        const sectionParam = router.route.params['section'];
+        if (sectionParam !== 'calibration' && sectionParam !== 'evidence') {
+          return analysis.status === 'loading'
+            ? analysisEmptyPage('Reading the analysis document…', 'One moment.')
+            : analysisEmptyPage('Nothing measured yet', WEB_ANALYSIS_HINT);
+        }
+      }
+      const view =
+        native && analysis.status !== 'loading'
+          ? analysisView(analysis, runLog, calibration, retune, evidence, subjectKey, NATIVE_ANALYSIS_HINT)
+          : analysisView(analysis, runLog, calibration, retune, evidence, subjectKey);
+      return view(router);
+    },
     // `#/replay?game=&seq=` is the whole of where you are in a game: the frame
     // is a pure function of the log and those two numbers, so a link to a
     // decision is a link to the same decision tomorrow.
-    replay: (router) =>
-      createElement(ReplayViewer, {
+    replay: (router) => {
+      const native = isNativeApp();
+      if (native && events.status === 'elsewhere') {
+        if (fetchedEvents.status === 'ready') {
+          return createElement(
+            'div',
+            { className: 'mtg-empty' },
+            createElement('span', { className: 'mtg-empty__title' }, 'The recorded game is of another set'),
+            createElement(
+              'span',
+              { className: 'mtg-empty__body' },
+              `The bundled recording is of ${events.belongsTo}, and this tab is showing ${events.showing}. Choose ${events.belongsTo} in the set picker to watch it.`,
+            ),
+          );
+        }
+        return createElement(ReplayViewer, {
+          state: { status: 'absent' },
+          route: router.route,
+          onSetParams: router.setParams,
+          sourceHint: NATIVE_REPLAY_HINT,
+          ...(artFor === null ? {} : { artFor }),
+        });
+      }
+      return createElement(ReplayViewer, {
         state: events,
         route: router.route,
         onSetParams: router.setParams,
+        ...(native ? { sourceHint: NATIVE_REPLAY_HINT } : {}),
         // The same resolver the Play and Cards tabs get. Without it every face
         // in a recorded game draws the labeled pending frame while the same
         // permanent, live, is painted.
         ...(artFor === null ? {} : { artFor }),
-      }),
+      });
+    },
     // The staged set rather than the example cards, so the tab shows the set
     // being played and the art manifest — keyed by that set's card ids — has
     // something to resolve against. It is handed the state as well as the list,
@@ -1760,9 +2520,7 @@ export function LabApp(props: LabAppProps): ReactElement {
     };
     return createElement(PlayLanding, {
       setName: source.name,
-      // Both of these are Magic's own cards rather than a set this lab
-      // generated, which is what the line under the name says (`../lab/set-origin.ts`).
-      setLabel: setKindLabel('official'),
+      setLabel: `${setKindLabel('official')} · ${playSourceEngineLabel(source)}`,
       setKind: source.kind,
       format: opponents.sub,
       sources: chipSources,
@@ -1773,6 +2531,11 @@ export function LabApp(props: LabAppProps): ReactElement {
       facts,
       playing: printedPlaying,
       cells,
+      commanderRoster:
+        !cells &&
+        printed.state.status === 'ready' &&
+        printed.state.value.kind === 'constructed' &&
+        printed.state.value.loaded.format.rules.variant === 'commander',
       bot: body,
       // The one mount of the start control. It used to be written into each of
       // the four routes that could seat a table, which drew it under the bot
@@ -1783,6 +2546,7 @@ export function LabApp(props: LabAppProps): ReactElement {
         base: DEFAULT_TABLE_BASE,
         format,
         content: { kind: 'printed', format },
+        compact: opponents.sub === 'draft' || opponents.sub === 'sealed',
         ...(forgeRules === undefined ? {} : { rules: forgeRules }),
         onStarted: (opened) => {
           router.setParams({ table: opened.host });
@@ -1805,10 +2569,103 @@ export function LabApp(props: LabAppProps): ReactElement {
   const playView = (router: UiRouter): ReactElement => {
     const sub = playSub(router.route);
     const taken = routeTakesThePage(router.route);
+    const localNativeGame = savedNativeGame ?? (nativeGame?.key === nativeGameKey ? nativeGame : null);
+    if (nativeEligible && savedNativeGame?.older === true) {
+      return createElement(
+        'section',
+        null,
+        createElement('p', { role: 'status' }, OLDER_RULES_MESSAGE),
+        playButton(START_OVER_LABEL, null, () => {
+          discardCheckpoint(savedNativeGame.key);
+          setStartedOver((keys) => [...keys, savedNativeGame.key]);
+        }),
+        playButton('Back to Constructed decks', null, () => router.setParams({ [NATIVE_MATCH_PARAM]: '' })),
+      );
+    }
+    if (nativeEligible && localNativeGame !== null) {
+      return createElement(LiveGame, {
+        key: localNativeGame.checkpoint.key,
+        config: localNativeGame.config,
+        report: null,
+        artFor: nativeArtFor,
+        checkpoint: localNativeGame.checkpoint,
+        gameUtilities: playButton('Back to Constructed decks', null, () => {
+          if (nativeMatchId !== undefined) router.setParams({ [NATIVE_MATCH_PARAM]: '' });
+          else setNativeGame(null);
+        }),
+      });
+    }
+    if (sub === 'constructed' && nativeMatchId !== undefined) {
+      return createElement(
+        'section',
+        null,
+        createElement(
+          'p',
+          { role: 'status' },
+          nativeEligible && (nativeConstructed.status === 'loading' || printed.state.status === 'loading')
+            ? `Loading the ${nativeLabel} match…`
+            : `This ${nativeLabel} match could not be reopened on this device.`,
+        ),
+        playButton('Back to Constructed decks', null, () => router.setParams({ [NATIVE_MATCH_PARAM]: '' })),
+      );
+    }
     if (playSource === null) {
-      if (sub === 'commander') return commanderNotice();
+      if (sub === 'commander') {
+        return props.hiddenSubs?.includes('commander') ? createElement(Fragment, null) : commanderNotice();
+      }
       if (sub === 'momir') return momirNotice();
+      if (sub === 'battle-box') return battleBoxNotice();
       return sections.play(router);
+    }
+    if (localCommander !== null && !routeSeats(router.route)) {
+      return createElement(
+        'div',
+        { className: 'mtg-play-route' },
+        router.route.params['commander'] === undefined || router.route.params['seed'] === undefined
+          ? createElement(SourceChoice, {
+              sources: chipSources,
+              selected: playSource.stem,
+              onSource: chooseSource,
+            })
+          : null,
+        createElement(LocalCommander, { table: localCommander, router, artFor: tableArtFor }),
+      );
+    }
+    if (playSource.kind === 'compiled-momir') {
+      const opponents = playOpponentProps(router);
+      return compiledMomir === null
+        ? momirNotice()
+        : createElement(CuratedMomirRoute, {
+            cards: compiledMomir.cards,
+            ...(compiledMomir.jhoiraCards === undefined ? {} : { jhoiraCards: compiledMomir.jhoiraCards }),
+            ...(compiledMomir.stonehewerCards === undefined
+              ? {}
+              : { stonehewerCards: compiledMomir.stonehewerCards }),
+            name: compiledMomirName(compiledMomir),
+            kind: 'compiled-momir',
+            artFor: compiledMomirArtFor,
+            sources: chipSources,
+            selected: playSource.stem,
+            onSource: chooseSource,
+            opponent: opponents.opponent,
+            onOpponent: opponents.onOpponent,
+          });
+    }
+    if (playSource.kind === 'battle-box') {
+      const opponents = playOpponentProps(router);
+      const preset = compiledBattleBox?.presets.find((candidate) => candidate.id === playSource.stem);
+      return compiledBattleBox === null || preset === undefined
+        ? battleBoxNotice()
+        : createElement(BattleBoxRoute, {
+            preset,
+            lands: compiledBattleBox.lands,
+            artFor: compiledBattleBoxArtFor,
+            sources: chipSources,
+            selected: playSource.stem,
+            onSource: chooseSource,
+            opponent: opponents.opponent,
+            onOpponent: opponents.onOpponent,
+          });
     }
     // A seat at a kernel table is `../routes/PlayRoute.ts`'s page whatever is
     // showing, but a seat at a Forge table over the network is not: its deck is
@@ -1854,8 +2711,18 @@ export function LabApp(props: LabAppProps): ReactElement {
             setPrintedPlaying,
             lanPlay,
             gatewayReadiness,
+            nativeLaunch,
           );
-    return taken ? body : landingFrame(router, playSource, body, lanPlay === undefined);
+    const content =
+      nativeConstructed.status === 'failed'
+        ? createElement(
+            Fragment,
+            null,
+            createElement('p', { role: 'alert' }, nativeConstructed.message),
+            body,
+          )
+        : body;
+    return taken ? content : landingFrame(router, playSource, content, lanPlay === undefined);
   };
 
   // Which body a section draws.
@@ -1896,7 +2763,8 @@ export function LabApp(props: LabAppProps): ReactElement {
     // of the application aimed at somebody already inside it. The games count is
     // a measurement and it belongs on Analysis, which is the route that can say
     // which set it measured and when; see `../routes/analysis/AnalysisView.ts`.
-    title: props.title ?? 'MTG Lab',
+    title: props.title ?? 'The Taproom',
+    ...(props.hiddenSubs === undefined ? {} : { hiddenSubs: props.hiddenSubs }),
     // Never on Play. That section chooses its own set, out of what it can
     // actually deal, and the chips above the landing are that choice
     // (`../routes/play/SourceChoice.ts`). One dropdown naming a set for every
@@ -1945,6 +2813,10 @@ const COMMANDER_UNSTAGED_BODY = 'Run `npm run play` to stage the Starter Command
 export const MOMIR_UNSTAGED_TITLE = 'Momir Basic is not staged';
 const MOMIR_UNSTAGED_BODY = 'Run `npm run play` to stage Momir Basic.';
 
+/** What the Battle Box section says with no Battle Box presets staged. */
+export const BATTLE_BOX_UNSTAGED_TITLE = 'Battle Box is not staged';
+const BATTLE_BOX_UNSTAGED_BODY = 'Run `npm run play` to stage the Battle Box presets.';
+
 function emptyNotice(title: string, body: string): ReactElement {
   return createElement(
     'div',
@@ -1974,7 +2846,12 @@ function commanderNotice(): ReactElement {
   return emptyNotice(COMMANDER_UNSTAGED_TITLE, COMMANDER_UNSTAGED_BODY);
 }
 
-/** The Momir section with nothing staged; like Commander, it is only ever a printed format. */
+/** The Momir section with neither source staged. */
 function momirNotice(): ReactElement {
   return emptyNotice(MOMIR_UNSTAGED_TITLE, MOMIR_UNSTAGED_BODY);
+}
+
+/** The Battle Box section with no presets staged. */
+function battleBoxNotice(): ReactElement {
+  return emptyNotice(BATTLE_BOX_UNSTAGED_TITLE, BATTLE_BOX_UNSTAGED_BODY);
 }

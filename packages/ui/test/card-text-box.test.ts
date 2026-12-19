@@ -278,20 +278,20 @@ describe('the stylesheet', () => {
    * would cut a line off both ends and the keyword line — printed first so it
    * survives — would be the one lost.
    *
-   * What states that changed in `mtg-5f9` and the claim did not. The board box
-   * was a flex column told `justify-content: flex-start`; it is a `-webkit-box`
-   * now, so that it can be line-clamped and end its last kept line in an
-   * ellipsis, and a `-webkit-box` packs from the start on its own — a
-   * `justify-content` on it is inert, which is worse than absent because it
-   * reads as the thing holding the alignment up. So the assertion is the two
-   * halves that are still load-bearing: the box packs vertically from the top,
-   * and nothing centers it.
+   * The outer panel is a block, not the full face's centered flex column. It
+   * keeps its budget height for pending art and takes residual height for ready
+   * art. Its inner lines use a vertical `-webkit-box` to clamp with an
+   * ellipsis. Both pack from the start on their own: neither may center the
+   * keyword line out of view when the available height is short.
    */
   it('leaves the board face top-aligned', () => {
     const board = ruleBody(".mtg-card[data-size='board'] > [data-region='rules']");
-    expect(board).toContain('display: -webkit-box;');
-    expect(board).toContain('-webkit-box-orient: vertical;');
+    expect(board).toContain('display: block;');
     expect(board).not.toContain('center');
+    const lines = ruleBody(".mtg-card[data-size='board'] .mtg-card__rules-lines");
+    expect(lines).toContain('display: -webkit-box;');
+    expect(lines).toContain('-webkit-box-orient: vertical;');
+    expect(lines).not.toContain('center');
   });
 
   /**

@@ -208,7 +208,13 @@ describe('vocabulary coverage', () => {
                   ? ['FILIBUSTER']
                   : kind === 'level'
                     ? ['LEVEL']
-                    : decompose(kind);
+                    : kind === 'quest'
+                      ? ['QUEST']
+                      : kind === 'wish'
+                        ? ['WISH']
+                        : kind === 'loyalty'
+                        ? ['LOYALTY']
+                        : decompose(kind);
       expect(mapped === null ? null : [...mapped], `Forge counters for "${kind}"`).toEqual(expected);
     }
     // The part counter is the case the two-counter form exists for.
@@ -228,6 +234,12 @@ describe('vocabulary coverage', () => {
         scope: 'creaturesYouControl',
         subtype: null,
         modification: { kind: 'statBonus', power: 1, toughness: 1 },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: { kind: 'becomesArtifactCreature', power: 5, toughness: 5, subtype: 'Golem' },
       },
       {
         kind: 'static',
@@ -298,6 +310,25 @@ describe('vocabulary coverage', () => {
         scope: 'self',
         subtype: null,
         modification: { kind: 'discardedByOpponentEntersBattlefield' },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: {
+          kind: 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard',
+          subtype: 'Zombie',
+        },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: {
+          kind: 'otherCreaturesYouControlEnterWithCountersEqualToPower',
+          counter: 'plusOnePlusOne',
+          subtype: 'Mutant',
+        },
       },
       {
         kind: 'static',
@@ -393,6 +424,12 @@ describe('vocabulary coverage', () => {
       },
       {
         kind: 'static',
+        scope: 'creaturesYouControl',
+        subtype: null,
+        modification: { kind: 'grantManaAbility', produces: ['W', 'U', 'B', 'R', 'G'] },
+      },
+      {
+        kind: 'static',
         scope: 'otherCreaturesYouControl',
         subtype: null,
         modification: {
@@ -407,6 +444,25 @@ describe('vocabulary coverage', () => {
                 toughness: 1,
                 target: { kind: 'triggeringCreature' },
               },
+            ],
+          },
+        },
+      },
+      {
+        kind: 'static',
+        scope: 'creaturesYouControl',
+        subtype: null,
+        modification: {
+          kind: 'grantActivatedAbility',
+          ability: {
+            kind: 'activated',
+            cost: {
+              mana: { generic: 0, W: 0, U: 0, B: 0, R: 1, G: 0, hasX: false },
+              tapSelf: false,
+              sacrificeSelf: false,
+            },
+            effects: [
+              { kind: 'pumpUntilEndOfTurn', power: 1, toughness: 0, target: { kind: 'selfCreature' } },
             ],
           },
         },
@@ -431,6 +487,12 @@ describe('vocabulary coverage', () => {
         scope: 'self',
         subtype: null,
         modification: { kind: 'preventDamageToSelfAndRemoveCounters', counter: 'plusOnePlusOne' },
+      },
+      {
+        kind: 'static',
+        scope: 'self',
+        subtype: null,
+        modification: { kind: 'preventDamageToYouFromOpponentSources', amount: 1 },
       },
       {
         kind: 'static',
@@ -529,6 +591,13 @@ describe('vocabulary coverage', () => {
         }
         continue;
       }
+      if (ability.modification.kind === 'becomesArtifactCreature') {
+        expect(result.ok, JSON.stringify(ability)).toBe(false);
+        if (!result.ok) {
+          expect(result.rejections.map((r) => r.code)).toContain('UNMAPPED_EFFECT_KIND');
+        }
+        continue;
+      }
       if (ability.modification.kind === 'statBonusPer') {
         expect(result.ok, JSON.stringify(ability)).toBe(true);
         if (result.ok) {
@@ -541,12 +610,27 @@ describe('vocabulary coverage', () => {
         }
         continue;
       }
-      if (ability.modification.kind === 'doubleDamage' || ability.modification.kind === 'doubleLifeGain') {
+      if (
+        ability.modification.kind === 'doubleDamage' ||
+        ability.modification.kind === 'doubleLifeGain' ||
+        ability.modification.kind === 'preventDamageToYouFromOpponentSources' ||
+        ability.modification.kind === 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard' ||
+        ability.modification.kind === 'otherCreaturesYouControlEnterWithCountersEqualToPower'
+      ) {
         // CR 614 replacement, not a CR 613 static. Forge writes both as `R:`
         // lines and this transpiler emits only `S:` lines, so the refusal is
         // the mapping (`ability-script.ts`'s docblock says why). Read the same
         // way as the CDA above: prove the rejection fires rather than assert a
         // spelling nobody has written.
+        expect(result.ok, JSON.stringify(ability)).toBe(false);
+        if (!result.ok) {
+          expect(result.rejections.map((r) => r.code)).toContain('UNMAPPED_EFFECT_KIND');
+        }
+        continue;
+      }
+      if (ability.modification.kind === 'grantActivatedAbility') {
+        // A layer-6 activated-ability grant has no source-proven Forge mapping; the writer
+        // refuses it by name rather than emitting a static that grants nothing.
         expect(result.ok, JSON.stringify(ability)).toBe(false);
         if (!result.ok) {
           expect(result.rejections.map((r) => r.code)).toContain('UNMAPPED_EFFECT_KIND');
@@ -887,12 +971,35 @@ describe('vocabulary coverage', () => {
    * The drift alarm: if the DSL widens which targets an effect may take, this
    * fails until the Forge mapping is extended, rather than letting a card
    * transpile with its target silently dropped.
+   *
+   * With Forge being retired (#433), a widening the export does not follow is
+   * listed here instead. Each listed kind's mapped targets must stay within the
+   * DSL's, and the dispatcher refuses every other target by name
+   * (UNMAPPED_TARGET_FOR_EFFECT), so nothing transpiles with a target dropped.
    */
+  const NOT_MIRRORED_IN_FORGE: ReadonlySet<string> = new Set([
+    // f14aaa8334e: a token created for another player (Beast Within, the Hunted creatures).
+    'createToken',
+    // 27c49c42c8: preventing damage to the source itself; the writer refuses it.
+    'preventAllDamageToTarget',
+    // animating a land you control; the dispatcher refuses the target by name.
+    'animateTargetLands',
+    // soulbond (CR 702.95) and blink: hand-authored kinds the writer refuses outright.
+    'pairCreatures',
+    'blinkPermanent',
+    'regeneratePermanent',
+  ]);
   it('agrees with the DSL about which targets each effect may take', () => {
     for (const kind of ALL_EFFECT_KINDS) {
       const row = FORGE_EFFECTS[kind];
       if (isForgeEffectRefusal(row)) continue;
-      expect([...row.targets].sort(), kind).toEqual([...legalTargetsFor(kind)].sort());
+      const legal = [...legalTargetsFor(kind)].sort();
+      if (NOT_MIRRORED_IN_FORGE.has(kind)) {
+        expect(legal, kind).toEqual(expect.arrayContaining([...row.targets]));
+        expect(legal.length, kind).toBeGreaterThan(row.targets.length);
+        continue;
+      }
+      expect([...row.targets].sort(), kind).toEqual(legal);
     }
   });
 

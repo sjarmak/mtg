@@ -1,6 +1,8 @@
 import { createElement, useState } from 'react';
 import type { Action, Choice, Decision, GameState, ObjectId } from '@mtg/kernel';
+import { castInspectLabel } from './cast-panel';
 import { nameOf } from './naming';
+import { triggerHaptic } from '../../haptics';
 
 type HandDecision = Extract<Decision, { kind: 'mulligan' | 'discard' | 'handDiscard' }>;
 
@@ -40,8 +42,7 @@ export function useHandChoice(
   if (
     decision === null ||
     (decision.kind !== 'mulligan' && decision.kind !== 'discard' && decision.kind !== 'handDiscard') ||
-    decision.count === 0 ||
-    (decision.kind === 'discard' && decision.count === 1)
+    decision.count === 0
   )
     return null;
   const chosen = picks?.decision === decision ? picks.oids : [];
@@ -61,8 +62,10 @@ export function useHandChoice(
     : decision.hand.filter((oid) => !locked.includes(oid));
   const toggle = (oid: ObjectId): void => {
     if (!candidates.includes(oid)) return;
+    triggerHaptic('selection');
     if (chosen.includes(oid)) setPicks({ decision, oids: chosen.filter((one) => one !== oid) });
     else if (chosen.length < limit) setPicks({ decision, oids: [...chosen, oid] });
+    else if (limit === 1) setPicks({ decision, oids: [oid] });
   };
   const selected = new Set([...locked, ...chosen]);
   const choice =
@@ -74,12 +77,17 @@ export function useHandChoice(
         )
       : null;
   const confirm = (): void => {
-    if (choice !== null) onChoose(choice);
+    if (choice !== null) {
+      triggerHaptic('medium');
+      onChoose(choice);
+    }
   };
   const bottom = decision.kind === 'mulligan';
   const mulligan = decision.options.findIndex((action) => action.type === 'mulligan');
   const action = bottom ? 'put on the bottom' : 'discard';
   const visibleHand = decision.kind !== 'handDiscard' || decision.owner === decision.player;
+  const anchorKey =
+    visibleHand && choice !== null && chosen.length > 0 ? chosen[chosen.length - 1] : undefined;
   const panel = createElement(
     'div',
     { className: 'mtg-picker mtg-cast mtg-hand-choice', role: 'group', 'aria-label': 'Hand selection' },
@@ -119,16 +127,50 @@ export function useHandChoice(
           disabled: choice === null,
           onClick: confirm,
         },
-        prefix ? 'Choose next' : 'Confirm',
+        prefix ? 'Choose next' : bottom ? 'Confirm' : 'Discard',
       ),
+      anchorKey === undefined
+        ? null
+        : createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              'aria-label': castInspectLabel(nameOf(state, anchorKey)),
+              'data-permanent-key': anchorKey,
+              'data-inspect-full': true,
+            },
+            'Inspect',
+          ),
+      chosen.length === 0
+        ? null
+        : createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: (): void => {
+                triggerHaptic('light');
+                setPicks(null);
+              },
+            },
+            'Cancel',
+          ),
       mulligan < 0
         ? null
         : createElement(
             'button',
-            { type: 'button', className: 'mtg-btn', onClick: () => onChoose(mulligan) },
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: (): void => {
+                triggerHaptic('medium');
+                onChoose(mulligan);
+              },
+            },
             'Mulligan',
           ),
     ),
   );
-  return { candidates: visibleHand ? candidates : [], selected, toggle, panel };
+  return { candidates: visibleHand ? candidates : [], selected, toggle, panel, anchorKey };
 }

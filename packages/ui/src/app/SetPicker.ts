@@ -18,24 +18,20 @@
  * does nothing reads as a control that is broken. One staged set is also the
  * ordinary state of this repository — a checkout that has never run
  * `reference:reduced` has exactly the flagship — so it gets a static label, and
- * only a real choice gets a `<select>`.
+ * only a real choice gets a searchable picker.
  *
  * Zero staged sets renders nothing at all. The tabs already have their own empty
  * states naming `npm run play`, and a picker over an empty list would be a
  * second, worse statement of the same thing.
  *
- * # Why a native `<select>`
+ * # Search suggestions and a native fallback
  *
- * The list is short, flat, and has no state beyond which row is current, which
- * is the whole of what a `<select>` is for. A custom listbox would cost keyboard
- * handling, focus management and an `aria-activedescendant` contract to arrive
- * at what the platform already does, and it would do it in the one bar that has
- * a height budget on two routes.
+ * Search opens grouped suggestions immediately. Typing only filters them;
+ * choosing a row or confirming the keyboard highlight changes the source.
+ * The adjacent arrow retains a native `<select>` for the platform's own sheet.
  *
- * It is also why the *Custom* and *Magic* grouping costs nothing here
- * (`mtg-tewc.2`): `<optgroup>` is the platform's answer to the same question
- * `../lab/set-origin.ts` asks, it adds no height to the closed control, and on a
- * phone it is the system's own sheet drawing the headings.
+ * Both paths group *Custom* and *Official* (`mtg-tewc.2`), the same origin
+ * distinction `../lab/set-origin.ts` draws elsewhere.
  *
  * It is also the only surface that chooses a set. There was a Sets page beside
  * it with the same list drawn as rows, and the playtester cut it: a page you navigate
@@ -45,8 +41,9 @@
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { setDisplayName } from '../lab/set-label';
-import { groupSetsByOrigin, setKindLabel } from '../lab/set-origin';
+import { setKindLabel } from '../lab/set-origin';
 import type { StagedSetRow } from '../lab/set-index';
+import { FormatSelect } from './FormatSelect';
 
 /** Picker facts are independent of whether a source is executable or printed. */
 export type SetPickerRow = Pick<StagedSetRow, 'stem' | 'name' | 'origin'> & {
@@ -102,30 +99,19 @@ export function SetPicker(props: SetPickerProps): ReactElement | null {
     );
   }
   return createElement(
-    'label',
+    'div',
     { className: 'mtg-setpick', 'data-set': current.stem },
     createElement('span', { className: 'mtg-setpick__label' }, SET_PICKER_LABEL),
-    createElement(
-      'select',
-      {
-        className: 'mtg-select mtg-setpick__select',
-        value: current.stem,
-        // Structurally typed, the way every other select on this page is: the
-        // workspace tsconfig has no `lib: dom`, so `HTMLSelectElement` is not
-        // nameable here.
-        onChange: (event: { target: { value: string } }) => {
-          onSelect(event.target.value);
-        },
-      },
-      ...groupSetsByOrigin(sets).map((group) =>
-        createElement(
-          'optgroup',
-          { key: group.origin, label: group.label },
-          ...group.rows.map((row) =>
-            createElement('option', { key: row.stem, value: row.stem }, setOptionLabel(row, sets)),
-          ),
-        ),
-      ),
-    ),
+    createElement(FormatSelect, {
+      label: SET_PICKER_LABEL,
+      selectClassName: 'mtg-setpick__select',
+      selected: current.stem,
+      onSelect,
+      options: sets.map((row) => ({
+        value: row.stem,
+        label: setOptionLabel(row, sets),
+        group: row.origin === 'custom' ? ('Custom' as const) : ('Official' as const),
+      })),
+    }),
   );
 }

@@ -36,6 +36,16 @@ describe('ui probe arguments', () => {
     );
   });
 
+  it('requires staged assets and keeps the visual matrix separate from single viewport runs', () => {
+    const args = ['--out', 'out/probe', '--viewport-matrix'];
+    expect(readUiProbeArgs(args)).toBe('--viewport-matrix requires --public-dir');
+    const staged = [...args, '--public-dir', '/staged'];
+    expect(readUiProbeArgs(staged)).toMatchObject({ viewportMatrix: true, requireArt: true });
+    expect(readUiProbeArgs([...staged, '--viewport', 'desktop'])).toBe(
+      '--viewport-matrix cannot be combined with --viewport',
+    );
+  });
+
   it.each([['--click'], ['--type'], ['--wait-text'], ['--measure']])(
     'refuses %s with no step value',
     (flag) => {

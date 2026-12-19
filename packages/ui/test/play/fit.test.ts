@@ -638,7 +638,7 @@ describe('the move list is on the width axis', () => {
    * state `mtg-bc2.128` found at 1280x800 where the only legal move's button
    * had 0 of its 37 pixels inside the panel.
    */
-  it('scrolls its moves inside itself, and floors its body at one whole option row', () => {
+  it('scrolls its moves and lets explanation shrink above anchored answers', () => {
     const { play } = paint();
     const prompt = one(play, '.mtg-prompt');
     // Floored at a head and a row, which is the floor every rail block already
@@ -652,8 +652,14 @@ describe('the move list is on the width axis', () => {
     const body = one(prompt, '.mtg-panel__body');
     expect(computed(body, 'overflow-y')).toBe('auto');
     const floor = computed(body, 'min-height');
-    expect(floor).not.toBe('0px');
-    expect(floor).not.toBe('auto');
+    const foot = prompt.querySelector('.mtg-prompt__foot');
+    if (foot === null) {
+      expect(floor).not.toBe('0px');
+      expect(floor).not.toBe('auto');
+    } else {
+      expect(floor).toBe('0px');
+      expect(computed(foot, 'flex-shrink')).toBe('0');
+    }
     // The pods give way to nothing: they are the one block on the table whose
     // size has nothing to do with the game state.
     for (const pod of all(play, '.mtg-board__pods > .mtg-pod')) {
@@ -848,6 +854,8 @@ describe('setup controls stay off the played table', () => {
     // its button in a `.mtg-toolbar` of its own, `PlayView` put that inside the
     // strip it draws, and the table this test says has one strip had two.
     const { container } = render(h(SealedGame, { set: EXAMPLE_SET, seed: 'test/fit/strip' }));
+    fireEvent.click(within(container).getByText('Details', { selector: 'summary' }));
+    fireEvent.click(within(container).getByRole('button', { name: 'Suggest a build' }));
     fireEvent.click(within(container).getByRole('button', { name: PLAY_LABEL }));
     // Through the structural shape declared above rather than through `Element`,
     // which the workspace tsconfig cannot name; `windowLike` says why.
@@ -883,7 +891,7 @@ describe('a face drawn smaller than it was designed for', () => {
     // than one container query on this sheet now, and the one that comes first
     // is the pending label's.
     const queries = [...sheet.matchAll(/@container \(max-width: [\d.]+rem\) \{([\s\S]*?)\n\}/g)];
-    const query = queries.find(([, body]) => (body ?? '').includes('.mtg-card__bar'));
+    const query = queries.find(([, body]) => /^\s*\.mtg-card__bar \{/m.test(body ?? ''));
     expect(query, 'no container query carries the small face rules').toBeDefined();
     const rules = query?.[1] ?? '';
     // The bar's floor is the thing that overflowed, and the type line is what

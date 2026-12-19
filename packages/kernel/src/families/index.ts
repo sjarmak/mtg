@@ -1,0 +1,225 @@
+/**
+ * The registry of kernel effect families: the one shared file a new family
+ * touches in this package for an effect that `EFFECT_EXECUTION` applies.
+ *
+ * A family is a file in this directory exporting rows for `EFFECT_EXECUTION`.
+ * To add one, create its file and append two lines here: its import and a
+ * spread of its rows into `familyEffectExecution`. `effects.ts` spreads that
+ * object into the table, which is still total over `AnyEffectKind`, so a DSL
+ * kind with no row in either place is a compile error.
+ *
+ * A family file imports `effects.ts` for types only. A value import would close
+ * a run-time cycle through this module. Family files do import `turn.ts` and
+ * `trace.ts`, which import this module, so every table here is built on first
+ * call rather than at module load: a process whose first import is a family
+ * file would otherwise read a row before its module has initialized.
+ */
+import { adjustEachCounterKindExecution, adjustEachCounterKindPause } from './adjust-each-counter-kind';
+import { castCopiesOfCardsExiledExecution } from './cast-copies-of-exiled-cards';
+import { chooseFromRevealedHandExecution } from './choose-from-revealed-hand';
+import { chooseUpToOneDestroyRestExecution } from './choose-up-to-one-destroy-rest';
+import { deflectNextDamageExecution } from './deflect-next-damage';
+import { delayedDeathLifeGainExecution } from './delayed-death-life-gain';
+import { delayedLifeGainLossExecution } from './delayed-life-gain-loss';
+import { destroyBlockingGrantBlockedTrampleExecution } from './destroy-blocking-grant-blocked-trample';
+import { destroyCreaturesAndAttachedExecution } from './destroy-creatures-and-attached';
+import { destroyIfCounterCreateTokenExecution } from './destroy-if-counter-create-token';
+import { doubleEachCounterKindExecution } from './double-each-counter-kind';
+import { exileAndReturnSelfTransformedExecution } from './exile-and-return-self-transformed';
+import { exileHandsAndGraveyardsExecution } from './exile-hands-and-graveyards';
+import { exileSelfReturnAttackingExecution } from './exile-self-return-attacking';
+import { exileTopCastUpToXFreeExecution } from './exile-top-cast-up-to-x-free';
+import { lookAtExecution } from './look-at';
+import { loyaltyEmblemStepHooks } from './loyalty-emblem-step';
+import { mayDrawThenDiscardExecution } from './may-draw-then-discard';
+import { mustBeBlockedByAllThisTurnExecution } from './must-be-blocked-by-all';
+import { playTargetFromGraveyardExecution } from './play-target-from-graveyard';
+import { putCreatureFromHandExecution } from './put-creature-from-hand';
+import { putLinkedExileCreatureExecution, putLinkedExileCreaturePause } from './put-linked-exile-creature';
+import type { StepEntryHooks } from './step-hooks';
+import { removeCountersExecution } from './remove-counters';
+import { returnRandomCreatureTemporaryExecution } from './return-random-creature-temporary';
+import { returnEnchantedCardToHandExecution } from './return-enchanted-card-to-hand';
+import { switchPtUntilEotExecution } from './switch-pt-until-eot';
+import { revealTopCardPutLandOntoBattlefieldOtherwiseHandExecution } from './reveal-top-to-battlefield-if-land-else-hand';
+import { revealTopPutCreaturesExecution } from './reveal-top-put-creatures';
+import { shuffleTargetGraveyardExecution } from './shuffle-target-graveyard';
+import { tapOrUntapPermanentExecution, tapOrUntapPermanentPause } from './tap-or-untap-permanent';
+import { getEnergyExecution } from './get-energy';
+import { payEnergyExecution, payEnergyPause } from './pay-energy';
+import { becomeArtifactCreatureExecution } from './become-artifact-creature';
+import {
+  becomeChosenBasicLandTypeExecution,
+  becomeChosenBasicLandTypePause,
+} from './become-chosen-basic-land-type';
+import { exileTopFaceDownExecution } from './exile-top-face-down';
+import { grantCastFromGraveyardThisTurnExecution } from './grant-cast-from-graveyard-this-turn';
+import { grantLandwalkExecution } from './grant-landwalk';
+import { payXRevealMatchingExecution, payXRevealMatchingPause } from './pay-x-reveal-matching';
+import { wave17fM10LimitedExecution } from './wave17f-m10-limited';
+import {
+  wave18hResolutionChoiceExecution,
+  wave18hResolutionChoicePauses,
+} from './wave18h-resolution-choices';
+import { setControlledCreaturesBasePtAndAllTypesExecution } from './set-controlled-creatures-base-pt-and-all-types';
+import { wave19aSomLimitedExecution } from './wave19a-som-limited';
+import { wave19bNphLimitedExecution } from './wave19b-nph-limited';
+import { wave18dM14LimitedExecution } from './wave18d-m14-limited';
+import { wave18eThsExecution } from './wave18e-ths';
+import { wave20aDkaEffectsExecution } from './wave20a-dka-effects';
+import { domMechanicsExecution } from './dom-mechanics';
+import { wave20hIsdLimitedExecution } from './wave20h-isd-limited';
+import { wave20iOriLimitedExecution } from './wave20i-ori-limited';
+import { wave20jKldAerLimitedExecution, wave20jKldAerLimitedPause } from './wave20j-kld-aer-limited';
+import { wave20kLrwLimitedExecution } from './wave20k-lrw-limited';
+import { revealUntilLandsAndMillExecution } from './reveal-until-lands-and-mill';
+import { wheelDiscardAndDrawGreatestExecution } from './wheel-discard-and-draw-greatest';
+import { moveCountersExecution } from './move-counters';
+import { gtcGeneralEffectsExecution } from './gtc-general-effects';
+import { gtcRareEffectsExecution } from './gtc-rare-effects';
+import { wave20eXlnExecution } from './wave20e-xln';
+import { tokenCopyExecution } from './token-copy';
+import { delayedResolutionsExecution } from './delayed-resolutions';
+import { graveyardLibraryActionsExecution } from './graveyard-library-actions';
+import { combatAndStackActionsExecution } from './combat-and-stack-actions';
+import { pareto22cKeywordCostsExecution } from './pareto22c-keyword-costs';
+import { pareto22aBattleboxExecution, pareto22aBattleboxStepHooks } from './pareto22a-battlebox';
+import { pareto23bBattleboxExecution } from './pareto23b-battlebox';
+import { pareto23cTokensMonarchExecution, pareto23cTokensMonarchStepHooks } from './pareto23c-tokens-monarch';
+import { pareto23dLandsExecution } from './pareto23d-lands';
+import { pareto23eCommanderStartersExecution } from './pareto23e-commander-starters';
+import { pareto24aSearchLookExecution } from './pareto24a-search-look';
+import { pareto24bRemovalCounterExecution } from './pareto24b-removal-counter';
+import { pareto24cKeywordsExecution } from './pareto24c-keywords';
+import { pareto25aLandsExecution } from './pareto25a-lands';
+import { pareto25bTransformExecution } from './pareto25b-transform';
+import { pareto25cModalModifiersExecution } from './pareto25c-modal-modifiers';
+import { pareto26aCloseLimitedExecution } from './pareto26a-close-limited';
+import { pareto26bAurasEquipmentKernel } from './pareto26b-auras-equipment';
+import { pareto26cTokensManaExecution } from './pareto26c-tokens-mana';
+import { pareto26dCommanderKeywordsExecution } from './pareto26d-commander-keywords';
+import { pareto27aModalRemovalExecution } from './pareto27a-modal-removal';
+import { pareto27bTriggersSplitExecution } from './pareto27b-triggers-split';
+import { pareto27cEldraziClassExecution } from './pareto27c-eldrazi-class';
+
+const buildEffectExecution = () => ({
+  ...exileHandsAndGraveyardsExecution,
+  ...chooseFromRevealedHandExecution,
+  ...castCopiesOfCardsExiledExecution,
+  ...tapOrUntapPermanentExecution,
+  ...removeCountersExecution,
+  ...adjustEachCounterKindExecution,
+  ...doubleEachCounterKindExecution,
+  ...exileAndReturnSelfTransformedExecution,
+  ...revealTopCardPutLandOntoBattlefieldOtherwiseHandExecution,
+  ...getEnergyExecution,
+  ...payEnergyExecution,
+  ...becomeArtifactCreatureExecution,
+  ...exileTopFaceDownExecution,
+  ...payXRevealMatchingExecution,
+  ...putLinkedExileCreatureExecution,
+  ...putCreatureFromHandExecution,
+  ...playTargetFromGraveyardExecution,
+  ...delayedLifeGainLossExecution,
+  ...mayDrawThenDiscardExecution,
+  ...wave17fM10LimitedExecution,
+  ...wave18hResolutionChoiceExecution,
+  ...becomeChosenBasicLandTypeExecution,
+  ...grantLandwalkExecution,
+  ...setControlledCreaturesBasePtAndAllTypesExecution,
+  ...grantCastFromGraveyardThisTurnExecution,
+  ...wave19aSomLimitedExecution,
+  ...wave19bNphLimitedExecution,
+  ...wave18dM14LimitedExecution,
+  ...wave18eThsExecution,
+  ...wave20aDkaEffectsExecution,
+  ...domMechanicsExecution,
+  ...wave20hIsdLimitedExecution,
+  ...wave20iOriLimitedExecution,
+  ...wave20jKldAerLimitedExecution,
+  ...wave20kLrwLimitedExecution,
+  ...revealUntilLandsAndMillExecution,
+  ...wheelDiscardAndDrawGreatestExecution,
+  ...moveCountersExecution,
+  ...gtcGeneralEffectsExecution,
+  ...gtcRareEffectsExecution,
+  ...lookAtExecution,
+  ...mustBeBlockedByAllThisTurnExecution,
+  ...destroyIfCounterCreateTokenExecution,
+  ...revealTopPutCreaturesExecution,
+  ...destroyCreaturesAndAttachedExecution,
+  ...delayedDeathLifeGainExecution,
+  ...chooseUpToOneDestroyRestExecution,
+  ...destroyBlockingGrantBlockedTrampleExecution,
+  ...shuffleTargetGraveyardExecution,
+  ...deflectNextDamageExecution,
+  ...exileTopCastUpToXFreeExecution,
+  ...returnRandomCreatureTemporaryExecution,
+  ...exileSelfReturnAttackingExecution,
+  ...wave20eXlnExecution,
+  ...tokenCopyExecution,
+  ...delayedResolutionsExecution,
+  ...graveyardLibraryActionsExecution,
+  ...combatAndStackActionsExecution,
+  ...returnEnchantedCardToHandExecution,
+  ...switchPtUntilEotExecution,
+  ...pareto22cKeywordCostsExecution,
+  ...pareto22aBattleboxExecution,
+  ...pareto23bBattleboxExecution,
+  ...pareto23cTokensMonarchExecution,
+  ...pareto23dLandsExecution,
+  ...pareto23eCommanderStartersExecution,
+  ...pareto24aSearchLookExecution,
+  ...pareto24bRemovalCounterExecution,
+  ...pareto24cKeywordsExecution,
+  ...pareto25aLandsExecution,
+  ...pareto25bTransformExecution,
+  ...pareto25cModalModifiersExecution,
+  ...pareto26aCloseLimitedExecution,
+  ...pareto26bAurasEquipmentKernel,
+  ...pareto26cTokensManaExecution,
+  ...pareto26dCommanderKeywordsExecution,
+  ...pareto27aModalRemovalExecution,
+  ...pareto27bTriggersSplitExecution,
+  ...pareto27cEldraziClassExecution,
+});
+let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
+export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
+  effectExecution ??= buildEffectExecution();
+  return effectExecution;
+}
+
+/**
+ * Stops a family makes while a resolution runs, keyed by effect kind. A family
+ * that pauses appends one spread here as well. `scry.ts` consults it before it
+ * falls through to `applyEffect`.
+ */
+const buildResolutionPauses = () => ({
+  ...tapOrUntapPermanentPause,
+  ...adjustEachCounterKindPause,
+  ...payEnergyPause,
+  ...payXRevealMatchingPause,
+  ...putLinkedExileCreaturePause,
+  ...wave18hResolutionChoicePauses,
+  ...becomeChosenBasicLandTypePause,
+  ...wave20jKldAerLimitedPause,
+});
+let resolutionPauses: ReturnType<typeof buildResolutionPauses> | undefined;
+export function familyResolutionPauses(): ReturnType<typeof buildResolutionPauses> {
+  resolutionPauses ??= buildResolutionPauses();
+  return resolutionPauses;
+}
+
+/**
+ * Hooks that run when a turn step begins, per step. A family that needs a step
+ * appends one list here. `turn.ts` merges the lists in the order below.
+ */
+let stepEntryHooks: StepEntryHooks | undefined;
+export function familyStepEntryHooks(): StepEntryHooks {
+  stepEntryHooks ??= {
+    ...loyaltyEmblemStepHooks,
+    upkeep: [...pareto22aBattleboxStepHooks.upkeep],
+    end: [...pareto22aBattleboxStepHooks.end, ...pareto23cTokensMonarchStepHooks.end],
+  };
+  return stepEntryHooks;
+}

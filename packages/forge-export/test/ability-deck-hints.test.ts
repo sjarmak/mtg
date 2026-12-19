@@ -66,6 +66,14 @@ const HINTS = {
       token: { identity: 'hint-ooze-1-1', name: 'Ooze', power: 1, toughness: 1, subtypes: ['Ooze'] },
     },
   },
+  createTokenMillRepeat: {
+    hint: 'Token',
+    effect: {
+      kind: 'createTokenMillRepeat',
+      subtype: 'Insect',
+      token: { identity: 'hint-insect-1-1', name: 'Insect', power: 1, toughness: 1, subtypes: ['Insect'] },
+    },
+  },
   sacrificeSelf: { hint: 'Sacrifice', effect: { kind: 'sacrificeSelf', target: { kind: 'selfCreature' } } },
   sacrificePermanent: {
     hint: 'Sacrifice',
@@ -74,6 +82,11 @@ const HINTS = {
   doubleSourceCounters: {
     hint: 'Counters',
     effect: { kind: 'doubleSourceCounters', counter: 'plusOnePlusOne' },
+  },
+  exileTopWithLinkedSpirit: { hint: 'Token', effect: { kind: 'exileTopWithLinkedSpirit' } },
+  keepPermanentOfEachTypeThenSacrificeRest: {
+    hint: 'Sacrifice',
+    effect: { kind: 'keepPermanentOfEachTypeThenSacrificeRest' },
   },
 } satisfies Record<string, { readonly hint: string; readonly effect: EffectInput }>;
 

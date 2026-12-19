@@ -7,6 +7,7 @@
  */
 import { MICRO_LABEL } from './number';
 import { PLAY } from './board/geometry';
+import { TOUCH_TARGET_PX } from './touch';
 
 /**
  * The declarations that take a box out of the drawing and leave it in the
@@ -37,7 +38,7 @@ body {
 }
 :focus-visible { outline: 2px solid var(--mtg-accent); outline-offset: 2px; border-radius: var(--mtg-radius-sm); }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  *, *::before, *::after { transition: none !important; animation-duration: 1ms !important; }
 }
 `;
 
@@ -55,13 +56,21 @@ body {
 const SHELL = `
 .mtg-shell {
   display: flex; flex-direction: column; min-height: 100%;
-  background: var(--mtg-surface-page); color: var(--mtg-ink);
+  background-color: var(--mtg-surface-page);
+  background-image: radial-gradient(
+    ellipse 92% 62% at 50% 0%,
+    var(--mtg-surface-rail) 0%,
+    var(--mtg-surface-page) 66%,
+    var(--mtg-surface-sunken) 100%
+  );
+  color: var(--mtg-ink);
 }
 .mtg-shell__bar {
   display: flex; align-items: center; gap: var(--mtg-space-5);
   padding: var(--mtg-space-3) var(--mtg-space-5);
   background: var(--mtg-surface-rail);
   border-bottom: 1px solid var(--mtg-line);
+  box-shadow: var(--mtg-shadow-raised);
   position: sticky; top: 0; z-index: 2;
 }
 /* The mark is an anchor now (\`mtg-aqxi.17\`): the way back to Play, drawn as the
@@ -70,10 +79,18 @@ const SHELL = `
    would make every desktop bar 20px taller. */
 .mtg-shell__mark {
   display: flex; align-items: center; gap: var(--mtg-space-2);
-  color: inherit; text-decoration: none; cursor: pointer;
+  color: inherit; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
+.mtg-shell__emblem {
+  flex: none; color: var(--mtg-accent);
+  transition: transform var(--mtg-duration-fast) var(--mtg-ease), color var(--mtg-duration-fast) var(--mtg-ease);
+}
+.mtg-shell__mark:hover .mtg-shell__emblem { color: var(--mtg-accent-hover); transform: scale(1.05); }
 .mtg-shell__mark:hover .mtg-shell__title { color: var(--mtg-accent); }
-.mtg-shell__title { font-size: var(--mtg-text-base); font-weight: 600; letter-spacing: -0.01em; }
+.mtg-shell__title {
+  font-family: var(--mtg-font-card); font-size: var(--mtg-text-md);
+  font-weight: 700; letter-spacing: 0.02em;
+}
 .mtg-shell__spacer { flex: 1; }
 /* Under the bar on every route, the play route included, because that is the
    route where an undisclosed reduced set does the most damage. Not sticky: it is
@@ -136,48 +153,84 @@ const SHELL = `
 `;
 
 const MODES = `
-.mtg-modes { display: inline-flex; padding: 2px; gap: 2px; background: var(--mtg-surface-inset); border-radius: var(--mtg-radius-md); }
+.mtg-modes {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: var(--mtg-surface-sunken); border: 1px solid var(--mtg-line);
+  border-radius: var(--mtg-radius-pill);
+}
 .mtg-modes__item {
+  display: inline-flex; align-items: center; justify-content: center;
   border: 0; cursor: pointer; text-decoration: none;
   padding: var(--mtg-space-1) var(--mtg-space-3);
   font: inherit; font-size: var(--mtg-text-sm); line-height: inherit; font-weight: 500;
   color: var(--mtg-ink-muted); background: transparent;
-  border-radius: var(--mtg-radius-sm);
+  border-radius: var(--mtg-radius-pill);
   transition: color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease);
 }
 .mtg-modes__item:hover { color: var(--mtg-ink); }
 .mtg-modes__item:active { background: var(--mtg-surface-sunken); }
 .mtg-modes__item[aria-current='page'] {
-  background: var(--mtg-surface-raised); color: var(--mtg-ink);
+  background: var(--mtg-surface-raised); color: var(--mtg-accent);
   box-shadow: var(--mtg-shadow-raised); font-weight: 600;
 }
 .mtg-subs {
-  display: flex; flex-wrap: wrap; gap: var(--mtg-space-1);
-  padding: 0 var(--mtg-space-4);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--mtg-space-1);
+  padding: 6px var(--mtg-space-4);
+  overflow-x: auto; scrollbar-width: none;
   border-bottom: 1px solid var(--mtg-line);
-  background: var(--mtg-surface-page);
+  background: transparent;
 }
+.mtg-subs::-webkit-scrollbar { display: none; }
 .mtg-subs__item {
-  position: relative; text-decoration: none;
-  padding: var(--mtg-space-1) var(--mtg-space-2);
-  font-size: var(--mtg-text-sm); line-height: inherit; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  position: relative; text-decoration: none; white-space: nowrap;
+  padding: 4px 12px;
+  font-size: var(--mtg-text-sm); line-height: 1.25; font-weight: 500;
   color: var(--mtg-ink-muted);
-  transition: color var(--mtg-duration-fast) var(--mtg-ease);
+  border: 1px solid transparent; border-radius: var(--mtg-radius-pill);
+  transition: color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease), border-color var(--mtg-duration-fast) var(--mtg-ease);
 }
-.mtg-subs__item:hover { color: var(--mtg-ink); }
-.mtg-subs__item[aria-current='page'] { color: var(--mtg-ink); font-weight: 600; }
-.mtg-subs__item[aria-current='page']::after {
-  content: ''; position: absolute; inset-inline: 0; inset-block-end: 0;
-  height: 2px; background: var(--mtg-accent);
+.mtg-subs__item:hover { color: var(--mtg-ink); background: var(--mtg-surface-rail); }
+.mtg-subs__item[aria-current='page'] {
+  color: var(--mtg-accent); font-weight: 600;
+  background: var(--mtg-accent-soft); border-color: var(--mtg-accent);
 }
 ${PLAY} .mtg-subs { border-bottom: 0; }
-/* The section row is chrome the short-viewport compaction above cannot reach:
-   it sits beside .mtg-shell__main rather than inside it, so shrinking main's
-   own padding never touches it. Measured on the Cards tab at 844x390, the row
-   held its full-size padding while everything under it compacted, and the
-   first card tile landed 8.6px past this sheet's own chrome budget. */
 @media (max-height: 520px) {
-  .mtg-modes__item, .mtg-subs__item { padding-block: 0; }
+  .mtg-shell__bar { padding-block: 3px; }
+  .mtg-subs { padding-block: 3px; }
+  .mtg-modes__item { padding-block: 2px; min-block-size: 32px; }
+  .mtg-subs__item { padding: 2px 10px; min-block-size: 28px; font-size: var(--mtg-text-xs); }
+}
+@media (max-height: 30rem) and (pointer: coarse) {
+  .mtg-shell > .mtg-shell__bar { gap: var(--mtg-space-2); padding-block: 2px; }
+  .mtg-shell__bar > .mtg-shell__mark { min-height: 34px; gap: var(--mtg-space-1); }
+  .mtg-shell__bar .mtg-shell__emblem { width: 20px; height: 20px; }
+  .mtg-shell__bar .mtg-shell__title { font-size: var(--mtg-text-sm); }
+  .mtg-shell__bar .mtg-modes__item {
+    min-height: 30px; min-block-size: 30px;
+    padding: 2px var(--mtg-space-2); font-size: var(--mtg-text-xs);
+  }
+  .mtg-shell > .mtg-subs { padding-block: 2px; }
+  .mtg-shell > .mtg-subs > .mtg-subs__item {
+    min-height: ${String(TOUCH_TARGET_PX)}px; min-block-size: ${String(TOUCH_TARGET_PX)}px;
+    padding: 2px 10px; font-size: var(--mtg-text-xs);
+  }
+  .mtg-shell__bar > .mtg-setpick { flex: 0 1 15rem; gap: var(--mtg-space-1); }
+  .mtg-shell__bar .mtg-setpick__name { font-size: var(--mtg-text-xs); }
+  .mtg-shell__bar .mtg-setpick__select { min-height: 34px; min-block-size: 34px; padding-block: 2px; }
+  .mtg-shell__bar .mtg-setpick .mtg-format-select > :is(input, select, button) {
+    min-height: 34px; min-block-size: 34px; padding-block: 2px;
+  }
+  .mtg-shell__bar .mtg-setpick .mtg-format-select > input {
+    font-size: var(--mtg-text-xs); padding-inline: var(--mtg-space-2) 2.25rem;
+  }
+  .mtg-shell__bar .mtg-setpick .mtg-format-select > .mtg-format-select__native {
+    flex: 0 0 2.25rem; inline-size: 2.25rem;
+  }
+  .mtg-shell__bar .mtg-setpick .mtg-format-select__clear {
+    min-inline-size: 2rem; inline-size: 2rem; inset-inline-end: 2.5rem; padding: 0;
+  }
 }
 `;
 
@@ -187,8 +240,14 @@ const CONTROLS = `
   padding: var(--mtg-space-1) var(--mtg-space-3);
   border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
   background: var(--mtg-surface-raised); color: var(--mtg-ink);
+  box-shadow: var(--mtg-shadow-raised);
   transition: border-color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease);
 }
+.mtg-btn {
+  align-items: center; justify-content: center;
+  gap: var(--mtg-space-1); text-align: center; text-decoration: none;
+}
+.mtg-btn:where(a:not([hidden])) { display: inline-flex; }
 .mtg-btn:hover:not(:disabled), .mtg-select:hover:not(:disabled) { border-color: var(--mtg-accent); }
 .mtg-select {
   min-inline-size: 0; max-inline-size: 100%;
@@ -202,8 +261,12 @@ const CONTROLS = `
   .mtg-select { appearance: auto; background-image: none; padding-inline-end: var(--mtg-space-3); }
 }
 .mtg-btn:active:not(:disabled) { background: var(--mtg-surface-sunken); }
-.mtg-btn[data-variant='primary'] { background: var(--mtg-accent); border-color: var(--mtg-accent); color: var(--mtg-accent-ink); }
-.mtg-btn[data-variant='primary']:hover:not(:disabled) { background: var(--mtg-accent-hover); border-color: var(--mtg-accent-hover); }
+.mtg-btn[data-variant='primary'] {
+  background: var(--mtg-accent); border-color: var(--mtg-accent); color: var(--mtg-accent-ink);
+  font-weight: 600;
+}
+.mtg-btn[data-variant='primary']:hover:not(:disabled, [aria-pressed='true']) { background: var(--mtg-accent-hover); border-color: var(--mtg-accent-hover); }
+.mtg-btn[data-variant='primary']:active:not(:disabled, [aria-pressed='true']) { background: var(--mtg-accent); border-color: var(--mtg-accent); }
 .mtg-btn[aria-pressed='true'] { background: var(--mtg-accent-soft); border-color: var(--mtg-accent); color: var(--mtg-ink); }
 /* Last, so it beats the variant and pressed rules above: a disabled primary is
    disabled first and primary second. The legal-move row in views.ts orders its
@@ -261,6 +324,7 @@ const CONTROLS = `
   background: var(--mtg-surface-raised);
   border: 1px solid var(--mtg-line);
   border-radius: var(--mtg-radius-lg);
+  box-shadow: var(--mtg-shadow-raised);
 }
 .mtg-panel__head {
   display: flex; align-items: baseline; gap: var(--mtg-space-3);
@@ -332,6 +396,10 @@ const CONTROLS = `
  * meaning the viewport here.
  */
 .mtg-sr-only { ${SPOKEN_NOT_DRAWN} }
+:root[data-mtg-gamepad='true'] :focus {
+  outline: 2px solid var(--mtg-accent);
+  outline-offset: 2px;
+}
 `;
 
 export { SPOKEN_NOT_DRAWN };

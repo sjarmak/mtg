@@ -59,13 +59,27 @@ function sortedBy<T>(items: readonly T[]): readonly T[] {
 export function canonicalCastAction(
   action: Extract<Action, { type: 'castSpell' }>,
 ): Extract<Action, { type: 'castSpell' }> {
-  return action.sacrifices === undefined && action.discards === undefined && action.convoke === undefined
+  return action.sacrifices === undefined &&
+    action.discards === undefined &&
+    action.exiles === undefined &&
+    action.reveals === undefined &&
+    action.exiledFromGraveyard === undefined &&
+    action.convoke === undefined &&
+    action.delve === undefined &&
+    action.improvise === undefined
     ? action
     : {
         ...action,
         ...(action.sacrifices === undefined ? {} : { sacrifices: [...action.sacrifices].sort() }),
         ...(action.discards === undefined ? {} : { discards: [...action.discards].sort() }),
+        ...(action.exiles === undefined ? {} : { exiles: [...action.exiles].sort() }),
+        ...(action.reveals === undefined ? {} : { reveals: [...action.reveals].sort() }),
+        ...(action.exiledFromGraveyard === undefined
+          ? {}
+          : { exiledFromGraveyard: [...action.exiledFromGraveyard].sort() }),
         ...(action.convoke === undefined ? {} : { convoke: sortedBy(action.convoke) }),
+        ...(action.delve === undefined ? {} : { delve: [...action.delve].sort() }),
+        ...(action.improvise === undefined ? {} : { improvise: [...action.improvise].sort() }),
       };
 }
 
@@ -95,7 +109,17 @@ export function canonicalAction(action: Action): Action {
     case 'keepHand':
       return { ...action, bottom: [...action.bottom].sort() };
     case 'activateAbility':
-      return action.taps === undefined ? action : { ...action, taps: [...action.taps].sort() };
+      return action.taps === undefined && action.exiledFromGraveyard === undefined
+        ? action
+        : {
+            ...action,
+            ...(action.taps === undefined ? {} : { taps: [...action.taps].sort() }),
+            ...(action.exiledFromGraveyard === undefined
+              ? {}
+              : { exiledFromGraveyard: [...action.exiledFromGraveyard].sort() }),
+          };
+    case 'chooseEntryLandSacrifice':
+      return action.sacrifices === null ? action : { ...action, sacrifices: [...action.sacrifices].sort() };
     default:
       return action;
   }

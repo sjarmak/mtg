@@ -24,7 +24,7 @@
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { ZoneBrowser } from './ZoneBrowser';
-import type { BrowserCard } from './ZoneBrowser';
+import type { BrowserCard, BrowserCardAction } from './ZoneBrowser';
 
 export type GraveyardCard = BrowserCard;
 
@@ -34,6 +34,8 @@ export interface GraveyardProps {
   readonly cards: readonly GraveyardCard[];
   /** Whose pile it is, passed through to the browser's `data-seat`. */
   readonly seat?: string;
+  readonly playableKeys?: ReadonlySet<string>;
+  readonly actionsFor?: (key: string) => readonly BrowserCardAction[];
 }
 
 /** The sort contract, as a function: newest first, stable, nothing else. */
@@ -52,5 +54,7 @@ export function Graveyard(props: GraveyardProps): ReactElement {
     emptyText: 'empty',
     zone: 'graveyard',
     ...(props.seat === undefined ? {} : { seat: props.seat }),
+    ...(props.playableKeys === undefined ? {} : { playableKeys: props.playableKeys }),
+    ...(props.actionsFor === undefined ? {} : { actionsFor: props.actionsFor }),
   });
 }

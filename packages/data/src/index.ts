@@ -224,6 +224,31 @@ export {
 } from './legacy-cube/catalog';
 export type { LegacyCubeCatalogInputs } from './legacy-cube/catalog';
 export {
+  VINTAGE_CUBE_FORMAT,
+  VINTAGE_CUBE_PROVENANCE_FILE,
+  VINTAGE_CUBE_PROVENANCE_PATH,
+  VintageCubeProvenanceSchema,
+  correctedVintageCubeName,
+  loadVintageCubeProvenance,
+  normalizeVintageCubeRows,
+  parseVintageCubePage,
+  verifyVintageCubeProvenance,
+  verifyVintageCubeSnapshot,
+  verifyVintageCubeStore,
+} from './vintage-cube/provenance';
+export type {
+  ParsedVintageCubePage,
+  VintageCubeIdentity,
+  VintageCubeProvenance,
+  VintageCubeSourceRow,
+} from './vintage-cube/provenance';
+export {
+  VINTAGE_CUBE_PRINTED_CATALOG_PATH,
+  buildVintageCubePrintedCatalog,
+  loadVintageCubePrintedCatalog,
+  verifyVintageCubePrintedCatalog,
+} from './vintage-cube/catalog';
+export {
   LEGACY_CUBE_DECISION_FAMILIES,
   LEGACY_CUBE_DECISION_LEDGER_PATH,
   LEGACY_CUBE_DECISION_LEDGER_SHA256,

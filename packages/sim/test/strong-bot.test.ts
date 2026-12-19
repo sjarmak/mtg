@@ -9,6 +9,7 @@
  * small enough to run here would measure noise.
  */
 import { describe, expect, it } from 'vitest';
+import { BASIC_LAND_TYPES, basicLand, EXAMPLE_CARDS } from '@mtg/dsl';
 import type { GameSetup, GameState, PlayerAgent } from '@mtg/kernel';
 import {
   agentView,
@@ -37,12 +38,15 @@ const KNOWLEDGE = { ownDeck: FIXTURE_DECK_RW.cards, opponentPool: FIXTURE_DECK_U
 function play(
   agents: readonly [PlayerAgent, PlayerAgent],
   untilTurn = Infinity,
+  setup: GameSetup = SETUP,
 ): {
   readonly state: GameState;
   readonly illegal: readonly string[];
+  readonly actions: readonly { readonly player: 0 | 1; readonly type: string }[];
 } {
-  let state = createGame(SETUP).state;
+  let state = createGame(setup).state;
   const illegal: string[] = [];
+  const actions: { readonly player: 0 | 1; readonly type: string }[] = [];
   for (let n = 0; state.result === null && state.turn.number < untilTurn; n += 1) {
     if (n > 20_000) throw new Error('the game did not end');
     const decision = pendingDecision(state);
@@ -53,11 +57,12 @@ function play(
         settleAgentAction(at, candidate),
       ),
     );
+    actions.push({ player: decision.player, type: action.type });
     const refused = validateAction(state, action);
     if (refused !== null) illegal.push(`${action.type}: ${refused}`);
     state = reduce(state, action).state;
   }
-  return { state, illegal };
+  return { state, illegal, actions };
 }
 
 describe('strong bot', { timeout: 120_000 }, () => {
@@ -91,5 +96,30 @@ describe('strong bot', { timeout: 120_000 }, () => {
     }
     // A guess is a position the kernel can play on.
     expect(pendingDecision(guess)).not.toBeNull();
+  });
+
+  it('keeps opening hands and activates the Momir avatar cleanly with exact replay', () => {
+    const momirCards = BASIC_LAND_TYPES.map((type, index) => basicLand(type, 'MOM', index + 1)).flatMap(
+      (card) => Array.from({ length: 12 }, () => card),
+    );
+    const momirSetup: GameSetup = {
+      seed: 'strong-bot/momir-v0',
+      decks: [
+        { name: 'Momir A', cards: momirCards },
+        { name: 'Momir B', cards: momirCards },
+      ],
+      momirPool: EXAMPLE_CARDS.filter((card) => card.kind === 'creature'),
+      startingPlayer: 0,
+      maximumTurns: 6,
+    };
+    const knowledge = { ownDeck: momirCards, opponentPool: momirCards };
+    const first = play([strongBot('strong', knowledge), greedyBot('greedy')], Infinity, momirSetup);
+    expect(first.illegal).toEqual([]);
+    expect(first.state.players[0].mulligans).toBe(0);
+    expect(first.state.players[1].mulligans).toBe(0);
+    expect(first.actions.some((entry) => entry.player === 0 && entry.type === 'activateMomir')).toBe(true);
+    expect(first.actions.some((entry) => entry.player === 1 && entry.type === 'activateMomir')).toBe(true);
+    const again = play([strongBot('strong', knowledge), greedyBot('greedy')], Infinity, momirSetup);
+    expect(stateFingerprint(again.state)).toBe(stateFingerprint(first.state));
   });
 });

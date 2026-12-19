@@ -370,8 +370,9 @@ describe('the wiring', () => {
   // config, and each half is worthless without the other.
   it('sizes the pool against the runs already live, and claims a place for this one', () => {
     expect(config).toMatch(
-      /sharers:\s*runSharers\(\{[^}]*MTG_TEST_SLOTS[^}]*liveRunCount\(runsDirPath\(\)\)/,
+      /SHARERS\s*=\s*runSharers\(\{[^}]*MTG_TEST_SLOTS[^}]*liveRunCount\(runsDirPath\(\)\)/,
     );
+    expect(config.match(/sharers:\s*SHARERS/g)).toHaveLength(2);
     expect(config).toContain("'./packages/slice/tools/test-load/run-claim-setup.ts'");
     expect(config).toMatch(/globalSetup:\s*\[FORGE_LOCK_SETUP,\s*RUN_CLAIM_SETUP\]/);
   });

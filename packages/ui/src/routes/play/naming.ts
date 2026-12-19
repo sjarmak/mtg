@@ -54,6 +54,7 @@
 import type { GameState, ObjectId, Target } from '@mtg/kernel';
 import {
   attachmentOf,
+  controllerOf,
   copiableValuesOf,
   isCreatureObject,
   powerOf,
@@ -70,6 +71,8 @@ export function nameOf(state: GameState, oid: ObjectId): string {
   if (state.pendingFreeCast?.oid === oid && state.pendingFreeCast.card !== undefined) {
     return state.pendingFreeCast.card.name;
   }
+  const emblem = state.emblems.find(({ id }) => id === oid);
+  if (emblem !== undefined) return emblem.spec.name;
   return lookupObject(state.objects, oid) === undefined
     ? (spellCardByOid(state, oid)?.name ?? `object ${String(oid)}`)
     : copiableValuesOf(state, oid).name;
@@ -168,7 +171,11 @@ function hasDifferingTwin(state: GameState, oid: ObjectId, line: string | null):
     if (other === oid) continue;
     const twin = lookupObject(state.objects, other);
     if (twin === undefined) continue;
-    if (twin.controller !== object.controller || nameOf(state, other) !== nameOf(state, oid)) continue;
+    if (
+      controllerOf(state, other) !== controllerOf(state, oid) ||
+      nameOf(state, other) !== nameOf(state, oid)
+    )
+      continue;
     if (distinguishingLine(state, other) !== line) differs = true;
   }
   return differs;
@@ -234,7 +241,7 @@ export function rosterName(state: GameState, oid: ObjectId, siblings: readonly O
 export function targetName(state: GameState, names: SeatNames, oid: ObjectId): string {
   const object = lookupObject(state.objects, oid);
   if (object === undefined) return permanentName(state, oid);
-  return `${seatPossessive(names[object.controller])} ${permanentName(state, oid)}`;
+  return `${seatPossessive(names[controllerOf(state, oid)])} ${permanentName(state, oid)}`;
 }
 
 /**
@@ -251,7 +258,7 @@ export function targetName(state: GameState, names: SeatNames, oid: ObjectId): s
 export function ownedName(state: GameState, names: SeatNames, oid: ObjectId): string {
   const object = lookupObject(state.objects, oid);
   if (object === undefined) return nameOf(state, oid);
-  return `${seatPossessive(names[object.controller])} ${nameOf(state, oid)}`;
+  return `${seatPossessive(names[controllerOf(state, oid)])} ${nameOf(state, oid)}`;
 }
 
 /**
@@ -266,7 +273,7 @@ export function ownedName(state: GameState, names: SeatNames, oid: ObjectId): st
 export function ownedNameLeading(state: GameState, names: SeatNames, oid: ObjectId): string {
   const object = lookupObject(state.objects, oid);
   if (object === undefined) return nameOf(state, oid);
-  return `${seatPossessiveLeading(names[object.controller])} ${nameOf(state, oid)}`;
+  return `${seatPossessiveLeading(names[controllerOf(state, oid)])} ${nameOf(state, oid)}`;
 }
 
 /** Describes a chosen target the way a prompt or a stack entry should read. */

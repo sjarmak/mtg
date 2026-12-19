@@ -67,12 +67,16 @@ const SHEETS: Readonly<Record<string, string>> = {
  */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
   'mtg-deck-card': ['CARD_CSS', 'DECK_CSS'],
+  // The identity channels are generated across the card sheet's framed
+  // selectors, so it sets only custom properties on the deck choice tile.
+  'mtg-deckcard': ['CARD_CSS', 'DECK_CARD_CSS'],
   // The design route colors a refused field's border, on the two form controls
   // the component sheets own. State only, and only on `[data-refused='true']`.
   'mtg-input': ['BASE_CSS', 'DESIGN_CSS'],
   'mtg-pip': ['CARD_CSS', 'SYMBOL_CSS'],
   'mtg-replay': ['VIEWS_CSS', 'REPLAY_CSS'],
   'mtg-select': ['BASE_CSS', 'DESIGN_CSS'],
+  'mtg-setpick': ['BASE_CSS', 'VIEWS_CSS'],
   // Live-table and panel routes both constrain the shell's viewport height.
   'mtg-shell': ['BASE_CSS', 'VIEWS_CSS', 'PANEL_CSS'],
 };

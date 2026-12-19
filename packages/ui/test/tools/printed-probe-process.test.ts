@@ -25,6 +25,35 @@ it('kills descendants holding the output pipes when the deadline expires', async
   expect(result.error).toMatch(/exceeded/);
   expect(result.code).not.toBe(0);
 });
+it('lets a timed-out probe reap the detached groups it registered', async () => {
+  const result = await runProbeProcess(
+    process.execPath,
+    [
+      '-e',
+      `
+    const forge = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
+    process.on('SIGTERM', () => { process.kill(-forge.pid, 'SIGKILL'); process.exit(143); });
+    console.log(forge.pid);
+    setInterval(() => {}, 1000);
+  `,
+    ],
+    { cwd: process.cwd(), env: process.env, timeoutMs: 1000 },
+  );
+  const forgePid = Number(result.stdout.trim());
+  const alive = (): boolean => {
+    try {
+      process.kill(forgePid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const orphaned = alive();
+  if (orphaned) process.kill(-forgePid, 'SIGKILL');
+  expect(result.error).toMatch(/exceeded/);
+  expect(forgePid).toBeGreaterThan(0);
+  expect(orphaned).toBe(false);
+});
 it('reports nonzero exit and spawn errors without claiming success', async () => {
   expect(
     await runProbeProcess(process.execPath, ['-e', 'process.exit(7)'], {

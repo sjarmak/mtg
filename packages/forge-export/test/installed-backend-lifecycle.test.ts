@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseCard } from '@mtg/dsl';
 import type { SessionSpec } from '@mtg/engine';
 import {
   compileInstalledForgeBridge,
@@ -23,6 +24,7 @@ import {
   installedForgeDiagnosticBackend,
 } from '@mtg/forge-export';
 import { installedForgeScenarioBackend } from '../src/observed/installed';
+import * as stock from '../src/observed/stock-adapter';
 import { forgeJvmCommand } from '../src/install';
 
 const TABLE: SessionSpec = {
@@ -142,6 +144,98 @@ describe('the command a Forge JVM starts under', () => {
 });
 
 describe('installed Forge backend lifecycle', () => {
+  it('installs a prepared custom edition and script only through the source entry', async () => {
+    const paths = fixture();
+    const card = parseCard({
+      kind: 'sorcery',
+      id: 'cstm-test-spark',
+      name: 'Test Spark',
+      rarity: 'common',
+      set: { code: 'CSTM', collectorNumber: 1 },
+      manaCost: { R: 1 },
+      colors: ['R'],
+      effects: [{ kind: 'loseLife', amount: 1, players: 'eachOpponent', target: { kind: 'noTarget' } }],
+    });
+    const mixed = installedForgeBackend({
+      ...paths,
+      printedCardNames: new Set(['Mountain']),
+      resolveCustomSet: (code) => (code === 'CSTM' ? [card] : null),
+    });
+    if (mixed === null) throw new Error('Expected fake installed backend');
+    try {
+      const table: SessionSpec = {
+        ...TABLE,
+        content: { kind: 'mixed', format: 'akh-hou', customSetCodes: ['CSTM'] },
+        seats: [
+          {
+            ...TABLE.seats[0],
+            deck: {
+              name: 'custom',
+              cards: [
+                { name: card.name, count: 60, origin: { kind: 'custom', setCode: 'CSTM', cardId: card.id } },
+              ],
+            },
+          },
+          {
+            ...TABLE.seats[1],
+            deck: { name: 'printed', cards: [{ name: 'Mountain', count: 60, origin: { kind: 'printed' } }] },
+          },
+        ],
+      };
+      const opened = await mixed.open(table);
+      if (!opened.ok) throw new Error(opened.error.message);
+      try {
+        const [runtime] = readdirSync(paths.runtimeParent);
+        const customDir = join(paths.runtimeParent, runtime!, 'userdata/custom');
+        expect(readFileSync(join(customDir, 'cards/test_spark.txt'), 'utf8')).toContain('Name:Test Spark');
+        expect(readdirSync(join(customDir, 'editions'))).toHaveLength(1);
+      } finally {
+        await opened.session.close();
+      }
+    } finally {
+      await mixed.shutdown?.();
+    }
+  });
+
+  it('refuses custom content and custom-origin slots under a stock printed name before creating a profile', async () => {
+    const paths = fixture();
+    const admitted = stock.installedForgeAdmittedBackend(new Set(['Mountain']), paths);
+    if (admitted === null) throw new Error('Expected fake installed backend');
+    try {
+      const slot = {
+        name: 'Mountain',
+        count: 1,
+        origin: { kind: 'custom', setCode: 'CSTM', cardId: 'custom-mountain' },
+      } as const;
+      const inputs: [SessionSpec, RegExp][] = [
+        [
+          { ...TABLE, content: { kind: 'mixed', format: 'akh-hou', customSetCodes: ['CSTM'] } },
+          /printed decks only/u,
+        ],
+        [{ ...TABLE, content: { kind: 'dsl-set', setCode: 'CSTM' } }, /content kind "dsl-set"/u],
+        ...(['cards', 'sideboard', 'commanders'] as const).map((zone): [SessionSpec, RegExp] => [
+          {
+            ...TABLE,
+            seats: [{ ...TABLE.seats[0], deck: { ...TABLE.seats[0].deck, [zone]: [slot] } }, TABLE.seats[1]],
+          },
+          /slots with a custom origin/u,
+        ]),
+      ];
+      expect(await admitted.supports(TABLE)).toEqual([]);
+      for (const [table, message] of inputs) {
+        expect(await admitted.supports(table)).toContainEqual(expect.stringMatching(message));
+        expect(await admitted.open(table)).toMatchObject({
+          ok: false,
+          error: { kind: 'unsupported', message },
+        });
+      }
+      const [runtime] = readdirSync(paths.runtimeParent);
+      expect(existsSync(join(paths.runtimeParent, runtime!, 'forge.profile.properties'))).toBe(false);
+    } finally {
+      await admitted.shutdown?.();
+    }
+  });
+
   it('keeps an installed catalog-discovery backend separate from ordinary play admission', async () => {
     const paths = fixture();
     const deck = { name: 'discovery', cards: [{ name: 'Lightning Bolt', count: 60 }] };
@@ -160,10 +254,7 @@ describe('installed Forge backend lifecycle', () => {
     );
     await ordinary.shutdown?.();
 
-    const diagnostic = installedForgeDiagnosticBackend(new Set(['Lightning Bolt']), {
-      ...paths,
-      printedCardNames: new Set(['Lightning Bolt']),
-    });
+    const diagnostic = installedForgeDiagnosticBackend(new Set(['Lightning Bolt']), paths);
     if (diagnostic === null) throw new Error('Expected fake installed diagnostic backend');
     expect(diagnostic.id).toMatch(/-catalog-discovery$/u);
     expect(await diagnostic.supports(table)).toEqual([]);
@@ -184,10 +275,7 @@ describe('installed Forge backend lifecycle', () => {
         { ...TABLE.seats[1], deck },
       ],
     };
-    const admitted = installedForgeAdmittedBackend(new Set(['Lightning Bolt']), {
-      ...paths,
-      printedCardNames: new Set(['Lightning Bolt']),
-    });
+    const admitted = installedForgeAdmittedBackend(new Set(['Lightning Bolt']), paths);
     if (admitted === null) throw new Error('Expected fake installed admitted backend');
     expect(admitted.id).toBe('forge-2.0.14-test');
     expect(await admitted.supports(table)).toEqual([]);

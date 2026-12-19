@@ -6,8 +6,14 @@
  * ability line containing DealDamage" would pass for output Forge rejects.
  */
 import { describe, expect, it } from 'vitest';
-import { KEYWORDS, mana, parseCard } from '@mtg/dsl';
-import { forgeManaCost, forgeTypeLine, transpileCard, transpileTokenScript } from '@mtg/forge-export';
+import { KEYWORDS, mana, parseCard, type TokenSpec } from '@mtg/dsl';
+import {
+  forgeManaCost,
+  forgeTokenScriptName,
+  forgeTypeLine,
+  transpileCard,
+  transpileTokenScript,
+} from '@mtg/forge-export';
 import { creature, mustTranspile, spell } from './helpers';
 
 describe('mana costs', () => {
@@ -412,7 +418,7 @@ describe('static ability scripts', () => {
     });
     const lines = mustTranspile(card).split('\n');
     expect(lines.filter((line) => line.startsWith('S:'))).toEqual([
-      'S:Mode$ Continuous | Affected$ Card.Self | AddPower$ 4 | AddToughness$ 4 | CheckSVar$ X | SVarCompare$ GE10 | Description$ As long as an opponent has ten or more cards in their graveyard, CARDNAME gets +4/+4.',
+      'S:Mode$ Continuous | Affected$ Card.Self | AddPower$ 4 | AddToughness$ 4 | CheckSVar$ X | SVarCompare$ GE10 | Description$ CARDNAME gets +4/+4 as long as an opponent has ten or more cards in their graveyard.',
     ]);
     expect(lines).toContain('SVar:X:PlayerCountOpponents$HighestCardsInGraveyard');
   });
@@ -785,16 +791,16 @@ describe('token scripts', () => {
     );
   });
 
-  it('lists multiple colors in WUBRG order', () => {
-    expect(
-      transpileTokenScript({
-        name: 'Elf',
-        power: 2,
-        toughness: 2,
-        colors: ['G', 'B'],
-        subtypes: ['Elf'],
-        keywords: [],
-      }),
-    ).toContain('Colors:black,green\n');
+  it('preserves declared color order without changing the canonical filename', () => {
+    const token: TokenSpec = {
+      name: 'Elf',
+      power: 2,
+      toughness: 2,
+      colors: ['G', 'B'],
+      subtypes: ['Elf'],
+      keywords: [],
+    };
+    expect(transpileTokenScript(token)).toContain('Colors:green,black\n');
+    expect(forgeTokenScriptName(token)).toBe('bg_2_2_elf');
   });
 });

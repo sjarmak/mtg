@@ -177,6 +177,7 @@ export interface PriorityFootInput {
   /** `passIndex`'s answer over the pending decision, or null; see `pass.ts`. */
   readonly passAt: number | null;
   readonly onPass: () => void;
+  readonly onContinue?: (() => void) | undefined;
   /**
    * What the pass key had to say about the last press it could not spend, or
    * null. `pass-key.ts` writes it and scopes it to one decision; this block draws
@@ -206,11 +207,7 @@ export interface PriorityFootInput {
   /**
    * What `./land-drop.ts` had to say about the unspent land drop, or null.
    *
-   * Drawn here because this is where the pass is, and the pass is the control
-   * that spends the window the drop would have been taken in (`mtg-re3`). It is
-   * a sentence rather than a confirm and it does not touch `passAt`: holding a
-   * land is a real decision, and a surface that refused the pass would be wrong
-   * about the game twice a turn.
+   * Announced without taking space beside Pass. Holding a land is still legal.
    */
   readonly landNote?: string | null;
   /**
@@ -251,7 +248,6 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
     // Above the button rather than below it, alongside the other clause the ask
     // column cannot give, so a player reading down the column meets it before
     // reaching the control it is about.
-    landNote === null ? null : createElement('p', { className: 'mtg-priority__land' }, landNote),
     manaNote === null ? null : createElement('p', { className: 'mtg-priority__mana' }, manaNote),
     passButton({
       at: passAt,
@@ -259,6 +255,7 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
       floating: manaNote !== null,
       stop: input.passStop ?? null,
       onPass,
+      onContinue: input.onContinue,
       canYield: input.canYield ?? false,
       onYield: input.onYield,
     }),

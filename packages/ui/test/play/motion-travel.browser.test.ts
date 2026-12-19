@@ -204,7 +204,7 @@ async function readPage(client: CdpClient, file: string, reducedMotion: boolean)
     // The board has to be mounted and settled before the click, or the commit
     // the click produces would be the first one the runner ever saw and would
     // legitimately animate nothing.
-    await client.call(
+    const settled = await client.call(
       'Runtime.evaluate',
       {
         expression: `new Promise((resolve, reject) => {
@@ -228,6 +228,9 @@ async function readPage(client: CdpClient, file: string, reducedMotion: boolean)
       sessionId,
       8_000,
     );
+    if (settled['exceptionDetails'] !== undefined) {
+      throw new Error(`the motion page did not settle: ${JSON.stringify(settled['exceptionDetails'])}`);
+    }
     const measured = await client.call(
       'Runtime.evaluate',
       { expression: CLICK_AND_READ, awaitPromise: true, returnByValue: true },
@@ -256,7 +259,8 @@ describe('a card played from hand, in a browser running the real view', () => {
           entryPoints: [entry],
           bundle: true,
           outfile: bundle,
-          format: 'iife',
+          // The shared sheet resolves the d20 font through import.meta.url.
+          format: 'esm',
           platform: 'browser',
           absWorkingDir: '/',
           // The one alias `packages/ui/vite.config.ts` needs for the same
@@ -270,7 +274,7 @@ describe('a card played from hand, in a browser running the real view', () => {
         const script = await readFile(bundle, 'utf8');
         await writeFile(
           file,
-          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Motion travel</title></head><body><script>${script}</script></body></html>`,
+          `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Motion travel</title></head><body><script type="module">${script}</script></body></html>`,
           'utf8',
         );
 

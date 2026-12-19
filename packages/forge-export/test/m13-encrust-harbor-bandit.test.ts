@@ -83,7 +83,13 @@ describe('Harbor Bandit in Forge', () => {
    * write down.
    */
   it('keeps Forge and DSL target tables in agreement about the retained source', () => {
-    const admitted = ['targetCreature', 'targetCreatureYouControl', 'selfCreature', 'thatCreature'];
+    const admitted = [
+      'targetCreature',
+      'targetCreatureYouControl',
+      'selfCreature',
+      'thatCreature',
+      'noTarget',
+    ];
     expect([...FORGE_EFFECTS.cantBeBlockedThisTurn.targets]).toEqual(admitted);
     expect([...legalTargetsFor('cantBeBlockedThisTurn')]).toEqual(admitted);
   });

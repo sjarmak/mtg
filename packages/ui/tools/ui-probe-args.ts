@@ -24,15 +24,22 @@ export interface UiProbeArgs {
   readonly requireArt?: boolean;
 }
 
-const VIEWPORTS: Readonly<Record<string, UiProbeViewport>> = {
+const VIEWPORTS = {
   desktop: { name: 'desktop', width: 1440, height: 900, pointer: 'fine' },
   tablet: { name: 'tablet', width: 1024, height: 768, pointer: 'coarse' },
   'phone-portrait': { name: 'phone-portrait', width: 390, height: 844, pointer: 'coarse' },
   'phone-landscape': { name: 'phone-landscape', width: 844, height: 390, pointer: 'coarse' },
-};
+} as const satisfies Record<string, UiProbeViewport>;
+
+export const VISUAL_VIEWPORTS = [
+  VIEWPORTS.desktop,
+  VIEWPORTS['phone-portrait'],
+  VIEWPORTS['phone-landscape'],
+  VIEWPORTS.tablet,
+];
 
 function readViewport(raw: string): UiProbeViewport | string {
-  const named = VIEWPORTS[raw];
+  const named = Object.hasOwn(VIEWPORTS, raw) ? VIEWPORTS[raw as keyof typeof VIEWPORTS] : undefined;
   if (named !== undefined) return named;
   const match = /^(\d+)x(\d+)$/u.exec(raw);
   if (match === null) {
@@ -77,21 +84,28 @@ function finishUiProbeArgs(
   };
 }
 
-export function readUiProbeArgs(argv: readonly string[]): UiProbeArgs | string {
+export function readUiProbeArgs(
+  argv: readonly string[],
+): (UiProbeArgs & { readonly viewportMatrix: boolean }) | string {
   let out: string | undefined;
   let route = '#/play';
-  let viewport: UiProbeViewport = VIEWPORTS['desktop']!;
+  let viewport: UiProbeViewport | undefined;
   let url: string | undefined;
   let set: string | undefined;
   let source: string | undefined;
   let publicDir: string | undefined;
   let requireArt = false;
+  let viewportMatrix = false;
   const steps: UiProbeStep[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     if (flag === undefined) continue;
     if (flag === '--require-art') {
       requireArt = true;
+      continue;
+    }
+    if (flag === '--viewport-matrix') {
+      viewportMatrix = true;
       continue;
     }
     const value = stepValue(argv, index);
@@ -137,7 +151,14 @@ export function readUiProbeArgs(argv: readonly string[]): UiProbeArgs | string {
   if (publicDir !== undefined && (url !== undefined || set !== undefined || source !== undefined)) {
     return '--public-dir cannot be combined with --url, --set or --source';
   }
-  const parsed = finishUiProbeArgs(out, route, viewport, steps, url, set, source);
+  if (viewportMatrix && publicDir === undefined) return '--viewport-matrix requires --public-dir';
+  if (viewportMatrix && viewport !== undefined) return '--viewport-matrix cannot be combined with --viewport';
+  const parsed = finishUiProbeArgs(out, route, viewport ?? VIEWPORTS.desktop, steps, url, set, source);
   if (typeof parsed === 'string') return parsed;
-  return { ...parsed, ...(publicDir === undefined ? {} : { publicDir }), requireArt };
+  return {
+    ...parsed,
+    ...(publicDir === undefined ? {} : { publicDir }),
+    requireArt: requireArt || viewportMatrix,
+    viewportMatrix,
+  };
 }

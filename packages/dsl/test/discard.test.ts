@@ -77,14 +77,22 @@ describe('the discard effects', () => {
     expect(CardEffectSchema.safeParse({ kind: 'chooseDiscard', count: 'all', target }).success).toBe(false);
   });
 
-  it('refuses a reveal-and-choose aimed at anybody but an opponent', () => {
-    // The narrow one. `revealHand` reaches a player and only an opponent, and
-    // this is that row with a rider on it: "reveal your own hand and choose a
-    // card you discard" is a clause no card in this vocabulary wants.
-    const card = sorceryInput([{ kind: 'chooseDiscard', count: 1, target: { kind: 'targetPlayer' } }]);
+  it('admits a reveal-and-choose aimed at either player and refuses one aimed at a creature', () => {
+    for (const kind of ['targetPlayer', 'targetOpponent'] as const) {
+      const card = parseCard(sorceryInput([{ kind: 'chooseDiscard', count: 1, target: { kind } }]));
+      expect(validateCard(card)).toEqual([]);
+    }
+    const card = sorceryInput([{ kind: 'chooseDiscard', count: 1, target: { kind: 'targetCreature' } }]);
     const result = safeParseCard(card);
     const violations = result.ok ? validateCard(parseCard(card)) : result.violations;
     expect(violations.map((found) => found.code)).toContain('ILLEGAL_TARGET_FOR_EFFECT');
+  });
+
+  it('prints the caster choosing from a target player hand and that player discarding', () => {
+    const filter = { excludeCardTypes: ['land' as const] };
+    expect(printed([{ kind: 'chooseDiscard', count: 1, target: { kind: 'targetPlayer' }, filter }])).toBe(
+      'Target player reveals their hand. You choose a nonland card from it. That player discards that card.',
+    );
   });
 
   it('allows a plain discard at either player, which is what a looting spell needs', () => {

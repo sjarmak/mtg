@@ -24,12 +24,10 @@
  * only and removes itself once the guest arrives; both of those are decided by
  * the server, from the token, and neither is a prop this file could get wrong.
  */
-import { createElement, useCallback, useRef } from 'react';
+import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import type { AutoPassSettings, PlayerId, Step } from '@mtg/kernel';
 import type { SeatSnapshot } from '@mtg/netplay';
-import { useFeedbackSubject } from '../../feedback/subject';
-import type { FeedbackSubject } from '../../feedback/wire';
 import { sessionViewOf } from '../../net/snapshot';
 import { useRemoteTable } from '../../net/remote-table';
 import type { PositionArt } from './position';
@@ -79,17 +77,6 @@ export function RemoteGame(props: RemoteGameProps): ReactElement {
     props.base,
     props.token,
   );
-
-  // A feedback report over this seat carries the projection it was drawn from
-  // and the revision, since a served table is reopened by asking the server.
-  const latest = useRef(snapshot);
-  latest.current = snapshot;
-  const token = props.token;
-  const readSubject = useCallback((): FeedbackSubject | null => {
-    const view = latest.current;
-    return view === null ? null : { kind: 'observed-table', token, revision: view.revision, view };
-  }, [token]);
-  useFeedbackSubject(readSubject);
 
   const invite = createElement(LanInvite, { base: props.base, token: props.token });
 

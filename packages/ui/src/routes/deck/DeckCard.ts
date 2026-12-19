@@ -8,14 +8,16 @@
  * offer the identical five decks as a row of `Name · preconstructed` pill
  * buttons, so the two screens showed the same thing twice and agreed on nothing.
  *
- * # A button, and only a button
+ * # Selection buttons and browsing links
  *
- * It inherits focus, press and disabled behavior from the chrome sheet rather
- * than restating them, and it carries `aria-pressed` as well as the accent fill,
- * because a person choosing between five tiles under WCAG 1.4.1 cannot be asked
- * to see a hue. `actionLabel` is the accessible name and is a verb phrase — *Play
+ * It inherits press and disabled behavior from the chrome sheet rather than
+ * restating them. Its focus ring is its own, offset further out than the
+ * selection outline. A selection carries `aria-pressed` as well as the
+ * selection mark, because a person choosing between five tiles under WCAG
+ * 1.4.1 cannot be asked to see a hue. `actionLabel` is the accessible name and is a verb phrase — *Play
  * The Sky Islands*, *Open Mono-red burn* — since "The Sky Islands" alone
  * announces as a caption and gives a screen-reader user no reason to press it.
+ * A browsing tile takes an `href` and is a real link, with no toggle state.
  *
  * # Optional regions rather than two components
  *
@@ -25,10 +27,10 @@
  * with its own spacing.
  */
 import { createElement } from 'react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { COLORS } from '@mtg/dsl';
 import type { Color } from '@mtg/dsl';
-import { colorToIdentity } from '../../card/identity';
+import { colorsToIdentity, colorToIdentity, framePair } from '../../card/identity';
 import { registryPip } from '../../card/ManaPips';
 import { colorWord, DEFAULT_SYMBOL_SET } from '../../card/symbols';
 
@@ -77,9 +79,15 @@ export interface DeckCardProps {
   /** The secondary counts, already composed into one line. */
   readonly counts?: string;
   readonly selected?: boolean;
+  readonly opponentSelected?: boolean;
+  readonly unavailable?: boolean;
+  readonly unavailableLabel?: string;
+  readonly actions?: ReactNode;
   /** The accessible name, which is what pressing the tile does. */
   readonly actionLabel: string;
-  readonly onSelect: () => void;
+  readonly onSelect?: () => void;
+  /** Browsing opens a deck; it is not a toggle or a request to start a game. */
+  readonly href?: string;
 }
 
 /** The class the grid of these takes. Named here so no caller spells it twice. */
@@ -181,32 +189,67 @@ export function preconCountsLine(counts: DeckCardCounts): string {
 
 export function DeckCard(props: DeckCardProps): ReactElement {
   const selected = props.selected === true;
+  const unavailable = props.unavailable === true;
+  const interactive = props.actions === undefined;
+  const colors = COLORS.filter((color) => props.colors.includes(color));
+  const frameColors = colors.join('').toLowerCase();
   return createElement(
-    'button',
+    interactive ? (props.href === undefined ? 'button' : 'a') : 'article',
     {
-      type: 'button',
+      ...(interactive ? (props.href === undefined ? { type: 'button' as const } : { href: props.href }) : {}),
       className: 'mtg-deckcard',
-      'aria-pressed': selected,
+      'aria-pressed': interactive && props.href === undefined ? props.selected : undefined,
       'data-selected': selected ? 'true' : undefined,
+      'data-opponent': props.opponentSelected === true ? 'true' : undefined,
+      'data-unavailable': unavailable ? 'true' : undefined,
       'data-kind': props.kind,
-      'aria-label': props.actionLabel,
-      onClick: props.onSelect,
+      'data-identity': colorsToIdentity(colors),
+      'data-colors': frameColors,
+      'data-frame-pair': framePair(frameColors, null),
+      'aria-label': interactive ? props.actionLabel : props.name,
+      onClick: interactive ? props.onSelect : undefined,
     },
     createElement(
       'span',
       { className: 'mtg-deckcard__head' },
       createElement('span', { className: 'mtg-deckcard__name' }, props.name),
-      props.kind === undefined
-        ? null
-        : createElement('span', { className: 'mtg-deckcard__kind' }, DECK_CARD_KIND_LABELS[props.kind]),
       deckColorPips(props.colors),
     ),
+    !interactive && (selected || props.opponentSelected === true || unavailable)
+      ? createElement(
+          'span',
+          { className: 'mtg-deckcard__roles' },
+          selected
+            ? createElement('span', { className: 'mtg-deckcard__role', 'data-seat': 'you' }, 'Your deck')
+            : null,
+          props.opponentSelected === true
+            ? createElement('span', { className: 'mtg-deckcard__role', 'data-seat': 'opponent' }, 'Opponent')
+            : null,
+          unavailable
+            ? createElement(
+                'span',
+                { className: 'mtg-deckcard__role', 'data-seat': 'unavailable' },
+                props.unavailableLabel ?? 'Not on DSL yet',
+              )
+            : null,
+        )
+      : null,
     props.plan === undefined ? null : createElement('span', { className: 'mtg-deckcard__plan' }, props.plan),
     props.centerpiece === undefined
       ? null
       : createElement('span', { className: 'mtg-deckcard__payoff' }, `Built around ${props.centerpiece}.`),
-    props.counts === undefined
+    props.counts === undefined && props.kind === undefined
       ? null
-      : createElement('span', { className: 'mtg-deckcard__counts' }, props.counts),
+      : createElement(
+          'span',
+          { className: 'mtg-deckcard__meta' },
+          props.counts === undefined
+            ? null
+            : createElement('span', { className: 'mtg-deckcard__counts' }, props.counts),
+          props.kind === undefined
+            ? null
+            : createElement('span', { className: 'mtg-deckcard__kind' }, DECK_CARD_KIND_LABELS[props.kind]),
+        ),
+    interactive ? null : createElement('div', { className: 'mtg-deckcard__actions' }, props.actions),
   );
 }

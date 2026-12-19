@@ -117,10 +117,20 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
   // shape as each other (`../../board/ZoneBrowser.ts`'s `BrowserCard`) and carry
   // no size: a card in a pile or in hand is a card again, so the printed numbers
   // are the true ones and passing none is what says so.
-  for (const zone of [side.hand, side.graveyard, side.exile]) {
+  for (const zone of [
+    side.hand,
+    side.graveyard,
+    side.exile,
+    side.avatars,
+    side.libraryTop,
+    side.landStation,
+  ]) {
     for (const entry of zone?.cards ?? []) {
       if (entry.key === key) return { key, card: entry.card, art: entry.art ?? null };
     }
+  }
+  for (const entry of side.commandZone?.commanders ?? []) {
+    if (entry.key === key) return { key, card: entry.card, art: entry.art ?? null };
   }
   return null;
 }
@@ -133,7 +143,7 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
  */
 function fromStack(entries: readonly StackItem[], key: string): InspectedCard | null {
   for (const entry of entries) {
-    if (entry.key !== key) continue;
+    if (entry.key !== key || entry.card === null) continue;
     if (entry.faceDownCard !== undefined) return { key, ...entry.faceDownCard, faceDown: true };
     return { key, card: entry.card, art: entry.art ?? null };
   }
@@ -150,7 +160,10 @@ function fromStack(entries: readonly StackItem[], key: string): InspectedCard | 
 export function findInspected(position: BoardProps, key: string | null): InspectedCard | null {
   if (key === null) return null;
   return (
-    fromSide(position.you, key) ?? fromSide(position.opponent, key) ?? fromStack(position.stack.entries, key)
+    fromSide(position.you, key) ??
+    fromSide(position.opponent, key) ??
+    position.pod?.others.map(({ side }) => fromSide(side, key)).find((card) => card !== null) ??
+    fromStack(position.stack.entries, key)
   );
 }
 

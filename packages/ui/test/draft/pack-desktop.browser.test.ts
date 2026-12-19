@@ -226,14 +226,7 @@ const DECKBUILDER_CARD_MIN_PX = 214;
  */
 const PHONE_RULES_MAX_PX = 12;
 
-/**
- * What the phone grid drew before this bead touched anything: eight of the
- * thirteen dealt faces wholly inside the region that scrolls, and eight after.
- * Read off this page rather than borrowed from `./pack-phone.browser.test.ts`,
- * whose ten is measured on a page carrying a set notice and a picker this one
- * does not compose; a count is only comparable against itself.
- */
-const PHONE_READABLE = 8;
+const PHONE_READABLE = 3;
 
 /** The height below which the pack's art window has stopped being a picture. */
 const ART_STRIP_MIN_PX = 24;

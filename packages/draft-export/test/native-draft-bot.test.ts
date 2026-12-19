@@ -150,4 +150,105 @@ describe('a native pick over held-out generated cards', () => {
   it('refuses an empty visible pack', () => {
     expect(() => nativeDraftScores([], [])).toThrow('cannot score an empty pack');
   });
+
+  it('takes an off-color high-MV bomb over mediocre on-color filler in P1P2-P1P5', () => {
+    const blackPick1 = creature('p1p1-black', 3, 'B');
+    const greenPick2 = creature('p1p2-green', 2, 'G');
+    const blackPick3 = creature('p1p3-black', 4, 'B');
+    const hellkite = card({
+      id: 'off-color-hellkite',
+      kind: 'creature',
+      manaCost: { generic: 6, R: 2 },
+      colors: ['R'],
+      keywords: ['flying'],
+      power: 6,
+      toughness: 6,
+    });
+    const onColorFiller = creature('on-color-filler', 2, 'B');
+
+    const p1p2Pack = [rating(onColorFiller, 2.3), rating(hellkite, 4.65)];
+    expect(nativeDraftPick(p1p2Pack, [blackPick1], createRng('held-out/p1p2-bomb'))[0]).toBe(1);
+
+    const p1p4Pack = [rating(onColorFiller, 2.7), rating(hellkite, 4.65)];
+    expect(
+      nativeDraftPick(p1p4Pack, [blackPick1, greenPick2, blackPick3], createRng('held-out/p1p4-bomb'))[0],
+    ).toBe(1);
+
+    const comparableOffColor = creature('comparable-off-color', 2, 'R');
+    const stayOnColorPack = [rating(onColorFiller, 2.7), rating(comparableOffColor, 2.8)];
+    expect(
+      nativeDraftPick(
+        stayOnColorPack,
+        [blackPick1, greenPick2, blackPick3],
+        createRng('held-out/p1p4-stay-on-color'),
+      )[0],
+    ).toBe(0);
+
+    const pack3Pool = Array.from({ length: 20 }, (_, index) =>
+      creature(`pack3-${String(index)}`, 3, index % 2 === 0 ? 'B' : 'G'),
+    );
+    const pack3Ratings = new Map(pack3Pool.map((pickedCard) => [pickedCard.id, rating(pickedCard, 2.5)]));
+    expect(
+      nativeDraftPick(p1p4Pack, pack3Pool, createRng('held-out/pack3-commit'), {
+        ratings: pack3Ratings,
+      })[0],
+    ).toBe(0);
+  });
+
+  it('applies calibrated contextual deltas rather than raw evaluateCard score differences', () => {
+    const soldierLord = card({
+      id: 'calibrated-soldier-lord',
+      kind: 'creature',
+      manaCost: { generic: 2, W: 1 },
+      colors: ['W'],
+      subtypes: ['Noble'],
+      power: 2,
+      toughness: 2,
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'otherCreaturesYouControl',
+          subtype: 'Soldier',
+          modification: { kind: 'statBonus', power: 2, toughness: 2 },
+        },
+      ],
+    });
+    const soldiers = Array.from({ length: 10 }, (_, index) =>
+      creature(`cal-soldier-${String(index)}`, 2, 'W', 'Soldier'),
+    );
+    const mismatchedRawScore: EvaluatorRating = {
+      card: soldierLord,
+      score: -50,
+      rating: 3.0,
+      source: 'evaluator',
+    };
+    const accurateRawScore: EvaluatorRating = {
+      card: soldierLord,
+      score: evaluateCard(soldierLord, DEFAULT_SCORE_WEIGHTS).score,
+      rating: 3.0,
+      source: 'evaluator',
+    };
+
+    const [withMismatchedRaw] = nativeDraftScores([mismatchedRawScore], soldiers);
+    const [withAccurateRaw] = nativeDraftScores([accurateRawScore], soldiers);
+    expect(withMismatchedRaw).toBeCloseTo(withAccurateRaw!, 10);
+  });
+
+  it('stabilizes Pack 2-3 color commitment against late pivots while keeping Pack 1 open', () => {
+    // 16-card pool slightly favoring WU (8 W, 5 U, 3 B) so a Pack 2-3 black card would otherwise
+    // threaten a UB/WB pivot without switching friction.
+    const pool = [
+      ...Array.from({ length: 8 }, (_, index) => creature(`stab-w-${String(index)}`, 3, 'W')),
+      ...Array.from({ length: 5 }, (_, index) => creature(`stab-u-${String(index)}`, 3, 'U')),
+      ...Array.from({ length: 3 }, (_, index) => creature(`stab-b-${String(index)}`, 3, 'B')),
+    ];
+    const poolRatings = new Map(pool.map((pickedCard) => [pickedCard.id, rating(pickedCard, 2.6)]));
+    const onColorU = creature('stab-on-color-u', 3, 'U');
+    const offColorB = creature('stab-off-color-b', 3, 'B');
+    const pack = [rating(onColorU, 2.6), rating(offColorB, 3.0)];
+
+    expect(
+      nativeDraftPick(pack, pool, createRng('held-out/p2-stabilizer'), { ratings: poolRatings })[0],
+    ).toBe(0);
+  });
 });

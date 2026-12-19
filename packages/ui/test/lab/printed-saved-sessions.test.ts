@@ -47,7 +47,7 @@ function ready(
   } as PrintedFormatState;
 }
 
-it('translates play admission into player-facing draft copy', () => {
+it('keeps pack facts and play admission copy off the draft setup', () => {
   const route = { mode: 'play' as const, sub: 'draft' as const, params: {} };
   const props = {
     title: 'Innistrad',
@@ -62,7 +62,7 @@ it('translates play admission into player-facing draft copy', () => {
       state: ready({ status: 'supported', reason: 'Verified admission is installed.' }),
     }),
   );
-  expect(screen.getByText(/Plays against Forge\./)).toBeTruthy();
+  expect(screen.queryByText(/8 seats|Bot picks are estimates/)).toBeNull();
   expect(screen.queryByText(/Verified admission is installed/)).toBeNull();
   supported.unmount();
   render(
@@ -71,12 +71,12 @@ it('translates play admission into player-facing draft copy', () => {
       state: ready({ status: 'experimental', reason: 'Partial admission evidence.' }),
     }),
   );
-  expect(screen.getByText(/You can try a Forge match, but it may stop\./)).toBeTruthy();
+  expect(screen.queryByText(/You can try a Forge match/)).toBeNull();
   expect(screen.queryByText(/Partial admission evidence/)).toBeNull();
 });
 
-it('keeps admission evidence on the cards gallery', () => {
-  render(
+it('keeps unavailable play reasons on the cards gallery without supported-state narration', () => {
+  const supported = render(
     h(PrintedFormatRoute, {
       state: ready({ status: 'supported', reason: 'Verified admission is installed.' }),
       title: 'Innistrad',
@@ -86,7 +86,20 @@ it('keeps admission evidence on the cards gallery', () => {
       onSetParams: vi.fn(),
     }),
   );
-  expect(screen.getByText(/Verified admission is installed/)).toBeTruthy();
+  expect(screen.queryByText(/Verified admission is installed/)).toBeNull();
+  expect(screen.getByRole('searchbox', { name: 'Search cards' })).toBeTruthy();
+  supported.unmount();
+  render(
+    h(PrintedFormatRoute, {
+      state: ready(),
+      title: 'Innistrad',
+      sourceCode: undefined,
+      page: 'gallery',
+      route: { mode: 'cards', sub: 'gallery', params: {} },
+      onSetParams: vi.fn(),
+    }),
+  );
+  expect(screen.getByText('Full Forge admission is incomplete.')).toBeTruthy();
 });
 
 function transcript(seed: string, picks: readonly string[]): string {
@@ -101,12 +114,6 @@ function transcript(seed: string, picks: readonly string[]): string {
       picks: { 'seat-1': picks },
     },
   });
-}
-
-function href(name: RegExp | string): string | null {
-  return (
-    screen.getByRole('link', { name }) as unknown as { getAttribute(n: string): string | null }
-  ).getAttribute('href');
 }
 
 it('lists an unfinished draft to continue and a finished one to open beside New draft', () => {
@@ -153,13 +160,12 @@ it('lists an unfinished draft to continue and a finished one to open beside New 
       onSetParams,
     }),
   );
-  const saved = screen.getByRole('region', { name: 'Saved drafts' });
-  expect(within(saved).getByText('Saved drafts in this browser')).toBeTruthy();
-  expect(href('Continue draft draft/half')).toBe('#/play/draft?seed=draft%2Fhalf&source=printed%3Aisd');
-  expect(within(saved).getByText(`1 of ${String(whole)} picks made`)).toBeTruthy();
-  expect(href('Open drafted deck draft/done')).toBe('#/play/draft?seed=draft%2Fdone&source=printed%3Aisd');
-  expect(within(saved).getByText('1 cards in deck')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /sealed pool/ })).toBeNull();
+  const saved = screen.getByRole('combobox', { name: 'Saved drafts' });
+  expect(within(saved).getAllByRole('option')).toHaveLength(3);
+  fireEvent.change(saved, { target: { value: 'draft/half' } });
+  expect(onSetParams).toHaveBeenLastCalledWith({ seed: 'draft/half' });
+  fireEvent.change(saved, { target: { value: 'draft/done' } });
+  expect(onSetParams).toHaveBeenLastCalledWith({ seed: 'draft/done' });
   fireEvent.click(screen.getByRole('button', { name: 'New draft' }));
   expect(onSetParams).toHaveBeenCalledWith({ seed: expect.stringMatching(/^isd\/draft\//) });
 });
@@ -174,8 +180,8 @@ it('lists saved sealed pools on the sealed page and nothing at all on a first vi
     onSetParams: vi.fn(),
   };
   const first = render(h(PrintedFormatRoute, props));
-  expect(screen.queryByRole('region', { name: /Saved/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Generate sealed pool' })).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: /Saved/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'New sealed' })).toBeTruthy();
   first.unmount();
   writeStored(
     'mtg.printed.sealed:isd:pool/two',
@@ -199,9 +205,8 @@ it('lists saved sealed pools on the sealed page and nothing at all on a first vi
     }),
   );
   render(h(PrintedFormatRoute, props));
-  const saved = screen.getByRole('region', { name: 'Saved sealed pools' });
-  expect(href('Open sealed pool pool/two')).toBe('#/play/sealed?seed=pool%2Ftwo');
-  expect(within(saved).getByText('17 cards in deck')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: /pool\/stale/ })).toBeNull();
-  expect(within(saved).getByText(/Saved format fingerprint differs/)).toBeTruthy();
+  const saved = screen.getByRole('combobox', { name: 'Saved sealed pools' });
+  expect(within(saved).getAllByRole('option')).toHaveLength(2);
+  fireEvent.change(saved, { target: { value: 'pool/two' } });
+  expect(props.onSetParams).toHaveBeenLastCalledWith({ seed: 'pool/two' });
 });

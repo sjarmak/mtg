@@ -61,7 +61,7 @@ async function evaluate(session: Session, expression: string): Promise<unknown> 
 const SETTLED = `new Promise((resolve, reject) => {
   const deadline = Date.now() + 20000;
   const check = () => {
-    const head = document.querySelector('.mtg-gamemenu__head');
+    const head = document.querySelector('.mtg-rail__toggle');
     if (document.readyState === 'complete' && head !== null) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
       return;
@@ -91,6 +91,9 @@ async function openTable(
     { width, height, deviceScaleFactor: 1, mobile: device.mobile ?? width < 500 },
     sessionId,
   );
+  if (device.pointer === 'coarse') {
+    await client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
+  }
   const pointer =
     device.pointer === undefined
       ? []
@@ -132,7 +135,7 @@ interface Sheet {
 }
 
 const READ_SHEET = `(() => {
-  const sheet = document.querySelector('.mtg-gamemenu__sheet');
+  const sheet = document.querySelector('.mtg-game-utilities');
   if (sheet === null) return { error: 'the press opened no sheet' };
   const fact = sheet.querySelector('.mtg-fact');
   const value = sheet.querySelector('.mtg-fact__value');
@@ -164,9 +167,13 @@ async function openMenu(width: number, height: number, device: EmulatedDevice = 
     const session = await openTable(chrome.client, file, width, height, device);
     const at = (await evaluate(
       session,
-      `(() => {
-        const head = document.querySelector('.mtg-gamemenu__head');
-        if (head === null) return { error: 'the table drew no Game button' };
+      `(async () => {
+        const tab = () => [...document.querySelectorAll('.mtg-rail__tab')].find(button => button.textContent.trim() === 'Game' && button.getBoundingClientRect().width > 0);
+        if (!tab()) document.querySelector('.mtg-rail__toggle')?.click();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const head = tab();
+        if (!head) return { error: 'the side panel drew no Game section' };
+        head.scrollIntoView({ block: 'nearest' });
         const box = head.getBoundingClientRect();
         const x = Math.round(box.left + box.width / 2);
         const y = Math.round(box.top + box.height / 2);
@@ -253,3 +260,78 @@ describe("the Game menu's sheet, opened on a live table", () => {
     180_000,
   );
 });
+
+describe('phone table controls', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [320, 740],
+    [667, 375],
+  ] as const) {
+    browserIt(
+      `keeps Game and Hand below life and Continue readable at ${String(width)}x${String(height)}`,
+      async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'mtg-phone-controls-'));
+        const file = join(directory, 'table.html');
+        await writeFile(file, await builtPage(), 'utf8');
+        const chrome = await launchChrome(join(directory, 'chrome'));
+        try {
+          const session = await openTable(chrome.client, file, width, height, {
+            mobile: true,
+            pointer: 'coarse',
+          });
+          const problems = await evaluate(session, READ_CONTROLS);
+          expect(problems).toEqual([]);
+          expect(await evaluate(session, USE_CONTROLS)).toEqual([true, true]);
+        } finally {
+          await shutdownChrome(chrome);
+          await rm(directory, { recursive: true, force: true });
+        }
+      },
+      120_000,
+    );
+  }
+});
+
+const READ_CONTROLS = `(() => {
+  const selectors = {
+    game: '.mtg-play-menu', hand: '.mtg-hand-toggle', life: '.mtg-pod[data-seat="you"]',
+    continue: '.mtg-play__pass[data-continue]', undo: '.mtg-undo',
+    lanes: '.mtg-board__lanes', rail: '.mtg-rail__toggle',
+  };
+  const elements = Object.fromEntries(Object.entries(selectors).map(([key, selector]) => [key, document.querySelector(selector)]));
+  const missing = Object.keys(elements).filter(key => !elements[key]);
+  if (missing.length) return missing.map(key => key + ' is missing');
+  const boxes = Object.fromEntries(Object.entries(elements).map(([key, element]) => [key, element.getBoundingClientRect()]));
+  const overlaps = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
+  const problems = [];
+  for (const key of ['game', 'hand', 'continue', 'undo', 'life', 'rail']) {
+    const { x, y, width, height, right, bottom } = boxes[key];
+    if (x < 0 || y < 0 || right > innerWidth || bottom > innerHeight || !width || !height) problems.push(key + ' is outside the viewport: ' + [x,y,right,bottom].join(', '));
+    if (!elements[key].contains(document.elementFromPoint(x + width / 2, y + height / 2))) problems.push(key + ' is covered');
+  }
+  for (const key of ['game', 'hand']) {
+    if (boxes[key].top < boxes.life.bottom - .5) problems.push(key + ' is above your life total');
+    if (overlaps(boxes[key], boxes.lanes)) problems.push(key + ' covers the play area');
+  }
+  for (const [a, b] of [['game', 'hand'], ['game', 'rail'], ['hand', 'rail'], ['continue', 'undo'], ['continue', 'life'], ['undo', 'life']]) {
+    if (overlaps(boxes[a], boxes[b])) problems.push(a + ' overlaps ' + b);
+  }
+  const label = document.createRange();
+  label.selectNodeContents(elements.continue);
+  const text = label.getBoundingClientRect();
+  if (elements.continue.textContent.trim() !== 'Continue' || text.right > boxes.continue.right - 1 || text.left < boxes.continue.left + 1) problems.push('Continue is clipped');
+  return problems;
+})()`;
+
+const USE_CONTROLS = `(async () => {
+  const settled = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const hand = document.querySelector('.mtg-hand-toggle');
+  hand.click();
+  await settled();
+  const folded = hand.getAttribute('aria-expanded') === 'false' &&
+    document.querySelector('.mtg-play').dataset.hand === 'shut';
+  document.querySelector('.mtg-play-menu').click();
+  await settled();
+  return [folded, document.querySelector('.mtg-game-utilities')?.getBoundingClientRect().height > 0];
+})()`;

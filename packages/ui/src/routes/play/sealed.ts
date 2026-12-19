@@ -19,6 +19,7 @@
  * supports, and which colors it leaves short. That stays in `buildFromSpells`.
  */
 import type { Card, Color } from '@mtg/dsl';
+import { isLand } from '@mtg/dsl';
 import { buildDeck, buildFromSpells, foilPositions, openCollatedPool, openSealedPool } from '@mtg/deckbuild';
 import type { BasicLandCounts, ManualDeck, PackCollation, SealedPool } from '@mtg/deckbuild';
 import { tallyNames } from '../deck/deck-diff';
@@ -83,10 +84,10 @@ export function openSealed(set: readonly Card[], seed: string, options: OpenSeal
   const pool: SealedPool =
     options.collation === undefined
       ? openSealedPool(set, { seed })
-      : openCollatedPool(set, options.collation, { seed });
+      : openCollatedPool(set, options.collation, { seed, colorsOf: (card) => card.colors });
   return {
     pool: pool.cards,
-    chosen: suggestSelection(pool.cards),
+    chosen: suggestSelection(pool.cards, set),
     basics: null,
     set,
     foils: foilPositions(pool.provenance),
@@ -102,8 +103,11 @@ export function openSealed(set: readonly Card[], seed: string, options: OpenSeal
  * synthesized are skipped, since the mana base is a separate choice with its own
  * suggestion rather than part of the selection.
  */
-export function suggestSelection(pool: readonly Card[]): readonly number[] {
-  const suggestion = buildDeck(pool);
+export function suggestSelection(
+  pool: readonly Card[],
+  set: readonly Card[] | null = null,
+): readonly number[] {
+  const suggestion = buildDeck(pool, { set });
   const taken = new Set<number>();
   for (const spell of suggestion.spells) {
     const index = pool.findIndex((card, at) => !taken.has(at) && card.id === spell.id);
@@ -121,11 +125,11 @@ export function toggle(build: SealedBuild, index: number): SealedBuild {
 }
 
 export function clearSelection(build: SealedBuild): SealedBuild {
-  return { ...build, chosen: [] };
+  return { ...build, chosen: [], basics: {} };
 }
 
 export function resuggest(build: SealedBuild): SealedBuild {
-  return { ...build, chosen: suggestSelection(build.pool) };
+  return { ...build, chosen: suggestSelection(build.pool, build.set) };
 }
 
 /**
@@ -146,6 +150,42 @@ export function resuggestBasics(build: SealedBuild): SealedBuild {
   return { ...build, basics: null };
 }
 
+export interface SealedSwap {
+  readonly out:
+    { readonly kind: 'pool'; readonly index: number } | { readonly kind: 'basic'; readonly color: Color };
+  readonly in:
+    { readonly kind: 'pool'; readonly index: number } | { readonly kind: 'basic'; readonly color: Color };
+}
+
+/**
+ * Applies a 1-for-1 swap atomically so `basics` and `chosen` never race across
+ * separate React updates and undo reverts the whole swap in one step.
+ */
+export function applySealedSwap(build: SealedBuild, swap: SealedSwap): SealedBuild {
+  let chosen = build.chosen;
+  if (swap.out.kind === 'pool') {
+    const outIndex = swap.out.index;
+    chosen = chosen.filter((entry) => entry !== outIndex);
+  }
+  if (swap.in.kind === 'pool' && swap.in.index >= 0 && swap.in.index < build.pool.length) {
+    if (!chosen.includes(swap.in.index)) {
+      chosen = [...chosen, swap.in.index].sort((a, b) => a - b);
+    }
+  }
+  let basics = build.basics;
+  if (swap.out.kind === 'basic' || swap.in.kind === 'basic') {
+    const updated: Record<Color, number> = { ...basicsFor(build) };
+    if (swap.out.kind === 'basic') {
+      updated[swap.out.color] = Math.max(0, updated[swap.out.color] - 1);
+    }
+    if (swap.in.kind === 'basic') {
+      updated[swap.in.color] = updated[swap.in.color] + 1;
+    }
+    basics = updated;
+  }
+  return { ...build, chosen, basics };
+}
+
 /** The basics in the deck as it stands, chosen or computed, all five colors listed. */
 export function basicsFor(build: SealedBuild): Readonly<Record<Color, number>> {
   return deckFor(build).manaBase.landsByColor;
@@ -159,9 +199,17 @@ export function chosenCards(build: SealedBuild): readonly Card[] {
 export function deckFor(build: SealedBuild): ManualDeck {
   const spells = chosenCards(build);
   const config = { set: build.set };
-  return build.basics === null
-    ? buildFromSpells(spells, build.pool, config)
-    : buildFromSpells(spells, build.pool, config, build.basics);
+  const retainedLands =
+    build.basics !== null && spells.length > 0
+      ? buildFromSpells(spells, build.pool, config).lands.filter(
+          (card) => isLand(card) && card.basicLandType === undefined,
+        )
+      : [];
+  const deck =
+    build.basics === null
+      ? buildFromSpells(spells, build.pool, config)
+      : buildFromSpells(spells, build.pool, config, build.basics, retainedLands);
+  return { ...deck, complete: deck.deck.length >= deck.config.deckSize && deck.excesses.length === 0 };
 }
 
 /** The deck by card name, mana base included, which is what undo compares. */

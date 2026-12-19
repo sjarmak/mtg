@@ -17,6 +17,7 @@ import {
   DEFAULT_GREEDY_CONFIG,
   MAX_EXHAUSTIVE_PLAN_CANDIDATES,
   bestSpendPlan,
+  chooseAttackerOrder,
   chooseBlockerOrder,
   chooseDiscards,
   chooseLandDrop,
@@ -301,7 +302,13 @@ describe('spend-plan search bound', () => {
 });
 
 describe('ordering and discard policies', () => {
-  it('orders blockers cheapest kill first', () => {
+  function idsByName(state: GameState): Map<string, ObjectId> {
+    const ids = new Map<string, ObjectId>();
+    for (const [oid, object] of tableEntries(state.objects)) ids.set(object.card.name, oid);
+    return ids;
+  }
+
+  it('orders blockers to kill the highest-value killable blocker (4/4 into 2/4 and 1/1)', () => {
     const { state } = scenario({
       active: 1,
       battlefield: [
@@ -310,13 +317,114 @@ describe('ordering and discard policies', () => {
         { card: creature('Frail', 1, 1), controller: 0 },
       ],
     });
-    const ids = new Map<string, ObjectId>();
-    for (const [oid, object] of tableEntries(state.objects)) ids.set(object.card.name, oid);
+    const ids = idsByName(state);
     const attacker = ids.get('Attacker') ?? '';
     const tough = ids.get('Tough') ?? '';
     const frail = ids.get('Frail') ?? '';
-    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [tough, frail] }]);
-    expect(ordered[0]?.blockers).toEqual([frail, tough]);
+    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [frail, tough] }]);
+    expect(ordered[0]?.blockers).toEqual([tough, frail]);
+  });
+
+  it('kills a 2/3 over a 1/1 when a 3/3 attacker is double-blocked', () => {
+    const { state } = scenario({
+      active: 1,
+      battlefield: [
+        { card: creature('Attacker33', 3, 3), controller: 1 },
+        { card: creature('Blocker23', 2, 3), controller: 0 },
+        { card: creature('Blocker11', 1, 1), controller: 0 },
+      ],
+    });
+    const ids = idsByName(state);
+    const attacker = ids.get('Attacker33') ?? '';
+    const twoThree = ids.get('Blocker23') ?? '';
+    const oneOne = ids.get('Blocker11') ?? '';
+    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [oneOne, twoThree] }]);
+    expect(ordered[0]?.blockers).toEqual([twoThree, oneOne]);
+  });
+
+  it('prefers killing two 2/2s over one 2/4 when total killed value is higher', () => {
+    const { state } = scenario({
+      active: 1,
+      battlefield: [
+        { card: creature('Attacker44', 4, 4), controller: 1 },
+        { card: creature('BearA', 2, 2), controller: 0 },
+        { card: creature('BearB', 2, 2), controller: 0 },
+        { card: creature('Wall24', 2, 4), controller: 0 },
+      ],
+    });
+    const ids = idsByName(state);
+    const attacker = ids.get('Attacker44') ?? '';
+    const bearA = ids.get('BearA') ?? '';
+    const bearB = ids.get('BearB') ?? '';
+    const wall = ids.get('Wall24') ?? '';
+    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [wall, bearA, bearB] }]);
+    expect(ordered[0]?.blockers).toEqual([bearA, bearB, wall]);
+  });
+
+  it('with deathtouch puts the highest-value blockers first', () => {
+    const { state } = scenario({
+      active: 1,
+      battlefield: [
+        { card: creature('Deathtoucher', 2, 2, ['deathtouch']), controller: 1 },
+        { card: creature('Large', 5, 5), controller: 0 },
+        { card: creature('Medium', 3, 3), controller: 0 },
+        { card: creature('Small', 1, 1), controller: 0 },
+      ],
+    });
+    const ids = idsByName(state);
+    const attacker = ids.get('Deathtoucher') ?? '';
+    const large = ids.get('Large') ?? '';
+    const medium = ids.get('Medium') ?? '';
+    const small = ids.get('Small') ?? '';
+    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [small, medium, large] }]);
+    expect(ordered[0]?.blockers).toEqual([large, medium, small]);
+  });
+
+  it('skips indestructible blockers so damage kills destructible ones', () => {
+    const invulnerable = parseCard({
+      kind: 'creature',
+      id: 'tst-invulnerable',
+      name: 'Invulnerable',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 901 },
+      manaCost: { generic: 1 },
+      colors: [],
+      keywords: [],
+      keywordAbilities: [{ kind: 'indestructible' }],
+      power: 1,
+      toughness: 1,
+    });
+    const { state } = scenario({
+      active: 1,
+      battlefield: [
+        { card: creature('Attacker22', 2, 2), controller: 1 },
+        { card: invulnerable, controller: 0 },
+        { card: creature('Mortal', 1, 2), controller: 0 },
+      ],
+    });
+    const ids = idsByName(state);
+    const attacker = ids.get('Attacker22') ?? '';
+    const invuln = ids.get('Invulnerable') ?? '';
+    const mortal = ids.get('Mortal') ?? '';
+    const ordered = chooseBlockerOrder(state, [{ attacker, blockers: [invuln, mortal] }]);
+    expect(ordered[0]?.blockers).toEqual([mortal, invuln]);
+  });
+
+  it('orders multi-blocked attackers to kill the highest-value attacker first', () => {
+    const { state } = scenario({
+      active: 0,
+      battlefield: [
+        { card: creature('Attacker23', 2, 3), controller: 0 },
+        { card: creature('Attacker11', 1, 1), controller: 0 },
+        { card: creature('Blocker33', 3, 3), controller: 1 },
+      ],
+    });
+    const ids = idsByName(state);
+    const blocker = ids.get('Blocker33') ?? '';
+    const twoThree = ids.get('Attacker23') ?? '';
+    const oneOne = ids.get('Attacker11') ?? '';
+    const ordered = chooseAttackerOrder(state, [{ blocker, attackers: [oneOne, twoThree] }]);
+    expect(ordered[0]?.attackers).toEqual([twoThree, oneOne]);
   });
 
   it('pitches the clunkiest uncastable card at cleanup', () => {

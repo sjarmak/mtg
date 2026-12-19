@@ -1,22 +1,4 @@
 // @vitest-environment node
-/**
- * The Constructed builder's two rows of small controls, measured on a phone
- * held upright rather than described.
- *
- * `mtg-dcxg.7`, 2026-08-23. At 390x844 the shot showed the five *Start from*
- * buttons ragged over three rows — two, then two, then one, each as wide as the
- * deck name inside it — and the mana base's five stepper groups split across a
- * wrap with `Lands 24` and the word `suggested` inline among them. Both rows
- * are `flex-wrap: wrap` over items of unequal intrinsic width, which is the
- * right answer in a 900px pane and a ragged one in a 358px column.
- *
- * So the assertions are about alignment rather than about size: the written
- * decks are the width of the column they sit in and start at two edges rather
- * than five, and each color's controls sit on one line with the other four
- * aligned under the left edge of the mana base. Two columns for the decks and
- * three for the colors, because one column of five four-word deck names put the
- * deck being built two screens below the fold.
- */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,6 +11,7 @@ import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import { Shell } from '../../src/app/Shell';
 import { ConstructedBuilder } from '../../src/routes/deck/ConstructedBuilder';
+import { DeckInspector } from '../../src/routes/deck/DeckInspector';
 import { deckFor, emptyBuild } from '../../src/routes/deck/build';
 import { uiStyleSheet } from '../../src/styles/index';
 import { browserIt, launchChrome, measurePage, shutdownChrome } from '../support/chrome';
@@ -99,6 +82,7 @@ const MEASURE = `(() => {
   };
   const starters = [...document.querySelectorAll('[aria-label="Start from a written deck"] .mtg-btn')].map(box);
   const groups = [...document.querySelectorAll('.mtg-manabar__color')].map(box);
+  const steppers = [...document.querySelectorAll('.mtg-manabar__step')].map(box);
   const symbols = [...document.querySelectorAll('.mtg-manabar__pip')].map((pip) => {
     const symbol = pip.querySelector('.mtg-symbol');
     return {
@@ -113,6 +97,7 @@ const MEASURE = `(() => {
   return {
     starters,
     groups,
+    steppers,
     symbols,
     barLeft: round(bar.getBoundingClientRect().left),
     pageOverflowX: round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -130,6 +115,7 @@ interface Box {
 interface Reading {
   readonly starters: readonly Box[];
   readonly groups: readonly Box[];
+  readonly steppers: readonly Box[];
   readonly symbols: readonly {
     readonly label: string | null;
     readonly token: string | null;
@@ -143,6 +129,73 @@ interface Reading {
 const SLACK_PX = 0.5;
 
 describe('the deck editor on a phone', () => {
+  browserIt(
+    'keeps the open inspector and Close inside the landscape camera frame',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-inspector-safe-'));
+      const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-inspector-safe-chrome-'));
+      const chrome = await launchChrome(userDataDir);
+      const file = join(directory, 'inspector.html');
+      const markup = renderToStaticMarkup(
+        h(Shell, {
+          mode: 'customize',
+          sub: 'decks',
+          onSelectMode: () => undefined,
+          children: h(DeckInspector, { name: 'A Long Named Traveling Card Inspector' }, 'Selected card'),
+        }),
+      );
+      const css = uiStyleSheet()
+        .replaceAll('env(safe-area-inset-top)', '47px')
+        .replaceAll('env(safe-area-inset-right)', '0px')
+        .replaceAll('env(safe-area-inset-left)', '0px')
+        .replaceAll('env(safe-area-inset-bottom)', '34px');
+      await writeFile(
+        file,
+        `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style>${markup}`,
+      );
+      try {
+        const seen = (await measurePage(
+          chrome.client,
+          file,
+          844,
+          390,
+          `(() => {
+          const inspector = document.querySelector('.mtg-builder-inspector');
+          inspector.dataset.open = 'true';
+          const close = inspector.querySelector('button');
+          close.textContent = 'Close inspector';
+          const box = inspector.getBoundingClientRect();
+          const button = close.getBoundingClientRect();
+          return { right: box.right, bottom: box.bottom, closeRight: button.right,
+            closeOverflow: close.scrollWidth - close.clientWidth, width: button.width, height: button.height };
+        })()`,
+          'inspector',
+          '.mtg-builder-inspector',
+          true,
+          { mobile: true, pointer: 'coarse' },
+        )) as unknown as {
+          readonly right: number;
+          readonly bottom: number;
+          readonly closeRight: number;
+          readonly closeOverflow: number;
+          readonly width: number;
+          readonly height: number;
+        };
+        expect(seen.right).toBeLessThanOrEqual(797);
+        expect(seen.bottom).toBeLessThanOrEqual(356);
+        expect(seen.closeRight).toBeLessThanOrEqual(seen.right);
+        expect(seen.closeOverflow).toBeLessThanOrEqual(1);
+        expect(seen.width).toBeGreaterThanOrEqual(44);
+        expect(seen.height).toBeGreaterThanOrEqual(44);
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+        await rm(userDataDir, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   browserIt(
     'aligns the written decks in columns and keeps each mana stepper on one line',
     async () => {
@@ -192,7 +245,12 @@ describe('the deck editor on a phone', () => {
           { label: 'Forest', token: '{G}', glyph: 'g', drawings: 1 },
         ]);
         const rows = [...new Set(seen.groups.map((group) => group.top))];
-        expect(rows.length, 'the five colors are spread over more than two rows').toBeLessThanOrEqual(2);
+        expect(rows.length, 'the five colors are spread over more than three rows').toBeLessThanOrEqual(3);
+        expect(seen.steppers).toHaveLength(10);
+        for (const stepper of seen.steppers) {
+          expect(stepper.width).toBeGreaterThanOrEqual(44 - SLACK_PX);
+          expect(stepper.height).toBeGreaterThanOrEqual(44 - SLACK_PX);
+        }
         for (const top of rows) {
           const leftmost = Math.min(...seen.groups.filter((group) => group.top === top).map((g) => g.left));
           expect(leftmost, 'a row of colors is indented past the edge of the mana base').toBeCloseTo(

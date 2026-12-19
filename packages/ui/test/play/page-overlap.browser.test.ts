@@ -351,9 +351,17 @@ const MEASURE = `(() => {
       const ancestor = getComputedStyle(node);
       if (!clipsOn(ancestor, 'x') && !clipsOn(ancestor, 'y')) continue;
       const box = node.getBoundingClientRect();
+      const ellipsis = node === element && ancestor.textOverflow === 'ellipsis' && ancestor.whiteSpace === 'nowrap' &&
+        Math.abs(box.width - node.offsetWidth) < 1 && Math.abs(box.height - node.offsetHeight) < 1;
+      const insetLeft = ellipsis ? parseFloat(ancestor.paddingLeft) + parseFloat(ancestor.borderLeftWidth) : 0;
+      const insetRight = ellipsis ? parseFloat(ancestor.paddingRight) + parseFloat(ancestor.borderRightWidth) : 0;
       clippers.push({
-        self: node === element,
-        box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+        // A clamp may wrap several inline paragraphs. Its ellipsis is the same
+        // intentional shortening as a leaf clamping its own text; still trim
+        // the painted extent, but do not count that cutoff as unreachable ink.
+        self: node === element ||
+          (ancestor.textOverflow === 'ellipsis' && parseInt(ancestor.webkitLineClamp, 10) > 0),
+        box: { left: box.left + insetLeft, top: box.top, right: box.right - insetRight, bottom: box.bottom },
         x: ancestor.overflowX,
         y: ancestor.overflowY,
         name: node.className === '' ? node.tagName : String(node.className),

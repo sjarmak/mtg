@@ -37,6 +37,7 @@ import {
   STANDARD_TURN_STEPS,
   textValueOf,
 } from '@mtg/engine';
+import { labFetch } from './lab-fetch';
 
 export const BROWSER_BACKEND_PROTOCOL = 4;
 
@@ -1067,6 +1068,18 @@ function sessionOf(
   expectedBackend: string,
 ): ObservedSession {
   const source = snapshot.session;
+  const play = source.play;
+  const blockers =
+    (source.backend === 'forge' || source.backend.startsWith('forge-')) &&
+    play?.turnStep === 'declareBlockers' &&
+    source.decision?.kind === 'combat-blockers'
+      ? {
+          confirm:
+            source.decision.options.find(
+              ({ id, targets }) => id === 'combat-blockers-commit' && targets.length === 0,
+            )?.id ?? null,
+        }
+      : undefined;
   const submit = async (move: MoveId): Promise<SubmitResult<ObservedSession>> => {
     if (source.status !== 'awaiting' || source.decision === null) {
       return {
@@ -1084,11 +1097,22 @@ function sessionOf(
         },
       };
     }
-    const received = await requestJson(request, `${baseUrl}/sessions/${encodeURIComponent(snapshot.token)}`, {
+    let received = await requestJson(request, `${baseUrl}/sessions/${encodeURIComponent(snapshot.token)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ protocol: BROWSER_BACKEND_PROTOCOL, revision: snapshot.revision, move }),
     });
+    if (!received.ok) {
+      // The server may have applied the choice before its response was lost.
+      // Keep the controller submitting until it has read an authoritative position.
+      received = await requestJson(
+        request,
+        `${baseUrl}/sessions/${encodeURIComponent(snapshot.token)}?snapshot=1`,
+        {
+          method: 'GET',
+        },
+      );
+    }
     if (!received.ok) return received;
     const next = readEnvelope(received.value, expectedBackend);
     if (!next.ok) return next;
@@ -1108,7 +1132,7 @@ function sessionOf(
     view: source.view,
     events: source.events,
     decision: source.decision,
-    ...(source.play === null ? {} : { play: source.play }),
+    ...(play === null ? {} : { play: { ...play, ...(blockers === undefined ? {} : { blockers }) } }),
     seats: null,
     result: source.result,
     submitted: source.submitted,
@@ -1122,7 +1146,7 @@ function sessionOf(
 /** Builds an observed backend whose rules process stays behind the Vite proxy. */
 export function httpObservedBackend(options: HttpObservedBackendOptions): ObservedBackend {
   if (options.id.length === 0) throw new Error('an HTTP observed backend needs an expected backend id');
-  const request = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const request = options.fetch ?? labFetch;
   const baseUrl = (options.baseUrl ?? '/engine-api').replace(/\/$/, '');
   return {
     id: options.id,

@@ -245,4 +245,23 @@ export const WORKBENCH_CSS = `
 .mtg-workbench__mana td { text-align: start; padding: var(--mtg-space-1) var(--mtg-space-2); border-block-end: 1px solid var(--mtg-line); }
 .mtg-workbench__mana td { font-variant-numeric: tabular-nums; }
 .mtg-workbench__mana tr[data-meets='false'] td { color: var(--mtg-negative); }
+
+.mtg-workbench__comparison-table {
+  inline-size: 100%; table-layout: fixed; border-collapse: collapse;
+  font-size: var(--mtg-text-sm); overflow-wrap: anywhere;
+}
+.mtg-workbench__comparison-table th,
+.mtg-workbench__comparison-table td {
+  padding: var(--mtg-space-2); border-block-end: 1px solid var(--mtg-line);
+  text-align: start; vertical-align: top;
+}
+.mtg-workbench__comparison-table thead { background: var(--mtg-surface-sunken); }
+.mtg-workbench__comparison-table thead th:first-child { inline-size: 25%; }
+.mtg-workbench__comparison-table .mtg-workbench__cite { font-family: inherit; }
+.mtg-workbench__comparison-table td > * + * { margin-block-start: var(--mtg-space-1); }
+@media (max-width: 28rem) {
+  .mtg-workbench__comparison-table th,
+  .mtg-workbench__comparison-table td { padding-inline: var(--mtg-space-1); }
+  .mtg-workbench__comparison-table thead th:first-child { inline-size: 28%; }
+}
 `;

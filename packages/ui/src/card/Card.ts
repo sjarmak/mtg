@@ -13,19 +13,19 @@
  * about — being a button, being selectable, and shrinking to a battlefield
  * thumbnail.
  */
-import { Fragment, createElement } from 'react';
+import { Fragment, createElement, memo } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import type { CastableCard, Card as DslCard, CreatureCard, SetRef } from '@mtg/dsl';
+import type { CastableCard, Card as DslCard, SetRef } from '@mtg/dsl';
 import type { SealRarity } from '@mtg/render-spec';
 import {
   formatManaCost,
+  isBasicLand,
   isCastable,
   isTokenCard,
   isCreature,
   isLand,
   isPlaneswalker,
   printedPowerToughness,
-  renderOracleText,
   renderTypeLine,
 } from '@mtg/dsl';
 import {
@@ -53,7 +53,7 @@ import {
 import type { FaceRegion } from './anatomy';
 import { framePair } from './identity';
 import { typeBands, typeLinePieces } from './type-line';
-import { lineRuns, oracleBlocks } from './text-box';
+import { lineRuns, lineSegments, oracleBlocks } from './text-box';
 import type { TextBlock } from './text-box';
 import { ManaPips, manaCostLabel, registryPip } from './ManaPips';
 import { symbolElement, symbolizeLine } from './SymbolText';
@@ -61,6 +61,7 @@ import { DEFAULT_SYMBOL_SET } from './symbols';
 import { setIconHref } from './set-icon';
 import type { SymbolSet } from './symbols';
 import { ArtSlot } from './ArtSlot';
+import { shownOracleText } from './shown-oracle-text';
 import { useRulesFit } from './rules-fit';
 import type { CardArt, PrintedFrame } from './ArtSlot';
 import { usePressGestures } from './press';
@@ -135,9 +136,12 @@ export interface CardProps {
    */
   readonly deferArt?: boolean;
   readonly size?: CardSize;
+  readonly phoneSlot?: 'hand' | 'play';
   readonly selected?: boolean;
   /** Present makes the face a button; absent leaves it inert. */
   readonly onSelect?: (card: DslCard) => void;
+  readonly disabled?: boolean;
+  readonly inspectable?: boolean;
   /** Moves focus to this interactive face when it mounts. */
   readonly autoFocus?: boolean;
   /**
@@ -265,13 +269,12 @@ function raritySeal(set: Pick<SetRef, 'code'>, rarity: SealRarity): ReactElement
  * put into play. One function, so the foot and the accessible name cannot end
  * up quoting different numbers off one face.
  */
-function sizeText(card: CreatureCard, stats?: FaceStats): string {
-  if (stats === undefined) return printedPowerToughness(card);
+function formatStats(stats: FaceStats): string {
   return `${String(stats.power)}/${String(stats.toughness)}`;
 }
 
-function oracleLines(card: DslCard): readonly string[] {
-  const text = renderOracleText(card);
+function oracleLines(card: DslCard, art: CardArt | null | undefined): readonly string[] {
+  const text = shownOracleText(card, art);
   return text.length === 0 ? [] : text.split('\n');
 }
 
@@ -322,8 +325,8 @@ function oracleLines(card: DslCard): readonly string[] {
  * `../../test/card-face-detail.test.ts` holds the three fields against written
  * sentences rather than against this function's own output.
  */
-export function faceDetailText(card: DslCard): string {
-  return [card.name, renderTypeLine(card), ...oracleLines(card), collectorLine(card)]
+export function faceDetailText(card: DslCard, art?: CardArt | null): string {
+  return [card.name, renderTypeLine(card), ...oracleLines(card, art), collectorLine(card)]
     .filter((line) => line.length > 0)
     .join('\n');
 }
@@ -391,7 +394,8 @@ export function faceAccessibleName(card: DslCard, stats?: FaceStats): string {
   if (isLand(card) && card.producesMana.length > 0) {
     fields.push(`Produces ${manaOutputLabel(card.producesMana)} mana`);
   }
-  if (isCreature(card)) fields.push(sizeText(card, stats));
+  if (stats !== undefined) fields.push(formatStats(stats));
+  else if (isCreature(card)) fields.push(printedPowerToughness(card));
   if (isPlaneswalker(card)) fields.push(`Loyalty ${String(card.startingLoyalty)}`);
   return `${fields.join('. ')}.`;
 }
@@ -474,14 +478,16 @@ function lineContent(block: TextBlock, symbols: SymbolSet): readonly ReactNode[]
       ...painted,
     ];
   }
-  // The roman run of a rules line is a whole sentence rather than a keyword, so
-  // it goes through `symbolizeLine` as well: `{T}: Put a gloom counter on target
-  // creature. (…)` prints its tap symbol on the side of the boundary the
-  // sentence is on.
-  return [
-    ...symbolizeLine(roman, symbols),
-    createElement('span', { key: 'gloss', className: GLOSS_CLASS }, ...painted),
-  ];
+  // A rules line can carry an inline parenthetical gloss followed by more
+  // rules text (e.g. `Proliferate. (...) Draw a card.`), so split into exact
+  // roman/italic segments rather than italicizing everything after the first `(`.
+  const segments = lineSegments(block, block.text);
+  return segments.flatMap((segment, index) => {
+    const nodes = symbolizeLine(segment.text, symbols);
+    return segment.italic
+      ? [createElement('span', { key: `gloss-${String(index)}`, className: GLOSS_CLASS }, ...nodes)]
+      : nodes;
+  });
 }
 
 /**
@@ -552,7 +558,7 @@ function textBox(
       ...lineContent(block, symbols),
     ),
   );
-  return rulesPanel(children, rulesFitStep(card), fitRef, inset);
+  return rulesPanel(children, rulesFitStep(card), fitRef, inset, size === 'board');
 }
 
 /** Exact oracle text from a catalog face, painted by the ordinary rules box. */
@@ -562,6 +568,7 @@ function printedTextBox(
   blocks: readonly TextBlock[],
   fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
   inset: boolean,
+  miniature: boolean,
 ): ReactElement {
   const oracleText = frame.oracleText ?? '';
   const children =
@@ -580,7 +587,13 @@ function printedTextBox(
             ...lineContent(block, symbols),
           ),
         );
-  return rulesPanel(children, printedRulesFitStepOf(oracleText, frame.loyalty !== null), fitRef, inset);
+  return rulesPanel(
+    children,
+    printedRulesFitStepOf(oracleText, frame.loyalty !== null),
+    fitRef,
+    inset,
+    miniature,
+  );
 }
 
 /** The plate crosses the outer panel, never the inner text's paint boundary. */
@@ -589,10 +602,13 @@ function rulesPanel(
   step: number,
   fitRef: ((element: unknown) => (() => void) | undefined) | undefined,
   inset: boolean,
+  miniature: boolean,
 ): ReactElement {
   const text = inset
     ? [createElement('span', { className: 'mtg-card__rules-inset', ref: fitRef }, ...children)]
-    : children;
+    : miniature
+      ? [createElement('span', { className: 'mtg-card__rules-lines' }, ...children)]
+      : children;
   return createElement(
     'span',
     {
@@ -715,19 +731,19 @@ function landPip(card: DslCard, symbols: SymbolSet): ReactNode {
  * printed face that was reading it had to move.
  */
 function statBadge(card: DslCard, stats: FaceStats | undefined, printed?: PrintedFrame): ReactNode {
+  if (stats !== undefined) {
+    return createElement('span', { className: 'mtg-card__pt' }, formatStats(stats));
+  }
   if (printed !== undefined) {
     if (printed.power !== null && printed.toughness !== null) {
-      const value =
-        stats === undefined
-          ? `${printed.power}/${printed.toughness}`
-          : `${String(stats.power)}/${String(stats.toughness)}`;
-      return createElement('span', { className: 'mtg-card__pt' }, value);
+      return createElement('span', { className: 'mtg-card__pt' }, `${printed.power}/${printed.toughness}`);
     }
     if (printed.loyalty !== null) {
       return createElement('span', { className: 'mtg-card__shield' }, printed.loyalty);
     }
   }
-  if (isCreature(card)) return createElement('span', { className: 'mtg-card__pt' }, sizeText(card, stats));
+  if (isCreature(card))
+    return createElement('span', { className: 'mtg-card__pt' }, printedPowerToughness(card));
   if (isPlaneswalker(card)) {
     return createElement('span', { className: 'mtg-card__shield' }, String(card.startingLoyalty));
   }
@@ -788,15 +804,58 @@ function cornerStats(card: DslCard, stats: FaceStats | undefined, printed?: Prin
   return createElement('span', { className: 'mtg-card__stats' }, pt);
 }
 
+export function sameFaceStats(a: FaceStats | undefined, b: FaceStats | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return a.power === b.power && a.toughness === b.toughness;
+}
+
+export function sameCardArt(a: CardArt | null | undefined, b: CardArt | null | undefined): boolean {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (left === right) return true;
+  if (left === null || right === null) return false;
+  return (
+    left.src === right.src &&
+    left.alt === right.alt &&
+    left.origin === right.origin &&
+    left.presentation === right.presentation &&
+    left.printedFrame === right.printedFrame &&
+    left.printedLabel === right.printedLabel &&
+    left.printedDetail === right.printedDetail
+  );
+}
+
+function areCardPropsEqual(prev: CardProps, next: CardProps): boolean {
+  return (
+    prev.card === next.card &&
+    prev.size === next.size &&
+    prev.deferArt === next.deferArt &&
+    prev.phoneSlot === next.phoneSlot &&
+    prev.selected === next.selected &&
+    prev.disabled === next.disabled &&
+    prev.inspectable === next.inspectable &&
+    prev.autoFocus === next.autoFocus &&
+    prev.footnote === next.footnote &&
+    prev.symbols === next.symbols &&
+    prev.foil === next.foil &&
+    prev.onSelect === next.onSelect &&
+    prev.onActivate === next.onActivate &&
+    prev.onMenu === next.onMenu &&
+    prev.onHover === next.onHover &&
+    sameCardArt(prev.art, next.art) &&
+    sameFaceStats(prev.stats, next.stats)
+  );
+}
+
 /** A DSL card, rendered. Every kind, every color identity, art or no art. */
-export function Card(props: CardProps): ReactElement {
+function CardFace(props: CardProps): ReactElement {
   const { card } = props;
   const size = props.size ?? 'full';
   const art = props.art ?? null;
   const printed = art?.presentation === 'printed-card';
   const printedFrame = art?.printedFrame;
-  const visibleOracleText =
-    printedFrame === undefined ? renderOracleText(card) : (printedFrame.oracleText ?? '');
+  const visibleOracleText = shownOracleText(card, art);
   const printedBlocks =
     printedFrame === undefined
       ? []
@@ -806,22 +865,24 @@ export function Card(props: CardProps): ReactElement {
     hasInlineReminder &&
     printedBlocks.reduce((length, block) => length + (block.roman ?? block.text).length, 0) <=
       DRAFT_CONCISE_RULES_CHARACTERS;
-  const onSelect = props.onSelect;
+  const disabled = props.disabled === true;
+  const onSelect = disabled ? undefined : props.onSelect;
   const onHover = props.onHover;
-  // Only a full face fits by measurement; the board face clamps by line count
-  // and says why (`../styles/card.ts`). `./rules-fit.ts` is the argument.
-  const rulesFit = useRulesFit(visibleOracleText);
-  const fitRef = size === 'full' ? rulesFit : undefined;
+  // Full faces fit all text; miniatures keep readable type and fit whole lines
+  // into the space the native-ratio illustration leaves.
+  const rulesFit = useRulesFit(visibleOracleText, size === 'board' ? 'board' : 'full');
+  const fitRef = size === 'full' || size === 'board' ? rulesFit : undefined;
   const insetRules =
     size === 'full' &&
     (isCreature(card) ||
+      props.stats !== undefined ||
       (printedFrame !== undefined && printedFrame.power !== null && printedFrame.toughness !== null));
   // The touch half of the three gestures (`mtg-yg8`, `./press.ts`). Called
   // unconditionally, because a hook must be, and it arms nothing for a face
   // that passed neither callback — the handlers are spread onto the element
   // only where they have something to reach.
   const press = usePressGestures({
-    ...(props.onMenu === undefined
+    ...(disabled || props.onMenu === undefined
       ? {}
       : {
           onMenu: (target: unknown): void => {
@@ -832,7 +893,9 @@ export function Card(props: CardProps): ReactElement {
             );
           },
         }),
-    ...(props.onActivate === undefined ? {} : { onActivate: (): void => props.onActivate?.(card) }),
+    ...(disabled || props.onActivate === undefined
+      ? {}
+      : { onActivate: (): void => props.onActivate?.(card) }),
   });
   // Read once and handed to every region that paints a mana symbol. The rules
   // box and the cost line used to resolve it separately, and only the rules box
@@ -850,7 +913,9 @@ export function Card(props: CardProps): ReactElement {
   // cost keeps the title row and the shield takes the card's own foot corner
   // (Neon desktop review, 2026-11-29).
   const boardWalker = size === 'board' && isPlaneswalker(card);
-  const costOnTitleRow = size === 'full' || size === 'compact' || boardWalker;
+  const phoneSlot = size === 'board' ? props.phoneSlot : undefined;
+  const phoneHand = phoneSlot === 'hand';
+  const costOnTitleRow = size === 'full' || size === 'compact' || boardWalker || phoneHand;
   // `data-fit` on the name is the title ladder's step (`./anatomy.ts`,
   // `nameFitStep`), published for the reason the rules box publishes its own: a
   // size resolved by the sheet is something only a browser knows, and a step
@@ -858,6 +923,10 @@ export function Card(props: CardProps): ReactElement {
   // suite can all read. It is the card's step and every size takes it — the
   // sheet decides what each face does with it.
   const faceName = printedFrame?.name ?? card.name;
+  const doubleFaced =
+    ('modalLand' in card && card.modalLand !== undefined) ||
+    ('modalBackFace' in card && card.modalBackFace !== undefined) ||
+    ('backFace' in card && card.backFace !== undefined);
   const nameStep = printedFrame === undefined ? nameFitStep(card) : nameFitStepOf(printedFrame.name);
   // Past the ladder's floor a full face sizes the name against its own box,
   // which needs the run as an element of its own and its length on the box
@@ -876,6 +945,7 @@ export function Card(props: CardProps): ReactElement {
       },
       nameRun ? createElement('span', { className: 'mtg-card__name-run' }, faceName) : faceName,
     ),
+    doubleFaced ? createElement('span', { 'aria-hidden': true }, '⇄') : null,
     costOnTitleRow
       ? printedFrame === undefined
         ? printsManaCost(card)
@@ -885,6 +955,7 @@ export function Card(props: CardProps): ReactElement {
           ? null
           : printedManaCost(printedFrame.manaCost, symbols)
       : null,
+    phoneHand ? landPip(card, symbols) : null,
   );
 
   // A caller's own line for the foot of an abbreviated face: a controller on
@@ -937,10 +1008,6 @@ export function Card(props: CardProps): ReactElement {
   // is about to drop — the battlefield re-renders on every kernel decision.
   const regions: Readonly<Record<FaceRegion, () => ReactNode>> = {
     title: () => titleBar,
-    // The two overlays the window carries are chosen by size rather than
-    // combined, because they answer different sizes' questions: a board face
-    // needs its cost where no text can be under it, and a tile needs the one
-    // fact its missing regions used to carry.
     art: () =>
       createElement(ArtSlot, {
         art,
@@ -951,8 +1018,9 @@ export function Card(props: CardProps): ReactElement {
               overlay: createElement(
                 Fragment,
                 null,
-                cornerCost(card, symbols, printedFrame),
+                phoneHand ? null : cornerCost(card, symbols, printedFrame),
                 cornerStats(card, props.stats, printedFrame),
+                phoneHand ? null : landPip(card, symbols),
               ),
             }
           : {}),
@@ -962,7 +1030,7 @@ export function Card(props: CardProps): ReactElement {
     rules: () =>
       printedFrame === undefined
         ? textBox(card, symbols, size, fitRef, insetRules)
-        : printedTextBox(printedFrame, symbols, printedBlocks, fitRef, insetRules),
+        : printedTextBox(printedFrame, symbols, printedBlocks, fitRef, insetRules, size === 'board'),
     footer: () => footRow(card, size, footnote, props.stats, printedFrame),
   };
   // A board face puts its badge in the art window so it cannot cover rules
@@ -1035,11 +1103,21 @@ export function Card(props: CardProps): ReactElement {
           },
         }),
     'data-size': size,
+    'data-phone-face': phoneSlot,
+    'data-phone-type':
+      phoneSlot !== undefined &&
+      (!phoneHand || !isBasicLand(card)) &&
+      !isCreature(card) &&
+      !isPlaneswalker(card) &&
+      props.stats === undefined
+        ? 'true'
+        : undefined,
     'data-land': isLand(card),
     'data-large-art': usesLargeLandArt(card, visibleOracleText),
     ...(hasInlineReminder ? { 'data-inline-reminder': 'true' } : {}),
     ...(hasConcisePrintedRules ? { 'data-concise-rules': 'true' } : {}),
     ...(printedFrame?.loyalty === null || printedFrame === undefined ? {} : { 'data-loyalty-frame': 'true' }),
+    ...(art?.origin === undefined ? {} : { 'data-origin': art.origin }),
     ...(printed ? { 'data-presentation': 'printed-card' } : {}),
     ...(printedFrame === undefined
       ? {}
@@ -1050,14 +1128,9 @@ export function Card(props: CardProps): ReactElement {
         }),
     'data-selected': props.selected === true,
     'data-interactive': onSelect !== undefined,
-    // The face states its own name rather than leaving one to be concatenated
-    // out of its regions and their labels; `faceAccessibleName` is both the
-    // decision and the argument for it.
-    'aria-label': printed
-      ? (art.printedLabel ?? faceAccessibleName(card, props.stats))
-      : faceAccessibleName(card, props.stats),
+    'aria-label': `${printed ? (art.printedLabel ?? faceAccessibleName(card, props.stats)) : faceAccessibleName(card, props.stats)}${props.foil === true ? ', foil' : ''}`,
     // Keep the uncut text accessible without a native tooltip over the preview.
-    'aria-description': printed ? (art.printedDetail ?? faceDetailText(card)) : faceDetailText(card),
+    'aria-description': `${doubleFaced ? 'Double-faced card. ' : ''}${printed ? (art.printedDetail ?? faceDetailText(card, art)) : faceDetailText(card, art)}`,
   };
 
   // The inert face is a `group` rather than a bare `div`, because a name needs
@@ -1081,17 +1154,21 @@ export function Card(props: CardProps): ReactElement {
   // every card on the table into the tab order, which is a keyboard cost paid
   // for a touch fix. The keyboard already reaches a card that has a move,
   // because that face is a button.
-  if (onSelect === undefined)
+  if (onSelect === undefined && !disabled && props.inspectable !== true)
     return createElement('div', { ...shared, role: 'group', tabIndex: -1 }, ...body);
-  const onActivate = props.onActivate;
-  const onMenu = props.onMenu;
+  const onActivate = disabled ? undefined : props.onActivate;
+  const onMenu = disabled ? undefined : props.onMenu;
   return createElement(
     'button',
     {
       ...shared,
       type: 'button',
-      autoFocus: props.autoFocus === true,
-      'aria-pressed': props.selected === true,
+      ...(disabled
+        ? { 'aria-disabled': true, tabIndex: -1 }
+        : onSelect === undefined
+          ? {}
+          : { 'aria-pressed': props.selected === true }),
+      autoFocus: !disabled && props.autoFocus === true,
       // The touch stream, wired whenever either gesture has somewhere to go.
       // One recognizer over `pointer*` rather than a `touch*` branch beside the
       // mouse's: `./press.ts` argues that, and refuses to arm for a mouse so the
@@ -1105,6 +1182,7 @@ export function Card(props: CardProps): ReactElement {
             onPointerCancel: press.onPointerCancel,
           }),
       onClick: (event: ClickGestureEvent): void => {
+        if (onSelect === undefined) return;
         // A click a gesture already answered is spent. A long press opened the
         // menu on the way down and the release must not then select the card
         // under it; a repeat press played the default move and the release must
@@ -1126,6 +1204,23 @@ export function Card(props: CardProps): ReactElement {
         // `onActivate` has no second gesture to protect, so two quick clicks
         // there stay two clicks.
         if (onActivate !== undefined && event.detail >= 2) return;
+        // If focus sits inside a transient target bar or popover that this card
+        // click is about to dismiss, blur it while style is still clean so
+        // removing that node mid-commit does not force an extra full-board layout.
+        const active = (
+          globalThis as {
+            readonly document?: {
+              readonly activeElement?: {
+                readonly blur?: () => void;
+                readonly closest?: (selector: string) => unknown;
+              } | null;
+            };
+          }
+        ).document?.activeElement;
+        const transient = active?.closest?.('.mtg-target-bar, .mtg-card-popover');
+        if (transient !== null && transient !== undefined) {
+          active?.blur?.();
+        }
         onSelect(card);
       },
       // Each handler is omitted rather than wired to a no-op when its prop is
@@ -1160,3 +1255,5 @@ export function Card(props: CardProps): ReactElement {
     ...body,
   );
 }
+
+export const Card = memo(CardFace, areCardPropsEqual);

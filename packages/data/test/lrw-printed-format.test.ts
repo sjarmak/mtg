@@ -8,6 +8,7 @@ import {
   parsePrintedConstructedFormat,
   parsePrintedLimitedFormat,
   parsePrintedTokenPrintings,
+  standardDeckLandCount,
 } from '@mtg/printed-card';
 import { describe, expect, it } from 'vitest';
 import { FORGE_TOKEN_SCRIPTS_PATH, readForgeScriptArchive } from '../src/printed-card/forge-install';
@@ -89,11 +90,14 @@ describe('Lorwyn printed format sources', () => {
       admission.cards.filter((card) => card.review === 'reviewed').map((card) => card.id),
     );
     expect(constructed.decks.map((deck) => deck.id)).toEqual([
+      'white-blue-merfolk',
+      'blue-black-faeries',
       'five-color-elementals',
       'white-black-green-treefolk',
     ]);
     for (const deck of constructed.decks) {
       expect(checkStandardDeck(deck, printings)).toEqual({ legal: true, cards: 60, findings: [] });
+      expect(standardDeckLandCount(deck, printings)).toBe(24);
     }
     expect(
       constructed.decks

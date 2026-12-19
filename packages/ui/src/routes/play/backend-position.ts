@@ -35,7 +35,7 @@ function normalizedName(name: string): string {
   return name.trim().toLocaleLowerCase();
 }
 
-function catalogIndex(
+export function catalogIndex(
   cards: readonly PrintedCardPresentation[],
 ): ReadonlyMap<string, readonly PrintedCardPresentation[]> {
   const index = new Map<string, PrintedCardPresentation[]>();
@@ -192,7 +192,7 @@ function printingOf(
   return printingFor(object, index.get(normalizedName(object.name)) ?? []);
 }
 
-function zoneCard(
+export function zoneCard(
   object: ObjectView,
   index: ReadonlyMap<string, readonly PrintedCardPresentation[]>,
 ): BrowserCard {

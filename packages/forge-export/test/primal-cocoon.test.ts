@@ -54,7 +54,7 @@ describe('Primal Cocoon in Forge', () => {
   it('prints no continuous line for an Aura with no static modification', () => {
     expect(script.split('\n').some((line) => line.startsWith('S:'))).toBe(false);
     expect(script).toContain(
-      'Oracle:Enchant creature\\nAt the beginning of your upkeep, put a +1/+1 counter on enchanted creature.\\nWhen enchanted creature attacks or blocks, sacrifice Primal Cocoon.',
+      'Oracle:Enchant creature\\nAt the beginning of your upkeep, put a +1/+1 counter on enchanted creature.\\nWhen enchanted creature attacks or blocks, sacrifice this Aura.',
     );
   });
 });

@@ -402,4 +402,157 @@ describe('attack policy', () => {
     });
     expect(attackersFor(state).map((oid) => nameOf(state, oid))).toEqual(['Drake']);
   });
+
+  it('holds back a 1/3 that would simply bounce off an untapped 1/3 blocker', () => {
+    const { state } = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Sentry', 1, 3), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    });
+    expect(attackersFor(state)).toEqual([]);
+
+    const largerToughness = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Bear', 2, 2), controller: 0 },
+        { card: creature('Wall', 0, 4), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(largerToughness)).toEqual([]);
+  });
+
+  it('still attacks with a 1/3 into a 1/3 when it has vigilance, lifelink, deathtouch, menace, or an attack trigger', () => {
+    const vigilance = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Watchful Sentry', 1, 3, ['vigilance']), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(vigilance).map((oid) => nameOf(vigilance, oid))).toEqual(['Watchful Sentry']);
+
+    const lifelink = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Cleric', 1, 3, ['lifelink']), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(lifelink).map((oid) => nameOf(lifelink, oid))).toEqual(['Cleric']);
+
+    const deathtouch = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Viper', 1, 3, ['deathtouch']), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(deathtouch).map((oid) => nameOf(deathtouch, oid))).toEqual(['Viper']);
+
+    const menace = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Prowler', 1, 3, ['menace']), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(menace).map((oid) => nameOf(menace, oid))).toEqual(['Prowler']);
+
+    const triggerAttacker = parseCard({
+      kind: 'creature',
+      id: 'bot-attack-trigger-1-3',
+      name: 'Herald Sentry',
+      rarity: 'common',
+      set: { code: 'BOT', collectorNumber: 5 },
+      manaCost: { generic: 1, W: 1 },
+      colors: ['W'],
+      power: 1,
+      toughness: 3,
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'selfAttacks',
+          effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'targetPlayer' } }],
+        },
+      ],
+    });
+    const triggered = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: triggerAttacker, controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(triggered).map((oid) => nameOf(triggered, oid))).toEqual(['Herald Sentry']);
+  });
+
+  it('still attacks with a 1/3 past a tapped blocker or when CR 508.1d compels it', () => {
+    const tapped = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Sentry', 1, 3), controller: 0 },
+        { card: creature('Tapped Sentry', 1, 3), controller: 1, tapped: true },
+      ],
+    }).state;
+    expect(attackersFor(tapped).map((oid) => nameOf(tapped, oid))).toEqual(['Sentry']);
+
+    const forced = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        {
+          card: creatureWithStatic('Compelled Sentry', 1, 3, { kind: 'attacksEachCombatIfAble' }),
+          controller: 0,
+        },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(forced).map((oid) => nameOf(forced, oid))).toEqual(['Compelled Sentry']);
+  });
+
+  it('swings wide when two 1/3s overwhelm one 1/3, but holds a 1/3 beside a 4/4 the 1/3 will not chump', () => {
+    const wide = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Sentry A', 1, 3), controller: 0 },
+        { card: creature('Sentry B', 1, 3), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(wide).map((oid) => nameOf(wide, oid))).toEqual(['Sentry A', 'Sentry B']);
+
+    const mixed = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      battlefield: [
+        { card: creature('Bruiser', 4, 4), controller: 0 },
+        { card: creature('Sentry', 1, 3), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(mixed).map((oid) => nameOf(mixed, oid))).toEqual(['Bruiser']);
+
+    const chumpForced = scenario({
+      active: 0,
+      step: 'declareAttackers',
+      life: [20, 4],
+      battlefield: [
+        { card: creature('Bruiser', 4, 4), controller: 0 },
+        { card: creature('Sentry', 1, 3), controller: 0 },
+        { card: creature('Opposing Sentry', 1, 3), controller: 1 },
+      ],
+    }).state;
+    expect(attackersFor(chumpForced).map((oid) => nameOf(chumpForced, oid))).toEqual(['Bruiser', 'Sentry']);
+  });
 });

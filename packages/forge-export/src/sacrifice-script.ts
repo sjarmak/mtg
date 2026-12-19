@@ -18,6 +18,7 @@ const OTHER_SELECTORS: Readonly<Record<string, string>> = {
 export function forgeSacrificeMatching(
   sacrifice: SacrificeMatching & { readonly excludeSource?: true | undefined },
 ): string | null {
+  if (sacrifice.named !== undefined) return null;
   const members = forgeFilteredTargets('Permanent', sacrifice.filter, 'base');
   if (members?.length !== 1) return null;
   const member = members[0];

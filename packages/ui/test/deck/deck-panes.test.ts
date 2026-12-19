@@ -30,6 +30,7 @@ import type { DeckArtifact, DeckArtifactEntry } from '../../src/lab/deck-artifac
 import { DeckRoute, MAIN_DECK_LABEL, SIDEBOARD_LABEL } from '../../src/routes/DeckRoute';
 import { deckOpenParam } from '../../src/routes/deck/open';
 import { deckTypeCounts, typeCountsLine } from '../../src/routes/deck/type-counts';
+import { DeckPane, usePaneControls } from '../../src/routes/deck/DeckPane';
 
 /**
  * The link that opens the staged artifact deck.
@@ -69,6 +70,31 @@ function committedDeck(): DeckArtifact {
 }
 
 const DECK = committedDeck();
+
+function DisclosedPane(props: { readonly controlsDisclosure: boolean }): ReturnType<typeof DeckPane> {
+  return h(
+    DeckPane,
+    {
+      kind: 'pool',
+      label: 'Test pool',
+      note: '',
+      controls: usePaneControls('test-pool'),
+      controlsDisclosure: props.controlsDisclosure,
+    },
+    'Pool cards',
+  );
+}
+
+it('keeps optional display controls behind a closed disclosure, not the cards', () => {
+  const { rerender } = render(h(DisclosedPane, { controlsDisclosure: true }));
+  const view = screen.getByRole('group', { name: 'Test pool, View', hidden: true }) as unknown as {
+    closest(selector: string): { readonly open: boolean } | null;
+  };
+  expect(view.closest('details')?.open).toBe(false);
+  expect(screen.getByText('Pool cards')).toBeTruthy();
+  rerender(h(DisclosedPane, { controlsDisclosure: false }));
+  expect(screen.getByRole('group', { name: 'Test pool, View' })).toBeTruthy();
+});
 
 /** An entry of a stated name, type line and count, built off the fixture's shape. */
 function entry(name: string, typeLine: string, count: number): DeckArtifactEntry {

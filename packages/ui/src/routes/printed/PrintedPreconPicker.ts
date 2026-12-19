@@ -1,8 +1,10 @@
-import { createElement as h } from 'react';
+import { createElement as h, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { PrintedConstructedDeck } from '@mtg/printed-card';
-import { DECK_CARD_GRID_CLASS, DeckCard } from '../deck/DeckCard';
-import { OPPONENT_LABEL, PRECON_LABEL, chooseYoursLabel, group, opponentChip } from '../play/PreconPicker';
+import { DECK_CARD_GRID_CLASS, DeckCard, deckColorPips } from '../deck/DeckCard';
+import { PRECON_LABEL } from '../play/PreconPicker';
+import { DeckMatchSetup } from '../play/DeckMatchSetup';
+import { viewDeckLabel } from './PrintedPreconDeckView';
 import { printedCountsLine } from './printed-precon-facts';
 import type { PrintedPreconFacts } from './printed-precon-facts';
 
@@ -13,6 +15,11 @@ export interface PrintedPreconPickerProps {
   readonly opponentDeckId: string | null;
   readonly onChooseYours: (deckId: string) => void;
   readonly onChooseTheirs: (deckId: string) => void;
+  readonly onOpenDeck: (deckId: string) => void;
+  readonly savedDecks?: readonly { readonly id: string; readonly name: string }[];
+  readonly unavailableDeckIds?: ReadonlySet<string>;
+  readonly shelfActions?: ReactNode;
+  readonly children: ReactNode;
 }
 
 function factsOf(props: PrintedPreconPickerProps, deck: PrintedConstructedDeck): PrintedPreconFacts {
@@ -23,62 +30,114 @@ function factsOf(props: PrintedPreconPickerProps, deck: PrintedConstructedDeck):
 
 function deckTile(props: PrintedPreconPickerProps, deck: PrintedConstructedDeck): ReactElement {
   const facts = factsOf(props, deck);
+  const yours = props.yourDeckId === deck.id;
+  const theirs = props.opponentDeckId === deck.id;
+  const unavailable = props.unavailableDeckIds?.has(deck.id) === true;
   return h(DeckCard, {
     key: deck.id,
     name: deck.name,
     kind: 'precon',
     colors: facts.colors,
     counts: printedCountsLine(facts),
-    selected: deck.id === props.yourDeckId,
-    actionLabel: chooseYoursLabel(deck.name),
-    onSelect: (): void => {
-      props.onChooseYours(deck.id);
-    },
+    actionLabel: viewDeckLabel(deck),
+    selected: yours,
+    opponentSelected: theirs,
+    unavailable,
+    ...(unavailable ? { unavailableLabel: 'Not on DSL yet' } : {}),
+    actions: h(
+      Fragment,
+      null,
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-pressed': yours,
+          disabled: unavailable,
+          onClick: () => props.onChooseYours(deck.id),
+        },
+        yours ? 'Your deck' : 'Use this deck',
+      ),
+      props.opponentDeckId === null
+        ? null
+        : h(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              'aria-pressed': theirs,
+              disabled: unavailable,
+              onClick: () => props.onChooseTheirs(deck.id),
+            },
+            theirs ? 'Opponent' : 'vs Opponent',
+          ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-label': viewDeckLabel(deck),
+          onClick: () => props.onOpenDeck(deck.id),
+        },
+        'View',
+      ),
+    ),
   });
 }
 
 export function PrintedPreconPicker(props: PrintedPreconPickerProps): ReactElement {
-  const opponent = props.opponentDeckId;
+  const savedDecks = props.savedDecks ?? [];
+  const deckNamed = (id: string) => {
+    const precon = props.decks.find((entry) => entry.id === id);
+    if (precon !== undefined) return { name: precon.name, colors: factsOf(props, precon).colors };
+    const saved = savedDecks.find((entry) => entry.id === id);
+    return saved === undefined ? undefined : { name: saved.name, colors: undefined };
+  };
+  const yours = deckNamed(props.yourDeckId);
+  const theirs = props.opponentDeckId === null ? undefined : deckNamed(props.opponentDeckId);
+  const setupDecks = [
+    ...props.decks.map((deck) =>
+      props.unavailableDeckIds?.has(deck.id) === true
+        ? { id: deck.id, name: `${deck.name} (not on DSL yet)`, disabled: true }
+        : deck,
+    ),
+    ...savedDecks,
+  ];
   return h(
     'div',
-    { className: 'mtg-play' },
+    { className: 'mtg-precon-picker', 'data-saved-decks': savedDecks.length > 0 ? '' : undefined },
+    h(
+      'div',
+      { className: 'mtg-precon-picker__setup' },
+      h(DeckMatchSetup, {
+        ...props,
+        decks: setupDecks,
+        children: h(Fragment, null, props.shelfActions, props.children),
+      }),
+      yours === undefined || theirs === undefined
+        ? null
+        : h(
+            'div',
+            {
+              className: 'mtg-precon-picker__summary',
+              role: 'status',
+              'aria-label': 'Selected matchup',
+            },
+            h(
+              'span',
+              { className: 'mtg-precon-picker__matchup' },
+              h('strong', null, yours.name),
+              yours.colors === undefined ? null : deckColorPips(yours.colors),
+              h('span', null, 'vs'),
+              h('strong', null, theirs.name),
+              theirs.colors === undefined ? null : deckColorPips(theirs.colors),
+            ),
+          ),
+    ),
     h(
       'div',
       { className: DECK_CARD_GRID_CLASS, role: 'group', 'aria-label': PRECON_LABEL },
       ...props.decks.map((deck) => deckTile(props, deck)),
     ),
-    opponent === null
-      ? null
-      : group(
-          OPPONENT_LABEL,
-          h(
-            'div',
-            { className: 'mtg-chips', role: 'group', 'aria-label': OPPONENT_LABEL },
-            ...props.decks.map((deck) => opponentChip(deck, deck.id === opponent, props.onChooseTheirs)),
-          ),
-        ),
-  );
-}
-
-export function printedMatchup(
-  yours: string,
-  theirs: string | null,
-  actions: readonly ReactNode[],
-): ReactElement {
-  return h(
-    'div',
-    { className: 'mtg-matchup' },
-    h(
-      'p',
-      { className: 'mtg-matchup__line' },
-      h('span', { className: 'mtg-matchup__deck' }, yours),
-      ...(theirs === null
-        ? []
-        : [
-            h('span', { className: 'mtg-matchup__vs', key: 'vs' }, 'vs'),
-            h('span', { className: 'mtg-matchup__deck', key: 'theirs' }, theirs),
-          ]),
-    ),
-    h('div', { className: 'mtg-matchup__actions' }, ...actions),
   );
 }

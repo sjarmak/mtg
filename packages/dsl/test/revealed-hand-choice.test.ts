@@ -62,4 +62,31 @@ describe('revealed-hand choice DSL', () => {
     expect(ModelEffectSchema.safeParse(MINDCLAW_CHOICE).success).toBe(false);
     expect(ModelEffectSchema.safeParse(SHIMIAN_CHOICE).success).toBe(false);
   });
+  it('prints a minimum mana-value filter with the exile outcome', () => {
+    const card = parseCard(
+      creature('Sin Collector', 1, [
+        {
+          kind: 'chooseFromRevealedHand',
+          target: { kind: 'targetOpponent' },
+          filter: { minManaValue: 4 },
+          outcome: { kind: 'exileChosen' },
+        },
+      ]),
+    );
+
+    expect(renderOracleText(card)).toContain(
+      'target opponent reveals their hand. You choose a card with mana value 4 or greater from it. Exile that card.',
+    );
+  });
+
+  it('refuses a filter that states two mana-value bounds', () => {
+    const both: EffectInput = {
+      kind: 'chooseFromRevealedHand',
+      target: { kind: 'targetOpponent' },
+      filter: { minManaValue: 4, maxManaValue: 6 },
+      outcome: { kind: 'exileChosen' },
+    };
+
+    expect(() => parseCard(creature('Both Bounds', 1, [both]))).toThrow();
+  });
 });

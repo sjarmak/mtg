@@ -14,9 +14,10 @@
  *
  * The refusals are asserted for the same reason the payments are. `tapPromise`
  * is a promise, so the cases it will not promise — an amount it cannot read
- * ahead, a cost that is more than the tap, a tap CR 302.6 forbids — have to
- * refuse rather than guess, and a guess here is a plan `executePayment` throws
- * on. A board count is not a guess: no tap in the plan changes it (#257).
+ * ahead, a tap CR 302.6 forbids — have to refuse rather than guess, and a
+ * guess here is a plan `executePayment` throws on. A board count is not a
+ * guess: no tap in the plan changes it (#257). A cost that is more than the
+ * tap is no longer refused; `priced-mana-source.test.ts` holds it (#135).
  */
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Amount } from '@mtg/dsl';
@@ -43,13 +44,6 @@ const COMPUTED_ABILITY: AbilityInput = {
       amount: { kind: 'landsWithSubtype', subtype: 'Swamp', whose: 'you' } satisfies Amount,
     },
   ],
-};
-
-/** `{1}, {T}: Add {G}{G}.` — a cost the planner would have to pay to pay. */
-const PRICED_ABILITY: AbilityInput = {
-  kind: 'activated',
-  cost: { mana: { generic: 1 }, tapSelf: true },
-  effects: [{ kind: 'addMana', produces: ['G'], amount: 2 }],
 };
 
 /** `{T}: Add {G}.` on a creature, so CR 302.6 has something to forbid. */
@@ -120,21 +114,6 @@ describe('what a source refuses to promise', () => {
     expect(availableMana(start, 0)).toBe(4);
     expect(canPay(start, 0, mana({ B: 4 }))).toBe(true);
     expect(canPay(start, 0, mana({ B: 5 }))).toBe(false);
-  });
-
-  it('refuses a mana ability that charges more than the tap', () => {
-    const start = scenario({
-      battlefield: [
-        { card: artifact('Verdant Filter', { generic: 3 }, [PRICED_ABILITY]), controller: 0 },
-        { card: FOREST, controller: 0 },
-      ],
-    }).state;
-
-    // A player can pay this by hand — tap the Forest, spend the {G} on the
-    // filter — and the planner does not, because paying for the payment is a
-    // recursion it does not do.
-    expect(canPay(start, 0, mana({ G: 2 }))).toBe(false);
-    expect(canPay(start, 0, mana({ G: 1 }))).toBe(true);
   });
 
   it('refuses a creature summoning sickness has not let go of', () => {

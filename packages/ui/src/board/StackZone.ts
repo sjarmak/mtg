@@ -67,17 +67,17 @@
  * 1440x900 and the empty stack's block took 52 of it at every one.
  *
  * So it is drawn where a stack sits on a real table, which is between the two
- * players: `./CombatZone.ts`'s seam, out of flow, over the mat. Empty renders
+ * players: `./CombatZone.ts`'s seam. Empty renders
  * `null` rather than an empty box, because a strip that says "stack is empty"
  * over the middle of the board is worse than nothing — the board already says
  * that by having no strip on it.
  *
- * **The strip is one row and it never grows.** Entries lay out left to right in
- * resolution order, each shrinking with an ellipsis on its own name, so a stack
- * ten deep is the same height as a stack one deep and the board under it never
- * moves. That is the whole of the "what happens when there is no room" rule:
- * width is the axis it spends, exactly as the combat band beside it spends
- * width, and the ask column still enumerates every legal move including this one.
+ * Each entry now draws a full-card thumbnail through the board's renderer,
+ * including an ability's source card. The seam reserves the thumbnail height
+ * instead of overlaying a card-sized object on the battlefield. Entries remain
+ * one row in resolution order, scrolling sideways when they do not fit. The
+ * Resolve stays pinned so older entries can scroll fully into view without
+ * moving the control out of reach.
  *
  * Where it sits and what guarantees it covers nothing is
  * `../styles/board/stack.ts`, which carries the measurement.
@@ -85,21 +85,15 @@
 import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
-import { formatManaCost, isCastable } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
-import { cardColorIdentity } from '../card/identity';
+import { Card } from '../card/Card';
 import type { FaceDownFace } from './Battlefield';
 import { markNode } from './Mark';
 
-export interface StackItem {
+interface StackItemDetails {
   readonly key: string;
   /** Distinct stack identity when several entries share one inspectable source. */
   readonly instanceKey?: string;
-  readonly card: DslCard;
-  /** A face-down spell's own card, for its controller only (CR 708.5, issue 354). */
-  readonly faceDownCard?: FaceDownFace;
-  /** Exact presentation attached to a mapped printed spell. */
-  readonly art?: CardArt | null;
   /** Display name of the controller, not a seat index. */
   readonly controller: string;
   /** Already-resolved description of the chosen targets, e.g. "Bear token". */
@@ -138,15 +132,32 @@ export interface StackItem {
    */
   readonly onBoard?: boolean;
   /**
-   * An activated ability rather than the card itself (CR 113.7a). The card is
-   * then the permanent the ability was printed on, which is the only thing
-   * about the entry a player can be shown: an ability on the stack has no card
-   * of its own. It also decides what the meta line says, because the source's
+   * An ability rather than the card itself (CR 113.7a). Card-backed abilities
+   * show their source card; emblem abilities carry only their non-card identity.
+   * It also decides what the meta line says, because the source's
    * mana cost is not what the activation was paid with, and printing it there
    * would be the one number on the row that is wrong.
    */
   readonly ability?: boolean;
 }
+
+/** A non-card source never borrows a card face or its inspection affordance. */
+export type StackItem = StackItemDetails &
+  (
+    | {
+        readonly card: DslCard;
+        readonly art?: CardArt | null;
+        /** A face-down spell's own card, for its controller only (CR 708.5, issue 354). */
+        readonly faceDownCard?: FaceDownFace;
+        readonly emblem?: never;
+      }
+    | {
+        readonly card: null;
+        readonly emblem: { readonly id: string; readonly name: string };
+        readonly ability: true;
+        readonly art?: never;
+      }
+  );
 
 export interface StackZoneProps {
   readonly label?: string;
@@ -177,7 +188,11 @@ export interface StackZoneProps {
    * `../routes/play/targeting.ts` does that conversion once, where the candidate
    * list is read.
    */
-  readonly aim?: { readonly answers: ReadonlySet<string>; readonly onAim: (key: string) => void };
+  readonly aim?: {
+    readonly answers: ReadonlySet<string>;
+    readonly selected?: ReadonlySet<string> | undefined;
+    readonly onAim: (key: string) => void;
+  };
 }
 
 /**
@@ -198,24 +213,6 @@ export const RESOLVES_NEXT = 'resolves next';
 /** What everything under the top says: it is waiting for the object above it. */
 export const WAITING = 'waiting';
 
-/**
- * The rule, carried by the strip that enforces it.
- *
- * It used to be printed in the zone's head, on the argument that "why has this
- * not happened yet" is the question a stack area exists to pre-empt. The strip
- * on the seam has no head and 32px of height to spend, and eight words of
- * standing rule would have taken about a third of its width away from the thing
- * it is actually drawing. So the words are still said — as the group's
- * description, which is what a `title` beside an `aria-label` becomes — and the
- * pixels go to the objects. A player with a pointer reads it on hover; a screen
- * reader reads it after the name on entering the group; nobody reads it eight
- * times a turn.
- *
- * It is deliberately not folded into the name. "Stack" is what a reader
- * navigates by and what every test on this route finds the group with, and a
- * name that grew a clause would have made the one stable handle on this surface
- * a sentence.
- */
 export const STACK_NOTE = 'top resolves when both pass';
 
 /**
@@ -251,49 +248,50 @@ function entryNode(
   aim: StackZoneProps['aim'],
 ): ReactElement {
   // A counterspell being aimed can name this object (`mtg-bz2.16`). The entry
-  // itself becomes the control rather than growing a button beside the Resolve
-  // one, because the strip spends width and never height: a second control on
-  // every legal entry is the one change that would make a stack four deep stop
-  // fitting on its row. It is `role: 'button'` on the `li` rather than a real
-  // `button` element for the same width reason — a nested button would need its
-  // own box — and it takes the tab order for as long as the slot is open, which
-  // is the only moment there is a move on this row at all.
+  // itself becomes the control, beside the explicit inspection and Resolve
+  // buttons. It takes the tab order while the target slot is open.
   const aimable = aim !== undefined && aim.answers.has(entry.key);
-  const cost = isCastable(entry.card) ? formatManaCost(entry.card.manaCost) : '';
-  const what = entry.ability === true ? 'ability' : cost;
   const aimed = entry.onBoard === true ? [targetMark(order)] : [];
+  // The label under the picture: whose it is, then what it is aimed at. The
+  // name and the cost are no longer words on this row, because the thumbnail
+  // prints both; repeating them beside it would spend the target label's room.
   const meta: readonly ReactNode[] = [
-    entry.controller,
-    what,
-    ...aimed,
-    // What it is aimed at is the one part of this sentence whose length is a
-    // card name rather than a word this file wrote, so it is the part the strip
-    // shortens when the row runs out of room, and it says so in its class.
-    // `styles/board/stack.ts` holds every other part at its natural width; a row
-    // that shrank them all evenly reported the controller as `Oppo…` and the
-    // mana cost as `{1}…` to save a name nobody had finished reading either.
-    // The chosen mode, ahead of the target, because it says which spell this is
-    // and the target says where that spell points: read the other way round the
-    // row names a destination before it has named the thing going there. It
-    // shrinks the way the target does and for the same reason — both are card-
-    // authored text rather than a word this file wrote — which is also what it
-    // did when the two were one string.
-    entry.modeLabel === undefined
-      ? ''
-      : createElement('span', { key: 'mode', className: 'mtg-stack__mode' }, entry.modeLabel),
-    entry.targetLabel === undefined
-      ? ''
-      : createElement('span', { key: 'target', className: 'mtg-stack__target' }, entry.targetLabel),
-    // The closing word, in a class of its own so a table can drop it: on a
-    // strip with no room it is the part that says the least, because the top
-    // entry is already the one wearing the accent and the only one with a
-    // Resolve button beside it.
+    entry.card === null
+      ? createElement(
+          'span',
+          { key: 'emblem', className: 'mtg-stack__emblem', title: entry.emblem.name },
+          entry.emblem.name,
+        )
+      : null,
     createElement(
       'span',
-      { key: 'state', className: 'mtg-stack__state' },
+      { key: 'who', className: 'mtg-stack__who' },
+      createElement('span', { className: 'mtg-stack__order' }, `${String(order)}. `),
+      entry.card === null
+        ? `${entry.controller} · emblem ability`
+        : entry.ability === true
+          ? `${entry.controller} · ability`
+          : entry.controller,
+    ),
+    ...aimed,
+    // The chosen mode, ahead of the target, because it says which spell this
+    // is and the target says where that spell points. Both are card-authored,
+    // so they are the parts the label shortens when it runs out of room.
+    entry.modeLabel === undefined
+      ? null
+      : createElement('span', { key: 'mode', className: 'mtg-stack__mode' }, entry.modeLabel),
+    entry.targetLabel === undefined
+      ? null
+      : createElement('span', { key: 'target', className: 'mtg-stack__target' }, entry.targetLabel),
+    // Spoken, not drawn: the top entry already wears the accent and the only
+    // Resolve control, and a word under every thumbnail would take the label's
+    // room to repeat that.
+    createElement(
+      'span',
+      { key: 'state', className: 'mtg-stack__state mtg-sr-only' },
       order === 1 ? RESOLVES_NEXT : WAITING,
     ),
-  ].filter((part) => part !== '');
+  ].filter((part) => part !== null);
   return createElement(
     'li',
     {
@@ -301,30 +299,23 @@ function entryNode(
       className: 'mtg-stack__entry',
       'data-top': order === 1,
       'data-order': order,
+      ...(entry.ability === true ? { 'data-ability': true } : {}),
       // Pressable, so the object can be read (`mtg-mis1`). The key is the one
       // every readable card on this table writes, and the play surface's single
       // delegated focus handler turns a press on it into the full face in the
       // rail's Info section (`../routes/play/inspect.ts`). Nothing is threaded
       // through this component: the entry says which object it is and stops.
-      //
-      // `tabIndex: -1` rather than a button, which is the pattern
-      // `./CardSlot.ts` already uses for a face with no legal move: a
-      // press focuses it on either input model, and the tab order stays what it
-      // was, because the moves on this strip are the Resolve control and the ask
-      // column, and neither of them is this.
-      'data-permanent-key': entry.key,
+      ...(entry.card === null ? { 'data-emblem': entry.emblem.id } : { 'data-permanent-key': entry.key }),
       tabIndex: aimable ? 0 : -1,
       ...(aimable && aim !== undefined
         ? {
             role: 'button',
             'data-aimable': true,
+            'aria-pressed': aim.selected?.has(entry.key) === true,
             onClick: (): void => {
               aim.onAim(entry.key);
             },
-            // Enter and Space, because `role: 'button'` promises both and a
-            // pressable row that answers neither is worse than an unpressable
-            // one: it reads as a control to everything that inspects the tree
-            // and is one to nothing that uses it.
+            // Enter and Space, because `role: 'button'` promises both.
             onKeyDown: (event: { key: string; preventDefault: () => void }): void => {
               if (event.key !== 'Enter' && event.key !== ' ') return;
               event.preventDefault();
@@ -333,37 +324,25 @@ function entryNode(
           }
         : {}),
     },
-    createElement(
-      'button',
-      {
-        type: 'button',
-        className: 'mtg-stack__name mtg-stack__inspect',
-        'data-inspect-card': true,
-        'aria-label': `View full card for ${entry.card.name}`,
-        title: 'View full card',
-      },
-      // The number is real text rather than paint. A styled `ol` loses its list
-      // semantics in some engines, and the position of an object in the
-      // resolution order is the one fact on this row that nothing else carries.
-      createElement('span', { className: 'mtg-stack__order' }, `${String(order)}.`),
-      createElement('span', {
-        className: 'mtg-swatch',
-        'data-identity': cardColorIdentity(entry.card),
-        'aria-hidden': true,
-      }),
-      ` ${entry.card.name}`,
-    ),
-    createElement(
-      'span',
-      { className: 'mtg-stack__meta' },
-      // The mark is already an element with its own key and its own role, so it
-      // goes in as itself rather than wrapped in a `span` — a badge inside a
-      // plain generic is the thing `./Mark.ts` argues an accessibility tree
-      // drops.
-      ...meta.map((part, index) =>
-        typeof part === 'string' ? createElement('span', { key: `${index}` }, part) : part,
-      ),
-    ),
+    // The card itself, drawn by the same renderer as the battlefield, with its
+    // full face scaled down. For an ability it is the permanent it was printed
+    // on (CR 113.7a), which is the only card the object has. A press opens the
+    // full face through the same delegated `data-inspect-card` route every
+    // other readable card on this table takes.
+    entry.card === null
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-stack__thumb',
+            ...(aimable ? {} : { 'data-inspect-card': true }),
+            'aria-label': aimable ? `Target ${entry.card.name}` : `View full card for ${entry.card.name}`,
+            title: entry.ability === true ? `Ability of ${entry.card.name}` : entry.card.name,
+          },
+          createElement(Card, { card: entry.card, art: entry.art ?? null, size: 'full' }),
+        ),
+    createElement('span', { className: 'mtg-stack__meta' }, ...meta),
     order === 1 && onResolve !== null
       ? createElement(
           'button',
@@ -383,9 +362,8 @@ function entryNode(
  * Objects waiting to resolve, or nothing at all.
  *
  * `null` on an empty stack is the load-bearing half of `mtg-rgc.7`: this is the
- * state the table is in for most of a game, and the strip is out of flow, so an
- * empty stack now costs the board no pixels on either axis rather than a floored
- * rail block.
+ * state the table is in for most of a game, so an empty stack costs the board
+ * no pixels rather than reserving space for an empty rail block.
  *
  * The count is drawn beside the entries rather than in a head, because the strip
  * is one row: it is the one fact the row itself cannot show when the entries
@@ -402,12 +380,8 @@ export function StackZone(props: StackZoneProps): ReactElement | null {
     {
       className: 'mtg-stack-seam',
       role: 'group',
-      // The name is what the group is; the rule is what it does. `title` beside
-      // an `aria-label` is read as the description rather than the name, which
-      // keeps "Stack" the thing a reader navigates by. `STACK_NOTE` says why the
-      // rule stopped being printed chrome.
       'aria-label': label,
-      title: STACK_NOTE,
+      'aria-description': STACK_NOTE,
     },
     createElement('span', { key: 'count', className: 'mtg-stack-seam__count' }, `${label} ${String(top)}`),
     createElement(

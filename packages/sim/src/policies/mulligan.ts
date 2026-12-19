@@ -64,7 +64,7 @@
  * hand that has already paid a card to be seen at all.
  */
 import type { Action, Decision, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { getObject } from '@mtg/kernel';
+import { getObject, hasLandStation } from '@mtg/kernel';
 import type { GreedyBotConfig, MulliganPolicyConfig } from '../config';
 import { readCastability } from './castability';
 import { chooseDiscards } from './misc';
@@ -124,6 +124,7 @@ export function keepsHand(
   kept: readonly ObjectId[],
   config: MulliganPolicyConfig,
 ): boolean {
+  if (state.momir !== undefined || hasLandStation(state)) return true;
   const band = landsWantedFor(kept.length, state.config.openingHandSize, config);
   const lands = landsIn(state, kept);
   if (lands < band.min || lands > band.max) return false;

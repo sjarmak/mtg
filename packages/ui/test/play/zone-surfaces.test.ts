@@ -30,6 +30,7 @@
  * standing in for the cards behind it.
  */
 import { createElement as h } from 'react';
+import '../support/dialog';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
@@ -196,8 +197,8 @@ interface ZoneSurface {
   readonly reach: () => void;
 }
 
-// The neutral table's Commander zone is covered by the Commander table tests.
-const ZONE_SURFACES: Readonly<Record<Exclude<ZoneId, 'command'>, ZoneSurface>> = {
+// The neutral table's Commander and Battle Box land-station zones are covered by their dedicated table tests.
+const ZONE_SURFACES: Readonly<Record<Exclude<ZoneId, 'command' | 'landStation'>, ZoneSurface>> = {
   battlefield: {
     how: 'is drawn in place, one region per seat',
     reach: () => {
@@ -295,6 +296,7 @@ const THEIR_CARD: Readonly<Record<ZoneId, Card | null>> = {
   exile: VICTIM,
   stack: null,
   command: null,
+  landStation: null,
 };
 
 /**

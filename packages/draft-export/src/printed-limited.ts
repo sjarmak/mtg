@@ -1,5 +1,10 @@
 /** Printed recipes reuse the weighted sampler and physical replay, never the DSL card model. */
-import { collatedBoosterSize, openCollatedPool, withoutBasicLandIds } from '@mtg/deckbuild';
+import {
+  collatedBoosterSize,
+  enrichCollationWithOfficialPrintRuns,
+  openCollatedPool,
+  withoutBasicLandIds,
+} from '@mtg/deckbuild';
 import type { BasicLandRemoval, PackCollation, SealedPool, SheetSlot } from '@mtg/deckbuild';
 import {
   parsePrintedCardCatalog,
@@ -109,9 +114,18 @@ function prepareProduct(
       )
       .map((card) => card.id),
   );
-  const [collation, removal] = withoutBasicLandIds(product.collation, basics);
+  const [stripped, removal] = withoutBasicLandIds(product.collation, basics);
   if (removal.unfillableBoosters > 0)
     throw new DraftError(`basic-land removal makes ${product.id} configurations unfillable`);
+  const idByCollectorNumber = new Map<number, string>(
+    cards
+      .filter((card) => card.sourceSetCode === product.setCode)
+      .map((card) => [card.printing.position, card.id] as const),
+  );
+  const collation = enrichCollationWithOfficialPrintRuns(stripped, product.setCode, idByCollectorNumber, {
+    cards,
+    colorsOf,
+  });
   openCollatedPool(cards, collation, { seed: 'printed/dealt-validation', boosters: 1, colorsOf });
   return { product, cards, collation, removal };
 }

@@ -8,6 +8,7 @@ import {
   playSources,
   resolvePlaySource,
 } from '../../src/routes/play/sources';
+import { playSourceEngineLabel } from '../../src/routes/play/SourceChoice';
 import type { StagedSources } from '../../src/routes/play/sources';
 
 const READY = {
@@ -65,6 +66,14 @@ const stems = (sub: 'constructed' | 'draft' | 'sealed' | 'commander' | 'momir'):
   playSources(sub, staged).map((source) => source.stem);
 
 describe('what a Play section can be played with', () => {
+  it('offers bundled local Commander beside Forge Commander, only in Commander', () => {
+    const withLocal = { ...staged, localCommander: true };
+    const sources = playSources('commander', withLocal);
+    expect(sources.map((source) => source.stem)).toEqual(['local-commander', 'printed:scd']);
+    expect(resolvePlaySource({ source: 'printed:scd' }, sources, null)?.kind).toBe('printed');
+    expect(playSources('constructed', withLocal)).toEqual(playSources('constructed', staged));
+  });
+
   it('plays generated sets and limited formats that carry constructed decks on Constructed', () => {
     expect(stems('constructed')).toEqual(['xmp', 'printed:ktk']);
     expect(playSources('constructed', staged).at(-1)).toEqual({
@@ -83,6 +92,40 @@ describe('what a Play section can be played with', () => {
       ]);
     },
   );
+
+  it.each([
+    { modes: ['draft'] as const, draft: true, sealed: false },
+    { modes: ['sealed'] as const, draft: false, sealed: true },
+    { modes: ['draft', 'sealed'] as const, draft: true, sealed: true },
+    { modes: [] as const, draft: false, sealed: false },
+  ])('offers an official kernel source only in its checked modes: $modes', ({ modes, draft, sealed }) => {
+    const qualified: StagedSources = {
+      ...staged,
+      kernel: [
+        staged.kernel[0]!,
+        { stem: 'm11', name: 'Magic 2011', origin: 'official', nativeLimitedModes: [...modes] },
+      ],
+    };
+    for (const [mode, available] of [
+      ['draft', draft],
+      ['sealed', sealed],
+    ] as const) {
+      const sources = playSources(mode, qualified);
+      expect(sources.some((source) => source.kind === 'kernel' && source.stem === 'm11')).toBe(available);
+      expect(sources[0]).toEqual({
+        kind: 'kernel',
+        stem: 'xmp',
+        name: 'the flagship set',
+        origin: 'custom',
+      });
+    }
+    for (const mode of ['constructed', 'commander', 'momir'] as const) {
+      expect(playSources(mode, qualified).some((source) => source.stem === 'm11')).toBe(false);
+    }
+    expect(playSources('draft', qualified).filter((source) => source.kind !== 'kernel')).toEqual(
+      playSources('draft', staged).filter((source) => source.kind !== 'kernel'),
+    );
+  });
 
   it.each(['constructed', 'draft', 'sealed'] as const)('lists every generated set first on %s', (sub) => {
     const twoCustom = {
@@ -151,6 +194,12 @@ describe('what a Play section can be played with', () => {
 
   it('lists nothing on Momir when no Momir-variant row is staged, not the kernel sets', () => {
     expect(playSources('momir', staged)).toEqual([]);
+  });
+
+  it('offers one on-device Momir source ahead of Forge Momir and falls back from stale curated links', () => {
+    const sources = playSources('momir', { ...withMomir, compiledMomir: 'Momir (1,719 creatures)' });
+    expect(sources.map((source) => source.stem)).toEqual(['compiled-momir', 'printed:momir-basic']);
+    expect(resolvePlaySource({ source: 'curated-momir' }, sources, null)?.stem).toBe('compiled-momir');
   });
 
   it('keeps a product the format cannot deal and states why it is unavailable', () => {
@@ -335,5 +384,181 @@ describe('where an old link to Momir Basic now belongs', () => {
 
   it('answers nothing when the hash names no source at all', () => {
     expect(movedPlaySource('constructed', {}, withMomir.printed)).toBeNull();
+  });
+});
+
+describe('native Constructed sources', () => {
+  it('marks a printed format native when its set row has a suffixed stem but the same code', () => {
+    const rows: StagedSources = {
+      ...staged,
+      kernel: [
+        { stem: 'rtr', name: 'Return to Ravnica', origin: 'official', code: 'RTR' },
+        {
+          stem: 'rtr-2',
+          name: 'Return to Ravnica',
+          origin: 'official',
+          code: 'RTR',
+          nativeConstructedInventoryUrl: 'sets/rtr-2/native-constructed-inventory.json',
+        },
+      ],
+      printed: [
+        printed('rtr', 'Return to Ravnica', {
+          constructedFormatUrl: 'formats/rtr/rtr-constructed-format-v1.json',
+        }),
+      ],
+    };
+    const native = playSources('constructed', rows).filter(
+      (source) => source.kind === 'printed' && source.nativeEngine === true,
+    );
+    expect(native.map((source) => source.stem)).toEqual(['printed:rtr']);
+  });
+});
+
+describe('nativeOnly builds (no Forge sources)', () => {
+  const nativeStaged: StagedSources = {
+    kernel: [
+      { stem: 'xmp', name: 'the flagship set', origin: 'custom' },
+      {
+        stem: 'm11',
+        name: 'Magic 2011',
+        origin: 'official',
+        code: 'M11',
+        nativeLimitedModes: ['draft', 'sealed'],
+        nativeConstructedInventoryUrl: 'sets/m11/native-constructed-inventory.json',
+      },
+      {
+        stem: 'rtr',
+        name: 'Return to Ravnica',
+        origin: 'official',
+        code: 'RTR',
+        nativeLimitedModes: ['draft', 'sealed'],
+      },
+      {
+        stem: 'akh-hou',
+        name: 'Amonkhet / Hour of Devastation',
+        origin: 'official',
+        code: 'AKH-HOU',
+      },
+    ],
+    printed: [
+      printed('m11', 'Magic 2011', {
+        releaseDate: '2010-07-16',
+        constructedFormatUrl: 'formats/m11/m11-constructed-format-v1.json',
+      }),
+      printed('ktk', 'Khans of Tarkir', {
+        releaseDate: '2014-09-26',
+        constructedFormatUrl: 'formats/ktk/ktk-constructed-format-v1.json',
+      }),
+      printed('akh-hou', 'Amonkhet / Hour of Devastation', { releaseDate: '2017-04-28' }),
+      printed('scd', 'Starter Commander Decks 2022', {
+        kind: 'constructed',
+        variant: 'commander',
+        availability: { ...READY, draft: 'unavailable', sealed: 'unavailable' },
+      }),
+      printed('momir-basic', 'Momir Basic', {
+        kind: 'constructed',
+        variant: 'momir',
+        availability: { ...READY, draft: 'unavailable', sealed: 'unavailable' },
+      }),
+    ],
+    cube: true,
+    compiledMomir: 'Momir (1,719 creatures)',
+    nativeOnly: true,
+  };
+
+  it('offers only kernel sets with matching nativeLimitedModes on Draft and Sealed, omitting printed and cube', () => {
+    expect(playSources('draft', nativeStaged).map((source) => source.stem)).toEqual(['xmp', 'm11', 'rtr']);
+    expect(playSources('sealed', nativeStaged).map((source) => source.stem)).toEqual(['xmp', 'm11', 'rtr']);
+  });
+
+  it('offers only kernel custom sets and native-engine printed sets on Constructed', () => {
+    expect(playSources('constructed', nativeStaged).map((source) => source.stem)).toEqual([
+      'xmp',
+      'printed:m11',
+    ]);
+  });
+
+  it('offers only compiled Momir on Momir and only local Commander when present on Commander', () => {
+    expect(playSources('momir', nativeStaged).map((source) => source.stem)).toEqual(['compiled-momir']);
+    expect(playSources('commander', nativeStaged)).toEqual([]);
+    expect(
+      playSources('commander', { ...nativeStaged, localCommander: true }).map((source) => source.stem),
+    ).toEqual(['local-commander']);
+  });
+
+  it('never labels any source as Forge when nativeOnly is enabled', () => {
+    for (const sub of ['constructed', 'draft', 'sealed', 'commander', 'momir'] as const) {
+      const list = playSources(sub, { ...nativeStaged, localCommander: true });
+      for (const source of list) {
+        expect(playSourceEngineLabel(source)).toBe('DSL');
+      }
+    }
+  });
+
+  it('offers official sets carrying both nativeLimitedModes and nativeConstructedInventoryUrl across Draft, Sealed, and Constructed natively', () => {
+    const combined: StagedSources = {
+      kernel: [
+        { stem: 'xmp', name: 'the flagship set', origin: 'custom' },
+        {
+          stem: 'm12',
+          name: 'Magic 2012',
+          origin: 'official',
+          code: 'M12',
+          nativeLimitedModes: ['draft', 'sealed'],
+          nativeConstructedInventoryUrl: 'sets/m12/native-constructed-inventory.json',
+        },
+        {
+          stem: 'som',
+          name: 'Scars of Mirrodin',
+          origin: 'official',
+          code: 'SOM',
+          nativeLimitedModes: ['draft', 'sealed'],
+          nativeConstructedInventoryUrl: 'sets/som/native-constructed-inventory.json',
+        },
+        {
+          stem: 'zen',
+          name: 'Zendikar',
+          origin: 'official',
+          code: 'ZEN',
+          nativeLimitedModes: ['draft', 'sealed'],
+          nativeConstructedInventoryUrl: 'sets/zen/native-constructed-inventory.json',
+        },
+      ],
+      printed: [
+        printed('m12', 'Magic 2012', {
+          releaseDate: '2011-07-15',
+          constructedFormatUrl: 'formats/m12/m12-constructed-format-v1.json',
+        }),
+        printed('som', 'Scars of Mirrodin', {
+          releaseDate: '2010-10-01',
+          constructedFormatUrl: 'formats/som/som-constructed-format-v1.json',
+        }),
+        printed('zen', 'Zendikar', {
+          releaseDate: '2009-10-02',
+          constructedFormatUrl: 'formats/zen/zen-constructed-format-v1.json',
+        }),
+      ],
+      cube: false,
+      nativeOnly: true,
+    };
+
+    expect(playSources('draft', combined).map((source) => source.stem)).toEqual(['xmp', 'm12', 'som', 'zen']);
+    expect(playSources('sealed', combined).map((source) => source.stem)).toEqual([
+      'xmp',
+      'm12',
+      'som',
+      'zen',
+    ]);
+    expect(playSources('constructed', combined).map((source) => source.stem)).toEqual([
+      'xmp',
+      'printed:m12',
+      'printed:som',
+      'printed:zen',
+    ]);
+    for (const sub of ['draft', 'sealed', 'constructed'] as const) {
+      for (const source of playSources(sub, combined)) {
+        expect(playSourceEngineLabel(source)).toBe('DSL');
+      }
+    }
   });
 });

@@ -7,7 +7,7 @@ type PlannedFile = Pick<TestSpecification, 'taskId' | 'moduleId'>;
  * Collected-module accounting cannot see those files. Compare the original
  * plan against final identities, after any reporter that can clear exitCode.
  */
-export default class ScheduledFilesReporter implements Reporter {
+export class ScheduledFilePlan {
   private planned: readonly PlannedFile[] = [];
   private ctx: Vitest | undefined;
 
@@ -33,9 +33,15 @@ export default class ScheduledFilesReporter implements Reporter {
     this.planned = selected.map(({ taskId, moduleId }) => ({ taskId, moduleId }));
   }
 
-  onTestRunEnd(modules: readonly Pick<TestModule, 'id'>[]): void {
+  protected missingFiles(modules: readonly Pick<TestModule, 'id'>[]): readonly PlannedFile[] {
     const reported = new Set(modules.map((module) => module.id));
-    const missing = this.planned.filter((file) => !reported.has(file.taskId));
+    return this.planned.filter((file) => !reported.has(file.taskId));
+  }
+}
+
+export default class ScheduledFilesReporter extends ScheduledFilePlan implements Reporter {
+  onTestRunEnd(modules: readonly Pick<TestModule, 'id'>[]): void {
+    const missing = this.missingFiles(modules);
     if (missing.length === 0) return;
     console.error(
       `Scheduled test files never reported (${missing.length}):\n` +

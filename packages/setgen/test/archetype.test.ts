@@ -541,13 +541,21 @@ describe('what the card pass can see on a permanent', () => {
       kind === 'putDepartedSourceOnTopOfOwnerLibrary' ||
       kind === 'shuffleSourceIntoOwnerLibrary' ||
       kind === 'returnSourceAuraAttached' ||
+      kind === 'attachSource' ||
+      kind === 'returnSourceAuraToOwnerHand' ||
       kind === 'putSourceAndTargetOnOwnersLibrariesThenShuffle' ||
       kind === 'doubleSourceCounters' ||
+      kind === 'monstrosity' ||
       kind === 'copyNextInstantOrSorceryThisTurn' ||
       kind === 'targetPlayerGainsControlOfSelfPermanent' ||
       kind === 'animateLandWhileSourceOnBattlefield' ||
+      kind === 'animateTargetLands' ||
       kind === 'playRandomHandCardWithoutPayingManaCost' ||
       kind === 'createTokenCopyOfSelf' ||
+      kind === 'chooseUpToSevenPermanentsFromHand' ||
+      kind === 'tapOrUntapPermanent' ||
+      kind === 'sacrificeSelfIfEnchantedCreatureHasCounters' ||
+      kind === 'changeTargetToSelf' ||
       kind === 'flipCoin';
     const live = UNPRICED_EFFECT_KINDS.filter(
       (kind) => !BATTLEFIELD_INERT_EFFECTS.includes(kind) && !abilityPositionOnly(kind) && !bodyOnly(kind),
@@ -561,8 +569,10 @@ describe('what the card pass can see on a permanent', () => {
       'investigate',
       'populate',
       'createEmblem',
+      'giveEmblem',
       'putOnLibrary',
       'searchLibrary',
+      'setPlayerLifeTotal',
       'chooseBlockersThisCombat',
       'chooseFromGraveyard',
       'untapPermanent',
@@ -573,6 +583,11 @@ describe('what the card pass can see on a permanent', () => {
       'cantBlockThisTurn',
       'blocksThisTurnIfAble',
       'attacksYouThisTurnIfAble',
+      'blocksSourceThisTurnIfAble',
+      'canBlockAdditionalCreatureThisTurn',
+      'mustBeBlockedThisTurnIfAble',
+      'watchCreatureDiesThisTurn',
+      'cantBlockSourceThisTurn',
       'sacrificePermanent',
       'setBasePtUntilEndOfTurn',
       'setColorsUntilEndOfTurn',
@@ -580,14 +595,23 @@ describe('what the card pass can see on a permanent', () => {
       'exileNonbasicGraveyardAndMatchingLibrary',
       'nameNonlandCardAndExileMatchingOpponentZones',
       'revealUntilCreatureCards',
+      'revealTopCardsToHandMatching',
+      'revealTopCardToHandIfMatching',
       'gainControlUntilEndOfTurn',
       'changeSpellTargets',
       'copySpell',
+      'revealTopCardMayCastSharingType',
+      'exileTopWithLinkedSpirit',
       'preventNextDamageToYouAndRetaliate',
       'gainControl',
       'addSubtype',
       'regeneratePermanent',
+      'cantBeRegeneratedThisTurn',
+      'takeExtraTurn',
+      'givePoisonCounters',
       'loseGame',
+      'creaturesAttackSourceNextTurnIfAble',
+      'creatureAttacksSourceNextTurnIfAble',
       'winGame',
       'destroyAttachedPermanents',
       'exchangeControl',
@@ -597,28 +621,130 @@ describe('what the card pass can see on a permanent', () => {
       'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts',
       'detainPermanent',
       'chooseFromHand',
+      'keepPermanentOfEachTypeThenSacrificeRest',
+      'separateIntoPilesSacrifice',
+      'putThreeCountersAndAnimateArtifact',
+      'untapArtifactOrCreatureAndCounterIfArtifactCreature',
+      'exileColoredPermanentsManaValueChosenX',
+      'createTokenMillRepeat',
+      'sacrificeCreatureForReflexiveDestroy',
+      'pairCreatures',
+      'blinkPermanent',
+      'grantProtectionFromChosenColorUntilEndOfTurn',
+      'redirectNextDamageFromChosenSource',
+      'shuffleTargetCardsFromGraveyardIntoLibrary',
+      'grantChosenKeywordUntilEndOfTurn',
+      'removeAllCounters',
+      'extraLandPlayThisTurn',
+      'exileTopLibrary',
+      'additionalCombatPhase',
     ]);
   });
 
-  it.each<{ effect: Effect; inert: boolean }>([
+  it.each<{ effect: Effect; inert: boolean; hasX?: true }>([
     { effect: { kind: 'surveil', count: 2 }, inert: true },
     { effect: { kind: 'proliferate' }, inert: false },
     { effect: { kind: 'investigate', count: 1 }, inert: false },
     { effect: { kind: 'chooseFromHand', cardKind: 'creature' }, inert: false },
-  ])('classifies $effect.kind by battlefield impact rather than generator pricing', ({ effect, inert }) => {
-    const card = parseCard({
-      id: 'tst-imported-primitive-contribution',
-      name: 'Imported Primitive Contribution',
-      kind: 'sorcery',
-      rarity: 'uncommon',
-      set: { ...SET, collectorNumber: 209 },
-      colors: ['G'],
-      manaCost: { G: 1 },
-      effects: [effect],
+    { effect: { kind: 'castSorceriesAsThoughFlashUntilYourNextTurn' }, inert: true },
+    { effect: { kind: 'exileTopWithLinkedSpirit' }, inert: false },
+    // The free cast can put a creature onto the battlefield, so this is not inert.
+    { effect: { kind: 'revealTopCardMayCastSharingType' }, inert: false },
+    { effect: { kind: 'blinkPermanent', target: { kind: 'targetCreatureYouControl' } }, inert: false },
+    { effect: { kind: 'takeExtraTurn', target: { kind: 'noTarget' } }, inert: false },
+    { effect: { kind: 'keepPermanentOfEachTypeThenSacrificeRest' }, inert: false },
+    {
+      effect: { kind: 'putThreeCountersAndAnimateArtifact', target: { kind: 'targetArtifactYouControl' } },
+      inert: false,
+    },
+    {
+      effect: {
+        kind: 'untapArtifactOrCreatureAndCounterIfArtifactCreature',
+        target: { kind: 'targetPermanent', filter: { cardTypes: ['artifact', 'creature'] } },
+      },
+      inert: false,
+    },
+    { effect: { kind: 'exileColoredPermanentsManaValueChosenX' }, inert: false, hasX: true },
+    {
+      effect: {
+        kind: 'createTokenMillRepeat',
+        token: {
+          name: 'Test Insect',
+          power: 1,
+          toughness: 1,
+          colors: ['G'],
+          subtypes: ['Insect'],
+          keywords: [],
+        },
+        subtype: 'Insect',
+      },
+      inert: false,
+    },
+    { effect: { kind: 'sacrificeCreatureForReflexiveDestroy' }, inert: false },
+  ])(
+    'classifies $effect.kind by battlefield impact rather than generator pricing',
+    ({ effect, inert, hasX }) => {
+      const card = parseCard({
+        id: 'tst-imported-primitive-contribution',
+        name: 'Imported Primitive Contribution',
+        kind: 'sorcery',
+        rarity: 'uncommon',
+        set: { ...SET, collectorNumber: 209 },
+        colors: ['G'],
+        manaCost: { G: 1, ...(hasX === true ? { hasX: true } : {}) },
+        effects: [effect],
+      });
+      const contribution = cardContribution(slot(), card);
+      expect(contribution.inert).toBe(inert);
+      expect(contribution.subjects).toStrictEqual([]);
+    },
+  );
+
+  it('keeps tap-or-untap ability-only rather than treating a spell as live or inert', () => {
+    const metadata = {
+      id: 'tst-tap-or-untap-relic',
+      name: 'Tap or Untap Relic',
+      rarity: 'rare',
+      set: { ...SET, collectorNumber: 212 },
+      colors: [],
+      manaCost: { generic: 1 },
+    };
+    const effect: Effect = { kind: 'tapOrUntapPermanent', target: { kind: 'targetCreature' } };
+    const relic = parseCard({
+      ...metadata,
+      kind: 'artifact',
+      abilities: [{ kind: 'activated', cost: { mana: {}, tapSelf: true }, effects: [effect] }],
     });
-    const contribution = cardContribution(slot(), card);
-    expect(contribution.inert).toBe(inert);
+    expect(isSourceBodyEffect(effect.kind)).toBe(false);
+    expect(BATTLEFIELD_INERT_EFFECTS).not.toContain(effect.kind);
+    const contribution = cardContribution(slot(), relic);
+    expect(contribution.inert).toBe(false);
+    expect(contribution.creature).toBe(false);
     expect(contribution.subjects).toStrictEqual([]);
+    expect(() => parseCard({ ...metadata, kind: 'instant', effects: [effect] })).toThrow(
+      'requires an activated ability',
+    );
+    const triggered = parseCard({
+      ...metadata,
+      kind: 'artifact',
+      abilities: [{ kind: 'triggered', condition: 'selfEnters', effects: [effect] }],
+    });
+    expect(cardContribution(slot(), triggered).inert).toBe(false);
+  });
+
+  it('refuses the seven-permanent ultimate outside its loyalty envelope rather than classifying a spell', () => {
+    expect(() =>
+      parseCard({
+        id: 'tst-seven-permanent-spell',
+        name: 'Seven Permanent Spell',
+        kind: 'sorcery',
+        rarity: 'rare',
+        set: { ...SET, collectorNumber: 210 },
+        colors: ['G'],
+        manaCost: { G: 1 },
+        effects: [{ kind: 'chooseUpToSevenPermanentsFromHand' }],
+      }),
+    ).toThrow('ILLEGAL_EFFECT_SCOPE');
   });
 
   it('reads a named opponent-zone exile as live even though no plan can name it', () => {
@@ -877,6 +1003,23 @@ describe('what the card pass can see on a permanent', () => {
     expect(BATTLEFIELD_INERT_EFFECTS).not.toContain('preventNextDamageToYouAndRetaliate');
     expect(contribution.inert).toBe(false);
     expect(contribution.removal).toBe(false);
+    expect(contribution.subjects).toStrictEqual([]);
+  });
+
+  it('reads a chosen-source damage redirect as live even though no plan can name it', () => {
+    const harm = parseCard({
+      id: 'tst-harms-way-contribution',
+      name: "Harm's Way Contribution",
+      kind: 'instant',
+      rarity: 'common',
+      set: { ...SET, collectorNumber: 73 },
+      colors: ['W'],
+      manaCost: { W: 1 },
+      effects: [{ kind: 'redirectNextDamageFromChosenSource', amount: 2, target: { kind: 'anyTarget' } }],
+    });
+    const contribution = cardContribution(slot(), harm);
+    expect(BATTLEFIELD_INERT_EFFECTS).not.toContain('redirectNextDamageFromChosenSource');
+    expect(contribution.inert).toBe(false);
     expect(contribution.subjects).toStrictEqual([]);
   });
 

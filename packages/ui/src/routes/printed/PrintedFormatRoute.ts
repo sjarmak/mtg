@@ -30,10 +30,7 @@ import type { DeckRef, GameBackend } from '@mtg/engine';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { ObservedSeat } from '../play/ObservedSeat';
 import type { ObservedSeatLink } from '../play/ObservedSeat';
-import { botForNewPrintedDraft, printedBotCalibrationNote, printedBotLabel } from './draft-bot';
 import type { PrintedPage } from './page';
-import type { PreparedPrintedLimitedFormat } from '@mtg/draft-export';
-import { printedPlayAvailabilityCopy } from './play-availability-copy';
 
 /** What a limited format says when a page asks it for decks it does not print. */
 export const PRINTED_NO_DECKS_TITLE = 'This format ships no decks';
@@ -43,13 +40,6 @@ export const PRINTED_NO_DECKS_BODY =
 /** A refusal with nothing to press: the shape the empty states use. */
 function refusal(message: string): ReactElement {
   return h('section', null, h('p', { role: 'status' }, message));
-}
-
-/** The sets a sealed pool of this format is opened from, in the order it opens them. */
-function boosterCodes(format: PreparedPrintedLimitedFormat['format']): string {
-  return format.sealed.boosters
-    .map((id) => format.products.find((product) => product.id === id)?.setCode ?? id)
-    .join(' / ');
 }
 
 interface Props {
@@ -103,11 +93,15 @@ function sealedRoute(
   const seed = props.route.params['seed'];
   return seed === undefined
     ? h(SealedChooser, {
-        blurb: `Sealed boosters: ${boosterCodes(prepared.format)}. Basic lands are supplied separately.`,
         onGenerate: () => {
           props.onSetParams({ seed: newSeed(`${prepared.format.id}/sealed`) });
         },
-        after: h(PrintedSavedSessions, { prepared, mode: 'sealed', route: props.route }),
+        after: h(PrintedSavedSessions, {
+          key: prepared.format.id,
+          prepared,
+          mode: 'sealed',
+          onResume: (seed) => props.onSetParams({ seed }),
+        }),
       })
     : pool(seed);
 }
@@ -148,13 +142,15 @@ export function PrintedFormatRoute(props: Props): ReactElement {
       return refusal('Draft is not available for this printed format.');
     const seed = props.route.params['seed'];
     const onNewDraft = (): void => props.onSetParams({ seed: newSeed(`${prepared.format.id}/draft`) });
-    const bot = botForNewPrintedDraft(prepared, draftRatings);
     return seed === undefined
       ? h(DraftChooser, {
-          blurb: `${printedBotLabel(bot.botPolicy)} bots ${printedBotCalibrationNote(bot.botPolicy)}. ${printedPlayAvailabilityCopy(availability.play)}`,
-          offer: { kind: 'none' },
           onNew: onNewDraft,
-          after: h(PrintedSavedSessions, { prepared, mode: 'draft', route: props.route }),
+          after: h(PrintedSavedSessions, {
+            key: prepared.format.id,
+            prepared,
+            mode: 'draft',
+            onResume: (seed) => props.onSetParams({ seed }),
+          }),
         })
       : h(PrintedDraftRoute, {
           prepared,
@@ -184,7 +180,7 @@ export function PrintedFormatRoute(props: Props): ReactElement {
     cards,
     rarities: props.state.value.rarities,
     title: props.title,
-    description: `Printed source cards · Booster recipes determine which cards can open · ${availability.play.reason}`,
+    description: availability.play.status === 'supported' ? '' : availability.play.reason,
     route: props.route,
     onSetParams: props.onSetParams,
   });

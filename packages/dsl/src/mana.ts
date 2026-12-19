@@ -47,6 +47,10 @@ const HybridManaCountsSchema = z
   .partialRecord(HybridManaPairSchema, z.int().positive())
   .refine((counts) => Object.keys(counts).length > 0, 'hybrid mana must contain at least one symbol');
 
+const PhyrexianManaCountsSchema = z
+  .partialRecord(z.enum(['W', 'U', 'B', 'R', 'G']), z.int().positive())
+  .refine((counts) => Object.keys(counts).length > 0, 'Phyrexian mana must contain at least one symbol');
+
 export const ManaCostSchema = z.strictObject({
   generic: z.int().default(0),
   W: z.int().default(0),
@@ -54,6 +58,12 @@ export const ManaCostSchema = z.strictObject({
   B: z.int().default(0),
   R: z.int().default(0),
   G: z.int().default(0),
+  /**
+   * CR 107.4c: explicit colorless mana pips (`{C}`), payable only with colorless
+   * mana (`pool.C`), never colored mana. Optional with no default so every
+   * pre-`{C}` card, event, and replay keeps its exact byte shape.
+   */
+  C: z.int().positive().optional(),
   /**
    * CR 107.3f / 601.2b: this cost has an `{X}` component whose value the
    * caster announces when casting. `false` on every cost DSL v0 could print
@@ -67,12 +77,20 @@ export const ManaCostSchema = z.strictObject({
    */
   hasX: z.boolean().default(false),
   /**
+   * CR 107.3: the printed cost holds `{X}` twice, as in `{X}{X}`, so each point
+   * of the one announced X is paid twice. Absent means one `{X}` symbol, which
+   * keeps every cost printed before this field existed byte-identical. It means
+   * nothing without `hasX`.
+   */
+  xSymbols: z.literal(2).optional(),
+  /**
    * Two-color hybrid symbols, counted by printed pair.
    *
    * Optional with no default so every pre-hybrid card, event and replay keeps
    * its byte shape. A symbol is one disjunctive obligation, never generic mana.
    */
   hybrid: HybridManaCountsSchema.optional(),
+  phyrexian: PhyrexianManaCountsSchema.optional(),
 });
 
 export type ManaCost = z.infer<typeof ManaCostSchema>;
@@ -95,11 +113,47 @@ export const ZERO_MANA_COST: ManaCost = { generic: 0, W: 0, U: 0, B: 0, R: 0, G:
  * drift apart the next time `ManaCostSchema` grows a field neither prompt is
  * ready to offer.
  */
-export const ModelManaCostSchema = ManaCostSchema.omit({ hasX: true, hybrid: true });
+export const ModelManaCostSchema = ManaCostSchema.omit({
+  C: true,
+  hasX: true,
+  hybrid: true,
+  xSymbols: true,
+  phyrexian: true,
+});
 export type ModelManaCost = z.infer<typeof ModelManaCostSchema>;
 
 /** Hostile-input ceiling for a value chosen while casting an X spell. */
 export const MAX_CHOSEN_X = 20;
+
+export function addManaCost(base: ManaCost, extra: ManaCost, times = 1): ManaCost {
+  if (times === 0) return base;
+  const hybrid: Partial<Record<HybridManaPair, number>> = { ...base.hybrid };
+  for (const [pair, count] of Object.entries(extra.hybrid ?? {}) as [HybridManaPair, number][]) {
+    hybrid[pair] = (hybrid[pair] ?? 0) + count * times;
+  }
+  const c = (base.C ?? 0) + (extra.C ?? 0) * times;
+  return {
+    generic: base.generic + extra.generic * times,
+    W: base.W + extra.W * times,
+    U: base.U + extra.U * times,
+    B: base.B + extra.B * times,
+    R: base.R + extra.R * times,
+    G: base.G + extra.G * times,
+    ...(c > 0 ? { C: c } : {}),
+    hasX: base.hasX,
+    ...(Object.keys(hybrid).length === 0 ? {} : { hybrid }),
+    ...phyrexianSum(base, extra, times),
+  };
+}
+
+function phyrexianSum(base: ManaCost, extra: ManaCost, times: number): Pick<ManaCost, 'phyrexian'> {
+  const total: Partial<Record<Color, number>> = { ...base.phyrexian };
+  for (const color of COLORS) {
+    const added = (extra.phyrexian?.[color] ?? 0) * times;
+    if (added > 0) total[color] = (total[color] ?? 0) + added;
+  }
+  return Object.keys(total).length === 0 ? {} : { phyrexian: total };
+}
 
 /** Builds a complete cost from a partial one; every unset counter is 0. */
 export function mana(parts: ManaCostInput = {}): ManaCost {
@@ -111,8 +165,11 @@ export function mana(parts: ManaCostInput = {}): ManaCost {
     B: parts.B ?? 0,
     R: parts.R ?? 0,
     G: parts.G ?? 0,
+    ...(parts.C !== undefined && parts.C > 0 ? { C: parts.C } : {}),
     hasX: parts.hasX ?? false,
+    ...(parts.xSymbols === undefined ? {} : { xSymbols: parts.xSymbols }),
     ...(hybrid === undefined ? {} : { hybrid: { ...hybrid } }),
+    ...(parts.phyrexian === undefined ? {} : { phyrexian: { ...parts.phyrexian } }),
   };
 }
 
@@ -123,13 +180,15 @@ export function mana(parts: ManaCostInput = {}): ManaCost {
  * Pure and total: a cost with no X returns unchanged, so every caller can run
  * this over every cost rather than branching on `hasX` itself.
  */
-export function resolveX(cost: ManaCost, chosen: number, symbols = 1): ManaCost {
+export function resolveX(cost: ManaCost, chosen: number, symbols = cost.xSymbols ?? 1): ManaCost {
   if (!cost.hasX) return cost;
+  const { xSymbols: _xSymbols, ...rest } = cost;
   return {
-    ...cost,
+    ...rest,
     generic: cost.generic + Math.max(0, chosen) * Math.max(1, symbols),
     hasX: false,
     ...(cost.hybrid === undefined ? {} : { hybrid: { ...cost.hybrid } }),
+    ...(cost.phyrexian === undefined ? {} : { phyrexian: { ...cost.phyrexian } }),
   };
 }
 
@@ -137,8 +196,10 @@ export function resolveX(cost: ManaCost, chosen: number, symbols = 1): ManaCost 
 export function manaValue(cost: ManaCost): number {
   return (
     cost.generic +
+    (cost.C ?? 0) +
     COLORS.reduce((sum, color) => sum + cost[color], 0) +
-    hybridPips(cost).reduce((sum, [, count]) => sum + count, 0)
+    hybridPips(cost).reduce((sum, [, count]) => sum + count, 0) +
+    phyrexianPips(cost).length
   );
 }
 
@@ -153,7 +214,27 @@ export function colorsFromCost(cost: ManaCost): Color[] {
   for (const [pair] of hybridPips(cost)) {
     for (const color of HYBRID_MANA_COLORS[pair]) colors.add(color);
   }
+  for (const color of phyrexianPips(cost)) colors.add(color);
   return sortColors([...colors]);
+}
+
+export function phyrexianPips(cost: ManaCost): readonly Color[] {
+  return COLORS.flatMap((color) => Array.from({ length: cost.phyrexian?.[color] ?? 0 }, () => color));
+}
+
+export function settlePhyrexian(cost: ManaCost, lifePaid: readonly Color[] = []): ManaCost | null {
+  if (cost.phyrexian === undefined) return lifePaid.length === 0 ? cost : null;
+  const { phyrexian, ...rest } = cost;
+  const settled: Record<Color, number> = { W: rest.W, U: rest.U, B: rest.B, R: rest.R, G: rest.G };
+  const owed = new Map<Color, number>();
+  for (const color of lifePaid) owed.set(color, (owed.get(color) ?? 0) + 1);
+  for (const color of COLORS) {
+    const printed = phyrexian[color] ?? 0;
+    const byLife = owed.get(color) ?? 0;
+    if (byLife > printed) return null;
+    settled[color] += printed - byLife;
+  }
+  return { ...rest, ...settled };
 }
 
 /** Present hybrid pair counts in their one canonical order. */
@@ -172,23 +253,29 @@ export function hybridPips(cost: ManaCost): ReadonlyArray<readonly [HybridManaPa
  * it — "{X}{R}", never "{R}{X}".
  */
 export function formatManaCost(cost: ManaCost): string {
+  const colorless = Array.from({ length: Math.max(0, cost.C ?? 0) }, () => '{C}');
   const pips = COLORS.flatMap((color) =>
     Array.from({ length: Math.max(0, cost[color]) }, () => `{${color}}`),
   );
-  const x = cost.hasX ? ['{X}'] : [];
-  const hybrid = hybridPips(cost).flatMap(([pair, count]) =>
-    Array.from({ length: count }, () => `{${pair}}`),
-  );
+  const x = cost.hasX ? Array.from({ length: cost.xSymbols ?? 1 }, () => '{X}') : [];
+  const hybrid = [
+    ...hybridPips(cost).flatMap(([pair, count]) => Array.from({ length: count }, () => `{${pair}}`)),
+    ...phyrexianPips(cost).map((color) => `{${color}/P}`),
+  ];
   const generic =
-    cost.generic > 0 || (pips.length === 0 && hybrid.length === 0 && x.length === 0)
+    cost.generic > 0 || (colorless.length === 0 && pips.length === 0 && hybrid.length === 0 && x.length === 0)
       ? [`{${cost.generic}}`]
       : [];
-  return [...x, ...generic, ...pips, ...hybrid].join('');
+  return [...x, ...generic, ...colorless, ...pips, ...hybrid].join('');
 }
 
 /** True when the cost has no colored pips at all. */
 export function isColorless(cost: ManaCost): boolean {
-  return COLORS.every((color) => cost[color] === 0) && hybridPips(cost).length === 0;
+  return (
+    COLORS.every((color) => cost[color] === 0) &&
+    hybridPips(cost).length === 0 &&
+    phyrexianPips(cost).length === 0
+  );
 }
 
 /**

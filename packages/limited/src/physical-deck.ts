@@ -39,6 +39,18 @@ export interface LimitedCardFacts {
   readonly score: number;
   /** Optional caller-attested functional roles. Absence means unknown, not empty. */
   readonly roles?: readonly LimitedCardRole[];
+  /**
+   * Optional caller-attested colored mana pip counts (e.g. `{ W: 2 }` for a
+   * `{1}{W}{W}` spell). When provided, `suggestedBasics` weights basic lands
+   * by colored pips and mana value rather than raw card counts.
+   */
+  readonly pips?: Readonly<Partial<Record<LimitedColor, number>>>;
+  /**
+   * Optional caller-attested mana colors a nonbasic land can produce (e.g.
+   * `['U', 'G']` for a Simic dual). When provided on a `nonbasic-land` card,
+   * `suggestedBasics` credits those existing sources before allocating basics.
+   */
+  readonly sources?: readonly LimitedColor[];
 }
 
 /** One drafted physical copy. The payload remains opaque to this package. */
@@ -153,9 +165,35 @@ function copyFacts(facts: LimitedCardFacts, physicalId: string): LimitedCardFact
   const name = facts.name.trim();
   const colors = [...facts.colors];
   const roles = facts.roles === undefined ? undefined : [...facts.roles];
+  let sources: LimitedColor[] | undefined;
+  if (facts.sources !== undefined) {
+    if (!Array.isArray(facts.sources)) {
+      throw new LimitedDeckError(
+        'invalid-card-facts',
+        `printed-card facts for ${physicalId} are malformed`,
+        physicalId,
+      );
+    }
+    sources = [...facts.sources];
+  }
   const validColors = new Set<string>(LIMITED_COLORS);
   const validRoles = new Set<string>(['interaction']);
   const validTypes = new Set<string>(['creature', 'noncreature-spell', 'nonbasic-land']);
+  let pips: Partial<Record<LimitedColor, number>> | undefined;
+  if (facts.pips !== undefined) {
+    pips = {};
+    for (const [color, count] of Object.entries(facts.pips)) {
+      if (count === undefined) continue;
+      if (!validColors.has(color) || !Number.isFinite(count) || !Number.isInteger(count) || count < 0) {
+        throw new LimitedDeckError(
+          'invalid-card-facts',
+          `printed-card facts for ${physicalId} are malformed`,
+          physicalId,
+        );
+      }
+      pips[color as LimitedColor] = count;
+    }
+  }
   if (
     name.length === 0 ||
     !Number.isFinite(facts.score) ||
@@ -164,6 +202,8 @@ function copyFacts(facts: LimitedCardFacts, physicalId: string): LimitedCardFact
     facts.manaValue < 0 ||
     colors.some((color) => !validColors.has(color)) ||
     new Set(colors).size !== colors.length ||
+    (sources !== undefined &&
+      (sources.some((color) => !validColors.has(color)) || new Set(sources).size !== sources.length)) ||
     (roles !== undefined &&
       (roles.some((role) => !validRoles.has(role)) || new Set(roles).size !== roles.length)) ||
     !validTypes.has(facts.type)
@@ -174,7 +214,14 @@ function copyFacts(facts: LimitedCardFacts, physicalId: string): LimitedCardFact
       physicalId,
     );
   }
-  return roles === undefined ? { ...facts, name, colors } : { ...facts, name, colors, roles };
+  return {
+    ...facts,
+    name,
+    colors,
+    ...(roles !== undefined ? { roles } : {}),
+    ...(pips !== undefined ? { pips } : {}),
+    ...(sources !== undefined ? { sources } : {}),
+  };
 }
 
 /** Resolve and pin every fact before an edit can begin. */
@@ -272,36 +319,157 @@ function basicTotal(basics: Readonly<Record<CanonicalBasicName, number>>): numbe
   return CANONICAL_BASIC_NAMES.reduce((sum, name) => sum + basics[name], 0);
 }
 
-/** Hamilton apportionment over selected cards' caller-attested colors. */
+/** Early-turn pip weight by mana value, matching `@mtg/deckbuild`'s default mana-base weights. */
+const PIP_WEIGHT_BY_MANA_VALUE: readonly number[] = [1.4, 1.4, 1.3, 1.15, 1.05, 1.0, 1.0];
+
+function pipWeightForManaValue(manaValue: number): number {
+  const last = PIP_WEIGHT_BY_MANA_VALUE[PIP_WEIGHT_BY_MANA_VALUE.length - 1] ?? 1;
+  if (manaValue < 0) return last;
+  return (
+    PIP_WEIGHT_BY_MANA_VALUE[Math.min(Math.floor(manaValue), PIP_WEIGHT_BY_MANA_VALUE.length - 1)] ?? last
+  );
+}
+
+const LOG_FACTORIAL: number[] = [0];
+
+function logFactorial(n: number): number {
+  const known = LOG_FACTORIAL.length - 1;
+  if (n > known) {
+    let acc = LOG_FACTORIAL[known] ?? 0;
+    for (let i = known + 1; i <= n; i += 1) {
+      acc += Math.log(i);
+      LOG_FACTORIAL.push(acc);
+    }
+  }
+  return LOG_FACTORIAL[n] ?? 0;
+}
+
+function logChoose(n: number, k: number): number {
+  if (k < 0 || k > n) return Number.NEGATIVE_INFINITY;
+  return logFactorial(n) - logFactorial(k) - logFactorial(n - k);
+}
+
+function hypergeometricAtLeast(
+  successesWanted: number,
+  successesInPopulation: number,
+  draws: number,
+  population: number,
+): number {
+  if (successesWanted <= 0) return 1;
+  const seen = Math.min(draws, population);
+  if (successesWanted > Math.min(successesInPopulation, seen)) return 0;
+  let below = 0;
+  const logPop = logChoose(population, seen);
+  for (let i = 0; i < successesWanted; i += 1) {
+    const logNum =
+      logChoose(successesInPopulation, i) + logChoose(population - successesInPopulation, seen - i);
+    if (logNum !== Number.NEGATIVE_INFINITY) {
+      below += Math.exp(logNum - logPop);
+    }
+  }
+  return Math.min(1, Math.max(0, 1 - below));
+}
+
+function marginalCastabilityGain(deckSize: number, sources: number, draws: number, pips: number): number {
+  if (deckSize <= 1 || draws <= 0 || sources >= deckSize - 1) return 0;
+  const clampedDraws = Math.min(deckSize, draws);
+  return (
+    (clampedDraws / deckSize) * (1 - hypergeometricAtLeast(pips, sources, clampedDraws - 1, deckSize - 1))
+  );
+}
+
+/**
+ * Exact concave hypergeometric marginal-castability allocation of basic lands
+ * over selected spells' colored mana pips and mana values, crediting existing
+ * sources from any selected `nonbasic-land` cards.
+ */
 function suggestedBasics<Payload>(
   selected: readonly PreparedPoolCard<Payload>[],
   total: number,
+  deckSize = DEFAULT_LIMITED_MINIMUM_DECK_SIZE,
 ): Readonly<Record<CanonicalBasicName, number>> {
-  const weights: Record<LimitedColor, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const card of selected) for (const color of card.facts.colors) weights[color] += 1;
-  let denominator = LIMITED_COLORS.reduce((sum, color) => sum + weights[color], 0);
-  if (denominator === 0) {
-    for (const color of LIMITED_COLORS) weights[color] = 1;
-    denominator = LIMITED_COLORS.length;
+  const basics = emptyBasics();
+  if (total <= 0) return basics;
+
+  interface PipDemand {
+    readonly pips: number;
+    readonly manaValue: number;
+  }
+  const demandsByColor: Record<LimitedColor, PipDemand[]> = { W: [], U: [], B: [], R: [], G: [] };
+  const weightedDemand: Record<LimitedColor, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const existingSources: Record<LimitedColor, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+
+  for (const card of selected) {
+    if (card.facts.type === 'nonbasic-land') {
+      if (card.facts.sources !== undefined) {
+        for (const color of card.facts.sources) existingSources[color] += 1;
+      }
+      continue;
+    }
+    const mv = card.facts.manaValue;
+    const mvWeight = pipWeightForManaValue(mv);
+    if (card.facts.pips !== undefined) {
+      for (const color of LIMITED_COLORS) {
+        const pips = card.facts.pips[color] ?? 0;
+        if (pips > 0) {
+          demandsByColor[color].push({ pips, manaValue: mv });
+          weightedDemand[color] += pips * mvWeight;
+        }
+      }
+    } else {
+      for (const color of card.facts.colors) {
+        demandsByColor[color].push({ pips: 1, manaValue: mv });
+        weightedDemand[color] += mvWeight;
+      }
+    }
   }
 
-  const basics = emptyBasics();
-  const shares = LIMITED_COLORS.map((color, order) => {
-    const exact = (weights[color] * total) / denominator;
-    const floor = Math.floor(exact);
-    basics[BASIC_FOR_COLOR[color]] = floor;
-    return { color, order, remainder: exact - floor };
-  });
-  let left = total - basicTotal(basics);
-  shares.sort((leftShare, rightShare) =>
-    rightShare.remainder === leftShare.remainder
-      ? leftShare.order - rightShare.order
-      : rightShare.remainder - leftShare.remainder,
-  );
-  for (const share of shares) {
-    if (left === 0) break;
-    basics[BASIC_FOR_COLOR[share.color]] += 1;
-    left -= 1;
+  const totalDemand = LIMITED_COLORS.reduce((sum, color) => sum + weightedDemand[color], 0);
+  if (totalDemand === 0) {
+    const base = Math.floor(total / LIMITED_COLORS.length);
+    let remainder = total - base * LIMITED_COLORS.length;
+    for (const color of LIMITED_COLORS) {
+      basics[BASIC_FOR_COLOR[color]] = base + (remainder > 0 ? 1 : 0);
+      if (remainder > 0) remainder -= 1;
+    }
+    return basics;
+  }
+
+  const allocated: Record<LimitedColor, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (let slot = 0; slot < total; slot += 1) {
+    let bestColor: LimitedColor | undefined;
+    let bestGain = -1;
+    let bestWeight = -1;
+
+    for (const color of LIMITED_COLORS) {
+      const reqs = demandsByColor[color];
+      if (reqs.length === 0) continue;
+      const currentSources = existingSources[color] + allocated[color];
+      let gain = 0;
+      for (const req of reqs) {
+        const turn = Math.max(1, Math.min(8, Math.round(req.manaValue)));
+        const dPlay = Math.min(deckSize, 6 + turn);
+        const dDraw = Math.min(deckSize, 7 + turn);
+        const avgDelta =
+          0.5 *
+          (marginalCastabilityGain(deckSize, currentSources, dPlay, req.pips) +
+            marginalCastabilityGain(deckSize, currentSources, dDraw, req.pips));
+        gain += (pipWeightForManaValue(req.manaValue) / Math.sqrt(req.pips)) * avgDelta;
+      }
+      const weight = weightedDemand[color];
+      if (gain > bestGain || (gain === bestGain && weight > bestWeight)) {
+        bestGain = gain;
+        bestWeight = weight;
+        bestColor = color;
+      }
+    }
+
+    if (bestColor === undefined) break;
+    allocated[bestColor] += 1;
+  }
+
+  for (const color of LIMITED_COLORS) {
+    basics[BASIC_FOR_COLOR[color]] = allocated[color];
   }
   return basics;
 }
@@ -310,7 +478,7 @@ function suggestedBasics<Payload>(
 export function suggestLimitedBasics<Payload>(deck: LimitedDeck<Payload>): LimitedDeck<Payload> {
   assertOptions(deck);
   const selected = selectedCards(deck);
-  return { ...deck, basics: suggestedBasics(selected, deck.suggestedBasicLands) };
+  return { ...deck, basics: suggestedBasics(selected, deck.suggestedBasicLands, deck.minimumDeckSize) };
 }
 
 /** Replace the current edit with the deterministic score-ranked suggestion. */
@@ -332,7 +500,7 @@ export function suggestLimitedDeck<Payload>(deck: LimitedDeck<Payload>): Limited
   return {
     ...deck,
     selectedPhysicalIds: ranked.map((card) => card.physicalId),
-    basics: suggestedBasics(ranked, deck.suggestedBasicLands),
+    basics: suggestedBasics(ranked, deck.suggestedBasicLands, deck.minimumDeckSize),
   };
 }
 

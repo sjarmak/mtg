@@ -79,22 +79,19 @@ function board(permanents: readonly BoardPermanent[]): string {
   return renderToStaticMarkup(h(Battlefield, { label: 'Battlefield', permanents }));
 }
 
-describe('a land is an art tile', () => {
-  it('draws one region and a name, and nothing else the face prints', () => {
-    // The whole of "just show their art no text": the tile carries the window
-    // and the name bar, and the name bar is what the degenerate case draws.
-    // Type line, rarity seal, collector line and P/T are not laid out at all,
-    // so no rule has to hide them and none of them can come back by cascade.
+describe('land presentation', () => {
+  it('draws the battlefield land as a named board face with its mana symbol', () => {
     expect([...ART_REGIONS]).toEqual(['art', 'title']);
 
     const markup = board([{ key: 'l1', card: land() }]);
-    const tile = /<div class="mtg-lands">([\s\S]*?)<div class="mtg-zoom"/.exec(markup)?.[1] ?? '';
-    expect(tile, 'the band draws no tile').toContain('data-size="art"');
-    expect(tile).toContain('data-region="art"');
-    expect(tile).toContain('data-region="title"');
-    expect(tile, 'the tile lays out a type line').not.toContain('data-region="type"');
-    expect(tile, 'the tile lays out a foot').not.toContain('data-region="footer"');
-    expect(tile, 'the tile draws a rarity seal').not.toContain('mtg-card__seal');
+    const face = /<div class="mtg-lands">([\s\S]*?)<div class="mtg-zoom"/.exec(markup)?.[1] ?? '';
+    expect(face).toContain('data-size="board"');
+    expect(face).toContain('data-region="art"');
+    expect(face).toContain('data-region="title"');
+    expect(face).toContain(land().name);
+    expect(face).toContain('data-region="type"');
+    expect(face).toContain('mtg-card__mana');
+    expect(face).not.toContain('mtg-card__pt');
   });
 
   /**
@@ -162,7 +159,10 @@ describe('a land is an art tile', () => {
   it('draws one keyline instead of the printed border', () => {
     const tile = rule(".mtg-card[data-size='art']");
     expect(tile, 'the tile has no rule of its own').not.toBeNull();
-    expect(tile).toContain('border: 1px solid var(--identity)');
+    // An inset outline preserves the keyline without shrinking the illustration.
+    expect(tile).toContain('border: 0');
+    expect(tile).toContain('outline: 1px solid var(--identity)');
+    expect(tile).toContain('outline-offset: -1px');
     expect(tile).toContain('box-shadow: none');
     // The window's own keyline goes with it, or the tile wears two.
     const window = rule(".mtg-card[data-size='art'] > [data-region='art']");
@@ -255,7 +255,7 @@ describe('the band is one row under the cards in play', () => {
     expect(slot).toContain('min-height: 0');
     expect(slot).toContain('min-width: 0');
     expect(slot).toMatch(/height: [\d.]+rem/);
-    expect(slot).toMatch(/aspect-ratio: \d+ \/ \d+/);
+    expect(slot).toContain(`aspect-ratio: ${cssNumber(ART_WINDOW.width)} / ${cssNumber(ART_WINDOW.height)}`);
     // Specific enough to beat the play route's own slot rule, which is what
     // makes this one declaration serve the played table and the replay board.
     expect(SHEET).not.toContain("[data-mtg-mode='play'] .mtg-lands");

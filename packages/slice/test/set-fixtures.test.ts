@@ -36,7 +36,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson } from '@mtg/dsl';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const GIT_OUTPUT_BUFFER_BYTES = 16 * 1024 * 1024;
@@ -87,15 +87,22 @@ function committedSets(): ReadonlyMap<string, readonly string[]> {
 }
 
 describe('committed generated sets', () => {
+  let sets: ReadonlyMap<string, readonly string[]>;
+
+  // #422: one 813 MB scan took 3.9s locally and 5.2s on an idle orb; keep headroom here.
+  beforeAll(() => {
+    sets = committedSets();
+  }, 30_000);
+
   it('holds each set exactly once, so regenerating one cannot leave a copy behind', () => {
-    const duplicated = [...committedSets().values()]
+    const duplicated = [...sets.values()]
       .filter((paths) => paths.length > 1)
       .map((paths) => [...paths].sort());
     expect(duplicated).toEqual([]);
   });
 
   it('still finds the set the gates measure, so the check cannot pass by finding nothing', () => {
-    const found = [...committedSets().values()].flat();
+    const found = [...sets.values()].flat();
     expect(found).toContain('packages/setgen/fixtures/sets/tideglass-reach.set.json');
   });
 });

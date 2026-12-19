@@ -27,10 +27,10 @@ const ContractBundle = z.strictObject({
 const Args = z.strictObject({
   config: Path,
   out: Path,
-  'timeout-ms': z.string().regex(/^\d+$/u).transform(Number).pipe(z.number().int().min(1000).max(600000)),
+  'timeout-ms': z.string().regex(/^\d+$/u).transform(Number).pipe(z.number().int().min(1000).max(1800000)),
 });
 const usage =
-  'Usage: npx tsx packages/ui/tools/printed-probe-cli.ts --config <json> --out <new-directory> --timeout-ms <1000..600000>\nProduces unproven interaction receipts only; does not enable play.';
+  'Usage: npx tsx packages/ui/tools/printed-probe-cli.ts --config <json> --out <new-directory> --timeout-ms <1000..1800000>\nProduces unproven interaction receipts only; does not enable play.';
 
 function argumentsOf(argv: readonly string[]) {
   const { values, tokens } = parseArgs({

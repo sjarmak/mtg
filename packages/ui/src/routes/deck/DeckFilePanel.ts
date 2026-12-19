@@ -38,12 +38,15 @@
  */
 import { createElement, useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
+import { readClipboardText } from '../../clipboard';
 import { pickedFile, saveTextFile } from './browser-file';
 import { deckFileName, formatDeckFile, parseDeckFile, resolutionNotes, resolveDeckFile } from './deck-file';
 import { newSavedDeckId, restoreBuild, savedBasics, savedEntries } from './saved-decks';
 import type { ConstructedBuild } from './build';
 
 export const DECK_FILE_TITLE = 'Move this deck to another browser';
+
+export const DECK_IMPORT_TITLE = 'Import a decklist';
 
 export const DECK_TEXT_LABEL = 'Deck as text';
 
@@ -53,10 +56,13 @@ export const OPEN_FILE_LABEL = 'Open a deck file';
 
 export const LOAD_TEXT_LABEL = 'Load this list';
 
+export const PASTE_TEXT_LABEL = 'Paste';
+
 export const RESET_TEXT_LABEL = 'Show the deck on screen';
 
-export const DECK_FILE_EXPLAIN =
-  'The box holds the deck on screen as a decklist anyone can read. Copy it into a message, or save it to a file and open that file in another browser. Paste a list in and press Load this list to build it here.';
+export const DONE_IMPORT_LABEL = 'View deck';
+
+const DECK_TEXT_PLACEHOLDER = 'Paste a decklist, e.g.\n4 Lightning Bolt\n20 Mountain';
 
 /**
  * Said after a press, and deliberately not the word "saved".
@@ -67,10 +73,14 @@ export const DECK_FILE_EXPLAIN =
  * rather than to trust.
  */
 export const DOWNLOAD_ASKED_NOTE =
-  'Asked the browser for a file. A browser can refuse a download from a page opened off the disk and say nothing about it, so if no file appeared, the box above is the whole deck: select it and copy it.';
+  'Asked the browser for a file. If no file appeared, copy the decklist above.';
 
-export const DOWNLOAD_REFUSED_NOTE =
-  'This browser offers no file downloads at all. The box above is the whole deck: select it and copy it.';
+export const DOWNLOAD_REFUSED_NOTE = 'Downloads unavailable. Copy the decklist above.';
+
+interface PanelMessage {
+  readonly text: string;
+  readonly tone: 'error' | 'ok';
+}
 
 export interface DeckFilePanelProps {
   readonly build: ConstructedBuild;
@@ -78,19 +88,42 @@ export interface DeckFilePanelProps {
   readonly name: string;
   /** Hands an imported list up as a build and the name it arrived under. */
   readonly onImport: (build: ConstructedBuild, name: string) => void;
+  /** True when opened from *Import deck* so the box starts blank and ready to paste into. */
+  readonly importing?: boolean;
+  /** Closes the import panel once the person is done reviewing the loaded list. */
+  readonly onDone?: () => void;
 }
 
 export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
-  const { build, name, onImport } = props;
-  /** Null while the box is following the build; a string once somebody edited it. */
-  const [edited, setEdited] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { build, name, onImport, importing = false, onDone } = props;
+  const startEmpty = importing && savedEntries(build).length === 0 && savedBasics(build) === null;
+  /** Null while the box is following the build; a string once somebody edited it (or blank on import). */
+  const [edited, setEdited] = useState<string | null>(() => (startEmpty ? '' : null));
+  const [message, setMessage] = useState<PanelMessage | null>(null);
+  const [imported, setImported] = useState(false);
 
   const shown = edited ?? formatDeckFile(name, savedEntries(build), savedBasics(build));
+  const heading = importing ? DECK_IMPORT_TITLE : DECK_FILE_TITLE;
 
   const save = useCallback((): void => {
-    setMessage(saveTextFile(deckFileName(name), shown) ? DOWNLOAD_ASKED_NOTE : DOWNLOAD_REFUSED_NOTE);
+    const asked = saveTextFile(deckFileName(name), shown);
+    setMessage({ text: asked ? DOWNLOAD_ASKED_NOTE : DOWNLOAD_REFUSED_NOTE, tone: asked ? 'ok' : 'error' });
   }, [name, shown]);
+
+  const paste = useCallback((): void => {
+    void readClipboardText().then((text) => {
+      if (text === null || text.trim() === '') {
+        setMessage({
+          text: 'Clipboard paste is unavailable here. Tap the box above and paste your decklist.',
+          tone: 'error',
+        });
+        return;
+      }
+      setEdited(text);
+      setImported(false);
+      setMessage({ text: `Pasted from clipboard. Press ${LOAD_TEXT_LABEL} to build it here.`, tone: 'ok' });
+    });
+  }, []);
 
   const open = useCallback((files: unknown): void => {
     const file = pickedFile(files);
@@ -98,10 +131,14 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
     file.text().then(
       (text: string): void => {
         setEdited(text);
-        setMessage(`Read “${file.name}”. Press ${LOAD_TEXT_LABEL} to build it here.`);
+        setImported(false);
+        setMessage({ text: `Read “${file.name}”. Press ${LOAD_TEXT_LABEL} to build it here.`, tone: 'ok' });
       },
       (): void => {
-        setMessage(`This browser could not read “${file.name}”. Open it in a text editor and paste it in.`);
+        setMessage({
+          text: `This browser could not read “${file.name}”. Open it in a text editor and paste it in.`,
+          tone: 'error',
+        });
       },
     );
   }, []);
@@ -109,7 +146,8 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
   const load = useCallback((): void => {
     const parsed = parseDeckFile(shown);
     if (!parsed.ok) {
-      setMessage(parsed.message);
+      setMessage({ text: parsed.message, tone: 'error' });
+      setImported(false);
       return;
     }
     const resolved = resolveDeckFile(
@@ -119,19 +157,27 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
       new Date().toISOString(),
     );
     if (!resolved.ok) {
-      setMessage(resolved.message);
+      setMessage({ text: resolved.message, tone: 'error' });
+      setImported(false);
       return;
     }
     const restored = restoreBuild(build.pool, resolved.deck);
     if (!restored.ok) {
-      setMessage(restored.message);
+      setMessage({ text: restored.message, tone: 'error' });
+      setImported(false);
       return;
     }
     onImport(restored.build, resolved.deck.name);
     setEdited(null);
-    const notes = resolutionNotes(resolved.renamed, resolved.byName);
-    setMessage([`Built “${resolved.deck.name}” from the list. It is not saved yet.`, ...notes].join(' '));
+    setImported(true);
+    const notes = resolutionNotes(resolved.renamed, resolved.byName, parsed.document.sideboardCount ?? 0);
+    setMessage({
+      text: [`Built “${resolved.deck.name}” from the list. It is not saved yet.`, ...notes].join(' '),
+      tone: 'ok',
+    });
   }, [build.pool, onImport, shown]);
+
+  const showReset = edited !== null && (!startEmpty || edited !== '');
 
   return createElement(
     'div',
@@ -139,40 +185,50 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
     createElement(
       'div',
       { className: 'mtg-panel__head' },
-      createElement('span', { className: 'mtg-panel__title' }, DECK_FILE_TITLE),
+      createElement('span', { className: 'mtg-panel__title' }, heading),
     ),
     createElement(
       'div',
       { className: 'mtg-panel__body' },
-      createElement('p', { className: 'mtg-prompt__explain' }, DECK_FILE_EXPLAIN),
       createElement('label', { className: 'mtg-fact__label', htmlFor: 'mtg-deck-text' }, DECK_TEXT_LABEL),
       createElement('textarea', {
         id: 'mtg-deck-text',
         className: 'mtg-decklist',
-        rows: 12,
+        rows: importing ? 8 : 12,
         spellCheck: false,
+        placeholder: DECK_TEXT_PLACEHOLDER,
         value: shown,
         onChange: (event: { readonly target: { readonly value: string } }): void => {
           setEdited(event.target.value);
+          setImported(false);
         },
-        // Focusing selects the whole list, because the reason somebody puts a
-        // cursor in a read-only-looking box of sixty lines is to copy all of it.
+        // Focusing selects the whole list only while showing the exported deck,
+        // so tapping back into a pasted list on touch/desktop never wipes the selection.
         onFocus: (event: { readonly target: { readonly select?: () => void } }): void => {
-          event.target.select?.();
+          if (edited === null) event.target.select?.();
         },
       }),
       createElement(
         'div',
-        { className: 'mtg-toolbar', role: 'group', 'aria-label': DECK_FILE_TITLE },
-        createElement('button', { type: 'button', className: 'mtg-btn', onClick: save }, SAVE_FILE_LABEL),
+        { className: 'mtg-toolbar', role: 'group', 'aria-label': heading },
         createElement(
           'button',
           { type: 'button', className: 'mtg-btn', 'data-variant': 'primary', onClick: load },
           LOAD_TEXT_LABEL,
         ),
-        edited === null
-          ? null
-          : createElement(
+        importing
+          ? createElement('button', { type: 'button', className: 'mtg-btn', onClick: paste }, PASTE_TEXT_LABEL)
+          : null,
+        imported && onDone !== undefined
+          ? createElement(
+              'button',
+              { type: 'button', className: 'mtg-btn', onClick: onDone },
+              DONE_IMPORT_LABEL,
+            )
+          : null,
+        createElement('button', { type: 'button', className: 'mtg-btn', onClick: save }, SAVE_FILE_LABEL),
+        showReset
+          ? createElement(
               'button',
               {
                 type: 'button',
@@ -180,10 +236,12 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
                 onClick: (): void => {
                   setEdited(null);
                   setMessage(null);
+                  setImported(false);
                 },
               },
               RESET_TEXT_LABEL,
-            ),
+            )
+          : null,
         createElement('label', { className: 'mtg-fact__label', htmlFor: 'mtg-deck-file' }, OPEN_FILE_LABEL),
         createElement('input', {
           id: 'mtg-deck-file',
@@ -195,7 +253,17 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
           },
         }),
       ),
-      message === null ? null : createElement('p', { className: 'mtg-saved-decks__note' }, message),
+      message === null
+        ? null
+        : createElement(
+            'p',
+            {
+              className: 'mtg-saved-decks__note',
+              role: message.tone === 'error' ? 'alert' : 'status',
+              'data-tone': message.tone === 'ok' ? 'positive' : 'negative',
+            },
+            message.text,
+          ),
     ),
   );
 }

@@ -38,6 +38,13 @@ import { rejection } from './rejection';
 import { FORGE_KEYWORDS } from './vocabulary-map';
 import { statBonusPerValues } from './board-count';
 
+const FORGE_AURA_ENCHANTS: ReadonlySet<string> = new Set([
+  'creature',
+  'artifactOrCreature',
+  'land',
+  'nonlandPermanent',
+]);
+
 /** Forge's live attached-host selector for the Aura's printed restriction. */
 function enchantedSelector(aura: Aura): string {
   return aura.enchant === 'creature' ? 'Creature.EnchantedBy' : 'Card.EnchantedBy';
@@ -54,17 +61,25 @@ function enchantKeyword(aura: Aura): string {
       return 'K:Enchant:Land';
     case 'nonlandPermanent':
       return 'K:Enchant:Permanent.nonLand:nonland permanent';
+    default:
+      throw new Error(`auraScript refuses enchant "${aura.enchant}" before this mapping`);
   }
 }
 
 type AuraHostNoun = 'creature' | 'permanent' | 'land' | 'nonland permanent';
 
 function auraHostNoun(aura: Aura): AuraHostNoun {
-  return aura.enchant === 'artifactOrCreature'
-    ? 'permanent'
-    : aura.enchant === 'nonlandPermanent'
-      ? 'nonland permanent'
-      : aura.enchant;
+  switch (aura.enchant) {
+    case 'artifactOrCreature':
+      return 'permanent';
+    case 'nonlandPermanent':
+      return 'nonland permanent';
+    case 'creature':
+    case 'land':
+      return aura.enchant;
+    default:
+      throw new Error(`auraScript refuses enchant "${aura.enchant}" before this mapping`);
+  }
 }
 
 /**
@@ -155,6 +170,19 @@ function modificationLine(
   path: string,
   svarPrefix: string,
 ): BodyResult {
+  if (modification.kind === 'blockOnlyCreaturesWithKeyword') {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'blockOnlyCreaturesWithKeyword on an Aura has no exact Forge export',
+        ),
+      ],
+    };
+  }
   if (isStaticAuraModification(modification)) {
     if (modification.kind === 'statBonus') {
       return {
@@ -194,7 +222,9 @@ function modificationLine(
         },
       };
     }
-    const forgeKeyword = FORGE_KEYWORDS[modification.keyword];
+    const forgeKeyword = (FORGE_KEYWORDS as Readonly<Record<string, string | undefined>>)[
+      modification.keyword
+    ];
     if (forgeKeyword === undefined) {
       return {
         ok: false,
@@ -244,9 +274,77 @@ function modificationLine(
     case 'cantBlock':
       return { ok: true, value: { mode: 'CantBlock', scopeParam: 'ValidCard', body: [] } };
     case 'cantActivateAbilities':
+      if (modification.exceptManaAbilities === true)
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              cardId,
+              path,
+              '"cantActivateAbilities" except mana abilities has no exact Forge CantBeActivated spelling here',
+            ),
+          ],
+        };
       return { ok: true, value: { mode: 'CantBeActivated', scopeParam: 'ValidCard', body: [] } };
     case 'cantBeBlocked':
       return { ok: true, value: { mode: 'CantBlockBy', scopeParam: 'ValidAttacker', body: [] } };
+    case 'grantKeywordAbilities':
+    case 'addCreatureType':
+    case 'addSupertype':
+    case 'setBaseCharacteristics':
+    case 'hostSubtypeBonusOrNoCombat':
+    case 'cantBeBlockedExceptBySubtype':
+    case 'becomesCreature':
+    case 'setBasePt':
+    case 'protectionFromEachColorKeepingAuras':
+    case 'mustBeBlockedByAll':
+    case 'setChosenBasicLandType':
+    case 'everyBasicLandType':
+    case 'cantBeBlockedByMoreThanOne':
+    case 'cantBeBlockedWhileControlsSubtype':
+    case 'statBonusPerHostControllerGraveyard':
+    case 'becomesBasicLandType':
+    case 'attacksEachCombatIfAble':
+    case 'addColorsAndCreatureType':
+    case 'loseKeyword':
+    case 'preventAllDamageByHost':
+    case 'grantKeywordIfHostControllerAlone':
+    case 'nontokenControlledCreaturesEnterAsCopyOfHost':
+    case 'preventCombatDamage':
+    case 'enchantedPlayerCreaturesStatBonus':
+    case 'enchantedPlayerCreaturesAttackEachCombat':
+    case 'cantAttackOrBlockAlone':
+    case 'enchantedPlayerCreaturesLoseAbilitiesAndBasePt':
+    case 'cantAttackOrBlockUnlessPay':
+    case 'activatedAbilitiesCostMore':
+    case 'cantBeBlockedExceptByFlyingOrReach':
+    case 'cantBlockCreaturesYouControl':
+    case 'goaded':
+    case 'preventAllCombatDamageToAndByHost':
+    case 'hostEnchantmentConditional':
+    case 'protectionFromChosenColorKeepingSelf':
+    case 'statBonusPerHostColors':
+    case 'statBonusPerAttachedToHost':
+    case 'asLongAsHostIsCreature':
+    case 'becomesColorlessForest':
+    case 'becomesBasicLandTypes':
+    case 'becomesDarksteelInsect':
+    case 'enchantedCreaturesYouControlBonus':
+    case 'hellbentStatBonus':
+    case 'domainStatBonus':
+    case 'redirectControllerDamageToHost':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            `Aura clause "${modification.kind}" has no Forge mapping`,
+          ),
+        ],
+      };
     case 'gainControl':
       // `Mind Control` is `Affected$ Card.EnchantedBy | GainControl$ You`, and
       // 34 of the 42 shipped control Auras write that exact scope. One writes
@@ -262,6 +360,38 @@ function modificationLine(
           body: params(['GainControl', 'You']),
           solo: true,
         },
+      };
+    case 'grantAnnihilator':
+    case 'grantDefender':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            `Aura modification ${modification.kind} has no exact source-attested Forge export mapping yet`,
+          ),
+        ],
+      };
+    case 'definePt':
+      return {
+        ok: false,
+        rejections: [
+          rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'definePt has no source-proven Forge spelling yet'),
+        ],
+      };
+    case 'setCreatureCharacteristics':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            `Aura clause "${modification.kind}" has no Forge mapping`,
+          ),
+        ],
       };
   }
 }
@@ -374,6 +504,19 @@ export function auraScript(
   cardId: string,
   path: string,
 ): AbilityScriptResult {
+  if (!FORGE_AURA_ENCHANTS.has(card.aura.enchant) || card.aura.umbraArmor === true) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'this Aura restriction or Umbra armor has no Forge mapping',
+        ),
+      ],
+    };
+  }
   const continuousEntries = card.aura.modifications.flatMap((modification, index) =>
     modification.kind === 'doesNotUntap' || modification.kind === 'grantTriggeredAbility'
       ? []

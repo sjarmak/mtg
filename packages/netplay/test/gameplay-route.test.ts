@@ -186,6 +186,13 @@ describe('the games routes', () => {
     const shape = await put(base, (await mint(base)).token, JSON.stringify({ ...wire(), seats: [] }));
     expect(shape.status).toBe(400);
     expect(shape.body['refused']).toBe('seats is not a list of two');
+    const policy = await put(
+      base,
+      (await mint(base)).token,
+      JSON.stringify({ ...wire(), botPolicy: 'other' }),
+    );
+    expect(policy.status).toBe(400);
+    expect(policy.body['refused']).toBe('botPolicy is not greedy or strong');
     const protocol = await put(base, (await mint(base)).token, JSON.stringify({ ...wire(), protocol: 2 }));
     expect(protocol.status).toBe(400);
     expect(protocol.body['refused']).toContain('protocol 2');

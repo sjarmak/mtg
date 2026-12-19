@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
-    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
+    "bridgeSha256": "38cab9a317a9e0c3d154297fc71bc8c2c06d779f3ac664275373d9298c2967f8",
+    "adapterSha256": "f74a5b260ed0e7d1786d82d9e07d385d3cc9ebc32686e0c8b2fe62d541ec6b7f",
     "protocolVersion": 2
   },
   "result": {
@@ -214,11 +214,11 @@
   "evidence": {
     "report": {
       "path": "vitest.json",
-      "sha256": "1203149f544089ee3f79a5b11733d5d7076b20353a858f4817c98c79e1af685f"
+      "sha256": "166d939a0cf5890ae75af1d3b9edaa5efb32ae12352d5946dc25004bf1446af5"
     },
     "usage": {
       "path": "snapshot-usage.jsonl",
-      "sha256": "144651ebc836ca4d003c4bc6281c673ed398abad823351e42fa8286fb659ffb2"
+      "sha256": "ba2c28cf88c67a35764876d71cd0f1b686e1e98b1f53b7f1bfd7069a003020e0"
     }
   }
 }

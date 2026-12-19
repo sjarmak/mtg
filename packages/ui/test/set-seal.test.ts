@@ -99,7 +99,7 @@ describe('the set seal', () => {
     // The flagship keeps the trisigil — the 2026-08-13 decision preserved
     // rather than reversed — as one entry in a table whose default arm is the
     // design. Three closed subpaths, nine vertices, the center left empty.
-    expect(Object.keys(SET_SEAL_MARKS)).toEqual(['XMP']);
+    expect(Object.keys(SET_SEAL_MARKS)).toEqual(['XMP', 'TKN']);
     const flagship = setSealPath('XMP', SCREEN_SEAL.cx, SCREEN_SEAL.cy, SCREEN_SEAL.radius);
     expect([...flagship.matchAll(/Z/g)]).toHaveLength(3);
     expect([...flagship.matchAll(/[ML]/g)]).toHaveLength(9);
@@ -110,6 +110,16 @@ describe('the set seal', () => {
     expect(setSealPath('xmp', SCREEN_SEAL.cx, SCREEN_SEAL.cy, SCREEN_SEAL.radius)).toBe(flagship);
     // An unregistered set is not that shape.
     expect(setSealPath('TGR', SCREEN_SEAL.cx, SCREEN_SEAL.cy, SCREEN_SEAL.radius)).not.toBe(flagship);
+  });
+
+  it('draws a token as a hollow diamond, not as the code every token carries', () => {
+    const { cx, cy, radius } = SCREEN_SEAL;
+    const token = setSealPath('TKN', cx, cy, radius);
+    expect([...token.matchAll(/Z/g)]).toHaveLength(4);
+    expect([...token.matchAll(/[ML]/g)]).toHaveLength(12);
+    expect(setSealPath('tkn', cx, cy, radius)).toBe(token);
+    expect(token).not.toBe(setSealPath('XMP', cx, cy, radius));
+    expect(token).not.toBe(setSealPath('TKM', cx, cy, radius));
   });
 
   it('refuses to paint nothing', () => {

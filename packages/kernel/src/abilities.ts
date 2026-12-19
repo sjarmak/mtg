@@ -43,12 +43,15 @@ import type {
   ActivatedAbility,
   Card,
   Condition,
+  Keyword,
+  KeywordAbility,
   LayeredStaticModification,
   StaticAbility,
   StaticBundleAbility,
 } from '@mtg/dsl';
 import {
   assertNever,
+  hasTransformBackFace,
   isGrantableKeywordAbilityKind,
   isLayeredStaticModification,
   ZERO_MANA_COST,
@@ -62,20 +65,27 @@ import type {
   PtDefiningEffect,
   PtModEffect,
   PtScaledModEffect,
+  PtSetEffect,
+  PtSharedCreatureTypeScaledModEffect,
   TypeChangeEffect,
 } from './continuous';
 import { objectFilter, onlyObject } from './continuous';
 import type { ObjectId, PlayerId } from './ids';
 import { continuousEffectId } from './ids';
 import { copiableCardOf, lastKnownCopiableCardOf } from './state';
-import type { GameState, StackEntry } from './state';
+import type { Emblem, GameState, StackEntry } from './state';
 import { targetObjectFilter } from './target-filter';
 import type { CharacteristicMap } from './characteristics';
-import { lookupObject } from './object-table';
+import { lookupObject, withObjects } from './object-table';
 
 /** Which permanents a scope reaches, as the filter the layer walk evaluates. */
-function staticFilterFor(ability: StaticAbility, source: ObjectId): ObjectFilter {
-  const subtypes = ability.subtype === null ? null : [ability.subtype];
+function staticFilterFor(ability: StaticAbility, source: ObjectId, chosenType?: string): ObjectFilter {
+  const subtypes =
+    ability.subtypeChosen === true
+      ? [chosenType ?? '']
+      : ability.subtype !== null
+        ? [ability.subtype]
+        : (ability.filter?.subtypes ?? null);
   const characteristics =
     ability.filter === undefined ? objectFilter({}) : targetObjectFilter(ability.filter);
   const token = ability.filter?.token ?? null;
@@ -101,11 +111,33 @@ function staticFilterFor(ability: StaticAbility, source: ObjectId): ObjectFilter
         token,
       });
     case 'landsYouControl':
-      return objectFilter({ ...characteristics, cardTypes: ['land'], controllerIsSource: true });
+      return objectFilter({ ...characteristics, cardTypes: ['land'], controllerIsSource: true, subtypes });
+    case 'permanentsYouControl':
+      return objectFilter({ ...characteristics, controllerIsSource: true, subtypes, token });
+    case 'otherPermanentsYouControl':
+      return objectFilter({
+        ...characteristics,
+        controllerIsSource: true,
+        excludeOids: [source],
+        subtypes,
+        token,
+      });
+    case 'creaturesOpponentsControl':
+      return objectFilter({
+        ...characteristics,
+        cardTypes: ['creature'],
+        controllerIsOpponentOfSource: true,
+        subtypes,
+        token,
+      });
     case 'allLands':
       return objectFilter({ ...characteristics, cardTypes: ['land'] });
     case 'allCreatures':
-      return objectFilter({ ...characteristics, cardTypes: ['creature'] });
+      return objectFilter({ ...characteristics, cardTypes: ['creature'], token });
+    case 'allPermanents':
+      return objectFilter({ ...characteristics, subtypes, token });
+    case 'pairedCreatures':
+      return objectFilter({ pairedWithSource: true });
     default:
       return assertNever(ability.scope, 'staticFilterFor');
   }
@@ -123,11 +155,16 @@ export interface RegisteredEffectCommon {
   readonly id: string;
   readonly timestamp: number;
   readonly sourceOid: ObjectId;
-  readonly duration: 'whileOnBattlefield' | 'whileAttached';
+  readonly duration: 'whileOnBattlefield' | 'whileAttached' | 'permanent';
   readonly affects: ObjectFilter;
   /** CR 611.2c: `null` unless the printed ability carries `enabledWhile`. */
   readonly enabledWhile: Condition | null;
   readonly requiresTapped?: true;
+  readonly requiresUntapped?: true;
+  readonly requiresAttacking?: true;
+  readonly requiresPlusOneCounter?: true;
+  readonly requiresAnyCounter?: true;
+  readonly requiresFaceDown?: true;
   readonly activeDuringOtherTurns?: true;
 }
 
@@ -175,7 +212,10 @@ function tallyCount(
       return tally;
     case 'countMatching':
       if ('zone' in tally && tally.zone === 'controllerGraveyard') {
-        return { kind: 'controllerGraveyardCreatures' };
+        return {
+          kind: 'controllerGraveyardCreatures',
+          ...(tally.filter.cardTypes === undefined ? {} : { cardTypes: tally.filter.cardTypes }),
+        };
       }
       return {
         kind: 'battlefield',
@@ -187,6 +227,14 @@ function tallyCount(
           excludeOids: tally.excludeSource === true ? [source] : null,
         }),
       };
+    case 'sourceCounters':
+      return { kind: 'sourceCounters', counter: tally.counter };
+    case 'sourceAttachments':
+      return { kind: 'sourceAttachments', attachment: tally.attachment };
+    case 'controlledLandsAndGraveyardLands':
+      return { kind: 'controlledLandsAndGraveyardLands' };
+    case 'playerPoisonCounters':
+      return { kind: 'playerPoisonCounters', whose: tally.whose };
     case 'countWithCounter':
       // The narrowing that is not a characteristic travels beside the filter
       // rather than inside it: `matchesFilter` answers an `ObjectFilter` off
@@ -211,6 +259,8 @@ function tallyCount(
           controllerIsSource: tally.whose !== 'each',
         }),
       };
+    case 'hostManaValue':
+      return { kind: 'hostManaValue' };
     default:
       return assertNever(tally, 'tallyCount');
   }
@@ -219,6 +269,7 @@ function tallyCount(
 export function effectForModification(
   modification: LayeredStaticModification,
   common: RegisteredEffectCommon,
+  chosenCreatureType?: string,
 ): ContinuousEffect {
   switch (modification.kind) {
     case 'statBonus': {
@@ -229,6 +280,24 @@ export function effectForModification(
         layer: '7c',
         power: modification.power,
         toughness: modification.toughness,
+      };
+      return effect;
+    }
+    case 'loseAndCantHaveKeyword': {
+      const kw = modification.keyword;
+      const isKa = isGrantableKeywordAbilityKind(kw);
+      const effect: AbilityChangeEffect = {
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: isKa ? [] : [kw],
+        removeKeywordAbilities: isKa ? [{ kind: kw }] : [],
+        ...(isKa ? { prohibitKeywordAbilities: [kw] } : { prohibitKeywords: [kw] }),
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
       };
       return effect;
     }
@@ -252,6 +321,10 @@ export function effectForModification(
           addKeywordAbilities.push({ kind: 'landwalk', landType: grant.landType });
         } else if (grant.kind === 'protection') {
           addKeywordAbilities.push({ kind: 'protection', quality: grant.quality });
+        } else if (grant.kind === 'defender') {
+          addKeywordAbilities.push({ kind: 'defender' });
+        } else if (grant.kind === 'ward') {
+          addKeywordAbilities.push({ kind: 'ward', mana: grant.mana });
         } else if (isGrantableKeywordAbilityKind(grant.keyword)) {
           addKeywordAbilities.push({ kind: grant.keyword });
         } else {
@@ -272,14 +345,25 @@ export function effectForModification(
       };
     }
     case 'grantTriggeredAbility':
+    case 'grantActivatedAbility':
+    case 'grantManaAbility':
     case 'grantAnyColorManaAbility': {
       const anyColorManaAbility: ActivatedAbility = {
         kind: 'activated',
         cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: false },
-        effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+        effects: [
+          {
+            kind: 'addMana',
+            produces:
+              modification.kind === 'grantManaAbility' ? modification.produces : ['W', 'U', 'B', 'R', 'G'],
+            amount: modification.kind === 'grantManaAbility' ? (modification.amount ?? 1) : 1,
+          },
+        ],
       };
       const addAbilities: readonly Ability[] =
-        modification.kind === 'grantTriggeredAbility' ? [modification.ability] : [anyColorManaAbility];
+        modification.kind === 'grantTriggeredAbility' || modification.kind === 'grantActivatedAbility'
+          ? [modification.ability]
+          : [anyColorManaAbility];
       return {
         ...common,
         kind: 'abilityChange',
@@ -333,6 +417,30 @@ export function effectForModification(
       };
       return effect;
     }
+    case 'becomesArtifactCreature': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: ['creature'],
+        removeTypes: [],
+        addSubtypes: [modification.subtype],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
+    case 'notACreature': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: ['creature'],
+        addSubtypes: [],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
     case 'addSubtype': {
       const effect: TypeChangeEffect = {
         ...common,
@@ -345,6 +453,110 @@ export function effectForModification(
       };
       return effect;
     }
+    case 'addChosenCreatureType': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: chosenCreatureType === undefined ? [] : [chosenCreatureType],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
+    case 'addColorsAndCreatureType': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: [modification.subtype],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
+    case 'addChosenBasicLandType': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [],
+        removeTypes: [],
+        addSubtypes: chosenCreatureType === undefined ? [] : [chosenCreatureType],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
+    case 'addCardType': {
+      const effect: TypeChangeEffect = {
+        ...common,
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: [modification.cardType],
+        removeTypes: [],
+        addSubtypes: [],
+        removeAllSubtypes: false,
+      };
+      return effect;
+    }
+    case 'statBonusPerSharedCreatureType': {
+      const effect: PtSharedCreatureTypeScaledModEffect = {
+        ...common,
+        kind: 'ptSharedCreatureTypeScaledMod',
+        layer: '7c',
+        power: modification.power,
+        toughness: modification.toughness,
+      };
+      return effect;
+    }
+    case 'gainActivatedAbilitiesOfOtherCreaturesWithCounter':
+      throw new Error(
+        'gainActivatedAbilitiesOfOtherCreaturesWithCounter is derived in layers.ts after layer 6',
+      );
+    case 'hasActivatedAbilitiesOfLinkedExile':
+    case 'hasActivatedAbilitiesOfExiledCreatureCards': {
+      // Handled dynamically in `abilitiesOf` (`layers.ts`) so linked cards stay live across zone updates.
+      const effect: AbilityChangeEffect = {
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+      };
+      return effect;
+    }
+    case 'animateOtherNonAuraEnchantments':
+      throw new Error('animateOtherNonAuraEnchantments is derived in layers.ts in layers 4 and 7b');
+    case 'grantKeywordToCombatPartners': {
+      const effect: AbilityChangeEffect = {
+        ...common,
+        kind: 'abilityChange',
+        layer: '6',
+        addKeywords: [modification.keyword],
+        addKeywordAbilities: [],
+        removeKeywords: [],
+        removeKeywordAbilities: [],
+        addAbilities: [],
+        prohibitActivation: false,
+        removeAll: false,
+      };
+      return effect;
+    }
+    case 'mayChooseNotToUntap':
+    case 'gainsActivatedAbilitiesFromAllGraveyardCreatures':
+    case 'landsWithCounterAreCreatures':
+      throw new Error(`${modification.kind} is a live static rule, not a registered layer effect`);
+    case 'removeKeywordAbility':
+    case 'statBonusFromLinkedExile':
+    case 'statBonusOfChosenColor':
+      throw new Error(`${modification.kind} is applied directly during characteristic derivation`);
     default:
       return assertNever(modification, 'effectForModification');
   }
@@ -364,18 +576,71 @@ function staticEffectFor(ability: StaticAbility, common: RegisteredEffectCommon)
   // effects and would survive a copy effect that replaces the source's text.
   if (
     modification.kind === 'addSubtype' ||
+    modification.kind === 'addChosenCreatureType' ||
+    modification.kind === 'addColorsAndCreatureType' ||
+    modification.kind === 'addChosenBasicLandType' ||
+    modification.kind === 'grantKeywordToCombatPartners' ||
+    modification.kind === 'removeKeywordAbility' ||
+    modification.kind === 'statBonusFromLinkedExile' ||
+    modification.kind === 'statBonusOfChosenColor' ||
+    modification.kind === 'becomesArtifactCreature' ||
+    modification.kind === 'notACreature' ||
     modification.kind === 'grantTriggeredAbility' ||
-    modification.kind === 'grantAnyColorManaAbility'
+    modification.kind === 'grantActivatedAbility' ||
+    modification.kind === 'grantManaAbility' ||
+    modification.kind === 'grantAnyColorManaAbility' ||
+    modification.kind === 'gainActivatedAbilitiesOfOtherCreaturesWithCounter' ||
+    modification.kind === 'hasActivatedAbilitiesOfExiledCreatureCards' ||
+    modification.kind === 'animateOtherNonAuraEnchantments' ||
+    modification.kind === 'mayChooseNotToUntap' ||
+    modification.kind === 'gainsActivatedAbilitiesFromAllGraveyardCreatures' ||
+    modification.kind === 'landsWithCounterAreCreatures' ||
+    (modification.kind === 'grantKeywordAbilities' &&
+      modification.grants.some(
+        (grant) => grant.kind === 'protection' && grant.quality.kind === 'chosenCreatureType',
+      ))
   ) {
     return null;
   }
   return effectForModification(modification, common);
 }
 
+export function levelBandStaticEffect(
+  ability: StaticAbility,
+  source: ObjectId,
+  timestamp: number,
+  id: string,
+): ContinuousEffect | null {
+  if (!isLayeredStaticModification(ability.modification)) return null;
+  return effectForModification(ability.modification, {
+    id,
+    timestamp,
+    sourceOid: source,
+    duration: 'whileOnBattlefield',
+    affects: staticFilterFor(ability, source),
+    enabledWhile: null,
+  });
+}
+
 type DerivedStaticLayerAbility = StaticAbility & {
   readonly modification: Extract<
     LayeredStaticModification,
-    { readonly kind: 'addSubtype' | 'grantTriggeredAbility' | 'grantAnyColorManaAbility' }
+    {
+      readonly kind:
+        | 'addSubtype'
+        | 'addChosenCreatureType'
+        | 'addColorsAndCreatureType'
+        | 'addChosenBasicLandType'
+        | 'grantKeywordToCombatPartners'
+        | 'becomesArtifactCreature'
+        | 'notACreature'
+        | 'grantTriggeredAbility'
+        | 'grantActivatedAbility'
+        | 'grantAnyColorManaAbility'
+        | 'grantManaAbility'
+        | 'gainActivatedAbilitiesOfOtherCreaturesWithCounter'
+        | 'hasActivatedAbilitiesOfExiledCreatureCards';
+    }
   >;
 };
 
@@ -394,8 +659,14 @@ export function isDerivedStaticLayerAbility(ability: Ability): ability is Derive
   return (
     ability.kind === 'static' &&
     (ability.modification.kind === 'addSubtype' ||
+      ability.modification.kind === 'addColorsAndCreatureType' ||
+      ability.modification.kind === 'becomesArtifactCreature' ||
+      ability.modification.kind === 'notACreature' ||
       ability.modification.kind === 'grantTriggeredAbility' ||
-      ability.modification.kind === 'grantAnyColorManaAbility')
+      ability.modification.kind === 'grantActivatedAbility' ||
+      ability.modification.kind === 'grantManaAbility' ||
+      ability.modification.kind === 'grantAnyColorManaAbility' ||
+      ability.modification.kind === 'hasActivatedAbilitiesOfExiledCreatureCards')
   );
 }
 
@@ -414,7 +685,7 @@ export function derivedStaticEffectsForLayer(
   map: CharacteristicMap,
   layer: ContinuousEffect['layer'],
 ): readonly ContinuousEffect[] {
-  if (layer !== '4' && layer !== '6' && layer !== '7c') return [];
+  if (layer !== '4' && layer !== '5' && layer !== '6' && layer !== '7b' && layer !== '7c') return [];
   const effects: ContinuousEffect[] = [];
   for (const source of state.battlefield) {
     const current = map.get(source);
@@ -423,7 +694,200 @@ export function derivedStaticEffectsForLayer(
     if (object?.battlefieldTimestamp === undefined) {
       throw new Error(`${source} is on the battlefield without a CR 613.7 timestamp`);
     }
+    if (layer === '4') {
+      const card = copiableCardOf(object);
+      if (card.kind === 'land' && card.eachLandIsAlsoBasicLandType !== undefined) {
+        effects.push({
+          id: `derived-urborg:${source}:${String(object.incarnation ?? 0)}`,
+          layer: '4',
+          kind: 'typeChange',
+          sourceOid: source,
+          duration: 'whileOnBattlefield',
+          timestamp: object.battlefieldTimestamp,
+          affects: objectFilter({ cardTypes: ['land'] }),
+          addTypes: [],
+          removeTypes: [],
+          addSubtypes: [card.eachLandIsAlsoBasicLandType],
+          removeAllSubtypes: false,
+          enabledWhile: null,
+        });
+      }
+    }
+    if (layer === '6' && object.attachedTo !== undefined) {
+      const host = object.attachedTo;
+      const hostChars = map.get(host);
+      if (hostChars !== undefined) {
+        if (current.cardTypes.includes('enchantment') && current.subtypes.includes('Aura')) {
+          const auraCard = object.card;
+          if (auraCard.kind === 'enchantment' && auraCard.aura !== undefined) {
+            for (const [mIdx, mod] of auraCard.aura.modifications.entries()) {
+              if (mod.kind !== 'grantKeywordIfHostControllerAlone') continue;
+              const otherCount = state.battlefield.filter((candidate) => {
+                if (candidate === host) return false;
+                const candChars = map.get(candidate);
+                return (
+                  candChars !== undefined &&
+                  candChars.controller === hostChars.controller &&
+                  candChars.cardTypes.includes('creature')
+                );
+              }).length;
+              if (otherCount === 0) {
+                const isAbility = (
+                  [
+                    'indestructible',
+                    'doubleStrike',
+                    'shroud',
+                    'hexproof',
+                    'intimidate',
+                    'infect',
+                  ] as readonly string[]
+                ).includes(mod.keyword);
+                effects.push({
+                  id: `derived-aura-alone:${source}:${String(object.incarnation ?? 0)}:${String(mIdx)}`,
+                  timestamp: object.battlefieldTimestamp,
+                  sourceOid: source,
+                  duration: 'whileAttached',
+                  affects: onlyObject(host),
+                  enabledWhile: null,
+                  kind: 'abilityChange',
+                  layer: '6',
+                  addKeywords: isAbility ? [] : [mod.keyword as Keyword],
+                  removeKeywords: [],
+                  addKeywordAbilities: isAbility ? [{ kind: mod.keyword } as KeywordAbility] : [],
+                  removeKeywordAbilities: [],
+                  addAbilities: [],
+                  prohibitActivation: false,
+                  removeAll: false,
+                });
+              }
+            }
+          }
+        }
+        for (const [aIdx, ab] of current.abilities.entries()) {
+          if (ab.kind !== 'activated' || ab.attach === undefined) continue;
+          for (const [mIdx, mod] of ab.attach.modifications.entries()) {
+            if (mod.kind !== 'grantKeywordIfHostHasSubtype') continue;
+            if (!mod.subtypes.some((subtype) => hostChars.subtypes.includes(subtype))) continue;
+            const isAbility = (
+              [
+                'indestructible',
+                'doubleStrike',
+                'shroud',
+                'hexproof',
+                'intimidate',
+                'infect',
+              ] as readonly string[]
+            ).includes(mod.keyword);
+            effects.push({
+              id: `derived-equip-subtype:${source}:${String(object.incarnation ?? 0)}:${String(aIdx)}:${String(mIdx)}`,
+              timestamp: object.battlefieldTimestamp,
+              sourceOid: source,
+              duration: 'whileAttached',
+              affects: onlyObject(host),
+              enabledWhile: null,
+              kind: 'abilityChange',
+              layer: '6',
+              addKeywords: isAbility ? [] : [mod.keyword as Keyword],
+              removeKeywords: [],
+              addKeywordAbilities: isAbility ? [{ kind: mod.keyword } as KeywordAbility] : [],
+              removeKeywordAbilities: [],
+              addAbilities: [],
+              prohibitActivation: false,
+              removeAll: false,
+            });
+          }
+        }
+      }
+    }
     for (const [abilityIndex, ability] of current.abilities.entries()) {
+      if (
+        ability.kind === 'static' &&
+        ability.modification.kind === 'addColorsAndCreatureType' &&
+        layer === '5'
+      ) {
+        effects.push({
+          id: `derived-static-color:${source}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}`,
+          timestamp: object.battlefieldTimestamp,
+          sourceOid: source,
+          duration: 'whileOnBattlefield',
+          affects: staticFilterFor(ability, source),
+          enabledWhile: ability.enabledWhile ?? null,
+          kind: 'colorChange',
+          layer: '5',
+          setColors: null,
+          addColors: ability.modification.colors,
+        });
+        continue;
+      }
+      if (
+        ability.kind === 'static' &&
+        ability.modification.kind === 'hasActivatedAbilitiesOfExiledCreatureCards' &&
+        layer === '6'
+      ) {
+        const granted: Ability[] = [];
+        for (const ref of object.linkedExile ?? []) {
+          const exiled = lookupObject(state.objects, ref.oid);
+          if (exiled?.zone !== 'exile' || exiled.linkedExileId !== ref.linkId) continue;
+          if (exiled.card.kind !== 'creature') continue;
+          for (const exiledAbility of exiled.card.abilities) {
+            if (exiledAbility.kind === 'activated') granted.push(exiledAbility);
+          }
+        }
+        if (granted.length > 0) {
+          effects.push({
+            id: `derived-exiled-activated:${source}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}`,
+            timestamp: object.battlefieldTimestamp,
+            sourceOid: source,
+            duration: 'whileOnBattlefield',
+            affects: staticFilterFor(ability, source),
+            enabledWhile: ability.enabledWhile ?? null,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [],
+            removeKeywords: [],
+            addKeywordAbilities: [],
+            removeKeywordAbilities: [],
+            addAbilities: granted,
+            prohibitActivation: false,
+            removeAll: false,
+          });
+        }
+        continue;
+      }
+      if (
+        ability.kind === 'static' &&
+        ability.modification.kind === 'grantKeywordAbilities' &&
+        layer === '6' &&
+        ability.modification.grants.some(
+          (grant) => grant.kind === 'protection' && grant.quality.kind === 'chosenCreatureType',
+        )
+      ) {
+        const chosen = object.chosenCreatureType;
+        if (chosen !== undefined) {
+          effects.push({
+            id: `derived-chosen-prot:${source}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}`,
+            timestamp: object.battlefieldTimestamp,
+            sourceOid: source,
+            duration: 'whileOnBattlefield',
+            affects: staticFilterFor(ability, source),
+            enabledWhile: ability.enabledWhile ?? null,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [],
+            removeKeywords: [],
+            addKeywordAbilities: ability.modification.grants.map((grant) =>
+              grant.kind === 'protection' && grant.quality.kind === 'chosenCreatureType'
+                ? { kind: 'protection', quality: { kind: 'subtype', subtype: chosen } }
+                : (grant as unknown as KeywordAbility),
+            ),
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          });
+        }
+        continue;
+      }
       if (ability.kind === 'staticBundle') {
         for (const [modificationIndex, modification] of ability.modifications.entries()) {
           for (const [subjectIndex, affects] of staticBundleFilters(ability, source).entries()) {
@@ -441,27 +905,151 @@ export function derivedStaticEffectsForLayer(
         continue;
       }
       if (layer === '7c') continue;
-      if (!isDerivedStaticLayerAbility(ability)) continue;
       if (
-        (layer === '4' && ability.modification.kind !== 'addSubtype') ||
-        (layer === '6' &&
-          ability.modification.kind !== 'grantTriggeredAbility' &&
-          ability.modification.kind !== 'grantAnyColorManaAbility')
+        layer === '6' &&
+        ability.kind === 'staticGameRule' &&
+        ability.rule === 'aurasOnControlledPermanentsHaveUmbraArmor'
       ) {
+        const auraOids = state.battlefield.filter((candidate) => {
+          const attachedTo = lookupObject(state.objects, candidate)?.attachedTo;
+          if (attachedTo === undefined) return false;
+          return (
+            map.get(candidate)?.subtypes.includes('Aura') === true &&
+            map.get(attachedTo)?.controller === current.controller
+          );
+        });
+        if (auraOids.length > 0) {
+          effects.push({
+            id: `derived-static:${source}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}:umbra-armor`,
+            timestamp: object.battlefieldTimestamp,
+            sourceOid: source,
+            duration: 'whileOnBattlefield',
+            affects: objectFilter({ oids: auraOids }),
+            enabledWhile: null,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [],
+            removeKeywords: [],
+            addKeywordAbilities: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            grantUmbraArmor: true,
+            removeAll: false,
+          });
+        }
         continue;
       }
-      const incarnation = object.incarnation ?? 0;
-      effects.push(
-        effectForModification(ability.modification, {
-          id: `derived-static:${source}:${incarnation}:${abilityIndex}`,
+      if (!isDerivedStaticLayerAbility(ability)) continue;
+      if (layer === '7b') {
+        if (ability.modification.kind !== 'becomesArtifactCreature') continue;
+        const incarnation = object.incarnation ?? 0;
+        const base: PtSetEffect = {
+          id: `derived-static:${source}:${incarnation}:${abilityIndex}:pt`,
           timestamp: object.battlefieldTimestamp,
           sourceOid: source,
           duration: 'whileOnBattlefield',
           affects: staticFilterFor(ability, source),
           enabledWhile: ability.enabledWhile ?? null,
-          ...(ability.filter?.tapped === true ? { requiresTapped: true } : {}),
-          ...(ability.activeDuring === 'turnsOtherThanYours' ? { activeDuringOtherTurns: true } : {}),
-        }),
+          kind: 'ptSet',
+          layer: '7b',
+          power: ability.modification.power,
+          toughness: ability.modification.toughness,
+        };
+        effects.push(base);
+        continue;
+      }
+      if (
+        layer === '6' &&
+        ability.modification.kind === 'becomesArtifactCreature' &&
+        ability.modification.keywords !== undefined &&
+        ability.modification.keywords.length > 0
+      ) {
+        const incarnation = object.incarnation ?? 0;
+        const grant: AbilityChangeEffect = {
+          id: `derived-static:${source}:${incarnation}:${abilityIndex}:kw`,
+          timestamp: object.battlefieldTimestamp,
+          sourceOid: source,
+          duration: 'whileOnBattlefield',
+          affects: staticFilterFor(ability, source),
+          enabledWhile: ability.enabledWhile ?? null,
+          kind: 'abilityChange',
+          layer: '6',
+          addKeywords: ability.modification.keywords,
+          removeKeywords: [],
+          addKeywordAbilities: [],
+          removeKeywordAbilities: [],
+          addAbilities: [],
+          prohibitActivation: false,
+          removeAll: false,
+        };
+        effects.push(grant);
+        continue;
+      }
+      if (
+        (layer === '4' &&
+          ability.modification.kind !== 'addSubtype' &&
+          ability.modification.kind !== 'addChosenCreatureType' &&
+          ability.modification.kind !== 'addColorsAndCreatureType' &&
+          ability.modification.kind !== 'addChosenBasicLandType' &&
+          ability.modification.kind !== 'becomesArtifactCreature' &&
+          ability.modification.kind !== 'notACreature') ||
+        (layer === '6' &&
+          ability.modification.kind !== 'grantTriggeredAbility' &&
+          ability.modification.kind !== 'grantActivatedAbility' &&
+          ability.modification.kind !== 'grantManaAbility' &&
+          ability.modification.kind !== 'grantAnyColorManaAbility' &&
+          ability.modification.kind !== 'grantKeywordToCombatPartners')
+      ) {
+        continue;
+      }
+      const incarnation = object.incarnation ?? 0;
+      if (ability.modification.kind === 'grantKeywordToCombatPartners') {
+        const partners = new Set<ObjectId>();
+        for (const block of state.combat.blocks) {
+          if (block.attacker === source) {
+            for (const b of block.blockers) partners.add(b);
+          } else if (block.blockers.includes(source)) {
+            partners.add(block.attacker);
+          }
+        }
+        if (partners.size === 0) continue;
+        effects.push(
+          effectForModification(ability.modification, {
+            id: `derived-static:${source}:${incarnation}:${abilityIndex}`,
+            timestamp: object.battlefieldTimestamp,
+            sourceOid: source,
+            duration: 'whileOnBattlefield',
+            affects: objectFilter({ oids: [...partners] }),
+            enabledWhile: ability.enabledWhile ?? null,
+          }),
+        );
+        continue;
+      }
+      const chosenType =
+        ability.modification.kind === 'addChosenBasicLandType'
+          ? object.chosenBasicLandType
+          : object.chosenCreatureType;
+      effects.push(
+        effectForModification(
+          ability.modification,
+          {
+            id: `derived-static:${source}:${incarnation}:${abilityIndex}`,
+            timestamp: object.battlefieldTimestamp,
+            sourceOid: source,
+            duration: 'whileOnBattlefield',
+            affects: staticFilterFor(ability, source),
+            enabledWhile: ability.enabledWhile ?? null,
+            ...(ability.filter?.tapped === true ? { requiresTapped: true } : {}),
+            ...(ability.filter?.untapped === true ? { requiresUntapped: true } : {}),
+            ...(ability.filter?.attacking === true ? { requiresAttacking: true } : {}),
+            ...(ability.filter?.plusOneCounter === true ? { requiresPlusOneCounter: true } : {}),
+            ...(ability.filter?.anyCounter === true ? { requiresAnyCounter: true } : {}),
+            ...(ability.filter?.faceDown === true ? { requiresFaceDown: true } : {}),
+            ...(ability.activeDuring === 'turnsOtherThanYours' ? { activeDuringOtherTurns: true } : {}),
+          },
+          chosenType,
+        ),
       );
     }
   }
@@ -477,7 +1065,12 @@ export function derivedStaticEffectsForLayer(
  * player and game rules register through their dedicated rule seams. None is a
  * layer-system continuous effect to register here or expire on departure.
  */
-function continuousEffectsFor(ability: Ability, source: ObjectId, counter: number): ContinuousEffect | null {
+function continuousEffectsFor(
+  ability: Ability,
+  source: ObjectId,
+  counter: number,
+  chosenType?: string,
+): ContinuousEffect | null {
   switch (ability.kind) {
     case 'static':
       return staticEffectFor(ability, {
@@ -487,13 +1080,17 @@ function continuousEffectsFor(ability: Ability, source: ObjectId, counter: numbe
         timestamp: counter,
         sourceOid: source,
         duration: 'whileOnBattlefield',
-        affects: staticFilterFor(ability, source),
+        affects: staticFilterFor(ability, source, chosenType),
         // `enabledWhile` is optional on `StaticAbility` (`@mtg/dsl` `abilities.ts`
         // explains why); an absent key means the same thing an explicit `null`
         // does, so this is the one place that normalizes it before it reaches a
         // `ContinuousEffect`, where the field is required.
         enabledWhile: ability.enabledWhile ?? null,
         ...(ability.filter?.tapped === true ? { requiresTapped: true } : {}),
+        ...(ability.filter?.untapped === true ? { requiresUntapped: true } : {}),
+        ...(ability.filter?.attacking === true ? { requiresAttacking: true } : {}),
+        ...(ability.filter?.plusOneCounter === true ? { requiresPlusOneCounter: true } : {}),
+        ...(ability.filter?.faceDown === true ? { requiresFaceDown: true } : {}),
         ...(ability.activeDuring === 'turnsOtherThanYours' ? { activeDuringOtherTurns: true } : {}),
       });
     case 'triggered':
@@ -503,6 +1100,7 @@ function continuousEffectsFor(ability: Ability, source: ObjectId, counter: numbe
     case 'stateTriggered':
     case 'staticBundle':
     case 'staticActivationRule':
+    case 'exertOnAttack':
       return null;
     default:
       return assertNever(ability, 'continuousEffectsFor');
@@ -523,15 +1121,44 @@ export interface StaticRegistration {
  * for a zone change; `scenario()` calls it too, because a position the builder
  * states must be a position the kernel could have reached (`scenario.ts`).
  */
-export function staticEffectsFor(card: Card, source: ObjectId, nextId: number): StaticRegistration {
+export function staticEffectsFor(
+  card: Card,
+  source: ObjectId,
+  nextId: number,
+  chosenType?: string,
+): StaticRegistration {
   if (card.abilities.length === 0) return { effects: [], nextId };
   const effects: ContinuousEffect[] = [];
   let counter = nextId;
   for (const ability of card.abilities) {
-    const effect = continuousEffectsFor(ability, source, counter);
+    const effect = continuousEffectsFor(ability, source, counter, chosenType);
     if (effect === null) continue;
     effects.push(effect);
     counter += 1;
+  }
+  return { effects, nextId: counter };
+}
+
+export function emblemStaticEffects(emblem: Emblem, timestamp: number): StaticRegistration {
+  if (!('abilities' in emblem.spec)) return { effects: [], nextId: timestamp };
+  const effects: ContinuousEffect[] = [];
+  let counter = timestamp;
+  for (const { modifications, ...subject } of emblem.spec.abilities) {
+    const scope = staticFilterFor({ ...subject, modification: modifications[0]! }, emblem.id);
+    const affects = { ...scope, controller: emblem.controller, controllerIsSource: false };
+    for (const modification of modifications) {
+      effects.push(
+        effectForModification(modification, {
+          id: continuousEffectId(counter),
+          timestamp,
+          sourceOid: emblem.id,
+          duration: 'permanent',
+          affects,
+          enabledWhile: null,
+        }),
+      );
+      counter += 1;
+    }
   }
   return { effects, nextId: counter };
 }
@@ -546,7 +1173,8 @@ export function effectsRegisteredBy(
       effect.sourceOid === source &&
       (effect.duration === 'whileOnBattlefield' ||
         effect.duration === 'whileAttached' ||
-        effect.duration === 'whileSourceAndSubjectRemain'),
+        effect.duration === 'whileSourceAndSubjectRemain' ||
+        effect.duration === 'whileSourceRemainsTapped'),
   );
 }
 
@@ -565,13 +1193,35 @@ export function effectsRegisteredBy(
 export function registerStatics(state: GameState, oid: ObjectId): GameState {
   const object = lookupObject(state.objects, oid);
   if (object === undefined) return state;
-  const registration = staticEffectsFor(copiableCardOf(object), oid, state.nextId);
+  const registration = staticEffectsFor(copiableCardOf(object), oid, state.nextId, object.chosenCreatureType);
   if (registration.effects.length === 0) return state;
+  const timestamp = object.battlefieldTimestamp;
+  const effects =
+    hasTransformBackFace(object.card) && timestamp !== undefined
+      ? registration.effects.map((effect) => ({ ...effect, timestamp, registeredFaceStatic: true as const }))
+      : registration.effects;
   return {
     ...state,
-    continuous: [...state.continuous, ...registration.effects],
+    continuous: [...state.continuous, ...effects],
     nextId: registration.nextId,
   };
+}
+
+export function refreshTransformStatics(state: GameState, oid: ObjectId): GameState {
+  const object = lookupObject(state.objects, oid);
+  if (object?.zone !== 'battlefield') return state;
+  const timestamp = state.nextId;
+  return registerStatics(
+    {
+      ...state,
+      objects: withObjects(state.objects, { [oid]: { ...object, battlefieldTimestamp: timestamp } }),
+      continuous: state.continuous.filter(
+        (effect) => effect.sourceOid !== oid || !effect.registeredFaceStatic,
+      ),
+      nextId: timestamp + 1,
+    },
+    oid,
+  );
 }
 
 /**
@@ -593,6 +1243,7 @@ export function abilityAt(state: GameState, oid: ObjectId, index: number): Abili
 export function stackedAbilityAt(state: GameState, entry: StackEntry): Ability | undefined {
   const reference = entry.ability;
   if (reference === null) return undefined;
+  if (entry.emblemTrigger !== undefined) return entry.emblemTrigger;
   return entry.sourceCard === undefined
     ? abilityAt(state, reference.sourceOid, reference.index)
     : entry.sourceCard.abilities[reference.index];

@@ -18,6 +18,9 @@
  */
 import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { Card } from '../../card/Card';
+import type { CardArt } from '../../card/ArtSlot';
+import { castInspectLabel } from './cast-panel';
 import { choiceButton, choiceLabel } from './choice-button';
 import type { PlayChoice } from './prompt';
 import type { StepAsk, StepMember, StepOption, StepPlan, StepStage } from './steps';
@@ -76,7 +79,7 @@ function boardHint(stage: StepAsk): string | null {
   const players = members.some((member) => member.target?.kind === 'player');
   if (!cards && !players) return null;
   const what = cards && players ? 'card or player' : cards ? 'card' : 'player';
-  return `Tap a highlighted ${what}, or choose below.`;
+  return `Choose a highlighted ${what}.`;
 }
 
 function memberButton(
@@ -84,7 +87,18 @@ function memberButton(
   pressed: boolean | null,
   focus: boolean,
   onPress: (member: StepMember) => void,
+  art: CardArt | null = null,
 ): ReactElement {
+  if (member.face !== undefined) {
+    return createElement(Card, {
+      key: member.key,
+      card: member.face,
+      art: 'modalLand' in member.face && member.face.modalLand !== undefined ? art : null,
+      size: 'board',
+      autoFocus: focus,
+      onSelect: () => onPress(member),
+    });
+  }
   return createElement(
     'button',
     {
@@ -101,8 +115,11 @@ function memberButton(
   );
 }
 
-function askBody(stage: StepAsk, onPress: (member: StepMember) => void): ReactNode {
+function askBody(stage: StepAsk, { onPress, cardChoices, sourceArt }: StepPanelInput): ReactNode {
   const grouped = stage.facet.kind !== 'one';
+  const faces = stage.candidates.some((member) => member.face !== undefined);
+  const actions = stage.facet.id === 'move' && !faces;
+  const art = faces ? (sourceArt ?? null) : null;
   // A set's chosen members stay pressable so a second press takes one back,
   // which is the same toggle a second click on its card makes. A sequence's
   // members are positions, so they are listed in order and Back undoes one.
@@ -110,7 +127,9 @@ function askBody(stage: StepAsk, onPress: (member: StepMember) => void): ReactNo
     stage.chosen.length === 0
       ? null
       : stage.facet.kind === 'set'
-        ? stage.chosen.map((member) => memberButton(member, true, false, onPress))
+        ? stage.chosen
+            .filter((member) => member.target === null || member.target.kind === 'player')
+            .map((member) => memberButton(member, true, false, onPress))
         : [
             createElement(
               'ol',
@@ -129,18 +148,29 @@ function askBody(stage: StepAsk, onPress: (member: StepMember) => void): ReactNo
       stage.targetCount !== undefined
         ? `Choose ${stage.targetCount.min < stage.targetCount.max ? 'up to ' : ''}${String(stage.targetCount.max)} targets: ${String(stage.chosen.length)}/${String(stage.targetCount.max)}`
         : stage.cardCount === undefined
-          ? stage.facet.ask
+          ? faces
+            ? 'Choose a face to play'
+            : stage.facet.ask
           : `${stage.facet.ask}: ${String(stage.chosen.length)}/${String(stage.cardCount)}`,
     ),
     boardHint(stage) === null ? null : createElement('p', { className: 'mtg-steps__hint' }, boardHint(stage)),
     summary(stage.summary),
     createElement(
       'div',
-      { className: 'mtg-picker__list' },
+      {
+        className: 'mtg-picker__list',
+        'data-card-options': faces ? '' : undefined,
+        'data-action-options': actions ? '' : undefined,
+      },
       ...(chosen ?? []),
-      ...stage.candidates.map((member, at) =>
-        memberButton(member, grouped ? false : null, at === 0, onPress),
-      ),
+      ...stage.candidates
+        .filter(
+          (member) =>
+            member.target === null ||
+            member.target.kind === 'player' ||
+            cardChoices?.has(member.key) === true,
+        )
+        .map((member, at) => memberButton(member, grouped ? false : null, at === 0, onPress, art)),
     ),
   );
 }
@@ -158,7 +188,7 @@ function submitChoice(plan: StepPlan, option: StepOption, label: string): PlayCh
 function stageBody(plan: StepPlan, stage: StepStage, input: StepPanelInput): ReactNode {
   switch (stage.kind) {
     case 'ask':
-      return askBody(stage, input.onPress);
+      return askBody(stage, input);
     case 'confirm':
       return createElement(
         Fragment,
@@ -168,7 +198,15 @@ function stageBody(plan: StepPlan, stage: StepStage, input: StepPanelInput): Rea
         createElement(
           'div',
           { className: 'mtg-picker__list' },
-          choiceButton(submitChoice(plan, stage.option, plan.verb), input.onChoose, true),
+          choiceButton(
+            submitChoice(
+              plan,
+              stage.option,
+              stage.option.kind === 'playLand' ? stage.option.label : plan.verb,
+            ),
+            input.onChoose,
+            true,
+          ),
         ),
       );
     case 'choose':
@@ -195,6 +233,8 @@ function stageBody(plan: StepPlan, stage: StepStage, input: StepPanelInput): Rea
 export interface StepPanelInput {
   readonly plan: StepPlan;
   readonly stage: StepStage;
+  readonly sourceArt?: CardArt | null | undefined;
+  readonly cardChoices?: ReadonlySet<string> | undefined;
   /** Answers the open question with one member (or, for a group, toggles it). */
   readonly onPress: (member: StepMember) => void;
   /** Closes a group question at the members picked so far. */
@@ -226,13 +266,14 @@ export function stepPanel(input: StepPanelInput): ReactElement {
     'div',
     {
       className: 'mtg-picker mtg-cast mtg-steps',
+      'data-stage': stage.kind,
       role: 'group',
       'aria-label': stepLabel(plan.title),
     },
     createElement('span', { className: 'mtg-picker__title' }, plan.title),
     stepList(stage),
     stageBody(plan, stage, input),
-    onBack === null && onCancel === null && done === null
+    onBack === null && onCancel === null && done === null && plan.source === null
       ? null
       : createElement(
           'div',
@@ -244,6 +285,19 @@ export function stepPanel(input: StepPanelInput): ReactElement {
                 'button',
                 { type: 'button', className: 'mtg-btn', onClick: onBack },
                 STEP_BACK_LABEL,
+              ),
+          plan.source === null
+            ? null
+            : createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn',
+                  'aria-label': castInspectLabel(plan.title),
+                  'data-permanent-key': plan.source,
+                  'data-inspect-full': true,
+                },
+                'Inspect',
               ),
           onCancel === null
             ? null
@@ -272,7 +326,9 @@ export function pluralTargetPanel(
     createElement(
       'div',
       { className: 'mtg-picker__list' },
-      ...choices.map((choice) => choiceButton(choice, onChoose)),
+      ...choices
+        .filter((choice) => (choice.aimedAt?.length ?? 0) === 0)
+        .map((choice) => choiceButton(choice, onChoose)),
     ),
     createElement(
       'div',

@@ -874,9 +874,8 @@ function validatePoolsAndDecks(artifact: SealedCalibrationArtifact, context: z.R
         landSources.set(landColor, (landSources.get(landColor) ?? 0) + 1);
       }
     }
-    for (const colorValue of COLORS) {
-      const retainedSources = deck.manaReports.find((report) => report.color === colorValue)?.sources ?? 0;
-      if (retainedSources !== landSources.get(colorValue)) {
+    for (const report of deck.manaReports) {
+      if (report.sources !== landSources.get(report.color)) {
         issue(
           context,
           ['decks', deckOffset, 'manaReports'],

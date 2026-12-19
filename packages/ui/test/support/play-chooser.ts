@@ -11,17 +11,19 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { PLAY_GENERATE_LABEL, PLAY_RESUME_LABEL } from '../../src/routes/play/SealedChooser';
 
-/** Opens a fresh pool from the Sealed section. */
 export function generateSealed(): void {
   fireEvent.click(screen.getByRole('button', { name: PLAY_GENERATE_LABEL }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
 }
 
 /** Reopens the stored pool. Throws when the section is not offering one. */
 export function resumeSealed(): void {
-  fireEvent.click(screen.getByRole('button', { name: PLAY_RESUME_LABEL }));
+  fireEvent.change(screen.getByRole('combobox', { name: PLAY_RESUME_LABEL }), {
+    target: { value: 'resume' },
+  });
 }
 
 /** Whether the Sealed section is offering a stored pool at all. */
 export function offersResume(): boolean {
-  return screen.queryByRole('button', { name: PLAY_RESUME_LABEL }) !== null;
+  return screen.queryByRole('combobox', { name: PLAY_RESUME_LABEL }) !== null;
 }

@@ -2,8 +2,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { findForgeInstall } from '../install';
 import { FORGE_BRIDGE_PROTOCOL_VERSION } from './protocol';
+import { findStockForgeInstall } from './stock-install';
 
 export interface ForgeRuntimeIdentityOptions {
   readonly forgeHome: string;
@@ -57,7 +57,7 @@ function bridgeDigest(bridge: ForgeRuntimeIdentityOptions['bridge']): string {
  * No cache: editing bytes at the same path must invalidate the next measurement.
  */
 export function measureForgeRuntime(options: ForgeRuntimeIdentityOptions): ForgeRuntimeIdentity {
-  const install = findForgeInstall({ forgeHome: options.forgeHome });
+  const install = findStockForgeInstall(options.forgeHome);
   if (install === null) throw new Error('Forge is not installed at the selected home.');
   return {
     forgeVersion: install.version,

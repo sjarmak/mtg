@@ -865,14 +865,20 @@ describe('the rendered log on a two-human table', () => {
   it('says how much it is holding back, and holds nothing back at the top', () => {
     renderAt(0);
     openLog();
-    const hidden = text(screen.getByText(/\d+ hidden/));
-    expect(Number(hidden.split(' ')[0])).toBeGreaterThan(0);
+    const shown = (): number => {
+      const head = screen.getByRole('button', { name: /^Game log, \d+ entr/ });
+      return Number(attr(head, 'aria-label')?.match(/\d+/)?.[0]);
+    };
+    const hidden = (): number => Number(text(screen.getByText(/\d+ hidden/)).split(' ')[0]);
+    const storyTotal = shown() + hidden();
 
     fireEvent.click(screen.getByRole('button', { name: DENSITY_LABELS.detail }));
-    expect(Number(text(screen.getByText(/\d+ hidden/)).split(' ')[0])).toBeGreaterThan(0);
+    const detailTotal = shown() + hidden();
 
     fireEvent.click(screen.getByRole('button', { name: EVERY_EVENT_LABEL }));
     expect(screen.getByText('nothing hidden')).toBeTruthy();
+    expect(storyTotal).toBe(shown());
+    expect(detailTotal).toBe(shown());
   });
 
   it('leaves the legal-move rail exactly where it was', () => {
@@ -926,12 +932,13 @@ describe('the log is navigable rather than announced', () => {
       }),
     );
     const shut = screen.getByRole('status', { name: GAME_LOG_STATUS_LABEL });
+    const announced = text(shut);
     // The entry number is what makes two identical events in a row two
     // announcements rather than one; GameLog.ts carries why.
     expect(text(shut)).toMatch(/^Log entry \d+: .+\.$/);
     expect(attr(shut, 'aria-live')).toBe('polite');
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${GAME_LOG_LABEL},`) }));
-    expect(text(screen.getByRole('status', { name: GAME_LOG_STATUS_LABEL }))).toMatch(/^Log entry \d+: /);
+    expect(text(screen.getByRole('status', { name: GAME_LOG_STATUS_LABEL }))).toBe(announced);
   });
 });
 

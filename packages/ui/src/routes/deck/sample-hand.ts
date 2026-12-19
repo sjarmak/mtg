@@ -48,11 +48,12 @@ export interface SampleDeal {
 }
 
 /**
- * Deals from a library of `size` cards. `mulligans` reshuffles that many times
- * after the first deal, continuing one generator, and the last shuffle is the
- * one dealt from. Positions rather than cards, because a deck holds copies.
+ * Returns the full shuffled permutation of library positions `[0..size-1]`.
+ * `mulligans` reshuffles that many times after the first deal, continuing one
+ * generator, so the last shuffle is the one dealt from. Shared by the sample
+ * hand panel and the paired-seed swap comparator so every quoted seed agrees.
  */
-export function dealSample(size: number, seed: string, mulligans: number): SampleDeal {
+export function shuffleSequence(size: number, seed: string, mulligans: number): readonly number[] {
   let rng = createRng(seed);
   let order: readonly number[] = [];
   for (let deal = 0; deal <= mulligans; deal += 1) {
@@ -63,6 +64,16 @@ export function dealSample(size: number, seed: string, mulligans: number): Sampl
     order = shuffled;
     rng = next;
   }
+  return order;
+}
+
+/**
+ * Deals from a library of `size` cards. `mulligans` reshuffles that many times
+ * after the first deal, continuing one generator, and the last shuffle is the
+ * one dealt from. Positions rather than cards, because a deck holds copies.
+ */
+export function dealSample(size: number, seed: string, mulligans: number): SampleDeal {
+  const order = shuffleSequence(size, seed, mulligans);
   return { hand: order.slice(0, HAND_SIZE), draw: order[HAND_SIZE] ?? null };
 }
 
@@ -157,6 +168,7 @@ export function castingLine(reading: CastabilityReading): string {
   const lands = `${plural(reading.lands, 'land')}.`;
   const turn = `turn ${String(CASTABLE_BY_TURN)}`;
   if (reading.castable) return `${lands} Casts a spell by ${turn}.`;
-  if (reading.colorBlocked) return `${lands} A spell costs little enough by ${turn}, but these lands cannot pay its colors.`;
+  if (reading.colorBlocked)
+    return `${lands} A spell costs little enough by ${turn}, but these lands cannot pay its colors.`;
   return `${lands} Casts nothing by ${turn}.`;
 }

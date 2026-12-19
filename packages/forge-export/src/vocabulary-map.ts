@@ -36,7 +36,7 @@ import type {
   TargetSlotFilter,
   TriggerCondition,
 } from '@mtg/dsl';
-import { PERMANENT_CARD_KINDS, assertNever } from '@mtg/dsl';
+import { COLORS, PERMANENT_CARD_KINDS, assertNever } from '@mtg/dsl';
 import type { ForgeParam } from './script-text';
 
 /** Forge `K:` keyword names (`res/cardsfolder`, e.g. Serra Angel's `K:Flying`). */
@@ -72,6 +72,12 @@ export const FORGE_GRANTABLE_KEYWORDS: Readonly<Record<GrantableKeyword, string>
   shroud: 'Shroud',
   hexproof: 'Hexproof',
   intimidate: 'Intimidate',
+  infect: 'Infect',
+  undying: 'Undying',
+  fear: 'Fear',
+  shadow: 'Shadow',
+  skulk: 'Skulk',
+  horsemanship: 'Horsemanship',
 };
 
 /**
@@ -109,7 +115,7 @@ export const FORGE_GRANTABLE_KEYWORDS: Readonly<Record<GrantableKeyword, string>
  * mints no `minusOneMinusOne`, which is every set in this repo today.
  *
  * A counter whose Forge meaning is more than one counter (`horn` decomposes to
- * `P1P1` plus a keyword counter) or is nothing at all (`loyalty`) has no single
+ * `P1P1` plus a keyword counter) has no single
  * type for the selector to name, so it returns `null` and the caller rejects the
  * card. `counters_GE1_P1P1` for a horn counter would be a card that reads every
  * +1/+1 counter in the game, which is not a superset with a divergence in it —
@@ -121,6 +127,8 @@ export function forgeTargetRestriction(restriction: TargetRestriction): string |
       return `powerLE${String(restriction.power)}`;
     case 'maxToughness':
       return `toughnessLE${String(restriction.toughness)}`;
+    case 'minToughness':
+      return `toughnessGE${String(restriction.toughness)}`;
     case 'minPower':
       return `powerGE${String(restriction.power)}`;
     case 'tapped':
@@ -138,6 +146,25 @@ export function forgeTargetRestriction(restriction: TargetRestriction): string |
     }
     case 'playerLostLifeThisTurn':
       return 'LostLifeThisTurn';
+    case 'sameNameAsSource':
+      return 'sameName';
+    case 'toughnessLessThanSourcePower':
+    case 'powerNotEqualToughness':
+    case 'controllerDealtCombatDamageBySubtypeAtLeast':
+    case 'blockingOrBlockedBySource':
+    case 'controlledByPlayerDealtCombatDamageBySubtypeThisTurn':
+    case 'maxPowerSourcePower':
+    case 'attackedOrBlockedThisTurn':
+    case 'powerLessThanSourcePower':
+    case 'maxPowerPlusToughness':
+    case 'greatestPowerOnBattlefield':
+    case 'blockingSource':
+    case 'blockedBySource':
+    case 'attackingYouOrYourPlaneswalker':
+    case 'noCounters':
+      return null;
+    case 'greatestPowerAmongControlled':
+      return 'greatestPower';
     default:
       return assertNever(restriction, 'forgeTargetRestriction');
   }
@@ -216,6 +243,7 @@ export const FORGE_COLOR_PROPERTIES: Readonly<Record<Color, string>> = {
 export const FORGE_COMBAT_ROLES: Readonly<Record<TargetCombatRole, readonly string[]>> = {
   attacking: ['attacking'],
   blocking: ['blocking'],
+  blocked: ['blocked'],
   attackingOrBlocking: ['attacking', 'blocking'],
 };
 
@@ -266,8 +294,9 @@ export const FORGE_COMBAT_ROLES: Readonly<Record<TargetCombatRole, readonly stri
  * `withoutFlying`; selectors without that evidence still do not belong here.
  * A field rather than a boolean keeps the refusal reason available to callers.
  */
-export function unmappedFilterField(filter: TargetFilter): 'allCardTypes' | null {
+export function unmappedFilterField(filter: TargetFilter): 'allCardTypes' | 'levelUp' | null {
   if (filter.allCardTypes !== undefined) return 'allCardTypes';
+  if (filter.levelUp !== undefined) return 'levelUp';
   return null;
 }
 
@@ -276,7 +305,22 @@ export function forgeFilteredTargets(
   filter: TargetSlotFilter,
   cardTypes: 'base' | 'qualifier',
 ): readonly string[] | null {
+  if (filter.excludeSubtypes !== undefined)
+    return (base === 'Creature' || base === 'Card' || base === 'Spell') && Object.keys(filter).length === 1
+      ? [`${base}.non${filter.excludeSubtypes[0]}`]
+      : null;
+  if (
+    base === 'Permanent' &&
+    Object.keys(filter).length === 1 &&
+    filter.colors?.length === COLORS.length &&
+    COLORS.every((color) => filter.colors?.includes(color))
+  )
+    return ['Permanent.nonColorless'];
+  if ('colorless' in filter && filter.colorless !== undefined) return null;
+  if ('historic' in filter && filter.historic !== undefined) return null;
+  if ('anyOf' in filter && filter.anyOf !== undefined) return null;
   if (unmappedFilterField(filter) !== null) return null;
+  if (filter.keywordAbilities !== undefined) return null;
   const namesEveryPermanent =
     filter.cardTypes !== undefined &&
     filter.cardTypes.length === PERMANENT_CARD_KINDS.length &&
@@ -301,6 +345,7 @@ export function forgeFilteredTargets(
     ...(filter.maxManaValue === undefined ? [] : [`cmcLE${filter.maxManaValue}`]),
     ...(filter.minManaValue === undefined ? [] : [`cmcGE${filter.minManaValue}`]),
     ...(filter.dealtDamageThisTurn === true ? ['dealtDamageThisTurn'] : []),
+    ...(filter.wasDealtDamageThisTurn === true ? ['wasDealtDamageThisTurn'] : []),
     ...(filter.keywords ?? []).map((keyword) => `with${FORGE_KEYWORDS[keyword]}`),
     ...(filter.excludeKeywords ?? []).map((keyword) => `without${FORGE_KEYWORDS[keyword]}`),
   ];
@@ -356,6 +401,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // `Player.Opponent` throughout `res/cardsfolder`. Unverified against a booted
   // Forge for the reason the row above is: `mtg-17a` is that check.
   targetOpponent: 'Player.Opponent',
+  triggeringAttackersTarget: null,
   // Never read: `targetParams` answers this kind before it consults this table,
   // because a retained referent is `Defined$ TriggeredTarget` and not a
   // `ValidTgts$` clause at all. The row exists so the record stays total over
@@ -391,6 +437,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // Never read: an Aura's live attachment is a retained referent, which
   // `targetParams` writes as `Defined$ Enchanted` before consulting this map.
   enchantedCreature: null,
+  enchantedPermanent: null,
   equippedCreature: null,
   // Forge's dotted qualifier for "controlled by the defending player" on an
   // attack trigger, written `DefenderCtrl` in `res/cardsfolder`. Unverified
@@ -415,6 +462,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // Vandalblast's shipped Forge script uses this exact selector for its
   // ordinary mode: `ValidTgts$ Artifact.YouDontCtrl`.
   targetArtifactYouDontControl: 'Artifact.YouDontCtrl',
+  targetArtifactYouControl: 'Artifact.YouCtrl',
   // The complement of `targetCreatureYouControl`, and Forge spells it as the
   // negation of the same qualifier: 158 cards write
   // `ValidTgts$ Creature.YouDontCtrl`, among them Affectionate Indrik, whose
@@ -426,6 +474,10 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // `ValidTgts$ Creature.attacking+OppCtrl` after the combat filter composes.
   targetCreatureOpponentControls: 'Creature.OppCtrl',
   targetPermanentOpponentControls: 'Permanent.OppCtrl',
+  targetPermanentYouControl: 'Permanent.YouCtrl',
+  targetPermanentYouDontControl: 'Permanent.YouDontCtrl',
+  targetPermanentTriggeringPlayerControls: 'Permanent.ControlledBy TriggeredPlayer',
+  targetExiledCardYouOwn: 'Card.Exiled+YouOwn',
   targetNonlandPermanentOpponentControls: 'Permanent.nonLand+OppCtrl',
   // Rite of Undoing attests the wider multiplayer-safe controller qualifier:
   // `ValidTgts$ Permanent.YouDontCtrl+nonLand`.
@@ -433,6 +485,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   // Conjured Currency's shipped selector, including both independent
   // controller- and owner-relative restrictions.
   targetPermanentYouNeitherOwnNorControl: 'Permanent.YouDontCtrl+YouDontOwn',
+  targetPermanentYouOwn: 'Permanent.YouOwn',
   // The widest object base Forge has, and the one the DSL's `targetPermanent`
   // means: `ValidTgts$ Permanent` is what Vindicate and every other
   // destroy-anything spell writes, and a filter narrows it from there
@@ -472,6 +525,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
  */
 export const FORGE_SCOPED_EFFECT_APIS: Readonly<Record<TargetedPlayerScope, string>> = {
   creaturesThatPlayerControls: 'ChangeZoneAll',
+  permanentsThatPlayerControls: 'ChangeZoneAll',
   creatureCardsInPlayerHand: 'ChangeZoneAll',
   creatureCardsInPlayerGraveyard: 'ChangeZoneAll',
 };
@@ -507,6 +561,7 @@ export const FORGE_SCOPED_EFFECT_APIS: Readonly<Record<TargetedPlayerScope, stri
  */
 export const FORGE_SCOPE_CHANGE_TYPES: Readonly<Record<TargetedPlayerScope, string>> = {
   creaturesThatPlayerControls: 'Creature',
+  permanentsThatPlayerControls: 'Permanent',
   creatureCardsInPlayerHand: 'Creature',
   creatureCardsInPlayerGraveyard: 'Creature',
 };
@@ -517,6 +572,7 @@ export const FORGE_SCOPE_CHANGE_TYPES: Readonly<Record<TargetedPlayerScope, stri
  */
 export const FORGE_SCOPE_ORIGINS: Readonly<Record<TargetedPlayerScope, string>> = {
   creaturesThatPlayerControls: 'Battlefield',
+  permanentsThatPlayerControls: 'Battlefield',
   creatureCardsInPlayerHand: 'Hand',
   creatureCardsInPlayerGraveyard: 'Graveyard',
 };
@@ -555,6 +611,9 @@ export const FORGE_SPACE_SCOPE_CONTROLLERS: Readonly<Record<SpaceScope, string |
   allPermanents: null,
   permanentsYouControl: 'YouCtrl',
   permanentsOpponentsControl: 'OppCtrl',
+  yourGraveyardInstantOrSorcery: 'YouCtrl',
+  creaturesDefendingPlayerControls: 'DefCtrl',
+  attackingCreatures: null,
 };
 
 /**
@@ -597,18 +656,114 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
   const zone = ['TriggerZones', 'Battlefield'] as const;
   if (event.kind === 'damageReceived') {
     return [
-      ['Mode', 'DamageDoneOnce'],
+      ['Mode', event.perSource === true ? 'DamageDone' : 'DamageDoneOnce'],
       ['ValidTarget', 'Card.Self'],
       ...(event.combatOnly ? [['CombatDamage', 'True'] as const] : []),
       zone,
     ];
   }
+  if (event.kind === 'damageDealt') {
+    if (event.source !== undefined) {
+      const ctrl =
+        event.source.controller === 'you'
+          ? 'YouCtrl'
+          : event.source.controller === 'opponent'
+            ? 'OppCtrl'
+            : undefined;
+      const validSource = event.source.spellTypes
+        .map((type) => {
+          const base = FORGE_CARD_TYPES[type];
+          return ctrl === undefined ? base : appendQualifier(base, ctrl);
+        })
+        .join(',');
+      return [['Mode', 'DamageDoneOnce'], ['ValidSource', validSource], zone];
+    }
+    return [
+      ['Mode', 'DamageDoneOnce'],
+      ['ValidSource', 'Card.Self'],
+      ...(event.combatOnly ? [['CombatDamage', 'True'] as const] : []),
+      zone,
+    ];
+  }
+  if (event.kind === 'hauntedCreatureDies') return null;
+  if (event.kind === 'explores') return null;
+  if (event.kind === 'draws') return null;
+  if (event.kind === 'becomesMonarch') return null;
+  if (event.kind === 'gainsLife') return null;
+  if (event.kind === 'activatesNonManaAbility') return null;
+  if (event.kind === 'discards') return null;
+  if (event.kind === 'attacksAndIsntBlocked') return null;
+  if (event.kind === 'activatesEmbalmOrEternalize') return null;
+  if (event.kind === 'countersPlaced') return null;
+  if (event.kind === 'crewsVehicle') return null;
+  if (event.kind === 'activatesSelfOutlast') return null;
+  if (event.kind === 'cardsExiledFromGraveyard') return null;
+  if (event.kind === 'equippedCreatureAttacks') return null;
+  if (event.kind === 'turnedFaceUp') return null;
+  if (event.kind === 'creatureDealsDamageToYou') return null;
+  if (event.kind === 'castsSpellWithManaValueEqualToSourceCounters') return null;
+  if (event.kind === 'tapsForMana') return null;
+  if (event.kind === 'creatureCardPutIntoOpponentGraveyardFromAnywhere') return null;
+  if (event.kind === 'enchantedLandTappedForMana') return null;
+  if (event.kind === 'becomesTarget') return null;
+  if (event.kind === 'chapter') return null;
+  if (event.kind === 'getsEnergy') return null;
+  if (event.kind === 'countersSpell') return null;
+  if (event.kind === 'losesLifeFirstTimeEachTurn') return null;
+  if (event.kind === 'enchantedPlayerUpkeep') return null;
+  if (event.kind === 'combatDamageToEnchantedPlayer') return null;
+  if (event.kind === 'enchantedCreatureDealsDamageToOpponent') return null;
+  if (event.kind === 'equippedCreatureBlocksOrBecomesBlockedBySubtype') return null;
+  if (event.kind === 'creatureCardPutIntoOpponentGraveyardFromLibrary') return null;
+  if (
+    event.kind === 'permanentPutIntoGraveyard' ||
+    event.kind === 'cardLeavesGraveyard' ||
+    event.kind === 'youClash' ||
+    event.kind === 'selfChampions' ||
+    event.kind === 'blocksAtLeast' ||
+    event.kind === 'playerDiscards' ||
+    event.kind === 'selfPutIntoGraveyardFromAnywhere' ||
+    event.kind === 'losesLife' ||
+    event.kind === 'selfBlocksOrBecomesBlockedByEquippedCreature' ||
+    event.kind === 'whiteInstantOrSorceryCausesLifeGain' ||
+    event.kind === 'opponentSearchesLibrary' ||
+    event.kind === 'auraBecomesAttachedToSelf' ||
+    event.kind === 'selfExploits' ||
+    event.kind === 'creatureYouControlExploits' ||
+    event.kind === 'commanderAttacks' ||
+    event.kind === 'selfEntersAndYouCast' ||
+    event.kind === 'enchantedPlayerPermanentEnters' ||
+    event.kind === 'enchantedPlayerIsAttacked' ||
+    event.kind === 'creatureAttacksEnchantedPlayer' ||
+    event.kind === 'enchantedPlayerCastsSpell' ||
+    event.kind === 'enchantedPlayerLosesGame' ||
+    event.kind === 'enchantedPlayerDrawsCard' ||
+    event.kind === 'enchantedPlayerNontokenCreatureDies' ||
+    event.kind === 'enchantedPlayerStep' ||
+    event.kind === 'enchantedCreatureDealsCombatDamageToPlayer' ||
+    event.kind === 'selfBecomesUnattached' ||
+    event.kind === 'controlledCreatureEntersForAttach' ||
+    event.kind === 'selfOrOtherEquipmentEnters' ||
+    event.kind === 'equippedCreatureAndAnotherAttack' ||
+    event.kind === 'equippedCreatureDealsCombatDamage' ||
+    event.kind === 'selfEntersOrYourUpkeep' ||
+    event.kind === 'enchantedControlledCreatureBecomesBlocked' ||
+    event.kind === 'selfDoorUnlocked'
+  ) {
+    return null;
+  }
   const controller = 'subject' in event ? event.subject.controller : event.controller;
   const player = controller === 'you' ? 'You' : controller === 'opponent' ? 'Opponent' : undefined;
   if (event.kind === 'phase') {
-    const phase = { upkeep: 'Upkeep', draw: 'Draw', beginCombat: 'Begin Combat', end: 'End of Turn' }[
-      event.step
-    ];
+    const phase = {
+      upkeep: 'Upkeep',
+      draw: 'Draw',
+      firstMain: 'Main1',
+      beginCombat: 'Begin Combat',
+      endCombat: 'End of Combat',
+      postcombatMain: 'Main2',
+      end: 'End of Turn',
+    }[event.step];
     return [['Mode', 'Phase'], ['Phase', phase], ...(player ? [['ValidPlayer', player] as const] : []), zone];
   }
   if (event.kind === 'attackersDeclared') {
@@ -618,10 +773,13 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
       zone,
     ];
   }
+  if (event.kind === 'scry') return null;
+  if (event.subject.orEnchanted === true) return null;
   const cast = event.kind === 'casts';
   const members = forgeFilteredTargets(cast ? 'Card' : 'Permanent', event.subject.filter, 'base');
   if (!members) return null;
   const qualifiers = [
+    ...(event.subject.nontoken ? ['!token'] : []),
     ...(event.subject.other ? ['Other'] : []),
     ...(!cast && controller !== undefined ? [controller === 'you' ? 'YouCtrl' : 'OppCtrl'] : []),
   ];
@@ -645,6 +803,8 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
       ];
     case 'leaves':
       return [['Mode', 'ChangesZone'], ['Origin', 'Battlefield'], ['Destination', 'Any'], selector, zone];
+    case 'sacrifices':
+      return [['Mode', 'Sacrificed'], selector, ...(player ? [['ValidPlayer', player] as const] : []), zone];
     case 'casts':
       return [
         ['Mode', 'SpellCast'],
@@ -656,10 +816,14 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
       return [['Mode', 'Attacks'], selector, zone];
     case 'blocks':
       return [['Mode', 'Blocks'], selector, zone];
+    case 'attacksOrBlocks':
+      return null;
     case 'becomesBlocked':
       return [['Mode', 'AttackerBlocked'], selector, zone];
     case 'taps':
       return [['Mode', 'Taps'], selector, zone];
+    case 'untaps':
+      return [['Mode', 'Untaps'], selector, zone];
     case 'combatDamageToPlayer':
       return [
         ['Mode', 'DamageDone'],
@@ -687,7 +851,7 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
  * that bead has to verify rather than adding a second unverified claim in a
  * different place.
  */
-export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonly ForgeParam[]>> = {
+export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonly ForgeParam[] | null>> = {
   selfEnters: [
     ['Mode', 'ChangesZone'],
     ['Origin', 'Any'],
@@ -703,6 +867,24 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Origin', 'Battlefield'],
     ['Destination', 'Graveyard'],
     ['ValidCard', 'Card.Self'],
+  ],
+  equippedCreatureDealsCombatDamageToPlayer: null,
+  equippedCreatureIsDealtDamage: null,
+  equippedCreatureDies: null,
+  selfBecomesMonstrous: [
+    ['Mode', 'BecomeMonstrous'],
+    ['ValidCard', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  selfBecomesRenowned: [
+    ['Mode', 'BecomeRenowned'],
+    ['ValidCard', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  controlledCreatureBecomesRenowned: [
+    ['Mode', 'BecomeRenowned'],
+    ['ValidCard', 'Creature.YouCtrl'],
+    ['TriggerZones', 'Battlefield'],
   ],
   selfIsDealtDamage: [
     ['Mode', 'DamageDoneOnce'],
@@ -727,6 +909,14 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Destination', 'Graveyard'],
     ['ValidCard', 'Card.Self'],
   ],
+  // Forge's own batched mode: one trigger per simultaneous move, which is what
+  // "one or more" means. Unverified against a booted Forge, like every row here.
+  youCreatureCardsPutIntoGraveyardFromLibrary: [
+    ['Mode', 'ChangesZoneAll'],
+    ['Origin', 'Library'],
+    ['Destination', 'Graveyard'],
+    ['ValidCards', 'Creature.YouOwn'],
+  ],
   anotherCreatureEnters: [
     ['Mode', 'ChangesZone'],
     ['Origin', 'Any'],
@@ -741,6 +931,16 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidCard', 'Creature.YouCtrl'],
     ['TriggerZones', 'Battlefield'],
   ],
+  permanentDealsDamageToYou: null,
+  opponentCastsSpell: null,
+  youSacrificeAnotherPermanent: null,
+  artifactPutIntoOpponentGraveyardFromBattlefield: null,
+  nontokenCreatureDies: null,
+  nontokenCreaturePutIntoYourGraveyardFromBattlefield: null,
+  opponentLandEnters: null,
+  equippedCreatureBecomesBlocked: null,
+  equipmentBecomesUnattached: null,
+  aPlayerCastsInstantOrSorceryTargetingSingleSubtype: null,
   controlledLandEnters: [
     ['Mode', 'ChangesZone'],
     ['Origin', 'Any'],
@@ -763,6 +963,22 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Origin', 'Battlefield'],
     ['Destination', 'Graveyard'],
     ['ValidCard', 'Card.EnchantedBy'],
+  ],
+  enchantedPermanentLeavesBattlefield: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Battlefield'],
+    ['Destination', 'Any'],
+    ['ValidCard', 'Card.EnchantedBy'],
+  ],
+  selfPutIntoGraveyardFromLibrary: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Library'],
+    ['Destination', 'Graveyard'],
+    ['ValidCard', 'Card.Self'],
+  ],
+  oneOrMoreControlledCreaturesAttack: [
+    ['Mode', 'AttackersDeclared'],
+    ['AttackingPlayer', 'You'],
   ],
   enchantedLandBecomesTapped: [
     ['Mode', 'Taps'],
@@ -802,6 +1018,19 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['IsPresent', 'Creature.attacking+Other'],
     ['PresentCompare', 'GE3'],
     ['NoResolvingCheck', 'True'],
+  ],
+  selfAndTwoOthersAttack: [
+    ['Mode', 'Attacks'],
+    ['ValidCard', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
+    ['IsPresent', 'Creature.attacking+Other'],
+    ['PresentCompare', 'GE2'],
+    ['NoResolvingCheck', 'True'],
+  ],
+  selfBecomesUntapped: [
+    ['Mode', 'Untaps'],
+    ['ValidCard', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
   ],
   creatureAttacksYouOrPlaneswalkerYouControl: [
     ['Mode', 'Attacks'],
@@ -859,6 +1088,12 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidPlayer', 'Player'],
     ['TriggerZones', 'Battlefield'],
   ],
+  beginningOfEachPlayersDrawStep: [
+    ['Mode', 'Phase'],
+    ['Phase', 'Draw'],
+    ['ValidPlayer', 'Player'],
+    ['TriggerZones', 'Battlefield'],
+  ],
   beginningOfYourEndStep: [
     ['Mode', 'Phase'],
     ['Phase', 'End of Turn'],
@@ -893,12 +1128,23 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidCard', 'Creature.YouCtrl'],
     ['TriggerZones', 'Battlefield'],
   ],
+  controlledCreatureWithPowerFourOrGreaterEnters: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Any'],
+    ['Destination', 'Battlefield'],
+    ['ValidCard', 'Creature.powerGE4+YouCtrl'],
+    ['TriggerZones', 'Battlefield'],
+  ],
   anotherControlledCreatureEnters: [
     ['Mode', 'ChangesZone'],
     ['Origin', 'Any'],
     ['Destination', 'Battlefield'],
     ['ValidCard', 'Creature.YouCtrl+Other'],
     ['TriggerZones', 'Battlefield'],
+  ],
+  youCastThisSpell: [
+    ['Mode', 'SpellCast'],
+    ['ValidCard', 'Card.Self'],
   ],
   youCastSpell: [
     ['Mode', 'SpellCast'],
@@ -946,6 +1192,84 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Mode', 'Attacks'],
     ['ValidCard', 'Card.AttachedBy'],
   ],
+  enchantedCreatureAttacks: [
+    ['Mode', 'Attacks'],
+    ['ValidCard', 'Card.AttachedBy'],
+  ],
+  enchantedCreatureBlocks: [
+    ['Mode', 'Blocks'],
+    ['ValidCard', 'Card.AttachedBy'],
+  ],
+  enchantedCreatureIsDealtDamage: [
+    ['Mode', 'DamageDone'],
+    ['ValidTarget', 'Card.AttachedBy'],
+  ],
+  enchantedPlayerUpkeep: [
+    ['Mode', 'Phase'],
+    ['Phase', 'Upkeep'],
+    ['ValidPlayer', 'Player.EnchantedBy'],
+  ],
+  enchantedPlayerCastsInstantOrSorcery: [
+    ['Mode', 'SpellCast'],
+    ['ValidCard', 'Instant,Sorcery'],
+    ['ValidActivatingPlayer', 'Player.EnchantedBy'],
+  ],
+  selfTransformsInto: [
+    ['Mode', 'Transformed'],
+    ['ValidCard', 'Card.Self'],
+  ],
+  selfEntersOrTransformsInto: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Any'],
+    ['Destination', 'Battlefield'],
+    ['ValidCard', 'Card.Self'],
+  ],
+  aPlayerLosesTheGame: [
+    ['Mode', 'LosesGame'],
+    ['ValidPlayer', 'Player'],
+  ],
+  subtypeCreatureDealsDamageToYou: [
+    ['Mode', 'DamageDone'],
+    ['ValidTarget', 'You'],
+    ['ValidSource', 'Creature'],
+  ],
+  creatureEntersFromYourGraveyard: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Graveyard'],
+    ['Destination', 'Battlefield'],
+    ['ValidCard', 'Creature.YouOwn'],
+  ],
+  selfSacrificed: [
+    ['Mode', 'Sacrificed'],
+    ['ValidCard', 'Card.Self'],
+  ],
+  selfIsCycled: [
+    ['Mode', 'Cycled'],
+    ['ValidCard', 'Card.Self'],
+  ],
+  youExertACreature: [
+    ['Mode', 'Exerted'],
+    ['ValidCard', 'Creature.YouCtrl'],
+  ],
+  enchantedPermanentBecomesTapped: [
+    ['Mode', 'Taps'],
+    ['ValidCard', 'Permanent.AttachedBy'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  combatDamageDealtToYouOrPlaneswalkerYouControl: null,
+  opponentDealtDamageBySpellOrPlaneswalkerYouControl: null,
+  opponentShufflesLibrary: null,
+  controlledSpellOrAbilityCountersSpell: null,
+  cardPutIntoYourGraveyardFromAnywhere: null,
+  cardPutIntoOpponentsGraveyardFromAnywhere: null,
+  controlledSourceDealsDamageToOpponent: null,
+  selfDealsDamageToOpponent: null,
+  controlledCreatureDealsCombatDamageToCreature: null,
+  beginningOfEachOpponentsEndStep: null,
+  beginningOfEachPlayersEndStep: null,
+  enchantedCreatureDealsCombatDamageToPlayer: null,
+  controlledInstantOrSorcerySameNameInGraveyard: null,
+  equippedCreatureAttacksAlone: null,
   enchantedCreatureBecomesTarget: [
     ['Mode', 'BecomesTarget'],
     ['ValidTarget', 'Card.AttachedBy'],
@@ -1021,6 +1345,14 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidCard', 'Creature.powerGTZ'],
     ['ValidBlocker', 'Card.Self'],
   ],
+  // The same pairing event with the power comparison dropped, which is what the
+  // shipped scripts of the unqualified cards print. Unverified against a booted
+  // Forge like every row here; the other half is in `FORGE_ADDITIONAL_TRIGGER_MODES`.
+  selfBlocksOrIsBlockedByCreature: [
+    ['Mode', 'AttackerBlockedByCreature'],
+    ['ValidCard', 'Creature'],
+    ['ValidBlocker', 'Card.Self'],
+  ],
   // The primary half of the two-event condition. The attack half lives in
   // `FORGE_ADDITIONAL_TRIGGER_MODES`, because Forge represents the union as two
   // `T:` lines that execute the same body.
@@ -1066,6 +1398,7 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidTarget', 'Opponent'],
     ['CombatDamage', 'False'],
   ],
+  opponentDealtDamageByControlledSource: null,
   // `anotherControlledCreatureEnters` plus the power constant, which is the one
   // comparison Forge's card properties do express: `powerGE3` compares to a
   // literal, and this condition names a literal. Contrast
@@ -1077,9 +1410,21 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['Destination', 'Battlefield'],
     ['ValidCard', 'Creature.YouCtrl+Other+powerGE3'],
   ],
+  anotherControlledCreatureSubtypeEnters: [
+    ['Mode', 'ChangesZone'],
+    ['Origin', 'Any'],
+    ['Destination', 'Battlefield'],
+    ['ValidCard', 'Creature.YouCtrl+Other'],
+    ['TriggerZones', 'Battlefield'],
+  ],
   opponentDrawsCard: [
     ['Mode', 'Drawn'],
     ['ValidCard', 'Card.OppOwn'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  aPlayerTapsLandForMana: [
+    ['Mode', 'TapsForMana'],
+    ['ValidCard', 'Land'],
     ['TriggerZones', 'Battlefield'],
   ],
   opponentDiscardsCard: [
@@ -1093,6 +1438,30 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['TriggerZones', 'Battlefield'],
     ['CounterType', 'P1P1'],
   ],
+  selfEntersFromGraveyard: null,
+  selfBecomesBlockedByCreature: null,
+  selfAttacksOrBlocks: null,
+  controlledCreatureAttacks: null,
+  opponentLosesLife: null,
+  controlledCreatureBecomesTargetOfInstantOrSorcerySpell: null,
+  equippedCreatureAttacks: null,
+  enchantedCreatureBecomesTargetOfSpell: null,
+  selfDiesDuringCombat: null,
+  enchantedPermanentPutIntoGraveyard: null,
+  beginningOfEnchantedPermanentsControllersUpkeep: null,
+  landWithLinkedExileNameEntersUnderOpponent: null,
+  youTapLandForMana: null,
+  opponentTapsLandForMana: null,
+  landAbilityAddsChosenColorMana: null,
+  youCastPhyrexianSpell: null,
+  youAreDealtDamage: null,
+  youBecomeTargetOfSpell: null,
+  opponentSacrificesNontokenPermanent: null,
+  playerSacrificesCreature: null,
+  playerCastsSpellOfChosenColor: null,
+  creatureWithFlyingAttacks: null,
+  oneOrMoreCreaturesAttack: null,
+  controlledCreatureWithPowerAtMostAttacks: null,
 };
 
 /** Extra `T:` modes for a DSL condition that is a union of Forge events. */
@@ -1127,6 +1496,14 @@ export const FORGE_ADDITIONAL_TRIGGER_MODES: Readonly<
       ['Secondary', 'True'],
     ],
   ],
+  selfBlocksOrIsBlockedByCreature: [
+    [
+      ['Mode', 'AttackerBlockedByCreature'],
+      ['ValidCard', 'Card.Self'],
+      ['ValidBlocker', 'Creature'],
+      ['Secondary', 'True'],
+    ],
+  ],
 };
 
 /**
@@ -1156,6 +1533,7 @@ export const FORGE_TRIGGERING_CREATURE_REFERENTS: Readonly<
   selfBlocksCreature: ['TriggeredAttackerLKICopy'],
   controlledCreatureDealsCombatDamageToPlayer: ['TriggeredSourceLKICopy'],
   selfBlocksOrIsBlockedByGreaterPower: ['TriggeredAttackerLKICopy', 'TriggeredBlockerLKICopy'],
+  selfBlocksOrIsBlockedByCreature: ['TriggeredAttackerLKICopy', 'TriggeredBlockerLKICopy'],
 };
 
 /** Source-level declarations required by a trigger mode beyond its `T:` line. */
@@ -1336,7 +1714,7 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   talon: ['P1P1', 'Deathtouch'],
   hide: ['P1P1', 'Trample'],
   fang: ['P1P1', 'Menace'],
-  loyalty: null,
+  loyalty: ['LOYALTY'],
   // A gloom counter decomposes to Forge's `M1M1`, the same way `horn`
   // decomposes to `P1P1` plus a keyword counter: Forge ships no counter type
   // named "gloom", and this table records what a counter *means* there rather
@@ -1345,6 +1723,7 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   // `P1P1` while the kernel's gloom counter survives the pair, so a board with
   // both diverges by two counters and by no power or toughness.
   gloom: ['M1M1'],
+  despair: null,
   phylactery: ['PHYLACTERY'],
   defense: null,
   // Forge 2.0.14 ships this exact named marker and uses it on Hellion
@@ -1352,10 +1731,60 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   // decompositions above, this row preserves a zero-modification counter's
   // identity because Forge and the DSL name the same marker.
   pressure: ['PRESSURE'],
+  awakening: null,
   petrification: ['PETRIFICATION'],
   charge: ['CHARGE'],
   filibuster: ['FILIBUSTER'],
   level: ['LEVEL'],
+  unity: null,
+  quest: ['QUEST'],
+  wish: ['WISH'],
+  lore: ['LORE'],
+  velocity: ['VELOCITY'],
+  fate: ['FATE'],
+  eon: ['EON'],
+  blaze: ['BLAZE'],
+  eyeball: ['EYEBALL'],
+  silver: ['SILVER'],
+  aim: ['AIM'],
+  hatchling: ['HATCHLING'],
+  slime: ['SLIME'],
+  study: ['STUDY'],
+  storage: ['STORAGE'],
+  muster: ['MUSTER'],
+  gem: ['GEM'],
+  landmark: ['LANDMARK'],
+  brick: ['BRICK'],
+  doom: ['DOOM'],
+  arrowhead: ['ARROWHEAD'],
+  minusZeroMinusOne: ['M0M1'],
+  hoofprint: ['HOOFPRINT'],
+  flood: ['FLOOD'],
+  time: ['TIME'],
+  mannequin: ['MANNEQUIN'],
+  gold: ['GOLD'],
+  oil: ['OIL'],
+  depletion: ['DEPLETION'],
+  mining: ['MINING'],
+  ice: ['ICE'],
+  egg: ['EGG'],
+  verse: ['VERSE'],
+  manifestation: ['MANIFESTATION'],
+  age: ['AGE'],
+  spite: ['SPITE'],
+  soul: ['SOUL'],
+  blood: ['BLOOD'],
+  stun: null,
+  flying: ['Flying'],
+  trample: ['Trample'],
+  cage: ['CAGE'],
+  plague: ['PLAGUE'],
+  fury: ['FURY'],
+  hour: ['HOUR'],
+  fade: ['FADE'],
+  descent: null,
+  growth: ['GROWTH'],
+  influence: null,
 };
 
 /** Optional Forge AI hint for a chosen counter bearer, indexed by counter semantics. */
@@ -1379,6 +1808,8 @@ export const FORGE_ENTRY_COUNTER_AI_LOGIC: Readonly<Partial<Record<CounterKind, 
  */
 export const FORGE_LIBRARY_POSITIONS: Readonly<Record<LibraryPosition, string>> = {
   top: '0',
+  secondFromTop: '1',
+  thirdFromTop: '2',
   bottom: '-1',
 };
 
@@ -1454,6 +1885,7 @@ export const FORGE_CARD_DESTINATIONS: Readonly<
   battlefield: 'Battlefield',
   battlefieldTapped: 'Battlefield',
   exile: 'Exile',
+  graveyard: 'Graveyard',
   libraryTop: 'Library',
 };
 
@@ -1486,6 +1918,7 @@ export const FORGE_CARD_TYPES: Readonly<Record<CardKind, string>> = {
 export const FORGE_SUPERTYPES: Readonly<Record<Supertype, string>> = {
   basic: 'Basic',
   legendary: 'Legendary',
+  snow: 'Snow',
 };
 
 /**
@@ -1554,14 +1987,25 @@ export function forgeSearchTypeMembers(
   filter: CardFilter,
   optionalQualifier: string | null = null,
 ): readonly string[] | null {
+  if (filter.historic === true) {
+    if (Object.entries(filter).some(([field, value]) => field !== 'historic' && value !== undefined))
+      return null;
+    return [optionalQualifier === null ? 'Card.Historic' : `Card.Historic+${optionalQualifier}`];
+  }
+  if (filter.colorless === true && filter.manaValue !== undefined) return null;
   if (filter.anyOf !== undefined) {
-    const members = filter.anyOf.flatMap((alternative) => {
+    const members: string[] = [];
+    for (const alternative of filter.anyOf) {
       const rendered = forgeSearchTypeMembers(alternative, optionalQualifier);
-      if (rendered === null) return [];
-      return rendered.map((member) =>
-        alternative.cardTypes === undefined && alternative.subtypes?.length === 1 ? `Card.${member}` : member,
+      if (rendered === null) return null;
+      members.push(
+        ...rendered.map((member) =>
+          alternative.cardTypes === undefined && alternative.subtypes?.length === 1
+            ? `Card.${member.replace('.', '+')}`
+            : member,
+        ),
       );
-    });
+    }
     return members.length === 0 ? null : [...new Set(members)];
   }
   const named = (filter.names ?? []).map(forgeNamedQualifier);
@@ -1573,6 +2017,7 @@ export function forgeSearchTypeMembers(
   const colors = orNothing(filter.colors);
   const keywords = orNothing(filter.keywords);
   const conjoined = [
+    ...(filter.colorless === true ? ['Colorless'] : []),
     ...(filter.maxManaValue === undefined ? [] : [`cmcLE${filter.maxManaValue}`]),
     ...(filter.excludeCardTypes ?? []).map((kind) => `non${FORGE_CARD_TYPES[kind]}`),
     ...(optionalQualifier === null ? [] : [optionalQualifier]),

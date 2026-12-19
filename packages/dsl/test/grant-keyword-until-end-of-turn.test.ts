@@ -200,10 +200,18 @@ describe('the group a scope reaches', () => {
     ).toBe('Target creature gains trample until end of turn.');
   });
 
-  it('refuses every scope but the one the population prints', () => {
-    for (const scope of ['allPermanents', 'permanentsOpponentsControl'] as const) {
-      expect(codesFor(instantInput([{ ...STAMPEDE, scope }]))).toContain('ILLEGAL_EFFECT_SCOPE');
-    }
+  it('refuses the opponent-only scope, which no printed grant uses', () => {
+    expect(codesFor(instantInput([{ ...STAMPEDE, scope: 'permanentsOpponentsControl' }]))).toContain(
+      'ILLEGAL_EFFECT_SCOPE',
+    );
+  });
+
+  it('accepts every creature of a subtype on either side (Lord of the Accursed)', () => {
+    expect(
+      codesFor(
+        instantInput([{ ...STAMPEDE, scope: 'allPermanents', scopeFilter: { subtypes: ['Zombie'] } }]),
+      ),
+    ).toStrictEqual([]);
   });
 
   /**
@@ -284,9 +292,34 @@ describe('the group a scope reaches', () => {
    * scope naming every permanent in the region, so it is refused for the same
    * reason and the message says so differently: no card type at all.
    */
-  it('refuses a filter that narrows the region by anything but the body', () => {
-    expect(codesFor(instantInput([{ ...STAMPEDE, scopeFilter: { subtypes: ['Goblin'] } }]))).toContain(
-      'ILLEGAL_EFFECT_SCOPE',
+  it.each(['Forest', 'Gate', 'Curse', 'Equipment', 'Powerstone', 'Arcane', 'Aura', 'Class'])(
+    'refuses the %s subtype, which is not a creature type (CR 205.3m)',
+    (subtype) => {
+      expect(codesFor(instantInput([{ ...STAMPEDE, scopeFilter: { subtypes: [subtype] } }]))).toContain(
+        'ILLEGAL_EFFECT_SCOPE',
+      );
+    },
+  );
+
+  it('refuses a Gate or a Curse on the all-permanents scope too', () => {
+    for (const subtype of ['Gate', 'Curse']) {
+      expect(
+        codesFor(
+          instantInput([{ ...STAMPEDE, scope: 'allPermanents', scopeFilter: { subtypes: [subtype] } }]),
+        ),
+      ).toContain('ILLEGAL_EFFECT_SCOPE');
+    }
+  });
+
+  it('refuses a filter that names a creature subtype and a non-creature one together', () => {
+    expect(
+      codesFor(instantInput([{ ...STAMPEDE, scopeFilter: { subtypes: ['Zombie', 'Gate'] } }])),
+    ).toContain('ILLEGAL_EFFECT_SCOPE');
+  });
+
+  it('accepts a creature subtype as the body filter', () => {
+    expect(codesFor(instantInput([{ ...STAMPEDE, scopeFilter: { subtypes: ['Goblin'] } }]))).toStrictEqual(
+      [],
     );
   });
 

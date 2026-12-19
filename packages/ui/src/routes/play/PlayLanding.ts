@@ -25,7 +25,7 @@
 import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { OpponentChoice } from './OpponentChoice';
-import { SourceChoice } from './SourceChoice';
+import { CommanderPoolChoice, hasCompactPools, SourceChoice } from './SourceChoice';
 import type { AvailabilityFacts, Opponent, PlayFormat, SetKind } from './availability';
 import type { PlaySource } from './sources';
 
@@ -110,6 +110,27 @@ export function playButton(label: string, variant: string | null, onPress: () =>
   );
 }
 
+export function savedRunSelect(
+  label: string,
+  options: readonly { readonly value: string; readonly label: string }[],
+  onSelect: (value: string) => void,
+): ReactElement | null {
+  if (options.length === 0) return null;
+  return createElement(
+    'select',
+    {
+      className: 'mtg-select',
+      'aria-label': label,
+      value: '',
+      onChange: (event: { currentTarget: { value: string } }) => onSelect(event.currentTarget.value),
+    },
+    createElement('option', { value: '', disabled: true }, label),
+    ...options.map((option) =>
+      createElement('option', { key: option.value, value: option.value }, option.label),
+    ),
+  );
+}
+
 export interface PlayLandingProps {
   /** The set's own name, when the page knows which set it is showing. */
   readonly setName?: string;
@@ -147,34 +168,30 @@ export interface PlayLandingProps {
    * landings keep their cells and their header without being edited.
    */
   readonly cells?: boolean;
+  readonly commanderRoster?: boolean;
 }
 
 export function PlayLanding(props: PlayLandingProps): ReactElement {
+  const compactSource =
+    props.format === 'draft' || props.format === 'sealed' || props.format === 'constructed';
+  const sourceChoice = { sources: props.sources, selected: props.selected, onSource: props.onSource };
+  const inline = props.commanderRoster === true && hasCompactPools(props.sources);
+  const sourceNode =
+    props.playing || inline ? null : createElement(SourceChoice, { ...sourceChoice, compact: compactSource });
+  const mergeToolbar = props.cells !== false && compactSource && sourceNode !== null;
   return createElement(
     Fragment,
     null,
-    // `mtg-r9vgk`, the playtester 2026-09-17: "rather than keeping the Starter
-    // Commander Decks 2022 ... in the upper left we should move the play forge
-    // match, play LAN match and back to commander decks to that spot". The
-    // format's name was the thing being displaced, so a landing that states
-    // `cells: false` drops the header as well as the cells, and the presses its
-    // own body draws are what stands in the upper left. Every other landing
-    // still names its set: there the header is the only thing that does.
-    props.playing || props.cells === false ? null : playHeader(props.setName, props.setLabel),
-    props.playing
+    props.playing || props.cells === false || (compactSource && props.sources.length > 0)
       ? null
-      : createElement(SourceChoice, {
-          sources: props.sources,
-          selected: props.selected,
-          onSource: props.onSource,
-        }),
-    // The choice stays mounted while a game is on and only loses its cells, for
-    // the reason `playSection` keeps its element: the decks section under it
-    // becomes the table, and a wrapper that changes shape underneath it is a
-    // remount. A landing that has no cells at all draws its body where the
-    // choice would have been, so nothing wraps it either.
+      : playHeader(props.setName, props.setLabel),
+    mergeToolbar ? null : sourceNode,
     props.cells === false
-      ? props.bot
+      ? createElement(
+          CommanderPoolChoice.Provider,
+          { value: inline && !props.playing ? sourceChoice : null },
+          props.bot,
+        )
       : createElement(OpponentChoice, {
           setKind: props.setKind,
           format: props.format,
@@ -184,6 +201,7 @@ export function PlayLanding(props: PlayLandingProps): ReactElement {
           playing: props.playing,
           bot: props.bot,
           lan: props.lan,
+          ...(mergeToolbar ? { toolbarPrefix: sourceNode } : {}),
         }),
   );
 }

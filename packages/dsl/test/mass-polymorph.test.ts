@@ -29,7 +29,7 @@ describe('Mass Polymorph authoring', () => {
     const card = parseCard(INPUT);
 
     expect(renderOracleText(card)).toBe(
-      'Exile all creatures you control. Then reveal cards from the top of your library until you reveal that many creature cards. Put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.',
+      'Exile all creatures you control, then reveal cards from the top of your library until you reveal that many creature cards. Put all creature cards revealed this way onto the battlefield, then shuffle the rest of the revealed cards into your library.',
     );
   });
 

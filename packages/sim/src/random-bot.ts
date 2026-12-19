@@ -21,6 +21,8 @@ import type {
   PlayerAgent,
 } from '@mtg/kernel';
 import { canBlock, requiredAttackers, satisfyMustBeBlocked, validateAction, tableObjects } from '@mtg/kernel';
+import { createFreeEquipGuard } from './policies/free-equip';
+import { createTapUntapGuard } from './policies/tap-untap';
 
 /** Deterministic 32-bit generator; mulberry32 over an FNV-1a seed hash. */
 export interface Rng {
@@ -98,7 +100,9 @@ function randomAttackers(
     action = { type: 'declareAttackers', player: view.player, attackers };
     if (validateAction(view.state, action) === null) return action;
   }
-  return action;
+  const legalOptions = decision.options.filter((option) => validateAction(view.state, option) === null);
+  const fallback = legalOptions[nextBelow(rng, legalOptions.length)];
+  return fallback ?? action;
 }
 
 function randomBlocks(
@@ -145,10 +149,16 @@ function repairBlocks(view: AgentView, drawn: BlockersAction): Action | null {
 function decideRandom(view: AgentView, rng: Rng): Action {
   const me = view.player;
   switch (view.decision.kind) {
+    case 'resolutionChoice':
+      return view.decision.options[nextBelow(rng, view.decision.options.length)]!;
     case 'cardName': {
       const names = tableObjects(view.state.objects)
         .filter((object) => object.owner === me && !object.token)
-        .map((object) => object.card.name);
+        .map((object) => object.card.name)
+        .filter(
+          (candidate) =>
+            validateAction(view.state, { type: 'chooseCardName', player: me, name: candidate }) === null,
+        );
       return {
         type: 'chooseCardName',
         player: me,
@@ -167,9 +177,19 @@ function decideRandom(view: AgentView, rng: Rng): Action {
       if (chosen === undefined) return { type: 'passPriority', player: me };
       return chosen;
     }
+    case 'tapOrUntap':
+    case 'adjustCounterKind':
+    case 'payEnergy':
+    case 'payXReveal':
+    case 'linkedExileCreature':
+    case 'damageSource':
+    case 'protectionColor':
+    case 'basicLandType':
+    case 'grantKeyword':
+    case 'dredge':
     case 'manaColor': {
       const chosen = view.decision.options[nextBelow(rng, view.decision.options.length)];
-      if (chosen === undefined) throw new Error('random bot: mana-color choice offered no option');
+      if (chosen === undefined) throw new Error(`random bot: ${view.decision.kind} offered no option`);
       return chosen;
     }
     case 'declareAttackers':
@@ -236,6 +256,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     // about half the time, and keeps the newer legend as often as the older,
     // which the greedy bot never does on a board where the other answer is
     // correct.
+    case 'miracleReveal':
     case 'triggerMode':
     case 'triggerTargets':
     case 'pluralTargets':
@@ -246,6 +267,7 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     case 'unless':
     case 'legendRule':
     case 'commanderReturn':
+    case 'exertChoice':
     case 'scry':
     case 'surveil':
     case 'topLibraryOrder':
@@ -257,17 +279,26 @@ function decideRandom(view: AgentView, rng: Rng): Action {
     case 'searchDestination':
     case 'graveyardChoice':
     case 'battlefieldChoice':
+    case 'soulbondPair':
     case 'populate':
     case 'permanentSacrifice':
+    case 'optionalSacrifice':
+    case 'permanentToKeep':
+    case 'permanentPiles':
     case 'permanentUntap':
     case 'proliferate':
     case 'entryCopy':
     case 'entryCounter':
     case 'entryAura':
     case 'entryTimestampOrder':
+    case 'triggerOrder':
     case 'entryCharacteristics':
     case 'entryOptionalCounter':
     case 'entryPayLife':
+    case 'entryRevealSubtype':
+    case 'entryLandSacrifice':
+    case 'entryCreatureType':
+    case 'entryBasicLandType':
     case 'entryPlayer':
     case 'entryColors':
     case 'spellTargets':
@@ -285,10 +316,15 @@ function decideRandom(view: AgentView, rng: Rng): Action {
 /** A random-policy bot seeded independently of the game RNG. */
 export function randomBot(name: string, seed: string): PlayerAgent {
   const rng = createRng(seed);
+  const freeEquipGuard = createFreeEquipGuard();
+  const tapUntapGuard = createTapUntapGuard();
   return {
     name,
     decide(view: AgentView): Action {
-      return decideRandom(view, rng);
+      const action = decideRandom(tapUntapGuard.filterView(freeEquipGuard.filterView(view)), rng);
+      freeEquipGuard.record(view.state, action);
+      tapUntapGuard.record(view.state, action);
+      return action;
     },
   };
 }

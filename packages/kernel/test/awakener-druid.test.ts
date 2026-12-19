@@ -9,6 +9,7 @@ import {
   eligibleBlockers,
   hasCardType,
   hasSubtype,
+  legalActions,
   manaSourceColorsOf,
   moveObject,
   pendingDecision,
@@ -16,12 +17,13 @@ import {
   scenario,
   stateFingerprint,
   toughnessOf,
+  validateAction,
   validateBlocks,
   lookupObject,
 } from '@mtg/kernel';
 import { applyEffect } from '../src/effects';
 import { creature, FOREST } from './cards';
-import { controlledBy, onlyObject, withContinuous } from './continuous-helpers';
+import { abilities, controlledBy, onlyObject, withContinuous } from './continuous-helpers';
 import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
 const ANIMATE: Extract<Effect, { kind: 'animateLandWhileSourceOnBattlefield' }> = {
@@ -196,6 +198,28 @@ describe('the layered animation', () => {
     expect(manaSourceColorsOf(state, subject.forest)).toEqual(['G']);
     expect(state.continuous.map((effect) => effect.layer)).toEqual(['4', '5', '7b']);
     expect(new Set(state.continuous.map((effect) => effect.timestamp)).size).toBe(1);
+  });
+
+  it('allows intrinsic mana before animation, but a fresh animated land needs haste', () => {
+    const start = scenario({ battlefield: [{ card: AWAKENER, controller: 0 }], hands: [[FOREST], []] });
+    const oid = handOidOf(start.state, 0, 'Forest');
+    const played = apply(start, { type: 'playLand', player: 0, oid }).state;
+    const animated = animate(played, oidOf(played, 'Awakener Druid'), oid).state;
+    const haste = withContinuous(animated, [abilities(onlyObject(oid), { add: ['haste'] }, { ts: 100 })]);
+    const established = board();
+    const cases = [
+      { state: played, oid, allowed: true },
+      { state: animated, oid, allowed: false },
+      { state: haste, oid, allowed: true },
+      { state: resolveAnimation(established), oid: established.forest, allowed: true },
+    ] as const;
+    for (const { state, oid, allowed } of cases) {
+      const action = { type: 'activateManaAbility', player: 0, oid, color: 'G' } as const;
+      expect(
+        legalActions(state).some((candidate) => candidate.type === action.type && candidate.oid === oid),
+      ).toBe(allowed);
+      expect(validateAction(state, action) === null).toBe(allowed);
+    }
   });
 
   it('accepts the animated land as a blocker after offering it as one', () => {

@@ -118,4 +118,110 @@ describe('which nonbasic lands the deck takes when the pool offers too many', ()
     const kept = new Set(lands.map((card) => card.id));
     for (const card of duals) expect(kept.has(card.id)).toBe(true);
   });
+
+  it('includes 5-color fixing lands and basic-land fetch lands while rejecting off-color duals', () => {
+    const fiveColor = land('Transfer Station', {
+      producesMana: ['W', 'U', 'B', 'R', 'G'],
+      entryReplacement: { kind: 'entersTapped' },
+    });
+    const fetchLand = land('Evolving Wilds', {
+      producesMana: [],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: {
+            mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+            tapSelf: true,
+            sacrificeSelf: true,
+          },
+          effects: [
+            {
+              kind: 'searchLibrary',
+              filter: { cardTypes: ['land'], supertypes: ['basic'] },
+              destination: 'battlefieldTapped',
+              count: 1,
+            },
+          ],
+        },
+      ],
+    });
+    const offColorDual = land('Rakdos Gate', {
+      producesMana: ['W', 'R'],
+      entryReplacement: { kind: 'entersTapped' },
+    });
+
+    const cards = [fiveColor, fetchLand, offColorDual, ...spells()];
+    const evaluated = evaluatePool(cards, DEFAULT_SCORE_WEIGHTS).filter(
+      (entry) => entry.card.kind !== 'land',
+    );
+    const manaBase = buildManaBase(evaluated, ['W', 'U'], cards, DEFAULT_DECK_BUILD_CONFIG);
+    const kept = new Set(manaBase.lands.map((card) => card.id));
+
+    expect(kept.has(fiveColor.id)).toBe(true);
+    expect(kept.has(fetchLand.id)).toBe(true);
+    expect(kept.has(offColorDual.id)).toBe(false);
+    // Both fixing lands count toward W and U sources in addition to basics.
+    expect(manaBase.sourcesByColor.W).toBe(manaBase.landsByColor.W + 2);
+    expect(manaBase.sourcesByColor.U).toBe(manaBase.landsByColor.U + 2);
+  });
+
+  it('includes at most one payable colorless utility land and excludes off-color or static-only lands', () => {
+    const passage = land("Rogue's Passage", {
+      producesMana: ['C'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: {
+            mana: { generic: 4, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+            tapSelf: true,
+            sacrificeSelf: false,
+          },
+          effects: [{ kind: 'cantBeBlockedThisTurn', target: { kind: 'targetCreature' } }],
+        },
+      ],
+    });
+    const secondUtility = land('Desperado Club', {
+      producesMana: ['C'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: {
+            mana: { generic: 3, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+            tapSelf: true,
+            sacrificeSelf: false,
+          },
+          effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+        },
+      ],
+    });
+    const offColorUtility = land('Hellion Crucible', {
+      producesMana: ['C'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: {
+            mana: { generic: 1, W: 0, U: 0, B: 0, R: 1, G: 0, hasX: false },
+            tapSelf: true,
+            sacrificeSelf: false,
+          },
+          effects: [
+            { kind: 'putCounters', counter: 'pressure', count: 1, target: { kind: 'selfPermanent' } },
+          ],
+        },
+      ],
+    });
+    const staticOnly = land('Reliquary Tower', {
+      producesMana: ['C'],
+      abilities: [{ kind: 'staticPlayerRule', players: 'controller', rule: 'noMaximumHandSize' }],
+    });
+
+    const lands = baseFor([offColorUtility, staticOnly, passage, secondUtility]);
+    const kept = new Set(lands.map((card) => card.id));
+
+    expect(kept.has(passage.id)).toBe(true);
+    // Capped at 1 colorless utility land in a 2-color deck so colored pips are not starved.
+    expect(kept.has(secondUtility.id)).toBe(false);
+    expect(kept.has(offColorUtility.id)).toBe(false);
+    expect(kept.has(staticOnly.id)).toBe(false);
+  });
 });

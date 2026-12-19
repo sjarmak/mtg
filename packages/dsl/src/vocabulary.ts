@@ -98,11 +98,60 @@ export const KEYWORD_ABILITY_KINDS = [
   'shroud',
   'flash',
   'intimidate',
+  'fear',
   'unleash',
   'infect',
   'changeling',
   'cascade',
   'artifactAffinity',
+  'livingWeapon',
+  'persist',
+  'undying',
+  'suspend',
+  'evoke',
+  'renown',
+  'evolve',
+  'annihilator',
+  'dredge',
+  'tribute',
+  'haunt',
+  'afflict',
+  'crew',
+  'morph',
+  'graft',
+  'hexproofFrom',
+  'wither',
+  'echo',
+  'vanishing',
+  'ninjutsu',
+  'ward',
+  'champion',
+  'hideaway',
+  'bushido',
+  'toxic',
+  'soulshift',
+  'flanking',
+  'shadow',
+  'horsemanship',
+  'skulk',
+  'mentor',
+  'training',
+  'splitSecond',
+  'forMirrodin',
+  'jobSelect',
+  'daybound',
+  'nightbound',
+  'ascend',
+  'afterlife',
+  'myriad',
+  'mobilize',
+  'offspring',
+  'squad',
+  'partner',
+  'cumulativeUpkeep',
+  'devour',
+  'exploit',
+  'foretell',
 ] as const;
 
 /**
@@ -152,6 +201,12 @@ export const GRANTABLE_KEYWORD_ABILITY_KINDS = [
   'shroud',
   'hexproof',
   'intimidate',
+  'infect',
+  'undying',
+  'fear',
+  'shadow',
+  'skulk',
+  'horsemanship',
 ] as const;
 
 export type GrantableKeywordAbilityKind = (typeof GRANTABLE_KEYWORD_ABILITY_KINDS)[number];
@@ -175,6 +230,12 @@ export const GRANTABLE_KEYWORD_PRINT_NAMES: Readonly<Record<GrantableKeyword, st
   shroud: 'shroud',
   hexproof: 'hexproof',
   intimidate: 'intimidate',
+  infect: 'infect',
+  undying: 'undying',
+  fear: 'fear',
+  shadow: 'shadow',
+  skulk: 'skulk',
+  horsemanship: 'horsemanship',
 };
 
 /**
@@ -273,6 +334,7 @@ export const EFFECT_KINDS = [
 export const UNPRICED_EFFECT_KINDS = [
   /** Bounded, controller-only library ordering with a graveyard partition. */
   'surveil',
+  'explore',
   'proliferate',
   'investigate',
   /** CR 701.30's hand-authored, non-targeting creature-token copy action. */
@@ -367,6 +429,7 @@ export const UNPRICED_EFFECT_KINDS = [
   'addMana',
   /** Persistent command-zone objects are hand-authored and have no isolated price. */
   'createEmblem',
+  'giveEmblem',
   /**
    * The library and graveyard vocabulary `mtg-n0to` added, appended as one
    * block in the order it was built.
@@ -467,6 +530,7 @@ export const UNPRICED_EFFECT_KINDS = [
    */
   'loseLife',
   'setLife',
+  'setPlayerLifeTotal',
   'preventCombatDamage',
   /** Odric's one-combat permission to make the defending side's legal block declaration. */
   'chooseBlockersThisCombat',
@@ -634,6 +698,12 @@ export const UNPRICED_EFFECT_KINDS = [
    * widening either attack requirement.
    */
   'attacksYouThisTurnIfAble',
+  'blocksSourceThisTurnIfAble',
+  'canBlockAdditionalCreatureThisTurn',
+  'mustBeBlockedThisTurnIfAble',
+  'watchCreatureDiesThisTurn',
+  /** CR 509.1b pairwise block restriction: target creature can't block this creature this turn. */
+  'cantBlockSourceThisTurn',
   /**
    * CR 701.17: the source sacrifices itself. Arc Runner (M11 123) and Ball
    * Lightning print it under a step trigger; Fling and its kin print it as a
@@ -770,11 +840,17 @@ export const UNPRICED_EFFECT_KINDS = [
    */
   'eachPlayerNamesCardThenRevealsTop',
   'nameNonlandCardAndExileMatchingOpponentZones',
+  'searchLibraryThenOwnerNamesCard',
   /**
    * Mass Polymorph's linked library walk. Hand-authored because an unbounded
    * public reveal and a resolution-relative count are not generator slots.
    */
   'revealUntilCreatureCards',
+  'revealTopCardsToHandMatching',
+  'revealTopCardToHandIfMatching',
+  'exileTopCardsMayPlay',
+  'exileTopCardsPutOntoBattlefield',
+  'canAttackThisTurnAsThoughNoDefender',
   /**
    * CR 613.1b for one turn: the resolving object's controller controls the
    * chosen creature until cleanup. Act of Treason is the measured case and
@@ -856,6 +932,13 @@ export const UNPRICED_EFFECT_KINDS = [
    */
   'revealTopCardToHand',
   /**
+   * Descendants' Path's linked reveal: the top card, a free cast when it is a creature card sharing
+   * a creature type with a creature you control, otherwise (or if uncast) the library's bottom.
+   * Hand-authored only: the revealed card is no CR 115 target and the cast decision is its own.
+   */
+  'revealTopCardMayCastSharingType',
+  'exileTopWithLinkedSpirit',
+  /**
    * CR 615.1's depleting prevention shield with a linked consequence.
    * Vengeful Archon fixes the protected player when the ability resolves,
    * spends a numeric pool across later damage events, and deals exactly what
@@ -867,6 +950,7 @@ export const UNPRICED_EFFECT_KINDS = [
    * to compose its two linked halves.
    */
   'preventNextDamageToYouAndRetaliate',
+  'preventNextDamage',
   /**
    * A resolved ability's source-bound land animation. Awakener Druid is the
    * first card to exercise it: layer 4 adds creature and a creature subtype
@@ -888,6 +972,7 @@ export const UNPRICED_EFFECT_KINDS = [
    * never priced or authored to support.
    */
   'animateSourceUntilEndOfTurn',
+  'animateTargetLands',
   /**
    * CR 611.2a and 613.1b without an expiry instruction: the resolving
    * controller gains control of one creature for that battlefield
@@ -905,8 +990,13 @@ export const UNPRICED_EFFECT_KINDS = [
   'returnSourceAuraAttached',
   /** CR 701.15: create a one-use regeneration shield on a retained permanent. */
   'regeneratePermanent',
+  'cantBeRegeneratedThisTurn',
+  'takeExtraTurn',
+  'givePoisonCounters',
   /** A targeted game loss, hand-authored because it has no stable set-design price. */
   'loseGame',
+  'creaturesAttackSourceNextTurnIfAble',
+  'creatureAttacksSourceNextTurnIfAble',
   /** An alternate win, hand-authored because its condition defines the card. */
   'winGame',
   /** Double one named counter kind on the resolving ability's source. */
@@ -959,14 +1049,292 @@ export const UNPRICED_EFFECT_KINDS = [
   'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts',
   /** Druid's Deliverance's hand-authored, controller-only turn-long combat shield. */
   'preventCombatDamageToYou',
+  /** CR 613: lose all abilities and become a creature of given colors, subtypes, and base P/T until end of turn. */
+  'transformCreatureUntilEndOfTurn',
   /** RTR's incarnation-bound action and activation prohibition until your next turn. */
   'detainPermanent',
   /** Optional private placement during resolution, not a target. */
   'chooseFromHand',
+  'keepPermanentOfEachTypeThenSacrificeRest',
+  'separateIntoPilesSacrifice',
+  'castSorceriesAsThoughFlashUntilYourNextTurn',
+  'putThreeCountersAndAnimateArtifact',
+  'untapArtifactOrCreatureAndCounterIfArtifactCreature',
+  'exileColoredPermanentsManaValueChosenX',
+  'chooseUpToSevenPermanentsFromHand',
+  'tapOrUntapPermanent',
+  'createTokenMillRepeat',
+  'sacrificeCreatureForReflexiveDestroy',
+  'attachSource',
+  'returnSourceAuraToOwnerHand',
+  /**
+   * CR 702.95a's pairing instruction: "you may pair" the soulbond source with
+   * one other unpaired creature its controller controls. The partner is either
+   * chosen as the instruction resolves (no target; it is not targeted) or is the
+   * creature a trigger retained (`triggeringCreature`). The controller answers
+   * with a recorded decision that includes declining. Hand-authored only: a
+   * pairing's value is a fact about two live creatures, not a stable price.
+   */
+  'pairCreatures',
+  /**
+   * Exile a permanent and return that card to the battlefield under the
+   * resolving ability's controller; a token does not return (CR 111.7). It is
+   * one atomic instruction because the return names the object the exile just
+   * made new (CR 400.7). Hand-authored only: its value is a fact about the
+   * permanent's entry triggers, not a stable price.
+   */
+  'blinkPermanent',
+  'grantProtectionFromChosenColorUntilEndOfTurn',
+  'sacrificeSelfIfEnchantedCreatureHasCounters',
+  'monstrosity',
+  /**
+   * CR 614 redirect of the next N damage a source chosen as the effect resolves would deal to its
+   * controller and permanents they control (Harm's Way). Hand-authored only: the target, the
+   * chosen source and the shield are one stateful contract.
+   */
+  'redirectNextDamageFromChosenSource',
+  /**
+   * Target player shuffles up to N target cards from their graveyard into their library
+   * (Memory's Journey, Quandrix Command). Hand-authored only: couples a target player with up to N
+   * graveyard card targets from that player's graveyard.
+   */
+  'shuffleTargetCardsFromGraveyardIntoLibrary',
+  /** CR 608.2d: controller chooses one of a printed list of keywords as the effect resolves. */
+  'grantChosenKeywordUntilEndOfTurn',
+  /** CR 122.1: remove all counters of every kind from a targeted permanent. */
+  'removeAllCounters',
+  /** CR 305.2: controller may play an additional land this turn. */
+  'extraLandPlayThisTurn',
+  /** CR 115.7d: change a target of target spell or ability on the stack to this creature. */
+  'changeTargetToSelf',
+  /** CR 406 / CR 607: exile the top N cards of a player's library, optionally linked to the source. */
+  'exileTopLibrary',
+  /** CR 500.8: add an additional combat phase after the current phase. */
+  'additionalCombatPhase',
+  /** CR 122.1: remove a fixed number of counters of a named kind from a target permanent. */
+  'removeCounters',
+  /** CR 122.1: for each kind of counter on target permanent, put another or remove one. */
+  'adjustEachCounterKind',
+  'grantFlashbackUntilEndOfTurn',
+  /** CR 701.28: transform the source permanent, optionally untapping or tapping it first or gating on a discarded creature card. */
+  'transformSelf',
+  /** CR 122.1 / 701.9e: double the number of each kind of counter on target permanent. */
+  'doubleEachCounterKind',
+  /** CR 712.14: exile the source permanent, then return it transformed under its owner's control. */
+  'exileAndReturnSelfTransformed',
+  /** Reveal the top card of your library; if it's a land put it onto the battlefield, otherwise into your hand. */
+  'revealTopCardPutLandOntoBattlefieldOtherwiseHand',
+  /** Reveal top card; may play/cast without paying mana cost or exile it. */
+  'revealTopCardMayPlayOrExile',
+  /** Reveal top card; branch on creature token, land onto battlefield, or gain life. */
+  'revealTopCardBranchByType',
+  /** Each player discards their hand, then draws cards equal to the greatest number discarded. */
+  'eachPlayerDiscardsHandDrawsGreatest',
+  /** Target player chooses a card in their hand and discards the rest. */
+  'chooseCardInHandDiscardRest',
+  /** Until end of turn, set a creature's base P/T, colors, subtypes, keywords, and optionally strip abilities. */
+  'setCreatureCharacteristicsUntilEndOfTurn',
+  /** Create a delayed trigger to sacrifice this permanent at end of combat. */
+  'sacrificeSelfAtEndOfCombat',
+  /** CR 614.10a: target player skips their next combat phase. */
+  'skipNextCombatPhase',
+  /** CR 721.1: end the turn immediately. */
+  'endTheTurn',
+  /** Turn-scoped delayed trigger drawing cards equal to combat damage dealt to a player or planeswalker. */
+  'drawCardsWhenCreatureDealsCombatDamageThisTurn',
+  /** CR 718: control target player during that player's next turn. */
+  'controlPlayerNextTurn',
+  /** Search graveyard and/or library for a card matching a filter and attach it to target permanent. */
+  'searchZonesForCardAndAttach',
+  /** For each creature you control, search your library for a creature card with the same name onto the battlefield. */
+  'searchLibraryForCopiesOfControlledCreatures',
+  /** Randomly redistribute control of each matching permanent, optionally untapping them. */
+  'scrambleControl',
+  /** Put this card from its owner's graveyard on top of their library. */
+  'putSourceCardOnTopOfLibrary',
+  'revealTopPlayFreeOrExile',
+  'revealTopCreatureToBattlefieldOrMayBottom',
+  'sacrificeSelfAtEndStepIfActivatedAtLeast',
+  'destroyTargetAtNextEndStep',
+  'destroyOneOfTargetsAtRandom',
+  'tapSubtypeDealDamageAndBacklash',
+  'exileLibraryPutExiledOnTop',
+  'eachOtherPlayerCopiesSpell',
+  'shuffleOwnedPermanentsRevealToBattlefield',
+  /** CR 701.28: transform all battlefield permanents matching a subtype filter (Moonmist). */
+  'transformMatching',
+  /** CR 615: prevent all combat damage that would be dealt this turn except by creatures with an excluded subtype (Moonmist). */
+  'preventCombatDamageExceptBySubtypes',
+  /** CR 120.3: deal damage to target opponent or planeswalker and up to one target creature that player or that planeswalker's controller controls (Ravager of the Fells). */
+  'dealDamageToTargetAndControlledCreature',
+  /** CR 122.5: move one counter of a named kind from one permanent to another. */
+  'moveCounter',
+  /** CR 303.4 / 701.3: attach target Aura attached to a permanent to another permanent with the same controller. */
+  'moveAura',
+  /** Reveal top library card; put onto battlefield if land, otherwise into hand. */
+  'revealTopCardLandToBattlefieldOrHand',
+  /** CR 701.19a / 406: search library for a card, exile it, shuffle; opponent may put it in your hand else draw N. */
+  'searchLibraryExileThenOpponentMayReturnOrDraw',
+  /** Look at top N cards, optionally put one sharing a name with a permanent onto the battlefield, rest on bottom. */
+  'lookAtTopPutMatchingToBattlefield',
+  /** Look at top N cards, reveal up to 1 or any number matching a filter to your hand, rest on bottom in any order. */
+  'lookAtTopRevealToHandRestBottom',
+  /** Return every card from your graveyard to your hand. */
+  'returnAllFromYourGraveyardToHand',
+  /** CR 402.2: grant the resolving controller no maximum hand size for the rest of the game. */
+  'grantNoMaximumHandSizeForRestOfGame',
+  /** Look at the top card of your library and optionally cast it without paying its mana cost if it matches a filter. */
+  'lookAtTopMayCastFree',
+  /** CR 707.2: become a copy of another target creature, except it has this ability. */
+  'becomeCopyOfTargetExceptSelfAbility',
+  /** CR 613.1d / 613.4b: target artifact becomes an artifact creature with base power and toughness indefinitely. */
+  'animateTargetArtifact',
+  /** CR 707.2: optionally pay mana to create a token that is a copy of the triggering permanent. */
+  'createTokenCopyOfTriggeringObject',
+  /** CR 607.2a: each player exiles the top N cards of their library, linked to the source permanent. */
+  'imprintEachPlayerTopCards',
+  /** CR 607.2a: exile the triggering spell linked to source; if exiled, its controller may cast another linked card free. */
+  'exileTriggeringSpellMayCastOtherLinked',
+  /** CR 701.3a: attach target Equipment you control to target creature you control. */
+  'attachTargetEquipmentToTargetCreature',
+  /** Wave 18H general engine primitives (CR-faithful, hand-authored only). */
+  'exileSelfUnlessSacrificeAnotherCreature',
+  'opponentMayTakeDamageToSacrificeSelf',
+  'sacrificeRandomPermanentRepeatIfNonland',
+  'sacrificeSelfUnlessPayManaPerOtherCreature',
+  'exileXPerPlayerPermanentsOrHand',
+  'attachAurasToSelf',
+  'castSpellsAsThoughFlashThisTurn',
+  'putCardFromHandOnBottomOfLibrary',
+  'forEachCreatureSacrificeUnlessPayLife',
+  'exileTopPermanentRepeat',
+  'orderedTypeSacrifice',
+  'exileOpponentLibraryUntilNonlandMayCastFree',
+  'preventAllCombatDamageToAndBySourceThisTurn',
+  'preventAllCombatDamageByOtherCreaturesThisTurn',
+  'allCreaturesAbleToBlockTargetDoSoThisTurn',
+  'preventNextDamageToYouAndPermanentsAndRetaliate',
+  'copyEnchantedCreatureOntoOtherNontokenControlledCreatures',
+  /** CR 613.4d layer 7d: switch target/source creature's power and toughness until end of turn. */
+  'switchPowerAndToughnessUntilEndOfTurn',
+  /** CR 707.2 layer 1: source becomes a copy of triggering/target creature until end of turn. */
+  'becomeCopyUntilEndOfTurn',
+  /** Attach target Aura you control to target creature. */
+  'attachAuraToCreature',
+  /** Sacrifice all permanents matching a filter, optionally creating a token per sacrificed permanent. */
+  'sacrificeAllMatching',
+  /** Return the nontoken permanent card retained by a sacrifice trigger onto the battlefield under your control. */
+  'returnTriggeringCardToBattlefieldUnderYourControl',
+  /** Optional interactive tap of any number of untapped creatures you control, gaining life per tapped creature. */
+  'tapAnyNumberOfCreaturesGainLifePer',
+  /** Exile the top N cards of your library; you may cast any number of spells from among them without paying mana costs. */
+  'exileTopMayCastFree',
+  /** CR 400.11: cast any number of matching spells from among cards you own outside the game (sideboard) without paying mana costs. */
+  'castFromOutsideGame',
+  /** Look privately at the top card of target player's library. */
+  'lookAtTopLibrary',
+  /** Reveal the top card of your library (optionally to hand) and apply a mana-value payoff. */
+  'revealTopCardManaValuePayoff',
+  /** Reveal from the top of your library until a nonland card, deal damage equal to its mana value, put it in hand and rest on bottom. */
+  'revealUntilNonlandDealDamageAndPutInHand',
+  /** Return a card matching a filter at random from your graveyard to your hand. */
+  'returnCardAtRandomFromGraveyard',
+  /** Search library for up to N land cards with different names; opponent picks M to graveyard, rest to hand, shuffle. */
+  'searchLibraryOpponentSplitsToGraveyardAndHand',
+  /** Shuffle a card from your hand into your library. */
+  'shuffleCardFromHandIntoLibrary',
+  /** Target opponent reveals their hand; you choose a card from it and they shuffle it into their library. */
+  'targetOpponentRevealsHandChooseToLibrary',
+  /** Each player's life total becomes the lowest life total among all players. */
+  'equalizeLifeToLowest',
+  /** Exile X target cards from target player's graveyard; that player loses 1 life and you gain 1 life per card exiled. */
+  'exileXCardsFromGraveyardDrain',
+  /** CR 613.1f layer 6: target/triggering creature loses a keyword until end of turn. */
+  'removeKeywordUntilEndOfTurn',
+  /** Each controlled creature of a subtype deals damage equal to its power to target player or planeswalker. */
+  'eachControlledSubtypeDealsPowerDamage',
+  'preventCombatDamageToPlayers',
+  'preventNextCombatDamageToYou',
+  'creaturesAttackThisTurnIfAble',
+  'returnCreatureFromGraveyardHasteExile',
+  'putTargetGraveyardCardsOnBottomOfLibrary',
+  'addManaDevotionChosenColor',
+  'revealHandDevotionChooseDiscard',
+  'tapBlockedByAtEndOfCombat',
+  'grantTriggeredAbilityUntilEndOfTurn',
+  'becomeBasicLandType',
+  'becomeCopyOfTargetCreature',
+  'dealDamageToEachOpponentEqualToHandSize',
+  'exileTargetAndControllerDraws',
+  'giveControlToOpponent',
+  'exileTopLibraryFaceDownLinked',
+  'turnFaceUpPutPermanentsFromLinkedExile',
+  'putLinkedExiledCreatureOntoBattlefield',
+  'exileTopAndCastAnyColorGainLife',
+  'chooseNonlandFromOpponentGraveyardOrHandExileCastAnyColor',
+  'returnEnchantedAndSelfAtEndStep',
+  'returnAllCreatureCardsFromEachGraveyardToHand',
+  'pumpSelfOrEnchantedUntilEndOfTurn',
+  'exileTargetsCreateTokenPerController',
+  'counterSpellCreateToken',
+  'createTokenEachOpponent',
+  /** CR 707.2: create one or more token copies of a targeted creature or graveyard card. */
+  'createTokenCopy',
+  /** CR 615.12: damage can't be prevented this turn. */
+  'damageCantBePreventedThisTurn',
+  /** Controller-relative hexproof until end of turn (spells/abilities your opponents control). */
+  'grantOpponentHexproofUntilEndOfTurn',
+  /** Layer 6: remove a keyword until end of turn. */
+  'loseKeywordUntilEndOfTurn',
+  /** CR 300.1: choose a card type; each player sacrifices a permanent of that type. */
+  'chooseCardTypeEachPlayerSacrifices',
+  /** CR 119.5: double the life total of the enchanted creature's controller. */
+  'doubleTargetControllerLifeTotal',
+  /** Put this creature and each creature it is blocking on top of owners' libraries, then shuffle. */
+  'putSelfAndBlockedCreaturesOnOwnersLibrariesThenShuffle',
+  /** Sacrifice source unless controller returns a land they control to its owner's hand. */
+  'sacrificeSelfUnlessReturnLand',
+  /** Sacrifice source unless controller sacrifices a land. */
+  'sacrificeSelfUnlessSacrificeLand',
+  /** Target player reveals N cards from hand; controller chooses one to discard. */
+  'revealAndChooseDiscard',
+  /** Target player reveals hand and discards all cards matching filter. */
+  'revealAllMatchingAndDiscard',
+  /** Defending player reveals top card of library; if land, puts it into their hand. */
+  'defendingPlayerRevealsTopIfLandToHand',
+  /** Untap all currently attacking creatures. */
+  'untapAllAttackingCreatures',
+  /** Put a blaze counter on target land without one, granting upkeep 1 damage independently of source. */
+  'putBlazeCounterOnLand',
+  /** Controller may put a matching card from hand onto the battlefield. */
+  'putMatchingCardFromHandOntoBattlefield',
+  /** Look at top N cards of library; may put a creature card onto battlefield, rest on bottom. */
+  'lookAtTopCardsMayPutCreatureOntoBattlefield',
+  /** Look at top card of library; if land, may put it onto battlefield tapped. */
+  'lookAtTopCardMayPutLandTapped',
+  /** CR 718: control target player during that player's next turn. */
+  'controlTargetPlayerNextTurn',
+  /** Cast any number of matching cards from controller's graveyard without paying mana costs. */
+  'castMatchingFromGraveyardWithoutPayingManaCost',
+  /** CR 614.10: skip your next turn. */
+  'skipNextTurn',
+  /** Target player loses half their life, rounded up. */
+  'loseHalfLifeRoundedUp',
+  /** Destroy target creature; if it dies this way, create a token with its last-known P/T. */
+  'destroyCreatureAndCreateTokenWithItsStats',
+  /** Copy the spell that triggered this ability; may choose new targets. */
+  'copyTriggeringSpell',
+  /** CR 614: sources you control deal double damage this turn. */
+  'doubleDamageFromYourSourcesThisTurn',
+  /** Put counters on each permanent matching color filter that entered the battlefield this turn. */
+  'putCountersOnCreaturesEnteredThisTurn',
+  /** CR 406 / CR 115: exile any number of target spells on the stack. */
+  'exileAnyNumberOfTargetSpells',
+  /** CR 702.84a: Unearth resolution — return self from graveyard with haste and exile replacement/end-step trigger. */
+  'unearthSelf',
+  /** CR 702.141a: Encore resolution — create a hasted, must-attack token copy per opponent, sacrificed at next end step. */
+  'encoreSelf',
 ] as const;
-
-/** Every effect kind the engine can run. Appended to, never inserted into. */
-export const ALL_EFFECT_KINDS = [...EFFECT_KINDS, ...UNPRICED_EFFECT_KINDS] as const;
 
 /**
  * The enum a *brief* names an effect kind with, and deliberately the priced
@@ -1067,6 +1435,7 @@ export const TARGET_KINDS = [
   'targetArtifactOrEnchantment',
   /** One artifact permanent controlled by anyone other than the chooser. Hand-authored for Vandalblast. */
   'targetArtifactYouDontControl',
+  'targetArtifactYouControl',
   /**
    * The exact complement of the fifth member: "target creature you don't
    * control".
@@ -1347,6 +1716,16 @@ export const TARGET_KINDS = [
   'targetNonlandPermanentYouDontControl',
   /** A permanent the chooser neither owns nor controls. Hand-authored for Conjured Currency. */
   'targetPermanentYouNeitherOwnNorControl',
+  'targetPermanentYouOwn',
+  'targetPermanentYouControl',
+  'targetPermanentYouDontControl',
+  /** The permanent (not necessarily a creature) enchanted by this Aura. */
+  'enchantedPermanent',
+  'targetPermanentTriggeringPlayerControls',
+  /** A face-up exiled card owned by the resolving controller (e.g. Runic Repetition). */
+  'targetExiledCardYouOwn',
+  /** The player or planeswalker that the triggering attacking creature is attacking. */
+  'triggeringAttackersTarget',
 ] as const;
 export const TargetKindSchema = z.enum(TARGET_KINDS);
 
@@ -1366,7 +1745,7 @@ export const TargetKindSchema = z.enum(TARGET_KINDS);
  * `@mtg/kernel`'s `target-filter.ts` reads `state.combat` beside the
  * characteristics half.
  */
-export const TARGET_COMBAT_ROLES = ['attacking', 'blocking', 'attackingOrBlocking'] as const;
+export const TARGET_COMBAT_ROLES = ['attacking', 'blocking', 'blocked', 'attackingOrBlocking'] as const;
 export const TargetCombatRoleSchema = z.enum(TARGET_COMBAT_ROLES);
 export type TargetCombatRole = z.infer<typeof TargetCombatRoleSchema>;
 
@@ -1414,6 +1793,7 @@ export const ABILITY_KINDS = [
   'stateTriggered',
   'staticBundle',
   'staticActivationRule',
+  'exertOnAttack',
 ] as const;
 export const AbilityKindSchema = z.enum(ABILITY_KINDS);
 export type AbilityKind = z.infer<typeof AbilityKindSchema>;
@@ -1439,15 +1819,209 @@ export type AbilityKind = z.infer<typeof AbilityKindSchema>;
 export const STATIC_PLAYER_RULES = [
   'cantAttackWithCreaturesIfCastSpellThisTurn',
   'cantCastSpellsIfAttackedWithCreatureThisTurn',
+  'cantDrawMoreThanOneCardEachTurn',
+  'castSpellsOnlyAsSorcery',
   'hasHexproof',
   'castSpellsAsThoughFlash',
   'castSpellsFromHandWithoutPayingManaCost',
   'cardsToGraveyardAreExiled',
+  'creatureCardsToGraveyardAreExiled',
   'cardsOrTokensToGraveyardAreExiled',
   'instantOrSorceryCardsToGraveyardAreExiled',
   'noMaximumHandSize',
   'playWithTopLibraryRevealed',
+  'doubleCreatedTokens',
+  'winInsteadOfEmptyLibraryDraw',
   'attackControllerOrPlaneswalkersTaxedByControlledEnchantments',
+  'castCreatureSpellsFromTopOfLibrary',
+  'playAdditionalLand',
+  'playLandsFromTopOfLibrary',
+  /**
+   * CR 502.3 turn-based action extended by Prophet of Kruphix: the controller's creatures and lands
+   * also untap during each other player's untap step. Hand-authored only.
+   */
+  'untapCreaturesAndLandsDuringEachOtherPlayersUntapStep',
+  'spellsCostMoreToCast',
+  /** CR 607.2a: controller may play lands and cast spells from among cards exiled with this source. */
+  'playLandsAndCastSpellsFromLinkedExile',
+  /** During controller's turn, affected opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments. */
+  'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn',
+  /** CR 615: during affected player's turn, prevent all damage that would be dealt to them. */
+  'preventAllDamageDuringYourTurn',
+  /** CR 607.2a: opponents can't cast spells with the same name as a card exiled with this source. */
+  'opponentsCantCastSameNameAsLinkedExile',
+  /** CR 101.2 / CR 701.5a: spells matching optional spellFilter controlled by controller can't be countered. */
+  'spellsCantBeCountered',
+  /** CR 614.1c: artifacts and creatures entering under an opponent's control enter tapped. */
+  'artifactsAndCreaturesEnterTapped',
+  /** CR 402.2: affected players play with their hands revealed. */
+  'playWithHandRevealed',
+  'cantPlayLands',
+  /** CR 701.17: spells and abilities opponents control can't cause this player to sacrifice permanents. */
+  'opponentsSpellsAndAbilitiesCantCauseSacrifice',
+  /** CR 119.8: affected player's life total can't change (can't gain, lose, or pay nonzero life). */
+  'lifeTotalCantChange',
+  /** Affected players can't search libraries unless they pay {2} to ignore this effect until end of turn. */
+  'cantSearchLibraries',
+  /** CR 502.3: controller's artifacts also untap during each other player's untap step. */
+  'untapArtifactsDuringEachOtherPlayersUntapStep',
+  /** CR 101.2: affected player can't get poison counters. */
+  'cantGetPoisonCounters',
+  /** CR 101.2: affected player's creatures can't have -1/-1 counters put on them. */
+  'creaturesYouControlCantHaveMinusOneMinusOneCounters',
+  /** CR 104.3b: affected player doesn't lose the game for having 0 or less life. */
+  'cantLoseForZeroOrLessLife',
+  /** CR 120.3d: while affected player has 0 or less life, damage is dealt to them as though its source had infect. */
+  'damageToYouAsThoughInfectWhenLifeZeroOrLess',
+  /** CR 614.1c: creatures affected players control enter the battlefield tapped. */
+  'creaturesOpponentsControlEnterTapped',
+  'artifactsCreaturesAndLandsOpponentsControlEnterTapped',
+  /** CR 118.9: once each turn, cast a spell with MV <= source time counters for {0} (As Foretold). */
+  'onceEachTurnFreeCastUpToSourceTimeCounters',
+  /** CR 118.9: once each turn, cast a spell from exile for {0} (Warped Space). */
+  'onceEachTurnFreeCastFromExile',
+  /** CR 118.9: once during each of your turns, cast a spell from hand by paying life equal to its MV (Access Maze). */
+  'onceEachTurnPayLifeInsteadOfManaCost',
+  /** CR 603.2d: triggered abilities of permanents you control trigger an additional time (Fractured Realm). */
+  'triggeredAbilitiesTriggerAdditionalTime',
+  /** CR 606.3: players can't activate planeswalkers' loyalty abilities (The Immortal Sun). */
+  'playersCantActivatePlaneswalkerLoyaltyAbilities',
+  /** CR 514.1: all players have no maximum hand size (Price of Knowledge). */
+  'playersHaveNoMaximumHandSize',
+  /** CR 502.3: untap each creature you control during each other player's untap step (Prop Room). */
+  'creaturesYouControlUntapEachOtherUntapStep',
+  /** CR 205.2: nonland permanents and permanent spells you control are enchantments in addition (Secret Arcade). */
+  'nonlandPermanentsAndSpellsAreEnchantments',
+  /** CR 614.1a: noncombat damage a source you control deals to an opponent is increased by 2 (Torture Pit). */
+  'noncombatDamageToOpponentPlusTwo',
+  /** CR 613.4b: creatures you control have base P/T each equal to creatures you control (Porcelain Gallery). */
+  'creaturesYouControlBasePtEqualCreatureCount',
+  /** CR 702.51: creature spells you cast have convoke (Dazzling Theater). */
+  'creatureSpellsYouControlHaveConvoke',
+  /** CR 508.1c: creatures can't attack controller or planeswalkers they control unless their controller pays {W/P} for each. */
+  'attackControllerOrPlaneswalkersTaxedPhyrexianWhite',
+  /** CR 607.2a: players can't cast spells with the same name as a card exiled with this source. */
+  'cantCastSpellsWithNameAsLinkedExile',
+  /** CR 702.6a: Equipment you control have equip {0} (gatable via enabledWhile). */
+  'equipmentYouControlHaveEquipZero',
+  /** CR 702.88a: instant and sorcery spells the affected player controls have rebound. */
+  'instantAndSorcerySpellsHaveRebound',
+  /** Spells and abilities opponents control can't cause the affected player to sacrifice permanents. */
+  'opponentsCantCauseYouToSacrifice',
+  /** Activated abilities of creatures opponents control can't be activated. */
+  'opponentsCantActivateCreatureAbilities',
+  /** Opponents can't cast spells of the color chosen as this permanent entered. */
+  'opponentsCantCastSpellsOfChosenColor',
+  /** Controller may look at the top card of their library any time. */
+  'lookAtTopCardOfLibraryAnyTime',
+  /** If controller would draw a card, may search library for a card and put it into hand instead. */
+  'replaceDrawWithTutor',
+  /** CR 101.2: creature cards in graveyards and libraries can't enter the battlefield. */
+  'creatureCardsCantEnterFromGraveyardsOrLibraries',
+  /** CR 101.2: players can't cast spells from graveyards or libraries. */
+  'cantCastSpellsFromGraveyardsOrLibraries',
+  /** CR 701.28: non-Human Werewolves you control can't transform. */
+  'nonHumanWerewolvesCantTransform',
+  /** CR 508.1d: creatures can't attack controller or planeswalkers they control unless payer pays {1} each. */
+  'attackControllerOrPlaneswalkersTaxedByOne',
+  /** Controller may look at the top card of their library any time. */
+  'lookAtTopOfLibrary',
+  /** Controller may cast instant and sorcery spells from the top of their library. */
+  'castInstantOrSorcerySpellsFromTopOfLibrary',
+  /** CR 702.11: planeswalkers controller controls have hexproof. */
+  'planeswalkersYouControlHaveHexproof',
+  /** CR 104.3b: controller can't lose the game. */
+  'controllerCantLose',
+  /** CR 118.9: controller may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells they cast. */
+  'castSpellsWithWubrgAlternativeCost',
+  /** CR 606.3: controller may activate loyalty abilities of planeswalkers they control twice each turn. */
+  'activatePlaneswalkerLoyaltyAbilitiesTwiceEachTurn',
+  /** CR 601.2f: each spell a player casts costs {1} more for each other spell that player cast this turn. */
+  'spellsCostMorePerOtherSpellCastThisTurn',
+  /** CR 614: if a land is tapped for two or more mana, it produces {C} instead. */
+  'multiManaLandsProduceColorless',
+  /** CR 603.2d: if a permanent of triggerSubtype you control entering causes a triggered ability of a permanent you control to trigger, it triggers an additional time. */
+  'doubleControlledSubtypeEntryTriggers',
+  /** CR 601.3: during each of your turns, play one land and cast one permanent spell of each permanent type from graveyard. */
+  'playOneOfEachPermanentTypeFromGraveyardEachTurn',
+  /** CR 101.2 / 601.2: spells with the card name chosen as this permanent entered can't be cast. */
+  'chosenNameSpellsCantBeCast',
+  /** CR 118.9: controller may pay {0} rather than pay the mana cost for spells matching spellFilter. */
+  'mayPayZeroForFilteredSpells',
+  /** CR 614.1a: replace each card draw other than the first draw in your draw step with drawing two cards. */
+  'doubleExtraDraws',
+  /** CR 601.2: opponents can't cast spells with the name chosen as this permanent entered. */
+  'opponentsCantCastChosenName',
+  /** CR 508.1d: creatures can't attack controller or planeswalkers they control unless their controller pays mana per creature. */
+  'attackControllerOrPlaneswalkersTaxed',
+  /** CR 509.1c: creatures can't block unless their controller pays mana per creature. */
+  'blockTaxed',
+  /** CR 708.5: controller may look at the top card of their library and opponents' face-down creatures any time. */
+  'lookAtTopLibraryAndOpponentsFaceDown',
+  /** CR 614.1a: if one or more +1/+1 counters would be put on a creature you control, put that many plus one instead. */
+  'extraPlusOneCounterOnCreatures',
+  /** CR 502.3: untap each creature you control with a +1/+1 counter on it during each other player's untap step. */
+  'untapPlusOneCreaturesDuringEachOtherPlayersUntapStep',
+  /** CR 614.1a / 500.7: if this permanent would be put into a graveyard from the battlefield, exile it and take an extra turn instead. */
+  'exileSelfAndTakeExtraTurnInsteadOfGraveyard',
+  /** CR 614.1c: creatures entering under the affected player's control enter tapped. */
+  'creaturesEnterTapped',
+  /** CR 603.6a: creatures entering the battlefield don't cause abilities to trigger. */
+  'creaturesEnteringDontCauseTriggers',
+  /** CR 101.2: players can't cast spells from graveyards or activate abilities of cards in graveyards. */
+  'cantCastOrActivateFromGraveyards',
+  /** CR 510.1a: each creature the player controls assigns combat damage equal to its toughness rather than its power. */
+  'assignCombatDamageEqualToToughness',
+  /** CR 508.1d: the player must attack with at least one creature each combat if able. */
+  'mustAttackWithAtLeastOneCreature',
+  /** CR 601.2f: spells the player casts that target a permanent of the named subtype controlled by source's controller cost more. */
+  'opponentsSpellsTargetingSubtypeCostMore',
+  /** CR 602.2b: abilities the player activates that target a permanent of the named subtype controlled by source's controller cost more. */
+  'opponentsAbilitiesTargetingSubtypeCostMore',
+  /** CR 305.1: controller may play land cards from their graveyard (e.g. Ramunap Excavator). */
+  'playLandsFromGraveyard',
+  /** CR 614.1c: artifacts entering under an opponent's control enter tapped (e.g. Manglehorn). */
+  'opponentArtifactsEnterTapped',
+  /** CR 615: prevent 1 of each damage event dealt by an opponent's source to controller. */
+  'preventOneDamageFromOpponentSourcesToYou',
+  /** CR 615: prevent 1 of each damage event dealt to a planeswalker you control. */
+  'preventOneDamageToControlledPlaneswalkers',
+  /** CR 602.2b: activated abilities of creature cards in your graveyard cost {1} less to activate. */
+  'graveyardCreatureAbilitiesCostOneLess',
+  /** CR 601.2h: controller may spend mana of any type to cast creature spells. */
+  'spendManaOfAnyTypeForCreatureSpells',
+  /** CR 702.29a: while controller has seven or more cards in hand, cycling costs may be paid as {0}. */
+  'cyclingCostsZeroWithSevenInHand',
+  /** CR 122.1: players can't get counters (e.g. Solemnity). */
+  'playersCantGetCounters',
+  /** CR 122.1: counters can't be put on artifacts, creatures, enchantments, or lands (e.g. Solemnity). */
+  'permanentsCantHaveCountersPutOnThem',
+  /** CR 614.1a: if one or more -1/-1 counters would be put on a creature you control, put that many minus one instead. */
+  'minusOneCountersOnYourCreaturesMinusOne',
+  /** CR 614.1a: if a source you control would deal noncombat damage to an opponent's creature, put that many -1/-1 counters on it instead. */
+  'noncombatDamageToOpponentCreaturesAsMinusOneCounters',
+  /** CR 508.1c: creatures with flying can't attack controller or planeswalkers they control (e.g. Sandwurm Convergence). */
+  'flyingCreaturesCantAttackYou',
+  /** CR 614.1a: if controller controls a creature, damage that would reduce their life total below 1 reduces it to 1 instead (e.g. Worship). */
+  'worship',
+  /** CR 502.3: Islands don't untap during their controllers' untap steps (e.g. Choke). */
+  'islandsDontUntap',
+  /** CR 101.2: each player can't cast more than one spell each turn (Eidolon of Rhetoric / Rule of Law). */
+  'cantCastMoreThanOneSpellEachTurn',
+  /** CR 702.126: nonartifact spells cast by controller have improvise. */
+  'nonartifactSpellsHaveImprovise',
+  /** CR 603.2d: artifact/creature ETB triggers of controller's permanents trigger an additional time. */
+  'artifactOrCreatureEtbTriggersAdditionalTime',
+  /** CR 601.2f: each spell costs {3} more to cast except during its controller's turn. */
+  'spellsCostMoreOnOpponentsTurn',
+  /** CR 302.6 / Meekstone: creatures with power 3 or greater don't untap during their controllers' untap steps. */
+  'creaturesPowerThreeOrMoreDontUntap',
+  /** CR 508.1c / Ensnaring Bridge: creatures with power greater than cards in controller's hand can't attack. */
+  'creaturesPowerGreaterThanHandCantAttack',
+  /** CR 502.3 / Static Orb: while untapped, players can't untap more than two permanents during their untap steps. */
+  'untapAtMostTwoPermanentsWhileUntapped',
+  /** CR 614.1a / Exquisite Archangel: if controller would lose, exile this creature and set life total to starting life. */
+  'exileToAvoidLosingSetStartingLife',
 ] as const;
 export const StaticPlayerRuleSchema = z.enum(STATIC_PLAYER_RULES);
 export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
@@ -1465,9 +2039,51 @@ export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
  */
 export const STATIC_GAME_RULES = [
   'controllerCantLoseAndOpponentsCantWin',
+  'controllerCantWinAndOpponentsCantLose',
   'playersCantGainLife',
+  'opponentsCantGainLife',
   'damageCantBePrevented',
   'cardsInGraveyardsCantBeTargets',
+  'graveyardCreatureCardsHaveScavenge',
+  'aurasOnControlledPermanentsHaveUmbraArmor',
+  'creaturesEnteringDontTrigger',
+  /** CR 118.12 / 701.17: players can't pay life or sacrifice creatures to cast spells or activate abilities. */
+  'playersCantPayLifeOrSacrificeCreaturesForCosts',
+  /** CR 614.1a: if an opponent would gain life, that player loses that much life instead. */
+  'opponentLifeGainBecomesLifeLoss',
+  'opponentsHexproofCreaturesCanBeTargeted',
+  'mayLookAtLinkedExiledCards',
+  /** CR 614.1a / 500.7: if a player would begin an extra turn, that player skips that turn instead. */
+  'skipExtraTurns',
+  'assignCombatDamageByToughness',
+  'noncreatureSpellsMv4OrMoreCantBeCast',
+  'noncreatureSpellsWithXCantBeCast',
+  'activateCreatureAbilitiesAsThoughHaste',
+  'greatestManaValueCreaturesHaveProtectionFromEachColor',
+  'counteredSpellsExiledAndPlayableFree',
+  'preventDamageToOtherControlledCreaturesPutCounters',
+  'preventSpellDamageToOpponentCreateElementalTokens',
+  'preventNoncombatDamageToYouAndGainLife',
+  'skipYourDrawStep',
+  'controllerMaxOneSpellPerTurn',
+  'playCardsExiledWithSource',
+  'oddEvenParityHaste',
+  'oddEvenParityEnterTapped',
+  'graveyardCreatureKeywordsOnSelf',
+  'preventCombatDamageToAttackingCreaturesYouControl',
+  'creaturesAssignCombatDamageByToughness',
+  /** CR 121.2: players can't draw cards. */
+  'playersCantDrawCards',
+  /** CR 603.6a / 614: creatures entering the battlefield don't cause abilities to trigger. */
+  'creaturesEnteringDontCauseTriggers',
+  /** CR 613.1d / 613.1f: each noncreature, non-Equipment artifact is an Equipment with equip {X} and +X/+0. */
+  'noncreatureNonEquipmentArtifactsAreEquipment',
+  /** Each opponent's maximum hand size is reduced by seven. */
+  'opponentsMaxHandSizeReducedBySeven',
+  /** CR 607.2a: controller may cast spells from among cards exiled with this permanent (Rona, Disciple of Gix). */
+  'castSpellsExiledWithSource',
+  /** CR 702.15: red instant and sorcery spells you control have lifelink (Firesong and Sunspeaker). */
+  'redInstantSorcerySpellsHaveLifelink',
 ] as const;
 export const StaticGameRuleSchema = z.enum(STATIC_GAME_RULES);
 export type StaticGameRule = z.infer<typeof StaticGameRuleSchema>;
@@ -1494,6 +2110,17 @@ export const ENGINE_STATIC_SCOPES = [
   'landsYouControl',
   'allLands',
   'allCreatures',
+  'allPermanents',
+  'permanentsYouControl',
+  'otherPermanentsYouControl',
+  'creaturesOpponentsControl',
+  /**
+   * CR 702.95: the source creature and the creature it is paired with, and
+   * nothing at all while the source is unpaired. The pair is live game state
+   * (`pairCreatures` writes it, CR 702.95e breaks it), so this scope has no
+   * filter, subtype or condition of its own to narrow it.
+   */
+  'pairedCreatures',
 ] as const;
 export const EngineStaticScopeSchema = z.enum(ENGINE_STATIC_SCOPES);
 export type EngineStaticScope = z.infer<typeof EngineStaticScopeSchema>;
@@ -1571,6 +2198,14 @@ export const EFFECT_SCOPES = [
   'permanentsOpponentsControl',
   'creatureCardsInAllGraveyards',
   'targetAndPermanentsItsPlayerControls',
+  'targetAndCreaturesSharingColor',
+  'targetAndCreaturesSharingName',
+  'targetAndPermanentsSharingName',
+  'yourGraveyardInstantOrSorcery',
+  'artifactAndEnchantmentCardsInAllGraveyards',
+  'permanentsThatPlayerControls',
+  'creaturesDefendingPlayerControls',
+  'attackingCreatures',
 ] as const;
 export const EffectScopeSchema = z.enum(EFFECT_SCOPES);
 export type EffectScope = z.infer<typeof EffectScopeSchema>;
@@ -1593,7 +2228,13 @@ export type EffectScope = z.infer<typeof EffectScopeSchema>;
  * renderer and `@mtg/kernel`'s `scopedGroup` all read this one table.
  */
 export type EffectScopeSubject =
-  'targetedPlayer' | 'resolvingController' | 'allPlayers' | 'targetedPlayerOrPermanentController';
+  | 'targetedPlayer'
+  | 'resolvingController'
+  | 'allPlayers'
+  | 'targetedPlayerOrPermanentController'
+  | 'targetedCreatureAndColorMates'
+  | 'targetedCreatureAndNameMates'
+  | 'targetedPermanentAndNameMates';
 
 export const EFFECT_SCOPE_SUBJECT = {
   creaturesThatPlayerControls: 'targetedPlayer',
@@ -1604,6 +2245,14 @@ export const EFFECT_SCOPE_SUBJECT = {
   permanentsOpponentsControl: 'resolvingController',
   creatureCardsInAllGraveyards: 'allPlayers',
   targetAndPermanentsItsPlayerControls: 'targetedPlayerOrPermanentController',
+  targetAndCreaturesSharingColor: 'targetedCreatureAndColorMates',
+  targetAndCreaturesSharingName: 'targetedCreatureAndNameMates',
+  targetAndPermanentsSharingName: 'targetedPermanentAndNameMates',
+  yourGraveyardInstantOrSorcery: 'resolvingController',
+  artifactAndEnchantmentCardsInAllGraveyards: 'allPlayers',
+  permanentsThatPlayerControls: 'targetedPlayer',
+  creaturesDefendingPlayerControls: 'resolvingController',
+  attackingCreatures: 'resolvingController',
 } as const satisfies Readonly<Record<EffectScope, EffectScopeSubject>>;
 
 /**
@@ -1730,34 +2379,95 @@ export type PlayerScope = z.infer<typeof PlayerScopeSchema>;
 export const STATIC_MODIFICATION_KINDS = [
   'statBonus',
   'grantKeyword',
+  'loseAndCantHaveKeyword',
   'grantKeywordAbilities',
   'grantTriggeredAbility',
+  'grantActivatedAbility',
   'grantAnyColorManaAbility',
+  'grantManaAbility',
   'definePt',
   'statBonusPer',
   'statBonusPerColor',
   'addSubtype',
+  'addCardType',
+  'becomesArtifactCreature',
   'doubleDamage',
   'doubleLifeGain',
   'doublePlusOnePlusOneCountersOnCreaturesYouControl',
+  'addCountersOnControlledPermanents',
+  'addCountersOnYou',
   'discardedByOpponentEntersBattlefield',
+  'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard',
+  'otherCreaturesYouControlEnterWithCountersEqualToPower',
   'preventDamageToSelfAndRemoveCounters',
+  'preventDamageToYouFromOpponentSources',
+  'cantHaveCounters',
+  'preventDamagePutMinusOneCounters',
+  'hasActivatedAbilitiesOfLinkedExile',
   'cantAttack',
   'cantBlock',
   'cantBeBlocked',
   'attacksEachCombatIfAble',
   'mustBeBlockedIfAble',
   'canBlockAnyNumber',
+  'canBlockAdditionalCreature',
   'canAttackAsThoughNoDefender',
   'blockOnlyCreaturesWithKeyword',
   'cantBeBlockedBySubtype',
+  'cantBeBlockedExceptByMinBlockers',
+  'cantAttackUnlessDefendingControls',
+  'cantAttackDuringExtraTurns',
+  'cantBeBlockedExceptBySubtype',
   'cantBeBlockedByFilter',
   'cantBeBlockedByLowerPowerThanSource',
+  'cantBeBlockedByMoreThanOne',
   'cantAttackWithoutAnyOf',
   'cantAttackOrBlock',
   'cantAttackOrBlockAlone',
   'preventCombatDamage',
+  'cantTransform',
+  'doesNotUntap',
   'damageCannotReduceControllerLifeBelow',
+  'notACreature',
+  'addChosenCreatureType',
+  'cantAttackUnlessDefendingPlayerControlsLandType',
+  'statBonusPerSharedCreatureType',
+  'shuffleIntoLibraryInsteadOfGraveyard',
+  'gainActivatedAbilitiesOfOtherCreaturesWithCounter',
+  'addColorsAndCreatureType',
+  'cantBlockSubtype',
+  'cantBeBlockedByKeyword',
+  'selfDamageCantBePrevented',
+  'doubleDamageToOpponentsAndPreventHalfToYou',
+  'preventCombatDamageToSelfAndExileTopLibrary',
+  'hasActivatedAbilitiesOfExiledCreatureCards',
+  'exileInsteadOfDying',
+  'mayChooseNotToUntap',
+  'gainsActivatedAbilitiesFromAllGraveyardCreatures',
+  'landsWithCounterAreCreatures',
+  'removeKeywordAbility',
+  'assignCombatDamageAsThoughUnblocked',
+  'statBonusFromLinkedExile',
+  'statBonusOfChosenColor',
+  'cantBeBlockedExceptByCount',
+  'preventDamageToYouAndCreaturesYouControl',
+  'reduceActivatedAbilityCost',
+  'opponentsCreaturesEnterTapped',
+  'cantBlockWithPowerAtMost',
+  'addDamageFromControlledSources',
+  'becomesBasicLandType',
+  'nonbasicLandwalk',
+  'cantBeBlockedBySubtypes',
+  'ifSelfWouldDiePutOnBottomOfLibrary',
+  'grantSacrificeSourceDamageAbility',
+  'creaturesYouControlEnterAsCopyOfSelf',
+  'subtypeCombatDamageToPlayerMillsInstead',
+  'doesNotUntapDuringUntapStep',
+  'preventDamageToYouFromCreatures',
+  'animateOtherNonAuraEnchantments',
+  'addChosenBasicLandType',
+  'grantKeywordToCombatPartners',
+  'cantBeBlockedExceptByAtLeast',
 ] as const;
 export const StaticModificationKindSchema = z.enum(STATIC_MODIFICATION_KINDS);
 export type StaticModificationKind = z.infer<typeof StaticModificationKindSchema>;
@@ -1812,6 +2522,9 @@ export const TRIGGER_CONDITIONS = [
   'selfPutIntoGraveyardFromAnywhere',
   /** The creature this Aura enchanted died; retain that creature's controller. */
   'enchantedCreatureDies',
+  'enchantedPermanentLeavesBattlefield',
+  'selfPutIntoGraveyardFromLibrary',
+  'oneOrMoreControlledCreaturesAttack',
   /** The land this Aura currently enchants became tapped; retain that land's controller. */
   'enchantedLandBecomesTapped',
   /**
@@ -1846,10 +2559,19 @@ export const TRIGGER_CONDITIONS = [
   'selfAttacksAlone',
   /** The source and at least three other creatures attacked in this declaration. */
   'selfAndThreeOthersAttack',
+  'selfAndTwoOthersAttack',
+  'selfBecomesUntapped',
   /** CR 603.6b: the beginning of your upkeep step. */
   'beginningOfYourUpkeep',
   /** CR 603.6b: the beginning of every player's upkeep step. */
   'beginningOfEachPlayersUpkeep',
+  /**
+   * CR 603.6b: the beginning of every player's draw step (Howling Mine). It retains the
+   * player whose draw step it is, which the effect reads as \"that player\".
+   *
+   * Hand-authored only: deliberately absent from `MODEL_TRIGGER_CONDITIONS`.
+   */
+  'beginningOfEachPlayersDrawStep',
   /** CR 603.6b: the beginning of your end step. */
   'beginningOfYourEndStep',
   /**
@@ -1887,6 +2609,7 @@ export const TRIGGER_CONDITIONS = [
    * Hand-authored only: it remains outside `MODEL_TRIGGER_CONDITIONS`.
    */
   'controlledCreatureEnters',
+  'controlledCreatureWithPowerFourOrGreaterEnters',
   /**
    * The creature-filtered sibling of `anotherControlledPermanentEnters`. Most
    * printed cards asking "another creature enters" mean exactly that and not
@@ -1897,6 +2620,7 @@ export const TRIGGER_CONDITIONS = [
   'anotherControlledCreatureEnters',
   /** CR 601.2i: you cast a spell, of any kind. */
   'youCastSpell',
+  'youCastThisSpell',
   'youCastSpellTargetingSelf',
   /**
    * The instant/sorcery-filtered sibling of `youCastSpell`, for the "whenever
@@ -1940,6 +2664,19 @@ export const TRIGGER_CONDITIONS = [
    * no attachment-relative trigger vocabulary.
    */
   'enchantedCreatureAttacksOrBlocks',
+  'equippedCreatureDealsCombatDamageToPlayer',
+  /**
+   * Damage was dealt to the creature this Equipment is attached to (Hot Soup).
+   * Watched through the live attachment when the damage event is recorded;
+   * hand-authored only, like the other attachment-relative watches.
+   */
+  'equippedCreatureIsDealtDamage',
+  /**
+   * The creature this Equipment was attached to died (Avarice Amulet). The
+   * attachment is read from the departure event, so the Equipment still
+   * watches the creature that was equipped when it left.
+   */
+  'equippedCreatureDies',
   /**
    * The creature enchanted by this Aura became a target of one spell or ability.
    * The live attachment is read when the target event is recorded, and repeated
@@ -2070,6 +2807,22 @@ export const TRIGGER_CONDITIONS = [
    */
   'selfBlocksOrIsBlockedByGreaterPower',
   /**
+   * CR 509.3c and CR 509.3d: the source blocked a creature, or a creature
+   * blocked the source. One trigger per pairing, because the condition names
+   * "a creature" and each pairing is its own event under CR 603.2 (Engulfing
+   * Slagwurm). Nothing filters by power, so equal and smaller creatures count.
+   *
+   * The other creature of the pairing is the retained `triggeringCreature`,
+   * with its power and toughness as they stood when blockers were declared.
+   * The retained values are only the fallback: an effect reads the live value
+   * while that creature is still the same object on the battlefield, and the
+   * retained one once it is not (CR 608.2h).
+   *
+   * Hand-authored only and absent from `MODEL_TRIGGER_CONDITIONS`, for
+   * `selfBlocksOrIsBlockedByGreaterPower`'s reason.
+   */
+  'selfBlocksOrIsBlockedByCreature',
+  /**
    * CR 603.6e and CR 508.1, as one printed condition: the source entered the
    * battlefield, or it was declared as an attacker.
    *
@@ -2096,6 +2849,25 @@ export const TRIGGER_CONDITIONS = [
    * and every recorded fixture key still replays.
    */
   'selfEntersOrAttacks',
+  /** CR 701.28g: this permanent transformed onto the named face (Ravager of the Fells). Hand-authored only. */
+  'selfTransformsInto',
+  /** CR 603.6a / 701.28g: this permanent entered or transformed onto the named face (Huntmaster of the Fells). Hand-authored only. */
+  'selfEntersOrTransformsInto',
+  /**
+   * CR 603.2c and CR 603.10: one or more creature cards were put into the
+   * controller's graveyard from that player's library by one effect.
+   *
+   * "One or more" is one trigger per simultaneous move, not one per card: milling
+   * three cards that include two creatures makes one Zombie, not two. The kernel
+   * reads the zone changes one effect emits back to back as one move, and the
+   * rest of an ordinary mill, a selection's rest-into-graveyard and a revealed
+   * pile's graveyard half all arrive that way. Only the controller's own cards
+   * from the controller's own library count, since the printed text says "your
+   * graveyard from your library".
+   *
+   * Hand-authored only: deliberately absent from `MODEL_TRIGGER_CONDITIONS`.
+   */
+  'youCreatureCardsPutIntoGraveyardFromLibrary',
   /**
    * CR 601.2i and CR 105.2, as five members rather than one member with a color
    * field: a player cast a spell of this color.
@@ -2192,6 +2964,7 @@ export const TRIGGER_CONDITIONS = [
    * the generator's output space stays inside the engine's enforceable space.
    */
   'anotherControlledCreatureWithPowerThreeOrGreaterEnters',
+  'anotherControlledCreatureSubtypeEnters',
   /**
    * CR 121.1: this permanent's controller drew one card.
    *
@@ -2223,6 +2996,15 @@ export const TRIGGER_CONDITIONS = [
    */
   'opponentDiscardsCard',
   /**
+   * \"Whenever a player taps a land for mana\" (Manabarbs): any player, on any permanent
+   * that can hold the ability. It retains the tapping player, which the effect reads as
+   * \"that player\". One tap is one trigger however many mana the land adds, so the
+   * kernel reads the tap event immediately before the first mana it produced.
+   *
+   * Hand-authored only: deliberately absent from `MODEL_TRIGGER_CONDITIONS`.
+   */
+  'aPlayerTapsLandForMana',
+  /**
    * CR 603.6b again, and the unfiltered reading of it: the end step began, on
    * anybody's turn.
    *
@@ -2243,6 +3025,11 @@ export const TRIGGER_CONDITIONS = [
    * the generator's output space stays inside the engine's enforceable space.
    */
   'beginningOfEndStep',
+  'selfBecomesMonstrous',
+  /** CR 702.112c: this permanent's status changed from not renowned to renowned. Hand-authored only. */
+  'selfBecomesRenowned',
+  /** CR 702.112c: a creature controlled by this permanent's controller became renowned. Hand-authored only. */
+  'controlledCreatureBecomesRenowned',
   /**
    * Any other creature entered the battlefield, under either player's control.
    * The event retains that creature so an effect may read its power at
@@ -2265,6 +3052,123 @@ export const TRIGGER_CONDITIONS = [
   'creatureAttacksYouOrPlaneswalkerYouControl',
   /** The source permanent was dealt a nonzero amount of damage. */
   'selfIsDealtDamage',
+  /**
+   * The creature enchanted by this Aura was declared as an attacker. The attack-only half of
+   * `enchantedCreatureAttacksOrBlocks`: the live attachment is read when combat is declared.
+   * Hand-authored only.
+   */
+  'enchantedCreatureAttacks',
+  /**
+   * CR 701.17: this permanent was sacrificed ("When you sacrifice this Aura,"). Narrower than
+   * `selfDies`, which also fires for a destroyed permanent, and the complement of
+   * `selfDiesNotSacrificed`. Hand-authored only.
+   */
+  'selfSacrificed',
+  /** CR 702.29c: triggered ability firing when this card is discarded to pay a cycling cost. */
+  'selfIsCycled',
+  /** CR 701.39: triggered ability firing whenever you exert a creature. */
+  'youExertACreature',
+  /** Whenever an enchanted creature or land becomes tapped. */
+  'enchantedPermanentBecomesTapped',
+  /** Whenever combat damage is dealt to you or a planeswalker you control (e.g. from graveyard). */
+  'combatDamageDealtToYouOrPlaneswalkerYouControl',
+  /** Whenever an opponent is dealt damage by an instant/sorcery spell or planeswalker you control (filtered by source colors). */
+  'opponentDealtDamageBySpellOrPlaneswalkerYouControl',
+  /** CR 603.6a: this permanent entered the battlefield from a graveyard. */
+  'selfEntersFromGraveyard',
+  /** CR 509.3c: this creature became blocked by a creature (one trigger per blocker). */
+  'selfBecomesBlockedByCreature',
+  /** CR 508.1 / 509.1: this creature attacked or blocked. */
+  'selfAttacksOrBlocks',
+  /** CR 508.1: a creature you control attacked. */
+  'controlledCreatureAttacks',
+  /** CR 119.3: an opponent lost life (retains player and final life lost). */
+  'opponentLosesLife',
+  /** CR 603.2c: a creature you control became the target of an instant or sorcery spell. */
+  'controlledCreatureBecomesTargetOfInstantOrSorcerySpell',
+  /** CR 508.1: the creature this Equipment is attached to attacked. */
+  'equippedCreatureAttacks',
+  /** CR 508.1: the creature this Equipment is attached to attacked alone. */
+  'equippedCreatureAttacksAlone',
+  /** CR 603.2c: the creature this Aura is attached to became the target of a spell. */
+  'enchantedCreatureBecomesTargetOfSpell',
+  /** Whenever a permanent deals damage to this permanent's controller. */
+  'permanentDealsDamageToYou',
+  /** Whenever an opponent casts a spell. */
+  'opponentCastsSpell',
+  /** Whenever you sacrifice another permanent. */
+  'youSacrificeAnotherPermanent',
+  /** Whenever an artifact is put into an opponent's graveyard from the battlefield. */
+  'artifactPutIntoOpponentGraveyardFromBattlefield',
+  /** Whenever a nontoken creature dies (any player). */
+  'nontokenCreatureDies',
+  /** Whenever a nontoken creature is put into your graveyard from the battlefield. */
+  'nontokenCreaturePutIntoYourGraveyardFromBattlefield',
+  /** Whenever a land enters under an opponent's control. */
+  'opponentLandEnters',
+  /** Whenever equipped creature becomes blocked by a creature. */
+  'equippedCreatureBecomesBlocked',
+  /** Whenever this Equipment becomes unattached from a permanent. */
+  'equipmentBecomesUnattached',
+  /** Whenever a player casts an instant or sorcery spell targeting only a single permanent of a subtype. */
+  'aPlayerCastsInstantOrSorceryTargetingSingleSubtype',
+  /** When this creature dies during combat. */
+  'selfDiesDuringCombat',
+  /** Whenever an opponent shuffles their library. */
+  'opponentShufflesLibrary',
+  /** When the permanent this Aura enchants is put into a graveyard. */
+  'enchantedPermanentPutIntoGraveyard',
+  /** At the beginning of the upkeep of enchanted permanent's controller. */
+  'beginningOfEnchantedPermanentsControllersUpkeep',
+  /** Whenever a land an opponent controls with the same name as a card exiled with this source enters. */
+  'landWithLinkedExileNameEntersUnderOpponent',
+  /** Whenever you tap a land for mana. */
+  'youTapLandForMana',
+  /** Whenever an opponent taps a land for mana. */
+  'opponentTapsLandForMana',
+  /** Whenever a land's ability causes you to add one or more mana of the chosen color. */
+  'landAbilityAddsChosenColorMana',
+  /** Whenever you cast a spell with {H} (Phyrexian mana) in its mana cost. */
+  'youCastPhyrexianSpell',
+  /** Whenever the controller is dealt damage (retains triggeringDamageAmount). */
+  'youAreDealtDamage',
+  /** Whenever the controller becomes the target of a spell. */
+  'youBecomeTargetOfSpell',
+  /** Whenever an opponent sacrifices a nontoken permanent (retains departed card). */
+  'opponentSacrificesNontokenPermanent',
+  /** Whenever any player sacrifices a creature. */
+  'playerSacrificesCreature',
+  /** Whenever a player casts a spell sharing a color with this permanent's chosen color (retains triggeringPlayer). */
+  'playerCastsSpellOfChosenColor',
+  /** Whenever a creature with flying attacks (retains triggeringCreature). */
+  'creatureWithFlyingAttacks',
+  /** Whenever one or more creatures attack. */
+  'oneOrMoreCreaturesAttack',
+  /** Whenever a creature you control with power 2 or less attacks (retains triggeringCreature and defender/PW target). */
+  'controlledCreatureWithPowerAtMostAttacks',
+  /** CR 120.3: an opponent was dealt damage by a matching spell or planeswalker you control. */
+  'opponentDealtDamageByControlledSource',
+  'controlledSpellOrAbilityCountersSpell',
+  'cardPutIntoYourGraveyardFromAnywhere',
+  'cardPutIntoOpponentsGraveyardFromAnywhere',
+  'controlledSourceDealsDamageToOpponent',
+  'selfDealsDamageToOpponent',
+  'controlledCreatureDealsCombatDamageToCreature',
+  'beginningOfEachOpponentsEndStep',
+  'beginningOfEachPlayersEndStep',
+  'enchantedCreatureDealsCombatDamageToPlayer',
+  'enchantedCreatureIsDealtDamage',
+  'controlledInstantOrSorcerySameNameInGraveyard',
+  /** The creature enchanted by this Aura was declared as a blocker. Hand-authored only. */
+  'enchantedCreatureBlocks',
+  /** Beginning of the upkeep of the player enchanted by this Aura (Curse). Hand-authored only. */
+  'enchantedPlayerUpkeep',
+  /** The player enchanted by this Aura casts an instant or sorcery spell. Hand-authored only. */
+  'enchantedPlayerCastsInstantOrSorcery',
+  /** CR 104.3: a player loses the game. Hand-authored only. */
+  'aPlayerLosesTheGame',
+  'subtypeCreatureDealsDamageToYou',
+  'creatureEntersFromYourGraveyard',
 ] as const;
 export type NamedTriggerCondition = (typeof TRIGGER_CONDITIONS)[number];
 export const TriggerConditionSchema = z.enum([...TRIGGER_CONDITIONS, 'structured']);
@@ -2304,10 +3208,23 @@ export const TRIGGERING_CREATURE_CONDITIONS = [
   'selfDealsCombatDamageToCreature',
   'selfBlocksCreature',
   'selfBlocksOrIsBlockedByGreaterPower',
+  'selfBlocksOrIsBlockedByCreature',
   'anotherCreatureEnters',
   'anotherControlledCreatureEnters',
   'controlledCreatureDies',
   'controlledCreatureDealsCombatDamageToPlayer',
+  'controlledCreatureEnters',
+  'enchantedCreatureAttacks',
+  'selfBecomesBlockedByCreature',
+  'controlledCreatureBecomesTargetOfInstantOrSorcerySpell',
+  'enchantedCreatureBlocks',
+  'enchantedCreatureIsDealtDamage',
+  'subtypeCreatureDealsDamageToYou',
+  'creatureEntersFromYourGraveyard',
+  'equippedCreatureAttacks',
+  'equippedCreatureAttacksAlone',
+  'creatureWithFlyingAttacks',
+  'controlledCreatureWithPowerAtMostAttacks',
 ] as const satisfies readonly TriggerCondition[];
 
 export type TriggeringCreatureCondition = (typeof TRIGGERING_CREATURE_CONDITIONS)[number];
@@ -2323,14 +3240,35 @@ export type TriggeringStackObjectCondition = (typeof TRIGGERING_STACK_OBJECT_CON
 export const TRIGGERING_PLAYER_CONDITIONS = [
   'opponentDrawsCard',
   'opponentDiscardsCard',
+  'aPlayerTapsLandForMana',
   /** Only the castFromGraveyardByAnyPlayer refinement retains its caster. */
   'youCastSpell',
   'selfDealsCombatDamageToPlayer',
+  'equippedCreatureDealsCombatDamageToPlayer',
+  'enchantedCreatureDealsCombatDamageToPlayer',
   'enchantedCreatureDies',
+  'enchantedPermanentLeavesBattlefield',
+  'selfPutIntoGraveyardFromLibrary',
+  'oneOrMoreControlledCreaturesAttack',
   'enchantedLandBecomesTapped',
+  'enchantedPermanentBecomesTapped',
   'beginningOfEachPlayersUpkeep',
+  'beginningOfEachPlayersDrawStep',
   'creatureAttacksYouOrPlaneswalkerYouControl',
   'selfAttacksAlone',
+  'permanentDealsDamageToYou',
+  'opponentCastsSpell',
+  'opponentLandEnters',
+  'equipmentBecomesUnattached',
+  'nontokenCreatureDies',
+  'nontokenCreaturePutIntoYourGraveyardFromBattlefield',
+  'aPlayerCastsInstantOrSorceryTargetingSingleSubtype',
+  'opponentShufflesLibrary',
+  'opponentLosesLife',
+  'beginningOfEnchantedPermanentsControllersUpkeep',
+  'landWithLinkedExileNameEntersUnderOpponent',
+  'playerCastsSpellOfChosenColor',
+  'cardPutIntoOpponentsGraveyardFromAnywhere',
 ] as const satisfies readonly TriggerCondition[];
 
 export type TriggeringPlayerCondition = (typeof TRIGGERING_PLAYER_CONDITIONS)[number];
@@ -2357,6 +3295,9 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   selfPutIntoGraveyardFromBattlefield: 'When {name} is put into a graveyard from the battlefield,',
   selfPutIntoGraveyardFromAnywhere: 'When {name} is put into a graveyard from anywhere,',
   enchantedCreatureDies: 'When enchanted creature dies,',
+  enchantedPermanentLeavesBattlefield: 'When enchanted permanent leaves the battlefield,',
+  selfPutIntoGraveyardFromLibrary: 'When this card is put into your graveyard from your library,',
+  oneOrMoreControlledCreaturesAttack: 'Whenever one or more creatures you control attack,',
   enchantedLandBecomesTapped: 'Whenever enchanted land becomes tapped,',
   selfBecomesTarget: 'When {name} becomes the target of a spell or ability,',
   selfBecomesTargetByOpponent:
@@ -2364,20 +3305,29 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   controlledCreatureAttacksAlone: 'Whenever a creature you control attacks alone,',
   selfAttacksAlone: 'Whenever {name} attacks alone,',
   selfAndThreeOthersAttack: 'Whenever {name} and at least three other creatures attack,',
+  selfAndTwoOthersAttack: 'Battalion — Whenever {name} and at least two other creatures attack,',
+  selfBecomesUntapped: 'Inspired — Whenever {name} becomes untapped,',
   selfDiesNotSacrificed: "When {name} dies, if it wasn't sacrificed,",
   selfDealsCombatDamageToCreature: 'Whenever {name} deals combat damage to a creature,',
   beginningOfYourUpkeep: 'At the beginning of your upkeep,',
   beginningOfEachPlayersUpkeep: "At the beginning of each player's upkeep,",
+  beginningOfEachPlayersDrawStep: "At the beginning of each player's draw step,",
   beginningOfYourEndStep: 'At the beginning of your end step,',
   beginningOfEndStep: 'At the beginning of the end step,',
+  selfBecomesMonstrous: 'When {name} becomes monstrous,',
+  selfBecomesRenowned: 'When {name} becomes renowned,',
+  controlledCreatureBecomesRenowned: 'Whenever a creature you control becomes renowned,',
   anotherCreatureEnters: 'Whenever another creature enters,',
   controlledCreatureDies: 'Whenever a creature you control dies,',
   anotherControlledPermanentEnters: 'Whenever another permanent you control enters the battlefield,',
   controlledLandEnters: 'Landfall — Whenever a land you control enters,',
   controlledLandSubtypeEnters: 'Whenever a {subtype} you control enters,',
   controlledCreatureEnters: 'Whenever a creature you control enters,',
+  controlledCreatureWithPowerFourOrGreaterEnters:
+    'Whenever a creature you control with power 4 or greater enters,',
   anotherControlledCreatureEnters: 'Whenever another creature you control enters,',
   youCastSpell: 'Whenever you cast a spell,',
+  youCastThisSpell: 'When you cast this spell,',
   youCastSpellTargetingSelf: 'Heroic — Whenever you cast a spell that targets {name},',
   youCastInstantOrSorcery: 'Whenever you cast an instant or sorcery spell,',
   youCastNoncreatureSpell: 'Whenever you cast a noncreature spell,',
@@ -2386,12 +3336,20 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
     'Whenever a creature you control deals combat damage to a player,',
   selfBlocks: 'Whenever {name} blocks,',
   enchantedCreatureAttacksOrBlocks: 'When enchanted creature attacks or blocks,',
+  equippedCreatureDealsCombatDamageToPlayer: 'Whenever equipped creature deals combat damage to a player,',
+  equippedCreatureIsDealtDamage: 'Whenever equipped creature is dealt damage,',
+  equippedCreatureDies: 'Whenever equipped creature dies,',
   enchantedCreatureBecomesTarget: 'When enchanted creature becomes the target of a spell or ability,',
   selfBlocksCreature: 'Whenever {name} blocks a creature,',
   youGainLife: 'Whenever you gain life,',
   selfBlocksOrIsBlockedByGreaterPower:
     'Whenever {name} blocks or becomes blocked by a creature with greater power,',
+  selfBlocksOrIsBlockedByCreature: 'Whenever {name} blocks or becomes blocked by a creature,',
   selfEntersOrAttacks: 'Whenever {name} enters or attacks,',
+  selfTransformsInto: 'Whenever {name} transforms into {transformName},',
+  selfEntersOrTransformsInto: 'Whenever {name} enters or transforms into {transformName},',
+  youCreatureCardsPutIntoGraveyardFromLibrary:
+    'Whenever one or more creature cards are put into your graveyard from your library,',
   aPlayerCastsWhiteSpell: 'Whenever a player casts a white spell,',
   aPlayerCastsBlueSpell: 'Whenever a player casts a blue spell,',
   aPlayerCastsBlackSpell: 'Whenever a player casts a black spell,',
@@ -2400,13 +3358,89 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   opponentDealtNoncombatDamage: 'Whenever an opponent is dealt noncombat damage,',
   anotherControlledCreatureWithPowerThreeOrGreaterEnters:
     'Whenever another creature you control with power 3 or greater enters the battlefield,',
+  anotherControlledCreatureSubtypeEnters: 'Whenever another {subtype} you control enters,',
   youDrawCard: 'Whenever you draw a card,',
   opponentDrawsCard: 'Whenever an opponent draws a card,',
   opponentDiscardsCard: 'Whenever an opponent discards a card,',
+  aPlayerTapsLandForMana: 'Whenever a player taps a land for mana,',
   selfPlusOnePlusOneCounterRemoved: 'Whenever a +1/+1 counter is removed from {name},',
   creatureAttacksYouOrPlaneswalkerYouControl:
     'Whenever a creature attacks you or a planeswalker you control,',
   selfIsDealtDamage: 'Whenever {name} is dealt damage,',
+  enchantedCreatureAttacks: 'Whenever enchanted creature attacks,',
+  selfSacrificed: 'When you sacrifice {name},',
+  selfIsCycled: 'When you cycle this card,',
+  youExertACreature: 'Whenever you exert a creature,',
+  enchantedPermanentBecomesTapped: 'When enchanted permanent becomes tapped,',
+  combatDamageDealtToYouOrPlaneswalkerYouControl:
+    'Whenever combat damage is dealt to you or a planeswalker you control,',
+  opponentDealtDamageBySpellOrPlaneswalkerYouControl:
+    'Whenever an opponent is dealt damage by an instant or sorcery spell you control or by a planeswalker you control,',
+  selfEntersFromGraveyard: 'When {name} enters from a graveyard,',
+  selfBecomesBlockedByCreature: 'Whenever {name} becomes blocked by a creature,',
+  selfAttacksOrBlocks: 'Whenever {name} attacks or blocks,',
+  controlledCreatureAttacks: 'Whenever a creature you control attacks,',
+  opponentLosesLife: 'Whenever an opponent loses life,',
+  controlledCreatureBecomesTargetOfInstantOrSorcerySpell:
+    'Whenever a creature you control becomes the target of an instant or sorcery spell,',
+  equippedCreatureAttacks: 'Whenever equipped creature attacks,',
+  equippedCreatureAttacksAlone: 'Whenever equipped creature attacks alone,',
+  enchantedCreatureBecomesTargetOfSpell: 'When enchanted creature becomes the target of a spell,',
+  permanentDealsDamageToYou: 'Whenever a permanent deals damage to you,',
+  opponentCastsSpell: 'Whenever an opponent casts a spell,',
+  youSacrificeAnotherPermanent: 'Whenever you sacrifice another permanent,',
+  artifactPutIntoOpponentGraveyardFromBattlefield:
+    "Whenever an artifact is put into an opponent's graveyard from the battlefield,",
+  nontokenCreatureDies: 'Whenever a nontoken creature dies,',
+  nontokenCreaturePutIntoYourGraveyardFromBattlefield:
+    'Whenever a nontoken creature is put into your graveyard from the battlefield,',
+  opponentLandEnters: "Whenever a land enters under an opponent's control,",
+  equippedCreatureBecomesBlocked: 'Whenever equipped creature becomes blocked by a creature,',
+  equipmentBecomesUnattached: 'Whenever this Equipment becomes unattached from a permanent,',
+  aPlayerCastsInstantOrSorceryTargetingSingleSubtype:
+    'Whenever a player casts an instant or sorcery spell that targets only a single {subtype},',
+  selfDiesDuringCombat: 'When {name} dies during combat,',
+  opponentShufflesLibrary: 'Whenever an opponent shuffles their library,',
+  enchantedPermanentPutIntoGraveyard: 'When enchanted artifact is put into a graveyard,',
+  beginningOfEnchantedPermanentsControllersUpkeep:
+    "At the beginning of the upkeep of enchanted permanent's controller,",
+  landWithLinkedExileNameEntersUnderOpponent:
+    'Whenever a land an opponent controls with the same name as the exiled card enters,',
+  youTapLandForMana: 'Whenever you tap a land for mana,',
+  opponentTapsLandForMana: 'Whenever an opponent taps a land for mana,',
+  landAbilityAddsChosenColorMana:
+    "Whenever a land's ability causes you to add one or more mana of the chosen color,",
+  youCastPhyrexianSpell: 'Whenever you cast a spell with {H} in its mana cost,',
+  youAreDealtDamage: "Whenever you're dealt damage,",
+  youBecomeTargetOfSpell: 'Whenever you become the target of a spell,',
+  opponentSacrificesNontokenPermanent: 'Whenever an opponent sacrifices a nontoken permanent,',
+  playerSacrificesCreature: 'Whenever a player sacrifices a creature,',
+  playerCastsSpellOfChosenColor: 'Whenever a player casts a spell of the chosen color,',
+  creatureWithFlyingAttacks: 'Whenever a creature with flying attacks,',
+  oneOrMoreCreaturesAttack: 'Whenever one or more creatures attack,',
+  controlledCreatureWithPowerAtMostAttacks: 'Whenever a creature you control with power 2 or less attacks,',
+  opponentDealtDamageByControlledSource:
+    'Whenever an opponent is dealt damage by a matching source you control,',
+  controlledSpellOrAbilityCountersSpell: 'Whenever a spell or ability you control counters a spell,',
+  cardPutIntoYourGraveyardFromAnywhere: 'Whenever a card is put into your graveyard from anywhere,',
+  cardPutIntoOpponentsGraveyardFromAnywhere:
+    "Whenever a card is put into an opponent's graveyard from anywhere,",
+  controlledSourceDealsDamageToOpponent: 'Whenever a source you control deals damage to an opponent,',
+  selfDealsDamageToOpponent: 'Whenever {name} deals damage to an opponent,',
+  controlledCreatureDealsCombatDamageToCreature:
+    'Whenever a creature you control deals combat damage to a creature,',
+  beginningOfEachOpponentsEndStep: "At the beginning of each opponent's end step,",
+  beginningOfEachPlayersEndStep: 'At the beginning of each end step,',
+  enchantedCreatureDealsCombatDamageToPlayer: 'Whenever enchanted creature deals combat damage to a player,',
+  enchantedCreatureIsDealtDamage: 'Whenever enchanted creature is dealt damage,',
+  controlledInstantOrSorcerySameNameInGraveyard:
+    'Whenever you cast an instant or sorcery spell that has the same name as a card in your graveyard,',
+  enchantedCreatureBlocks: 'Whenever enchanted creature blocks,',
+  enchantedPlayerUpkeep: "At the beginning of enchanted player's upkeep,",
+  enchantedPlayerCastsInstantOrSorcery: 'Whenever enchanted player casts an instant or sorcery spell,',
+  aPlayerLosesTheGame: 'Whenever a player loses the game,',
+  subtypeCreatureDealsDamageToYou: 'Whenever a {subtype} deals damage to you,',
+  creatureEntersFromYourGraveyard: 'Whenever this creature or another creature enters from your graveyard,',
 };
 
 /**
@@ -2450,7 +3484,7 @@ export const RARITIES = ['common', 'uncommon', 'rare', 'mythic'] as const;
 export const RaritySchema = z.enum(RARITIES);
 export type Rarity = z.infer<typeof RaritySchema>;
 
-export const SUPERTYPES = ['basic', 'legendary'] as const;
+export const SUPERTYPES = ['basic', 'legendary', 'snow'] as const;
 export const SupertypeSchema = z.enum(SUPERTYPES);
 export type Supertype = z.infer<typeof SupertypeSchema>;
 
@@ -2559,6 +3593,8 @@ export const PRINTED_SUBTYPE_PATTERN = /^[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*$
  * here.
  */
 export const TOKEN_NAME_PATTERN = /^[A-Z][A-Za-z0-9'’-]*(?: [A-Za-z0-9'’-]+)*$/;
+
+export const LEGENDARY_TOKEN_NAME_PATTERN = /^[A-Z][A-Za-z0-9'’-]*(?:,? [A-Za-z0-9'’-]+)*$/;
 
 /**
  * The longest a token may be named, measured rather than picked.

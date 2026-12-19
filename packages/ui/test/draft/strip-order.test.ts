@@ -8,6 +8,7 @@ import type { DraftCardPresentation, DraftCardRating } from '../../src/routes/dr
 
 interface ElementLike {
   readonly textContent: string | null;
+  closest(selector: string): { readonly open: boolean } | null;
 }
 
 afterEach(() => {
@@ -59,15 +60,23 @@ it('states the source and best-rated-first while the switch is on', () => {
   expect(screen.getByText('Forge Limited ranking: best rated first')).toBeTruthy();
 });
 
+it('keeps draft setup behind Details and ratings beside the pack faces', () => {
+  mount(() => ({ value: 3.5, source: 'Forge Limited ranking' }));
+  const order = screen.getByText('Forge Limited ranking: best rated first') as unknown as ElementLike;
+  const clock = screen.getByRole('button', {
+    name: 'Timed picks: off',
+    hidden: true,
+  }) as unknown as ElementLike;
+  expect(order.closest('details')?.open).toBe(false);
+  expect(clock.closest('details')?.open).toBe(false);
+  expect(screen.getAllByText('3.5/5')).toHaveLength(PACK.length);
+  fireEvent.click(screen.getByRole('button', { name: 'Hide ratings' }));
+  expect(screen.queryByText('3.5/5')).toBeNull();
+});
+
 it('states rarest-first, with no source named, once the switch is off', () => {
   mount(() => ({ value: 3.5, source: 'Forge Limited ranking' }));
   fireEvent.click(screen.getByRole('button', { name: 'Hide ratings' }));
   expect(screen.getByText('Rarest first')).toBeTruthy();
   expect(screen.queryByText(/Forge Limited ranking/)).toBeNull();
-});
-
-it('states both how to read a card and how to take it', () => {
-  mount();
-  const empty = screen.getByText(/Point at a card in the pack/) as unknown as ElementLike;
-  expect(empty.textContent ?? '').toContain('Press Pick to take the card you are reading.');
 });

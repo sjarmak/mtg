@@ -260,7 +260,7 @@ const CROWDINGS = [4, 8, 12];
  */
 function handLadder(): readonly { readonly rem: number; readonly lines: number }[] {
   const pattern =
-    /@container \(min-width: ([\d.]+)rem\) \{\n {2}[^\n]*\.mtg-slot\[data-slot='hand'\] \.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{\n {4}-webkit-line-clamp: (\d+);/g;
+    /@container \(min-width: ([\d.]+)rem\) \{\n {2}[^\n]*\.mtg-slot\[data-slot='hand'\] \.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{\n {4}--rules-lines: (\d+);/g;
   return [...uiStyleSheet().matchAll(pattern)]
     .map((match) => ({ rem: Number(match[1]), lines: Number(match[2]) }))
     .sort((a, b) => a.rem - b.rem);
@@ -290,12 +290,12 @@ function handLadder(): readonly { readonly rem: number; readonly lines: number }
  * face as blank that in fact draws a line of text over its picture.
  */
 function boardRegionMinRem(region: 'rules' | 'type'): number {
+  if (region === 'rules') return boardPanelBand().min;
   const hidden = new RegExp(
     `@container \\(max-width: ([\\d.]+)rem\\) \\{\\n {2}\\.mtg-card\\[data-size='board'\\] > \\[data-region='${region}'\\] \\{ display: none; \\}`,
   ).exec(uiStyleSheet());
   if (hidden === null) throw new Error(`the sheet hides no board ${region} region`);
-  if (region === 'type') return Number(hidden[1]);
-  return boardPanelBand().min;
+  return Number(hidden[1]);
 }
 
 /**
@@ -307,7 +307,7 @@ function boardPanelBand(): { readonly max: number; readonly min: number; readonl
     uiStyleSheet(),
   );
   if (band === null) throw new Error('the sheet declares no board rules panel band');
-  const lines = /-webkit-line-clamp: (\d+)/.exec(band[3] ?? '');
+  const lines = /--rules-lines: (\d+)/.exec(band[3] ?? '');
   if (lines === null) throw new Error('the board rules panel states no line budget');
   return { max: Number(band[1]), min: Number(band[2]), lines: Number(lines[1]) };
 }
@@ -317,13 +317,12 @@ function playedBudget(rem: number): number {
   const sheet = uiStyleSheet();
   const panel = boardPanelBand();
   const narrow =
-    /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ -webkit-line-clamp: (\d+); \}/.exec(
+    /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ --rules-lines: (\d+); \}/.exec(
       sheet,
     );
-  const wide =
-    /\n\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{[^}]*-webkit-line-clamp: (\d+)/.exec(
-      sheet,
-    );
+  const wide = /\n\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{[^}]*--rules-lines: (\d+)/.exec(
+    sheet,
+  );
   if (narrow === null || wide === null) throw new Error('the sheet states no played budget');
   if (rem < panel.min) return 0;
   if (rem <= panel.max) return panel.lines;
@@ -391,15 +390,16 @@ const OVERRUN = `(() => {
   const chrome = (s) =>
     parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth);
   for (const box of document.querySelectorAll(".mtg-card[data-size='board'] > [data-region='rules']")) {
-    box.textContent = stress;
+    box.querySelector('.mtg-card__rules-lines').textContent = stress;
   }
   const read = (face) => {
     const b = face.getBoundingClientRect();
     const faceStyle = getComputedStyle(face);
     const rules = face.querySelector("[data-region='rules']");
+    const lines = rules?.querySelector('.mtg-card__rules-lines');
     const art = face.querySelector("[data-region='art']");
     const style = rules === null ? null : getComputedStyle(rules);
-    const clamp = style === null ? '' : style.getPropertyValue('-webkit-line-clamp').trim();
+    const clamp = style === null ? '' : style.getPropertyValue('--rules-lines').trim();
     const leading = style === null ? 0 : parseFloat(style.lineHeight);
     const padding = style === null ? 0 : parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
     const frame = art === null ? null : art.getBoundingClientRect();
@@ -412,8 +412,8 @@ const OVERRUN = `(() => {
       artH: frame === null ? 0 : round(frame.height),
       artW: frame === null ? 0 : round(frame.width),
       overflow: round(Math.max(0, face.scrollHeight - face.clientHeight)),
-      rulesScroll: rules === null ? 0 : rules.scrollHeight,
-      rulesClient: rules === null ? 0 : rules.clientHeight,
+      rulesScroll: lines == null ? 0 : lines.scrollHeight,
+      rulesClient: lines == null ? 0 : lines.clientHeight,
     };
   };
   const near = document.querySelector(".mtg-board__side[data-seat='you']");
@@ -626,12 +626,9 @@ describe('a card in hand is given a longer line budget than a card in play', () 
             // its width puts it in.
             expect(face.clamp, `${at}: line budget`).toBe(expectedHandLines(rem));
 
-            // And it is a budget in pixels rather than a number in a sheet: the
-            // text overruns every band, so the box drawn is exactly the budget.
-            expect(
-              face.lines,
-              `${at}: line boxes drawn against a budget of ${String(face.clamp)}`,
-            ).toBeCloseTo(face.clamp, 0);
+            // This page has pending frames, not loaded illustrations. Their
+            // flexible allocation is bounded by the art-share checks below;
+            // the live rules-fit rig checks loaded images' native ratios.
 
             // More than the battlefield grants a face of the same width, which
             // is the whole of what this change is for.

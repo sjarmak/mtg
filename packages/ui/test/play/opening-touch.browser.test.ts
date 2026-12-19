@@ -57,7 +57,10 @@ browserIt(
       const { client } = chrome;
       for (const [width, height] of [
         [844, 390],
+        [740, 320],
         [390, 844],
+        [1024, 768],
+        [1440, 900],
       ] as const) {
         for (const [start, hand, moves] of [
           ['Play first', 'Keep this hand', ['play', 'keep']],
@@ -70,10 +73,11 @@ browserIt(
           try {
             await client.call(
               'Emulation.setDeviceMetricsOverride',
-              { width, height, deviceScaleFactor: 1, mobile: true },
+              { width, height, deviceScaleFactor: width < 1024 ? 3 : 2, mobile: true },
               sid,
             );
             await client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, sid);
+            await client.call('Emulation.setCPUThrottlingRate', { rate: 6 }, sid);
             await client.call('Page.navigate', { url: pathToFileURL(file).href }, sid);
             await evaluate(
               client,
@@ -96,19 +100,15 @@ browserIt(
             })()`,
               ),
             ).toBe(250);
-            expect(
-              await evaluate(
-                client,
-                sid,
-                `new Promise(resolve => {
-              const check = () => document.querySelector('.mtg-board')
-                ? resolve(document.querySelector('.mtg-shell__main').scrollTop)
-                : requestAnimationFrame(check);
-              check();
-            })`,
-              ),
-              'entering the table clears the retained lobby offset',
-            ).toBe(0);
+            await evaluate(
+              client,
+              sid,
+              `new Promise(resolve => {
+                const check = () => document.querySelector('.mtg-opening-roll[data-phase="ready"]')
+                  ? resolve(true) : requestAnimationFrame(check);
+                check();
+              })`,
+            );
             expect(
               await evaluate(
                 client,
@@ -131,15 +131,33 @@ browserIt(
               await evaluate(
                 client,
                 sid,
-                `Promise.all([...document.querySelectorAll('.mtg-d20-stage img')].map(img => img.decode())).then(images => images.length)`,
+                `[...document.querySelectorAll('.mtg-d20-stage')].every(stage => {
+                  const canvas = stage.querySelector('.mtg-d20__canvas');
+                  if (!canvas) return false;
+                  const rect = canvas.getBoundingClientRect();
+                  const stageRect = stage.getBoundingClientRect();
+                  const dpr = Math.min(3, Math.max(1, devicePixelRatio));
+                  return rect.width <= stageRect.width + 1
+                    && canvas.width >= Math.floor(rect.width * dpr) - 1
+                    && canvas.height >= Math.floor(rect.height * dpr) - 1;
+                })`,
               ),
-              'both dice are already decoded on the ready screen',
-            ).toBe(2);
-            const visibleValues = `[...document.querySelectorAll('.mtg-d20__pip')]
-              .filter(pip => Number(getComputedStyle(pip).opacity) > 0).map(pip => pip.textContent)`;
+              'each animated die renders into a DPR-crisp canvas inside its stage bounds',
+            ).toBe(true);
             expect(
-              await evaluate(client, sid, visibleValues),
-              'no result is visible before the roll',
+              await evaluate(
+                client,
+                sid,
+                `document.fonts.load('700 24px "MTG D20 Numerals"', '0123456789')
+                  .then(faces => faces.length === 1 && faces[0].status === 'loaded')`,
+              ),
+              'the die faces use the bundled digit font',
+            ).toBe(true);
+            const settledValues = `[...document.querySelectorAll('.mtg-d20__pip')]
+              .map(pip => pip.textContent).filter(Boolean)`;
+            expect(
+              await evaluate(client, sid, settledValues),
+              'no result is announced before the roll',
             ).toEqual([]);
             await tap(client, sid, 'Roll for first');
             if (start === 'Play second') {
@@ -151,49 +169,72 @@ browserIt(
                 `new Promise(resolve => {
                   const dialog = document.querySelector('.mtg-opening-roll');
                   const stages = [...dialog.querySelectorAll('.mtg-d20-stage')];
+                  const expected = ['9', '11'];
                   const center = stages.map(die => die.getBoundingClientRect().x);
-                  const transforms = new Set();
+                  const progresses = new Set();
+                  const facesSeen = new Set();
                   let displacement = 0;
                   let landingSamples = 0;
-                  let blankSamples = 0;
+                  let wrongLandingFaceSamples = 0;
                   const started = performance.now();
                   function sample() {
                     const elapsed = performance.now() - started;
                     if (dialog.dataset.phase !== 'rolling' || elapsed > 4000) {
-                      resolve({ transforms: transforms.size, displacement, elapsed, landingSamples, blankSamples });
+                      resolve({
+                        progresses: progresses.size,
+                        facesSeen: facesSeen.size,
+                        displacement,
+                        elapsed,
+                        landingSamples,
+                        wrongLandingFaceSamples,
+                      });
                       return;
                     }
                     stages.forEach((die, i) => {
                       const bounds = die.getBoundingClientRect();
                       displacement = Math.max(displacement, Math.abs(bounds.x - center[i]));
-                      const strip = die.querySelector('img');
-                      const frame = Math.round((bounds.x - strip.getBoundingClientRect().x) / bounds.width);
-                      if (frame >= strip.naturalWidth / strip.naturalHeight - 3) {
+                      const canvas = die.querySelector('.mtg-d20__canvas');
+                      if (!canvas) return;
+                      const p = Number(canvas.dataset.progress ?? '0');
+                      const face = canvas.dataset.frontFace ?? '';
+                      if (i === 0) progresses.add(canvas.dataset.progress);
+                      facesSeen.add(i + ':' + face);
+                      if (p >= 0.9) {
                         landingSamples++;
-                        const pip = die.querySelector('.mtg-d20__pip');
-                        if (!pip || Number(getComputedStyle(pip).opacity) < 0.99) blankSamples++;
+                        if (face !== expected[i]) wrongLandingFaceSamples++;
                       }
                     });
-                    transforms.add(getComputedStyle(stages[0].firstElementChild ?? stages[0]).transform);
                     requestAnimationFrame(sample);
                   }
                   sample();
                 })`,
               )) as {
-                transforms: number;
+                progresses: number;
+                facesSeen: number;
                 displacement: number;
                 elapsed: number;
                 landingSamples: number;
-                blankSamples: number;
+                wrongLandingFaceSamples: number;
               };
-              const { transforms, displacement, elapsed, landingSamples, blankSamples } = frames;
-              expect(transforms, 'the die plays multiple tumble frames').toBeGreaterThan(10);
+              const {
+                progresses,
+                facesSeen,
+                displacement,
+                elapsed,
+                landingSamples,
+                wrongLandingFaceSamples,
+              } = frames;
+              expect(progresses, 'the die plays many smooth continuous frames').toBeGreaterThan(10);
+              expect(facesSeen, 'the 3D die tumbles across multiple faces').toBeGreaterThan(4);
               expect(displacement, 'the die stays in its seat while it tumbles').toBeLessThan(1);
               expect(
                 landingSamples,
-                'the browser painted landing frames before Begin appeared',
+                'the browser painted smooth landing frames before Begin appeared',
               ).toBeGreaterThan(0);
-              expect(blankSamples, 'every landing frame shows its result number').toBe(0);
+              expect(
+                wrongLandingFaceSamples,
+                'every landing frame already faces the rolled number with no swap or blink',
+              ).toBe(0);
               expect(elapsed, 'the unskipped roll is not cut short').toBeGreaterThan(1500);
               expect(elapsed, 'the result follows the roll').toBeLessThan(2600);
             }
@@ -201,22 +242,62 @@ browserIt(
               await evaluate(
                 client,
                 sid,
-                `new Promise(resolve => requestAnimationFrame(() => resolve(${visibleValues})))`,
+                `new Promise(resolve => requestAnimationFrame(() => resolve({
+                  pips: ${settledValues},
+                  faces: [...document.querySelectorAll('.mtg-d20__canvas')].map(c => c.dataset.frontFace),
+                })))`,
               ),
-              'the displayed faces match the result, including when skipped',
-            ).toEqual(['9', '11']);
+              'the rendered 3D faces and accessible values match the result, including when skipped',
+            ).toEqual({ pips: ['9', '11'], faces: ['9', '11'] });
             await tap(client, sid, 'Begin');
+            expect(
+              await evaluate(
+                client,
+                sid,
+                `new Promise(resolve => {
+                  const check = () => {
+                    const dialog = document.querySelector('.mtg-opening-choice:modal');
+                    if (!dialog) return requestAnimationFrame(check);
+                    resolve(dialog.contains(document.activeElement)
+                      && !dialog.querySelector('.mtg-d20-stage')
+                      && [...dialog.querySelectorAll('button')].every(button => {
+                        const r = button.getBoundingClientRect();
+                        return r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight
+                          && r.left >= 0 && r.right <= innerWidth;
+                      }));
+                  };
+                  check();
+                })`,
+              ),
+              'the Forge chooser contains focus and visible touch targets without invented dice',
+            ).toBe(true);
             for (const [index, label] of [start, hand].entries()) {
               await tap(client, sid, label, index === 1 ? 2 : 1);
+              if (index === 1) {
+                expect(
+                  await evaluate(
+                    client,
+                    sid,
+                    `new Promise(resolve => {
+                      const check = () => document.querySelector('.mtg-opening-choice')
+                        ? resolve(document.querySelector('.mtg-opening-choice [role="status"]').textContent)
+                        : requestAnimationFrame(check);
+                      check();
+                    })`,
+                  ),
+                ).toBe(start === 'Play first' ? 'You play first' : 'Bot plays first');
+                await tap(client, sid, 'Begin');
+              }
               const seen = await evaluate(
                 client,
                 sid,
                 `new Promise(resolve => requestAnimationFrame(() => {
-                resolve({ moves: globalThis.submitted, sidePanel: document.querySelector('button[aria-label="Side panel"]').getAttribute('aria-expanded') });
+                resolve({ moves: globalThis.submitted, scrollTop: document.querySelector('.mtg-shell__main').scrollTop, sidePanel: document.querySelector('button[aria-label="Side panel"]').getAttribute('aria-expanded') });
               }))`,
               );
               expect(seen, `${String(width)}×${String(height)}: ${label}`).toEqual({
                 moves: moves.slice(0, index + 1),
+                scrollTop: 0,
                 sidePanel: 'false',
               });
             }

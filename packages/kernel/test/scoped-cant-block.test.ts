@@ -48,7 +48,11 @@ describe('cantBlockThisTurn over the opposing board', () => {
       current = apply(current, { type: 'passPriority', player: decision.player });
     }
 
-    expect(current.state.turnCombatRules.map((rule) => [rule.rule, rule.subject]).sort()).toStrictEqual(
+    expect(
+      current.state.turnCombatRules
+        .map((rule) => [rule.rule, 'subject' in rule ? rule.subject : undefined])
+        .sort(),
+    ).toStrictEqual(
       [
         ['cantBlockThisTurn', brute],
         ['cantBlockThisTurn', wall],

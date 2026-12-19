@@ -182,10 +182,6 @@ export const EMPTY_LIST_SERVER_NOTE = 'Nothing saved yet on this machine.';
 export const NO_SUCH_DECK_NOTE =
   'That link names a deck this browser has not got. Saved decks live in the browser that saved them.';
 
-/** The grammar of the two save buttons, stated once where somebody reads it. */
-export const SAVE_EXPLAIN =
-  'Save changes writes to the deck you have open, including a new name. Save as a new deck keeps both.';
-
 /** Which saved deck is open, and what it held when it was last written. */
 interface OpenDeck {
   readonly id: string;
@@ -259,6 +255,8 @@ export interface SavedDecksPanelProps {
    * heading's sake.
    */
   readonly onOpenDeckChange?: (name: string | null) => void;
+  /** Closes an outer tools drawer when the person finishes importing a list. */
+  readonly onClose?: () => void;
 }
 
 function openNote(open: OpenDeck | null, dirty: boolean): string {
@@ -283,7 +281,9 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
    * docblock for why nothing reopens it later.
    */
   const [barOpen, setBarOpen] = useState(
-    () => props.arrivedWithDeck !== true && (readSavedDecks().length > 0 || spellCount(build) > 0),
+    () =>
+      props.openFiles === true ||
+      (props.arrivedWithDeck !== true && (readSavedDecks().length > 0 || spellCount(build) > 0)),
   );
 
   const trimmed = name.trim();
@@ -612,6 +612,22 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
       createElement(
         'div',
         { className: 'mtg-savebar__body' },
+        files && props.openFiles === true
+          ? createElement(
+              'div',
+              { className: 'mtg-savebar__files' },
+              createElement(DeckFilePanel, {
+                build,
+                name: trimmed,
+                onImport: importList,
+                importing: true,
+                onDone: (): void => {
+                  setBarOpen(false);
+                  props.onClose?.();
+                },
+              }),
+            )
+          : null,
         changes.length === 0
           ? null
           : createElement(
@@ -646,12 +662,19 @@ export function SavedDecksPanel(props: SavedDecksPanelProps): ReactElement {
           { className: 'mtg-prompt__explain' },
           keeping.keeper.kind === 'server' ? KEPT_BY_SERVER_NOTE : KEPT_BY_BROWSER_NOTE,
         ),
-        files
+        files && props.openFiles !== true
           ? createElement(
               'div',
               { className: 'mtg-savebar__files' },
-              createElement('p', { className: 'mtg-prompt__explain' }, SAVE_EXPLAIN),
-              createElement(DeckFilePanel, { build, name: trimmed, onImport: importList }),
+              createElement(DeckFilePanel, {
+                build,
+                name: trimmed,
+                onImport: importList,
+                onDone: (): void => {
+                  setBarOpen(false);
+                  props.onClose?.();
+                },
+              }),
             )
           : null,
       ),

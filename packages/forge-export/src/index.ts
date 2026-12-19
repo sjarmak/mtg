@@ -2,10 +2,8 @@
  * `@mtg/forge-export` — DSL -> Forge card scripts, plus the conformance boot
  * gate that plays a generated set in a real Forge.
  *
- * Forge is GPL-3.0 and is never vendored or linked into TypeScript: this
- * package emits text files it understands and drives its jar as a subprocess.
- * The separately executed Java companion is GPL-linked in its own JVM and is
- * kept at the single path enforced by the engine-boundary gate.
+ * This package emits text files Forge understands and drives its jar as a
+ * subprocess, through the Java companion under `bridge/`.
  */
 
 export { TRANSPILE_REJECTION_CODES, TranspileError, formatRejections, rejection } from './rejection';

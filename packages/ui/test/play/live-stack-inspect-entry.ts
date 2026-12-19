@@ -3,6 +3,7 @@ import type { ObjectView, ObservedBackend, SessionSpec } from '@mtg/engine';
 import { scriptBackend } from '@mtg/engine';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import { mount } from '../../src/mount';
+import { Shell } from '../../src/app/Shell';
 import { BackendGame } from '../../src/routes/play/BackendGame';
 
 const TABLE: SessionSpec = {
@@ -14,6 +15,9 @@ const TABLE: SessionSpec = {
   seed: 'ui/live-stack-inspect',
   maximumTurns: null,
 };
+
+const RULES_TEXT =
+  'Vigilance\nWhenever this creature attacks, you may return another target artifact you control to its owner’s hand. If you do, draw a card, then discard a card.\nOther artifact creatures you control get +1/+1.';
 
 const PRINTED = {
   physicalId: 'legacy-cube-2021:0001:00000000-0000-0000-0000-000000000001',
@@ -29,7 +33,7 @@ const PRINTED = {
   manaCost: '{2}',
   manaValue: 2,
   typeLine: 'Artifact Creature',
-  oracleText: 'Vigilance',
+  oracleText: RULES_TEXT,
   power: '2',
   toughness: '3',
   loyalty: null,
@@ -40,7 +44,7 @@ const PRINTED = {
       name: 'Stack Sentinel',
       manaCost: '{2}',
       typeLine: 'Artifact Creature',
-      oracleText: 'Vigilance',
+      oracleText: RULES_TEXT,
       power: '2',
       toughness: '3',
       loyalty: null,
@@ -83,6 +87,12 @@ async function start(): Promise<void> {
   const session = {
     ...opened.session,
     view: { ...opened.session.view, stack: [SPELL] },
+    play: {
+      turnStep: 'precombatMain' as const,
+      passPriority: null,
+      concede: null,
+      objectActions: [],
+    },
   };
   const backend: ObservedBackend = {
     id: 'stack-inspection-browser-fixture',
@@ -96,7 +106,14 @@ async function start(): Promise<void> {
     supports: (): Promise<readonly string[]> => Promise.resolve([]),
     open: () => Promise.resolve({ ok: true, session }),
   };
-  mount('root', h(BackendGame, { backend, table: TABLE, printedCards: [PRINTED] }));
+  mount(
+    'root',
+    h(Shell, {
+      mode: 'play',
+      onSelectMode: () => undefined,
+      children: h(BackendGame, { backend, table: TABLE, printedCards: [PRINTED] }),
+    }),
+  );
 }
 
 void start();

@@ -15,108 +15,112 @@
       "sourceSha256": "e20640a8d0a0d5b08927595dfb870961d26db87d49a05d77b04c163a6de77006",
       "mainSetPositions": 303
     },
-    "kept": 32,
-    "dropped": 271,
+    "kept": 44,
+    "dropped": 259,
     "census": {
       "kept": {
-        "positions": 32,
+        "positions": 44,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 15
+            "positions": 20
           },
           {
             "rarity": "uncommon",
-            "positions": 7
+            "positions": 9
           },
           {
             "rarity": "rare",
-            "positions": 10
+            "positions": 13
+          },
+          {
+            "rarity": "mythic",
+            "positions": 2
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 4
+            "positions": 6
           },
           {
             "color": "U",
-            "positions": 5
+            "positions": 7
           },
           {
             "color": "B",
-            "positions": 1
-          },
-          {
-            "color": "R",
-            "positions": 3
-          },
-          {
-            "color": "G",
             "positions": 2
           },
           {
+            "color": "R",
+            "positions": 4
+          },
+          {
+            "color": "G",
+            "positions": 4
+          },
+          {
             "color": "colorless",
-            "positions": 17
+            "positions": 21
           }
         ]
       },
       "dropped": {
-        "positions": 271,
+        "positions": 259,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 86
+            "positions": 81
           },
           {
             "rarity": "uncommon",
-            "positions": 93
+            "positions": 91
           },
           {
             "rarity": "rare",
-            "positions": 68
+            "positions": 65
           },
           {
             "rarity": "mythic",
-            "positions": 24
+            "positions": 22
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 55
+            "positions": 53
           },
           {
             "color": "U",
-            "positions": 54
+            "positions": 52
           },
           {
             "color": "B",
-            "positions": 60
+            "positions": 59
           },
           {
             "color": "R",
-            "positions": 56
+            "positions": 55
           },
           {
             "color": "G",
-            "positions": 58
+            "positions": 56
           },
           {
             "color": "colorless",
-            "positions": 35
+            "positions": 31
           }
         ]
       }
     },
     "collation": {
-      "fillsAPack": false,
+      "fillsAPack": true,
       "sheets": [
         {
           "name": "commonWithShowcase",
           "foil": false,
           "sourceCards": 124,
-          "cards": 15,
+          "cards": 20,
           "weights": {
             "mh2-258": 3,
             "mh2-232": 2,
@@ -125,6 +129,10 @@
             "mh2-253": 3,
             "mh2-257": 3,
             "mh2-239": 3,
+            "mh2-168": 3,
+            "mh2-226": 3,
+            "mh2-20": 2,
+            "mh2-252": 3,
             "mh2-246": 3,
             "mh2-256": 3,
             "mh2-249": 3,
@@ -132,14 +140,15 @@
             "mh2-247": 3,
             "mh2-11": 3,
             "mh2-21": 2,
-            "mh2-146": 3
+            "mh2-146": 3,
+            "mh2-15": 3
           }
         },
         {
           "name": "foilWithShowcase",
           "foil": true,
           "sourceCards": 441,
-          "cards": 32,
+          "cards": 44,
           "weights": {
             "mh2-300": 4173825,
             "mh2-258": 9891552,
@@ -147,39 +156,51 @@
             "mh2-245": 9891552,
             "mh2-230": 9891552,
             "mh2-279": 2719728,
+            "mh2-41": 4173825,
             "mh2-253": 9891552,
             "mh2-270": 2719728,
             "mh2-267": 3617315,
             "mh2-274": 4173825,
             "mh2-254": 1813152,
+            "mh2-298": 2719728,
             "mh2-257": 9891552,
             "mh2-16": 4173825,
             "mh2-250": 1813152,
             "mh2-239": 9891552,
+            "mh2-168": 9891552,
+            "mh2-226": 9891552,
             "mh2-176": 1813152,
             "mh2-278": 4173825,
+            "mh2-20": 6594368,
+            "mh2-252": 9891552,
             "mh2-246": 9891552,
+            "mh2-286": 2719728,
             "mh2-256": 9891552,
             "mh2-264": 4173825,
             "mh2-249": 9891552,
+            "mh2-105": 2782550,
             "mh2-54": 9891552,
             "mh2-248": 1813152,
             "mh2-247": 9891552,
             "mh2-11": 9891552,
             "mh2-260": 1813152,
+            "mh2-281": 906576,
             "mh2-269": 4173825,
+            "mh2-301": 906576,
             "mh2-244": 1813152,
             "mh2-59": 1813152,
             "mh2-21": 6594368,
             "mh2-283": 2719728,
-            "mh2-146": 9891552
+            "mh2-146": 9891552,
+            "mh2-71": 1813152,
+            "mh2-15": 9891552
           }
         },
         {
           "name": "newRareMythic",
           "foil": false,
           "sourceCards": 159,
-          "cards": 7,
+          "cards": 8,
           "weights": {
             "mh2-254": 8,
             "mh2-250": 8,
@@ -187,40 +208,167 @@
             "mh2-248": 8,
             "mh2-260": 8,
             "mh2-244": 8,
-            "mh2-59": 8
+            "mh2-59": 8,
+            "mh2-71": 8
           }
         },
         {
           "name": "newUncommon",
           "foil": false,
           "sourceCards": 104,
-          "cards": 1,
+          "cards": 3,
           "weights": {
-            "mh2-16": 3
+            "mh2-41": 3,
+            "mh2-16": 3,
+            "mh2-105": 2
           }
         },
         {
           "name": "reprintToModern",
           "foil": false,
           "sourceCards": 54,
-          "cards": 9,
+          "cards": 13,
           "weights": {
             "mh2-300": 15,
             "mh2-279": 6,
             "mh2-270": 6,
             "mh2-267": 13,
             "mh2-274": 15,
+            "mh2-298": 6,
             "mh2-278": 15,
+            "mh2-286": 6,
             "mh2-264": 15,
+            "mh2-281": 2,
             "mh2-269": 15,
+            "mh2-301": 2,
             "mh2-283": 6
           }
         }
       ],
       "emptiedSheets": [],
-      "boosters": [],
-      "unfillableBoosters": 2,
-      "slotFindings": []
+      "boosters": [
+        {
+          "contents": {
+            "commonWithShowcase": 10,
+            "newRareMythic": 1,
+            "newUncommon": 3,
+            "reprintToModern": 1
+          },
+          "weight": 2,
+          "packSize": 15
+        },
+        {
+          "contents": {
+            "commonWithShowcase": 9,
+            "foilWithShowcase": 1,
+            "newRareMythic": 1,
+            "newUncommon": 3,
+            "reprintToModern": 1
+          },
+          "weight": 1,
+          "packSize": 15
+        }
+      ],
+      "unfillableBoosters": 0,
+      "slotFindings": [
+        {
+          "kind": "concentrated",
+          "sheet": "commonWithShowcase",
+          "need": 10,
+          "sourceCards": 124,
+          "cards": 20,
+          "sourceTotalWeight": 303,
+          "totalWeight": 57,
+          "concentration": 5.32,
+          "detail": "the commonWithShowcase sheet fell from 124 distinct cards to 20 and from 303 weight to 57, so a card off this slot repeats 5.32 times as often as it did; the slot deals 10 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "commonWithShowcase",
+          "need": 10,
+          "colors": [
+            "B"
+          ],
+          "sourceCounts": {
+            "B": 24
+          },
+          "detail": "the commonWithShowcase sheet deals no B card at all, against 24 B on the source sheet; a drafter in that color can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "foilWithShowcase",
+          "need": 1,
+          "sourceCards": 441,
+          "cards": 44,
+          "sourceTotalWeight": 1665077920,
+          "totalWeight": 253473136,
+          "concentration": 6.57,
+          "detail": "the foilWithShowcase sheet fell from 441 distinct cards to 44 and from 1665077920 weight to 253473136, so a card off this slot repeats 6.57 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "newRareMythic",
+          "need": 1,
+          "sourceCards": 159,
+          "cards": 8,
+          "sourceTotalWeight": 848,
+          "totalWeight": 64,
+          "concentration": 13.25,
+          "detail": "the newRareMythic sheet fell from 159 distinct cards to 8 and from 848 weight to 64, so a card off this slot repeats 13.25 times as often as it did; the slot deals 1 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "newRareMythic",
+          "need": 1,
+          "colors": [
+            "W",
+            "B",
+            "R"
+          ],
+          "sourceCounts": {
+            "W": 34,
+            "B": 42,
+            "R": 30
+          },
+          "detail": "the newRareMythic sheet deals no W, B, R card at all, against 34 W, 42 B, 30 R on the source sheet; a drafter in those colors can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "newUncommon",
+          "need": 3,
+          "sourceCards": 104,
+          "cards": 3,
+          "sourceTotalWeight": 240,
+          "totalWeight": 8,
+          "concentration": 30,
+          "detail": "the newUncommon sheet fell from 104 distinct cards to 3 and from 240 weight to 8, so a card off this slot repeats 30 times as often as it did; the slot deals 3 per pack and still fills"
+        },
+        {
+          "kind": "colorAbsent",
+          "sheet": "newUncommon",
+          "need": 3,
+          "colors": [
+            "R",
+            "G"
+          ],
+          "sourceCounts": {
+            "R": 20,
+            "G": 22
+          },
+          "detail": "the newUncommon sheet deals no R, G card at all, against 20 R, 22 G on the source sheet; a drafter in those colors can never open one"
+        },
+        {
+          "kind": "concentrated",
+          "sheet": "reprintToModern",
+          "need": 1,
+          "sourceCards": 54,
+          "cards": 13,
+          "sourceTotalWeight": 423,
+          "totalWeight": 122,
+          "concentration": 3.47,
+          "detail": "the reprintToModern sheet fell from 54 distinct cards to 13 and from 423 weight to 122, so a card off this slot repeats 3.47 times as often as it did; the slot deals 1 per pack and still fills"
+        }
+      ]
     },
     "drops": [
       {
@@ -419,21 +567,6 @@
         }
       },
       {
-        "collectorNumber": 15,
-        "name": "Guardian Kirin",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 15 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 17,
         "name": "Knighted Myr",
         "rarity": "common",
@@ -472,21 +605,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 19 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 20,
-        "name": "Lens Flare",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 20 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -772,21 +890,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 40 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 41,
-        "name": "Filigree Attendant",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 41 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1192,21 +1295,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 70 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 71,
-        "name": "Thought Monitor",
-        "rarity": "rare",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 71 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1702,21 +1790,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 104 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 105,
-        "name": "Underworld Hermit",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 105 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2639,21 +2712,6 @@
         }
       },
       {
-        "collectorNumber": 168,
-        "name": "Jewel-Eyed Cobra",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 168 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 169,
         "name": "Orchard Strider",
         "rarity": "common",
@@ -3521,19 +3579,6 @@
         }
       },
       {
-        "collectorNumber": 226,
-        "name": "Fodder Tosser",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 226 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 227,
         "name": "Kaldra Compleat",
         "rarity": "mythic",
@@ -3722,19 +3767,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 251 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 252,
-        "name": "Razortide Bridge",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 252 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3961,21 +3993,6 @@
         }
       },
       {
-        "collectorNumber": 281,
-        "name": "Imperial Recruiter",
-        "rarity": "mythic",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 281 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 282,
         "name": "Mogg Salvage",
         "rarity": "uncommon",
@@ -4014,21 +4031,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 285 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 286,
-        "name": "Squirrel Mob",
-        "rarity": "rare",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 286 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -4201,38 +4203,12 @@
         }
       },
       {
-        "collectorNumber": 298,
-        "name": "Nevinyrral's Disk",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 298 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 299,
         "name": "Patchwork Gnomes",
         "rarity": "uncommon",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: MH2 collector position 299 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 301,
-        "name": "Cabal Coffers",
-        "rarity": "mythic",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: MH2 collector position 301 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -4330,6 +4306,68 @@
       "artifact": false
     },
     {
+      "id": "mh2-15",
+      "name": "Guardian Kirin",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 15
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Kirin"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "structured",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ],
+          "event": {
+            "kind": "dies",
+            "subject": {
+              "controller": "you",
+              "other": true,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "mh2-16",
       "name": "Healer's Flock",
       "rarity": "uncommon",
@@ -4364,6 +4402,53 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "mh2-20",
+      "name": "Lens Flare",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 20
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "artifactAffinity"
+        }
+      ],
+      "printedKeywordReminders": [
+        "affinityArtifacts"
+      ],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 5,
+          "target": {
+            "kind": "targetCreature",
+            "filter": {
+              "combat": "attackingOrBlocking"
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 4,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "mh2-21",
@@ -4409,7 +4494,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4420,6 +4506,55 @@
         "generic": 2,
         "W": 1,
         "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-41",
+      "name": "Filigree Attendant",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 41
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Homunculus"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 3,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "power",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "battlefield",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "artifact"
+            ]
+          }
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 2,
         "B": 0,
         "R": 0,
         "G": 0,
@@ -4558,6 +4693,136 @@
       "artifact": false
     },
     {
+      "id": "mh2-71",
+      "name": "Thought Monitor",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 71
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "keywordAbilities": [
+        {
+          "kind": "artifactAffinity"
+        }
+      ],
+      "printedKeywordReminders": [
+        "affinityArtifacts"
+      ],
+      "keywordLineGroups": [
+        [
+          {
+            "kind": "artifactAffinity"
+          }
+        ],
+        [
+          "flying"
+        ]
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "mh2-105",
+      "name": "Underworld Hermit",
+      "rarity": "uncommon",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 105
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Peasant"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": {
+                "kind": "devotion",
+                "color": "B",
+                "printedReminder": true
+              },
+              "token": {
+                "name": "Squirrel",
+                "power": 1,
+                "toughness": 1,
+                "colors": [
+                  "G"
+                ],
+                "subtypes": [
+                  "Squirrel"
+                ],
+                "keywords": []
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "mh2-146",
       "name": "Viashino Lashclaw",
       "rarity": "common",
@@ -4620,6 +4885,93 @@
         "B": 0,
         "R": 1,
         "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-168",
+      "name": "Jewel-Eyed Cobra",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 168
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Snake"
+      ],
+      "keywords": [
+        "deathtouch"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "name": "Treasure",
+                "colors": [],
+                "subtypes": [
+                  "Treasure"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": true,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "W",
+                          "U",
+                          "B",
+                          "R",
+                          "G"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              "printedReminder": true
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
         "hasX": false
       },
       "artifact": false
@@ -4689,6 +5041,60 @@
         "B": 0,
         "R": 0,
         "G": 2,
+        "hasX": false
+      }
+    },
+    {
+      "id": "mh2-226",
+      "name": "Fodder Tosser",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 226
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "discard": 1
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "targetPlayerOrPlaneswalker"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
         "hasX": false
       }
     },
@@ -5147,6 +5553,38 @@
       "costReduction": null,
       "kind": "land",
       "producesMana": []
+    },
+    {
+      "id": "mh2-252",
+      "name": "Razortide Bridge",
+      "rarity": "common",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 252
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "land",
+      "artifact": true,
+      "producesMana": [
+        "W",
+        "U"
+      ],
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisLand",
+      "printedEntryBeforeKeywords": true
     },
     {
       "id": "mh2-253",
@@ -5706,6 +6144,59 @@
       }
     },
     {
+      "id": "mh2-281",
+      "name": "Imperial Recruiter",
+      "rarity": "mythic",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 281
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Advisor"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "searchLibrary",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ],
+                "maxPower": 2
+              },
+              "destination": "hand",
+              "reveal": true
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "mh2-283",
       "name": "Enchantress's Presence",
       "rarity": "rare",
@@ -5757,6 +6248,125 @@
         "G": 1,
         "hasX": false
       }
+    },
+    {
+      "id": "mh2-286",
+      "name": "Squirrel Mob",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 286
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Squirrel"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "self",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonusPer",
+            "power": 1,
+            "toughness": 1,
+            "each": {
+              "kind": "filteredCount",
+              "zone": "battlefield",
+              "whose": "each",
+              "filter": {
+                "subtypes": [
+                  "Squirrel"
+                ]
+              },
+              "excludeSource": true
+            }
+          },
+          "printedSubjectReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "mh2-298",
+      "name": "Nevinyrral's Disk",
+      "rarity": "rare",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 298
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "destroyPermanent",
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "allPermanents",
+              "scopeFilter": {
+                "cardTypes": [
+                  "artifact",
+                  "creature",
+                  "enchantment"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersTapped"
+      },
+      "printedEntryReference": "thisArtifact"
     },
     {
       "id": "mh2-300",
@@ -5817,6 +6427,60 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "mh2-301",
+      "name": "Cabal Coffers",
+      "rarity": "mythic",
+      "set": {
+        "code": "MH2",
+        "collectorNumber": 301
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "B"
+              ],
+              "amount": {
+                "kind": "filteredCount",
+                "zone": "battlefield",
+                "whose": "you",
+                "filter": {
+                  "subtypes": [
+                    "Swamp"
+                  ]
+                },
+                "printed": "forEach"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": []
     }
   ]
 }

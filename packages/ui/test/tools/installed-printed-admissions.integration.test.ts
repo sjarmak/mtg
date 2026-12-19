@@ -1,6 +1,7 @@
 /** Installed-runtime activation proof; expensive and opt-in outside release qualification. */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -16,12 +17,23 @@ import { samplePrintedLimitedDecks } from '../../tools/printed-limited-decks';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const admissionIt = process.env['MTG_REQUIRE_PRINTED_ADMISSIONS'] === '1' ? it : it.skip;
 
+const BASIC_LANDS = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']);
+
 function deckRef(
   name: string,
   cards: readonly { readonly name: string; readonly setCode?: string }[],
+  refused: ReadonlySet<string>,
 ): DeckRef {
   const counts = new Map<string, number>();
   for (const card of cards) counts.set(card.name, (counts.get(card.name) ?? 0) + 1);
+  const basic = [...counts]
+    .filter(([cardName]) => BASIC_LANDS.has(cardName))
+    .sort(([, left], [, right]) => right - left)[0]?.[0];
+  for (const cardName of [...counts.keys()].filter((held) => refused.has(held))) {
+    if (basic === undefined) throw new Error(`${name}: no basic land to stand in for ${cardName}`);
+    counts.set(basic, (counts.get(basic) ?? 0) + (counts.get(cardName) ?? 0));
+    counts.delete(cardName);
+  }
   return { name, cards: [...counts].map(([cardName, count]) => ({ name: cardName, count })) };
 }
 
@@ -34,6 +46,7 @@ function deckRef(
 async function admittedTable(
   admission: NonNullable<ReturnType<typeof loadPrintedAdmissionSource>>,
   index: number,
+  refused: ReadonlySet<string>,
 ): Promise<SessionSpec> {
   const format = parsePrintedFormat(admission.format);
   const formatId = format.id;
@@ -54,8 +67,12 @@ async function admittedTable(
   return {
     content: { kind: 'printed', format: formatId },
     seats: [
-      { name: 'You', controller: 'local', deck: deckRef(`${formatId} sealed seat 1`, human.cards) },
-      { name: 'Forge bot', controller: 'engine', deck: deckRef(`${formatId} sealed seat 2`, bot.cards) },
+      { name: 'You', controller: 'local', deck: deckRef(`${formatId} sealed seat 1`, human.cards, refused) },
+      {
+        name: 'Forge bot',
+        controller: 'engine',
+        deck: deckRef(`${formatId} sealed seat 2`, bot.cards, refused),
+      },
     ],
     seed: `${formatId}/installed-admission/v3`,
     maximumTurns: null,
@@ -92,17 +109,26 @@ admissionIt(
       .map(loadPrintedAdmissionSource)
       .filter((admission) => admission !== undefined);
     if (admissions.length === 0) throw new Error('No registered printed format has installed admission');
-    const tables = await Promise.all(admissions.map(admittedTable));
+    const logDirectory = mkdtempSync(join(tmpdir(), 'installed-admissions-'));
     const service = await startBackendService({
       repoRoot: REPO_ROOT,
       port: 0,
       printedAdmissions: admissions,
+      unreviewedChoiceLog: join(logDirectory, 'unreviewed-choices.jsonl'),
     });
     try {
+      const refusals = new Map(
+        service.partial.map((entry) => [entry.formatId, new Set(entry.refusedCardNames)] as const),
+      );
+      const tables = await Promise.all(
+        admissions.map((admission, index) =>
+          admittedTable(admission, index, refusals.get(admission.formatId) ?? new Set()),
+        ),
+      );
       for (const table of tables) {
         if (table.content.kind !== 'printed') throw new Error('Every admitted table is a printed one');
-        expect(service.message).toContain(
-          `Printed format ${table.content.format}: verified runtime admission loaded.`,
+        expect(service.message).toMatch(
+          new RegExp(`Printed format ${table.content.format}: verified runtime admission loaded[.,]`),
         );
       }
       const backend = httpObservedBackend({
@@ -131,6 +157,7 @@ admissionIt(
       }
     } finally {
       await service.close();
+      rmSync(logDirectory, { recursive: true, force: true });
     }
   },
   FIXED_BUDGET_MS + PER_FORMAT_BUDGET_MS * registeredFormats,

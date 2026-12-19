@@ -93,11 +93,13 @@ it('offers the cube with ordinary sets, browses all 600 and searches printed rul
   // The Play tab carries the cube on its href, so the source survives the way
   // to a draft; the section row under Play then carries it on to Draft.
   expect(href('Play')).toBe('#/play?source=legacy-cube-2021-08');
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Reanimate' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: /Search cards/ }), {
+    target: { value: 'Reanimate' },
+  });
   await screen.findByText('1 of 600 shown');
   expect(screen.getAllByText('Reanimate').length).toBeGreaterThan(0);
   expect(hashSource()!.location.hash).toContain('source=legacy-cube-2021-08');
-  fireEvent.change(screen.getByRole('searchbox'), {
+  fireEvent.change(screen.getByRole('searchbox', { name: /Search cards/ }), {
     target: { value: 'target creature card from a graveyard' },
   });
   expect(screen.queryByText('0 of 600 shown')).toBeNull();
@@ -123,7 +125,7 @@ it('restores the cube on refresh, keeps it across tabs, and switches back cleanl
   // set is chosen now: the header's picker is not drawn on Play at all
   // (`mtg-a982g.5`). The press writes the source and nothing else, so the hash
   // is exactly the one a link to this landing would be.
-  fireEvent.click(screen.getByRole('button', { name: 'Magic 2011' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Playing with' }), { target: { value: 'm11' } });
   await waitFor(() => expect(hashSource()!.location.hash).toBe('#/play/draft?source=m11'));
   fireEvent.click(screen.getAllByRole('link', { name: 'Cards' })[0]!);
   await screen.findByRole('combobox', { name: 'In set' });

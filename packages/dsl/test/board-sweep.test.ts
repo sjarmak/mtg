@@ -144,12 +144,9 @@ describe('a sweep over a region of the board', () => {
    * opponents control" as different phrases, and the second is plural in a
    * two-player kernel where it reduces to one seat.
    *
-   * `allPermanents` with the same filter prints "All attacking creatures get
-   * +2/+0", where Trumpet Blast (M13 152) prints "Attacking creatures get
-   * +2/+0". That deviation is the one this vocabulary has shipped since the
-   * first scope landed — the collecting phrase is "all X" for every scope that
-   * has one — and it is asserted rather than fixed, so the day somebody changes
-   * it, they change it on purpose.
+   * `allPermanents` with the same filter, as a sentence's subject, prints
+   * "Attacking creatures get +2/+0", as Trumpet Blast (M13 152) does; the
+   * collecting phrase "all X" stays for object positions such as destroy.
    */
   it('says which side of the board it reaches, and stays plural where Magic is', () => {
     expect(
@@ -196,7 +193,7 @@ describe('a sweep over a region of the board', () => {
         ],
         'Trumpet Blast',
       ),
-    ).toBe('All attacking creatures get +2/+0 until end of turn.');
+    ).toBe('Attacking creatures get +2/+0 until end of turn.');
   });
 });
 

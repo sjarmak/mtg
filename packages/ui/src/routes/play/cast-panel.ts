@@ -30,13 +30,12 @@
  * dispatching the same integer, which is what keeps a game played through the
  * panel replayable on the recording alone.
  */
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { ManaPips } from '../../card/ManaPips';
-import { choiceButton, choiceLabel } from './choice-button';
+import { choiceLabel } from './choice-button';
+import { triggerHaptic } from '../../haptics';
 import { targetKey } from './cast';
 import type { CastPick, CastPlan, CastStage, CastStep } from './cast';
-import type { PlayChoice } from './prompt';
 
 /** The accessible name of the panel holding a cast in progress. */
 export function castLabel(cardName: string): string {
@@ -49,6 +48,11 @@ export const CAST_BACK_LABEL = 'Back a step';
 /** The control that drops the cast entirely, named so it says what it drops. */
 export function castCancelLabel(cardName: string): string {
   return `Cancel casting ${cardName}`;
+}
+
+/** The control that opens the full card reader from a cast modal. */
+export function castInspectLabel(cardName: string): string {
+  return `Inspect ${cardName}`;
 }
 
 /**
@@ -138,7 +142,8 @@ function askBody(ask: string, answers: readonly CastAnswer[], onPick: (pick: Cas
             // first option does: a panel that opens behind the keyboard is a
             // panel the keyboard has to go looking for.
             ...(at === 0 ? { autoFocus: true } : {}),
-            onClick: () => {
+            onClick: (event: { readonly currentTarget?: unknown }): void => {
+              (event.currentTarget as { readonly blur?: () => void } | null)?.blur?.();
               onPick(answer.pick);
             },
           },
@@ -153,12 +158,20 @@ function targetsBody(
   stage: Extract<CastStage, { kind: 'targets' }>,
   onPick: (pick: CastPick) => void,
 ): ReactNode {
-  const answers = stage.candidates.map((candidate): CastAnswer => ({
-    key: targetKey(candidate.target),
-    label: candidate.label,
-    pick: { kind: 'target', slot: stage.slot, target: candidate.target },
-  }));
-  return askBody(stage.ask, answers, onPick);
+  const answers = stage.candidates
+    .filter((candidate) => candidate.target === null || candidate.target.kind === 'player')
+    .map((candidate): CastAnswer => ({
+      key: targetKey(candidate.target),
+      label: candidate.label,
+      pick: { kind: 'target', slot: stage.slot, target: candidate.target },
+    }));
+  return createElement(
+    Fragment,
+    null,
+    createElement('p', { className: 'mtg-cast__ask' }, stage.ask),
+    createElement('p', { className: 'mtg-sr-only', role: 'status' }, 'Choose a highlighted card or player'),
+    answers.length === 0 ? null : askBody('', answers, onPick),
+  );
 }
 
 function modeBody(stage: Extract<CastStage, { kind: 'mode' }>, onPick: (pick: CastPick) => void): ReactNode {
@@ -170,59 +183,375 @@ function modeBody(stage: Extract<CastStage, { kind: 'mode' }>, onPick: (pick: Ca
   return askBody(stage.ask, answers, onPick);
 }
 
-function payBody(
-  plan: CastPlan,
-  stage: Extract<CastStage, { kind: 'pay' }>,
-  onChoose: (index: number) => void,
-): ReactNode {
-  // The finished move, wearing the panel's own words. The aims are already
-  // listed above it as their own lines, so the button says what pressing it
-  // does and the detail says what it spends.
-  const submit: PlayChoice = {
-    index: stage.option.index,
-    label: `Cast ${plan.cardName}`,
-    detail: paymentLine(plan),
-    kind: 'castSpell',
-    oids: [plan.oid],
-  };
+function CastConfirmButton(props: { readonly cardName: string; readonly onCast: () => void }): ReactElement {
+  const pressed = useRef(false);
   return createElement(
-    Fragment,
-    null,
-    createElement(
-      'p',
-      { className: 'mtg-cast__ask' },
-      // The verb, then the cost as the card face draws it. Spelling the cost out
-      // beside the pips would say it twice to a screen reader: `ManaPips` names
-      // itself `Mana cost {1}{R}`, which is the same sentence.
-      createElement('span', { className: 'mtg-cast__cost' }, 'Pay'),
-      createElement(ManaPips, { cost: plan.manaCost }),
-    ),
-    stage.aims.length === 0
-      ? null
-      : createElement(
-          'ul',
-          { className: 'mtg-cast__aims', role: 'list' },
-          ...stage.aims.map((aim) => createElement('li', { key: aim, className: 'mtg-cast__aim' }, aim)),
-        ),
-    createElement('div', { className: 'mtg-picker__list' }, choiceButton(submit, onChoose, true)),
+    'button',
+    {
+      type: 'button',
+      className: 'mtg-btn',
+      'data-variant': 'primary',
+      'aria-label': `Cast ${props.cardName}`,
+      onPointerDown: (): void => {
+        pressed.current = true;
+      },
+      onPointerCancel: (): void => {
+        pressed.current = false;
+      },
+      onClick: (event: { readonly detail: number; readonly currentTarget?: unknown }): void => {
+        // A repeat tap on the card can mount this button before that tap's click.
+        // Do not let the newly drawn button submit a gesture that started on the card.
+        const armed = pressed.current;
+        pressed.current = false;
+        if (armed || event.detail === 0) {
+          (event.currentTarget as { readonly blur?: () => void } | null)?.blur?.();
+          triggerHaptic('medium');
+          props.onCast();
+        }
+      },
+    },
+    'Cast',
   );
 }
 
-/** The body of whichever stage is open; exhaustive over `CastStage`. */
-function stageBody(
-  plan: CastPlan,
-  stage: CastStage,
-  onPick: (pick: CastPick) => void,
-  onChoose: (index: number) => void,
-): ReactNode {
-  switch (stage.kind) {
-    case 'mode':
-      return modeBody(stage, onPick);
-    case 'targets':
-      return targetsBody(stage, onPick);
-    case 'pay':
-      return payBody(plan, stage, onChoose);
-  }
+export function inlineCastControls(
+  cardName: string,
+  onCast: () => void,
+  onCancel: () => void,
+  onBack: (() => void) | null = null,
+  details?: ReactNode,
+  inspectKey?: string,
+): ReactElement {
+  return createElement(InlineCastControls, { cardName, onCast, onCancel, onBack, details, inspectKey });
+}
+
+interface CastBox {
+  getBoundingClientRect(): { readonly left: number; readonly width: number };
+}
+
+interface CastDock extends CastBox {
+  readonly firstElementChild: CastBox | null;
+  readonly previousElementSibling: {
+    querySelector(selector: string): CastBox | null;
+    addEventListener(type: 'scroll', listener: () => void, capture: true): void;
+    removeEventListener(type: 'scroll', listener: () => void, capture: true): void;
+  } | null;
+  readonly style: { setProperty(name: string, value: string): void };
+}
+
+interface PopoverNode {
+  getBoundingClientRect(): {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  contains(target: unknown): boolean;
+  readonly style: { setProperty(name: string, value: string): void };
+}
+
+interface ComputedPopoverStyle {
+  readonly scrollMarginTop?: string;
+  readonly scrollMarginRight?: string;
+  readonly scrollMarginBottom?: string;
+  readonly scrollMarginLeft?: string;
+  getPropertyValue?(name: string): string;
+}
+
+interface PopoverHost {
+  readonly innerWidth?: number;
+  readonly innerHeight?: number;
+  readonly getComputedStyle?: (element: PopoverNode) => ComputedPopoverStyle;
+  readonly document?: {
+    querySelector(selector: string): PopoverNode | null;
+    addEventListener(
+      type: string,
+      listener: (event: { readonly target?: unknown }) => void,
+      capture?: boolean,
+    ): void;
+    removeEventListener(
+      type: string,
+      listener: (event: { readonly target?: unknown }) => void,
+      capture?: boolean,
+    ): void;
+  };
+  readonly addEventListener?: (type: string, listener: () => void) => void;
+  readonly removeEventListener?: (type: string, listener: () => void) => void;
+  readonly ResizeObserver?: new (callback: () => void) => {
+    observe(target: PopoverNode): void;
+    disconnect(): void;
+  };
+}
+
+export interface PopoverInsets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+export interface PopoverBounds {
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+  readonly popoverWidth: number;
+  readonly popoverHeight: number;
+  readonly anchor: {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly insets: PopoverInsets;
+  readonly margin?: number;
+}
+
+const ZERO_INSETS: PopoverInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+function parseInsetPx(value: string | undefined): number {
+  if (value === undefined) return 0;
+  const trimmed = value.trim();
+  if (!/^-?\d+(?:\.\d+)?px$/i.test(trimmed)) return 0;
+  const parsed = Number.parseFloat(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function readPopoverInsets(host: PopoverHost, pop: PopoverNode): PopoverInsets {
+  const style = host.getComputedStyle?.(pop);
+  if (style === undefined) return ZERO_INSETS;
+  return {
+    top: Math.max(
+      parseInsetPx(style.scrollMarginTop),
+      parseInsetPx(style.getPropertyValue?.('--popover-safe-top')),
+    ),
+    right: Math.max(
+      parseInsetPx(style.scrollMarginRight),
+      parseInsetPx(style.getPropertyValue?.('--popover-safe-right')),
+    ),
+    bottom: Math.max(
+      parseInsetPx(style.scrollMarginBottom),
+      parseInsetPx(style.getPropertyValue?.('--popover-safe-bottom')),
+    ),
+    left: Math.max(
+      parseInsetPx(style.scrollMarginLeft),
+      parseInsetPx(style.getPropertyValue?.('--popover-safe-left')),
+    ),
+  };
+}
+
+/** Clamps a card popover within the safe viewport bounds on both axes. */
+export function clampPopoverPosition(bounds: PopoverBounds): { readonly left: number; readonly top: number } {
+  const margin = bounds.margin ?? 8;
+  const minLeft = bounds.insets.left + margin;
+  const minTop = bounds.insets.top + margin;
+  const maxLeft = Math.max(
+    minLeft,
+    bounds.viewportWidth - bounds.insets.right - bounds.popoverWidth - margin,
+  );
+  const maxTop = Math.max(
+    minTop,
+    bounds.viewportHeight - bounds.insets.bottom - bounds.popoverHeight - margin,
+  );
+  const rawLeft = bounds.anchor.left + bounds.anchor.width / 2 - bounds.popoverWidth / 2;
+  const rawTop = bounds.anchor.top + bounds.anchor.height / 2 - bounds.popoverHeight / 2;
+  return {
+    left: Math.round(Math.max(minLeft, Math.min(maxLeft, rawLeft))),
+    top: Math.round(Math.max(minTop, Math.min(maxTop, rawTop))),
+  };
+}
+
+function escapeAttr(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+}
+
+function findAnchor(host: PopoverHost, anchorKey: string): PopoverNode | null {
+  const escaped = escapeAttr(anchorKey);
+  return (
+    host.document?.querySelector(`[data-permanent-key="${escaped}"] > .mtg-card`) ??
+    host.document?.querySelector(`[data-permanent-key="${escaped}"]`) ??
+    null
+  );
+}
+
+/**
+ * Floating card-action modal anchored directly over the clicked card itself,
+ * clamped within the viewport so it is never clipped by a scrolling zone.
+ */
+export function CardPopover(props: {
+  readonly anchorKey: string;
+  readonly dismissable?: boolean;
+  readonly onDismiss?: () => void;
+  readonly children?: ReactNode;
+}): ReactElement {
+  const box = useRef<PopoverNode | null>(null);
+  const { anchorKey, dismissable = true, onDismiss } = props;
+
+  useLayoutEffect(() => {
+    const host = globalThis as PopoverHost;
+    const pop = box.current;
+    if (pop === null || host.document === undefined) return undefined;
+    const measure = (): void => {
+      const anchor = findAnchor(host, anchorKey);
+      const popRect = pop.getBoundingClientRect();
+      const vw = host.innerWidth ?? 0;
+      const vh = host.innerHeight ?? 0;
+      if (anchor === null || vw === 0 || vh === 0) return;
+      const cardRect = anchor.getBoundingClientRect();
+      if (cardRect.width === 0 && cardRect.height === 0) return;
+      const insets = readPopoverInsets(host, pop);
+      const { left, top } = clampPopoverPosition({
+        viewportWidth: vw,
+        viewportHeight: vh,
+        popoverWidth: popRect.width,
+        popoverHeight: popRect.height,
+        anchor: cardRect,
+        insets,
+      });
+      pop.style.setProperty('--popover-x', `${String(left)}px`);
+      pop.style.setProperty('--popover-y', `${String(top)}px`);
+    };
+    measure();
+    const anchor = findAnchor(host, anchorKey);
+    const Observer = host.ResizeObserver;
+    const observer = Observer === undefined ? undefined : new Observer(measure);
+    observer?.observe(pop);
+    if (anchor !== null) observer?.observe(anchor);
+    host.addEventListener?.('resize', measure);
+    host.addEventListener?.('orientationchange', measure);
+    host.document.addEventListener('scroll', measure, true);
+    return () => {
+      observer?.disconnect();
+      host.removeEventListener?.('resize', measure);
+      host.removeEventListener?.('orientationchange', measure);
+      host.document?.removeEventListener('scroll', measure, true);
+    };
+  }, [anchorKey]);
+
+  useEffect(() => {
+    if (!dismissable || onDismiss === undefined) return undefined;
+    const host = globalThis as PopoverHost;
+    const doc = host.document;
+    if (doc === undefined) return undefined;
+    const onPointerDown = (event: { readonly target?: unknown }): void => {
+      const target = event.target;
+      if (target === undefined || target === null) return;
+      if (box.current?.contains(target) === true) return;
+      const anchor = findAnchor(host, anchorKey);
+      if (anchor?.contains(target) === true) return;
+      if (doc.querySelector('.mtg-fullview') !== null) return;
+      onDismiss();
+    };
+    doc.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      doc.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [anchorKey, dismissable, onDismiss]);
+
+  return createElement(
+    'div',
+    {
+      className: 'mtg-card-popover',
+      'data-anchor-key': anchorKey,
+      ref: box,
+    },
+    props.children,
+  );
+}
+
+export function HandCast(props: { readonly coarse: boolean; readonly children?: ReactNode }): ReactElement {
+  const dock = useRef<CastDock | null>(null);
+  useLayoutEffect(() => {
+    const row = dock.current;
+    const hand = row?.previousElementSibling;
+    const controls = row?.firstElementChild;
+    const face = hand?.querySelector('.mtg-slot:has(> .mtg-card[data-selected="true"])');
+    if (props.coarse || !row || !hand || !face || !controls) return;
+    const measure = (): void => {
+      const bounds = row.getBoundingClientRect();
+      const max = bounds.width - controls.getBoundingClientRect().width;
+      const offset = Math.max(0, Math.min(max, face.getBoundingClientRect().left - bounds.left));
+      row.style.setProperty('--hand-cast-offset', `${String(offset)}px`);
+    };
+    const { ResizeObserver: Observer } = globalThis as {
+      readonly ResizeObserver?: new (callback: () => void) => {
+        observe(target: CastBox): void;
+        disconnect(): void;
+      };
+    };
+    measure();
+    const observer = Observer === undefined ? undefined : new Observer(measure);
+    for (const box of [row, face, controls]) observer?.observe(box);
+    hand.addEventListener('scroll', measure, true);
+    return () => {
+      observer?.disconnect();
+      hand.removeEventListener('scroll', measure, true);
+    };
+  }, [props.coarse]);
+  return createElement(
+    'div',
+    { className: 'mtg-hand-cast', 'data-placement': props.coarse ? 'below' : 'above', ref: dock },
+    props.children,
+  );
+}
+
+interface InlineCastProps {
+  readonly cardName: string;
+  readonly onCast: () => void;
+  readonly onCancel: () => void;
+  readonly onBack: (() => void) | null;
+  readonly details?: ReactNode;
+  readonly inspectKey?: string | undefined;
+}
+
+export function InlineCastControls({
+  cardName,
+  onCast,
+  onCancel,
+  onBack,
+  details,
+  inspectKey,
+}: InlineCastProps): ReactElement {
+  return createElement(
+    'div',
+    { className: 'mtg-inline-cast', role: 'group', 'aria-label': castLabel(cardName) },
+    createElement('span', { className: 'mtg-picker__title' }, cardName),
+    details,
+    createElement(CastConfirmButton, { cardName, onCast }),
+    inspectKey === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-label': castInspectLabel(cardName),
+            'data-permanent-key': inspectKey,
+            'data-inspect-full': true,
+          },
+          'Inspect',
+        ),
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'mtg-btn',
+        'aria-label': castCancelLabel(cardName),
+        onClick: onCancel,
+      },
+      'Cancel',
+    ),
+    onBack === null
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-label': CAST_BACK_LABEL,
+            onClick: onBack,
+          },
+          '←',
+        ),
+  );
 }
 
 export interface CastPanelInput {
@@ -240,6 +569,16 @@ export interface CastPanelInput {
 
 export function castPanel(input: CastPanelInput): ReactElement {
   const { plan, stage, onPick, onBack, onCancel, onChoose } = input;
+  if (stage.kind === 'pay') {
+    return inlineCastControls(
+      plan.cardName,
+      () => onChoose(stage.option.index),
+      onCancel,
+      onBack,
+      createElement('div', { className: 'mtg-sr-only' }, stepList(stage), paymentLine(plan), ...stage.aims),
+      plan.oid,
+    );
+  }
   return createElement(
     'div',
     {
@@ -249,7 +588,7 @@ export function castPanel(input: CastPanelInput): ReactElement {
     },
     createElement('span', { className: 'mtg-picker__title' }, plan.cardName),
     stepList(stage),
-    stageBody(plan, stage, onPick, onChoose),
+    stage.kind === 'mode' ? modeBody(stage, onPick) : targetsBody(stage, onPick),
     createElement(
       'div',
       { className: 'mtg-cast__controls' },
@@ -258,8 +597,24 @@ export function castPanel(input: CastPanelInput): ReactElement {
         : createElement('button', { type: 'button', className: 'mtg-btn', onClick: onBack }, CAST_BACK_LABEL),
       createElement(
         'button',
-        { type: 'button', className: 'mtg-btn', onClick: onCancel },
-        castCancelLabel(plan.cardName),
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-label': castInspectLabel(plan.cardName),
+          'data-permanent-key': plan.oid,
+          'data-inspect-full': true,
+        },
+        'Inspect',
+      ),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'aria-label': castCancelLabel(plan.cardName),
+          onClick: onCancel,
+        },
+        'Cancel',
       ),
     ),
   );

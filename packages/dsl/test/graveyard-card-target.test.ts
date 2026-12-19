@@ -10,6 +10,8 @@ import {
   ZoneReachingModelEffectSchema,
   parseCard,
   renderOracleText,
+  serializeCard,
+  validateCard,
   type CardInput,
   type TargetKind,
 } from '../src/index';
@@ -46,6 +48,51 @@ function recallPost(): CardInput {
 }
 
 describe('a targeted card in your graveyard', () => {
+  it('matches printed keyword ability kinds without widening shared or model filters', () => {
+    const input = recallPost();
+    const target = {
+      kind: 'targetCardInYourGraveyard',
+      filter: { cardTypes: ['creature'], keywordAbilities: ['infect'] },
+    };
+    const card = parseCard({
+      ...input,
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'selfEnters',
+          optional: true,
+          effects: [{ kind: 'returnToHand', target }],
+        },
+      ],
+    });
+    expect(renderOracleText(card)).toContain(
+      'you may return target creature card with infect from your graveyard to your hand',
+    );
+    expect(parseCard(JSON.parse(serializeCard(card)))).toEqual(card);
+    expect(ModelTargetSpecSchema.safeParse(target).success).toBe(false);
+    expect(TargetFilterSchema.safeParse(target.filter).success).toBe(false);
+    expect(TargetSpecSchema.safeParse({ ...target, filter: { keywordAbilities: [] } }).success).toBe(false);
+    expect(
+      TargetSpecSchema.safeParse({ ...target, filter: { keywordAbilities: ['invented'] } }).success,
+    ).toBe(false);
+    for (const changed of [
+      { kind: 'targetPermanent', filter: { keywordAbilities: ['infect'] } },
+      { ...target, filter: { keywordAbilities: ['infect', 'infect'] } },
+    ]) {
+      const violations = validateCard({
+        ...input,
+        abilities: [
+          {
+            kind: 'activated',
+            cost: { mana: {}, tapSelf: true },
+            effects: [{ kind: 'returnToHand', target: changed }],
+          },
+        ],
+      });
+      expect(violations).toContainEqual(expect.objectContaining({ code: 'SCHEMA_INVALID' }));
+    }
+  });
+
   it('is a hand-authored engine kind and never widens the model vocabulary', () => {
     expect(
       TargetSpecSchema.parse({

@@ -56,8 +56,9 @@ const node = (value: unknown): Node => value as Node;
 
 /** The castability sentence under the kept hand, or null when none is drawn. */
 function reading(): Node | null {
-  const found = (globalThis as unknown as { document: { querySelector(selector: string): unknown } }).document
-    .querySelector('.mtg-sample__reading');
+  const found = (
+    globalThis as unknown as { document: { querySelector(selector: string): unknown } }
+  ).document.querySelector('.mtg-sample__reading');
   return found === null ? null : node(found);
 }
 
@@ -97,8 +98,7 @@ const land = (...colors: ('W' | 'U' | 'B' | 'R' | 'G')[]): CastingFacts => ({
   kind: 'land',
   produces: new Set(colors),
 });
-const spell = (cost: string): CastingFacts =>
-  printedCastingFacts({ typeLine: 'Instant', manaCost: cost });
+const spell = (cost: string): CastingFacts => printedCastingFacts({ typeLine: 'Instant', manaCost: cost });
 
 describe('the printed reading', () => {
   it('calls two Islands under a red one-drop color-blocked, and a Mountain castable', () => {
@@ -129,7 +129,10 @@ describe('the sample hand panel', () => {
     const cards = loadSet().slice(0, 30);
     render(dslSampleHand(cards, 'panel-test'));
     const open = screen.getByRole('button', { name: SAMPLE_HAND_LABEL });
-    expect(screen.queryByRole('list', { name: SAMPLE_HAND_CARDS_LABEL }), 'a closed panel drew its hand').toBeNull();
+    expect(
+      screen.queryByRole('list', { name: SAMPLE_HAND_CARDS_LABEL }),
+      'a closed panel drew its hand',
+    ).toBeNull();
     fireEvent.click(open);
     expect(node(open).getAttribute('aria-expanded')).toBe('true');
     expect((screen.getByLabelText(HAND_SEED_LABEL) as unknown as { value: string }).value).toBe(
@@ -154,7 +157,9 @@ describe('the sample hand panel', () => {
     expect((screen.getByLabelText(HAND_SEED_LABEL) as unknown as { value: string }).value).toBe(
       'panel-test/hand/2',
     );
-    expect(within(screen.getByRole('list', { name: SAMPLE_HAND_CARDS_LABEL })).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      within(screen.getByRole('list', { name: SAMPLE_HAND_CARDS_LABEL })).queryAllByRole('button'),
+    ).toHaveLength(0);
   });
 });
 
@@ -179,7 +184,13 @@ function whiteDeck(): LimitedDeck<PrintedCardCatalogEntry> {
   const pool = m11.cards.slice(0, 36).map((card) => ({
     physicalId: card.physicalId,
     payload: card,
-    facts: { name: card.name, colors: card.colors, manaValue: card.manaValue, type: 'creature' as const, score: 1 },
+    facts: {
+      name: card.name,
+      colors: card.colors,
+      manaValue: card.manaValue,
+      type: 'creature' as const,
+      score: 1,
+    },
   }));
   return {
     pool,
@@ -222,7 +233,8 @@ describe('role counts in the physical builder', () => {
       ['draw', 'Card draw2'],
       ['fixing', 'Mana fixing0'],
     ]);
-    expect(node(group).textContent).toContain('claude-fable-5');
+    expect(node(group).textContent).toContain('AI-estimated roles');
+    expect(node(group).textContent).not.toContain(roles.source.model);
     expect(node(group).textContent).toContain('36 deck cards');
   });
 

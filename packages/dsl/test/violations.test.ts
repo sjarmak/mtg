@@ -128,7 +128,35 @@ describe('mana cost and color identity', () => {
     expect(v.message).toContain('[R]');
   });
 
-  it('colored noncreature artifact', () => {
+  it('allows nonland castable cards with Devoid to be colorless without removing their colored mana cost', () => {
+    const creature = parseCard(legalCreature({ devoid: true, colors: [], manaCost: { generic: 3, G: 1 } }));
+    expect(creature).toMatchObject({ devoid: true, colors: [], manaCost: { generic: 3, G: 1 } });
+
+    const instant = parseCard(legalInstant({ devoid: true, colors: [], manaCost: { generic: 1, R: 1 } }));
+    expect(instant).toMatchObject({ devoid: true, colors: [], manaCost: { generic: 1, R: 1 } });
+
+    expectViolation(legalCreature({ colors: [] }), 'COLOR_IDENTITY_MISMATCH');
+    expectViolation(legalCreature({ devoid: true }), 'COLOR_IDENTITY_MISMATCH');
+    expectViolation(
+      legalCreature({ devoid: true, colors: [], manaCost: { generic: 4 } }),
+      'COLOR_IDENTITY_MISMATCH',
+    );
+    expectViolation(legalCreature({ devoid: false, colors: [] }), 'SCHEMA_INVALID');
+    expectViolation(legalInstant({ devoid: true, colors: ['R'] }), 'COLOR_IDENTITY_MISMATCH');
+  });
+
+  it('accepts a colored noncreature artifact when its colors match its mana cost', () => {
+    expect(
+      validateCard({
+        kind: 'artifact',
+        id: 'slc-gilded-idol',
+        name: 'Gilded Idol',
+        rarity: 'common',
+        set: SET,
+        manaCost: { generic: 1, W: 1 },
+        colors: ['W'],
+      }),
+    ).toStrictEqual([]);
     expectViolation(
       {
         kind: 'artifact',
@@ -137,9 +165,9 @@ describe('mana cost and color identity', () => {
         rarity: 'common',
         set: SET,
         manaCost: { generic: 1, W: 1 },
-        colors: ['W'],
+        colors: [],
       },
-      'ARTIFACT_NOT_COLORLESS',
+      'COLOR_IDENTITY_MISMATCH',
     );
   });
 
@@ -170,7 +198,7 @@ describe('type-line legality', () => {
 
   it('creature stats out of range', () => {
     expectViolation(legalCreature({ toughness: 0 }), 'CREATURE_STATS_OUT_OF_RANGE');
-    expectViolation(legalCreature({ power: 99 }), 'CREATURE_STATS_OUT_OF_RANGE');
+    expectViolation(legalCreature({ power: 100 }), 'CREATURE_STATS_OUT_OF_RANGE');
   });
 
   it('keywords on a sorcery', () => {
@@ -199,8 +227,16 @@ describe('type-line legality', () => {
     expectViolation(legalCreature({ subtypes: ['bear'] }), 'INVALID_SUBTYPE');
   });
 
-  it('subtype on an instant', () => {
-    expectViolation(legalInstant({ subtypes: ['Arcane'] }), 'SUBTYPE_ILLEGAL_ON_CARD_TYPE');
+  it('preserves the supported printed spell subtypes', () => {
+    expect(parseCard(legalInstant({ subtypes: ['Arcane', 'Trap'] })).subtypes).toEqual(['Arcane', 'Trap']);
+    expect(parseCard(legalInstant({ subtypes: ['Arcane'] })).subtypes).toEqual(['Arcane']);
+    expect(parseCard(legalInstant({ kind: 'sorcery', subtypes: ['Lesson'] })).subtypes).toEqual(['Lesson']);
+  });
+
+  it('refuses unsupported, duplicate, and malformed spell subtypes', () => {
+    expectViolation(legalInstant({ subtypes: ['Arcane', 'Goblin'] }), 'SUBTYPE_ILLEGAL_ON_CARD_TYPE');
+    expectViolation(legalInstant({ subtypes: ['Arcane', 'Arcane'] }), 'DUPLICATE_SUBTYPE');
+    expectViolation(legalInstant({ subtypes: ['lesson'] }), 'INVALID_SUBTYPE');
   });
 
   it('legendary instant', () => {
@@ -437,6 +473,22 @@ describe('TargetSpec.count (mtg-kg44)', () => {
       'ILLEGAL_TARGET_COUNT',
     );
     expect(v.path).toBe('effects[0].target.count');
+  });
+
+  it('refuses excluded subtypes outside an otherwise unqualified creature slot', () => {
+    const filter = { excludeSubtypes: ['Spirit'] };
+    for (const target of [
+      { kind: 'targetPermanent', filter },
+      { kind: 'targetCreature', filter: { ...filter, excludeColors: ['B'] } },
+      { kind: 'targetCreature', filter: { excludeSubtypes: ['spirit'] } },
+      { kind: 'targetCreature', filter, restriction: { kind: 'tapped' } },
+    ]) {
+      const v = expectViolation(
+        legalInstant({ effects: [{ kind: 'destroyPermanent', target }] }),
+        'ILLEGAL_TARGET_FILTER',
+      );
+      expect(v.path).toBe('effects[0].target.filter.excludeSubtypes');
+    }
   });
 
   it('rejects count and distinct together on the same slot', () => {
@@ -773,12 +825,14 @@ describe('ability legality', () => {
   it('still holds a pump spell to the narrower range the split left it', () => {
     const v = expectViolation(
       legalInstant({
-        effects: [{ kind: 'pumpUntilEndOfTurn', power: 9, toughness: 0, target: { kind: 'targetCreature' } }],
+        effects: [
+          { kind: 'pumpUntilEndOfTurn', power: 13, toughness: 0, target: { kind: 'targetCreature' } },
+        ],
       }),
       'EFFECT_PARAM_OUT_OF_RANGE',
     );
     expect(v.path).toBe('effects[0].power');
-    expect(v.message).toContain('between -8 and 8');
+    expect(v.message).toContain('between -12 and 12');
   });
 
   it('rejects a +0/+0 static, which is a no-op the way a +0/+0 pump is', () => {

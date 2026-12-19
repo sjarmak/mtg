@@ -177,7 +177,7 @@ function routeFurniture(): ReactElement {
   );
 }
 
-function page(game: GameSession): string {
+function page(game: GameSession, names: readonly [string, string] = ['You', 'Bot']): string {
   const markup = renderToStaticMarkup(
     h(Shell, {
       mode: 'play',
@@ -193,7 +193,7 @@ function page(game: GameSession): string {
         h(PlayView, {
           session: game,
           viewer: 0,
-          names: ['You', 'Bot'],
+          names,
           onChoose: () => undefined,
           autoPass: DEFAULT_AUTO_PASS,
           onAutoPass: () => undefined,
@@ -249,6 +249,29 @@ const MEASURE = `(() => {
       belowBody: round(box.bottom - body.getBoundingClientRect().bottom),
       belowFold: round(Math.max(0, box.bottom - fold)),
       tiles: band.children.length,
+      wholeReadableTappedFaces: [...band.querySelectorAll('[data-tapped="true"] > .mtg-card[data-size="art"]')]
+        .filter(face => {
+          const art = face.querySelector('.mtg-art')?.getBoundingClientRect();
+          const mana = face.querySelector('.mtg-card__mana')?.getBoundingClientRect();
+          const r = face.getBoundingClientRect(), s = face.parentElement.getBoundingClientRect();
+          return art && mana && art.height > art.width && mana.width > 0 && mana.height > 0 &&
+            mana.left >= art.left - 0.5 && mana.right <= art.right + 0.5 &&
+            mana.top >= art.top - 0.5 && mana.bottom <= art.bottom + 0.5 &&
+            r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5 &&
+            r.left >= s.left - 0.5 && r.right <= s.right + 0.5;
+        }).length,
+      wholeArtTiles: [...band.children].filter(slot => {
+        const face = slot.querySelector(':scope > .mtg-card[data-size="art"]');
+        const name = face?.querySelector('.mtg-card__name')?.getBoundingClientRect();
+        if (!face?.getAttribute('aria-label') || (name && (name.width > 0 || name.height > 0)) ||
+            !face.querySelector('.mtg-card__mana') || !face.querySelector('.mtg-art')) return false;
+        const r = face.getBoundingClientRect(), s = slot.getBoundingClientRect();
+        const width = slot.dataset.tapped === 'true' ? r.height : r.width;
+        const height = slot.dataset.tapped === 'true' ? r.width : r.height;
+        return Math.abs(width / height - 578 / 380) < 0.03 && r.top >= box.top - 0.5 &&
+          r.bottom <= box.bottom + 0.5 && r.left >= s.left - 0.5 && r.right <= s.right + 0.5 &&
+          r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5;
+      }).length,
       beside: round(box.left - rowBox.right),
       below: round(box.top - rowBox.bottom),
       clipped: round(box.width - band.clientWidth === 0 ? band.scrollWidth - band.clientWidth : 0),
@@ -268,6 +291,12 @@ const MEASURE = `(() => {
     return card.top < Math.max(body.top, rowTop) - 0.5 ||
       card.bottom > Math.min(body.bottom, rowTop + row.clientHeight) + 0.5;
   }).length;
+  const excessBottomFrame = Math.max(0, ...[...document.querySelectorAll('.mtg-board__spells .mtg-slot[data-slot="play"]:not([data-tapped="true"]) > .mtg-card[data-size="board"]')].map(face => {
+    const card = face.getBoundingClientRect();
+    const style = getComputedStyle(face);
+    const regionBottom = Math.max(...[...face.querySelectorAll(':scope > [data-region]')].map(region => region.getBoundingClientRect()).filter(box => box.height > 0).map(box => box.bottom));
+    return card.bottom - regionBottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+  }));
   const denseRowReachable = [...document.querySelectorAll('.mtg-board__spells')].every(row => {
     if (row.scrollWidth <= row.clientWidth) return false;
     row.scrollLeft = row.scrollWidth;
@@ -279,9 +308,18 @@ const MEASURE = `(() => {
   const bar = document.querySelector('.mtg-phasebar');
   const steps = document.querySelector('.mtg-phasebar__steps');
   const controls = document.querySelector('.mtg-phasebar__controls');
-  const scrollport = bar === null ? null : [...bar.querySelectorAll('div')].find(
-    (el) => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth,
-  );
+  const scrollport = bar?.querySelector('.mtg-phasebar__nodes');
+  const phaseScroll = (() => {
+    if (!scrollport) return null;
+    const { left, right } = scrollport.getBoundingClientRect();
+    const first = scrollport.firstElementChild?.getBoundingClientRect();
+    const last = scrollport.lastElementChild?.getBoundingClientRect();
+    const controlsBox = controls?.getBoundingClientRect();
+    return {
+      endpoints: !!first && !!last && first.left >= left - 1 && last.right <= right + 1 && scrollport.scrollWidth <= scrollport.clientWidth + 1,
+      overlap: controlsBox && controlsBox.width > 0 ? round(right - controlsBox.left) : null,
+    };
+  })();
   const nodes = [...document.querySelectorAll('.mtg-phasebar__node')].map((node) =>
     round(node.getBoundingClientRect().height),
   );
@@ -302,8 +340,7 @@ const MEASURE = `(() => {
     railWidth: rail === null ? null : round(rail.getBoundingClientRect().width),
     barHeight: bar === null ? null : round(bar.getBoundingClientRect().height),
     stepsHeight: steps === null ? null : round(steps.getBoundingClientRect().height),
-    phaseControlsOverlap: controls === null || scrollport === undefined || scrollport === null ? null :
-      round(scrollport.getBoundingClientRect().right - controls.getBoundingClientRect().left),
+    phaseScroll,
     nodeCount: nodes.length,
     tallestNode: nodes.length === 0 ? null : Math.max(...nodes),
     shortestNode: nodes.length === 0 ? null : Math.min(...nodes),
@@ -322,10 +359,11 @@ const MEASURE = `(() => {
       return box.left >= Math.max(handBody.left, handHead.right) - 0.5 && box.right <= handBody.right + 0.5;
     }).length,
     clippedPermanents,
+    excessBottomFrame,
     denseRowReachable,
     cutHandNames: handFaces.filter(face => {
       const name = face.querySelector('.mtg-card__name');
-      return name && (name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1);
+      return name && (getComputedStyle(name).whiteSpace !== 'nowrap' || getComputedStyle(name).textOverflow !== 'ellipsis' || name.scrollHeight > name.clientHeight + 1);
     }).length,
     pendingHandArt: handFaces.filter(face => [...face.querySelectorAll('[data-art-state="pending"]')].some(
       art => {
@@ -363,6 +401,8 @@ interface Band {
   readonly belowBody: number;
   readonly belowFold: number;
   readonly tiles: number;
+  readonly wholeArtTiles: number;
+  readonly wholeReadableTappedFaces: number;
   /** Signed gap to the row of permanents: positive is a band that starts after it. */
   readonly beside: number;
   /** Signed gap under that row: positive is a band stacked below it. */
@@ -380,7 +420,7 @@ interface Reading {
   readonly railWidth: number | null;
   readonly barHeight: number | null;
   readonly stepsHeight: number | null;
-  readonly phaseControlsOverlap: number | null;
+  readonly phaseScroll: { readonly endpoints: boolean; readonly overlap: number | null } | null;
   readonly nodeCount: number;
   readonly tallestNode: number | null;
   readonly shortestNode: number | null;
@@ -393,6 +433,7 @@ interface Reading {
   readonly askWidth: number | null;
   readonly handFacesVisible: number;
   readonly clippedPermanents: number;
+  readonly excessBottomFrame: number;
   readonly denseRowReachable: boolean;
   readonly cutHandNames: number;
   readonly pendingHandArt: number;
@@ -440,6 +481,101 @@ const SLACK_PX = 0.5;
 
 describe('a phone held sideways draws a table that fits on it', () => {
   browserIt(
+    'keeps portrait priority controls clear of long opponent names and viewer vitals',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-portrait-vitals-'));
+      const file = join(directory, 'board.html');
+      await writeFile(
+        file,
+        page(board(), ['You', 'Coastal Sentinel, Keeper of the Northern Harbor']),
+        'utf8',
+      );
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      try {
+        for (const width of [390, 320, 430]) {
+          const reading = await measurePage(
+            chrome.client,
+            file,
+            width,
+            844,
+            `(() => {
+              const controls = [...document.querySelectorAll('.mtg-priority :is(.mtg-play__pass, .mtg-undo)')];
+              const pods = [...document.querySelectorAll('.mtg-board__pods > .mtg-pod')];
+              const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+              return {
+                controls: controls.length,
+                overlap: Math.max(0, ...controls.flatMap(control => pods.map(pod => overlap(control.getBoundingClientRect(), pod.getBoundingClientRect())))),
+                reachable: controls.every(control => {
+                  const box = control.getBoundingClientRect();
+                  return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+                }),
+              };
+            })()`,
+            'portrait priority and vitals',
+            undefined,
+            true,
+            { mobile: true, pointer: 'coarse' },
+          );
+          expect(reading, `${width}×844`).toMatchObject({ controls: 2, overlap: 0, reachable: true });
+        }
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+  browserIt(
+    'gives a portrait game the screen and puts priority within thumb reach',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-portrait-game-'));
+      const file = join(directory, 'board.html');
+      await writeFile(file, page(board()), 'utf8');
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      try {
+        const reading = await measurePage(
+          chrome.client,
+          file,
+          390,
+          844,
+          `(() => {
+            const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+            const mat = box('.mtg-board'), pass = box('.mtg-play__pass');
+            const rail = box('.mtg-board__rail');
+            const nodes = [...document.querySelectorAll('.mtg-phasebar__node')];
+            const game = [...document.querySelectorAll('.mtg-rail__tab')].find(tab => tab.textContent === 'Game');
+            return {
+              header: box('.mtg-shell__bar')?.height,
+              nav: box('.mtg-modes')?.height,
+              coversScreen: mat.top < 12 && mat.bottom > innerHeight - 12,
+              passAtBottom: pass.top > innerHeight * .7 && pass.bottom <= innerHeight,
+              compactRail: rail.height <= 48,
+              singlePhaseRow: new Set(nodes.map(node => Math.round(node.getBoundingClientRect().top))).size === 1,
+              gameMenu: game?.textContent,
+            };
+          })()`,
+          'portrait game',
+          undefined,
+          true,
+          { mobile: true, pointer: 'coarse' },
+        );
+        expect(reading).toMatchObject({
+          header: 0,
+          nav: 0,
+          coversScreen: true,
+          passAtBottom: true,
+          compactRail: true,
+          singlePhaseRow: true,
+          gameMenu: 'Game',
+        });
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+  browserIt(
     'fits the mat, keeps the hand on screen, and never draws the viewer the smaller row',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-landscape-phone-'));
@@ -467,6 +603,21 @@ describe('a phone held sideways draws a table that fits on it', () => {
             { mobile: true, pointer: 'coarse' },
           )) as unknown as Reading;
 
+        for (const [width, height] of [LANDSCAPE[0], [390, 844], [1440, 900]] as const) {
+          const reading = await at(width, height);
+          for (const band of [reading.nearBand, reading.farBand]) {
+            expect(band?.wholeArtTiles, `${String(width)}x${String(height)}: complete land art tiles`).toBe(
+              5,
+            );
+            if (height === LANDSCAPE[0][1]) {
+              expect(
+                band?.wholeReadableTappedFaces,
+                'tapped land art and mana turn together within the slot',
+              ).toBe(2);
+            }
+          }
+        }
+
         for (const [width, height] of LANDSCAPE) {
           const reading = await at(width, height);
           const where = `${String(width)}x${String(height)}`;
@@ -477,10 +628,11 @@ describe('a phone held sideways draws a table that fits on it', () => {
           // The rig is measuring a phone, not a small desktop. Every claim below
           // is about a 44px control, and on a fine pointer there isn't one.
           expect(reading.coarse, `${where}: the browser was not told it was a touch device`).toBe(true);
-          expect(
-            reading.phaseControlsOverlap ?? Infinity,
-            `${where}: controls cover the phase scroller`,
-          ).toBeLessThanOrEqual(0);
+          expect(reading.phaseScroll?.endpoints, `${where}: phases require horizontal scrolling`).toBe(true);
+          const phaseOverlap = reading.phaseScroll?.overlap;
+          if (phaseOverlap !== undefined && phaseOverlap !== null) {
+            expect(phaseOverlap, `${where}: controls cover the phase scroller`).toBeLessThanOrEqual(SLACK_PX);
+          }
 
           // 1. The table fits. It is one screen or it is a scroll on a device
           //    whose whole screen is one screen.
@@ -539,10 +691,14 @@ describe('a phone held sideways draws a table that fits on it', () => {
           expect(
             reading.askWidth ?? 0,
             `${where}: the shut ask column is wider than the strip it collapses to`,
-          ).toBeLessThanOrEqual(48 + SLACK_PX);
+          ).toBeLessThanOrEqual(TOUCH_TARGET_PX + SLACK_PX);
           expect(reading.handFacesVisible, `${where}: a hand face is clipped or under the label`).toBe(8);
           expect(reading.clippedPermanents, `${where}: a permanent is clipped vertically`).toBe(0);
-          expect(reading.cutHandNames, `${where}: a hand name is truncated`).toBe(0);
+          expect(
+            reading.excessBottomFrame,
+            `${where}: a hidden panel exposes an oversized bottom frame`,
+          ).toBeLessThanOrEqual(SLACK_PX);
+          expect(reading.cutHandNames, `${where}: hand names must ellipsize on one line`).toBe(0);
           expect(
             reading.pendingHandArt,
             `${where}: hand cards without art should still show ART PENDING`,

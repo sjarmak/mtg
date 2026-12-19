@@ -26,7 +26,7 @@
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { ZoneBrowser } from './ZoneBrowser';
-import type { BrowserCard } from './ZoneBrowser';
+import type { BrowserCard, BrowserCardAction } from './ZoneBrowser';
 
 export type ExileCard = BrowserCard;
 
@@ -36,6 +36,8 @@ export interface ExileProps {
   readonly cards: readonly ExileCard[];
   /** Whose cards these are, passed through to the browser's `data-seat`. */
   readonly seat?: string;
+  readonly playableKeys?: ReadonlySet<string>;
+  readonly actionsFor?: (key: string) => readonly BrowserCardAction[];
 }
 
 /** The sort contract, as a function: newest first, stable, nothing else. */
@@ -52,5 +54,7 @@ export function Exile(props: ExileProps): ReactElement {
     emptyText: 'empty',
     zone: 'exile',
     ...(props.seat === undefined ? {} : { seat: props.seat }),
+    ...(props.playableKeys === undefined ? {} : { playableKeys: props.playableKeys }),
+    ...(props.actionsFor === undefined ? {} : { actionsFor: props.actionsFor }),
   });
 }

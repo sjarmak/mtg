@@ -15,23 +15,23 @@
       "sourceSha256": "99b2637ca5424a5ed5b6c4ffde85bcfc2624ceb7dc6a2d39e0629e722e8e090d",
       "mainSetPositions": 249
     },
-    "kept": 69,
-    "dropped": 180,
+    "kept": 98,
+    "dropped": 151,
     "census": {
       "kept": {
-        "positions": 69,
+        "positions": 98,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 53
+            "positions": 64
           },
           {
             "rarity": "uncommon",
-            "positions": 10
+            "positions": 24
           },
           {
             "rarity": "rare",
-            "positions": 6
+            "positions": 10
           }
         ],
         "byColor": [
@@ -41,7 +41,7 @@
           },
           {
             "color": "U",
-            "positions": 3
+            "positions": 8
           },
           {
             "color": "B",
@@ -49,32 +49,32 @@
           },
           {
             "color": "R",
-            "positions": 8
+            "positions": 11
           },
           {
             "color": "G",
-            "positions": 3
+            "positions": 7
           },
           {
             "color": "colorless",
-            "positions": 38
+            "positions": 55
           }
         ]
       },
       "dropped": {
-        "positions": 180,
+        "positions": 151,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 68
+            "positions": 57
           },
           {
             "rarity": "uncommon",
-            "positions": 50
+            "positions": 36
           },
           {
             "rarity": "rare",
-            "positions": 47
+            "positions": 43
           },
           {
             "rarity": "mythic",
@@ -88,7 +88,7 @@
           },
           {
             "color": "U",
-            "positions": 24
+            "positions": 19
           },
           {
             "color": "B",
@@ -96,15 +96,15 @@
           },
           {
             "color": "R",
-            "positions": 19
+            "positions": 16
           },
           {
             "color": "G",
-            "positions": 24
+            "positions": 20
           },
           {
             "color": "colorless",
-            "positions": 76
+            "positions": 59
           }
         ]
       }
@@ -144,36 +144,47 @@
           "name": "common",
           "foil": false,
           "sourceCards": 101,
-          "cards": 33,
+          "cards": 44,
           "weights": {
             "som-68": 1,
             "som-210": 1,
+            "som-207": 1,
             "som-58": 1,
             "som-117": 1,
             "som-19": 1,
+            "som-192": 1,
             "som-18": 1,
             "som-168": 1,
             "som-2": 1,
             "som-60": 1,
             "som-27": 1,
+            "som-136": 1,
+            "som-112": 1,
             "som-75": 1,
+            "som-204": 1,
             "som-102": 1,
             "som-44": 1,
             "som-63": 1,
+            "som-222": 1,
             "som-54": 1,
             "som-146": 1,
             "som-100": 1,
             "som-186": 1,
+            "som-134": 1,
             "som-140": 1,
             "som-20": 1,
+            "som-51": 1,
             "som-107": 1,
             "som-88": 1,
+            "som-45": 1,
             "som-13": 1,
+            "som-82": 1,
             "som-65": 1,
             "som-202": 1,
             "som-103": 1,
             "som-56": 1,
             "som-106": 1,
+            "som-227": 1,
             "som-157": 1,
             "som-170": 1,
             "som-89": 1,
@@ -185,22 +196,30 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 249,
-          "cards": 69,
+          "cards": 98,
           "weights": {
             "som-68": 144,
             "som-236": 144,
+            "som-212": 72,
+            "som-111": 121,
             "som-243": 144,
             "som-226": 72,
             "som-210": 144,
+            "som-47": 121,
+            "som-207": 144,
             "som-58": 144,
             "som-117": 144,
             "som-19": 144,
+            "som-192": 144,
             "som-18": 144,
             "som-168": 144,
             "som-2": 144,
             "som-60": 144,
             "som-27": 144,
+            "som-136": 144,
             "som-245": 144,
+            "som-112": 144,
+            "som-185": 121,
             "som-75": 144,
             "som-246": 144,
             "som-240": 144,
@@ -208,9 +227,13 @@
             "som-248": 144,
             "som-241": 144,
             "som-190": 121,
+            "som-204": 144,
             "som-102": 144,
             "som-44": 144,
+            "som-211": 121,
+            "som-35": 72,
             "som-63": 144,
+            "som-222": 144,
             "som-237": 144,
             "som-54": 144,
             "som-146": 144,
@@ -218,32 +241,46 @@
             "som-239": 144,
             "som-186": 144,
             "som-127": 121,
+            "som-134": 144,
             "som-238": 144,
             "som-233": 144,
             "som-140": 144,
             "som-234": 144,
             "som-139": 121,
             "som-20": 144,
+            "som-30": 121,
+            "som-51": 144,
             "som-242": 144,
             "som-78": 121,
             "som-107": 144,
+            "som-149": 121,
             "som-88": 144,
             "som-230": 144,
+            "som-151": 121,
+            "som-126": 72,
             "som-169": 72,
             "som-161": 121,
+            "som-215": 121,
+            "som-45": 144,
             "som-249": 144,
             "som-232": 144,
+            "som-83": 121,
             "som-13": 144,
+            "som-82": 144,
             "som-65": 144,
             "som-101": 121,
+            "som-217": 121,
             "som-202": 144,
             "som-235": 144,
             "som-228": 72,
             "som-103": 144,
             "som-150": 72,
             "som-56": 144,
+            "som-104": 72,
             "som-106": 144,
             "som-247": 144,
+            "som-227": 144,
+            "som-213": 121,
             "som-244": 144,
             "som-59": 121,
             "som-108": 121,
@@ -252,9 +289,12 @@
             "som-34": 121,
             "som-71": 121,
             "som-157": 144,
+            "som-144": 121,
+            "som-152": 121,
             "som-170": 144,
             "som-89": 144,
             "som-31": 144,
+            "som-216": 121,
             "som-200": 144
           }
         },
@@ -262,13 +302,17 @@
           "name": "rareMythic",
           "foil": false,
           "sourceCards": 68,
-          "cards": 6,
+          "cards": 10,
           "weights": {
+            "som-212": 2,
             "som-226": 2,
             "som-229": 2,
+            "som-35": 2,
+            "som-126": 2,
             "som-169": 2,
             "som-228": 2,
             "som-150": 2,
+            "som-104": 2,
             "som-225": 2
           }
         },
@@ -276,18 +320,32 @@
           "name": "uncommon",
           "foil": false,
           "sourceCards": 60,
-          "cards": 10,
+          "cards": 24,
           "weights": {
+            "som-111": 1,
+            "som-47": 1,
+            "som-185": 1,
             "som-190": 1,
+            "som-211": 1,
             "som-127": 1,
             "som-139": 1,
+            "som-30": 1,
             "som-78": 1,
+            "som-149": 1,
+            "som-151": 1,
             "som-161": 1,
+            "som-215": 1,
+            "som-83": 1,
             "som-101": 1,
+            "som-217": 1,
+            "som-213": 1,
             "som-59": 1,
             "som-108": 1,
             "som-34": 1,
-            "som-71": 1
+            "som-71": 1,
+            "som-144": 1,
+            "som-152": 1,
+            "som-216": 1
           }
         }
       ],
@@ -322,33 +380,33 @@
           "sheet": "common",
           "need": 10,
           "sourceCards": 101,
-          "cards": 33,
+          "cards": 44,
           "sourceTotalWeight": 101,
-          "totalWeight": 33,
-          "concentration": 3.06,
-          "detail": "the common sheet fell from 101 distinct cards to 33 and from 101 weight to 33, so a card off this slot repeats 3.06 times as often as it did; the slot deals 10 per pack and still fills"
+          "totalWeight": 44,
+          "concentration": 2.3,
+          "detail": "the common sheet fell from 101 distinct cards to 44 and from 101 weight to 44, so a card off this slot repeats 2.3 times as often as it did; the slot deals 10 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "foil",
           "need": 1,
           "sourceCards": 249,
-          "cards": 69,
+          "cards": 98,
           "sourceTotalWeight": 29040,
-          "totalWeight": 9274,
-          "concentration": 3.13,
-          "detail": "the foil sheet fell from 249 distinct cards to 69 and from 29040 weight to 9274, so a card off this slot repeats 3.13 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 12840,
+          "concentration": 2.26,
+          "detail": "the foil sheet fell from 249 distinct cards to 98 and from 29040 weight to 12840, so a card off this slot repeats 2.26 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "rareMythic",
           "need": 1,
           "sourceCards": 68,
-          "cards": 6,
+          "cards": 10,
           "sourceTotalWeight": 121,
-          "totalWeight": 12,
-          "concentration": 10.08,
-          "detail": "the rareMythic sheet fell from 68 distinct cards to 6 and from 121 weight to 12, so a card off this slot repeats 10.08 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 20,
+          "concentration": 6.05,
+          "detail": "the rareMythic sheet fell from 68 distinct cards to 10 and from 121 weight to 20, so a card off this slot repeats 6.05 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "colorAbsent",
@@ -356,30 +414,24 @@
           "need": 1,
           "colors": [
             "W",
-            "U",
-            "B",
-            "R",
-            "G"
+            "B"
           ],
           "sourceCounts": {
             "W": 8,
-            "U": 7,
-            "B": 7,
-            "R": 7,
-            "G": 7
+            "B": 7
           },
-          "detail": "the rareMythic sheet deals no W, U, B, R, G card at all, against 8 W, 7 U, 7 B, 7 R, 7 G on the source sheet; a drafter in those colors can never open one"
+          "detail": "the rareMythic sheet deals no W, B card at all, against 8 W, 7 B on the source sheet; a drafter in those colors can never open one"
         },
         {
           "kind": "concentrated",
           "sheet": "uncommon",
           "need": 3,
           "sourceCards": 60,
-          "cards": 10,
+          "cards": 24,
           "sourceTotalWeight": 60,
-          "totalWeight": 10,
-          "concentration": 6,
-          "detail": "the uncommon sheet fell from 60 distinct cards to 10 and from 60 weight to 10, so a card off this slot repeats 6 times as often as it did; the slot deals 3 per pack and still fills"
+          "totalWeight": 24,
+          "concentration": 2.5,
+          "detail": "the uncommon sheet fell from 60 distinct cards to 24 and from 60 weight to 24, so a card off this slot repeats 2.5 times as often as it did; the slot deals 3 per pack and still fills"
         },
         {
           "kind": "colorAbsent",
@@ -742,21 +794,6 @@
         }
       },
       {
-        "collectorNumber": 30,
-        "name": "Darkslick Drake",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 30 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 32,
         "name": "Dissipation Field",
         "rarity": "rare",
@@ -780,21 +817,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 33 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 35,
-        "name": "Inexorable Tide",
-        "rarity": "rare",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 35 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -922,21 +944,6 @@
         }
       },
       {
-        "collectorNumber": 45,
-        "name": "Steady Progress",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 45 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 46,
         "name": "Stoic Rebuttal",
         "rarity": "common",
@@ -945,21 +952,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 46 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 47,
-        "name": "Thrummingbird",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 47 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1005,21 +997,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 50 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 51,
-        "name": "Vault Skyward",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 51 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1312,36 +1289,6 @@
         }
       },
       {
-        "collectorNumber": 82,
-        "name": "Assault Strobe",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 82 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 83,
-        "name": "Barrage Ogre",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 83 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 84,
         "name": "Blade-Tribe Berserkers",
         "rarity": "common",
@@ -1552,21 +1499,6 @@
         }
       },
       {
-        "collectorNumber": 104,
-        "name": "Spikeshot Elder",
-        "rarity": "rare",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 104 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 105,
         "name": "Tunnel Ignus",
         "rarity": "rare",
@@ -1605,36 +1537,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 110 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 111,
-        "name": "Bellowing Tanglewurm",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 111 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 112,
-        "name": "Blight Mamba",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 112 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1822,21 +1724,6 @@
         }
       },
       {
-        "collectorNumber": 126,
-        "name": "Putrefax",
-        "rarity": "rare",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 126 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 128,
         "name": "Tangle Angler",
         "rarity": "uncommon",
@@ -1927,21 +1814,6 @@
         }
       },
       {
-        "collectorNumber": 134,
-        "name": "Withstand Death",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 134 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 135,
         "name": "Venser, the Sojourner",
         "rarity": "mythic",
@@ -1951,19 +1823,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 135 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 136,
-        "name": "Accorder's Shield",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 136 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2036,19 +1895,6 @@
         }
       },
       {
-        "collectorNumber": 144,
-        "name": "Contagion Clasp",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 144 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 145,
         "name": "Contagion Engine",
         "rarity": "rare",
@@ -2081,45 +1927,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 148 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 149,
-        "name": "Darksteel Axe",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 149 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 151,
-        "name": "Darksteel Myr",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 151 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 152,
-        "name": "Darksteel Sentinel",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 152 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2478,19 +2285,6 @@
         }
       },
       {
-        "collectorNumber": 185,
-        "name": "Necropede",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 185 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 187,
         "name": "Nihil Spellbomb",
         "rarity": "common",
@@ -2536,19 +2330,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 191 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 192,
-        "name": "Perilous Myr",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 192 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2673,19 +2454,6 @@
         }
       },
       {
-        "collectorNumber": 204,
-        "name": "Soliton",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 204 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 205,
         "name": "Steel Hellkite",
         "rarity": "rare",
@@ -2705,19 +2473,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 206 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 207,
-        "name": "Strider Harness",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 207 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2751,90 +2506,12 @@
         }
       },
       {
-        "collectorNumber": 211,
-        "name": "Throne of Geth",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 211 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 212,
-        "name": "Tower of Calamities",
-        "rarity": "rare",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 212 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 213,
-        "name": "Trigon of Corruption",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 213 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 214,
         "name": "Trigon of Infestation",
         "rarity": "uncommon",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 214 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 215,
-        "name": "Trigon of Mending",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 215 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 216,
-        "name": "Trigon of Rage",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 216 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 217,
-        "name": "Trigon of Thought",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 217 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2894,19 +2571,6 @@
         }
       },
       {
-        "collectorNumber": 222,
-        "name": "Wall of Tanglecord",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 222 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 223,
         "name": "Wurmcoil Engine",
         "rarity": "mythic",
@@ -2926,19 +2590,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: SOM collector position 224 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 227,
-        "name": "Glimmerpost",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: SOM collector position 227 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3218,6 +2869,57 @@
       }
     },
     {
+      "id": "som-30",
+      "name": "Darkslick Drake",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 30
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Drake"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "som-31",
       "name": "Disperse",
       "rarity": "common",
@@ -3305,6 +3007,45 @@
       ]
     },
     {
+      "id": "som-35",
+      "name": "Inexorable Tide",
+      "rarity": "rare",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 35
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "youCastSpell",
+          "effects": [
+            {
+              "kind": "proliferate",
+              "printedReminder": true
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "som-44",
       "name": "Sky-Eel School",
       "rarity": "common",
@@ -3360,6 +3101,141 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "som-45",
+      "name": "Steady Progress",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 45
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "proliferate",
+          "printedReminder": true
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectParagraphBreaks": [
+        1
+      ]
+    },
+    {
+      "id": "som-47",
+      "name": "Thrummingbird",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 47
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Bird",
+        "Horror"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDealsCombatDamageToPlayer",
+          "effects": [
+            {
+              "kind": "proliferate",
+              "printedReminder": true
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "som-51",
+      "name": "Vault Skyward",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 51
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "flying",
+          "target": {
+            "kind": "targetCreature"
+          }
+        },
+        {
+          "kind": "untapPermanent",
+          "target": {
+            "kind": "thatCreature"
+          },
+          "printedSubject": "it"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "som-54",
@@ -3425,6 +3301,9 @@
           "kind": "landwalk",
           "landType": "Swamp"
         }
+      ],
+      "printedKeywordReminders": [
+        "swampwalk"
       ],
       "effects": [],
       "abilities": [
@@ -3918,6 +3797,112 @@
       "artifact": false
     },
     {
+      "id": "som-82",
+      "name": "Assault Strobe",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 82
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "doubleStrike",
+          "printedReminder": "standard",
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "som-83",
+      "name": "Barrage Ogre",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 83
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Ogre",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "som-88",
       "name": "Ferrovore",
       "rarity": "common",
@@ -3967,7 +3952,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4224,6 +4210,69 @@
       }
     },
     {
+      "id": "som-104",
+      "name": "Spikeshot Elder",
+      "rarity": "rare",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 104
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Goblin",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 2,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": {
+                "kind": "sourcePower"
+              },
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "som-106",
       "name": "Turn to Slag",
       "rarity": "common",
@@ -4376,6 +4425,120 @@
       "artifact": false
     },
     {
+      "id": "som-111",
+      "name": "Bellowing Tanglewurm",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 111
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "intimidate"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "intimidate"
+          },
+          "filter": {
+            "colors": [
+              "G"
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "som-112",
+      "name": "Blight Mamba",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 112
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Snake"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "infect"
+        }
+      ],
+      "printedKeywordReminders": [
+        "infect"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "regenerateSelf": true
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "som-117",
       "name": "Cystbearer",
       "rarity": "common",
@@ -4410,6 +4573,75 @@
         "B": 0,
         "R": 0,
         "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "som-126",
+      "name": "Putrefax",
+      "rarity": "rare",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 126
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Horror"
+      ],
+      "keywords": [
+        "trample",
+        "haste"
+      ],
+      "keywordAbilities": [
+        {
+          "kind": "infect"
+        }
+      ],
+      "printedKeywordReminders": [
+        "infect"
+      ],
+      "keywordLineGroups": [
+        [
+          "trample",
+          "haste"
+        ],
+        [
+          {
+            "kind": "infect"
+          }
+        ]
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfEndStep",
+          "effects": [
+            {
+              "kind": "sacrificeSelf",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
         "hasX": false
       },
       "artifact": false
@@ -4458,6 +4690,104 @@
       "printedEffectParagraphBreaks": [
         1
       ]
+    },
+    {
+      "id": "som-134",
+      "name": "Withstand Death",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 134
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "indestructible",
+          "printedReminder": "expanded",
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "som-136",
+      "name": "Accorder's Shield",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 136
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "printedReminder": true,
+            "printedKeywordReminder": "standard",
+            "modifications": [
+              {
+                "kind": "statBonus",
+                "power": 0,
+                "toughness": 3
+              },
+              {
+                "kind": "grantKeyword",
+                "keyword": "vigilance"
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "som-139",
@@ -4573,6 +4903,70 @@
       }
     },
     {
+      "id": "som-144",
+      "name": "Contagion Clasp",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 144
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "minusOneMinusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "proliferate",
+              "printedReminder": true
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "som-146",
       "name": "Copper Myr",
       "rarity": "common",
@@ -4630,6 +5024,69 @@
       "artifact": true
     },
     {
+      "id": "som-149",
+      "name": "Darksteel Axe",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 149
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "printedKeywordReminders": [
+        "indestructibleEquipment"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "modifications": [
+              {
+                "kind": "statBonus",
+                "power": 2,
+                "toughness": 0
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "som-150",
       "name": "Darksteel Juggernaut",
       "rarity": "rare",
@@ -4680,6 +5137,90 @@
       "kind": "creature",
       "manaCost": {
         "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "som-151",
+      "name": "Darksteel Myr",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 151
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Myr"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        }
+      ],
+      "printedKeywordReminders": [
+        "indestructibleCreature"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "som-152",
+      "name": "Darksteel Sentinel",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 152
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Golem"
+      ],
+      "keywords": [
+        "vigilance"
+      ],
+      "keywordAbilities": [
+        {
+          "kind": "indestructible"
+        },
+        {
+          "kind": "flash"
+        }
+      ],
+      "printedKeywordReminders": [
+        "flash",
+        "indestructibleCreatureGraveyard"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
         "W": 0,
         "U": 0,
         "B": 0,
@@ -4979,6 +5520,63 @@
       "artifact": true
     },
     {
+      "id": "som-185",
+      "name": "Necropede",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 185
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Insect"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "infect"
+        }
+      ],
+      "printedKeywordReminders": [
+        "infect"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "minusOneMinusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
       "id": "som-186",
       "name": "Neurok Replica",
       "rarity": "common",
@@ -5083,6 +5681,53 @@
       "kind": "creature",
       "manaCost": {
         "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "som-192",
+      "name": "Perilous Myr",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 192
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Myr"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 2,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
         "W": 0,
         "U": 0,
         "B": 0,
@@ -5207,6 +5852,122 @@
       "artifact": true
     },
     {
+      "id": "som-204",
+      "name": "Soliton",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 204
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "som-207",
+      "name": "Strider Harness",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 207
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "printedReminder": true,
+            "modifications": [
+              {
+                "kind": "statBonus",
+                "power": 1,
+                "toughness": 1
+              },
+              {
+                "kind": "grantKeyword",
+                "keyword": "haste"
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "som-210",
       "name": "Sylvok Replica",
       "rarity": "common",
@@ -5254,6 +6015,541 @@
       "kind": "creature",
       "manaCost": {
         "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
+    },
+    {
+      "id": "som-211",
+      "name": "Throne of Geth",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 211
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "sacrificeMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "artifact"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "proliferate",
+              "printedReminder": true
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "som-212",
+      "name": "Tower of Calamities",
+      "rarity": "rare",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 212
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 8,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 12,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "som-213",
+      "name": "Trigon of Corruption",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 213
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 2,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "charge",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "removeCounter": {
+              "counter": "charge",
+              "count": 1
+            }
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "minusOneMinusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersWithCounters",
+        "counter": "charge",
+        "count": 3
+      },
+      "printedEntryReference": "thisArtifact"
+    },
+    {
+      "id": "som-215",
+      "name": "Trigon of Mending",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 215
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 2,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "charge",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "removeCounter": {
+              "counter": "charge",
+              "count": 1
+            }
+          },
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 3,
+              "target": {
+                "kind": "targetPlayer"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersWithCounters",
+        "counter": "charge",
+        "count": 3
+      },
+      "printedEntryReference": "thisArtifact"
+    },
+    {
+      "id": "som-216",
+      "name": "Trigon of Rage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 216
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 2,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "charge",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "removeCounter": {
+              "counter": "charge",
+              "count": 1
+            }
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 3,
+              "toughness": 0,
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersWithCounters",
+        "counter": "charge",
+        "count": 3
+      },
+      "printedEntryReference": "thisArtifact"
+    },
+    {
+      "id": "som-217",
+      "name": "Trigon of Thought",
+      "rarity": "uncommon",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 217
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 2,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "charge",
+              "count": 1,
+              "target": {
+                "kind": "selfPermanent"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "removeCounter": {
+              "counter": "charge",
+              "count": 1
+            }
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "entryReplacement": {
+        "kind": "entersWithCounters",
+        "counter": "charge",
+        "count": 3
+      },
+      "printedEntryReference": "thisArtifact"
+    },
+    {
+      "id": "som-222",
+      "name": "Wall of Tanglecord",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 222
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Wall"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "reach",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
         "W": 0,
         "U": 0,
         "B": 0,
@@ -5344,6 +6640,53 @@
         }
       },
       "printedEntryReference": "thisLand"
+    },
+    {
+      "id": "som-227",
+      "name": "Glimmerpost",
+      "rarity": "common",
+      "set": {
+        "code": "SOM",
+        "collectorNumber": 227
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Locus"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": {
+                "kind": "filteredCount",
+                "zone": "battlefield",
+                "whose": "each",
+                "filter": {
+                  "subtypes": [
+                    "Locus"
+                  ]
+                },
+                "printed": "forEach"
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisLand"
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
     },
     {
       "id": "som-228",

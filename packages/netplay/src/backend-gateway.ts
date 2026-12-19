@@ -478,9 +478,14 @@ async function handleSession(
   }
   live.touchedAt = reclaimed.now();
   if (request.method === 'GET') {
-    // The page's keep-alive: the touch above is the whole of its effect.
     request.resume();
-    json(response, 200, { protocol: BACKEND_GATEWAY_PROTOCOL, ok: true, alive: true });
+    if (new URL(request.url ?? '/', 'http://gateway.invalid').searchParams.get('snapshot') === '1') {
+      // A lost POST response may still be settling. Never offer its old decision.
+      if (live.busy) failure(response, 409, 'session-busy', 'the session is still submitting a move');
+      else snapshot(response, live);
+    } else {
+      json(response, 200, { protocol: BACKEND_GATEWAY_PROTOCOL, ok: true, alive: true });
+    }
     return;
   }
   if (request.method === 'DELETE') {

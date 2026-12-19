@@ -86,6 +86,32 @@ export const CardsShuffledFromGraveyardThisResolutionSchema = z.strictObject({
  */
 export const ChosenXSchema = z.strictObject({ kind: z.literal('chosenX') });
 
+/** CR 107.3: X plus a fixed positive constant (e.g., Crater's Claws' "X plus 2"). */
+export const ChosenXPlusSchema = z.strictObject({
+  kind: z.literal('chosenXPlus'),
+  bonus: z.int().min(1),
+});
+
+/** CR 107.3: twice the announced X (e.g., Sanguine Sacrament's "twice X"). */
+export const TwiceChosenXSchema = z.strictObject({
+  kind: z.literal('twiceChosenX'),
+});
+
+/** Layer-derived toughness of the resolving ability's source creature. */
+export const SourceToughnessAmountSchema = z.strictObject({
+  kind: z.literal('sourceToughness'),
+});
+
+/** Half of the targeted player's library size, rounded up (e.g., Fleet Swallower). */
+export const HalfTargetLibraryRoundedUpSchema = z.strictObject({
+  kind: z.literal('halfTargetLibraryRoundedUp'),
+});
+
+/** One third of each affected player's life total, rounded up (e.g., Dire Fleet Ravager). */
+export const ThirdOfLifeRoundedUpSchema = z.strictObject({
+  kind: z.literal('thirdOfLifeRoundedUp'),
+});
+
 /**
  * How many cards sit in a graveyard right now.
  *
@@ -161,6 +187,9 @@ const BattlefieldCountSchema = z.strictObject({
 /** Combat membership is live state, not a characteristic or a static tally predicate. */
 export const CountMatchingSchema = BattlefieldCountSchema.extend({
   combat: z.literal('attacking').optional(),
+  printed: z.literal('forEach').optional(),
+  /** CR 107.1: halve the count, rounded down (e.g. Endless Ranks of the Dead). */
+  roundedDownDivisor: z.literal(2).optional(),
 });
 export type CountMatching = z.infer<typeof CountMatchingSchema>;
 
@@ -370,6 +399,14 @@ export const ThatCreatureToughnessSchema = z.strictObject({
   kind: z.literal('thatCreatureToughness'),
 });
 
+export const ThatCreaturePowerSchema = z.strictObject({
+  kind: z.literal('thatCreaturePower'),
+});
+
+export const ThatPermanentManaValueSchema = z.strictObject({
+  kind: z.literal('thatPermanentManaValue'),
+});
+
 /**
  * The power of the creature retained by the event that created this trigger.
  *
@@ -398,9 +435,92 @@ export const TriggeringDamageAmountSchema = z.strictObject({
   kind: z.literal('triggeringDamageAmount'),
 });
 
+/** The post-replacement number of counters placed by the triggering event. */
+export const TriggeringCounterCountSchema = z.strictObject({
+  kind: z.literal('triggeringCounterCount'),
+});
+
+/** The final life lost by an opponent in the triggering life-loss event. */
+export const TriggeringLifeLossAmountSchema = z.strictObject({
+  kind: z.literal('triggeringLifeLossAmount'),
+});
+
+/** Multiple of the number of permanents tapped to pay this spell's additional tap cost. */
+export const PaidTapCountMultipliedSchema = z.strictObject({
+  kind: z.literal('paidTapCountMultiplied'),
+  factor: z.int().min(1).max(10),
+});
+
+/** Number of cards in the hand of the player targeted by this effect. */
+export const TargetPlayersHandSizeSchema = z.strictObject({
+  kind: z.literal('targetPlayersHandSize'),
+});
+
+/** Number of tapped creatures controlled by the player targeted by this effect. */
+export const TappedCreaturesTargetPlayerControlsSchema = z.strictObject({
+  kind: z.literal('tappedCreaturesTargetPlayerControls'),
+});
+
+/** The number of cards in the player retained by this trigger event's hand at resolution. */
+export const TriggeringPlayerHandSizeSchema = z.strictObject({
+  kind: z.literal('triggeringPlayerHandSize'),
+});
+
 /** Number of this cast spell's colors shared with its source object's retained entry choice. */
 export const TriggeringSpellChosenColorCountSchema = z.strictObject({
   kind: z.literal('triggeringSpellChosenColorCount'),
+});
+
+/** Number of poison counters on the named seat(s). */
+export const PoisonCountersAmountSchema = z.strictObject({
+  kind: z.literal('poisonCounters'),
+  whose: z.enum(['you', 'opponent', 'each']),
+  printed: z.literal('forEach').optional(),
+});
+
+/** Number of poison counters on the player retained by this trigger event. */
+export const TriggeringPlayerPoisonCountersSchema = z.strictObject({
+  kind: z.literal('triggeringPlayerPoisonCounters'),
+});
+
+/** Post-replacement life lost by the player retained by this trigger event. */
+export const TriggeringLifeLostAmountSchema = z.strictObject({
+  kind: z.literal('triggeringLifeLostAmount'),
+});
+
+/** Mana value of the spell retained by this cast-trigger event. */
+export const TriggeringSpellManaValueSchema = z.strictObject({
+  kind: z.literal('triggeringSpellManaValue'),
+});
+
+/** Number of creatures put into the named seat(s)' graveyard(s) from the battlefield this turn. */
+export const CreaturesDiedThisTurnAmountSchema = z.strictObject({
+  kind: z.literal('creaturesDiedThisTurn'),
+  whose: z.enum(['you', 'each']),
+  printed: z.literal('forEach').optional(),
+});
+
+/** Sum of two battlefield counts (e.g. creatures plus artifacts on the battlefield). */
+export const SumBattlefieldCountsAmountSchema = z.strictObject({
+  kind: z.literal('sumBattlefieldCounts'),
+  first: CountFilterSchema,
+  second: CountFilterSchema,
+  whose: z.enum(['you', 'each']),
+});
+
+/** Number of cards in the hand of the targeted opponent at resolution. */
+export const TargetOpponentHandSizeSchema = z.strictObject({
+  kind: z.literal('targetOpponentHandSize'),
+});
+
+/** Number of cards in the targeted player's graveyard at resolution. */
+export const TargetPlayerGraveyardSizeSchema = z.strictObject({
+  kind: z.literal('targetPlayerGraveyardSize'),
+});
+
+/** Number of currently attacking creatures when the effect resolves. */
+export const AttackingCreatureCountSchema = z.strictObject({
+  kind: z.literal('attackingCreatureCount'),
 });
 
 /**
@@ -428,6 +548,21 @@ export const PaidDiscardManaValueSchema = z.strictObject({
   kind: z.literal('paidDiscardManaValue'),
 });
 
+/** Mana value of the sole card revealed from hand as an additional spell cost. */
+export const PaidRevealManaValueSchema = z.strictObject({
+  kind: z.literal('paidRevealManaValue'),
+});
+
+/** Layer-derived/printed power of the sole creature card exiled from graveyard as an additional spell cost. */
+export const PaidExilePowerSchema = z.strictObject({
+  kind: z.literal('paidExilePower'),
+});
+
+/** Number of permanents destroyed by an earlier instruction in this resolution (e.g. Paraselene). */
+export const DestroyedThisResolutionSchema = z.strictObject({
+  kind: z.literal('destroyedThisResolution'),
+});
+
 /**
  * The layer-derived power of the one permanent sacrificed by an earlier
  * instruction in this resolution.
@@ -441,6 +576,23 @@ export const PaidDiscardManaValueSchema = z.strictObject({
  */
 export const SacrificedPermanentPowerThisResolutionSchema = z.strictObject({
   kind: z.literal('sacrificedPermanentPowerThisResolution'),
+});
+
+/**
+ * The layer-derived toughness of the one creature an earlier instruction in
+ * this resolution made a player sacrifice: Tribute to Hunger's "You gain life
+ * equal to that creature's toughness".
+ *
+ * It is the power amount's twin and shares its bookkeeping: the kernel reads
+ * the value immediately before the zone move (CR 608.2h last-known
+ * information), and list validation needs exactly one earlier sacrifice of one
+ * creature, so the amount has one unambiguous antecedent. If nobody could
+ * sacrifice, no creature was named and the amount is 0. The validator
+ * restricts it to a sacrifice whose filter is exactly "creature", because the
+ * printed phrase says "that creature".
+ */
+export const SacrificedPermanentToughnessThisResolutionSchema = z.strictObject({
+  kind: z.literal('sacrificedPermanentToughnessThisResolution'),
 });
 
 /**
@@ -473,6 +625,18 @@ export const HalfTargetLibraryRoundedDownSchema = z.strictObject({
  */
 export const RevealedCardManaValueThisResolutionSchema = z.strictObject({
   kind: z.literal('revealedCardManaValueThisResolution'),
+  printed: z.enum(['thatCard', 'theCard']).optional(),
+});
+
+/**
+ * The mana value of the one card an earlier instruction in this resolution milled.
+ *
+ * Reads the `cardsMilled` event emitted earlier in the same resolution and evaluates
+ * that card's mana value (0 if the library was empty or the milled card has mana value 0).
+ * Hand-authored only by containment: outside `SharedComputedAmountSchema`.
+ */
+export const MilledCardManaValueThisResolutionSchema = z.strictObject({
+  kind: z.literal('milledCardManaValueThisResolution'),
 });
 
 /**
@@ -573,6 +737,8 @@ function computedAmountOptions<T extends typeof BattlefieldCountSchema | typeof 
     DamageDealtThisResolutionSchema,
     LifeLostThisResolutionSchema,
     ThatCreatureToughnessSchema,
+    ThatCreaturePowerSchema,
+    ThatPermanentManaValueSchema,
     HalfTargetLibraryRoundedDownSchema,
   ] as const;
 }
@@ -589,12 +755,14 @@ const CountHandCardsSchema = z.strictObject({
   kind: z.literal('countZoneCards'),
   zone: z.literal('hand'),
   whose: z.literal('you'),
+  printed: z.literal('forEach').optional(),
 });
-const CountGraveyardCardsSchema = z.strictObject({
+export const CountGraveyardCardsSchema = z.strictObject({
   kind: z.literal('countZoneCards'),
   zone: z.literal('graveyard'),
   whose: z.enum(['you', 'each']),
   cardTypes: z.array(CardKindSchema).min(1),
+  colors: z.array(ColorSchema).min(1).optional(),
 });
 const CountZoneCardsSchema = z.discriminatedUnion('zone', [CountHandCardsSchema, CountGraveyardCardsSchema]);
 const NegativeZoneCountSchema = z.discriminatedUnion('zone', [
@@ -607,17 +775,46 @@ const DevotionAmountSchema = z.strictObject({
   kind: z.literal('devotion'),
   color: ColorSchema,
   printed: z.literal('X').optional(),
+  printedReminder: z.literal(true).optional(),
 });
 
 /** The resolving activated ability's source power, using departure information if it has left. */
 const SourcePowerAmountSchema = z.strictObject({ kind: z.literal('sourcePower') });
 
+/** CR 702.33: the number of times this spell/permanent was kicked, optionally multiplied (e.g. twice). */
+const TimesKickedAmountSchema = z.strictObject({
+  kind: z.literal('timesKicked'),
+  multiplier: z.int().min(1).max(4).optional(),
+});
+
+/** The live power of the creature targeted by this effect at resolution (e.g. Xenagos, God of Revels). */
+const TargetPowerAmountSchema = z.strictObject({ kind: z.literal('targetPower') });
+
+/** The number of cards in the hand of the player targeted by this effect (e.g. Runeflare Trap). */
+const TargetPlayerCardsInHandAmountSchema = z.strictObject({ kind: z.literal('targetPlayerCardsInHand') });
+
+/**
+ * "For each +1/+1 counter on this creature": the counters the ability's own source carries as the
+ * ability resolves, or carried when it left the battlefield (CR 603.10a, CR 608.2h last known
+ * information). `sourceNoun` is the printed self-reference, "this creature" or "this artifact".
+ */
+const SourceCounterCountSchema = z.strictObject({
+  kind: z.literal('sourceCounterCount'),
+  counter: CounterKindSchema,
+  sourceNoun: z.enum(['artifact', 'creature', 'enchantment', 'land']),
+});
+
 const CountCharacteristicsSchema = SharedFilterSchema.omit({
   allCardTypes: true,
   combat: true,
   dealtDamageThisTurn: true,
+  wasDealtDamageThisTurn: true,
+  levelUp: true,
   maxManaValue: true,
   monocolored: true,
+  multicolored: true,
+}).extend({
+  names: z.array(z.string().min(1)).min(1).optional(),
 });
 
 const countNamesOneTypeDimension = (filter: z.infer<typeof CountCharacteristicsSchema>) =>
@@ -627,14 +824,16 @@ const LiveCountSchema = z.strictObject({
   kind: z.literal('filteredCount'),
   zone: z.literal('battlefield'),
   whose: z.enum(['you', 'opponent', 'each']),
-  filter: CountCharacteristicsSchema.refine(countNamesOneTypeDimension),
+  filter: CountCharacteristicsSchema.extend({ tapped: z.literal(true).optional() }),
   excludeSource: z.literal(true).optional(),
 });
 const ZoneCountSchema = z.strictObject({
   kind: z.literal('filteredCount'),
   zone: z.enum(['hand', 'graveyard']),
   whose: z.enum(['you', 'opponent', 'each']),
-  filter: CountCharacteristicsSchema.omit({ orSelf: true }).refine(countNamesOneTypeDimension),
+  filter: CountCharacteristicsSchema.omit({ orSelf: true })
+    .extend({ sameNameAsSource: z.literal(true).optional() })
+    .refine(countNamesOneTypeDimension),
 });
 const liveCountIsCoherent = (count: z.infer<typeof LiveCountSchema>) =>
   !(count.filter.orSelf && count.excludeSource);
@@ -659,6 +858,29 @@ export const FilteredCountAmountSchema = z.discriminatedUnion('zone', [
 ]);
 export type FilteredCount = z.infer<typeof FilteredCountSchema>;
 
+/** Greatest mana value among permanents you control (Boon of Boseiju, Accelerated Mutation). */
+const GreatestManaValueControlledSchema = z.strictObject({ kind: z.literal('greatestManaValueControlled') });
+
+/** Mana value of the creature targeted by this effect (Great Defender). */
+const TargetManaValueSchema = z.strictObject({ kind: z.literal('targetManaValue') });
+
+/** Number of colors of the targeted creature, optionally multiplied (Might of the Nephilim). */
+const TargetColorCountSchema = z.strictObject({
+  kind: z.literal('targetColorCount'),
+  multiplier: z.int().min(1).max(4).optional(),
+});
+
+/** Total life the controller gained this turn (Nightmare's Thirst, life-gain pumps, Astarion). */
+const ControllerLifeGainedThisTurnSchema = z.strictObject({
+  kind: z.literal('controllerLifeGainedThisTurn'),
+});
+
+/** Base minus the number of cards in the targeted creature's controller's hand (Flunk). */
+const MinusTargetControllerHandSizeSchema = z.strictObject({
+  kind: z.literal('minusTargetControllerHandSize'),
+  base: z.int().min(1).max(10),
+});
+
 /** Executable card vocabulary, isolated from the frozen generator schemas. */
 export const ComputedAmountSchema = z.discriminatedUnion('kind', [
   ...computedAmountOptions(CountMatchingSchema),
@@ -666,16 +888,50 @@ export const ComputedAmountSchema = z.discriminatedUnion('kind', [
   CountZoneCardsSchema,
   DevotionAmountSchema,
   SourcePowerAmountSchema,
+  SourceToughnessAmountSchema,
+  TimesKickedAmountSchema,
+  TargetPowerAmountSchema,
+  TargetPlayerCardsInHandAmountSchema,
+  SourceCounterCountSchema,
   CardsShuffledFromGraveyardThisResolutionSchema,
   PaidSacrificePowerSchema,
   PaidSacrificeToughnessSchema,
   PaidDiscardManaValueSchema,
+  PaidRevealManaValueSchema,
+  PaidExilePowerSchema,
+  DestroyedThisResolutionSchema,
   SacrificedPermanentPowerThisResolutionSchema,
+  SacrificedPermanentToughnessThisResolutionSchema,
   RevealedCardManaValueThisResolutionSchema,
+  MilledCardManaValueThisResolutionSchema,
   TriggeringCreaturePowerSchema,
   TriggeringCreatureToughnessSchema,
   TriggeringDamageAmountSchema,
+  TriggeringCounterCountSchema,
+  TriggeringLifeLossAmountSchema,
+  PaidTapCountMultipliedSchema,
+  TargetPlayersHandSizeSchema,
+  TappedCreaturesTargetPlayerControlsSchema,
+  TriggeringPlayerHandSizeSchema,
   TriggeringSpellChosenColorCountSchema,
+  ChosenXPlusSchema,
+  TwiceChosenXSchema,
+  HalfTargetLibraryRoundedUpSchema,
+  ThirdOfLifeRoundedUpSchema,
+  PoisonCountersAmountSchema,
+  TriggeringPlayerPoisonCountersSchema,
+  TriggeringLifeLostAmountSchema,
+  TriggeringSpellManaValueSchema,
+  CreaturesDiedThisTurnAmountSchema,
+  SumBattlefieldCountsAmountSchema,
+  TargetOpponentHandSizeSchema,
+  TargetPlayerGraveyardSizeSchema,
+  AttackingCreatureCountSchema,
+  GreatestManaValueControlledSchema,
+  TargetManaValueSchema,
+  TargetColorCountSchema,
+  ControllerLifeGainedThisTurnSchema,
+  MinusTargetControllerHandSizeSchema,
 ]);
 
 export const AmountSchema = z.union([z.int(), ComputedAmountSchema]);
@@ -730,7 +986,11 @@ export type Amount = z.infer<typeof AmountSchema>;
 export const RatePerSchema = z.strictObject({
   kind: z.literal('ratePer'),
   rate: z.int(),
-  each: z.discriminatedUnion('kind', [CountMatchingSchema, CountWithCounterSchema, LandsWithSubtypeSchema]),
+  each: z.union([
+    z.discriminatedUnion('kind', [CountMatchingSchema, CountWithCounterSchema, LandsWithSubtypeSchema]),
+    FilteredCountSchema,
+  ]),
+  printed: z.literal('X').optional(),
 });
 
 export type RatePer = z.infer<typeof RatePerSchema>;
@@ -751,6 +1011,20 @@ export const PumpAmountSchema = z.union([
   RatePerSchema,
   NegativeZoneCountSchema,
   DevotionAmountSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over the X announced for the spell or ability that is resolving. */
+  ChosenXSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over the mana value of the card revealed as an additional cost. */
+  PaidRevealManaValueSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over the power of the permanent sacrificed as an additional cost. */
+  PaidSacrificePowerSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over the source creature's power (Stalactite Stalker). */
+  SourcePowerAmountSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over counters on the source permanent (Bloodthirsty Ogre). */
+  SourceCounterCountSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over the amount of life you gained this turn (Nightmare's Thirst). */
+  ControllerLifeGainedThisTurnSchema.extend({ negative: z.literal(true) }),
+  /** "-X/-X" over base minus cards in target creature's controller's hand (Flunk). */
+  MinusTargetControllerHandSizeSchema.extend({ negative: z.literal(true) }),
 ]);
 
 export type PumpAmount = z.infer<typeof PumpAmountSchema>;

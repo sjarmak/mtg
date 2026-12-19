@@ -89,7 +89,7 @@ function signatureOf(base: LayerContext, evaluated: LayerContext, effect: Contin
   for (const oid of affected) {
     const input = base.map.get(oid) ?? evaluated.map.get(oid);
     if (input === undefined) continue;
-    const output = applyEffectTo(input, effect, evaluated);
+    const output = applyEffectTo(input, effect, evaluated, oid);
     const delta = diff(oid, input, output);
     if (delta !== null) changes.push(delta);
   }
@@ -106,6 +106,7 @@ function diff(oid: ObjectId, before: Characteristics, after: Characteristics): s
   if (before.power !== after.power) parts.push(`p${after.power - before.power}`);
   if (before.toughness !== after.toughness) parts.push(`t${after.toughness - before.toughness}`);
   if (before.controller !== after.controller) parts.push(`ctl=${after.controller}`);
+  if (before.umbraArmor !== after.umbraArmor) parts.push(`umbra=${String(after.umbraArmor)}`);
   pushListDiff(parts, 'kw', before.keywords, after.keywords);
   pushListDiff(
     parts,

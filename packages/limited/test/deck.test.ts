@@ -285,4 +285,186 @@ describe('the backend DeckRef boundary', () => {
       expect((error as LimitedDeckError).code).toBe('short-deck');
     }
   });
+
+  it('weights suggested basics by colored mana pips and mana value rather than raw card counts', () => {
+    // 10 white cards with double-W at MV 2 (20 W pips * 1.3 = 26.0)
+    // vs 10 blue cards with single-U at MV 5 (10 U pips * 1.0 = 10.0).
+    // Raw card counts would give 9 Plains / 8 Island; pip-weighted gives 12 Plains / 5 Island.
+    const pipPool: PhysicalPoolCard<LimitedCardFacts>[] = [
+      ...Array.from({ length: 10 }, (_, index) => ({
+        physicalId: `w-${String(index)}`,
+        payload: {
+          name: `White Double ${String(index)}`,
+          colors: ['W'] as const,
+          pips: { W: 2 } as const,
+          manaValue: 2,
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 10 }, (_, index) => ({
+        physicalId: `u-${String(index)}`,
+        payload: {
+          name: `Blue Late ${String(index)}`,
+          colors: ['U'] as const,
+          pips: { U: 1 } as const,
+          manaValue: 5,
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      // 3 colorless nonbasic lands should not distort basic-land weights.
+      ...Array.from({ length: 3 }, (_, index) => ({
+        physicalId: `land-${String(index)}`,
+        payload: {
+          name: `Utility Land ${String(index)}`,
+          colors: ['U'] as const,
+          pips: {} as const,
+          manaValue: 0,
+          type: 'nonbasic-land' as const,
+          score: 2,
+        },
+      })),
+    ];
+    const deck = suggestLimitedDeck(prepareLimitedDeck(pipPool, (card) => card.payload));
+    expect(deck.basics).toEqual({ Plains: 12, Island: 5, Swamp: 0, Mountain: 0, Forest: 0 });
+  });
+
+  it('rejects malformed pip counts in card facts', () => {
+    expect(() =>
+      prepareLimitedDeck([POOL[0]!], () => ({ ...facts(POOL[0]!), pips: { W: -1 } })),
+    ).toThrowError(expect.objectContaining({ code: 'invalid-card-facts' }));
+    expect(() =>
+      prepareLimitedDeck([POOL[0]!], () => ({ ...facts(POOL[0]!), pips: { W: 1.5 } })),
+    ).toThrowError(expect.objectContaining({ code: 'invalid-card-facts' }));
+    expect(() =>
+      prepareLimitedDeck([POOL[0]!], () => ({
+        ...facts(POOL[0]!),
+        sources: ['U', 'U'] as readonly ('W' | 'U' | 'B' | 'R' | 'G')[],
+      })),
+    ).toThrowError(expect.objectContaining({ code: 'invalid-card-facts' }));
+  });
+
+  it('gives early 2-drop secondary colors >= 7 Forests and late splashes <= 6 Forests', () => {
+    const earlyGreenPool: PhysicalPoolCard<LimitedCardFacts>[] = [
+      ...Array.from({ length: 12 }, (_, index) => ({
+        physicalId: `u-${String(index)}`,
+        payload: {
+          name: `Blue Mid ${String(index)}`,
+          colors: ['U'] as const,
+          pips: { U: 1 } as const,
+          manaValue: 3 + (index % 3),
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 5 }, (_, index) => ({
+        physicalId: `g-${String(index)}`,
+        payload: {
+          name: `Green Early ${String(index)}`,
+          colors: ['G'] as const,
+          pips: { G: 1 } as const,
+          manaValue: 2,
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 6 }, (_, index) => ({
+        physicalId: `c-${String(index)}`,
+        payload: {
+          name: `Artifact ${String(index)}`,
+          colors: [] as const,
+          pips: {} as const,
+          manaValue: 3,
+          type: 'creature' as const,
+          score: 2,
+        },
+      })),
+    ];
+    const earlyDeck = suggestLimitedDeck(prepareLimitedDeck(earlyGreenPool, (card) => card.payload));
+    expect(earlyDeck.basics.Forest).toBeGreaterThanOrEqual(7);
+    expect(earlyDeck.basics.Island + earlyDeck.basics.Forest).toBe(17);
+
+    const lateSplashPool: PhysicalPoolCard<LimitedCardFacts>[] = [
+      ...Array.from({ length: 15 }, (_, index) => ({
+        physicalId: `u-${String(index)}`,
+        payload: {
+          name: `Blue Early ${String(index)}`,
+          colors: ['U'] as const,
+          pips: { U: 1 } as const,
+          manaValue: 2 + (index % 2),
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 3 }, (_, index) => ({
+        physicalId: `g-${String(index)}`,
+        payload: {
+          name: `Green Late ${String(index)}`,
+          colors: ['G'] as const,
+          pips: { G: 1 } as const,
+          manaValue: 5 + (index % 2),
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 5 }, (_, index) => ({
+        physicalId: `c-${String(index)}`,
+        payload: {
+          name: `Artifact ${String(index)}`,
+          colors: [] as const,
+          pips: {} as const,
+          manaValue: 3,
+          type: 'creature' as const,
+          score: 2,
+        },
+      })),
+    ];
+    const splashDeck = suggestLimitedDeck(prepareLimitedDeck(lateSplashPool, (card) => card.payload));
+    expect(splashDeck.basics.Forest).toBeLessThanOrEqual(6);
+  });
+
+  it('credits nonbasic land sources when allocating basics', () => {
+    const baseSpells: PhysicalPoolCard<LimitedCardFacts>[] = [
+      ...Array.from({ length: 10 }, (_, index) => ({
+        physicalId: `u-${String(index)}`,
+        payload: {
+          name: `Blue ${String(index)}`,
+          colors: ['U'] as const,
+          pips: { U: 1 } as const,
+          manaValue: 2,
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+      ...Array.from({ length: 10 }, (_, index) => ({
+        physicalId: `g-${String(index)}`,
+        payload: {
+          name: `Green ${String(index)}`,
+          colors: ['G'] as const,
+          pips: { G: 1 } as const,
+          manaValue: 2,
+          type: 'creature' as const,
+          score: 3,
+        },
+      })),
+    ];
+    const withGreenUtilityLands: PhysicalPoolCard<LimitedCardFacts>[] = [
+      ...baseSpells,
+      ...Array.from({ length: 3 }, (_, index) => ({
+        physicalId: `gland-${String(index)}`,
+        payload: {
+          name: `Green Source ${String(index)}`,
+          colors: [] as const,
+          sources: ['G'] as const,
+          manaValue: 0,
+          type: 'nonbasic-land' as const,
+          score: 2,
+        },
+      })),
+    ];
+    const deck = suggestLimitedDeck(prepareLimitedDeck(withGreenUtilityLands, (card) => card.payload));
+    expect(deck.basics.Island).toBeGreaterThan(deck.basics.Forest);
+    expect(deck.basics.Island + deck.basics.Forest).toBe(17);
+  });
 });

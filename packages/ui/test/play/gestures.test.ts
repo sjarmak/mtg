@@ -296,6 +296,22 @@ describe('the gestures on a creature being staged for combat', () => {
     expect(onChoose).not.toHaveBeenCalled();
   });
 
+  it('stages both creatures when the second click belongs to a rapid pair', () => {
+    const session = seated(combat());
+    const raider = fieldOid(session.state, 'Emberflow Raider');
+    const guardian = fieldOid(session.state, 'Thornhide Guardian');
+    const onChoose = vi.fn();
+    const rendered = view(session, onChoose);
+
+    fireEvent.click(faceOf(rendered.container, raider), { detail: 1 });
+    fireEvent.click(faceOf(rendered.container, guardian), { detail: 2 });
+    fireEvent.dblClick(faceOf(rendered.container, guardian));
+
+    expect(stagedKeys(rendered.container)).toEqual([raider, guardian]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
   it('answers neither the double click nor the context gesture', () => {
     const session = seated(combat());
     const raider = fieldOid(session.state, 'Emberflow Raider');
@@ -431,8 +447,15 @@ describe('a right click on a card', () => {
     // asserted rather than assumed: two menus for one gesture is one too many.
     expect(fireEvent.contextMenu(faceOf(rendered.container, tapper))).toBe(false);
 
-    // A click plays that move outright; this is how you read it first.
-    expect(menuOptions('Mountain').map(textOfNode)).toEqual(mine.map(textOf));
+    expect(menuOptions('Mountain').map(textOfNode)).toEqual(['Inspect', 'Cancel', ...mine.map(textOf)]);
+    expect(onChoose).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: pickerLabel('Mountain') })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(menu('Mountain')).toBeNull();
     expect(onChoose).not.toHaveBeenCalled();
   });
 
@@ -446,8 +469,9 @@ describe('a right click on a card', () => {
     const onChoose = vi.fn();
     const rendered = view(session, onChoose);
     fireEvent.contextMenu(faceOf(rendered.container, tapper));
-    const option = menuOptions('Mountain')[0];
-    if (option === undefined) throw new Error('the menu drew no options');
+    const option = within(screen.getByRole('group', { name: pickerLabel('Mountain') })).getByRole('button', {
+      name: 'Tap Mountain for R',
+    });
     fireEvent.click(option);
 
     expect(onChoose).toHaveBeenCalledTimes(1);

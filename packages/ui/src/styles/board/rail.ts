@@ -88,7 +88,7 @@
  */
 import { cssNumber } from '../number';
 import { TOUCH_TARGET_PX, WCAG_TARGET_PX } from '../touch';
-import { PHONE_MAX_REM, TABLE } from './geometry';
+import { PHONE_MAX_REM, PLAY, TABLE } from './geometry';
 
 /**
  * How wide the side rail is on the played table.
@@ -339,9 +339,28 @@ ${TABLE} .mtg-board[data-ask='shut'] { --ask-w: ${cssNumber(PLAY_ASK_SHUT_REM)}r
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-ask__toggle-label,
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-play-meta,
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-panel,
-${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-zone,
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-zone:not(.mtg-browser:has(> button.mtg-browser__head)),
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod__chips,
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod__name { display: none; }
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-browser:has(> button.mtg-browser__head) {
+  padding: 0; border: 0; background: none;
+}
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-browser > button.mtg-browser__head {
+  flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 32px; padding: 3px 2px;
+  border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-surface-raised);
+  font-size: 0.625rem; line-height: 1.1; text-align: center;
+}
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-browser[data-has-actions='true'] > button.mtg-browser__head {
+  border-color: var(--mtg-accent);
+  background: var(--mtg-accent-soft);
+  color: var(--mtg-accent);
+}
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-browser .mtg-browser__newest { display: none; }
+${TABLE} .mtg-board[data-ask='shut'] .mtg-board__pods > .mtg-browser .mtg-zone__label {
+  font-size: 0.5625rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod { padding-inline: var(--mtg-space-1); }
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn {
   width: 100%; min-width: 0; padding-inline: var(--mtg-space-1);
@@ -366,7 +385,11 @@ ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-play__pass[data-stop] { 
     flex-flow: row wrap;
   }
   ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > p { flex: 1 0 100%; }
-  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn { flex: 1 1 4rem; width: auto; }
+  /* The toolbar spends its width, not the height inside the Pass wrapper.
+     Applying this basis to the nested button made both controls 64px tall. */
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > :is(.mtg-btn, .mtg-pass) {
+    flex: 1 1 4rem; width: auto; min-inline-size: ${cssNumber(TOUCH_TARGET_PX)}px;
+  }
 }
 /*
  * The disclosure, at the top of the column and drawn in both states.
@@ -444,6 +467,9 @@ ${TABLE} .mtg-board__pods > .mtg-prompt {
   min-height: ${cssNumber(RAIL_BLOCK_MIN_REM)}rem;
   overflow: hidden;
 }
+${TABLE} .mtg-board__pods > .mtg-prompt:has(> .mtg-prompt__foot) {
+  min-block-size: min-content;
+}
 /* Except a pause panel, which does not shrink below what it holds. It is one
    sentence and Continue, so there is no list for a scroller to page through, and
    clipping it at its own edge clips the only control the pause offers: on a
@@ -494,8 +520,33 @@ ${TABLE} .mtg-board__pods > .mtg-browser:has(.mtg-browser__list) {
    under it is a second border a hand's width from the first. The stack block
    pays that padding itself instead. */
 ${TABLE} .mtg-board__rail > .mtg-rail--play { flex: 1 1 auto; min-block-size: 0; }
+${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail {
+  display: grid; grid-template-columns: 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+${PLAY} .mtg-board[data-rail='open'] .mtg-rail--play { grid-column: 1 / -1; grid-row: 2; }
+${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail[data-has-avatars='true'] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+${PLAY} .mtg-board[data-rail='open'] .mtg-rail-avatars + .mtg-rail--play { grid-row: 3; }
 ${TABLE} .mtg-rail--play > .mtg-rail__body { padding: 0; gap: 0; }
 ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--mtg-space-2); }
+/* Fit the whole face after notes and controls have taken their space. Width
+   alone makes a landscape phone's card taller than the remaining Info panel. */
+.mtg-rail-info__face {
+  flex: 1 1 0; min-block-size: 0; inline-size: 100%;
+  container-type: size; display: grid; place-items: start center;
+}
+.mtg-rail-info__face > .mtg-card {
+  --card-w: min(100cqw, calc(100cqh * 63 / 88), calc(var(--play-reading-height) * 63 / 88));
+  width: var(--card-w);
+}
+.mtg-rail-game {
+  display: flex; flex-direction: column; gap: var(--mtg-space-2);
+  padding: var(--mtg-space-2);
+}
+.mtg-rail--play .mtg-rail-info__note,
+.mtg-rail--play .mtg-rail__ignore { flex: none; }
 .mtg-rail-stack-block { display: flex; flex-direction: column; gap: var(--mtg-space-2); padding: var(--mtg-space-2); }
 /* The sentence that says where the spoken copy of this list is. It is drawn
    quiet because it is a note about the arrangement rather than about the game;
@@ -509,11 +560,18 @@ ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--m
    next is the one at the top of the box, matching the strip on the seam and the
    order ../../board/StackZone.ts argues for in prose. */
 .mtg-rail-stack__entry {
-  display: flex; gap: var(--mtg-space-2); align-items: baseline;
+  display: flex; flex-direction: column; gap: var(--mtg-space-2);
   padding: var(--mtg-space-1) var(--mtg-space-2);
   border: 1px solid var(--mtg-line);
   border-radius: var(--mtg-radius-sm);
   background: var(--mtg-surface-raised);
+}
+.mtg-rail-stack__face {
+  container-type: inline-size; inline-size: 100%; display: grid; justify-items: center;
+}
+.mtg-rail-stack__face > .mtg-card {
+  --card-w: min(100cqw, calc(var(--play-reading-height) * 63 / 88));
+  width: var(--card-w);
 }
 /* The same number the reticle on the permanent wears, so the two ends of one
    mark are drawn the same size and the same shape wherever they are met. */
@@ -537,5 +595,14 @@ ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--m
    of a column it is alone in. */
 ${TABLE} .mtg-rail--play .mtg-rail__body > .mtg-zone {
   flex: 1 1 auto; min-block-size: 0; max-block-size: none; overflow: hidden;
+}
+/* On the Deep Slate play table, hide the choices odometer (keeping it in the
+   DOM) and quiet empty collapsed graveyards so
+   they read as understated captions instead of boxed cards. */
+${PLAY} .mtg-play-meta { display: none; }
+${PLAY} .mtg-board__pods > .mtg-browser:not(:has(.mtg-browser__list)) {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: var(--mtg-space-1);
 }
 `;

@@ -78,6 +78,8 @@ import {
   MAT_DARK_TOKENS,
   MAT_LIGHT_TOKENS,
   LIGHT_TOKENS,
+  PLAY_DEEP_SLATE_PALETTE,
+  SCOPED_PALETTES,
   routeScope,
 } from '../src/styles/tokens';
 import { fixtureText } from './support/replay-fixture';
@@ -152,6 +154,12 @@ function valueIn(block: string, token: string): string {
 function paperValue(token: string): string {
   const block = LIGHT_TOKENS.includes(`${token}:`) ? LIGHT_TOKENS : MAT_LIGHT_TOKENS;
   return valueIn(block, token);
+}
+
+function routeValue(mode: UiMode, token: string): string {
+  const palette = SCOPED_PALETTES.get(mode);
+  if (palette === undefined) throw new Error(`no registered scoped palette for ${mode}`);
+  return valueIn(palette.light, token);
 }
 
 function darkValue(token: string): string {
@@ -262,7 +270,8 @@ function rulesOf(source: string): readonly Rule[] {
 function matchable(selector: string): string {
   return selector
     .replace(/:not\(\s*:[a-z-]+\s*\)/g, '')
-    .replace(/::?(hover|active|focus-visible|focus|before|after|disabled|checked)\b/g, '');
+    .replace(/::?(before|after)\b/g, '')
+    .replace(/:(hover|active|focus-visible|focus|disabled|checked)\b/g, ':where(*)');
 }
 
 /**
@@ -435,6 +444,10 @@ interface Painted {
 
 function deepest(root: ElementLike): ElementLike {
   const all = root.querySelectorAll('*');
+  for (let index = all.length - 1; index >= 0; index -= 1) {
+    const candidate = all.item(index);
+    if (candidate !== null && !candidate.matches('.mtg-card, .mtg-card *')) return candidate;
+  }
   const last = all.item(all.length - 1);
   if (last === null) throw new Error('a route rendered no elements below its shell');
   return last;
@@ -520,14 +533,14 @@ function themedAndDrawn(route: RoutePaint): readonly string[] {
   return THEMED.filter((token) => route.drawn.has(token) || NATIVE.includes(token));
 }
 
-/** Every route and token where the route resolved something other than paper. */
-function notPaper(painted: Painted): readonly string[] {
+/** Every route and token where the route resolved something other than its registered palette. */
+function notRoutePalette(painted: Painted): readonly string[] {
   const wrong: string[] = [];
   for (const mode of UI_MODES) {
     const route = routeOf(painted, mode);
     for (const token of themedAndDrawn(route)) {
       for (const probe of route.probes) {
-        if (resolve(probe, token) !== paperValue(token)) wrong.push(`${mode}: ${token}`);
+        if (resolve(probe, token) !== routeValue(mode, token)) wrong.push(`${mode}: ${token}`);
       }
     }
   }
@@ -591,12 +604,31 @@ describe('every route the app can show', { timeout: PAINT_BUDGET_MS }, () => {
     expect(missing).toEqual([]);
   });
 
-  it('resolves every token it draws with to paper under a dark system preference', () => {
-    expect(notPaper(paint(DARK_PREFERENCE_SHEET, 'system'))).toEqual([]);
+  it('resolves every token it draws with to its registered route palette under a dark system preference', () => {
+    expect(notRoutePalette(paint(DARK_PREFERENCE_SHEET, 'system'))).toEqual([]);
   });
 
-  it('resolves every token it draws with to paper under a pinned dark theme', () => {
-    expect(notPaper(paint(SHEET, 'dark'))).toEqual([]);
+  it('resolves every token it draws with to its registered route palette under a pinned dark theme', () => {
+    expect(notRoutePalette(paint(SHEET, 'dark'))).toEqual([]);
+  });
+
+  it('uses Deep Slate chrome while keeping printed card faces on paper in every mode', () => {
+    const painted = paint(SHEET, 'system');
+    for (const mode of UI_MODES) {
+      const root = routeOf(painted, mode).root;
+      expect(resolve(root, '--mtg-surface-page'), mode).toBe(
+        valueIn(PLAY_DEEP_SLATE_PALETTE, '--mtg-surface-page'),
+      );
+      expect(resolve(root, '--mtg-ink'), mode).toBe(valueIn(PLAY_DEEP_SLATE_PALETTE, '--mtg-ink'));
+      const cards = root.querySelectorAll('.mtg-card');
+      for (let index = 0; index < cards.length; index += 1) {
+        const card = cards.item(index);
+        if (card === null) throw new Error('a rendered card disappeared');
+        for (const token of ['--mtg-ink', '--mtg-ink-muted', '--mtg-surface-raised', '--mtg-line']) {
+          expect(resolve(card, token), `${mode} card ${token}`).toBe(paperValue(token));
+        }
+      }
+    }
   });
 });
 
@@ -658,12 +690,13 @@ describe("the viewport's own chrome", { timeout: PAINT_BUDGET_MS }, () => {
 
   it('follows the route on the page, whatever put the viewer in dark', () => {
     expect(NATIVE.length).toBeGreaterThan(0);
-    eachDarkPaint((painted) => {
-      const wrong = NATIVE.filter(
-        (property) => resolve(painted.documentRoot, property) !== paperValue(property),
-      );
-      expect(wrong).toEqual([]);
-    });
+    for (const mode of UI_MODES) {
+      for (const [sheet, theme] of [[SHEET, 'dark'] as const, [DARK_PREFERENCE_SHEET, 'system'] as const]) {
+        const root = mount(sheet, theme, ROUTE_MARKUP[mode]()).documentElement;
+        const wrong = NATIVE.filter((property) => resolve(root, property) !== routeValue(mode, property));
+        expect(wrong, `${mode} viewport chrome`).toEqual([]);
+      }
+    }
   });
 
   it('follows the document again when no route is on the page', () => {
@@ -713,7 +746,7 @@ describe('the ground the routes are painted on', { timeout: PAINT_BUDGET_MS }, (
     expect(onBody.filter((token) => !onShell.includes(token))).toEqual([]);
   });
 
-  it('resolves to paper on every route, whatever the theme', ({ task }) => {
+  it('resolves to each route palette on every route, whatever the theme', ({ task }) => {
     // Reads back the budget the runner applied: drop the describe option above
     // and this is 5000, so the docblock cannot outlive what it describes.
     expect(task.timeout, 'painting five routes twice needs its own budget under load').toBe(PAINT_BUDGET_MS);
@@ -724,7 +757,7 @@ describe('the ground the routes are painted on', { timeout: PAINT_BUDGET_MS }, (
       for (const mode of UI_MODES) {
         for (const probe of routeOf(painted, mode).probes) {
           for (const token of ground) {
-            if (resolve(probe, token) !== paperValue(token)) wrong.push(`${mode}: ${token}`);
+            if (resolve(probe, token) !== routeValue(mode, token)) wrong.push(`${mode}: ${token}`);
           }
         }
       }

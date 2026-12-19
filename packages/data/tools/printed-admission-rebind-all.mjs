@@ -32,6 +32,7 @@ const ADAPTER_INPUTS = [
   'packages/engine/src',
   'packages/dsl/src',
   'packages/forge-export/src/observed',
+  'packages/forge-export/src/install.ts',
   'packages/forge-export/bridge',
 ];
 const [mode, runDir, ...only] = process.argv.slice(2);

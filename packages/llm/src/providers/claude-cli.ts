@@ -71,8 +71,12 @@ export const DEFAULT_CLAUDE_CLI_EFFORT: ClaudeEffort = 'medium';
  * 2026-08-23 `@mtg/dsl-coverage` could not make a single call: its translation
  * schema had grown to 773 KB behind an inlining emitter, and nothing failed
  * until a paid run reached the transport.
+ *
+ * Raised from 96,000 when the ref-encoded translation schema reached 96,933
+ * bytes as the DSL's effect vocabulary grew. Linux's per-entry cap
+ * (MAX_ARG_STRLEN) is 131,072 bytes, so this still leaves 11 KB of margin.
  */
-export const MAX_ARG_BYTES = 96_000;
+export const MAX_ARG_BYTES = 120_000;
 
 /**
  * The per-TTL breakdown of the cache-creation line.

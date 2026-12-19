@@ -1,0 +1,1845 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "oracleId": "a2daaf32-dbfe-4618-892e-0da24f63a44a",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/2/8/28ee7830-cf94-47df-99ac-e2abfa57fbf8.jpg?1783908820",
+      "source": {
+        "name": "Angel of Mercy",
+        "typeLine": "Creature — Angel",
+        "manaCost": "{4}{W}",
+        "oracleText": "Flying\nWhen this creature enters, you gain 3 life.",
+        "power": "3",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 5,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Angel of Mercy",
+            "typeLine": "Creature — Angel",
+            "manaCost": "{4}{W}",
+            "oracleText": "Flying\nWhen this creature enters, you gain 3 life.",
+            "power": "3",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "79d290ea-c095-4135-9711-f3ce089dae43",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/6/f/6f614bb4-92e3-4ae0-9f2f-294434706c48.jpg?1783941899",
+      "source": {
+        "name": "Architects of Will",
+        "typeLine": "Artifact Creature — Human Wizard",
+        "manaCost": "{2}{U}{B}",
+        "oracleText": "When this creature enters, look at the top three cards of target player's library, then put them back in any order.\nCycling {U/B} ({U/B}, Discard this card: Draw a card.)",
+        "power": "3",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["B", "U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Architects of Will",
+            "typeLine": "Artifact Creature — Human Wizard",
+            "manaCost": "{2}{U}{B}",
+            "oracleText": "When this creature enters, look at the top three cards of target player's library, then put them back in any order.\nCycling {U/B} ({U/B}, Discard this card: Draw a card.)",
+            "power": "3",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["B", "U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "48bda7dd-d023-41e8-8c28-e0cfda0d07ca",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/4/0/407110e9-19af-4ff5-97b2-c03225031a73.jpg?1783943083",
+      "source": {
+        "name": "Aven Cloudchaser",
+        "typeLine": "Creature — Bird Soldier",
+        "manaCost": "{3}{W}",
+        "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhen this creature enters, destroy target enchantment.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Aven Cloudchaser",
+            "typeLine": "Creature — Bird Soldier",
+            "manaCost": "{3}{W}",
+            "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhen this creature enters, destroy target enchantment.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "69a72414-d02f-4a5c-b5c9-8941bb181f61",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/9/2/92b8cd57-df68-4f6d-9612-21e66b9f0190.jpg?1783918499",
+      "source": {
+        "name": "Aven Fisher",
+        "typeLine": "Creature — Bird Soldier",
+        "manaCost": "{3}{U}",
+        "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhen this creature dies, you may draw a card.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Aven Fisher",
+            "typeLine": "Creature — Bird Soldier",
+            "manaCost": "{3}{U}",
+            "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhen this creature dies, you may draw a card.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "a4d22abe-87c5-4f6b-ad14-4a7935883169",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/2/6/261691c8-371d-49b6-9c9b-50ece5984aa2.jpg?1783927883",
+      "source": {
+        "name": "Aven Riftwatcher",
+        "typeLine": "Creature — Bird Rebel Soldier",
+        "manaCost": "{2}{W}",
+        "oracleText": "Flying\nVanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this creature enters or leaves the battlefield, you gain 2 life.",
+        "power": "2",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Aven Riftwatcher",
+            "typeLine": "Creature — Bird Rebel Soldier",
+            "manaCost": "{2}{W}",
+            "oracleText": "Flying\nVanishing 3 (This creature enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhen this creature enters or leaves the battlefield, you gain 2 life.",
+            "power": "2",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "67ceffa4-2fdb-499c-88cd-49fb5eb9be59",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/e/f/eff007af-0329-4872-8621-41e90d9f06e6.jpg?1783942413",
+      "source": {
+        "name": "Bant Sojourners",
+        "typeLine": "Creature — Human Soldier",
+        "manaCost": "{1}{G}{W}{U}",
+        "oracleText": "When you cycle this card and when this creature dies, you may create a 1/1 white Soldier creature token.\nCycling {2}{W} ({2}{W}, Discard this card: Draw a card.)",
+        "power": "2",
+        "toughness": "4",
+        "loyalty": null,
+        "colors": ["G", "U", "W"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["G", "U", "W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Bant Sojourners",
+            "typeLine": "Creature — Human Soldier",
+            "manaCost": "{1}{G}{W}{U}",
+            "oracleText": "When you cycle this card and when this creature dies, you may create a 1/1 white Soldier creature token.\nCycling {2}{W} ({2}{W}, Discard this card: Draw a card.)",
+            "power": "2",
+            "toughness": "4",
+            "loyalty": null,
+            "colors": ["G", "U", "W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "7bd4e504-541e-4b2c-9f1d-3c67957aef2e",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/7/2/72cdf36c-d8a2-4629-8f2a-d4ac86ac9320.jpg?1783942665",
+      "source": {
+        "name": "Belligerent Hatchling",
+        "typeLine": "Creature — Elemental",
+        "manaCost": "{3}{R/W}",
+        "oracleText": "First strike\nThis creature enters with four -1/-1 counters on it.\nWhenever you cast a red spell, remove a -1/-1 counter from this creature.\nWhenever you cast a white spell, remove a -1/-1 counter from this creature.",
+        "power": "6",
+        "toughness": "6",
+        "loyalty": null,
+        "colors": ["R", "W"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["R", "W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Belligerent Hatchling",
+            "typeLine": "Creature — Elemental",
+            "manaCost": "{3}{R/W}",
+            "oracleText": "First strike\nThis creature enters with four -1/-1 counters on it.\nWhenever you cast a red spell, remove a -1/-1 counter from this creature.\nWhenever you cast a white spell, remove a -1/-1 counter from this creature.",
+            "power": "6",
+            "toughness": "6",
+            "loyalty": null,
+            "colors": ["R", "W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "30d2437a-87c9-4f88-8fb8-b686d6522677",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/6/3/63e25b70-fa21-4663-aabd-34b7e0b75c34.jpg?1783942723",
+      "source": {
+        "name": "Boggart Ram-Gang",
+        "typeLine": "Creature — Goblin Warrior",
+        "manaCost": "{R/G}{R/G}{R/G}",
+        "oracleText": "Haste\nWither (This deals damage to creatures in the form of -1/-1 counters.)",
+        "power": "3",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["G", "R"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G", "R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Boggart Ram-Gang",
+            "typeLine": "Creature — Goblin Warrior",
+            "manaCost": "{R/G}{R/G}{R/G}",
+            "oracleText": "Haste\nWither (This deals damage to creatures in the form of -1/-1 counters.)",
+            "power": "3",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["G", "R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "fef94125-aa8d-4147-a609-1e990961bde2",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/9/2/925c08bd-120d-49a5-a258-bda3859c1d4c.jpg?1783942439",
+      "source": {
+        "name": "Brainbite",
+        "typeLine": "Sorcery",
+        "manaCost": "{2}{U}{B}",
+        "oracleText": "Target opponent reveals their hand. You choose a card from it. That player discards that card.\nDraw a card.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["B", "U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Brainbite",
+            "typeLine": "Sorcery",
+            "manaCost": "{2}{U}{B}",
+            "oracleText": "Target opponent reveals their hand. You choose a card from it. That player discards that card.\nDraw a card.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["B", "U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "d2c53737-c265-46e3-a779-52c6b4f82d7d",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/0/80f334d2-d450-4a36-9b2e-ce81297b22e3.jpg?1783918448",
+      "source": {
+        "name": "Break Asunder",
+        "typeLine": "Sorcery",
+        "manaCost": "{2}{G}{G}",
+        "oracleText": "Destroy target artifact or enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Break Asunder",
+            "typeLine": "Sorcery",
+            "manaCost": "{2}{G}{G}",
+            "oracleText": "Destroy target artifact or enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "a4555bd2-be42-442a-8ead-3398318e91c5",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/b/0/b0cd9af6-3729-4c9c-9669-a2800a693b39.jpg?1783927783",
+      "source": {
+        "name": "Citanul Woodreaders",
+        "typeLine": "Creature — Human Druid",
+        "manaCost": "{2}{G}",
+        "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nWhen this creature enters, if it was kicked, draw two cards.",
+        "power": "1",
+        "toughness": "4",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Citanul Woodreaders",
+            "typeLine": "Creature — Human Druid",
+            "manaCost": "{2}{G}",
+            "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nWhen this creature enters, if it was kicked, draw two cards.",
+            "power": "1",
+            "toughness": "4",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "d0783be9-e518-431a-8e71-121610da50e1",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/c/7/c7cdb977-7d5b-4050-bb01-181f6b363de7.jpg?1783946376",
+      "source": {
+        "name": "Clear",
+        "typeLine": "Instant",
+        "manaCost": "{1}{W}",
+        "oracleText": "Destroy target enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Clear",
+            "typeLine": "Instant",
+            "manaCost": "{1}{W}",
+            "oracleText": "Destroy target enchantment.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "fc09cbc0-2d28-44c6-b9a9-b95e9e58bb1b",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/3/33f69670-e494-42b8-9148-fe105ec61aa0.jpg?1783945086",
+      "source": {
+        "name": "Complicate",
+        "typeLine": "Instant",
+        "manaCost": "{2}{U}",
+        "oracleText": "Counter target spell unless its controller pays {3}.\nCycling {2}{U} ({2}{U}, Discard this card: Draw a card.)\nWhen you cycle this card, you may counter target spell unless its controller pays {1}.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Complicate",
+            "typeLine": "Instant",
+            "manaCost": "{2}{U}",
+            "oracleText": "Counter target spell unless its controller pays {3}.\nCycling {2}{U} ({2}{U}, Discard this card: Draw a card.)\nWhen you cycle this card, you may counter target spell unless its controller pays {1}.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "3992369a-2158-4cf8-b7e5-be517b91c1f5",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/a/a/aacb131b-74c9-4e6c-9466-27710bc9441f.jpg?1783942431",
+      "source": {
+        "name": "Deadshot Minotaur",
+        "typeLine": "Creature — Minotaur",
+        "manaCost": "{3}{R}{G}",
+        "oracleText": "When this creature enters, it deals 3 damage to target creature with flying.\nCycling {R/G} ({R/G}, Discard this card: Draw a card.)",
+        "power": "3",
+        "toughness": "4",
+        "loyalty": null,
+        "colors": ["G", "R"],
+        "layout": "normal",
+        "manaValue": 5,
+        "colorIdentity": ["G", "R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Deadshot Minotaur",
+            "typeLine": "Creature — Minotaur",
+            "manaCost": "{3}{R}{G}",
+            "oracleText": "When this creature enters, it deals 3 damage to target creature with flying.\nCycling {R/G} ({R/G}, Discard this card: Draw a card.)",
+            "power": "3",
+            "toughness": "4",
+            "loyalty": null,
+            "colors": ["G", "R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "2227bab2-36a0-47f1-a797-7b82323eca9d",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/5/2/524fd470-e535-47ea-98a0-6187e429dfe1.jpg?1783945071",
+      "source": {
+        "name": "Death Pulse",
+        "typeLine": "Instant",
+        "manaCost": "{2}{B}{B}",
+        "oracleText": "Target creature gets -4/-4 until end of turn.\nCycling {1}{B}{B} ({1}{B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have target creature get -1/-1 until end of turn.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["B"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Death Pulse",
+            "typeLine": "Instant",
+            "manaCost": "{2}{B}{B}",
+            "oracleText": "Target creature gets -4/-4 until end of turn.\nCycling {1}{B}{B} ({1}{B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have target creature get -1/-1 until end of turn.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["B"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "983caa3f-7089-4e66-825d-4086a5adb9bb",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/9/3906d538-f1ca-4799-b91c-2e0d2934f241.jpg?1783927858",
+      "source": {
+        "name": "Delay",
+        "typeLine": "Instant",
+        "manaCost": "{1}{U}",
+        "oracleText": "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Delay",
+            "typeLine": "Instant",
+            "manaCost": "{1}{U}",
+            "oracleText": "Counter target spell. If the spell is countered this way, exile it with three time counters on it instead of putting it into its owner's graveyard. If it doesn't have suspend, it gains suspend. (At the beginning of its owner's upkeep, they remove a time counter. When the last is removed, they may play it without paying its mana cost. If it's a creature, it has haste.)",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "2912d93d-ed51-41ef-b64f-3cb6581c09e5",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/b/4/b46b20c4-f69b-45ed-8c9e-50847f215e73.jpg?1783933846",
+      "source": {
+        "name": "Disrupting Shoal",
+        "typeLine": "Instant — Arcane",
+        "manaCost": "{X}{U}{U}",
+        "oracleText": "You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.\nCounter target spell if its mana value is X.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Disrupting Shoal",
+            "typeLine": "Instant — Arcane",
+            "manaCost": "{X}{U}{U}",
+            "oracleText": "You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.\nCounter target spell if its mana value is X.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "30e397e9-a705-4484-8387-04fb84010b2d",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/4/b/4b2f3899-2e2e-418f-b3e7-74426d6255f4.jpg?1783939991",
+      "source": {
+        "name": "Drag Down",
+        "typeLine": "Instant",
+        "manaCost": "{2}{B}",
+        "oracleText": "Domain — Target creature gets -1/-1 until end of turn for each basic land type among lands you control.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["B"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["B"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Drag Down",
+            "typeLine": "Instant",
+            "manaCost": "{2}{B}",
+            "oracleText": "Domain — Target creature gets -1/-1 until end of turn for each basic land type among lands you control.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["B"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "69ef9308-bc25-4f3c-a5fd-1ebaed6e4842",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/2/5/2503e136-031f-498a-b042-4077baebe8f8.jpg?1783944215",
+      "source": {
+        "name": "Final Judgment",
+        "typeLine": "Sorcery",
+        "manaCost": "{4}{W}{W}",
+        "oracleText": "Exile all creatures.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 6,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Final Judgment",
+            "typeLine": "Sorcery",
+            "manaCost": "{4}{W}{W}",
+            "oracleText": "Exile all creatures.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "ae92942b-919c-4ea9-b693-85fcef765d5a",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/1/8/18303862-4726-4136-814f-157aa7006579.jpg?1783918420",
+      "source": {
+        "name": "Fire // Ice",
+        "typeLine": "Instant // Instant",
+        "manaCost": "{1}{R} // {1}{U}",
+        "oracleText": null,
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["R", "U"],
+        "layout": "split",
+        "manaValue": 4,
+        "colorIdentity": ["R", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Fire",
+            "typeLine": "Instant",
+            "manaCost": "{1}{R}",
+            "oracleText": "Fire deals 2 damage divided as you choose among one or two targets.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": null
+          },
+          {
+            "name": "Ice",
+            "typeLine": "Instant",
+            "manaCost": "{1}{U}",
+            "oracleText": "Tap target permanent.\nDraw a card.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": null
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "ee17706a-edc0-4301-8330-1da539679c7a",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/d/1/d14eb0c1-7709-44da-ba7a-1aa033efb4f8.jpg?1783934811",
+      "source": {
+        "name": "Flamewave Invoker",
+        "typeLine": "Creature — Goblin Mutant",
+        "manaCost": "{2}{R}",
+        "oracleText": "{7}{R}: This creature deals 5 damage to target player or planeswalker.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["R"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Flamewave Invoker",
+            "typeLine": "Creature — Goblin Mutant",
+            "manaCost": "{2}{R}",
+            "oracleText": "{7}{R}: This creature deals 5 damage to target player or planeswalker.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "c5323a43-82de-4340-8578-b3ffcc66f8fa",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/9/39b8cf5e-10f6-49aa-82eb-2f56cc29d393.jpg?1783918517",
+      "source": {
+        "name": "Griffin Guide",
+        "typeLine": "Enchantment — Aura",
+        "manaCost": "{2}{W}",
+        "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has flying.\nWhen enchanted creature dies, create a 2/2 white Griffin creature token with flying.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Griffin Guide",
+            "typeLine": "Enchantment — Aura",
+            "manaCost": "{2}{W}",
+            "oracleText": "Enchant creature\nEnchanted creature gets +2/+2 and has flying.\nWhen enchanted creature dies, create a 2/2 white Griffin creature token with flying.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "21f507fd-6a26-455c-879a-f838e0aa2a43",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/0/c/0cde5f43-0b91-45c9-9382-20ea6328266f.jpg?1783942416",
+      "source": {
+        "name": "Grixis Sojourners",
+        "typeLine": "Creature — Zombie Ogre",
+        "manaCost": "{1}{U}{B}{R}",
+        "oracleText": "When you cycle this card and when this creature dies, you may exile target card from a graveyard.\nCycling {2}{B} ({2}{B}, Discard this card: Draw a card.)",
+        "power": "4",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["B", "R", "U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B", "R", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Grixis Sojourners",
+            "typeLine": "Creature — Zombie Ogre",
+            "manaCost": "{1}{U}{B}{R}",
+            "oracleText": "When you cycle this card and when this creature dies, you may exile target card from a graveyard.\nCycling {2}{B} ({2}{B}, Discard this card: Draw a card.)",
+            "power": "4",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["B", "R", "U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "f6bd2902-7f8b-419e-bbc7-bcab0c1b7e01",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/e/3ec50625-5e14-4fd0-9a96-86f195342695.jpg?1783918491",
+      "source": {
+        "name": "Impulse",
+        "typeLine": "Instant",
+        "manaCost": "{1}{U}",
+        "oracleText": "Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Impulse",
+            "typeLine": "Instant",
+            "manaCost": "{1}{U}",
+            "oracleText": "Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "eb933723-b879-44c8-bbc8-d8c84ce5ab12",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/5/4/54c32735-e8e7-46a1-84ea-92806f459e84.jpg?1783927761",
+      "source": {
+        "name": "Ith, High Arcanist",
+        "typeLine": "Legendary Creature — Human Wizard",
+        "manaCost": "{5}{W}{U}",
+        "oracleText": "Vigilance\n{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.\nSuspend 4—{W}{U}",
+        "power": "3",
+        "toughness": "5",
+        "loyalty": null,
+        "colors": ["U", "W"],
+        "layout": "normal",
+        "manaValue": 7,
+        "colorIdentity": ["U", "W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Ith, High Arcanist",
+            "typeLine": "Legendary Creature — Human Wizard",
+            "manaCost": "{5}{W}{U}",
+            "oracleText": "Vigilance\n{T}: Untap target attacking creature. Prevent all combat damage that would be dealt to and dealt by that creature this turn.\nSuspend 4—{W}{U}",
+            "power": "3",
+            "toughness": "5",
+            "loyalty": null,
+            "colors": ["U", "W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "84a3ebc2-5c38-40ef-b5f4-62a92cbca493",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/9/893c08b2-1391-4aaf-b79c-d1125b232f73.jpg?1783942416",
+      "source": {
+        "name": "Jund Sojourners",
+        "typeLine": "Creature — Lizard Shaman",
+        "manaCost": "{B}{R}{G}",
+        "oracleText": "When you cycle this card and when this creature dies, you may have it deal 1 damage to any target.\nCycling {2}{R} ({2}{R}, Discard this card: Draw a card.)",
+        "power": "3",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["B", "G", "R"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["B", "G", "R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Jund Sojourners",
+            "typeLine": "Creature — Lizard Shaman",
+            "manaCost": "{B}{R}{G}",
+            "oracleText": "When you cycle this card and when this creature dies, you may have it deal 1 damage to any target.\nCycling {2}{R} ({2}{R}, Discard this card: Draw a card.)",
+            "power": "3",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["B", "G", "R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "df166d0e-f944-404d-83b9-8cf53e220774",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/2/c/2c5fb86d-1d9a-4da2-bb5b-4266faa20197.jpg?1783945674",
+      "source": {
+        "name": "Kavu Titan",
+        "typeLine": "Creature — Kavu",
+        "manaCost": "{1}{G}",
+        "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nIf this creature was kicked, it enters with three +1/+1 counters on it and with trample.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Kavu Titan",
+            "typeLine": "Creature — Kavu",
+            "manaCost": "{1}{G}",
+            "oracleText": "Kicker {2}{G} (You may pay an additional {2}{G} as you cast this spell.)\nIf this creature was kicked, it enters with three +1/+1 counters on it and with trample.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "fbbc3acb-c917-44ff-ac6f-9dd6ebe3f4ad",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/e/1/e14a5c79-29a3-4415-9b70-b287a474a0e0.jpg?1783937579",
+      "source": {
+        "name": "Kird Ape",
+        "typeLine": "Creature — Ape",
+        "manaCost": "{R}",
+        "oracleText": "This creature gets +1/+2 as long as you control a Forest.",
+        "power": "1",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["R"],
+        "layout": "normal",
+        "manaValue": 1,
+        "colorIdentity": ["R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Kird Ape",
+            "typeLine": "Creature — Ape",
+            "manaCost": "{R}",
+            "oracleText": "This creature gets +1/+2 as long as you control a Forest.",
+            "power": "1",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "c39e5fb0-6de3-4105-ad3c-0ecb8951a1d5",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/c/9/c96763d6-0cea-40ed-afb2-886bfebe50a0.jpg?1783935613",
+      "source": {
+        "name": "Misdirection",
+        "typeLine": "Instant",
+        "manaCost": "{3}{U}{U}",
+        "oracleText": "You may exile a blue card from your hand rather than pay this spell's mana cost.\nChange the target of target spell with a single target.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 5,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Misdirection",
+            "typeLine": "Instant",
+            "manaCost": "{3}{U}{U}",
+            "oracleText": "You may exile a blue card from your hand rather than pay this spell's mana cost.\nChange the target of target spell with a single target.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "16856e22-6f9e-4f8e-b4ee-622a7c2ee453",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/f/3/f333193b-a95a-43dc-b50a-58412a33c8b6.jpg?1783936841",
+      "source": {
+        "name": "Mistblade Shinobi",
+        "typeLine": "Creature — Human Ninja",
+        "manaCost": "{2}{U}",
+        "oracleText": "Ninjutsu {U} ({U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.",
+        "power": "1",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Mistblade Shinobi",
+            "typeLine": "Creature — Human Ninja",
+            "manaCost": "{2}{U}",
+            "oracleText": "Ninjutsu {U} ({U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand.",
+            "power": "1",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "a498bc70-36e7-4454-bc44-906893df38b8",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/a/c/acadf575-2076-4f0c-b66e-994898adf375.jpg?1783933770",
+      "source": {
+        "name": "Murderous Redcap",
+        "typeLine": "Creature — Goblin Assassin",
+        "manaCost": "{2}{B/R}{B/R}",
+        "oracleText": "When this creature enters, it deals damage equal to its power to any target.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["B", "R"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B", "R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Murderous Redcap",
+            "typeLine": "Creature — Goblin Assassin",
+            "manaCost": "{2}{B/R}{B/R}",
+            "oracleText": "When this creature enters, it deals damage equal to its power to any target.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["B", "R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "161b6d06-e6a7-488e-9f9c-d266c1402a3a",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/2/d/2d4bacd1-b602-4bcc-9aea-1229949a7d20.jpg?1783935114",
+      "source": {
+        "name": "Mystic Snake",
+        "typeLine": "Creature — Snake",
+        "manaCost": "{1}{G}{U}{U}",
+        "oracleText": "Flash\nWhen this creature enters, counter target spell.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["G", "U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["G", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Mystic Snake",
+            "typeLine": "Creature — Snake",
+            "manaCost": "{1}{G}{U}{U}",
+            "oracleText": "Flash\nWhen this creature enters, counter target spell.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["G", "U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "703215df-dee2-4b82-9f32-256e1410543c",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/7/e/7e2de336-8c61-45b1-affd-6322530b91ca.jpg?1783942413",
+      "source": {
+        "name": "Naya Sojourners",
+        "typeLine": "Creature — Elf Shaman",
+        "manaCost": "{2}{R}{G}{W}",
+        "oracleText": "When you cycle this card and when this creature dies, you may put a +1/+1 counter on target creature.\nCycling {2}{G} ({2}{G}, Discard this card: Draw a card.)",
+        "power": "5",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["G", "R", "W"],
+        "layout": "normal",
+        "manaValue": 5,
+        "colorIdentity": ["G", "R", "W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Naya Sojourners",
+            "typeLine": "Creature — Elf Shaman",
+            "manaCost": "{2}{R}{G}{W}",
+            "oracleText": "When you cycle this card and when this creature dies, you may put a +1/+1 counter on target creature.\nCycling {2}{G} ({2}{G}, Discard this card: Draw a card.)",
+            "power": "5",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["G", "R", "W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "1f3c2b00-0000-4ae1-9650-9553accac52e",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/f/b/fb245a12-4cbd-4291-af67-f3677ca822dc.jpg?1783908836",
+      "source": {
+        "name": "Ninja of the Deep Hours",
+        "typeLine": "Creature — Human Ninja",
+        "manaCost": "{3}{U}",
+        "oracleText": "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may draw a card.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Ninja of the Deep Hours",
+            "typeLine": "Creature — Human Ninja",
+            "manaCost": "{3}{U}",
+            "oracleText": "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, you may draw a card.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "36072943-7823-434d-b898-f0a2c4e00af2",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/9/898fd93f-05f2-4523-a3f5-18b48a7365a2.jpg?1783942667",
+      "source": {
+        "name": "Noxious Hatchling",
+        "typeLine": "Creature — Elemental",
+        "manaCost": "{3}{B/G}",
+        "oracleText": "This creature enters with four -1/-1 counters on it.\nWither (This deals damage to creatures in the form of -1/-1 counters.)\nWhenever you cast a black spell, remove a -1/-1 counter from this creature.\nWhenever you cast a green spell, remove a -1/-1 counter from this creature.",
+        "power": "6",
+        "toughness": "6",
+        "loyalty": null,
+        "colors": ["B", "G"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["B", "G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Noxious Hatchling",
+            "typeLine": "Creature — Elemental",
+            "manaCost": "{3}{B/G}",
+            "oracleText": "This creature enters with four -1/-1 counters on it.\nWither (This deals damage to creatures in the form of -1/-1 counters.)\nWhenever you cast a black spell, remove a -1/-1 counter from this creature.\nWhenever you cast a green spell, remove a -1/-1 counter from this creature.",
+            "power": "6",
+            "toughness": "6",
+            "loyalty": null,
+            "colors": ["B", "G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "902e7d4b-7ab4-40b5-b3a5-c83ef604989a",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/5/9/59f93eb0-cb0c-4ee0-8006-3d3c7515d254.jpg?1783918437",
+      "source": {
+        "name": "Primal Boost",
+        "typeLine": "Instant",
+        "manaCost": "{2}{G}",
+        "oracleText": "Target creature gets +4/+4 until end of turn.\nCycling {2}{G} ({2}{G}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have target creature get +1/+1 until end of turn.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Primal Boost",
+            "typeLine": "Instant",
+            "manaCost": "{2}{G}",
+            "oracleText": "Target creature gets +4/+4 until end of turn.\nCycling {2}{G} ({2}{G}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have target creature get +1/+1 until end of turn.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "7f221ad6-7ec4-483d-a6b5-1456c95c1cad",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/b/e/befb1728-4af3-420a-a51e-7fa95d2e7a00.jpg?1783943279",
+      "source": {
+        "name": "Psionic Blast",
+        "typeLine": "Instant",
+        "manaCost": "{2}{U}",
+        "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Psionic Blast",
+            "typeLine": "Instant",
+            "manaCost": "{2}{U}",
+            "oracleText": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "16b723bc-aab9-40f2-8e1b-b9c2bd2af3bc",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/c/9/c901a8d7-e230-4a08-afe5-00e9d1c85544.jpg?1783939483",
+      "source": {
+        "name": "Putrid Leech",
+        "typeLine": "Creature — Zombie Leech",
+        "manaCost": "{B}{G}",
+        "oracleText": "Pay 2 life: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["B", "G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["B", "G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Putrid Leech",
+            "typeLine": "Creature — Zombie Leech",
+            "manaCost": "{B}{G}",
+            "oracleText": "Pay 2 life: This creature gets +2/+2 until end of turn. Activate only once each turn.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["B", "G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "857f9a8d-ba77-4afd-922d-994f66e478ef",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/6/f/6ffc64e4-ae3c-49f9-8ed6-518dd497bfe6.jpg?1783947474",
+      "source": {
+        "name": "Pyknite",
+        "typeLine": "Creature — Ouphe",
+        "manaCost": "{2}{G}",
+        "oracleText": "When this creature enters, draw a card at the beginning of the next turn's upkeep.",
+        "power": "1",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Pyknite",
+            "typeLine": "Creature — Ouphe",
+            "manaCost": "{2}{G}",
+            "oracleText": "When this creature enters, draw a card at the beginning of the next turn's upkeep.",
+            "power": "1",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "f4361602-63da-430b-adbb-36d74e987aa6",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/f/2/f2f4e0a8-7af7-4422-a964-c19503692ba6.jpg?1783935306",
+      "source": {
+        "name": "Recover",
+        "typeLine": "Sorcery",
+        "manaCost": "{2}{B}",
+        "oracleText": "Return target creature card from your graveyard to your hand.\nDraw a card.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["B"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["B"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Recover",
+            "typeLine": "Sorcery",
+            "manaCost": "{2}{B}",
+            "oracleText": "Return target creature card from your graveyard to your hand.\nDraw a card.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["B"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "6f7ef1d1-c441-41ba-b7d6-6b7727ffcf04",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/4/d/4dc7777b-6e9e-4889-91da-fb5283340fa1.jpg?1783937319",
+      "source": {
+        "name": "Repulse",
+        "typeLine": "Instant",
+        "manaCost": "{2}{U}",
+        "oracleText": "Return target creature to its owner's hand.\nDraw a card.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Repulse",
+            "typeLine": "Instant",
+            "manaCost": "{2}{U}",
+            "oracleText": "Return target creature to its owner's hand.\nDraw a card.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "0ad3b788-eb3d-4876-9c89-893429595e0e",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/f/3f070430-59d6-462f-9f04-306ffc2ae01b.jpg?1783946325",
+      "source": {
+        "name": "Scrap",
+        "typeLine": "Instant",
+        "manaCost": "{2}{R}",
+        "oracleText": "Destroy target artifact.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["R"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Scrap",
+            "typeLine": "Instant",
+            "manaCost": "{2}{R}",
+            "oracleText": "Destroy target artifact.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "d1961110-575b-4a1b-9cee-db0e1f0fdbc1",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/8/885c122a-d350-420f-ba7b-4523a28e48a6.jpg?1783927773",
+      "source": {
+        "name": "Scryb Ranger",
+        "typeLine": "Creature — Faerie Ranger",
+        "manaCost": "{1}{G}",
+        "oracleText": "Flash\nFlying, protection from blue\nReturn a Forest you control to its owner's hand: Untap target creature. Activate only once each turn.",
+        "power": "1",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Scryb Ranger",
+            "typeLine": "Creature — Faerie Ranger",
+            "manaCost": "{1}{G}",
+            "oracleText": "Flash\nFlying, protection from blue\nReturn a Forest you control to its owner's hand: Untap target creature. Activate only once each turn.",
+            "power": "1",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "5fa4607a-6731-4599-80f3-19d6097b4b28",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/1/5/1519b17c-9003-43e0-958f-1fcd20ab2d70.jpg?1783938758",
+      "source": {
+        "name": "Serrated Arrows",
+        "typeLine": "Artifact",
+        "manaCost": "{4}",
+        "oracleText": "This artifact enters with three arrowhead counters on it.\nAt the beginning of your upkeep, if there are no arrowhead counters on this artifact, sacrifice it.\n{T}, Remove an arrowhead counter from this artifact: Put a -1/-1 counter on target creature.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": [],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": [],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Serrated Arrows",
+            "typeLine": "Artifact",
+            "manaCost": "{4}",
+            "oracleText": "This artifact enters with three arrowhead counters on it.\nAt the beginning of your upkeep, if there are no arrowhead counters on this artifact, sacrifice it.\n{T}, Remove an arrowhead counter from this artifact: Put a -1/-1 counter on target creature.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": []
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "54fc373e-157f-4157-b7dd-74d689f4c0f9",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/8/3823e561-5a0a-4020-9322-a2b481499807.jpg?1783944282",
+      "source": {
+        "name": "Seshiro the Anointed",
+        "typeLine": "Legendary Creature — Snake Monk",
+        "manaCost": "{4}{G}{G}",
+        "oracleText": "Other Snake creatures you control get +2/+2.\nWhenever a Snake you control deals combat damage to a player, you may draw a card.",
+        "power": "3",
+        "toughness": "4",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 6,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Seshiro the Anointed",
+            "typeLine": "Legendary Creature — Snake Monk",
+            "manaCost": "{4}{G}{G}",
+            "oracleText": "Other Snake creatures you control get +2/+2.\nWhenever a Snake you control deals combat damage to a player, you may draw a card.",
+            "power": "3",
+            "toughness": "4",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "011371f0-a7f1-47a5-9883-22a14cfe4de9",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/3/d/3de4e3f7-bef1-419b-963e-9fee4ee23b0e.jpg?1783938387",
+      "source": {
+        "name": "Shrewd Hatchling",
+        "typeLine": "Creature — Elemental",
+        "manaCost": "{3}{U/R}",
+        "oracleText": "This creature enters with four -1/-1 counters on it.\n{U/R}: Target creature can't block this creature this turn.\nWhenever you cast a blue spell, remove a -1/-1 counter from this creature.\nWhenever you cast a red spell, remove a -1/-1 counter from this creature.",
+        "power": "6",
+        "toughness": "6",
+        "loyalty": null,
+        "colors": ["R", "U"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["R", "U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Shrewd Hatchling",
+            "typeLine": "Creature — Elemental",
+            "manaCost": "{3}{U/R}",
+            "oracleText": "This creature enters with four -1/-1 counters on it.\n{U/R}: Target creature can't block this creature this turn.\nWhenever you cast a blue spell, remove a -1/-1 counter from this creature.\nWhenever you cast a red spell, remove a -1/-1 counter from this creature.",
+            "power": "6",
+            "toughness": "6",
+            "loyalty": null,
+            "colors": ["R", "U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "158f4e87-60f1-43c1-b03d-9bbe4b824b39",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/1/5/15104b03-b122-40ba-ad9f-51289f627a19.jpg?1783939251",
+      "source": {
+        "name": "Simian Grunts",
+        "typeLine": "Creature — Ape",
+        "manaCost": "{2}{G}",
+        "oracleText": "Flash\nEcho {2}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)",
+        "power": "3",
+        "toughness": "4",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Simian Grunts",
+            "typeLine": "Creature — Ape",
+            "manaCost": "{2}{G}",
+            "oracleText": "Flash\nEcho {2}{G} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)",
+            "power": "3",
+            "toughness": "4",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "a6df9679-1e4c-4791-855b-28bc2fa35b49",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/f/e/fea393a4-58c8-4a42-bd95-a3312504f2e2.jpg?1783944912",
+      "source": {
+        "name": "Smokespew Invoker",
+        "typeLine": "Creature — Zombie Mutant",
+        "manaCost": "{2}{B}",
+        "oracleText": "{7}{B}: Target creature gets -3/-3 until end of turn.",
+        "power": "3",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["B"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["B"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Smokespew Invoker",
+            "typeLine": "Creature — Zombie Mutant",
+            "manaCost": "{2}{B}",
+            "oracleText": "{7}{B}: Target creature gets -3/-3 until end of turn.",
+            "power": "3",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["B"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "ece3e379-c586-48bd-8742-472b5deccc35",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/7/87202a72-72aa-46d3-ba16-10a180276905.jpg?1783918452",
+      "source": {
+        "name": "Solar Blast",
+        "typeLine": "Instant",
+        "manaCost": "{3}{R}",
+        "oracleText": "Solar Blast deals 3 damage to any target.\nCycling {1}{R}{R} ({1}{R}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have it deal 1 damage to any target.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["R"],
+        "layout": "normal",
+        "manaValue": 4,
+        "colorIdentity": ["R"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Solar Blast",
+            "typeLine": "Instant",
+            "manaCost": "{3}{R}",
+            "oracleText": "Solar Blast deals 3 damage to any target.\nCycling {1}{R}{R} ({1}{R}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have it deal 1 damage to any target.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["R"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "5b147eab-39dd-4c2a-8f59-d778037788aa",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/0/9/090a5f1f-9a1a-4e93-8c33-a0204c2917d5.jpg?1783938454",
+      "source": {
+        "name": "Spike Feeder",
+        "typeLine": "Creature — Spike",
+        "manaCost": "{1}{G}{G}",
+        "oracleText": "This creature enters with two +1/+1 counters on it.\n{2}, Remove a +1/+1 counter from this creature: Put a +1/+1 counter on target creature.\nRemove a +1/+1 counter from this creature: You gain 2 life.",
+        "power": "0",
+        "toughness": "0",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Spike Feeder",
+            "typeLine": "Creature — Spike",
+            "manaCost": "{1}{G}{G}",
+            "oracleText": "This creature enters with two +1/+1 counters on it.\n{2}, Remove a +1/+1 counter from this creature: Put a +1/+1 counter on target creature.\nRemove a +1/+1 counter from this creature: You gain 2 life.",
+            "power": "0",
+            "toughness": "0",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "8109aeff-1ba7-46c2-89ab-450d6ff99c28",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/8/d/8d0586e0-5e93-4742-a5ae-893edd49117d.jpg?1783943047",
+      "source": {
+        "name": "Spiketail Hatchling",
+        "typeLine": "Creature — Drake",
+        "manaCost": "{1}{U}",
+        "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nSacrifice this creature: Counter target spell unless its controller pays {1}.",
+        "power": "1",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Spiketail Hatchling",
+            "typeLine": "Creature — Drake",
+            "manaCost": "{1}{U}",
+            "oracleText": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nSacrifice this creature: Counter target spell unless its controller pays {1}.",
+            "power": "1",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "4d27a90b-dae4-48a0-9eb2-e199ff548867",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/d/8/d8d2139e-76ea-49e2-ac43-6d9cc51ca09f.jpg?1783943069",
+      "source": {
+        "name": "Starlight Invoker",
+        "typeLine": "Creature — Human Cleric Mutant",
+        "manaCost": "{1}{W}",
+        "oracleText": "{7}{W}: You gain 5 life.",
+        "power": "1",
+        "toughness": "3",
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Starlight Invoker",
+            "typeLine": "Creature — Human Cleric Mutant",
+            "manaCost": "{1}{W}",
+            "oracleText": "{7}{W}: You gain 5 life.",
+            "power": "1",
+            "toughness": "3",
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "9d277206-9156-4dc9-bdd2-9d9219787735",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/e/4/e4ea6aac-d42b-4522-b7a9-4c99ed9c14bd.jpg?1783918435",
+      "source": {
+        "name": "Stonewood Invoker",
+        "typeLine": "Creature — Elf Mutant",
+        "manaCost": "{1}{G}",
+        "oracleText": "{7}{G}: This creature gets +5/+5 until end of turn.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Stonewood Invoker",
+            "typeLine": "Creature — Elf Mutant",
+            "manaCost": "{1}{G}",
+            "oracleText": "{7}{G}: This creature gets +5/+5 until end of turn.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "99427ebe-c00d-4206-84ca-9764f6e952c6",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/d/2/d2741fe4-37fe-427f-ae85-5107991d4eee.jpg?1783945831",
+      "source": {
+        "name": "Submerge",
+        "typeLine": "Instant",
+        "manaCost": "{4}{U}",
+        "oracleText": "If an opponent controls a Forest and you control an Island, you may cast this spell without paying its mana cost.\nPut target creature on top of its owner's library.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 5,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Submerge",
+            "typeLine": "Instant",
+            "manaCost": "{4}{U}",
+            "oracleText": "If an opponent controls a Forest and you control an Island, you may cast this spell without paying its mana cost.\nPut target creature on top of its owner's library.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "61d2f269-8674-4429-a07c-59972afd9ede",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/0/d/0d563ebb-ecd1-406c-9d69-c101acdeced7.jpg?1783945091",
+      "source": {
+        "name": "Sunfire Balm",
+        "typeLine": "Instant",
+        "manaCost": "{2}{W}",
+        "oracleText": "Prevent the next 4 damage that would be dealt to any target this turn.\nCycling {1}{W} ({1}{W}, Discard this card: Draw a card.)\nWhen you cycle this card, you may prevent the next 1 damage that would be dealt to any target this turn.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["W"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Sunfire Balm",
+            "typeLine": "Instant",
+            "manaCost": "{2}{W}",
+            "oracleText": "Prevent the next 4 damage that would be dealt to any target this turn.\nCycling {1}{W} ({1}{W}, Discard this card: Draw a card.)\nWhen you cycle this card, you may prevent the next 1 damage that would be dealt to any target this turn.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["W"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "4da2425d-2118-4116-855d-2ef80693a7b7",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/7/f/7f7a3d34-4e4e-4545-8e2e-6977eb754270.jpg?1783918469",
+      "source": {
+        "name": "Undead Gladiator",
+        "typeLine": "Creature — Zombie Barbarian",
+        "manaCost": "{1}{B}{B}",
+        "oracleText": "{1}{B}, Discard a card: Return this card from your graveyard to your hand. Activate only during your upkeep.\nCycling {1}{B} ({1}{B}, Discard this card: Draw a card.)",
+        "power": "3",
+        "toughness": "1",
+        "loyalty": null,
+        "colors": ["B"],
+        "layout": "normal",
+        "manaValue": 3,
+        "colorIdentity": ["B"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Undead Gladiator",
+            "typeLine": "Creature — Zombie Barbarian",
+            "manaCost": "{1}{B}{B}",
+            "oracleText": "{1}{B}, Discard a card: Return this card from your graveyard to your hand. Activate only during your upkeep.\nCycling {1}{B} ({1}{B}, Discard this card: Draw a card.)",
+            "power": "3",
+            "toughness": "1",
+            "loyalty": null,
+            "colors": ["B"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "3a21a6ae-b2f2-4f0c-acfd-5f3e8d63fd2f",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/e/4/e4e7d3b7-9b0c-463d-975c-ef81d7fd8dad.jpg?1783907034",
+      "source": {
+        "name": "Wall of Roots",
+        "typeLine": "Creature — Plant Wall",
+        "manaCost": "{1}{G}",
+        "oracleText": "Defender\nPut a -0/-1 counter on this creature: Add {G}. Activate only once each turn.",
+        "power": "0",
+        "toughness": "5",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["G"],
+        "producedMana": ["G"],
+        "faces": [
+          {
+            "name": "Wall of Roots",
+            "typeLine": "Creature — Plant Wall",
+            "manaCost": "{1}{G}",
+            "oracleText": "Defender\nPut a -0/-1 counter on this creature: Add {G}. Activate only once each turn.",
+            "power": "0",
+            "toughness": "5",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "a4a8af4e-8686-45ba-94fd-ccf6cc8adaae",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/5/8/5852a174-eef6-4c06-abcd-fd90f4b8a188.jpg?1783938488",
+      "source": {
+        "name": "Whispers of the Muse",
+        "typeLine": "Instant",
+        "manaCost": "{U}",
+        "oracleText": "Buyback {5} (You may pay an additional {5} as you cast this spell. If you do, put this card into your hand as it resolves.)\nDraw a card.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 1,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Whispers of the Muse",
+            "typeLine": "Instant",
+            "manaCost": "{U}",
+            "oracleText": "Buyback {5} (You may pay an additional {5} as you cast this spell. If you do, put this card into your hand as it resolves.)\nDraw a card.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "e9441ab3-7a17-4f9b-a873-e5e82f6e9690",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/4/d/4d5be4ab-f85a-4272-ac08-99cb0105eb11.jpg?1783933780",
+      "source": {
+        "name": "Wild Mongrel",
+        "typeLine": "Creature — Dog",
+        "manaCost": "{1}{G}",
+        "oracleText": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+        "power": "2",
+        "toughness": "2",
+        "loyalty": null,
+        "colors": ["G"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["G"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Wild Mongrel",
+            "typeLine": "Creature — Dog",
+            "manaCost": "{1}{G}",
+            "oracleText": "Discard a card: This creature gets +1/+1 and becomes the color of your choice until end of turn.",
+            "power": "2",
+            "toughness": "2",
+            "loyalty": null,
+            "colors": ["G"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "626882c5-15a8-43ea-ab08-33a7e949c88c",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/f/1/f1a3a52f-0ccd-4935-b3ca-9c69cba283cc.jpg?1783945787",
+      "source": {
+        "name": "Withdraw",
+        "typeLine": "Instant",
+        "manaCost": "{U}{U}",
+        "oracleText": "Return target creature to its owner's hand. Then return another target creature to its owner's hand unless its controller pays {1}.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["U"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["U"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Withdraw",
+            "typeLine": "Instant",
+            "manaCost": "{U}{U}",
+            "oracleText": "Return target creature to its owner's hand. Then return another target creature to its owner's hand unless its controller pays {1}.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["U"]
+          }
+        ]
+      }
+    },
+    {
+      "oracleId": "ccf8d919-1399-4bef-94ac-04c67f122828",
+      "artCrop": "https://cards.scryfall.io/art_crop/front/7/a/7a5e69fc-9a3e-4830-a0ea-36183274325a.jpg?1783937550",
+      "source": {
+        "name": "Zealous Persecution",
+        "typeLine": "Instant",
+        "manaCost": "{W}{B}",
+        "oracleText": "Until end of turn, creatures you control get +1/+1 and creatures your opponents control get -1/-1.",
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "colors": ["B", "W"],
+        "layout": "normal",
+        "manaValue": 2,
+        "colorIdentity": ["B", "W"],
+        "producedMana": null,
+        "faces": [
+          {
+            "name": "Zealous Persecution",
+            "typeLine": "Instant",
+            "manaCost": "{W}{B}",
+            "oracleText": "Until end of turn, creatures you control get +1/+1 and creatures your opponents control get -1/-1.",
+            "power": null,
+            "toughness": null,
+            "loyalty": null,
+            "colors": ["B", "W"]
+          }
+        ]
+      }
+    }
+  ]
+}

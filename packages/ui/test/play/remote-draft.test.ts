@@ -22,10 +22,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
-import { DRAFT_PICK_IDLE_LABEL, DRAFT_WAITING_TITLE } from '../../src/routes/play/RemoteDraft';
+import { DRAFT_WAITING_TITLE } from '../../src/routes/play/RemoteDraft';
 import { RemoteSealed, ROOM_MISMATCH_TITLE } from '../../src/routes/play/RemoteSealed';
 
 const SET_FIXTURE = join(
@@ -126,6 +126,7 @@ function draft(): void {
 afterEach(() => {
   page = null;
   cleanup();
+  localStorage.clear();
   restore?.();
   restore = null;
 });
@@ -203,6 +204,12 @@ describe('the LAN draft screen', () => {
       expect(screenText()).toContain('that pack has already been passed');
     });
     await screen.findByRole('group', { name: 'Your pack' });
+    expect(
+      within(screen.getByRole('group', { name: 'Pick into' })).getByRole('button', {
+        name: 'Deck',
+        pressed: true,
+      }),
+    ).toBeDefined();
   });
 
   it('says it is waiting when this seat owes no pick, rather than drawing an empty pack', async () => {
@@ -211,7 +218,7 @@ describe('the LAN draft screen', () => {
     await screen.findByText(DRAFT_WAITING_TITLE);
     expect(screen.queryByRole('group', { name: 'Your pack' })).toBeNull();
     // Nothing to commit either: the foot is the idle label and it is disabled.
-    const commit = (await screen.findByRole('button', { name: DRAFT_PICK_IDLE_LABEL })) as {
+    const commit = (await screen.findByRole('button', { name: 'Pick a card' })) as {
       disabled?: boolean;
     };
     expect(commit.disabled).toBe(true);
@@ -231,5 +238,74 @@ describe('the LAN draft screen', () => {
     // screen, and nobody is handed a second link.
     await screen.findByRole('button', { name: 'Send this deck' });
     expect(screen.queryByRole('group', { name: 'Your pack' })).toBeNull();
+  });
+
+  it('reopens the split while drafting and starts the builder with the accepted final pick on its chosen side', async () => {
+    const picked = PACK[2]!;
+    const pool = [picked, ...TAKEN];
+    const before = wire({ pool: pool.map((card) => card.id) });
+    const after = wire({
+      phase: 'build',
+      pack: null,
+      revision: 1,
+      pool: [...pool, picked].map((card) => card.id),
+    });
+    let room = before;
+    let accept: (() => void) | undefined;
+    const asked = lab(
+      () => json(room),
+      () =>
+        new Promise<Response>((resolve) => {
+          accept = (): void => resolve(new Response(JSON.stringify(after)));
+        }),
+    );
+    draft();
+    const picks = within(await screen.findByRole('group', { name: 'Pool' }));
+    fireEvent.click(picks.getByRole('button', { name: new RegExp(picked.name) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to sideboard' }));
+    await screen.findByText('3 in deck · 1 in sideboard');
+    cleanup();
+    draft();
+    await screen.findByText('3 in deck · 1 in sideboard');
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Pool' })).getByRole('button', {
+        name: new RegExp(picked.name),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move to deck' }));
+    await screen.findByText('4 in deck · 0 in sideboard');
+
+    const destination = within(screen.getByRole('group', { name: 'Pick into' }));
+    expect(destination.getByRole('button', { name: 'Deck', pressed: true })).toBeDefined();
+    fireEvent.click(destination.getByRole('button', { name: 'Sideboard' }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Your pack' })).getByRole('button', {
+        name: new RegExp(picked.name),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: `Pick ${picked.name}` }));
+    room = after;
+    await waitFor(
+      () =>
+        expect(
+          asked.filter((ask) => ask.url.endsWith('/token-one') && ask.method === 'GET').length,
+        ).toBeGreaterThan(2),
+      { timeout: 3500 },
+    );
+    expect(screen.queryByRole('button', { name: 'Send this deck' })).toBeNull();
+    const other = TAKEN[0]!;
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Pool' })).getByRole('button', {
+        name: new RegExp(other.name),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move to sideboard' }));
+    await screen.findByText('3 in deck · 1 in sideboard');
+    accept?.();
+    await screen.findByRole('button', { name: 'Send this deck' });
+    await screen.findByText('Pool 5 · Sideboard 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Undo [+-]|^Undo −/ }));
+    await screen.findByText('Pool 5 · Sideboard 2');
   });
 });

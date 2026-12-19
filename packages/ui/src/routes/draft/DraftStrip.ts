@@ -20,6 +20,10 @@ function remainingLabel(packSize: number): string {
   return `${String(packSize)} ${packSize === 1 ? 'card' : 'cards'} remaining`;
 }
 
+function compactRemainingLabel(packSize: number): string {
+  return `${String(packSize)} left`;
+}
+
 function orderLabel(props: {
   readonly hasRatingSource: boolean;
   readonly ratingSource: string | null;
@@ -28,6 +32,17 @@ function orderLabel(props: {
   if (!props.hasRatingSource) return null;
   if (!props.ratingsEnabled) return 'Rarest first';
   return props.ratingSource === null ? null : `${props.ratingSource}: best rated first`;
+}
+
+export interface DraftStripMeta {
+  /** Overrides `Pack N · Pick M` (e.g., `Pack 1/18 · Pick 1/2` in Supreme Draft). */
+  readonly packLabel?: string;
+  /** Short format/set badge (e.g., `Chaos · Magic 2011`). */
+  readonly modeNote?: string;
+  /** Replaces `passing left` / `passing right` (e.g., `pick 2, discard rest`). */
+  readonly passNote?: string;
+  /** Compact mobile replacement for the pass/remaining note. */
+  readonly compactNote?: string;
 }
 
 export interface DraftStripProps {
@@ -42,9 +57,15 @@ export interface DraftStripProps {
   readonly ratingsEnabled: boolean;
   readonly onToggleRatings: () => void;
   readonly onNewDraft: () => void;
+  /** Returns to the Draft lobby without discarding the saved in-progress draft. */
+  readonly onBack?: () => void;
+  /** Coarse-pointer touch layout: compact labels and pills so the pack starts higher. */
+  readonly touch?: boolean;
   /** Seconds left on this pick, or null while the clock is off (`./pick-clock.ts`). */
   readonly clock: number | null;
   readonly onToggleClock: () => void;
+  /** Optional format-specific strip metadata for Chaos Draft and Supreme Draft. */
+  readonly stripMeta?: DraftStripMeta;
 }
 
 /** The countdown, beside the pack's own label because both say where this pick stands. */
@@ -66,18 +87,35 @@ function countdown(seconds: number): ReactElement {
 
 export function DraftStrip(props: DraftStripProps): ReactElement {
   const order = orderLabel(props);
+  const touch = props.touch === true;
+  const meta = props.stripMeta;
+  const titleText = meta?.packLabel ?? packLabel(props.next);
+  const passText = meta?.passNote ?? direction(props.next.round);
+  const statusNote = touch
+    ? (meta?.compactNote ?? compactRemainingLabel(props.next.packSize))
+    : `${remainingLabel(props.next.packSize)} · ${passText}`;
   return createElement(
     'div',
     { className: 'mtg-strip', 'aria-live': 'polite' },
-    createElement('span', { className: 'mtg-strip__title' }, packLabel(props.next)),
+    props.onBack === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-draft__back',
+            'aria-label': 'Back to Draft',
+            onClick: props.onBack,
+          },
+          '‹ Draft',
+        ),
+    createElement('span', { className: 'mtg-strip__title' }, titleText),
+    meta?.modeNote === undefined
+      ? null
+      : createElement('span', { className: 'mtg-strip__note mtg-draft__mode-note' }, meta.modeNote),
     props.clock === null ? null : countdown(props.clock),
-    createElement(
-      'span',
-      { className: 'mtg-strip__note' },
-      `${remainingLabel(props.next.packSize)} · ${direction(props.next.round)}`,
-    ),
-    createElement('span', { className: 'mtg-strip__note' }, `${String(props.taken)} drafted`),
-    order === null ? null : createElement('span', { className: 'mtg-strip__note' }, order),
+    createElement('span', { className: 'mtg-strip__note' }, statusNote),
+    touch ? null : createElement('span', { className: 'mtg-strip__note' }, `${String(props.taken)} drafted`),
     createElement('span', { className: 'mtg-strip__spacer' }),
     !props.hasAdvice
       ? null
@@ -86,49 +124,64 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
           {
             type: 'button',
             className: 'mtg-btn',
+            'aria-label': 'Review advice',
             onClick: (): void => {
               if (props.viewerCollapsed) {
                 props.onExpandViewer();
                 return;
               }
-              const tabs = (props.surface.current as unknown as AdviceJumpTarget | null)?.querySelector(
-                '.mtg-rail__tabs',
+              const body = (props.surface.current as unknown as AdviceJumpTarget | null)?.querySelector(
+                '.mtg-rail__body',
               );
-              tabs?.scrollIntoView({ block: 'start', inline: 'nearest' });
-              tabs?.querySelector('button')?.focus({ preventScroll: true });
+              body?.scrollIntoView({ block: 'start', inline: 'nearest' });
+              body?.focus({ preventScroll: true });
             },
           },
-          'Review advice',
+          touch ? 'Advice' : 'Review advice',
+        ),
+    !props.hasRatingSource
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-draft__ratings',
+            'aria-label': props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
+            'aria-pressed': props.ratingsEnabled,
+            onClick: props.onToggleRatings,
+          },
+          touch ? 'Ratings' : props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
         ),
     createElement(
-      'div',
-      { className: 'mtg-strip__setup' },
-      !props.hasRatingSource
-        ? null
-        : createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn',
-              'aria-pressed': props.ratingsEnabled,
-              onClick: props.onToggleRatings,
-            },
-            props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
-          ),
+      'details',
+      { className: 'mtg-draft__details' },
+      createElement('summary', null, 'Details'),
       createElement(
-        'button',
-        {
-          type: 'button',
-          className: 'mtg-btn',
-          'aria-pressed': props.clock !== null,
-          onClick: props.onToggleClock,
-        },
-        props.clock === null ? 'Timed picks: off' : 'Timed picks: on',
-      ),
-      createElement(
-        'button',
-        { type: 'button', className: 'mtg-btn', onClick: props.onNewDraft },
-        'New draft',
+        'div',
+        { className: 'mtg-strip__setup' },
+        touch
+          ? createElement(
+              'span',
+              { className: 'mtg-strip__note' },
+              `${passText} · ${String(props.taken)} drafted`,
+            )
+          : null,
+        order === null ? null : createElement('span', { className: 'mtg-strip__note' }, order),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-pressed': props.clock !== null,
+            onClick: props.onToggleClock,
+          },
+          props.clock === null ? 'Timed picks: off' : 'Timed picks: on',
+        ),
+        createElement(
+          'button',
+          { type: 'button', className: 'mtg-btn', onClick: props.onNewDraft },
+          'New draft',
+        ),
       ),
     ),
   );

@@ -207,6 +207,11 @@ export class ObservedTable {
     return this.state.kind;
   }
 
+  /** A snapshot must not offer the decision whose move has not settled yet. */
+  get busy(): boolean {
+    return this.state.kind === 'playing' && this.state.busy;
+  }
+
   frameFor(seat: LobbySeat): ObservedSeatFrame {
     return {
       protocol: OBSERVED_TABLE_PROTOCOL,

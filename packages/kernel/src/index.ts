@@ -15,6 +15,7 @@ export { createRng, nextBelow, nextFloat, nextUint32, shuffle } from './rng';
 
 export type { LootBoxTier } from './loot-box';
 export { gainPopularity, lootBoxTier, popularityOf, rollForLootBox } from './loot-box';
+export { becomeMonarch, isMonarch, monarchOf } from './monarch';
 
 export type {
   Attack,
@@ -23,6 +24,7 @@ export type {
   Block,
   CombatState,
   CombatDefender,
+  ControlledSourceUntapHold,
   DelayedZoneChange,
   DelayedCounterPlacement,
   GameConfig,
@@ -49,11 +51,13 @@ export type {
 export {
   EMPTY_COMBAT,
   EMPTY_MANA_POOL,
+  hasCitysBlessing,
   isDraw,
   isGameOver,
   isMainPhase,
   MANA_COLORS,
   PHASE_OF,
+  STATE_SCHEMA_VERSION,
   STEPS,
 } from './state';
 
@@ -61,7 +65,7 @@ export type { DamageTarget, DestroyReason, GameEvent, GameEventType, LifeChangeR
 export { eventsOfType, serializeEvents } from './events';
 
 export type { CounterRemoval } from './counters';
-export { placeCounters, removeCounters } from './counters';
+export { placeCounters, removeAllCounters, removeCounters } from './counters';
 
 export type { KernelKeywordImplementation, KeywordExecutionSubsystem } from './keyword-implementation';
 export { KERNEL_KEYWORD_IMPLEMENTATIONS } from './keyword-implementation';
@@ -99,7 +103,8 @@ export {
 
 export type { BlockCandidates, Decision } from './legal';
 export { asksInSteps, legalActions, ownedDecision, pendingDecision, validateAction } from './legal';
-export { requiredAttackers, satisfyMustBeBlocked } from './combat-declarations';
+export { triggerOrderWords } from './trigger-order-words';
+export { attackRequirement, requiredAttackers, satisfyMustBeBlocked } from './combat-declarations';
 
 export { driveDeclaration, lastDeclarationOption } from './drive-declaration';
 
@@ -192,7 +197,9 @@ export {
   affectedByEffect,
   abilitiesOf,
   activatedAbilitiesProhibited,
+  nonManaActivatedAbilitiesProhibited,
   characteristicsOf,
+  colorsOf,
   copiableValuesOf,
   conditionHolds,
   filteredCountValue,
@@ -227,6 +234,7 @@ export {
   canPlayerGainLife,
   canPlayerLoseGame,
   canPlayerWinGame,
+  creaturesAssignCombatDamageByToughness,
 } from './game-rules';
 
 export { dependencyGraph, orderLayer, timestampOrder } from './dependency';
@@ -311,6 +319,7 @@ export {
   addMana,
   availableMana,
   canPay,
+  commanderColorIdentityOf,
   fixedManaActivationText,
   landProduces,
   landProducesOnBattlefield,
@@ -319,16 +328,21 @@ export {
   planPayment,
   poolTotal,
   producibleColors,
+  resolveManaProduces,
 } from './mana';
 
 export type { CostModifierRegistration } from './cost';
 export {
   costModifiersRegisteredBy,
+  effectiveActivationManaCost,
   effectiveManaCost,
   maxPayableX,
   registerCostModifiers,
   selectedCastingManaCost,
 } from './cost';
+export { costAfterConvoke } from './convoke';
+export { costAfterDelve, delveFodderCount } from './delve';
+export { cardHasImprovise, costAfterImprovise, improviseArtifactCount } from './improvise';
 
 export type { BlockAssignment } from './combat';
 export {
@@ -338,6 +352,7 @@ export {
   attackersNeedingOrder,
   blockersNeedingAttackerOrder,
   canBlock,
+  blockerCapacity,
   canBlockAnyNumber,
   combatNeedsFirstStrikeStep,
   combatDefenders,
@@ -347,6 +362,7 @@ export {
   groupBlocks,
   groupAttackerOrders,
   hasCombatModification,
+  hasCombatModificationMatching,
   isBlocked,
   isLegalCombatDefender,
   lethalDamageFor,
@@ -363,11 +379,24 @@ export {
   staticReplacementsFor,
   staticReplacementsRegisteredBy,
 } from './static-replacements';
-export { createRegenerationShield, destroyPermanent, sacrificePermanent } from './destruction';
-export { canBeTargetedBy, canPlayerBeTargetedBy, isProtectedFrom } from './keyword-abilities';
+export type { PendingDestruction } from './destruction';
+export {
+  createRegenerationShield,
+  destroyPermanent,
+  destroyPermanents,
+  sacrificePermanent,
+  umbraArmorReplacementsFor,
+} from './destruction';
+export {
+  canBeTargetedBy,
+  canPlayerBeTargetedBy,
+  isPlayerProtectedFrom,
+  isProtectedFrom,
+} from './keyword-abilities';
 
 export type { LegendCollision } from './sba';
 export { checkStateBasedActions, endGameWith, keepLegend, pendingLegendCollision } from './sba';
+export { partnerOf } from './pairing';
 
 export { advanceStep, cleanupTurnEffects, enterStep, givePriority, nextStepAfter } from './turn';
 
@@ -474,6 +503,14 @@ export {
   undoTo,
   yieldPriority,
 } from './session';
+export {
+  applyKernelReplayChoice,
+  recordKernelReplay,
+  recordKernelReplayChoice,
+  replayKernelRecord,
+  type KernelReplayChoice,
+  type KernelSessionRecord,
+} from './portable-replay';
 
 // Where undo stops. A boundary is read off the event log rather than off the
 // position, so like a stop set it is interface policy and never `GameState`;
@@ -533,5 +570,27 @@ export { ALL_BEATS, beatIn, COMBAT_BEATS, DEFAULT_BEATS, NO_BEATS, stepShowsBeat
 // a game was played through. `backend.ts` names the three things it deliberately
 // does not carry across — the constructed-action door, beats, and stops.
 export type { ContentResolver, KernelBackendOptions } from './backend';
-export { KERNEL_BACKEND_ID, kernelBackend } from './backend';
-export { CREATURE_TYPES } from './creature-types';
+export { KERNEL_BACKEND_ID, kernelBackend, momirPoolCode } from './backend';
+export {
+  JHOIRA_ACTIVATION_MANA,
+  JHOIRA_AVATAR_NAME,
+  JHOIRA_OFFER_COUNT,
+  MOMIR_AVATAR_NAME,
+  STONEHEWER_AVATAR_NAME,
+  jhoiraAvatarId,
+  momirAvatarId,
+  stonehewerAvatarId,
+} from './momir';
+export type { JhoiraSpellKind } from './momir';
+export type { SetupLandStation } from './battle-box';
+export {
+  BATTLE_BOX_ALLIED_DUALS,
+  BATTLE_BOX_BASIC_LANDS,
+  BATTLE_BOX_LANDS,
+  BATTLE_BOX_OPENING_HAND_SIZE,
+  battleBoxLands,
+  battleBoxPoolCode,
+  hasLandStation,
+  resolveSetupLandStation,
+} from './battle-box';
+export { CREATURE_TYPES } from '@mtg/dsl';

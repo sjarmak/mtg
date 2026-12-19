@@ -5,8 +5,26 @@
  * resolves (CR 608.2b): a spell whose every target has become illegal doesn't
  * resolve at all, and an individual illegal target only skips its own effect.
  */
-import type { AttachingAbility, Card, Effect, InstantCard, SorceryCard } from '@mtg/dsl';
+import type {
+  AttachingAbility,
+  Card,
+  CastableCard,
+  Color,
+  Effect,
+  InstantCard,
+  SorceryCard,
+  TokenSpec,
+} from '@mtg/dsl';
+import { returnTokenLinkedExile } from './token-linked-exile';
 import {
+  resolveAfterlifeDeath,
+  resolveMobilizeAttack,
+  tokenSpecFromProfile,
+} from './families/pareto26c-tokens-mana';
+import { resolveJhoira, resolveMomir, resolveStonehewer } from './momir';
+import { resolveTokenDeparture } from './token-departure';
+import {
+  cardManaValue,
   effectsForActivatedAbility,
   effectsForTriggeredAbility,
   hasAbilityEffects,
@@ -25,11 +43,14 @@ import {
   isSourceLinkedTopFiveExileAbility,
   isOptionalTrigger,
   isOpponentCreatureDiesReturnAbility,
+  isReturnOwnedCreatureUnlessOpponentPaysLifeAbility,
   isPaidOptionalTrigger,
   isOptionalDiscardThenDrawAbility,
+  isOverloadOnlyEffect,
   isPutCounterThenWinAtThresholdAbility,
   isControllerDamageRemovesSourceCounterAbility,
   isPermanentCard,
+  printedCardTypes,
   isReferentTarget,
   isRegenerationAbility,
   isSelfTransformAbility,
@@ -38,23 +59,40 @@ import {
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
   isSourceAttachmentTarget,
   isSourceBodyOnlyTarget,
+  manaValue,
   effectUsesThatCreatureToughness,
+  effectUsesThatCreaturePower,
+  effectUsesThatPermanentManaValue,
+  effectUsesRetainedController,
+  retainedControllerSourceIndex,
   effectUsesThatPlayersHandSize,
   effectUsesTriggeringCreaturePower,
   effectUsesTriggeringCreatureToughness,
   referentAmountSourceIndex,
   playerReferentAmountSourceIndex,
   referentSourceIndex,
+  isReferentFight,
   isTargetedFight,
+  effectChoosesTarget,
   spellEffectsFor,
   targetCountOf,
   transformedBackFaceOf,
+  isCastable,
 } from '@mtg/dsl';
-import { attachTo, isLegalAuraHost, isLegalHost } from './attach';
+import {
+  attachEquipmentByEffect,
+  attachTo,
+  hasAttachmentModification,
+  isLegalAuraHost,
+  isLegalHost,
+} from './attach';
+import { withoutBestow } from './bestow';
 import { lastTurnSpellsHold, transformSourceOf } from './transform';
 import type { ObjectId, PlayerId } from './ids';
+import { applyDamage, gainLife } from './damage';
 import {
   applyDamageToTargetAndCreaturesWithSameName,
+  applyEffect,
   applyOverloadEffects,
   grantOnGraveyardArrival,
   isTargetStillLegal,
@@ -65,17 +103,25 @@ import {
   applyResolutionEffects,
   awaitReturnAnotherCreatureChoice,
   awaitSpellTargets,
+  awaitSuspendFreeCast,
   awaitTransformedFreeCast,
   beginJaceArchitectPiles,
   beginJaceArchitectSearchAndCast,
   beginGuildFeudContest,
   resolveCascade,
+  resolveCipher,
+  resolveMiracle,
+  resolveRebound,
 } from './scry';
-import { canPlayerBeTargetedBy } from './keyword-abilities';
-import { abilityObjectId, copiedSpellObjectId, opponentOf } from './ids';
-export { copySpellOnStack } from './stack-spell-targets';
+import { canBeTargetedBy, canPlayerBeTargetedBy } from './keyword-abilities';
+import { removeTimeCounter } from './suspend';
+import { abilityObjectId, continuousEffectId, copiedSpellObjectId, opponentOf } from './ids';
+import { objectFilter } from './continuous';
+import { copySpellOnStack } from './stack-spell-targets';
+export { copySpellOnStack };
 import { mayChooser } from './may-choice';
-import { executePayment, planPayment } from './mana';
+import { loseLife } from './life';
+import { canPay, executePayment, planPayment } from './mana';
 import type { TolledStackObject } from './unless-choice';
 import { stackAwaitingUnless, stackUnless } from './unless-choice';
 import type {
@@ -83,42 +129,57 @@ import type {
   CastingCostChoice,
   GameState,
   LinkedExileReference,
+  PendingResolutionEffect,
   SourceCharacteristics,
   StackEntry,
   Target,
 } from './state';
-import { NOTHING_TALLIED } from './state';
+import { NOTHING_TALLIED, copiableCardOf } from './state';
 import type { Trace } from './trace';
 import { emit, putObject, withState } from './trace';
 import { withTurn } from './turn';
-import { finishResolvedSpell, getObject, moveObject, tryObject } from './zones';
+import {
+  createToken,
+  finishResolvedSpell,
+  getObject,
+  moveObject,
+  moveObjectsToBattlefieldSimultaneously,
+  returnToBattlefieldWithCounter,
+  tryObject,
+} from './zones';
 import { createRegenerationShield, sacrificePermanent } from './destruction';
 import { registerDamageRetaliation } from './damage-retaliation';
 import { registerAttackDebuff } from './attack-debuff';
 import { linkExileToSource, moveLinkedExile } from './source-linked-exile';
-import { canBeTargetedBy } from './keyword-abilities';
 import {
+  abilitiesOf,
+  characteristicsOf,
   conditionHolds,
   controllerOf,
   derivedCharacteristics,
+  hasCardType,
   isCreatureObject,
   powerOf,
   toughnessOf,
 } from './layers';
 import { counterStackEntry } from './counter';
+import { REFLEXIVE_DESTROY_EFFECTS } from './reflexive-destroy';
+import { HAUNT_TARGET_EFFECTS } from './trigger-choice';
 import type { RulesSource } from './rules-source';
 import { stackedAbilityAt, stackEntryTargetingController } from './abilities';
-import { collectTriggers } from './triggers';
+import { collectTriggers, evolveWouldTrigger } from './triggers';
 import { clearSiegeDefeatPending } from './siege';
 import { spellCard } from './stack-spell';
 import { placeCounters, removeCounters } from './counters';
-import { counterCount } from './continuous';
+import { counterCount, onlyObject } from './continuous';
 import { canPlayerWinGame } from './game-rules';
 import { endGameWith } from './sba';
-import { multiTargetIncarnationsOf, targetIncarnationsOf } from './target-incarnations';
+import { multiTargetIncarnationsOf, targetIncarnationOf, targetIncarnationsOf } from './target-incarnations';
 import { isPluralTargetEffect } from './plural-targets';
 import { returnAnotherCreatureCandidates } from './return-another-creature';
 import { lookupObject, withObjects } from './object-table';
+import { FOR_MIRRODIN_REBEL_TOKEN, JOB_SELECT_HERO_TOKEN } from './families/pareto24c-keywords';
+import { cumulativeUpkeepManaCostForAge } from './families/pareto26d-commander-keywords';
 
 export function topOfStack(state: GameState): StackEntry | undefined {
   return state.stack[state.stack.length - 1];
@@ -128,8 +189,10 @@ export function topOfStack(state: GameState): StackEntry | undefined {
 function attachmentReferentHost(state: GameState, sourceOid: ObjectId, kind: string): ObjectId | null {
   const source = tryObject(state, sourceOid);
   if (source === undefined || source.zone !== 'battlefield' || source.attachedTo === undefined) return null;
-  if (kind === 'enchantedCreature') {
-    return isLegalAuraHost(state, source.card, source.attachedTo) ? source.attachedTo : null;
+  if (kind === 'enchantedCreature' || kind === 'enchantedPermanent') {
+    return isLegalAuraHost(state, source.card, source.attachedTo, controllerOf(state, sourceOid))
+      ? source.attachedTo
+      : null;
   }
   if (kind !== 'equippedCreature') return null;
   const equipment = source.card.kind === 'artifact' && source.card.subtypes.includes('Equipment');
@@ -160,20 +223,155 @@ export function pushSpell(
   paidSacrificePower?: number,
   paidSacrificeToughness?: number,
   castingCost?: CastingCostChoice,
-  face?: InstantCard | SorceryCard,
+  face?: CastableCard,
+  kicked?: number,
+  paidRevealManaValue?: number,
+  paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number },
+  manaColorsSpent?: readonly Color[],
+  replicate?: number,
+  paidTapCount?: number,
+  cannotBeCountered?: true,
+  paidExilePower?: number,
+  buyback?: true,
 ): Trace {
-  const moved = moveObject(trace, oid, 'stack');
+  const prior = getObject(trace.state, oid);
+  const castFromHand = prior.zone === 'hand' && prior.owner === player;
+  const fromZone = prior.zone;
+  const castFromGraveyard = prior.zone === 'graveyard';
+  const castFromExile = prior.zone === 'exile';
+  const wasForetold = castingCost === 'foretell';
+  const noManaSpentToCast = prior.noManaSpentToCast === true;
+  const grantActivatedTo =
+    prior.zone === 'graveyard' &&
+    prior.graveyardCastPermission?.player === player &&
+    prior.graveyardCastPermission.turn === trace.state.turn.number
+      ? prior.graveyardCastPermission.grantActivatedAbilitiesTo
+      : undefined;
+  const grantExileOnlyGraveyard =
+    castingCost === 'grantedFlashback' && prior.flashbackGrant?.exileOnlyFromGraveyard === true;
+  const movedBase = moveObject(trace, oid, 'stack');
+  const moved = castFromHand
+    ? withState(movedBase, {
+        ...movedBase.state,
+        objects: withObjects(movedBase.state.objects, {
+          [oid]: { ...getObject(movedBase.state, oid), castFromHand: true as const },
+        }),
+      })
+    : movedBase;
   const object = getObject(moved.state, oid);
   const castPlayers = moved.state.turn.playersWhoCastSpellThisTurn;
+  const castCard = face ?? copiableCardOf(object);
+  const nextCreatureIdx =
+    castCard.kind === 'creature' ? (moved.state.turn.nextCreatureSpellModifiers ?? []).indexOf(player) : -1;
+  const consumesSavageSummoning = nextCreatureIdx >= 0;
+  const remainingCreatureModifiers = consumesSavageSummoning
+    ? (moved.state.turn.nextCreatureSpellModifiers ?? []).filter((_, i) => i !== nextCreatureIdx)
+    : undefined;
+  const nextUncounterableIdx = (moved.state.turn.nextSpellCantBeCountered ?? []).indexOf(player);
+  const consumesNextUncounterable = nextUncounterableIdx >= 0;
+  const remainingNextUncounterable = consumesNextUncounterable
+    ? (moved.state.turn.nextSpellCantBeCountered ?? []).filter((_, i) => i !== nextUncounterableIdx)
+    : undefined;
   const state: GameState = {
     ...moved.state,
+    ...(consumesSavageSummoning || consumesNextUncounterable
+      ? {
+          turn: {
+            ...moved.state.turn,
+            ...(consumesSavageSummoning ? { nextCreatureSpellModifiers: remainingCreatureModifiers } : {}),
+            ...(consumesNextUncounterable ? { nextSpellCantBeCountered: remainingNextUncounterable } : {}),
+          },
+        }
+      : {}),
     objects: withObjects(moved.state.objects, {
-      [oid]: { ...object, controller: player, ...(face === undefined ? {} : { faceCard: face }) },
+      [oid]: {
+        ...object,
+        ...(consumesSavageSummoning
+          ? { cantBeCountered: true as const, entersWithExtraPlusOnePlusOne: 1 }
+          : consumesNextUncounterable
+            ? { cantBeCountered: true as const }
+            : {}),
+        controller: player,
+        ...(face === undefined ? {} : { faceCard: face }),
+        ...(castingCost === 'bestow' ? { bestowed: true as const } : {}),
+        ...(kicked === undefined ? {} : { kicked }),
+        ...(replicate === undefined ? {} : { replicate }),
+        ...(buyback === undefined ? {} : { buyback }),
+        ...(manaColorsSpent !== undefined && manaColorsSpent.length > 0
+          ? { manaColorsSpent: [...manaColorsSpent] }
+          : {}),
+        ...(castingCost === 'flashback' ||
+        castingCost === 'jumpStart' ||
+        (castingCost === 'grantedFlashback' && !grantExileOnlyGraveyard)
+          ? { flashbackCast: true as const }
+          : {}),
+        ...(buyback === true ? { buybackPaid: true as const } : {}),
+        ...(castingCost === 'escape' ? { escaped: true as const } : {}),
+        ...(grantExileOnlyGraveyard ? { exileIfWouldGoToGraveyard: true as const } : {}),
+        ...(castFromHand ? { castFromHand: true as const } : {}),
+        ...(castFromGraveyard ? { castFromGraveyard: true as const } : {}),
+        ...(castFromExile ? { castFromExile: true as const } : {}),
+        ...(wasForetold ? { wasForetold: true as const } : {}),
+        ...(noManaSpentToCast ? { noManaSpentToCast: true as const } : {}),
+        ...(castingCost === 'evoke' ? { evoked: true as const } : {}),
+      },
     }),
     turn: {
       ...moved.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
       spellsCastThisTurn: withSpellCast(moved.state.turn.spellsCastThisTurn, player),
+      ...(castCard.colors.length > 0
+        ? {
+            spellColorsCastThisTurn:
+              player === 0
+                ? ([
+                    [
+                      ...new Set([
+                        ...(moved.state.turn.spellColorsCastThisTurn?.[0] ?? []),
+                        ...castCard.colors,
+                      ]),
+                    ],
+                    moved.state.turn.spellColorsCastThisTurn?.[1] ?? [],
+                  ] as const)
+                : ([
+                    moved.state.turn.spellColorsCastThisTurn?.[0] ?? [],
+                    [
+                      ...new Set([
+                        ...(moved.state.turn.spellColorsCastThisTurn?.[1] ?? []),
+                        ...castCard.colors,
+                      ]),
+                    ],
+                  ] as const),
+          }
+        : {}),
+      ...(castCard.kind === 'creature'
+        ? {
+            creatureSpellsCastThisTurn: withSpellCast(moved.state.turn.creatureSpellsCastThisTurn, player),
+          }
+        : {}),
+      ...(castCard.kind === 'instant' || castCard.kind === 'sorcery'
+        ? {
+            playersWhoCastInstantOrSorceryThisTurn: [
+              ...new Set([...(moved.state.turn.playersWhoCastInstantOrSorceryThisTurn ?? []), player]),
+            ],
+          }
+        : {}),
+      ...(printedCardTypes(castCard).includes('artifact') ||
+      castCard.supertypes.includes('legendary') ||
+      castCard.subtypes.includes('Saga')
+        ? {
+            playersWhoCastHistoricSpellThisTurn: [
+              ...new Set([...(moved.state.turn.playersWhoCastHistoricSpellThisTurn ?? []), player]),
+            ],
+          }
+        : {}),
+      ...(castCard.kind !== 'creature'
+        ? {
+            playersWhoCastNoncreatureSpellThisTurn: [
+              ...new Set([...(moved.state.turn.playersWhoCastNoncreatureSpellThisTurn ?? []), player]),
+            ],
+          }
+        : {}),
     },
     stack: [
       ...moved.state.stack,
@@ -192,13 +390,60 @@ export function pushSpell(
         triggerContext: null,
         x,
         ...(castingCost === undefined ? {} : { castingCost }),
+        ...(wasForetold ? { wasForetold: true as const } : {}),
+        ...(castFromExile ? { castFromExile: true as const } : {}),
+        ...(kicked === undefined ? {} : { kicked }),
+        ...(replicate === undefined ? {} : { replicate }),
+        ...(buyback === undefined ? {} : { buyback }),
         sourceCharacteristics: null,
         ...(paidSacrificePower === undefined ? {} : { paidSacrificePower }),
         ...(paidSacrificeToughness === undefined ? {} : { paidSacrificeToughness }),
+        ...(paidRevealManaValue === undefined ? {} : { paidRevealManaValue }),
+        ...(paidExilePower === undefined ? {} : { paidExilePower }),
+        ...(paidSacrificeGraveyardCard === undefined ? {} : { paidSacrificeGraveyardCard }),
+        ...(paidTapCount === undefined ? {} : { paidTapCount }),
+        ...(cannotBeCountered === undefined ? {} : { cannotBeCountered }),
+        castOrderThisTurn:
+          (moved.state.turn.spellsCastThisTurn?.[0] ?? 0) +
+          (moved.state.turn.spellsCastThisTurn?.[1] ?? 0) +
+          1,
       },
     ],
   };
-  return emit(withState(moved, state), {
+  let finalState = state;
+  if (
+    grantActivatedTo !== undefined &&
+    finalState.battlefield.includes(grantActivatedTo) &&
+    castCard.abilities.some((ability) => ability.kind === 'activated')
+  ) {
+    const granted = castCard.abilities.filter((ability) => ability.kind === 'activated');
+    const timestamp = finalState.nextId;
+    finalState = {
+      ...finalState,
+      nextId: timestamp + 1,
+      continuous: [
+        ...finalState.continuous,
+        {
+          id: continuousEffectId(timestamp),
+          timestamp,
+          sourceOid: grantActivatedTo,
+          duration: 'endOfTurn',
+          affects: onlyObject(grantActivatedTo),
+          enabledWhile: null,
+          kind: 'abilityChange',
+          layer: '6',
+          addKeywords: [],
+          removeKeywords: [],
+          addKeywordAbilities: [],
+          removeKeywordAbilities: [],
+          addAbilities: granted,
+          prohibitActivation: false,
+          removeAll: false,
+        },
+      ],
+    };
+  }
+  return emit(withState(moved, finalState), {
     type: 'spellCast',
     player,
     oid,
@@ -206,6 +451,7 @@ export function pushSpell(
     ...(multiTargets === undefined ? {} : { multiTargets }),
     ...(damageAllocations === undefined ? {} : { damageAllocations }),
     chosenX: x,
+    fromZone,
   });
 }
 
@@ -223,6 +469,8 @@ function copiedCardEntry(
   paidSacrificePower?: number,
   paidSacrificeToughness?: number,
   castingCost?: CastingCostChoice,
+  paidRevealManaValue?: number,
+  paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number },
 ): StackEntry {
   return {
     oid: copiedSpellObjectId(state.nextId),
@@ -242,6 +490,8 @@ function copiedCardEntry(
     sourceCharacteristics: null,
     ...(paidSacrificePower === undefined ? {} : { paidSacrificePower }),
     ...(paidSacrificeToughness === undefined ? {} : { paidSacrificeToughness }),
+    ...(paidRevealManaValue === undefined ? {} : { paidRevealManaValue }),
+    ...(paidSacrificeGraveyardCard === undefined ? {} : { paidSacrificeGraveyardCard }),
     copiedSpell: { card, copiedFrom: originalOid, sourceOid: originalOid },
   };
 }
@@ -260,6 +510,8 @@ export function pushCopiedCardSpell(
   paidSacrificePower?: number,
   paidSacrificeToughness?: number,
   castingCost?: CastingCostChoice,
+  paidRevealManaValue?: number,
+  paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number },
 ): Trace {
   const entry = copiedCardEntry(
     trace.state,
@@ -274,6 +526,8 @@ export function pushCopiedCardSpell(
     paidSacrificePower,
     paidSacrificeToughness,
     castingCost,
+    paidRevealManaValue,
+    paidSacrificeGraveyardCard,
   );
   const castPlayers = trace.state.turn.playersWhoCastSpellThisTurn;
   const pushed = withState(trace, {
@@ -283,6 +537,16 @@ export function pushCopiedCardSpell(
       ...trace.state.turn,
       playersWhoCastSpellThisTurn: castPlayers.includes(player) ? castPlayers : [...castPlayers, player],
       spellsCastThisTurn: withSpellCast(trace.state.turn.spellsCastThisTurn, player),
+      playersWhoCastInstantOrSorceryThisTurn: [
+        ...new Set([...(trace.state.turn.playersWhoCastInstantOrSorceryThisTurn ?? []), player]),
+      ],
+      ...(card.supertypes.includes('legendary')
+        ? {
+            playersWhoCastHistoricSpellThisTurn: [
+              ...new Set([...(trace.state.turn.playersWhoCastHistoricSpellThisTurn ?? []), player]),
+            ],
+          }
+        : {}),
     },
     stack: [...trace.state.stack, entry],
   });
@@ -333,6 +597,44 @@ export function pushCopiedCardSpell(
  * reducer captures the value before the cost moves anything and this stack
  * object owns it for the rest of resolution.
  */
+export function pushCommanderTypeScryTrigger(
+  trace: Trace,
+  player: PlayerId,
+  sourceOid: ObjectId,
+  count: number,
+): Trace {
+  const state = trace.state;
+  const oid = abilityObjectId(state.nextId);
+  const sourceObj = tryObject(state, sourceOid);
+  const entry: StackEntry = {
+    oid,
+    controller: player,
+    targets: [null],
+    ability: { sourceOid, index: 0 },
+    ...(sourceObj === undefined ? {} : { sourceCard: copiableCardOf(sourceObj) }),
+    mode: null,
+    triggerContext: null,
+    x: null,
+    sourceCharacteristics: null,
+    commanderTypeScryCount: count,
+  };
+  return emit(
+    withState(trace, {
+      ...state,
+      nextId: state.nextId + 1,
+      stack: [...state.stack, entry],
+    }),
+    {
+      type: 'abilityTriggered',
+      player,
+      oid,
+      source: sourceOid,
+      index: 0,
+      condition: 'youCastSpell',
+    },
+  );
+}
+
 export function pushAbility(
   trace: Trace,
   player: PlayerId,
@@ -349,6 +651,9 @@ export function pushAbility(
   paidSacrificePower?: number,
   paidSacrificeToughness?: number,
   paidDiscardManaValue?: number,
+  paidSacrificeSubtypes?: readonly string[],
+  sourceLinkedExile?: readonly LinkedExileReference[],
+  paidExileCard?: Card,
 ): Trace {
   const state = trace.state;
   const oid = abilityObjectId(state.nextId);
@@ -361,6 +666,11 @@ export function pushAbility(
           value !== null && typeof value === 'object' && 'kind' in value && value.kind === 'sourcePower',
       ),
     );
+  const sourceObjForChosen = tryObject(state, sourceOid);
+  const sourceChosenPermanentOid =
+    sourceObjForChosen?.chosenPermanentOid ?? sourceObjForChosen?.lastKnownChosenPermanentOid;
+  const sourceChosenPermanentIncarnation =
+    sourceObjForChosen?.chosenPermanentIncarnation ?? sourceObjForChosen?.lastKnownChosenPermanentIncarnation;
   const entry: StackEntry = {
     oid,
     controller: player,
@@ -383,56 +693,65 @@ export function pushAbility(
     ...(paidSacrificePower === undefined ? {} : { paidSacrificePower }),
     ...(paidSacrificeToughness === undefined ? {} : { paidSacrificeToughness }),
     ...(paidDiscardManaValue === undefined ? {} : { paidDiscardManaValue }),
+    ...(paidSacrificeSubtypes === undefined ? {} : { paidSacrificeSubtypes }),
+    ...(sourceChosenPermanentOid === undefined ? {} : { sourceChosenPermanentOid }),
+    ...(sourceChosenPermanentIncarnation === undefined ? {} : { sourceChosenPermanentIncarnation }),
+    ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile }),
+    ...(paidExileCard === undefined ? {} : { paidExileCard }),
   };
+  const activationKey = `${sourceOid}:${String(sourceBattlefieldIncarnation)}:${String(index)}`;
+  const activations = state.turn.abilityActivationsThisTurn ?? {};
   const pushed = withState(trace, {
     ...state,
     nextId: state.nextId + 1,
     stack: [...state.stack, entry],
+    turn: {
+      ...state.turn,
+      abilityActivationsThisTurn: {
+        ...activations,
+        [activationKey]: (activations[activationKey] ?? 0) + 1,
+      },
+    },
   });
-  return emit(pushed, {
+  let activated = emit(pushed, {
     type: 'abilityActivated',
-    player,
     oid,
     source: sourceOid,
     index,
+    player,
     targets,
     ...(multiTargets === undefined ? {} : { multiTargets }),
     ...(damageAllocations === undefined ? {} : { damageAllocations }),
     chosenX: x,
   });
+  // CR 707.10 / Illusionist's Bracers: copy non-mana activated abilities of equipped creature.
+  if (hasAttachmentModification(activated.state, sourceOid, 'copyEquippedNonManaActivatedAbility')) {
+    const copyOid = abilityObjectId(activated.state.nextId);
+    const copyEntry: StackEntry = { ...entry, oid: copyOid };
+    activated = withState(activated, {
+      ...activated.state,
+      nextId: activated.state.nextId + 1,
+      stack: [...activated.state.stack, copyEntry],
+    });
+  }
+  const printedActivated = abilitiesOf(activated.state, sourceOid)[index];
+  if (
+    printedActivated?.kind === 'activated' &&
+    printedActivated.activateOnlyAsSorcery === true &&
+    printedActivated.cost.tapSelf === true &&
+    printedActivated.effects.length === 1 &&
+    printedActivated.effects[0]?.kind === 'putCounters' &&
+    printedActivated.effects[0].counter === 'plusOnePlusOne' &&
+    printedActivated.effects[0].count === 1 &&
+    printedActivated.effects[0].target.kind === 'selfCreature'
+  ) {
+    return emit(activated, { type: 'outlastActivated', oid: sourceOid, controller: player });
+  }
+  return activated;
 }
 
 interface ResolutionPlan {
-  readonly effects: readonly {
-    readonly index: number;
-    readonly effect: Effect;
-    readonly target: Target | null;
-    /** Surviving members for a plural slot; see `StackEntry.multiTargets`. */
-    readonly multiTarget?: readonly Target[];
-    /** Shares paired by index with the surviving plural targets. */
-    readonly damageAllocation?: readonly number[];
-    /** Layer-derived LKI for an amount that reads an earlier creature target. */
-    readonly referentToughness?: number;
-    /** Earlier legal player target retained for a live hand-size reading. */
-    readonly referentPlayer?: PlayerId;
-    /** Earlier creature target retained when a later cohort says “other.” */
-    readonly referentOid?: ObjectId;
-    /** Live-or-LKI power retained from the creature that caused this trigger. */
-    readonly triggeringCreaturePower?: number;
-    /** Live-or-LKI toughness retained from the creature that caused this trigger. */
-    readonly triggeringCreatureToughness?: number;
-    /** Source-linked exile captured by the enclosing trigger. */
-    readonly sourceLinkedExile?: readonly LinkedExileReference[];
-    /** The ability source incarnation that must still be current when this applies. */
-    readonly sourceBattlefieldIncarnation?: number;
-    /** Source provenance fixed when the ability entered the stack. */
-    readonly sourceIncarnationAtStackCreation?: number;
-    readonly sourcePowerAtDeparture?: number;
-    /** Layer-derived LKI retained from a spell's paid sacrifice. */
-    readonly paidSacrificePower?: number;
-    readonly paidSacrificeToughness?: number;
-    readonly paidDiscardManaValue?: number;
-  }[];
+  readonly effects: readonly (PendingResolutionEffect & { readonly index: number })[];
   readonly illegal: readonly { readonly index: number; readonly reason: string }[];
   readonly hadTargets: boolean;
   /**
@@ -454,27 +773,7 @@ interface ResolutionPlan {
  * learns which it is looking at, because the recorded target is all it needs.
  */
 function planResolution(state: GameState, effects: readonly Effect[], entry: StackEntry): ResolutionPlan {
-  const kept: {
-    index: number;
-    effect: Effect;
-    target: Target | null;
-    multiTarget?: readonly Target[];
-    damageAllocation?: readonly number[];
-    referentToughness?: number;
-    referentPlayer?: PlayerId;
-    referentOid?: ObjectId;
-    triggeringCreaturePower?: number;
-    triggeringCreatureToughness?: number;
-    sourceLinkedExile?: readonly LinkedExileReference[];
-    sourceBattlefieldIncarnation?: number;
-    sourceIncarnationAtStackCreation?: number;
-    sourcePowerAtDeparture?: number;
-    paidSacrificePower?: number;
-    paidSacrificeToughness?: number;
-    paidDiscardManaValue?: number;
-    delayedSourceCard?: Card;
-    sourceAbilityIndex?: number;
-  }[] = [];
+  const kept: ResolutionPlan['effects'][number][] = [];
   const illegal: { index: number; reason: string }[] = [];
   let hadTargets = false;
   let keptTargets = false;
@@ -488,8 +787,21 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
   const targetingController = stackEntryTargetingController(state, entry);
   const printedAbility = stackedAbilityAt(state, entry);
   for (const [index, effect] of effects.entries()) {
+    // "If the sacrificed creature was a Human, ...": decided from the subtypes the
+    // paid permanent had on the battlefield, which no longer exists to be asked.
+    if (
+      effect.kind === 'putCounters' &&
+      effect.onlyIfPaidSacrificeHadSubtype !== undefined &&
+      !(entry.paidSacrificeSubtypes ?? []).includes(effect.onlyIfPaidSacrificeHadSubtype)
+    ) {
+      continue;
+    }
     const amountSourceIndex = referentAmountSourceIndex(effects, index);
     let referentToughness: number | undefined;
+    let referentPower: number | undefined;
+    let referentManaValue: number | undefined;
+    let referentSubtypes: readonly string[] | undefined;
+    let damageSourceOid: ObjectId | undefined;
     if (amountSourceIndex !== null) {
       const amountSource = effects[amountSourceIndex];
       const referred = entry.targets[amountSourceIndex] ?? null;
@@ -504,19 +816,67 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
           targetingController,
           targetingSource(state, entry),
           entry.targetIncarnations?.[amountSourceIndex],
+          entry.x,
         )
       ) {
         // Read before any instruction applies. Condemn moves the permanent in
         // effect 0 and reads this value in effect 1, so a live lookup at the
         // latter point would have no battlefield object left to ask. This is
         // CR 608.2h's last-known value, including the full layer walk.
-        referentToughness = toughnessOf(state, referred.oid);
+        if (effectUsesThatPermanentManaValue(effect)) {
+          referentManaValue = cardManaValue(copiableCardOf(getObject(state, referred.oid)));
+        } else {
+          referentToughness = toughnessOf(state, referred.oid);
+          referentPower = powerOf(state, referred.oid);
+          referentSubtypes = characteristicsOf(state, referred.oid).subtypes;
+          if (effect.kind === 'dealDamage' && effect.source === 'thatCreature')
+            damageSourceOid = referred.oid;
+        }
       }
     }
     // A validated linked amount always has a source index. If that source is
     // no longer legal, the amount has no information to read; drop this
     // dependent instruction just as the referent-target branch below does.
     if (effectUsesThatCreatureToughness(effect) && referentToughness === undefined) continue;
+    if (effectUsesThatCreaturePower(effect) && referentPower === undefined) continue;
+    if (effectUsesThatPermanentManaValue(effect) && referentManaValue === undefined) continue;
+    if (
+      effect.kind === 'gainLife' &&
+      effect.onlyIfTargetHadSubtype !== undefined &&
+      (referentSubtypes === undefined || !referentSubtypes.includes(effect.onlyIfTargetHadSubtype))
+    ) {
+      continue;
+    }
+    if (
+      effect.kind === 'scry' &&
+      effect.ifPriorTargetManaValueAtMost !== undefined &&
+      (referentManaValue === undefined || referentManaValue > effect.ifPriorTargetManaValueAtMost)
+    ) {
+      continue;
+    }
+    let referentController: PlayerId | undefined;
+    const controllerSourceIndex = retainedControllerSourceIndex(effects, index);
+    if (controllerSourceIndex !== null) {
+      const controllerSource = effects[controllerSourceIndex];
+      const referred = entry.targets[controllerSourceIndex] ?? null;
+      if (
+        controllerSource !== undefined &&
+        referred?.kind === 'permanent' &&
+        isTargetStillLegal(
+          state,
+          controllerSource,
+          entry.targets,
+          controllerSourceIndex,
+          targetingController,
+          targetingSource(state, entry),
+          entry.targetIncarnations?.[controllerSourceIndex],
+          entry.x,
+        )
+      ) {
+        referentController = controllerOf(state, referred.oid);
+      }
+    }
+    if (effectUsesRetainedController(effect) && referentController === undefined) continue;
     const playerAmountSourceIndex = playerReferentAmountSourceIndex(effects, index);
     let referentPlayer: PlayerId | undefined;
     if (playerAmountSourceIndex !== null) {
@@ -542,49 +902,86 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
     let triggeringCreaturePower: number | undefined;
     if (effectUsesTriggeringCreaturePower(effect)) {
       const context = entry.triggerContext;
-      if (context !== null && 'triggeringCreature' in context) {
+      if (context !== null && 'triggeringCreature' in context && context.triggeringCreature !== undefined) {
         const object = tryObject(state, context.triggeringCreature);
         triggeringCreaturePower =
           object?.zone === 'battlefield' &&
           (object.incarnation ?? 0) === context.triggeringCreatureIncarnation
             ? powerOf(state, context.triggeringCreature)
-            : context.triggeringCreaturePower;
+            : 'triggeringCreaturePower' in context
+              ? context.triggeringCreaturePower
+              : undefined;
       }
       if (triggeringCreaturePower === undefined) continue;
     }
     let triggeringCreatureToughness: number | undefined;
     if (effectUsesTriggeringCreatureToughness(effect)) {
       const context = entry.triggerContext;
-      if (context !== null && 'triggeringCreature' in context) {
+      if (context !== null && 'triggeringCreature' in context && context.triggeringCreature !== undefined) {
         const object = tryObject(state, context.triggeringCreature);
         triggeringCreatureToughness =
           object?.zone === 'battlefield' &&
           (object.incarnation ?? 0) === context.triggeringCreatureIncarnation
             ? toughnessOf(state, context.triggeringCreature)
-            : context.triggeringCreatureToughness;
+            : 'triggeringCreatureToughness' in context
+              ? context.triggeringCreatureToughness
+              : undefined;
       }
       if (triggeringCreatureToughness === undefined) continue;
     }
     let executableEffect = effect;
     if (
-      effect.kind === 'dealDamage' &&
+      (effect.kind === 'dealDamage' ||
+        effect.kind === 'triggeringCreatureDealsTriggeringDamageToController') &&
       typeof effect.amount !== 'number' &&
       effect.amount.kind === 'triggeringDamageAmount'
     ) {
       const context = entry.triggerContext;
-      if (context?.kind !== 'selfIsDealtDamage' && context?.kind !== 'structured') continue;
+      if (
+        context?.kind !== 'selfIsDealtDamage' &&
+        context?.kind !== 'structured' &&
+        context?.kind !== 'enchantedCreatureIsDealtDamage'
+      )
+        continue;
+      if (context.triggeringDamageAmount === undefined) continue;
       executableEffect = { ...effect, amount: context.triggeringDamageAmount };
     }
     if (
-      effect.kind === 'millCards' &&
-      typeof effect.count !== 'number' &&
-      effect.count.kind === 'triggeringDamageAmount'
+      effect.kind === 'loseLife' &&
+      typeof effect.amount !== 'number' &&
+      effect.amount.kind === 'triggeringDamageAmount'
     ) {
       const context = entry.triggerContext;
-      if (context?.kind !== 'selfDealsCombatDamageToPlayer' || context.triggeringDamageAmount === undefined) {
+      if (context?.kind !== 'youGainLife') continue;
+      executableEffect = { ...effect, amount: context.triggeringDamageAmount };
+    }
+    if (
+      (effect.kind === 'millCards' || effect.kind === 'createToken') &&
+      typeof effect.count !== 'number' &&
+      (effect.count.kind === 'triggeringDamageAmount' || effect.count.kind === 'triggeringCounterCount')
+    ) {
+      const context = entry.triggerContext;
+      if (
+        (context?.kind !== 'selfDealsCombatDamageToPlayer' && context?.kind !== 'structured') ||
+        context.triggeringDamageAmount === undefined
+      ) {
         continue;
       }
       executableEffect = { ...effect, count: context.triggeringDamageAmount };
+    }
+    if (
+      effect.kind === 'getEnergy' &&
+      typeof effect.amount !== 'number' &&
+      effect.amount.kind === 'triggeringDamageAmount'
+    ) {
+      const context = entry.triggerContext;
+      if (
+        (context?.kind !== 'selfDealsCombatDamageToPlayer' && context?.kind !== 'structured') ||
+        context.triggeringDamageAmount === undefined
+      ) {
+        continue;
+      }
+      executableEffect = { ...effect, amount: context.triggeringDamageAmount };
     }
     if (
       effect.kind === 'putCounters' &&
@@ -603,6 +1000,17 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
     if (
       effect.kind === 'gainLife' &&
       typeof effect.amount !== 'number' &&
+      effect.amount.kind === 'triggeringDamageAmount'
+    ) {
+      const context = entry.triggerContext;
+      if (context?.kind !== 'structured' || context.triggeringDamageAmount === undefined) {
+        continue;
+      }
+      executableEffect = { ...effect, amount: context.triggeringDamageAmount };
+    }
+    if (
+      effect.kind === 'gainLife' &&
+      typeof effect.amount !== 'number' &&
       effect.amount.kind === 'triggeringSpellChosenColorCount'
     ) {
       const context = entry.triggerContext;
@@ -611,8 +1019,35 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       }
       executableEffect = { ...effect, amount: context.triggeringSpellChosenColorCount };
     }
+    const trigCreature =
+      entry.triggerContext !== null &&
+      'triggeringCreature' in entry.triggerContext &&
+      entry.triggerContext.triggeringCreature !== undefined
+        ? entry.triggerContext.triggeringCreature
+        : undefined;
+    const trigPlayer =
+      entry.triggerContext !== null &&
+      'triggeringPlayer' in entry.triggerContext &&
+      entry.triggerContext.triggeringPlayer !== undefined
+        ? entry.triggerContext.triggeringPlayer
+        : undefined;
+    const effectiveReferentManaValue =
+      referentManaValue ??
+      ((effect.kind === 'revealTopByDamagePutSubtypeCreatures' ||
+        effect.kind === 'revealTopBySpellManaValueCastFree') &&
+      entry.triggerContext !== undefined &&
+      entry.triggerContext !== null &&
+      'triggeringDamageAmount' in entry.triggerContext
+        ? entry.triggerContext.triggeringDamageAmount
+        : undefined);
     const retained = {
+      ...(trigCreature === undefined ? {} : { triggeringCreature: trigCreature }),
+      ...(trigPlayer === undefined ? {} : { triggeringPlayer: trigPlayer }),
       ...(referentToughness === undefined ? {} : { referentToughness }),
+      ...(referentPower === undefined ? {} : { referentPower }),
+      ...(effectiveReferentManaValue === undefined ? {} : { referentManaValue: effectiveReferentManaValue }),
+      ...(damageSourceOid === undefined ? {} : { referentOid: damageSourceOid }),
+      ...(referentController === undefined ? {} : { referentController }),
       ...(referentPlayer === undefined ? {} : { referentPlayer }),
       ...(triggeringCreaturePower === undefined ? {} : { triggeringCreaturePower }),
       ...(triggeringCreatureToughness === undefined ? {} : { triggeringCreatureToughness }),
@@ -628,9 +1063,56 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       ...(entry.paidSacrificeToughness === undefined
         ? {}
         : { paidSacrificeToughness: entry.paidSacrificeToughness }),
+      ...(entry.paidSacrificeGraveyardCard === undefined
+        ? {}
+        : { paidSacrificeGraveyardCard: entry.paidSacrificeGraveyardCard }),
+      ...(entry.paidSacrificeSubtypes === undefined
+        ? {}
+        : { paidSacrificeSubtypes: entry.paidSacrificeSubtypes }),
+      ...(entry.sourceChosenPermanentOid === undefined
+        ? {}
+        : { sourceChosenPermanentOid: entry.sourceChosenPermanentOid }),
+      ...(entry.sourceChosenPermanentIncarnation === undefined
+        ? {}
+        : { sourceChosenPermanentIncarnation: entry.sourceChosenPermanentIncarnation }),
+      ...(entry.paidTapCount === undefined ? {} : { paidTapCount: entry.paidTapCount }),
+      ...(entry.triggerContext?.kind === 'opponentLosesLife'
+        ? { triggeringLifeLossAmount: entry.triggerContext.triggeringLifeLossAmount }
+        : {}),
+      ...(entry.triggerContext !== null &&
+      'enchantedPermanent' in entry.triggerContext &&
+      entry.triggerContext.enchantedPermanent !== undefined
+        ? {
+            enchantedGraveyardCard: {
+              oid: entry.triggerContext.enchantedPermanent,
+              incarnation: entry.triggerContext.enchantedPermanentIncarnation ?? 0,
+            },
+          }
+        : {}),
       ...(entry.paidDiscardManaValue === undefined
         ? {}
         : { paidDiscardManaValue: entry.paidDiscardManaValue }),
+      ...(entry.paidRevealManaValue === undefined ? {} : { paidRevealManaValue: entry.paidRevealManaValue }),
+      ...(entry.paidExilePower === undefined ? {} : { paidExilePower: entry.paidExilePower }),
+      ...(entry.paidExileCard === undefined ? {} : { paidExileCard: entry.paidExileCard }),
+      ...(entry.triggerContext !== null &&
+      'triggeringDamageAmount' in entry.triggerContext &&
+      entry.triggerContext.triggeringDamageAmount !== undefined
+        ? { triggeringDamageAmount: entry.triggerContext.triggeringDamageAmount }
+        : {}),
+      ...(entry.triggerContext !== null &&
+      'triggeringCreature' in entry.triggerContext &&
+      entry.triggerContext.triggeringCreature !== undefined
+        ? {
+            referentOid: entry.triggerContext.triggeringCreature,
+            triggeringCreature: entry.triggerContext.triggeringCreature,
+          }
+        : {}),
+      ...(entry.triggerContext !== null &&
+      'triggeringPlayer' in entry.triggerContext &&
+      entry.triggerContext.triggeringPlayer !== undefined
+        ? { referentPlayer: entry.triggerContext.triggeringPlayer }
+        : {}),
       ...(entry.sourceCard === undefined ? {} : { delayedSourceCard: entry.sourceCard }),
       ...(entry.ability === null ? {} : { sourceAbilityIndex: entry.ability.index }),
       ...(entry.sourceCharacteristics === null ? {} : { sourceCharacteristics: entry.sourceCharacteristics }),
@@ -641,10 +1123,12 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
         : {}),
     };
     const triggerReferentOid =
-      effect.kind === 'pumpUntilEndOfTurn' &&
-      effect.excludeReferent === true &&
+      ((effect.kind === 'pumpUntilEndOfTurn' &&
+        effect.excludeReferent === true &&
+        entry.triggerContext?.kind === 'selfAttacks') ||
+        // CR 120.3: the retained creature is the damage source, so it travels as the referent.
+        (effect.kind === 'dealDamage' && effect.sourceIsTriggeringCreature === true)) &&
       entry.triggerContext !== null &&
-      entry.triggerContext.kind === 'selfAttacks' &&
       'triggeringCreature' in entry.triggerContext
         ? entry.triggerContext.triggeringCreature
         : undefined;
@@ -653,8 +1137,36 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       // for conditions that retain one, so the presence of a context is the
       // whole question and its `kind` is not read here.
       const context = entry.triggerContext;
-      if (context === null || !('triggeringCreature' in context)) continue;
+      if (
+        context === null ||
+        !('triggeringCreature' in context) ||
+        context.triggeringCreature === undefined ||
+        context.triggeringCreatureIncarnation === undefined
+      ) {
+        continue;
+      }
       const object = tryObject(state, context.triggeringCreature);
+      if (
+        printedAbility?.kind === 'triggered' &&
+        printedAbility.condition === 'enchantedCreatureDies' &&
+        effect.kind === 'returnToHand'
+      ) {
+        if (
+          object === undefined ||
+          object.token ||
+          object.zone !== 'graveyard' ||
+          (object.incarnation ?? 0) !== context.triggeringCreatureIncarnation + 1
+        ) {
+          continue;
+        }
+        kept.push({
+          index,
+          effect: executableEffect,
+          target: { kind: 'card', oid: context.triggeringCreature },
+          ...retained,
+        });
+        continue;
+      }
       if (
         object === undefined ||
         object.zone !== 'battlefield' ||
@@ -717,7 +1229,13 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       const sourceOid = entry.ability?.sourceOid;
       if (sourceOid === undefined || sourceBattlefieldIncarnation === undefined) continue;
       const object = tryObject(state, sourceOid);
-      if (object === undefined || object.zone !== 'battlefield') continue;
+      if (
+        object === undefined ||
+        object.zone !== 'battlefield' ||
+        (object.incarnation ?? 0) !== sourceBattlefieldIncarnation
+      ) {
+        continue;
+      }
       kept.push({
         index,
         effect,
@@ -729,9 +1247,60 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
     if (hasTarget(effect) && isSourceAttachmentTarget(effect.target.kind)) {
       const sourceOid = entry.ability?.sourceOid;
       if (sourceOid === undefined || sourceBattlefieldIncarnation === undefined) continue;
+      const source = tryObject(state, sourceOid);
+      if (
+        source === undefined ||
+        source.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== sourceBattlefieldIncarnation
+      ) {
+        continue;
+      }
       const host = attachmentReferentHost(state, sourceOid, effect.target.kind);
       if (host === null) continue;
       kept.push({ index, effect, target: { kind: 'permanent', oid: host }, ...retained });
+      continue;
+    }
+    if (isReferentFight(effect)) {
+      const sourceIndex = referentSourceIndex(effects, index);
+      const chooser = sourceIndex === null ? undefined : effects[sourceIndex];
+      const referentIsFighter = effect.fighter.kind === 'thatCreature';
+      const chosen = entry.targets[index] ?? null;
+      const referred = sourceIndex === null ? null : (entry.targets[sourceIndex] ?? null);
+      if (chosen !== null) hadTargets = true;
+      const chosenLegal = isTargetStillLegal(
+        state,
+        effect,
+        entry.targets,
+        index,
+        targetingController,
+        targetingSource(state, entry),
+        entry.targetIncarnations?.[index],
+        entry.x,
+      );
+      if (chosenLegal && chosen !== null) keptTargets = true;
+      if (!chosenLegal) illegal.push({ index, reason: 'target is no longer legal' });
+      if (
+        !chosenLegal ||
+        chosen === null ||
+        sourceIndex === null ||
+        chooser === undefined ||
+        referred === null ||
+        !isTargetStillLegal(
+          state,
+          chooser,
+          entry.targets,
+          sourceIndex,
+          targetingController,
+          targetingSource(state, entry),
+          entry.targetIncarnations?.[sourceIndex],
+          entry.x,
+        )
+      ) {
+        continue;
+      }
+      const fighter = referentIsFighter ? referred : chosen;
+      const fought = referentIsFighter ? chosen : referred;
+      kept.push({ index, effect, target: fought, multiTarget: [fighter, fought], ...retained });
       continue;
     }
     if (hasTarget(effect) && isReferentTarget(effect.target.kind)) {
@@ -754,6 +1323,21 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       if (sourceIndex === null) continue;
       const chooser = effects[sourceIndex];
       if (chooser === undefined) continue;
+      if (isPluralTargetEffect(chooser) && effect.target.kind === 'thatCreature') {
+        const members = entry.multiTargets?.[sourceIndex] ?? [];
+        const survivors = survivingMultipleTargets(
+          state,
+          chooser,
+          members,
+          targetingController,
+          targetingSource(state, entry),
+          entry.multiTargetIncarnations?.[sourceIndex],
+        );
+        if (survivors.length > 0) {
+          kept.push({ index, effect, target: null, multiTarget: survivors, ...retained });
+        }
+        continue;
+      }
       // The referent inherits the earlier slot's CR 608.2b verdict rather than
       // getting its own. If the chosen creature is no longer a legal target the
       // phrase has nothing to name, so the effect is dropped — and on a card
@@ -769,6 +1353,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
           targetingController,
           targetingSource(state, entry),
           entry.targetIncarnations?.[sourceIndex],
+          entry.x,
         )
       ) {
         continue;
@@ -838,7 +1423,12 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
               return [allocation];
             });
       if (survivors.length > 0) keptTargets = true;
-      if (!isTargetedFight(effect) && hasTarget(effect) && targetCountOf(effect.target) === 1) {
+      if (
+        !isTargetedFight(effect) &&
+        !(effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController') &&
+        hasTarget(effect) &&
+        targetCountOf(effect.target) === 1
+      ) {
         kept.push({
           index,
           effect,
@@ -868,12 +1458,15 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
         targetingController,
         targetingSource(state, entry),
         entry.targetIncarnations?.[index],
+        entry.x,
       )
     ) {
+      const targetIncarnation = targetIncarnationOf(state, target);
       kept.push({
         index,
         effect: executableEffect,
         target,
+        ...(targetIncarnation === null ? {} : { targetIncarnation }),
         ...(triggerReferentOid === undefined ? {} : { referentOid: triggerReferentOid }),
         ...retained,
       });
@@ -890,8 +1483,18 @@ function targetingSource(state: GameState, entry: StackEntry): RulesSource {
   if (entry.copiedSpell !== undefined) return entry.copiedSpell.card;
   const sourceOid = entry.ability?.sourceOid;
   if (sourceOid === undefined) return entry.oid;
-  if (lookupObject(state.objects, sourceOid)?.zone === 'battlefield') return sourceOid;
-  return entry.sourceCharacteristics ?? sourceOid;
+  const sourceObject = lookupObject(state.objects, sourceOid);
+  if (
+    sourceObject?.zone === 'battlefield' &&
+    (entry.sourceIncarnationAtStackCreation === undefined ||
+      (sourceObject.incarnation ?? 0) === entry.sourceIncarnationAtStackCreation)
+  ) {
+    return sourceOid;
+  }
+  if (entry.sourceCharacteristics === null) return entry.sourceCard ?? sourceOid;
+  return entry.sourceCard === undefined
+    ? entry.sourceCharacteristics
+    : { ...entry.sourceCharacteristics, name: entry.sourceCard.name };
 }
 
 /**
@@ -929,7 +1532,29 @@ function targetingSource(state: GameState, entry: StackEntry): RulesSource {
  * answer in hand. That is what keeps `resolutionBegan` at one per resolution.
  */
 function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack): Trace {
+  if (entry.reflexiveDestroy === true) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return applyResolution(
+      began,
+      entry,
+      ability,
+      planResolution(trace.state, REFLEXIVE_DESTROY_EFFECTS, entry),
+    );
+  }
+  if (entry.commanderTypeScryCount !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return applyResolution(
+      began,
+      entry,
+      ability,
+      planResolution(trace.state, [{ kind: 'scry', count: entry.commanderTypeScryCount }], entry),
+    );
+  }
   if (entry.delayedZoneChange !== undefined) return resolveDelayedZoneChange(trace, entry);
+  if (entry.tokenLinkedExile !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return returnTokenLinkedExile(popped, entry.tokenLinkedExile);
+  }
   if (entry.siegeDefeat === true) return resolveSiegeDefeat(trace, entry, ability);
   if (entry.cascadeManaValue !== undefined) {
     const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
@@ -941,18 +1566,216 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
       trace.events.length,
     );
   }
+  if (entry.miracle !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return resolveMiracle(popStackEntry(began, entry.oid), entry.miracle, trace.events.length);
+  }
+  if (entry.bloodthirstGrant !== undefined)
+    return resolveBloodthirstGrant(trace, entry, entry.bloodthirstGrant);
+  if (entry.livingWeapon === true)
+    return resolveTokenAttachEquipment(trace, entry, ability.sourceOid, GERM_TOKEN);
+  if (entry.forMirrodin === true)
+    return resolveTokenAttachEquipment(trace, entry, ability.sourceOid, FOR_MIRRODIN_REBEL_TOKEN);
+  if (entry.jobSelect === true)
+    return resolveTokenAttachEquipment(trace, entry, ability.sourceOid, JOB_SELECT_HERO_TOKEN);
+  if (entry.bushido !== undefined) return resolveBushido(trace, entry, ability.sourceOid);
+  if (entry.flanking !== undefined) return resolveFlanking(trace, entry, ability.sourceOid);
+  if (entry.soulshift !== undefined) return resolveSoulshift(trace, entry);
+  if (entry.afterlife !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return resolveAfterlifeDeath(popped, entry.controller, entry.afterlife.count);
+  }
+  if (entry.mobilize !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const sourceOid = entry.ability?.sourceOid ?? entry.oid;
+    const sourceCard = entry.sourceCard ?? tryObject(popped.state, sourceOid)?.card;
+    return sourceCard === undefined
+      ? popped
+      : resolveMobilizeAttack(popped, sourceOid, sourceCard, entry.controller, entry.mobilize.count);
+  }
+  if (entry.mentor !== undefined) return resolveMentor(trace, entry, ability.sourceOid);
+  if (entry.training !== undefined) return resolveTraining(trace, entry, ability.sourceOid);
+  if (entry.recurrence !== undefined) return resolveRecurrence(trace, entry, ability.sourceOid);
+  if (entry.suspendTrigger !== undefined) return resolveSuspendTrigger(trace, entry, ability.sourceOid);
+  if (entry.evokeSacrifice !== undefined) return resolveEvokeSacrifice(trace, entry, ability.sourceOid);
+  if (entry.echoTrigger !== undefined) return resolveEchoTrigger(trace, entry);
+  if (entry.cumulativeUpkeepTrigger !== undefined) {
+    return resolveCumulativeUpkeepTrigger(trace, entry, ability.sourceOid);
+  }
+  if (entry.exploitTrigger !== undefined) {
+    return resolveExploitTrigger(trace, entry, ability.sourceOid);
+  }
+  if (entry.partnerWithTrigger !== undefined) {
+    return resolvePartnerWithTrigger(trace, entry, ability.sourceOid);
+  }
+  if (entry.vanishingTrigger !== undefined) return resolveVanishingTrigger(trace, entry, ability.sourceOid);
+  if (entry.haunt !== undefined) return resolveHaunt(trace, entry, ability.sourceOid);
+  if (entry.evolveEntered !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const source = tryObject(popped.state, ability.sourceOid);
+    if (source?.zone !== 'battlefield' || (source.incarnation ?? 0) !== entry.sourceBattlefieldIncarnation)
+      return popped;
+    const entered =
+      entry.evolveEntered.oid !== undefined ? tryObject(popped.state, entry.evolveEntered.oid) : undefined;
+    const comparison =
+      entered !== undefined &&
+      entered.zone === 'battlefield' &&
+      (entered.incarnation ?? 0) === entry.evolveEntered.incarnation
+        ? { power: powerOf(popped.state, entered.oid), toughness: toughnessOf(popped.state, entered.oid) }
+        : entry.evolveEntered;
+    if (!evolveWouldTrigger(popped.state, source.oid, comparison)) return popped;
+    return placeCounters(popped, source.oid, 'plusOnePlusOne', 1, entry.controller);
+  }
+  if (entry.graftEntered !== undefined) {
+    const source = tryObject(trace.state, ability.sourceOid);
+    const entered = tryObject(trace.state, entry.graftEntered.oid);
+    if (
+      source?.zone !== 'battlefield' ||
+      (source.incarnation ?? 0) !== entry.sourceBattlefieldIncarnation ||
+      counterCount(source.counters, 'plusOnePlusOne') <= 0 ||
+      entered?.zone !== 'battlefield' ||
+      (entered.incarnation ?? 0) !== entry.graftEntered.incarnation
+    ) {
+      return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    }
+    return awaitOptionalTrigger(trace, entry);
+  }
+  if (entry.renownCount !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const source = tryObject(popped.state, ability.sourceOid);
+    if (
+      source?.zone !== 'battlefield' ||
+      (source.incarnation ?? 0) !== entry.sourceBattlefieldIncarnation ||
+      source.renowned === true
+    )
+      return popped;
+    const counted = placeCounters(popped, source.oid, 'plusOnePlusOne', entry.renownCount, entry.controller);
+    return emit(
+      withState(
+        counted,
+        putObject(counted.state, { ...getObject(counted.state, source.oid), renowned: true }),
+      ),
+      { type: 'becameRenowned', oid: source.oid, count: entry.renownCount },
+    );
+  }
+  if (entry.annihilator !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const effect: Effect = {
+      kind: 'sacrificePermanent',
+      count: entry.annihilator.count,
+      filter: {},
+      target: { kind: 'targetPlayer' },
+    };
+    return applyResolutionEffects(
+      popped,
+      ability.sourceOid,
+      entry.controller,
+      [
+        {
+          effect,
+          target: { kind: 'player', player: entry.annihilator.defendingPlayer },
+          ...(entry.sourceIncarnationAtStackCreation === undefined
+            ? {}
+            : { sourceIncarnationAtStackCreation: entry.sourceIncarnationAtStackCreation }),
+        },
+      ],
+      null,
+      null,
+    );
+  }
+  if (entry.afflict !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const effect: Effect = {
+      kind: 'loseLife',
+      amount: entry.afflict.count,
+      target: { kind: 'targetPlayer' },
+    };
+    return applyResolutionEffects(
+      popped,
+      ability.sourceOid,
+      entry.controller,
+      [
+        {
+          effect,
+          target: { kind: 'player', player: entry.afflict.defendingPlayer },
+          ...(entry.sourceIncarnationAtStackCreation === undefined
+            ? {}
+            : { sourceIncarnationAtStackCreation: entry.sourceIncarnationAtStackCreation }),
+        },
+      ],
+      null,
+      null,
+    );
+  }
+  if (entry.ward !== undefined) {
+    const pending = stackUnless(trace.state);
+    if (pending?.kind !== 'ward') {
+      return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    }
+    if (stackAwaitingUnless(trace.state) !== null) return awaitUnless(trace, pending.payer);
+    return finishWardUnless(trace, pending, false, pending.payer);
+  }
   if (entry.delayedCounterPlacement !== undefined) return resolveDelayedCounterPlacement(trace, entry);
+  if (entry.delayedTokenDeparture !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return resolveTokenDeparture(popped, entry.delayedTokenDeparture);
+  }
   if (entry.delayedSpellCopy !== undefined) return resolveDelayedSpellCopy(trace, entry);
+  if (entry.replicateTrigger !== undefined) return resolveReplicate(trace, entry);
+  if (entry.delayedCreatureDeath !== undefined) return resolveDelayedCreatureDeath(trace, entry);
+  if (entry.delayedLifeGainLoss !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const amount = entry.delayedLifeGainLoss.amount;
+    if (amount <= 0) return popped;
+    return loseLife(popped, opponentOf(entry.controller), amount);
+  }
+  if (entry.delayedDeathLifeGain !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    const amount = entry.delayedDeathLifeGain.amount;
+    if (amount <= 0) return popped;
+    return gainLife(popped, entry.controller, amount, false);
+  }
+  if (entry.delayedRebound !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return resolveRebound(popStackEntry(began, entry.oid), entry.delayedRebound, trace.events.length);
+  }
+  if (entry.encodedCipher !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return resolveCipher(
+      popStackEntry(began, entry.oid),
+      entry.encodedCipher,
+      entry.controller,
+      trace.events.length,
+    );
+  }
   const printed = stackedAbilityAt(trace.state, entry);
+  if (
+    ability.index === -1 &&
+    entry.sourceCard?.keywordAbilities?.some((keyword) => keyword.kind === 'crew') === true
+  ) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return applyResolution(
+      began,
+      entry,
+      ability,
+      planResolution(trace.state, [{ kind: 'becomeArtifactCreatureUntilEndOfTurn' }], entry),
+    );
+  }
   if (printed !== undefined && isRegenerationAbility(printed)) {
     const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
     return createRegenerationShield(popStackEntry(began, entry.oid), ability.sourceOid, entry.controller);
   }
   if (printed !== undefined && isSelfTransformAbility(printed)) {
-    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    if (isOptionalTrigger(printed)) return awaitOptionalTrigger(trace, entry);
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    const popped = popStackEntry(began, entry.oid);
     // CR 603.4: the werewolf condition is checked again as the trigger resolves.
     if (printed.kind === 'triggered' && !lastTurnSpellsHold(popped.state, printed)) return popped;
-    return transformSourceOf(popped, entry, ability.sourceOid);
+    const resolved =
+      printed.effects.length === 0
+        ? popped
+        : applyResolution(began, entry, ability, planResolution(trace.state, printed.effects, entry));
+    return resolved.state.result === null ? transformSourceOf(resolved, entry, ability.sourceOid) : resolved;
   }
   if (printed !== undefined && isCounterTriggeringSpellOrAbilityAbility(printed)) {
     const pending = stackUnless(trace.state);
@@ -962,7 +1785,24 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
     if (stackAwaitingUnless(trace.state) !== null) return awaitUnless(trace, pending.payer);
     return finishCounterUnless(trace, pending, false);
   }
-  if (printed !== undefined && isCounterTargetSpellUnlessAbility(printed)) {
+  const modalFirstEffect =
+    printed !== undefined && printed.kind === 'activated' && entry.mode !== null && entry.mode !== undefined
+      ? printed.modes?.[entry.mode]?.effects[0]
+      : undefined;
+  const isModalActivatedCounterUnless =
+    modalFirstEffect?.kind === 'counterSpell' && modalFirstEffect.unlessCost !== undefined;
+  const isTriggeredCounterTargetUnless =
+    printed?.kind === 'triggered' &&
+    printed.effects.length === 1 &&
+    printed.effects[0]?.kind === 'counterSpell' &&
+    printed.effects[0].unlessCost !== undefined &&
+    !('kind' in printed.effects[0].unlessCost);
+  if (
+    printed !== undefined &&
+    (isCounterTargetSpellUnlessAbility(printed) ||
+      isModalActivatedCounterUnless ||
+      isTriggeredCounterTargetUnless)
+  ) {
     const pending = stackUnless(trace.state);
     if (pending?.kind !== 'counterTargetSpell') {
       return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
@@ -991,6 +1831,28 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
   }
   if (printed !== undefined && isOpponentCreatureDiesReturnAbility(printed)) {
     return resolveOpponentCreatureDiesReturn(trace, entry, printed);
+  }
+  if (printed !== undefined && isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(printed)) {
+    const target = entry.targets[0];
+    if (
+      target?.kind !== 'player' ||
+      target.player === entry.controller ||
+      !canPlayerBeTargetedBy(trace.state, target.player, entry.controller)
+    ) {
+      const skipped = emit(trace, {
+        type: 'effectSkipped',
+        oid: entry.oid,
+        index: 0,
+        why: 'target is no longer legal',
+      });
+      return popStackEntry(skipped, entry.oid);
+    }
+    const pending = stackUnless(trace.state);
+    if (pending?.kind !== 'returnOwnedCreatureUnlessOpponentPaysLife') {
+      return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    }
+    if (stackAwaitingUnless(trace.state) !== null) return awaitUnless(trace, pending.payer);
+    return finishReturnOwnedCreatureUnless(trace, pending, false, pending.payer);
   }
   if (printed !== undefined && isSourceLinkedTopFiveExileAbility(printed)) {
     return resolveSourceLinkedTopFiveExile(trace, entry, ability);
@@ -1046,21 +1908,37 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
     return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
   }
   const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+  // CR 603.4 + CR 702.33g / CR 601.2h: whether a spell was kicked or what colors of mana
+  // were spent to cast it is fixed as it was cast and survives via LKI even if the permanent
+  // leaves the battlefield before its ETB resolves.
   if (
     printed.kind === 'triggered' &&
     printed.interveningIf !== undefined &&
-    !conditionHolds(
-      {
-        state: trace.state,
-        battlefield: trace.state.battlefield,
-        map: derivedCharacteristics(trace.state),
-      },
-      printed.interveningIf,
-      ability.sourceOid,
-      entry.controller,
-    )
+    printed.interveningIf.kind !== 'sourceKicked' &&
+    printed.interveningIf.kind !== 'tributeNotPaid' &&
+    printed.interveningIf.kind !== 'manaColorSpent'
   ) {
-    return popStackEntry(began, entry.oid);
+    const holds =
+      printed.interveningIf.kind === 'triggeringPermanentIsCreature'
+        ? entry.triggerContext !== null &&
+          entry.triggerContext !== undefined &&
+          'triggeringCreature' in entry.triggerContext &&
+          entry.triggerContext.triggeringCreature !== undefined &&
+          hasCardType(trace.state, entry.triggerContext.triggeringCreature, 'creature')
+        : conditionHolds(
+            {
+              state: trace.state,
+              battlefield: trace.state.battlefield,
+              map: derivedCharacteristics(trace.state),
+            },
+            printed.interveningIf,
+            ability.sourceOid,
+            entry.controller,
+            entry.sourceBattlefieldIncarnation,
+          );
+    if (!holds) {
+      return popStackEntry(began, entry.oid);
+    }
   }
   if (printed.kind === 'triggered' && printed.triggeringPlayerHandAtMost !== undefined) {
     const context = entry.triggerContext;
@@ -1081,10 +1959,17 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
     trace.state,
     printed.kind === 'activated'
       ? effectsForActivatedAbility(printed, entry.mode)
-      : effectsForTriggeredAbility(printed, entry.mode),
+      : printed.kind === 'exertOnAttack'
+        ? printed.effects
+        : effectsForTriggeredAbility(printed, entry.mode),
     entry,
   );
-  if (isOptionalTrigger(printed) && !fizzled(plan)) return awaitOptionalTrigger(trace, entry);
+  if (
+    (isOptionalTrigger(printed) || (printed.kind === 'exertOnAttack' && printed.optionalTrigger === 'you')) &&
+    !fizzled(plan)
+  ) {
+    return awaitOptionalTrigger(trace, entry);
+  }
   return applyResolution(began, entry, ability, plan);
 }
 
@@ -1240,6 +2125,477 @@ function resolveSiegeDefeat(trace: Trace, entry: StackEntry, ability: AbilityOnS
   );
 }
 
+const GERM_TOKEN: TokenSpec = {
+  name: 'Phyrexian Germ',
+  power: 0,
+  toughness: 0,
+  colors: ['B'],
+  subtypes: ['Phyrexian', 'Germ'],
+  keywords: [],
+};
+
+function resolveBloodthirstGrant(
+  trace: Trace,
+  entry: StackEntry,
+  grant: NonNullable<StackEntry['bloodthirstGrant']>,
+): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const spell = tryObject(popped.state, grant.spell);
+  if (spell?.zone !== 'stack') return popped;
+  return withState(
+    popped,
+    putObject(popped.state, { ...spell, gainedBloodthirst: (spell.gainedBloodthirst ?? 0) + grant.count }),
+  );
+}
+
+function resolveEvokeSacrifice(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const source = tryObject(popped.state, sourceOid);
+  if (
+    entry.evokeSacrifice === undefined ||
+    source?.zone !== 'battlefield' ||
+    (source.incarnation ?? 0) !== entry.evokeSacrifice.incarnation
+  ) {
+    return popped;
+  }
+  return sacrificePermanent(popped, sourceOid, source.controller);
+}
+
+function clearEchoPending(trace: Trace, sourceOid: ObjectId): Trace {
+  const obj = tryObject(trace.state, sourceOid);
+  if (obj === undefined || obj.echoPending !== true) return trace;
+  const updated = { ...obj };
+  delete updated.echoPending;
+  return withState(trace, putObject(trace.state, updated));
+}
+
+function resolveEchoTrigger(trace: Trace, entry: StackEntry): Trace {
+  const pending = stackUnless(trace.state);
+  if (pending?.kind !== 'echo') {
+    return popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  }
+  if (stackAwaitingUnless(trace.state) !== null) return awaitUnless(trace, pending.payer);
+  return finishEchoUnless(trace, pending, false, pending.payer);
+}
+
+function finishEchoUnless(
+  trace: Trace,
+  pending: Extract<TolledStackObject, { readonly kind: 'echo' }>,
+  pay: boolean,
+  player: PlayerId,
+): Trace {
+  const cleared = clearEchoPending(trace, pending.sourceOid);
+  if (pay) {
+    const payment = planPayment(cleared.state, player, pending.cost);
+    if (payment === null) throw new Error(`${player} cannot pay echo on ${pending.entry.oid}`);
+    const paid = executePayment(cleared, player, pending.cost, payment);
+    const recorded = emit(paid, {
+      type: 'unlessPaid',
+      oid: pending.entry.oid,
+      player,
+      source: pending.sourceOid,
+    });
+    return popStackEntry(recorded, pending.entry.oid);
+  }
+  const popped = popStackEntry(
+    emit(cleared, { type: 'resolutionBegan', oid: pending.entry.oid }),
+    pending.entry.oid,
+  );
+  const source = tryObject(popped.state, pending.sourceOid);
+  if (source?.zone !== 'battlefield' || (source.incarnation ?? 0) !== pending.incarnation) return popped;
+  return sacrificePermanent(popped, pending.sourceOid, source.controller);
+}
+
+function resolveCumulativeUpkeepTrigger(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const cu = entry.cumulativeUpkeepTrigger;
+  const source = tryObject(popped.state, sourceOid);
+  if (cu === undefined || source?.zone !== 'battlefield' || (source.incarnation ?? 0) !== cu.incarnation) {
+    return popped;
+  }
+  // CR 702.24a: first put an age counter on this permanent, then sacrifice it unless paid for each age counter.
+  const aged = placeCounters(popped, sourceOid, 'age', 1);
+  const afterAge = tryObject(aged.state, sourceOid);
+  if (afterAge?.zone !== 'battlefield') return aged;
+  const ageCount = counterCount(afterAge.counters, 'age');
+  const controller = entry.controller;
+  const manaCost = cumulativeUpkeepManaCostForAge(cu.ability, ageCount, aged.state, controller);
+  if (manaCost !== undefined && !canPay(aged.state, controller, manaCost)) {
+    return sacrificePermanent(aged, sourceOid, controller);
+  }
+  if (
+    cu.ability.payLife !== undefined &&
+    aged.state.players[controller].life < cu.ability.payLife * ageCount
+  ) {
+    return sacrificePermanent(aged, sourceOid, controller);
+  }
+  return withState(aged, {
+    ...withTurn(aged.state, {
+      priority: null,
+      awaiting: 'resolutionChoice',
+      awaitingPlayer: controller,
+    }),
+    pendingResolutionChoice: {
+      sourceOid,
+      controller,
+      remaining: [],
+      x: null,
+      objectToGraveyard: null,
+      tally: NOTHING_TALLIED,
+      deferredTriggers: [],
+      player: controller,
+      prompt: `Pay cumulative upkeep for ${String(ageCount)} age counter(s) or sacrifice`,
+      options: ['pay', 'sacrifice'],
+      payload: {
+        kind: 'cumulativeUpkeepNonMana',
+        sourceIncarnation: cu.incarnation,
+        ageCount,
+        ability: cu.ability,
+      },
+    },
+  });
+}
+
+function resolveExploitTrigger(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const ex = entry.exploitTrigger;
+  if (ex === undefined) return popped;
+  const controller = entry.controller;
+  const creatures = popped.state.battlefield.filter(
+    (oid) => controllerOf(popped.state, oid) === controller && isCreatureObject(popped.state, oid),
+  );
+  if (creatures.length === 0) return popped;
+  return withState(popped, {
+    ...withTurn(popped.state, {
+      priority: null,
+      awaiting: 'resolutionChoice',
+      awaitingPlayer: controller,
+    }),
+    pendingResolutionChoice: {
+      sourceOid,
+      controller,
+      remaining: [],
+      x: null,
+      objectToGraveyard: null,
+      tally: NOTHING_TALLIED,
+      deferredTriggers: [],
+      player: controller,
+      prompt: 'Exploit: you may sacrifice a creature',
+      options: ['decline', ...creatures.map((id) => `sac:${id}`)],
+      payload: {
+        kind: 'exploitSacrifice',
+        sourceIncarnation: ex.incarnation,
+      },
+    },
+  });
+}
+
+function resolvePartnerWithTrigger(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const pw = entry.partnerWithTrigger;
+  if (pw === undefined) return popped;
+  const controller = entry.controller;
+  const matches = popped.state.players[controller].library.filter(
+    (cardOid) => tryObject(popped.state, cardOid)?.card.name === pw.partnerWith,
+  );
+  if (matches.length === 0) return popped;
+  return withState(popped, {
+    ...withTurn(popped.state, {
+      priority: null,
+      awaiting: 'resolutionChoice',
+      awaitingPlayer: controller,
+    }),
+    pendingResolutionChoice: {
+      sourceOid,
+      controller,
+      remaining: [],
+      x: null,
+      objectToGraveyard: null,
+      tally: NOTHING_TALLIED,
+      deferredTriggers: [],
+      player: controller,
+      prompt: `Partner with ${pw.partnerWith}: put it into your hand from your library?`,
+      options: ['decline', ...matches.map((id) => `take:${id}`)],
+      payload: {
+        kind: 'partnerWithSearch',
+        partnerWith: pw.partnerWith,
+        targetPlayer: controller,
+      },
+    },
+  });
+}
+
+function resolveVanishingTrigger(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const vt = entry.vanishingTrigger;
+  const source = tryObject(popped.state, sourceOid);
+  if (vt === undefined || source?.zone !== 'battlefield' || (source.incarnation ?? 0) !== vt.incarnation) {
+    return popped;
+  }
+  if (vt.kind === 'tick') {
+    const before = counterCount(source.counters, 'time');
+    if (before <= 0) return popped;
+    const removed = removeCounters(popped, sourceOid, 'time', 1).trace;
+    const remaining = counterCount(getObject(removed.state, sourceOid).counters, 'time');
+    return emit(removed, {
+      type: 'timeCounterRemoved',
+      player: source.controller,
+      oid: sourceOid,
+      remaining,
+    });
+  }
+  return sacrificePermanent(popped, sourceOid, source.controller);
+}
+
+function resolveSuspendTrigger(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const { suspendTrigger } = entry;
+  if (suspendTrigger === undefined) return popped;
+  if (suspendTrigger.kind === 'tick') return removeTimeCounter(popped, sourceOid, suspendTrigger.incarnation);
+  const card = tryObject(popped.state, sourceOid);
+  if (
+    card?.zone !== 'exile' ||
+    (card.incarnation ?? 0) !== suspendTrigger.incarnation ||
+    !isCastable(card.card)
+  ) {
+    return popped;
+  }
+  return awaitSuspendFreeCast(popped, entry.controller, sourceOid, card.card);
+}
+
+function resolveHaunt(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const plan = planResolution(trace.state, HAUNT_TARGET_EFFECTS, entry);
+  let current = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+  for (const skipped of plan.illegal) {
+    current = emit(current, {
+      type: 'effectSkipped',
+      oid: entry.oid,
+      index: skipped.index,
+      why: skipped.reason,
+    });
+  }
+  const popped = popStackEntry(current, entry.oid);
+  if (fizzled(plan)) return popped;
+  const target = plan.effects[0]?.target;
+  const { haunt } = entry;
+  const card = tryObject(popped.state, sourceOid);
+  if (
+    haunt === undefined ||
+    target?.kind !== 'permanent' ||
+    card?.zone !== 'graveyard' ||
+    card.token ||
+    (card.incarnation ?? 0) !== haunt.incarnation
+  ) {
+    return popped;
+  }
+  const moved = moveObject(popped, sourceOid, 'exile');
+  const exiled = tryObject(moved.state, sourceOid);
+  const haunted = tryObject(moved.state, target.oid);
+  if (exiled?.zone !== 'exile' || haunted?.zone !== 'battlefield') return moved;
+  return withState(
+    moved,
+    putObject(moved.state, {
+      ...exiled,
+      haunting: { oid: target.oid, incarnation: haunted.incarnation ?? 0 },
+    }),
+  );
+}
+
+function resolveRecurrence(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const { recurrence } = entry;
+  const card = tryObject(popped.state, sourceOid);
+  if (
+    recurrence === undefined ||
+    card?.zone !== 'graveyard' ||
+    card.token ||
+    (card.incarnation ?? 0) !== recurrence.incarnation
+  ) {
+    return popped;
+  }
+  return returnToBattlefieldWithCounter(popped, sourceOid, recurrence.counter);
+}
+
+function resolveTokenAttachEquipment(
+  trace: Trace,
+  entry: StackEntry,
+  sourceOid: ObjectId,
+  tokenSpec: TokenSpec,
+): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const source = tryObject(popped.state, sourceOid);
+  const setCode = source?.card.set.code;
+  const from = popped.events.length;
+  const created = createToken(popped, entry.controller, tokenSpec, setCode);
+  const tokenOid = created.events
+    .slice(from)
+    .flatMap((event) => (event.type === 'tokenCreated' ? [event.oid] : []))[0];
+  if (tokenOid === undefined) return created;
+  if (
+    source?.zone !== 'battlefield' ||
+    entry.sourceBattlefieldIncarnation === undefined ||
+    (source.incarnation ?? 0) !== entry.sourceBattlefieldIncarnation
+  ) {
+    return created;
+  }
+  return attachEquipmentByEffect(created, sourceOid, tokenOid);
+}
+
+/** CR 702.45a: Bushido N gives the creature +N/+N until end of turn. */
+function resolveBushido(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const bushido = entry.bushido;
+  const source = tryObject(popped.state, sourceOid);
+  if (
+    bushido === undefined ||
+    source?.zone !== 'battlefield' ||
+    (source.incarnation ?? 0) !== bushido.incarnation
+  ) {
+    return popped;
+  }
+  const id = continuousEffectId(popped.state.nextId);
+  return withState(popped, {
+    ...popped.state,
+    nextId: popped.state.nextId + 1,
+    continuous: [
+      ...popped.state.continuous,
+      {
+        id,
+        sourceOid,
+        timestamp: popped.state.nextId,
+        duration: 'endOfTurn',
+        enabledWhile: null,
+        affects: onlyObject(sourceOid),
+        kind: 'ptMod',
+        layer: '7c',
+        power: bushido.count,
+        toughness: bushido.count,
+      },
+    ],
+  });
+}
+
+/** CR 702.25a: Flanking gives the blocking creature -1/-1 until end of turn. */
+function resolveFlanking(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const flanking = entry.flanking;
+  const blocker = flanking === undefined ? undefined : tryObject(popped.state, flanking.blockerOid);
+  if (
+    flanking === undefined ||
+    blocker?.zone !== 'battlefield' ||
+    (blocker.incarnation ?? 0) !== flanking.blockerIncarnation
+  ) {
+    return popped;
+  }
+  const id = continuousEffectId(popped.state.nextId);
+  return withState(popped, {
+    ...popped.state,
+    nextId: popped.state.nextId + 1,
+    continuous: [
+      ...popped.state.continuous,
+      {
+        id,
+        sourceOid,
+        timestamp: popped.state.nextId,
+        duration: 'endOfTurn',
+        enabledWhile: null,
+        affects: onlyObject(blocker.oid),
+        kind: 'ptMod',
+        layer: '7c',
+        power: -1,
+        toughness: -1,
+      },
+    ],
+  });
+}
+
+/** CR 702.46a: Soulshift N returns the targeted Spirit card with MV <= N from graveyard to hand. */
+function resolveSoulshift(trace: Trace, entry: StackEntry): Trace {
+  const soulshift = entry.soulshift;
+  if (soulshift === undefined) return popStackEntry(trace, entry.oid);
+  const effects: readonly Effect[] = [
+    {
+      kind: 'returnFromGraveyard',
+      destination: 'hand',
+      target: {
+        kind: 'targetCardInYourGraveyard',
+        filter: { subtypes: ['Spirit'], maxManaValue: soulshift.count },
+      },
+    },
+  ];
+  const plan = planResolution(trace.state, effects, entry);
+  let current = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+  for (const skipped of plan.illegal) {
+    current = emit(current, {
+      type: 'effectSkipped',
+      oid: entry.oid,
+      index: skipped.index,
+      why: skipped.reason,
+    });
+  }
+  const popped = popStackEntry(current, entry.oid);
+  if (fizzled(plan)) return popped;
+  const target = plan.effects[0]?.target;
+  if (target?.kind !== 'card') return popped;
+  const obj = tryObject(popped.state, target.oid);
+  if (obj?.zone !== 'graveyard') return popped;
+  return moveObject(popped, target.oid, 'hand');
+}
+
+/** CR 702.134a: Mentor puts a +1/+1 counter on target attacking creature with lesser power. */
+function resolveMentor(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const mentor = entry.mentor;
+  if (mentor === undefined) return popStackEntry(trace, entry.oid);
+  const effects: readonly Effect[] = [
+    {
+      kind: 'putCounters',
+      counter: 'plusOnePlusOne',
+      count: 1,
+      target: {
+        kind: 'targetCreature',
+        excludeSource: true,
+        filter: { combat: 'attacking', maxPower: mentor.maxPower },
+      },
+    },
+  ];
+  const plan = planResolution(trace.state, effects, entry);
+  let current = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+  for (const skipped of plan.illegal) {
+    current = emit(current, {
+      type: 'effectSkipped',
+      oid: entry.oid,
+      index: skipped.index,
+      why: skipped.reason,
+    });
+  }
+  const popped = popStackEntry(current, entry.oid);
+  if (fizzled(plan)) return popped;
+  const target = plan.effects[0]?.target;
+  if (target?.kind !== 'permanent') return popped;
+  const source = tryObject(popped.state, sourceOid);
+  const liveSourcePower =
+    source?.zone === 'battlefield' && (source.incarnation ?? 0) === mentor.sourceIncarnation
+      ? powerOf(popped.state, sourceOid)
+      : mentor.maxPower + 1;
+  if (powerOf(popped.state, target.oid) >= liveSourcePower) return popped;
+  return placeCounters(popped, target.oid, 'plusOnePlusOne', 1);
+}
+
+/** CR 702.149a: Training puts a +1/+1 counter on this creature. */
+function resolveTraining(trace: Trace, entry: StackEntry, sourceOid: ObjectId): Trace {
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const training = entry.training;
+  const source = tryObject(popped.state, sourceOid);
+  if (
+    training === undefined ||
+    source?.zone !== 'battlefield' ||
+    (source.incarnation ?? 0) !== training.incarnation
+  ) {
+    return popped;
+  }
+  return placeCounters(popped, sourceOid, 'plusOnePlusOne', 1);
+}
+
 /** Resolves one source-incarnation-bound delayed counter placement. */
 function resolveDelayedCounterPlacement(trace: Trace, entry: StackEntry): Trace {
   const delayed = entry.delayedCounterPlacement;
@@ -1249,7 +2605,119 @@ function resolveDelayedCounterPlacement(trace: Trace, entry: StackEntry): Trace 
   if (target?.zone !== 'battlefield' || (target.incarnation ?? 0) !== delayed.targetIncarnation) {
     return popped;
   }
-  return placeCounters(popped, delayed.targetOid, delayed.counter, delayed.count);
+  return placeCounters(popped, delayed.targetOid, delayed.counter, delayed.count, delayed.controller);
+}
+
+/** Resolves a CR 603.7 delayed dies-this-turn trigger independently of its source. */
+function resolveDelayedCreatureDeath(trace: Trace, entry: StackEntry): Trace {
+  const delayed = entry.delayedCreatureDeath;
+  if (delayed === undefined) return trace;
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const since = popped.events.length;
+  const run = (effect: Effect, target: Target | null): Trace =>
+    applyEffect(
+      popped,
+      delayed.sourceOid,
+      delayed.controller,
+      effect,
+      target,
+      since,
+      null,
+      NOTHING_TALLIED,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      delayed.sourceCard,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      delayed.sourceAbilityIndex,
+      delayed.sourceCard,
+    );
+  if (delayed.createTokenOnDeath !== undefined) {
+    return run(
+      {
+        kind: 'createToken',
+        count: delayed.createTokenOnDeath.count,
+        token: tokenSpecFromProfile(delayed.createTokenOnDeath.token),
+      },
+      null,
+    );
+  }
+  const { delayedEffect, diedController } = delayed;
+  switch (delayedEffect.kind) {
+    case 'gainLife':
+      return run({ kind: 'gainLife', amount: delayedEffect.amount, target: { kind: 'noTarget' } }, null);
+    case 'dealDamageToController':
+      return run(
+        { kind: 'dealDamage', amount: delayedEffect.amount, target: { kind: 'targetPlayer' } },
+        { kind: 'player', player: diedController },
+      );
+    case 'exileControllerGraveyard':
+      return run(
+        { kind: 'exileGraveyard', target: { kind: 'targetPlayer' } },
+        { kind: 'player', player: diedController },
+      );
+    case 'givePoisonToController':
+      return run(
+        { kind: 'givePoisonCounters', count: delayedEffect.count, target: { kind: 'targetPlayer' } },
+        { kind: 'player', player: diedController },
+      );
+    case 'returnToOwnersHand': {
+      const died = tryObject(popped.state, delayed.watchedOid);
+      if (died?.zone === 'graveyard' && !died.token) {
+        return moveObject(popped, delayed.watchedOid, 'hand');
+      }
+      return popped;
+    }
+  }
+}
+
+/** CR 702.56a: copies the replicated spell once for each paid replicate cost. */
+function resolveReplicate(trace: Trace, entry: StackEntry): Trace {
+  const replicated = entry.replicateTrigger;
+  if (replicated === undefined || replicated.copies <= 0) return trace;
+  const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  const original = popped.state.stack.find(
+    (item) => item.oid === replicated.spellOid && item.ability === null,
+  );
+  if (original === undefined) return popped;
+  const card = spellCard(popped.state, original);
+  if (card === null || (card.kind !== 'instant' && card.kind !== 'sorcery')) return popped;
+  const hasTargets =
+    original.targets.some((target) => target !== null) ||
+    Object.values(original.multiTargets ?? {}).some((list) => list.length > 0);
+  if (!hasTargets) {
+    let current = popped;
+    for (let i = 0; i < replicated.copies; i += 1) {
+      current = copySpellOnStack(current, replicated.spellOid, {
+        targets: original.targets,
+        ...(original.multiTargets === undefined ? {} : { multiTargets: original.multiTargets }),
+        ...(original.damageAllocations === undefined
+          ? {}
+          : { damageAllocations: original.damageAllocations }),
+        controller: entry.controller,
+      });
+    }
+    return current;
+  }
+  return awaitSpellTargets(
+    popped,
+    replicated.spellOid,
+    entry.controller,
+    replicated.spellOid,
+    'copySpell',
+    [],
+    null,
+    null,
+    NOTHING_TALLIED,
+    [],
+    card,
+    replicated.copies - 1,
+  );
 }
 
 /** Resolves a retained next-spell trigger independently of Chandra's survival. */
@@ -1280,10 +2748,80 @@ function resolveDelayedZoneChange(trace: Trace, entry: StackEntry): Trace {
   const delayed = entry.delayedZoneChange;
   if (delayed === undefined) return trace;
   const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+  if ('when' in delayed) {
+    if (delayed.from === 'battlefield') {
+      const obj = tryObject(popped.state, delayed.targetOid);
+      if (
+        obj === undefined ||
+        obj.zone !== 'battlefield' ||
+        (obj.incarnation ?? 0) !== delayed.targetIncarnation
+      ) {
+        return popped;
+      }
+      return moveObject(popped, delayed.targetOid, delayed.destination);
+    }
+    if (delayed.from === 'exile') {
+      const target = tryObject(popped.state, delayed.targetOid);
+      if (
+        target === undefined ||
+        target.token ||
+        target.zone !== 'exile' ||
+        (target.incarnation ?? 0) !== delayed.targetIncarnation
+      ) {
+        return popped;
+      }
+      const moved = moveObject(popped, delayed.targetOid, 'battlefield', {
+        tapped: false,
+        controller: target.owner,
+      });
+      if (delayed.grantHaste !== true) return moved;
+      const id = continuousEffectId(moved.state.nextId);
+      return withState(moved, {
+        ...moved.state,
+        nextId: moved.state.nextId + 1,
+        continuous: [
+          ...moved.state.continuous,
+          {
+            id,
+            kind: 'abilityChange',
+            layer: '6',
+            affects: objectFilter({ oids: [delayed.targetOid] }),
+            addKeywords: ['haste'],
+            addKeywordAbilities: [],
+            removeKeywords: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+            duration: 'whileSubjectRemains',
+            timestamp: moved.state.nextId,
+            sourceOid: delayed.sourceOid,
+            enabledWhile: null,
+          },
+        ],
+      });
+    }
+    const candidates = [
+      { oid: delayed.targetOid, incarnation: delayed.targetIncarnation },
+      ...(delayed.extraTargets ?? []),
+    ];
+    const entries = candidates
+      .filter(({ oid, incarnation }) => {
+        const obj = tryObject(popped.state, oid);
+        return (
+          obj !== undefined &&
+          !obj.token &&
+          obj.zone === delayed.from &&
+          (obj.incarnation ?? 0) === incarnation
+        );
+      })
+      .map(({ oid }) => ({ oid, entry: { controller: delayed.controller } }));
+    return entries.length === 0 ? popped : moveObjectsToBattlefieldSimultaneously(popped, entries);
+  }
   const target = tryObject(popped.state, delayed.targetOid);
   if (
     target === undefined ||
-    target.token ||
+    (delayed.destination === 'battlefield' && target.token) ||
     target.zone !== delayed.from ||
     (target.incarnation ?? 0) !== delayed.targetIncarnation
   ) {
@@ -1292,13 +2830,20 @@ function resolveDelayedZoneChange(trace: Trace, entry: StackEntry): Trace {
   const moved = moveObject(popped, delayed.targetOid, delayed.destination, {
     tapped: delayed.tapped,
     controller: delayed.under === 'owner' ? target.owner : delayed.controller,
+    ...('transformed' in delayed && delayed.transformed === true ? { transformed: true } : {}),
   });
-  if (delayed.from === 'exile') return moved;
+  if (delayed.from === 'exile' || delayed.from === 'battlefield' || !('counter' in delayed)) return moved;
   const arrived = tryObject(moved.state, delayed.targetOid);
   if (arrived?.zone !== 'battlefield' || (arrived.incarnation ?? 0) !== delayed.targetIncarnation + 1) {
     return moved;
   }
-  const countered = placeCounters(moved, delayed.targetOid, delayed.counter, delayed.count);
+  const countered = placeCounters(
+    moved,
+    delayed.targetOid,
+    delayed.counter,
+    delayed.count,
+    delayed.controller,
+  );
   return grantOnGraveyardArrival(countered, delayed.targetOid, delayed.alsoBecomes, delayed.sourceOid);
 }
 
@@ -1475,6 +3020,19 @@ export function resolveAnswered(trace: Trace, accept: boolean): Trace {
     const popped = popStackEntry(began, entry.oid);
     return awaitReturnAnotherCreatureChoice(popped, ability.sourceOid, entry.controller, candidates);
   }
+  const sourceGone =
+    tryObject(trace.state, ability.sourceOid)?.zone !== 'battlefield' ||
+    (entry.sourceBattlefieldIncarnation !== undefined &&
+      (tryObject(trace.state, ability.sourceOid)?.incarnation ?? 0) !== entry.sourceBattlefieldIncarnation);
+  if ((!accept || sourceGone) && printed?.kind === 'triggered' && printed.declinedEffects !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    return applyResolution(
+      began,
+      entry,
+      ability,
+      planResolution(trace.state, printed.declinedEffects, entry),
+    );
+  }
   if (!accept) {
     const declined = emit(trace, {
       type: 'triggerDeclined',
@@ -1484,25 +3042,93 @@ export function resolveAnswered(trace: Trace, accept: boolean): Trace {
     return popStackEntry(declined, entry.oid);
   }
   let paid = trace;
+  let resolvedEntry = entry;
   if (printed !== undefined && isPaidOptionalTrigger(printed)) {
-    const payment = planPayment(trace.state, entry.controller, printed.optionalControllerPayment.cost);
-    if (payment === null)
-      throw new Error(`${String(entry.controller)} cannot pay ${entry.oid}'s optional cost`);
-    paid = executePayment(trace, entry.controller, printed.optionalControllerPayment.cost, payment);
+    const cost = printed.optionalControllerPayment.cost;
+    if (printed.optionalControllerPayment.payLife !== undefined) {
+      paid = loseLife(paid, entry.controller, printed.optionalControllerPayment.payLife);
+    }
+    if (cost.hasX) {
+      let chosenX = 0;
+      const baseCost = { ...cost, hasX: false };
+      let bestPayment = planPayment(trace.state, entry.controller, baseCost);
+      for (let x = 1; x <= 20; x += 1) {
+        const candidateCost = { ...baseCost, generic: baseCost.generic + x };
+        const candidate = planPayment(trace.state, entry.controller, candidateCost);
+        if (candidate === null) break;
+        chosenX = x;
+        bestPayment = candidate;
+      }
+      if (bestPayment === null) {
+        throw new Error(`${String(entry.controller)} cannot pay ${entry.oid}'s optional X cost`);
+      }
+      paid = executePayment(
+        trace,
+        entry.controller,
+        { ...baseCost, generic: baseCost.generic + chosenX },
+        bestPayment,
+      );
+      resolvedEntry = { ...entry, x: chosenX };
+    } else {
+      const payment = planPayment(trace.state, entry.controller, cost);
+      if (payment === null)
+        throw new Error(`${String(entry.controller)} cannot pay ${entry.oid}'s optional cost`);
+      paid = executePayment(trace, entry.controller, cost, payment);
+    }
   }
-  const began = emit(paid, { type: 'resolutionBegan', oid: entry.oid });
-  if (printed === undefined || !hasAbilityEffects(printed)) return popStackEntry(began, entry.oid);
+  if (printed?.kind === 'triggered' && printed.optionalControllerDiscard !== undefined) {
+    const hand = paid.state.players[entry.controller].hand;
+    if (hand.length === 0) {
+      return popStackEntry(paid, entry.oid);
+    }
+    const cardOid = hand[0]!;
+    paid = moveObject(paid, cardOid, 'graveyard');
+    paid = emit(paid, { type: 'cardsDiscarded', player: entry.controller, oids: [cardOid] });
+  }
+  if (printed?.kind === 'triggered' && printed.optionalSacrificeSelf === true) {
+    const sourceObj = tryObject(paid.state, ability.sourceOid);
+    if (sourceObj?.zone !== 'battlefield') {
+      return popStackEntry(paid, entry.oid);
+    }
+    paid = sacrificePermanent(paid, ability.sourceOid, entry.controller);
+  }
+  const began = emit(paid, { type: 'resolutionBegan', oid: resolvedEntry.oid });
+  if (resolvedEntry.graftEntered !== undefined) {
+    const popped = popStackEntry(began, resolvedEntry.oid);
+    const source = tryObject(popped.state, ability.sourceOid);
+    const entered = tryObject(popped.state, resolvedEntry.graftEntered.oid);
+    if (
+      source?.zone !== 'battlefield' ||
+      (source.incarnation ?? 0) !== resolvedEntry.sourceBattlefieldIncarnation ||
+      counterCount(source.counters, 'plusOnePlusOne') <= 0 ||
+      entered?.zone !== 'battlefield' ||
+      (entered.incarnation ?? 0) !== resolvedEntry.graftEntered.incarnation
+    ) {
+      return popped;
+    }
+    const removed = removeCounters(popped, source.oid, 'plusOnePlusOne', 1).trace;
+    return placeCounters(removed, entered.oid, 'plusOnePlusOne', 1, resolvedEntry.controller);
+  }
+  if (printed !== undefined && isSelfTransformAbility(printed)) {
+    return transformSourceOf(popStackEntry(began, resolvedEntry.oid), resolvedEntry, ability.sourceOid);
+  }
+  if (printed === undefined || !hasAbilityEffects(printed)) return popStackEntry(began, resolvedEntry.oid);
   // Viashino Racketeer's draw is conditional on actually discarding a card.
   // With an empty hand the discard cost cannot be paid, so accepting the UI's
   // optional branch still resolves the trigger without applying either effect.
   if (
     printed.kind === 'triggered' &&
     isOptionalDiscardThenDrawAbility(printed) &&
-    trace.state.players[entry.controller].hand.length === 0
+    trace.state.players[resolvedEntry.controller].hand.length === 0
   ) {
-    return popStackEntry(began, entry.oid);
+    return popStackEntry(began, resolvedEntry.oid);
   }
-  return applyResolution(began, entry, ability, planResolution(trace.state, printed.effects, entry));
+  return applyResolution(
+    began,
+    resolvedEntry,
+    ability,
+    planResolution(trace.state, printed.effects, resolvedEntry),
+  );
 }
 
 /**
@@ -1567,6 +3193,18 @@ function resolveAttach(
 export function resolveTop(trace: Trace): Trace {
   const entry = topOfStack(trace.state);
   if (entry === undefined) return trace;
+  if (entry.momirX !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return resolveMomir(popped, entry.controller, entry.momirX);
+  }
+  if (entry.jhoiraKind !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return resolveJhoira(popped, entry.controller, entry.jhoiraKind);
+  }
+  if (entry.stonehewer !== undefined) {
+    const popped = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    return resolveStonehewer(popped, entry.controller, entry.stonehewer);
+  }
   if (entry.ability !== null) return resolveAbility(trace, entry, entry.ability);
   const object = entry.copiedSpell === undefined ? getObject(trace.state, entry.oid) : null;
   const card = spellCard(trace.state, entry);
@@ -1577,12 +3215,41 @@ export function resolveTop(trace: Trace): Trace {
     if (object === null) throw new Error('a copied permanent spell is outside this stack primitive');
     if (isAuraCard(card)) {
       const target = entry.targets[0] ?? null;
+      if (card.aura.enchant === 'player' || card.aura.enchant === 'opponent') {
+        const legalPlayer =
+          target !== null &&
+          target.kind === 'player' &&
+          (card.aura.enchant !== 'opponent' || target.player !== entry.controller) &&
+          canPlayerBeTargetedBy(trace.state, target.player, entry.controller, entry.oid);
+        if (!legalPlayer) {
+          const fizzledTrace = emit(trace, { type: 'spellFizzled', oid: entry.oid });
+          const popped = popStackEntry(fizzledTrace, entry.oid);
+          return moveObject(popped, entry.oid, 'graveyard');
+        }
+        const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+        const popped = popStackEntry(began, entry.oid);
+        return moveObject(popped, entry.oid, 'battlefield', {
+          chosenX: entry.x ?? 0,
+          auraHostPlayer: target.player,
+        });
+      }
       const legal =
         target !== null &&
         target.kind === 'permanent' &&
-        isLegalAuraHost(trace.state, card, target.oid) &&
+        (object.bestowed !== true ||
+          entry.targetIncarnations?.[0] === undefined ||
+          entry.targetIncarnations[0] === (tryObject(trace.state, target.oid)?.incarnation ?? 0)) &&
+        isLegalAuraHost(trace.state, card, target.oid, entry.controller) &&
         canBeTargetedBy(trace.state, target.oid, entry.oid, entry.controller);
       if (!legal) {
+        if (object.bestowed === true) {
+          const creature = withState(trace, putObject(trace.state, withoutBestow(object)));
+          const popped = popStackEntry(
+            emit(creature, { type: 'resolutionBegan', oid: entry.oid }),
+            entry.oid,
+          );
+          return moveObject(popped, entry.oid, 'battlefield', { chosenX: entry.x ?? 0 });
+        }
         const fizzledTrace = emit(trace, { type: 'spellFizzled', oid: entry.oid });
         const popped = popStackEntry(fizzledTrace, entry.oid);
         return moveObject(popped, entry.oid, 'graveyard');
@@ -1595,6 +3262,9 @@ export function resolveTop(trace: Trace): Trace {
       });
     }
     const current = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
+    if (object.buybackPaid === true) {
+      return moveObject(current, entry.oid, 'hand');
+    }
     return moveObject(current, entry.oid, 'battlefield', { chosenX: entry.x ?? 0 });
   }
 
@@ -1604,17 +3274,36 @@ export function resolveTop(trace: Trace): Trace {
     }
     const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
     const popped = popStackEntry(began, entry.oid);
+    const overloadedEffects = spellEffectsFor(card, null, 'overload');
+    if (!overloadedEffects.some(isOverloadOnlyEffect)) {
+      const steps = (overloadedEffects as readonly Effect[]).map((effect, index) => ({
+        index,
+        effect,
+        target: null,
+      }));
+      return applyResolutionEffects(
+        popped,
+        entry.oid,
+        entry.controller,
+        steps,
+        entry.x,
+        entry.copiedSpell === undefined ? entry.oid : null,
+        undefined,
+        undefined,
+        entry.copiedSpell?.card,
+      );
+    }
     const applied = applyOverloadEffects(
       popped,
       entry.oid,
       entry.controller,
-      spellEffectsFor(card, null, 'overload'),
+      overloadedEffects,
       entry.x,
       entry.copiedSpell?.card,
     );
     return entry.copiedSpell === undefined ? finishResolvedSpell(applied, entry.oid) : applied;
   }
-  const plan = planResolution(trace.state, spellEffectsFor(card, entry.mode, 'ordinary'), entry);
+  const plan = planResolution(trace.state, resolvingSpellEffects(card, entry), entry);
   if (!fizzled(plan)) {
     if (card.may !== undefined) return awaitMay(trace, mayChooser(card.may, entry.controller));
     const tolled = stackAwaitingUnless(trace.state);
@@ -1653,6 +3342,22 @@ function finishSpellResolution(trace: Trace, entry: StackEntry, plan: Resolution
   // The spell leaves the stack before its effects run, so a spell that copies
   // or counts the stack sees the same thing the rules say it sees.
   current = popStackEntry(current, entry.oid);
+  // CR 702.131b: spell with ascend checks 10+ permanents as it resolves before its other instructions.
+  const resolvingCard = entry.copiedSpell?.card ?? tryObject(current.state, entry.oid)?.card;
+  if (
+    resolvingCard?.keywordAbilities?.some((kw) => kw.kind === 'ascend') === true &&
+    current.state.citysBlessing?.includes(entry.controller) !== true
+  ) {
+    const controlledCount = current.state.battlefield.filter(
+      (oid) => controllerOf(current.state, oid) === entry.controller,
+    ).length;
+    if (controlledCount >= 10) {
+      current = withState(current, {
+        ...current.state,
+        citysBlessing: [...(current.state.citysBlessing ?? []), entry.controller],
+      });
+    }
+  }
   return applyResolutionEffects(
     current,
     entry.oid,
@@ -1723,7 +3428,7 @@ export function resolveMayAnswered(trace: Trace, player: PlayerId, accept: boole
   const card = spellCard(trace.state, entry);
   if (card === null) throw new Error(`spell ${entry.oid} has no card`);
   const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
-  const plan = planResolution(trace.state, spellEffectsFor(card, entry.mode, 'ordinary'), entry);
+  const plan = planResolution(trace.state, resolvingSpellEffects(card, entry), entry);
   return finishSpellResolution(began, entry, plan);
 }
 
@@ -1756,14 +3461,23 @@ export function resolveMayAnswered(trace: Trace, player: PlayerId, accept: boole
 export function resolveUnlessAnswered(trace: Trace, player: PlayerId, pay: boolean): Trace {
   const pending = stackUnless(trace.state);
   if (pending === null) return trace;
+  if (pending.kind === 'ward') {
+    return finishWardUnless(trace, pending, pay, player);
+  }
   if (pending.kind === 'counterTriggeringSpellOrAbility' || pending.kind === 'counterTargetSpell') {
     return finishCounterUnless(trace, pending, pay, player);
+  }
+  if (pending.kind === 'echo') {
+    return finishEchoUnless(trace, pending, pay, player);
   }
   if (pending.kind === 'sacrificeSelf') {
     return finishSacrificeSelfUnless(trace, pending, pay, player);
   }
   if (pending.kind === 'sacrificeEnchantedPermanent') {
     return finishSacrificeEnchantedPermanentUnless(trace, pending, pay, player);
+  }
+  if (pending.kind === 'returnOwnedCreatureUnlessOpponentPaysLife') {
+    return finishReturnOwnedCreatureUnless(trace, pending, pay, player);
   }
   const entry = pending.entry;
   // `entry.copiedSpell` first, for `resolveTop`'s reason: a copied spell has no
@@ -1772,17 +3486,96 @@ export function resolveUnlessAnswered(trace: Trace, player: PlayerId, pay: boole
   if (card === null) throw new Error(`spell ${entry.oid} has no card`);
   if (!pay) {
     const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
-    const plan = planResolution(trace.state, spellEffectsFor(card, entry.mode, 'ordinary'), entry);
+    const plan = planResolution(trace.state, resolvingSpellEffects(card, entry), entry);
     return finishSpellResolution(began, entry, plan);
   }
   const payment = planPayment(trace.state, player, pending.cost);
   if (payment === null) throw new Error(`${player} cannot pay the toll on ${entry.oid}`);
   const paid = executePayment(trace, player, pending.cost, payment);
   const recorded = emit(paid, { type: 'unlessPaid', oid: entry.oid, player });
-  const popped = popStackEntry(recorded, entry.oid);
+  const selected = resolvingSpellEffects(card, entry);
+  const counterFollowUp =
+    selected.length === 1 &&
+    selected[0]?.kind === 'counterSpell' &&
+    selected[0].controllerDiscards !== undefined
+      ? selected[0].controllerDiscards
+      : undefined;
+  if (counterFollowUp !== undefined) {
+    return finishSpellResolution(recorded, entry, {
+      effects: [
+        {
+          index: 0,
+          effect: { kind: 'discardCards', count: counterFollowUp, target: { kind: 'targetPlayer' } },
+          target: { kind: 'player', player },
+        },
+      ],
+      illegal: [],
+      hadTargets: true,
+      keptTargets: true,
+    });
+  }
+  const followUpDamage =
+    selected.length === 1 &&
+    selected[0]?.kind === 'counterSpell' &&
+    selected[0].dealXDamageToController === true &&
+    (entry.x ?? 0) > 0
+      ? applyDamage(recorded, [
+          {
+            sourceOid: entry.oid,
+            controller: entry.controller,
+            recipient: { kind: 'player', player },
+            amount: entry.x ?? 0,
+            deathtouch: false,
+            lifelink: false,
+            combat: false,
+            preventable: true,
+            sourceCard: card,
+          },
+        ])
+      : recorded;
+  const remaining = selected.slice(1);
+  if (remaining.length > 0) {
+    const began = emit(followUpDamage, { type: 'resolutionBegan', oid: entry.oid });
+    const plan = planResolution(began.state, remaining, { ...entry, targets: entry.targets.slice(1) });
+    return finishSpellResolution(began, entry, plan);
+  }
+  const popped = popStackEntry(followUpDamage, entry.oid);
   // A copy is not a card and has no graveyard to go to; it ceases to exist
   // where a real spell is moved (CR 707.10).
   return entry.copiedSpell === undefined ? finishResolvedSpell(popped, entry.oid) : popped;
+}
+
+/** Resolves Athreos's owned-creature return trigger after the targeted opponent answers. */
+function finishReturnOwnedCreatureUnless(
+  trace: Trace,
+  pending: Extract<TolledStackObject, { readonly kind: 'returnOwnedCreatureUnlessOpponentPaysLife' }>,
+  pay: boolean,
+  player: PlayerId,
+): Trace {
+  const source = pending.entry.ability?.sourceOid;
+  if (source === undefined) throw new Error(`${pending.entry.oid} is not a triggered ability`);
+  if (pay) {
+    const paid = loseLife(trace, player, pending.lifeCost);
+    const recorded = emit(paid, {
+      type: 'unlessPaid',
+      oid: pending.entry.oid,
+      player,
+      source,
+    });
+    return popStackEntry(recorded, pending.entry.oid);
+  }
+  const began = emit(trace, { type: 'resolutionBegan', oid: pending.entry.oid });
+  const popped = popStackEntry(began, pending.entry.oid);
+  const returning = tryObject(popped.state, pending.returningOid);
+  if (
+    returning === undefined ||
+    returning.token ||
+    returning.zone !== 'graveyard' ||
+    (returning.incarnation ?? 0) !== pending.returningGraveyardIncarnation
+  ) {
+    return popped;
+  }
+  return moveObject(popped, pending.returningOid, 'hand');
 }
 
 /** Resolves Transguild Promenade's retained trigger after its controller answers. */
@@ -1842,6 +3635,69 @@ type CounterTriggerUnless = Extract<
   { readonly kind: 'counterTriggeringSpellOrAbility' | 'counterTargetSpell' }
 >;
 
+/** Resolves a CR 702.21a Ward trigger after an answer or automatic decline. */
+function finishWardUnless(
+  trace: Trace,
+  pending: Extract<TolledStackObject, { readonly kind: 'ward' }>,
+  pay: boolean,
+  player: PlayerId,
+): Trace {
+  const source = pending.entry.ability?.sourceOid;
+  if (source === undefined) throw new Error(`${pending.entry.oid} is not a triggered ability`);
+  if (pay) {
+    let current = trace;
+    if (manaValue(pending.cost) > 0) {
+      const payment = planPayment(current.state, player, pending.cost);
+      if (payment === null) throw new Error(`${player} cannot pay the ward cost on ${pending.entry.oid}`);
+      current = executePayment(current, player, pending.cost, payment);
+    }
+    if (pending.lifeCost > 0) {
+      current = loseLife(current, player, pending.lifeCost);
+    }
+    if (pending.sacrificePermanent !== undefined) {
+      const { kind, count } = pending.sacrificePermanent;
+      const matches = current.state.battlefield
+        .filter((oid) => {
+          if (controllerOf(current.state, oid) !== player) return false;
+          if (kind === 'permanent') return true;
+          if (kind === 'nonlandPermanent') return !hasCardType(current.state, oid, 'land');
+          if (kind === 'creature') return hasCardType(current.state, oid, 'creature');
+          return characteristicsOf(current.state, oid).subtypes.includes('Food');
+        })
+        .slice(0, count);
+      for (const permOid of matches) {
+        current = sacrificePermanent(current, permOid, player);
+      }
+    }
+    const recorded = emit(current, {
+      type: 'unlessPaid',
+      oid: pending.entry.oid,
+      player,
+      source,
+    });
+    const popped = popStackEntry(recorded, pending.entry.oid);
+    if (pending.discardCards > 0) {
+      const effect: Effect = {
+        kind: 'discardCards',
+        count: pending.discardCards,
+        target: { kind: 'targetPlayer' },
+      };
+      return applyResolutionEffects(
+        popped,
+        source,
+        pending.entry.controller,
+        [{ effect, target: { kind: 'player', player } }],
+        null,
+        null,
+      );
+    }
+    return popped;
+  }
+  const began = emit(trace, { type: 'resolutionBegan', oid: pending.entry.oid });
+  const resolved = popStackEntry(began, pending.entry.oid);
+  return counterStackEntry(resolved, pending.triggeringEntry.oid, source);
+}
+
 /** Resolves a retained-stack-object toll after an answer or automatic decline. */
 function finishCounterUnless(
   trace: Trace,
@@ -1861,7 +3717,23 @@ function finishCounterUnless(
       player,
       source,
     });
-    return popStackEntry(recorded, pending.entry.oid);
+    const popped = popStackEntry(recorded, pending.entry.oid);
+    if (pending.kind === 'counterTriggeringSpellOrAbility' && (pending.discardCards ?? 0) > 0) {
+      const effect: Effect = {
+        kind: 'discardCards',
+        count: pending.discardCards!,
+        target: { kind: 'targetPlayer' },
+      };
+      return applyResolutionEffects(
+        popped,
+        source,
+        pending.entry.controller,
+        [{ effect, target: { kind: 'player', player } }],
+        null,
+        null,
+      );
+    }
+    return popped;
   }
   const began = emit(trace, { type: 'resolutionBegan', oid: pending.entry.oid });
   const resolved = popStackEntry(began, pending.entry.oid);
@@ -1896,4 +3768,16 @@ function withSpellCast(
 ): readonly [number, number] {
   const [first, second] = counts ?? [0, 0];
   return player === 0 ? [first + 1, second] : [first, second + 1];
+}
+
+function resolvingSpellEffects(card: Card, entry: StackEntry): readonly Effect[] {
+  const ordinary = spellEffectsFor(card, entry.mode, 'ordinary', entry.kicked);
+  const kicked =
+    entry.kicked !== undefined &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.kickedEffects !== undefined &&
+    !card.kickedEffects.some((effect) => effectChoosesTarget(effect))
+      ? card.kickedEffects
+      : [];
+  return kicked.length === 0 ? ordinary : [...ordinary, ...kicked];
 }

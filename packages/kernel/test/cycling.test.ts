@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { parseCard } from '@mtg/dsl';
+import { mana, parseCard, typecyclingAbility, type CardInput, type TypecyclingWord } from '@mtg/dsl';
 import {
   beginTrace,
+  botSeat,
+  createSession,
+  eventsOfType,
   getObject,
   legalActions,
   moveObject,
   pendingDecision,
   reduce,
+  replaySession,
   scenario,
+  simpleAgent,
+  stateFingerprint,
   validateAction,
   type Action,
   type GameState,
   type ObjectId,
 } from '@mtg/kernel';
-import { creature, ISLAND, MOUNTAIN, lands, instant } from './cards';
+import { creature, FOREST, ISLAND, MOUNTAIN, PLAINS, lands, instant } from './cards';
 
 const CARD = parseCard({
   kind: 'instant',
@@ -265,5 +271,170 @@ describe('cycling payment and resolution', () => {
     expect(validateAction(locked, activation)).not.toBeNull();
     const unlocked = moveObject(beginTrace(locked), lockId, 'graveyard').state;
     expect(validateAction(unlocked, activation)).toBeNull();
+  });
+});
+
+describe('typecycling', () => {
+  const DUAL = parseCard({
+    kind: 'land',
+    id: 'tst-island-swamp-dual',
+    name: 'Probe Dual',
+    rarity: 'rare',
+    set: { code: 'TST', collectorNumber: 9 },
+    producesMana: ['U', 'B'],
+    subtypes: ['Island', 'Swamp'],
+  } as CardInput);
+  const NONBASIC_PLAINS = parseCard({
+    kind: 'land',
+    id: 'tst-nonbasic-plains',
+    name: 'Probe Plains',
+    rarity: 'rare',
+    set: { code: 'TST', collectorNumber: 11 },
+    producesMana: ['W'],
+    subtypes: ['Plains'],
+  } as CardInput);
+  const cycler = (word: TypecyclingWord) =>
+    parseCard({
+      kind: 'creature',
+      id: `tst-${word.toLowerCase().replaceAll(' ', '-')}`,
+      name: 'Probe Cycler',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 10 },
+      colors: [],
+      manaCost: { generic: 3 },
+      power: 2,
+      toughness: 2,
+      subtypes: ['Beast'],
+      abilities: [typecyclingAbility(mana({ generic: 1 }), word)],
+    } as CardInput);
+  const library = [FOREST, ISLAND, DUAL, MOUNTAIN, NONBASIC_PLAINS, PLAINS, creature('Probe Filler', 1, 1)];
+  const opened = (word: TypecyclingWord, cards = library) =>
+    scenario({
+      hands: [[cycler(word), OTHER], []],
+      libraries: [cards, [OTHER]],
+      battlefield: [{ card: FOREST, controller: 0 }],
+    }).state;
+  const namesIn = (state: GameState, oids: readonly ObjectId[]) =>
+    oids.map((oid) => getObject(state, oid).card.name).sort();
+  function searching(state: GameState): GameState {
+    let next = state;
+    for (let guard = 0; guard < 6 && pendingDecision(next)?.kind !== 'searchLibrary'; guard++) {
+      const decision = pendingDecision(next);
+      if (decision?.kind !== 'priority') throw new Error('expected priority');
+      next = reduce(next, { type: 'passPriority', player: decision.player }).state;
+    }
+    return next;
+  }
+  function offered(state: GameState): readonly ObjectId[] {
+    const decision = pendingDecision(state);
+    if (decision?.kind !== 'searchLibrary') throw new Error('no search pending');
+    return decision.cards;
+  }
+
+  it.each([
+    ['Islandcycling', ['Island', 'Probe Dual']],
+    ['Plainscycling', ['Plains', 'Probe Plains']],
+    ['Mountaincycling', ['Mountain']],
+    ['Forestcycling', ['Forest']],
+    ['Swampcycling', ['Probe Dual']],
+    ['Basic landcycling', ['Forest', 'Island', 'Mountain', 'Plains']],
+  ] as const)('%s offers exactly the library cards with that land type', (word, names) => {
+    const state = opened(word);
+    const oid = state.players[0].hand[0]!;
+    const paid = reduce(state, action(state, oid)).state;
+    expect(namesIn(paid, offered(searching(paid)))).toEqual(names);
+  });
+
+  it('pays the discard and mana as costs and searches only on resolution', () => {
+    const state = opened('Islandcycling');
+    const oid = state.players[0].hand[0]!;
+    const paid = reduce(state, action(state, oid));
+    expect(getObject(paid.state, oid).zone).toBe('graveyard');
+    expect(paid.state.players[0].library).toEqual(state.players[0].library);
+    expect(paid.state.stack).toHaveLength(1);
+    expect(paid.state.battlefield.every((id) => getObject(paid.state, id).tapped)).toBe(true);
+    expect(eventsOfType(paid.events, 'librarySearched')).toEqual([]);
+  });
+
+  it('puts the chosen card into hand, shuffles, and leaves the rest of the library', () => {
+    const state = opened('Islandcycling');
+    const oid = state.players[0].hand[0]!;
+    const open = searching(reduce(state, action(state, oid)).state);
+    const dual = offered(open).find((id) => getObject(open, id).card.name === 'Probe Dual')!;
+    const done = reduce(open, { type: 'searchLibrary', player: 0, found: dual });
+    expect(getObject(done.state, dual).zone).toBe('hand');
+    expect(done.state.players[0].hand).toContain(dual);
+    expect(done.state.players[0].library).toHaveLength(library.length - 1);
+    expect(done.state.players[0].library).not.toContain(dual);
+    expect(eventsOfType(done.events, 'librarySearched')).toEqual([
+      { type: 'librarySearched', player: 0, found: true },
+    ]);
+    expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
+    expect(getObject(done.state, oid).zone).toBe('graveyard');
+  });
+
+  it('lets the player find nothing, and finds nothing in a library without the type', () => {
+    const state = opened('Swampcycling', [FOREST, MOUNTAIN, PLAINS]);
+    const oid = state.players[0].hand[0]!;
+    const open = searching(reduce(state, action(state, oid)).state);
+    expect(offered(open)).toEqual([]);
+    const done = reduce(open, { type: 'searchLibrary', player: 0, found: null });
+    expect(done.state.players[0].hand).toEqual([state.players[0].hand[1]]);
+    expect(done.state.players[0].library).toHaveLength(3);
+    expect(eventsOfType(done.events, 'librarySearched')).toEqual([
+      { type: 'librarySearched', player: 0, found: false },
+    ]);
+    expect(eventsOfType(done.events, 'libraryShuffled')).toHaveLength(1);
+  });
+
+  it('is activated only from the hand, not from the graveyard or battlefield', () => {
+    const state = opened('Islandcycling');
+    const oid = state.players[0].hand[0]!;
+    const activation = action(state, oid);
+    const inGraveyard = scenario({
+      graveyards: [[cycler('Islandcycling')], []],
+      libraries: [library, []],
+      battlefield: [{ card: FOREST, controller: 0 }],
+    }).state;
+    expect(legalActions(inGraveyard).some((a) => a.type === 'activateAbility')).toBe(false);
+    expect(validateAction(inGraveyard, { ...activation, oid: inGraveyard.players[0].graveyard[0]! })).toBe(
+      'source is not in your hand',
+    );
+    const onBattlefield = scenario({
+      libraries: [library, []],
+      battlefield: [
+        { card: FOREST, controller: 0 },
+        { card: cycler('Islandcycling'), controller: 0 },
+      ],
+    }).state;
+    expect(legalActions(onBattlefield).some((a) => a.type === 'activateAbility' && a.oid !== undefined)).toBe(
+      false,
+    );
+  });
+
+  it('is activated by a seeded greedy-bot game and replays to the same fingerprint', () => {
+    const deck = (name: string) => ({
+      name,
+      cards: [
+        ...Array.from({ length: 12 }, () => ISLAND),
+        ...Array.from({ length: 6 }, () => FOREST),
+        ...Array.from({ length: 12 }, () => cycler('Islandcycling')),
+      ],
+    });
+    const setup = { seed: 'typecycling/v0', decks: [deck('A'), deck('B')] as const, maximumTurns: 12 };
+    const bots = () => [botSeat(simpleAgent('greedy')), botSeat(simpleAgent('greedy'))] as const;
+    const session = createSession(setup, bots());
+    const discards = eventsOfType(session.events, 'cardsDiscarded');
+    const searches = eventsOfType(session.events, 'librarySearched');
+    expect(discards.length).toBeGreaterThan(0);
+    expect(searches.length).toBeGreaterThan(0);
+    expect(searches.length).toBeLessThanOrEqual(discards.length);
+    const replay = replaySession(setup, bots(), session.choices);
+    expect(stateFingerprint(replay.state)).toBe(stateFingerprint(session.state));
+  });
+
+  it('is not offered without the mana to pay for it', () => {
+    const poor = scenario({ hands: [[cycler('Islandcycling')], []], libraries: [library, []] }).state;
+    expect(legalActions(poor).some((a) => a.type === 'activateAbility')).toBe(false);
   });
 });

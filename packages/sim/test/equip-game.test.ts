@@ -21,7 +21,17 @@ import type { Card, CardInput } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { DeckList } from '@mtg/kernel';
 import type { GameOutcome } from '@mtg/sim';
-import { FIXTURE_DECK_RW, agentSeed, createBot, gameSeed, greedySpec, playSimGame } from '@mtg/sim';
+import {
+  FIXTURE_DECK_RW,
+  agentSeed,
+  createBot,
+  gameSeed,
+  greedyBot,
+  greedySpec,
+  playSimGame,
+  randomBot,
+  searchBot,
+} from '@mtg/sim';
 
 const RUN_SEED = 'equip/sword';
 const GAMES = 10;
@@ -138,5 +148,117 @@ describe('an equip ability in a seeded game', () => {
 
   it('replays identically at the same seed', () => {
     expect(play(0)).toEqual(OUTCOMES[0]);
+  });
+});
+
+describe('explicit Equip {0} (Lightning Greaves) in seeded bot games', () => {
+  const GREAVES: Card = parseCard({
+    kind: 'artifact',
+    id: 'tst-lightning-greaves',
+    name: 'Lightning Greaves',
+    rarity: 'uncommon',
+    set: { code: 'TST', collectorNumber: 643 },
+    manaCost: { generic: 2 },
+    subtypes: ['Equipment'],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: { generic: 0 } },
+        attach: {
+          explicitZeroCost: true,
+          modifications: [
+            { kind: 'grantKeyword', keyword: 'haste' },
+            { kind: 'grantKeyword', keyword: 'shroud' },
+          ],
+        },
+        effects: [],
+      },
+    ],
+  });
+
+  const SWIFT_CAVALIER: Card = parseCard({
+    kind: 'creature',
+    id: 'tst-swift-cavalier',
+    name: 'Swift Cavalier',
+    rarity: 'common',
+    set: { code: 'TST', collectorNumber: 644 },
+    manaCost: { generic: 1, W: 1 },
+    colors: ['W'],
+    keywords: ['flying', 'haste'],
+    power: 2,
+    toughness: 2,
+  });
+
+  function greavesDeck(): DeckList {
+    const cards: Card[] = [];
+    for (let slot = 0; slot < 8; slot += 1) cards.push(GREAVES);
+    const body = squire();
+    for (let slot = 0; slot < 8; slot += 1) cards.push(body);
+    for (let slot = 0; slot < 7; slot += 1) cards.push(SWIFT_CAVALIER);
+    const plains = basicLand('Plains', 'TST', 645);
+    for (let slot = 0; slot < 17; slot += 1) cards.push(plains);
+    return { name: 'Castle Armory', cards };
+  }
+
+  const GREAVES_DECKS: readonly [DeckList, DeckList] = [greavesDeck(), greavesDeck()];
+
+  function maxActivationsPerEquipmentPerStep(outcome: GameOutcome): number {
+    let turn = 0;
+    let step = '';
+    const counts = new Map<string, number>();
+    let max = 0;
+    for (const event of outcome.events ?? []) {
+      if (event.type === 'turnBegan') {
+        turn = event.turn;
+        step = '';
+      } else if (event.type === 'stepBegan') {
+        step = event.step;
+      } else if (event.type === 'abilityActivated') {
+        const key = `${String(turn)}:${step}:${event.oid}`;
+        const next = (counts.get(key) ?? 0) + 1;
+        counts.set(key, next);
+        if (next > max) max = next;
+      }
+    }
+    return max;
+  }
+
+  it('completes bounded games across greedy, random, and search bots and replays deterministically', () => {
+    const pairings = [
+      ['greedy', () => greedyBot('g0'), () => greedyBot('g1')],
+      [
+        'random',
+        (seed: string) => randomBot('r0', `${seed}:0`),
+        (seed: string) => randomBot('r1', `${seed}:1`),
+      ],
+      ['search', () => searchBot('s0'), () => greedyBot('g1')],
+    ] as const;
+
+    for (const [label, makeA, makeB] of pairings) {
+      let totalActivations = 0;
+      for (let index = 0; index < 4; index += 1) {
+        const seed = `equip-zero/${label}/${String(index)}`;
+        const run = (): GameOutcome =>
+          playSimGame({
+            index,
+            seed,
+            decks: GREAVES_DECKS,
+            agents: [makeA(seed), makeB(seed)],
+            startingPlayer: index % 2 === 0 ? 0 : 1,
+            collectEvents: true,
+          });
+        const first = run();
+        expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(
+          first.reason,
+        );
+        expect(first.turns).toBeGreaterThan(0);
+        expect(maxActivationsPerEquipmentPerStep(first)).toBeLessThanOrEqual(2);
+        totalActivations += (first.events ?? []).filter((event) => event.type === 'abilityActivated').length;
+        if (index === 0) {
+          expect(run()).toEqual(first);
+        }
+      }
+      expect(totalActivations).toBeGreaterThan(0);
+    }
   });
 });

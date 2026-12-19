@@ -15,7 +15,7 @@
  */
 import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { Battlefield } from './Battlefield';
+import { Battlefield, isBattlefieldCrowded } from './Battlefield';
 import type { BattlefieldProps } from './Battlefield';
 import { AvatarZone } from './AvatarZone';
 import type { AvatarZoneProps } from './AvatarZone';
@@ -30,6 +30,8 @@ import { Graveyard } from './Graveyard';
 import type { GraveyardProps } from './Graveyard';
 import { Hand } from './Hand';
 import type { HandProps } from './Hand';
+import { LandStation } from './LandStation';
+import type { LandStationProps } from './LandStation';
 import { podRow, podTile } from './PodRow';
 import { SeatPod } from './SeatPod';
 import type { SeatPodProps } from './SeatPod';
@@ -68,6 +70,8 @@ export interface BoardSide {
    */
   readonly commandZone?: CommandZoneProps;
   readonly avatars?: AvatarZoneProps;
+  /** Battle Box / Danger Room outside-the-game land station for this seat. */
+  readonly landStation?: LandStationProps;
   /**
    * The top of the seat's library while it is public, drawn in the same panel
    * as the command zone and supplied only while the engine reveals it
@@ -161,6 +165,8 @@ export interface BoardProps {
    * decision, and a replay frame passes nothing and gets the board it had.
    */
   readonly askFlyout?: ReactNode;
+  readonly handCast?: ReactNode;
+  readonly podControls?: ReactNode;
   /**
    * Drawn over the seam between the two battlefields while the game is paused.
    *
@@ -294,6 +300,9 @@ export interface BoardProps {
    * `data-active` on a lane already follows.
    */
   readonly railCollapsed?: boolean;
+  /** Collapses the command zone panel on seats that carry one. */
+  readonly commandCollapsed?: boolean;
+  readonly onToggleCommand?: () => void;
   /**
    * Whether the table is choosing a target, written to `data-aiming` on the mat.
    *
@@ -343,9 +352,20 @@ interface NearLane {
   readonly steps: ReactNode;
   readonly seam: ReactNode;
   readonly seamStyle: Readonly<Record<string, string>> | undefined;
+  readonly handCast: ReactNode;
 }
 
-function side(props: BoardSide, seat: BoardSeat, near: NearLane | null = null): ReactElement {
+interface CommandToggle {
+  readonly collapsed: boolean;
+  readonly toggle: () => void;
+}
+
+function side(
+  props: BoardSide,
+  seat: BoardSeat,
+  near: NearLane | null = null,
+  command: CommandToggle | null = null,
+): ReactElement {
   return createElement(
     'div',
     {
@@ -356,10 +376,12 @@ function side(props: BoardSide, seat: BoardSeat, near: NearLane | null = null): 
       // The attribute the command sheet turns the column into a grid on; absent
       // on a side with no zone so the standard table's cascade is untouched.
       ...(props.commandZone === undefined ? {} : { 'data-command-zone': 'true' }),
-      // The panel column exists while either zone is drawn in it.
-      ...(props.commandZone === undefined && props.avatars === undefined && props.libraryTop === undefined
+      ...(props.commandZone === undefined && props.libraryTop === undefined
         ? {}
         : { 'data-side-panel': 'true' }),
+      ...(seat === 'you' && props.avatars?.cards[0] !== undefined
+        ? { 'data-has-avatar-action': 'true' }
+        : {}),
       // Written together or not at all: the attribute is what the stylesheet
       // selects on and the style is the number it reads, and a lane carrying one
       // without the other is a rule with no value or a value no rule reads.
@@ -367,16 +389,73 @@ function side(props: BoardSide, seat: BoardSeat, near: NearLane | null = null): 
         ? {}
         : { 'data-seam': 'true', style: near.seamStyle }),
     },
-    createElement(Battlefield, props.battlefield),
-    props.commandZone === undefined ? null : createElement(CommandZone, props.commandZone),
-    props.avatars === undefined ? null : createElement(AvatarZone, props.avatars),
+    createElement(Battlefield, { ...props.battlefield, drawnLabel: props.status.name }),
+    props.commandZone === undefined
+      ? null
+      : createElement(CommandZone, {
+          ...props.commandZone,
+          ...(command === null ? {} : { collapsed: command.collapsed, onToggleCollapse: command.toggle }),
+        }),
     props.libraryTop === undefined ? null : createElement(LibraryTop, props.libraryTop),
     // Between the two zones, which is the whole of `mtg-rgc.6`: the bar is the
     // seam between what is on the table and what you are holding.
     near?.steps ?? null,
+    // Battle Box land station strip/drawer: sits cleanly between the step bar and hand.
+    seat === 'you' && props.landStation !== undefined ? createElement(LandStation, props.landStation) : null,
     // And under the bar, on the hand's own edge, which is the edge it moves.
     near?.seam ?? null,
     props.hand === undefined ? null : createElement(Hand, props.hand),
+    seat === 'you' ? avatarAction(props.avatars) : null,
+    near?.handCast ?? null,
+  );
+}
+
+function avatarActionLabel(name: string): string {
+  if (/^momir\b/i.test(name)) return 'Momir';
+  if (/^jhoira\b/i.test(name)) return 'Jhoira';
+  return name.split(',')[0]?.trim() || name;
+}
+
+function isActivatableAvatar(name: string): boolean {
+  return !/^stonehewer\b/i.test(name);
+}
+
+function avatarAction(avatars: AvatarZoneProps | undefined): ReactElement | null {
+  if (avatars === undefined) return null;
+  const entries = avatars.cards.filter((entry) => isActivatableAvatar(entry.card.name));
+  if (entries.length === 0) return null;
+  const buttons = entries.map((entry) => {
+    const ready = entry.playable === true && entry.picked !== true;
+    const label = avatarActionLabel(entry.card.name);
+    return createElement(
+      'button',
+      {
+        key: entry.key,
+        type: 'button',
+        className: 'mtg-btn mtg-avatar-action',
+        'data-avatar-key': entry.key,
+        'data-ready': ready ? 'true' : 'false',
+        disabled: !ready,
+        'aria-label': `Activate ${entry.card.name}`,
+        onClick: (): void => {
+          if (!ready) return;
+          avatars.onSelect?.(entry);
+        },
+      },
+      createElement('span', { className: 'mtg-avatar-action__glyph', 'aria-hidden': true }, '✦'),
+      createElement('span', null, label),
+    );
+  });
+  if (buttons.length === 1) return buttons[0]!;
+  return createElement(
+    'div',
+    {
+      className: 'mtg-avatar-actions',
+      'data-any-ready': entries.some((entry) => entry.playable === true && entry.picked !== true)
+        ? 'true'
+        : 'false',
+    },
+    ...buttons,
   );
 }
 
@@ -389,11 +468,15 @@ function side(props: BoardSide, seat: BoardSeat, near: NearLane | null = null): 
 function zoneStrips(props: BoardSide, seat: BoardSeat): readonly ReactElement[] {
   const graveyard = props.graveyard;
   const exile = props.exile;
+  const opponentStation = seat === 'opponent' ? props.landStation : undefined;
   return [
     ...(graveyard === undefined
       ? []
       : [createElement(Graveyard, { key: `${seat}-graveyard`, seat, ...graveyard })]),
     ...(exile === undefined ? [] : [createElement(Exile, { key: `${seat}-exile`, seat, ...exile })]),
+    ...(opponentStation === undefined
+      ? []
+      : [createElement(LandStation, { key: `${seat}-land-station`, ...opponentStation, compact: true })]),
   ];
 }
 
@@ -438,13 +521,13 @@ function pod(props: BoardSide, seat: BoardSeat): readonly ReactElement[] {
  * drawn from the band's remainder rather than from the position it was given:
  * the creatures the seam is holding are not also standing in the row.
  */
-function opponents(table: BoardPod, primary: BoardSide): ReactElement {
+function opponents(table: BoardPod, primary: BoardSide, command: CommandToggle | null = null): ReactElement {
   const tile = (seat: number, from: BoardSide, isPrimary: boolean): ReactElement =>
     podTile({
       seat,
       status: from.status,
       primary: isPrimary,
-      body: side({ ...from, battlefield: { ...from.battlefield, tile: true } }, 'opponent'),
+      body: side({ ...from, battlefield: { ...from.battlefield, tile: true } }, 'opponent', null, command),
       zones: zoneStrips(from, 'opponent'),
     });
   const others = table.others.map((other) => tile(other.seat, other.side, false));
@@ -461,8 +544,28 @@ export function Board(props: BoardProps): ReactElement {
   // the band is the element it is positioned against; `./CombatZone.ts` says why
   // that is one arrangement rather than two. `beat` rides the same spread for
   // the same reason and is already in `props`.
-  const combat = combatTable({ ...props, stack: createElement(StackZone, props.stack) });
+  const hasStack = props.stack.entries.length > 0;
+  const combat = combatTable({ ...props, stack: createElement(StackZone, props.stack), hasStack });
   const table = props.pod;
+  const command: CommandToggle | null =
+    props.onToggleCommand === undefined
+      ? null
+      : { collapsed: props.commandCollapsed === true, toggle: props.onToggleCommand };
+  const avatars =
+    props.you.avatars === undefined ? [] : [createElement(AvatarZone, { key: 'you', ...props.you.avatars })];
+  const crowded =
+    isBattlefieldCrowded(combat.you.battlefield.permanents) ||
+    (table === undefined && isBattlefieldCrowded(combat.opponent.battlefield.permanents));
+  const hasSteps = props.steps !== undefined && props.steps !== null;
+  const hasLibraryTop =
+    props.you.libraryTop !== undefined ||
+    props.opponent.libraryTop !== undefined ||
+    (table?.others.some((other) => other.side.libraryTop !== undefined) ?? false);
+  const hasSidePanel =
+    hasLibraryTop ||
+    props.you.commandZone !== undefined ||
+    props.opponent.commandZone !== undefined ||
+    (table?.others.some((other) => other.side.commandZone !== undefined) ?? false);
   return createElement(
     'div',
     {
@@ -470,6 +573,13 @@ export function Board(props: BoardProps): ReactElement {
       'data-ask': props.askCollapsed === true ? 'shut' : 'open',
       'data-rail': props.railCollapsed === true ? 'shut' : 'open',
       'data-aiming': props.aiming === true ? 'true' : 'false',
+      'data-combat': combat.active ? 'true' : 'false',
+      ...(crowded ? { 'data-crowded': 'true' } : {}),
+      ...(hasSteps ? { 'data-has-steps': 'true' } : {}),
+      ...(hasLibraryTop ? { 'data-has-library-top': 'true' } : {}),
+      ...(hasSidePanel ? { 'data-has-side-panel': 'true' } : {}),
+      ...(props.you.exile !== undefined ? { 'data-has-you-exile': 'true' } : {}),
+      ...(props.opponent.exile !== undefined ? { 'data-has-opp-exile': 'true' } : {}),
       // Written only at a pod, so a duel's markup is the one it always was and a
       // sheet can select the arm that has a rail and a row without a class.
       ...(table === undefined ? {} : { 'data-pod': String(table.rail.seats.length) }),
@@ -486,24 +596,45 @@ export function Board(props: BoardProps): ReactElement {
         : [createElement(SeatRail, { key: 'rail', ...table.rail })]),
       props.prompt ?? null,
       ...pod(props.you, 'you'),
+      props.podControls ?? null,
     ),
     createElement(
       'div',
-      { className: 'mtg-board__lanes' },
+      {
+        className: 'mtg-board__lanes',
+        ...(hasStack ? { 'data-has-stack': 'true' } : {}),
+      },
       // The seam holds the creatures fighting over it, so the two lanes are
       // drawn from what is left after it has taken them (`./CombatZone.ts`).
       // Combat belongs to the table rather than to either row: CR 508 declares
       // an attacker against the *defending player*, which is a fact about both
       // halves and about neither.
-      table === undefined ? side(combat.opponent, 'opponent') : opponents(table, combat.opponent),
+      table === undefined
+        ? side(combat.opponent, 'opponent', null, command)
+        : opponents(table, combat.opponent, command),
       combat.band,
-      side(combat.you, 'you', {
-        steps: props.steps ?? null,
-        seam: props.seam ?? null,
-        seamStyle: props.seamStyle,
-      }),
+      side(
+        combat.you,
+        'you',
+        {
+          steps: props.steps ?? null,
+          seam: props.seam ?? null,
+          seamStyle: props.seamStyle,
+          handCast: props.handCast ?? null,
+        },
+        command,
+      ),
       props.askFlyout ?? null,
     ),
-    createElement('div', { className: 'mtg-board__rail' }, props.railHead ?? null, props.rail ?? null),
+    createElement(
+      'div',
+      {
+        className: 'mtg-board__rail',
+        ...(avatars.length > 0 ? { 'data-has-avatars': 'true' } : {}),
+      },
+      props.railHead ?? null,
+      avatars.length === 0 ? null : createElement('div', { className: 'mtg-rail-avatars' }, ...avatars),
+      props.rail ?? null,
+    ),
   );
 }

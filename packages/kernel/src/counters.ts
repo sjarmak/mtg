@@ -1,12 +1,13 @@
 /** Immutable counter placement/removal and the events those game actions expose. */
-import type { CounterKind } from '@mtg/dsl';
+import { COUNTER_KINDS, type CounterKind } from '@mtg/dsl';
 import { addCounters, counterCount, setCounterCount } from './continuous';
-import type { ObjectId } from './ids';
-import { hasCardType } from './layers';
+import type { ObjectId, PlayerId } from './ids';
+import { abilitiesOf, hasCardType, isCreatureObject } from './layers';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
 import { applyReplacements } from './replacement';
 import { removeDefenseCounters } from './siege';
 import type { GameState } from './state';
-import { tryObject } from './zones';
+import { getObject, tryObject } from './zones';
 import type { Trace } from './trace';
 import { emit, withState } from './trace';
 import { withObjects } from './object-table';
@@ -28,26 +29,82 @@ function reportCounterTotals(trace: Trace, oid: ObjectId, kind: CounterKind): Tr
 }
 
 /** Put counters on a live permanent; a departed object receives nothing. */
-export function placeCounters(trace: Trace, oid: ObjectId, kind: CounterKind, count: number): Trace {
+export function placeCounters(
+  trace: Trace,
+  oid: ObjectId,
+  kind: CounterKind,
+  count: number,
+  by?: PlayerId,
+): Trace {
   if (!Number.isInteger(count) || count <= 0) return trace;
   const object = tryObject(trace.state, oid);
   if (object === undefined || object.zone !== 'battlefield') return trace;
+  if (
+    abilitiesOf(trace.state, oid).some(
+      (ability) => ability.kind === 'static' && ability.modification.kind === 'cantHaveCounters',
+    ) ||
+    (kind === 'minusOneMinusOne' &&
+      isCreatureObject(trace.state, oid) &&
+      staticPlayerRuleApplies(trace.state, object.controller, 'creaturesYouControlCantHaveMinusOneMinusOneCounters'))
+  ) {
+    return trace;
+  }
+  if (
+    staticPlayerRuleApplies(trace.state, object.controller, 'permanentsCantHaveCountersPutOnThem') &&
+    (hasCardType(trace.state, oid, 'artifact') ||
+      hasCardType(trace.state, oid, 'creature') ||
+      hasCardType(trace.state, oid, 'enchantment') ||
+      hasCardType(trace.state, oid, 'land'))
+  ) {
+    return trace;
+  }
+  let adjustedCount = count;
+  if (kind === 'minusOneMinusOne' && isCreatureObject(trace.state, oid)) {
+    const reducers = staticPlayerRuleInstances(
+      trace.state,
+      object.controller,
+      'minusOneCountersOnYourCreaturesMinusOne',
+    ).length;
+    adjustedCount = Math.max(0, adjustedCount - reducers);
+    if (adjustedCount <= 0) return trace;
+  }
   const replacement = applyReplacements(trace.state, {
     kind: 'counterPlacement',
     oid,
     controller: object.controller,
     counter: kind,
-    count,
+    count: adjustedCount,
   });
   const event = replacement.event;
   if (event === null || event.kind !== 'counterPlacement' || event.count <= 0) return trace;
-  const counters = addCounters(object.counters, kind, event.count);
+  const hardenedBonus =
+    kind === 'plusOnePlusOne' && hasCardType(trace.state, oid, 'creature')
+      ? staticPlayerRuleInstances(trace.state, object.controller, 'extraPlusOneCounterOnCreatures').length
+      : 0;
+  const finalCount = event.count + hardenedBonus;
+  const counters = addCounters(object.counters, kind, finalCount);
+  const prevPlusOne = trace.state.turn.putPlusOneCounterOnOwnPermanentThisTurn ?? [];
+  const nextTurn =
+    kind === 'plusOnePlusOne' && !prevPlusOne.includes(object.controller)
+      ? {
+          ...trace.state.turn,
+          putPlusOneCounterOnOwnPermanentThisTurn: [...prevPlusOne, object.controller],
+        }
+      : trace.state.turn;
   const state: GameState = {
     ...trace.state,
+    turn: nextTurn,
     replacements: replacement.replacements,
     objects: withObjects(trace.state.objects, { [oid]: { ...object, counters } }),
   };
-  return reportCounterTotals(withState(trace, state), oid, kind);
+  const reported = reportCounterTotals(withState(trace, state), oid, kind);
+  return emit(reported, {
+    type: 'countersPlaced',
+    oid,
+    counter: kind,
+    count: finalCount,
+    by: by ?? object.controller,
+  });
 }
 
 export interface CounterRemoval {
@@ -92,6 +149,20 @@ export function removeCounters(
     trace: defenseRemoval?.defeated === true ? emit(reported, { type: 'battleDefeated', oid }) : reported,
     removed,
   };
+}
+
+/** CR 122.1: remove all counters of every kind from one battlefield permanent. */
+export function removeAllCounters(trace: Trace, oid: ObjectId): Trace {
+  const object = tryObject(trace.state, oid);
+  if (object === undefined || object.zone !== 'battlefield') return trace;
+  let current = trace;
+  for (const kind of COUNTER_KINDS) {
+    const available = counterCount(getObject(current.state, oid).counters, kind);
+    if (available > 0) {
+      current = removeCounters(current, oid, kind, available).trace;
+    }
+  }
+  return current;
 }
 
 /** CR 704.5q removes opposing P/T counters simultaneously from one permanent. */

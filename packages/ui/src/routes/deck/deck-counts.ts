@@ -107,11 +107,8 @@ export function deckColorsNote(colors: readonly string[]): string {
  * Constructed has no pool and never prints this.
  */
 export function poolSizeNote(size: number): string {
-  return `Pool of ${plural(size, 'card')}`;
+  return `Pool ${String(size)}`;
 }
-
-/** What the cards still in the pool are, in the words the pane says them in. */
-export const POOL_SIDEBOARD_CLAUSE = 'which is your sideboard';
 
 /**
  * The pool pane's line: how big the pool is, how much of it is not in the deck,
@@ -137,5 +134,5 @@ export const POOL_SIDEBOARD_CLAUSE = 'which is your sideboard';
  * and moves as cards are picked. MTGO keeps calling it the card pool too.
  */
 export function poolPaneNote(size: number, outside: number): string {
-  return `${poolSizeNote(size)} · ${String(outside)} not in the deck, ${POOL_SIDEBOARD_CLAUSE}`;
+  return `${poolSizeNote(size)} · Sideboard ${String(outside)}`;
 }

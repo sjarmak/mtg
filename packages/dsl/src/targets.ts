@@ -145,7 +145,7 @@
  * an absent one.
  */
 import { z } from 'zod';
-import { MAX_FILTER_MANA_VALUE } from './card-filter';
+import { MAX_FILTER_MANA_VALUE, MAX_FILTER_POWER } from './card-filter';
 import { CounterKindSchema } from './counters';
 import {
   CARD_TYPE_FILTERABLE_TARGETS,
@@ -159,11 +159,13 @@ import {
 import {
   CardKindSchema,
   ColorSchema,
+  KEYWORD_ABILITY_KINDS,
   KeywordSchema,
   ModelTargetKindSchema,
   SupertypeSchema,
   TargetCombatRoleSchema,
   TargetKindSchema,
+  type Color,
 } from './vocabulary';
 
 export {
@@ -204,13 +206,68 @@ export const TargetRestrictionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('untapped') }),
   z.strictObject({ kind: z.literal('withKeyword'), keyword: KeywordSchema }),
   z.strictObject({ kind: z.literal('withoutKeyword'), keyword: KeywordSchema }),
-  z.strictObject({ kind: z.literal('withCounter'), counter: CounterKindSchema }),
+  z.strictObject({
+    kind: z.literal('withCounter'),
+    counter: CounterKindSchema,
+    printedThatHas: z.literal(true).optional(),
+  }),
   z.strictObject({
     kind: z.literal('maxToughness'),
     toughness: z.number().int().min(0).max(MAX_TARGET_RESTRICTION_TOUGHNESS),
   }),
+  z.strictObject({
+    kind: z.literal('minToughness'),
+    toughness: z.number().int().min(1).max(MAX_TARGET_RESTRICTION_TOUGHNESS),
+  }),
   /** Rix Maadi Guildmage's live per-turn player-state qualification. */
   z.strictObject({ kind: z.literal('playerLostLifeThisTurn') }),
+  /** Evil Twin's source-relative name comparison on creature targets. */
+  z.strictObject({ kind: z.literal('sameNameAsSource') }),
+  /** CR 601.2c: target creature's toughness is strictly less than the source's current power. */
+  z.strictObject({ kind: z.literal('toughnessLessThanSourcePower') }),
+  /** CR 601.2c: target creature's current power and toughness are not equal. */
+  z.strictObject({ kind: z.literal('powerNotEqualToughness') }),
+  /** Admiral Beckett Brass: permanent controlled by a player dealt combat damage by N+ creatures of subtype this turn. */
+  z.strictObject({
+    kind: z.literal('controllerDealtCombatDamageBySubtypeAtLeast'),
+    subtype: z.string().min(1).max(40),
+    count: z.int().min(1).max(20),
+  }),
+  /** CR 601.2c / 608.2b: creature with the greatest power among creatures its controller controls. */
+  z.strictObject({ kind: z.literal('greatestPowerAmongControlled') }),
+  /** CR 509.1: target creature currently blocking or blocked by the source creature (Steadfast Armasaur). */
+  z.strictObject({ kind: z.literal('blockingOrBlockedBySource') }),
+  /** CR 510: permanent controlled by a player dealt combat damage by at least N creatures of `subtype` this turn (Admiral Beckett Brass). */
+  z.strictObject({
+    kind: z.literal('controlledByPlayerDealtCombatDamageBySubtypeThisTurn'),
+    subtype: z.string().min(1),
+    atLeast: z.int().min(1),
+  }),
+  /** Source-relative power ceiling (CR 608.2h): target creature with power less than or equal to source's power. */
+  z.strictObject({ kind: z.literal('maxPowerSourcePower') }),
+  /** Combat-history qualification: target creature that attacked or blocked this turn. */
+  z.strictObject({ kind: z.literal('attackedOrBlockedThisTurn') }),
+  /** CR 608.2h: target creature with power strictly less than the source's current power (Unliving Psychopath). */
+  z.strictObject({ kind: z.literal('powerLessThanSourcePower') }),
+  /** CR 601.2c: target creature with total power and toughness N or less (Cut Down). */
+  z.strictObject({
+    kind: z.literal('maxPowerPlusToughness'),
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_TARGET_RESTRICTION_POWER * 2),
+  }),
+  /** CR 601.2c: target creature with the greatest power among creatures on the battlefield (Topple). */
+  z.strictObject({ kind: z.literal('greatestPowerOnBattlefield') }),
+  /** CR 509.1: target creature currently blocking the source creature (Knight of Dusk). */
+  z.strictObject({ kind: z.literal('blockingSource') }),
+  /** CR 509.1: target creature the source creature is currently blocking (Wall of Corpses). */
+  z.strictObject({ kind: z.literal('blockedBySource') }),
+  /** CR 506.4: target creature attacking you or a planeswalker you control (Soul Snare). */
+  z.strictObject({ kind: z.literal('attackingYouOrYourPlaneswalker') }),
+  /** CR 122.1: target creature with no counters on it (Heartless Act). */
+  z.strictObject({ kind: z.literal('noCounters') }),
 ]);
 
 export type TargetRestriction = z.infer<typeof TargetRestrictionSchema>;
@@ -374,7 +431,10 @@ export const SharedFilterSchema = z.strictObject({
   excludeCardTypes: z.array(CardKindSchema).min(1).optional(),
   supertypes: z.array(SupertypeSchema).min(1).optional(),
   excludeSupertypes: z.array(SupertypeSchema).min(1).optional(),
+  /** CR 700.6: matches artifacts, legendaries, and Sagas. */
+  historic: z.literal(true).optional(),
   subtypes: z.array(z.string()).min(1).optional(),
+  excludeSubtypes: z.array(z.string()).min(1).optional(),
   colors: z.array(ColorSchema).min(1).optional(),
   excludeColors: z.array(ColorSchema).min(1).optional(),
   monocolored: z
@@ -383,30 +443,146 @@ export const SharedFilterSchema = z.strictObject({
         '"monocolored" is either true or absent; false is a second spelling of an ordinary color-unrestricted filter',
     })
     .optional(),
+  multicolored: z
+    .literal(true, {
+      error:
+        '"multicolored" is either true or absent; false is a second spelling of an ordinary color-unrestricted filter',
+    })
+    .optional(),
   keywords: z.array(KeywordSchema).min(1).optional(),
   excludeKeywords: z.array(KeywordSchema).min(1).optional(),
   combat: TargetCombatRoleSchema.optional(),
+  /** Live face-down status (CR 708). */
+  faceDown: z.literal(true).optional(),
+  /** Live colorless characteristic (zero colors, CR 105.2c). */
+  colorless: z.literal(true).optional(),
+  /** Live presence of at least one +1/+1 counter on the permanent. */
+  plusOneCounter: z.literal(true).optional(),
+  /** Live battlefield permanent is currently tapped. */
+  tapped: z.literal(true).optional(),
   /** Live battlefield incarnation has dealt nonzero damage during the current turn. */
   dealtDamageThisTurn: z.literal(true).optional(),
+  /** Live battlefield incarnation has dealt nonzero damage to the effect's controller this turn. */
+  dealtDamageToYouThisTurn: z.literal(true).optional(),
+  wasDealtDamageThisTurn: z.literal(true).optional(),
+  levelUp: z.literal(true).optional(),
   /** Current mana value on the battlefield; printed mana value elsewhere. */
   maxManaValue: z.number().int().min(0).max(MAX_FILTER_MANA_VALUE).optional(),
+  minManaValue: z.number().int().min(1).max(MAX_FILTER_MANA_VALUE).optional(),
+  minPower: z.number().int().min(1).max(MAX_FILTER_POWER).optional(),
+  maxPower: z.number().int().min(0).max(MAX_FILTER_POWER).optional(),
+  minToughness: z.number().int().min(1).max(MAX_FILTER_POWER).optional(),
+  maxToughness: z.number().int().min(0).max(MAX_FILTER_POWER).optional(),
+  /** Matches creatures with power <= N OR toughness <= N (Tetsuko Umezawa, Fugitive). */
+  maxPowerOrToughness: z.number().int().min(0).max(MAX_FILTER_POWER).optional(),
+  /** Matches creatures with power >= N OR toughness >= N (Repel Calamity). */
+  minPowerOrToughness: z.number().int().min(1).max(MAX_FILTER_POWER).optional(),
+  /** Restricts matches to token permanents on the battlefield. */
+  token: z.literal(true).optional(),
+  /** Restricts matches to nontoken permanents on the battlefield. */
+  nontoken: z.literal(true).optional(),
+  /** Exact mana value match (e.g., Isolate: permanent with mana value 1). */
+  exactManaValue: z.number().int().min(0).max(MAX_FILTER_MANA_VALUE).optional(),
+  /** Restricts matches to cards printing a cycling ability. */
+  hasCycling: z.literal(true).optional(),
 });
 
 export const TargetFilterSchema = SharedFilterSchema.omit({ orSelf: true });
+
+/**
+ * The filter of a sacrifice a player chooses, which alone may state token status (CR 111.1):
+ * Sheoldred's Edict prints "a nontoken creature" and "a creature token". It is not a field of
+ * the shared filter, so every other filter site, each of which would have to read and print it,
+ * refuses it at parse time.
+ */
+export const SacrificeFilterSchema = TargetFilterSchema.extend({
+  tokenStatus: z.enum(['token', 'nontoken']).optional(),
+});
+export type SacrificeFilter = z.infer<typeof SacrificeFilterSchema>;
 export type TargetFilter = z.infer<typeof SharedFilterSchema>;
 
-const TargetSlotFilterSchema = SharedFilterSchema.extend({
+export const SpellFilterSchema = TargetFilterSchema.extend({
+  manaValue: z.number().int().min(0).max(MAX_FILTER_MANA_VALUE).optional(),
   minManaValue: z.number().int().min(1).max(MAX_FILTER_MANA_VALUE).optional(),
-}).refine((filter) => filter.minManaValue === undefined || filter.maxManaValue === undefined, {
-  message: 'a target slot can name a mana-value floor or cap, not both',
-});
+  /** CR 202.3e / 107.3a: target spell's mana value must equal the X announced for the spell. */
+  manaValueEqualsChosenX: z.literal(true).optional(),
+  hasXInManaCost: z.literal(true).optional(),
+  targetsPlayer: z.literal(true).optional(),
+  nthSpellCastThisTurn: z.number().int().min(1).max(10).optional(),
+  /** CR 115.1 / 601.2c: spell currently has the countering player as a target (Psychic Rebuttal). */
+  targetsYou: z.literal(true).optional(),
+  /** CR 115.1 / 601.2c: spell currently targets a matching object or player (Hindering Light, Intervene, Avoid Fate). */
+  targetSubject: z
+    .enum([
+      'creature',
+      'creatureYouControl',
+      'enchantment',
+      'permanentYouControl',
+      'youOrPermanentYouControl',
+      'landYouControl',
+    ])
+    .optional(),
+  /** Disjunctive spell filter: matches any listed subtype OR any listed card type (Nullify: creature or Aura spell). */
+  subtypeOrCardType: z.literal(true).optional(),
+  /** Disjunctive spell filter: matches any listed supertype OR any listed card type (Icy Reception: creature or legendary spell). */
+  supertypeOrCardType: z.literal(true).optional(),
+  /** CR 400.7: matches a spell on the stack cast from a graveyard (Laquatus's Disdain). */
+  castFromGraveyard: z.literal(true).optional(),
+  /** CR 702.33: matches a spell on the stack that was kicked (Ertai's Trickery). */
+  wasKicked: z.literal(true).optional(),
+  /** CR 601.2h: matches a spell on the stack for which no mana was spent to cast it (Nix). */
+  noManaSpent: z.literal(true).optional(),
+  excludeSubtypes: z.array(z.string().min(1)).length(1).optional(),
+}).refine(
+  (filter) =>
+    [filter.manaValue, filter.minManaValue, filter.maxManaValue, filter.manaValueEqualsChosenX].filter(
+      (bound) => bound !== undefined,
+    ).length <= 1,
+  { message: 'a spell filter can name one mana-value bound: exact, floor, cap, or chosen X' },
+);
+export type SpellFilter = z.infer<typeof SpellFilterSchema>;
+
+export const KeywordAbilityKindsSchema = z
+  .array(z.enum(KEYWORD_ABILITY_KINDS))
+  .min(1)
+  .refine((kinds) => new Set(kinds).size === kinds.length, {
+    message: 'a printed keyword ability predicate names each kind once',
+  });
+
+export interface KeywordAbilityFilter {
+  readonly keywordAbilities?: z.infer<typeof KeywordAbilityKindsSchema> | undefined;
+}
+
+const TargetSlotFilterSchema = SharedFilterSchema.extend({
+  /** Printed keyword ability kinds on a graveyard card, requiring every named kind. */
+  keywordAbilities: KeywordAbilityKindsSchema.optional(),
+  /** CR 202.3e / 107.3a: target permanent's mana value must equal the X announced for the spell. */
+  manaValueEqualsChosenX: z.literal(true).optional(),
+  /** CR 400.7: graveyard card that moved there from the battlefield during the current turn. */
+  putIntoGraveyardFromBattlefieldThisTurn: z.literal(true).optional(),
+  /** CR 107.3a: target creature's power must be less than or equal to the X announced for the spell. */
+  powerAtMostChosenX: z.literal(true).optional(),
+  excludeSubtypes: z.array(z.string()).min(1).optional(),
+  /** Live permanent carries at least one counter of the named CounterKind. */
+  hasCounter: z.string().min(1).optional(),
+  /** Disjunctive permanent filter: matches any listed subtype OR any listed card type (e.g. "Spirit or enchantment"). */
+  subtypeOrCardType: z.literal(true).optional(),
+  /** CR 702.34: matches a card in a non-battlefield zone that has a flashback cost. */
+  hasFlashback: z.literal(true).optional(),
+}).refine(
+  (filter) =>
+    [filter.minManaValue, filter.maxManaValue, filter.manaValueEqualsChosenX].filter(
+      (bound) => bound !== undefined,
+    ).length <= 1,
+  { message: 'a target slot can name a mana-value floor, cap, or chosen X, not more than one' },
+);
 export type TargetSlotFilter = z.infer<typeof TargetSlotFilterSchema>;
 
 /**
  * The largest "up to N target" a slot may name. See `TargetSpecSchema`'s
  * docblock for the count behind the number.
  */
-export const MAX_TARGET_COUNT = 6;
+export const MAX_TARGET_COUNT = 8;
 
 export const TargetSpecSchema = z
   .strictObject({
@@ -449,14 +625,40 @@ export const TargetSpecSchema = z
           '"anyNumber" is either set to true or left out; false is a second spelling of leaving it out, and one card must have one encoding',
       })
       .optional(),
+    /** CR 700.5: "up to X target [creatures], where X is your devotion to [color]". */
+    countDevotion: ColorSchema.optional(),
+    /** CR 107.3a / 115.1: "X target [creatures/permanents]", where X is the spell's announced X. */
+    countChosenX: z.literal(true).optional(),
+    /** Presentation only: the printed devotion reminder paired with `countDevotion`. */
+    printedDevotionReminder: z.literal(true).optional(),
+  })
+  .refine((target) => target.printedDevotionReminder === undefined || target.countDevotion !== undefined, {
+    path: ['printedDevotionReminder'],
+    message: 'printedDevotionReminder requires countDevotion',
   })
   .refine(
     (target) =>
+      target.filter?.keywordAbilities === undefined ||
+      TARGET_KIND_TRAITS[target.kind].spaces.includes('graveyardCard') ||
+      target.kind === 'targetCreature' ||
+      target.kind === 'targetCreatureOpponentControls' ||
+      target.kind === 'targetCreatureYouControl' ||
+      target.kind === 'targetCreatureYouDontControl',
+    {
+      path: ['filter', 'keywordAbilities'],
+      message: 'printed keyword ability predicates require a creature or graveyard-card target',
+    },
+  )
+  .refine(
+    (target) =>
       target.filter?.minManaValue === undefined ||
-      ((target.kind === 'targetPermanent' || target.kind === 'targetCreature') &&
+      ((target.kind === 'targetPermanent' ||
+        target.kind === 'targetCreature' ||
+        target.kind === 'targetCreatureOpponentControls') &&
         target.count === undefined &&
         target.minimum === undefined &&
         target.anyNumber === undefined &&
+        target.countDevotion === undefined &&
         target.filter.orSelf === undefined),
     {
       path: ['filter', 'minManaValue'],
@@ -514,6 +716,9 @@ export const TARGET_NONLAND_PERMANENT_OPPONENT_CONTROLS: TargetSpec = {
 };
 export const TARGET_NONLAND_PERMANENT_YOU_DONT_CONTROL: TargetSpec = {
   kind: 'targetNonlandPermanentYouDontControl',
+};
+export const TARGET_PERMANENT_YOU_DONT_CONTROL: TargetSpec = {
+  kind: 'targetPermanentYouDontControl',
 };
 export const TARGET_PERMANENT_YOU_NEITHER_OWN_NOR_CONTROL: TargetSpec = {
   kind: 'targetPermanentYouNeitherOwnNorControl',
@@ -633,9 +838,15 @@ export function referentSourceSpace(kind: TargetKind): 'creature' | 'player' | '
  */
 export function restrictionFitsTargetKind(kind: TargetKind, restriction?: TargetRestriction): boolean {
   if (restriction === undefined) return targetKindNamesACreature(kind);
-  return restriction.kind === 'playerLostLifeThisTurn'
-    ? targetKindNamesAPlayer(kind)
-    : targetKindNamesACreature(kind);
+  if (restriction.kind === 'playerLostLifeThisTurn') return targetKindNamesAPlayer(kind);
+  if (restriction.kind === 'controllerDealtCombatDamageBySubtypeAtLeast') {
+    return (
+      targetKindNamesACreature(kind) ||
+      kind === 'targetPermanent' ||
+      kind === 'targetNonlandPermanentOpponentControls'
+    );
+  }
+  return targetKindNamesACreature(kind);
 }
 
 /** The restriction on this slot, or `null` when it names any object in its space. */
@@ -656,16 +867,47 @@ export function targetFilterIsEmpty(filter: TargetSlotFilter): boolean {
     filter.excludeCardTypes === undefined &&
     filter.supertypes === undefined &&
     filter.excludeSupertypes === undefined &&
+    filter.historic === undefined &&
     filter.subtypes === undefined &&
+    filter.excludeSubtypes === undefined &&
     filter.colors === undefined &&
     filter.excludeColors === undefined &&
     filter.monocolored === undefined &&
+    filter.multicolored === undefined &&
     filter.keywords === undefined &&
+    filter.keywordAbilities === undefined &&
+    filter.hasFlashback === undefined &&
     filter.excludeKeywords === undefined &&
     filter.combat === undefined &&
+    filter.faceDown === undefined &&
+    filter.colorless === undefined &&
+    filter.plusOneCounter === undefined &&
+    filter.tapped === undefined &&
     filter.dealtDamageThisTurn === undefined &&
+    filter.dealtDamageToYouThisTurn === undefined &&
+    filter.wasDealtDamageThisTurn === undefined &&
+    filter.levelUp === undefined &&
     filter.maxManaValue === undefined &&
-    filter.minManaValue === undefined
+    filter.minManaValue === undefined &&
+    filter.exactManaValue === undefined &&
+    filter.manaValueEqualsChosenX === undefined &&
+    filter.powerAtMostChosenX === undefined &&
+    filter.minPower === undefined &&
+    filter.maxPower === undefined &&
+    filter.minToughness === undefined &&
+    filter.maxToughness === undefined &&
+    filter.maxPowerOrToughness === undefined &&
+    filter.minPowerOrToughness === undefined &&
+    !('targetsPlayer' in filter && filter.targetsPlayer === true) &&
+    !('targetsYou' in filter && filter.targetsYou === true) &&
+    !('targetSubject' in filter && filter.targetSubject !== undefined) &&
+    !('castFromGraveyard' in filter && filter.castFromGraveyard === true) &&
+    !('wasKicked' in filter && filter.wasKicked === true) &&
+    !('noManaSpent' in filter && filter.noManaSpent === true) &&
+    !('nthSpellCastThisTurn' in filter && filter.nthSpellCastThisTurn !== undefined) &&
+    filter.token === undefined &&
+    filter.nontoken === undefined &&
+    filter.hasCycling === undefined
   );
 }
 
@@ -741,9 +983,29 @@ export function targetsAnyNumber(spec: TargetSpec): boolean {
   return spec.anyNumber === true;
 }
 
+/** Color of devotion bounding an "up to X target ..." slot, or `null`. */
+export function targetCountDevotionOf(spec: TargetSpec): Color | null {
+  return spec.countDevotion ?? null;
+}
+
+/** True when the slot chooses exactly X targets, where X is announced on the stack. */
+export function targetsChosenX(spec: TargetSpec): boolean {
+  return spec.countChosenX === true;
+}
+/** True when the slot chooses exactly X targets matching the spell's announced X. */
+export function targetCountChosenX(spec: TargetSpec): boolean {
+  return spec.countChosenX === true;
+}
+
 /** True when one printed slot stores its choices in the plural-target side channel. */
 export function isMultipleTargetSpec(spec: TargetSpec): boolean {
-  return targetCountOf(spec) !== null || targetsAnyNumber(spec);
+  return (
+    targetCountOf(spec) !== null ||
+    targetsAnyNumber(spec) ||
+    targetCountDevotionOf(spec) !== null ||
+    targetsChosenX(spec) ||
+    targetCountChosenX(spec)
+  );
 }
 
 /**

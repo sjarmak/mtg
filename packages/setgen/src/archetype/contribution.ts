@@ -50,6 +50,7 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   // left `revealHand` where it was, and neither move touched this list.
   'scry',
   'surveil',
+  'explore',
   'revealHand',
   'revealRandomCardFromHand',
   // A ritual is inert on the same terms and for a reason worth stating: it puts
@@ -99,11 +100,13 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   'setLife',
   'preventCombatDamage',
   'preventCombatDamageToYou',
+  'transformCreatureUntilEndOfTurn',
   // `preventCombatDamage`'s reason exactly, aimed rather than blanket: shielding
   // a creature changes nothing about its controller, power, toughness or tapped
   // status, so the board a targeted prevention leaves behind is the board it
   // found, same as the Fog beside it.
   'preventAllDamageToTarget',
+  'preventNextDamage',
   // Safe Passage narrows the shield's recipients instead of its damage class,
   // but resolution still changes no permanent. Live control determines which
   // creatures the replacement protects; it does not turn the replacement
@@ -115,6 +118,7 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   // this module's narrower question: whether resolution changes the board an
   // attack step sees.
   'cantCastSpellsThisTurn',
+  'castSorceriesAsThoughFlashUntilYourNextTurn',
   // The loot box roll makes a noncreature box token at most; it adds nothing
   // an attack step sees.
   'rollForLootBox',
@@ -137,6 +141,9 @@ export const BATTLEFIELD_INERT_EFFECTS: readonly AnyEffectKind[] = [
   // branch changes a permanent, so this belongs with the linked exile move
   // above even though its card-name decision makes the route interactive.
   'eachPlayerNamesCardThenRevealsTop',
+  'exileTopCardsMayPlay',
+  'exileTopCardsPutOntoBattlefield',
+  'searchLibraryThenOwnerNamesCard',
   // Dark Tutelage's linked instruction reveals a library card and moves that
   // same card to hand. Like drawing or revealing a hand, it changes hidden
   // zones without changing the battlefield.

@@ -2638,8 +2638,7 @@
                 }
               }
             }
-          ],
-          "optional": true
+          ]
         }
       ],
       "costReduction": null,
@@ -8549,6 +8548,9 @@
       ],
       "abilities": [],
       "costReduction": null,
+      "additionalCost": {
+        "discard": 1
+      },
       "kind": "sorcery",
       "manaCost": {
         "generic": 0,
@@ -8558,9 +8560,6 @@
         "R": 2,
         "G": 0,
         "hasX": false
-      },
-      "additionalCost": {
-        "discard": 1
       }
     },
     {
@@ -9430,11 +9429,16 @@
               "kind": "drawCards",
               "count": {
                 "kind": "greatestPowerAmong",
-                "among": {}
+                "among": {
+                  "cardTypes": [
+                    "creature"
+                  ]
+                }
               },
               "target": {
-                "kind": "targetPlayer"
-              }
+                "kind": "noTarget"
+              },
+              "printedEqualTo": true
             }
           ],
           "loyaltyCost": -3
@@ -9458,12 +9462,15 @@
             {
               "kind": "createToken",
               "count": {
-                "kind": "countMatching",
+                "kind": "filteredCount",
+                "zone": "battlefield",
+                "whose": "you",
                 "filter": {
                   "cardTypes": [
                     "land"
                   ]
-                }
+                },
+                "printed": "forEach"
               },
               "token": {
                 "name": "Wurm",

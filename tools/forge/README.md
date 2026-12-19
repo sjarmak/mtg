@@ -2,9 +2,8 @@
 
 Forge lives here as a **downloaded artifact**, never as source.
 
-Forge is GPL-3.0. This lab drives it as a subprocess and nothing else: no vendored source and no
-linking. Card script lines quoted as play-admission evidence stay GPL-3.0, and the exported
-`LICENSE` lists where they are. `tools/forge/dist/`, `*.tar.bz2` and `*.jar` are gitignored, so
+Forge is GPL-3.0. Card script lines quoted as play-admission evidence stay GPL-3.0, and the
+exported `LICENSE` lists where they are. `tools/forge/dist/`, `*.tar.bz2` and `*.jar` are gitignored, so
 nothing under this directory except this file and `install.sh` is ever committed.
 
 ## Install

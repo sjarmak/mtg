@@ -1,13 +1,24 @@
+import { umbraArmorAurasOn } from './attach';
 import type { DestroyReason } from './events';
 import type { ObjectId, PlayerId } from './ids';
-import { hasKeywordAbility } from './layers';
-import { applyReplacements } from './replacement';
-import type { ReplacementEffect } from './replacement-effects';
+import { opponentOf } from './ids';
+import { controllerOf, hasCardType, hasKeywordAbility } from './layers';
+import { lookupObject } from './object-table';
+import type { ReplacementChooser } from './replacement';
+import { applyReplacements, earliestTimestamp } from './replacement';
+import type { ReplacementEffect, ReplacementModification } from './replacement-effects';
+import type { GameState } from './state';
 import type { Trace } from './trace';
 import { emit, putObject, withState } from './trace';
 import { noteReplacements } from './damage';
-import { getObject, isOnBattlefield, moveObject, tapObject } from './zones';
+import { departTogether, getObject, isOnBattlefield, moveObject, tapObject } from './zones';
 import { removeObjectFromCombat } from './combat-state';
+
+export interface PendingDestruction {
+  readonly oid: ObjectId;
+  readonly reason: DestroyReason;
+  readonly noRegenerate?: true;
+}
 
 export function createRegenerationShield(trace: Trace, oid: ObjectId, controller: PlayerId): Trace {
   if (!isOnBattlefield(trace.state, oid)) return trace;
@@ -18,7 +29,10 @@ export function createRegenerationShield(trace: Trace, oid: ObjectId, controller
     controller,
     timestamp: trace.state.nextId,
     duration: 'endOfTurn',
-    selfReplacement: true,
+    // CR 614.15 / 616.1: a regeneration shield is not a self-replacement effect;
+    // the affected permanent's controller chooses between it and other destroy
+    // replacements such as Umbra armor.
+    selfReplacement: false,
     trigger: { kind: 'destroy', oid },
     modification: { kind: 'regenerate' },
   };
@@ -27,6 +41,45 @@ export function createRegenerationShield(trace: Trace, oid: ObjectId, controller
     nextId: trace.state.nextId + 1,
     replacements: [...trace.state.replacements, effect],
   });
+}
+
+/**
+ * CR 702.89a: derives live attachment-bound Umbra armor destruction
+ * replacements for `host` from the current battlefield state and incarnations.
+ *
+ * Because each effect is derived from the live attachment and validated against
+ * both incarnations and layer-6 characteristics, detachment, movement, zone
+ * change, or loss of abilities ends the protection immediately.
+ */
+export function umbraArmorReplacementsFor(state: GameState, host: ObjectId): readonly ReplacementEffect[] {
+  const hostObject = lookupObject(state.objects, host);
+  if (hostObject === undefined || hostObject.zone !== 'battlefield') return [];
+  const hostIncarnation = hostObject.incarnation ?? 0;
+  const effects: ReplacementEffect[] = [];
+  for (const auraOid of umbraArmorAurasOn(state, host)) {
+    const auraObject = lookupObject(state.objects, auraOid);
+    if (auraObject === undefined || auraObject.zone !== 'battlefield' || auraObject.attachedTo !== host) {
+      continue;
+    }
+    const auraIncarnation = auraObject.incarnation ?? 0;
+    effects.push({
+      id: `umbra:${auraOid}:${String(auraIncarnation)}:${host}:${String(hostIncarnation)}`,
+      sourceOid: auraOid,
+      controller: controllerOf(state, auraOid),
+      timestamp: auraObject.battlefieldTimestamp ?? 0,
+      duration: 'whileAttached',
+      selfReplacement: false,
+      trigger: { kind: 'destroy', oid: host },
+      modification: {
+        kind: 'umbraArmor',
+        auraOid,
+        auraIncarnation,
+        hostOid: host,
+        hostIncarnation,
+      },
+    });
+  }
+  return effects;
 }
 
 /**
@@ -64,34 +117,159 @@ export function sacrificePermanent(trace: Trace, oid: ObjectId, player: PlayerId
   return moveObject(emit(trace, { type: 'permanentSacrificed', oid, player }), oid, 'graveyard');
 }
 
-export function destroyPermanent(trace: Trace, oid: ObjectId, reason: DestroyReason): Trace {
-  if (!isOnBattlefield(trace.state, oid)) return trace;
-  if (reason !== 'zeroToughness' && hasKeywordAbility(trace.state, oid, 'indestructible')) return trace;
-  if (reason === 'zeroToughness') {
-    return moveObject(emit(trace, { type: 'permanentDestroyed', oid, reason }), oid, 'graveyard');
+function isUmbraArmorEffect(effect: ReplacementEffect | undefined): effect is ReplacementEffect & {
+  readonly modification: Extract<ReplacementModification, { readonly kind: 'umbraArmor' }>;
+} {
+  return effect?.modification.kind === 'umbraArmor';
+}
+
+/**
+ * Central simultaneous destruction pipeline (CR 701.7, CR 614.6, CR 616.1, CR 702.89a).
+ *
+ * Evaluates destroy replacements against the pre-departure board state before
+ * moving any permanent off the battlefield, so a simultaneous destruction of
+ * both an Aura with Umbra armor and its host still lets the Aura save the host
+ * regardless of battlefield order.
+ */
+export function destroyPermanents(
+  trace: Trace,
+  requests: readonly PendingDestruction[],
+  choose: ReplacementChooser = earliestTimestamp,
+): Trace {
+  const merged = new Map<ObjectId, PendingDestruction>();
+  const order: ObjectId[] = [];
+  for (const request of requests) {
+    if (!isOnBattlefield(trace.state, request.oid)) continue;
+    const prior = merged.get(request.oid);
+    if (prior === undefined) {
+      merged.set(request.oid, request);
+      order.push(request.oid);
+    } else if (request.noRegenerate === true && prior.noRegenerate !== true) {
+      merged.set(request.oid, { ...prior, noRegenerate: true });
+    }
+  }
+  if (order.length === 0) return trace;
+
+  const queue: PendingDestruction[] = order.map((oid) => merged.get(oid)!);
+  const queued = new Set<ObjectId>(order);
+  let planningState = trace.state;
+  const appliedReplacements: string[] = [];
+  const umbraCleared: ObjectId[] = [];
+  const regenerated: ObjectId[] = [];
+  const destroyed: { readonly oid: ObjectId; readonly reason: DestroyReason }[] = [];
+
+  for (let index = 0; index < queue.length; index += 1) {
+    const request = queue[index]!;
+    if (!isOnBattlefield(planningState, request.oid)) continue;
+    if (request.reason === 'zeroToughness') {
+      destroyed.push({ oid: request.oid, reason: request.reason });
+      continue;
+    }
+    if (hasKeywordAbility(planningState, request.oid, 'indestructible')) continue;
+
+    const umbraEffects = umbraArmorReplacementsFor(planningState, request.oid);
+    const outcome = applyReplacements(
+      planningState,
+      {
+        kind: 'destroy',
+        oid: request.oid,
+        ...(request.noRegenerate === true ||
+        getObject(planningState, request.oid).cantRegenerateThisTurn === true
+          ? { noRegenerate: true as const }
+          : {}),
+      },
+      choose,
+      umbraEffects,
+    );
+    const pool = [...planningState.replacements, ...umbraEffects];
+    planningState = { ...planningState, replacements: outcome.replacements };
+    appliedReplacements.push(...outcome.appliedIds);
+
+    if (outcome.event === null) {
+      const appliedUmbra = outcome.appliedIds
+        .map((id) => pool.find((effect) => effect.id === id))
+        .find(isUmbraArmorEffect);
+      if (appliedUmbra !== undefined) {
+        umbraCleared.push(request.oid);
+        const auraOid = appliedUmbra.modification.auraOid;
+        if (!queued.has(auraOid)) {
+          queued.add(auraOid);
+          queue.push({ oid: auraOid, reason: 'destroyEffect' });
+        }
+      } else {
+        regenerated.push(request.oid);
+      }
+      continue;
+    }
+
+    destroyed.push({ oid: request.oid, reason: request.reason });
   }
 
-  const outcome = applyReplacements(trace.state, { kind: 'destroy', oid });
-  let current = noteReplacements(
-    withState(trace, { ...trace.state, replacements: outcome.replacements }),
-    outcome.appliedIds,
-    'destroy',
-  );
-  if (outcome.event === null) {
-    current = tapObject(current, oid);
-    const object = getObject(current.state, oid);
-    current = withState(
-      current,
-      removeObjectFromCombat(
-        putObject(current.state, {
-          ...object,
-          damage: 0,
-          deathtouched: false,
-        }),
-        oid,
-      ),
+  const applyOutcomes = (start: Trace): Trace => {
+    let current = noteReplacements(
+      withState(start, { ...start.state, replacements: planningState.replacements }),
+      appliedReplacements,
+      'destroy',
     );
-    return emit(current, { type: 'permanentRegenerated', oid });
-  }
-  return moveObject(emit(current, { type: 'permanentDestroyed', oid, reason }), oid, 'graveyard');
+    for (const oid of umbraCleared) {
+      const object = getObject(current.state, oid);
+      current = withState(current, putObject(current.state, { ...object, damage: 0, deathtouched: false }));
+    }
+    for (const oid of regenerated) {
+      current = tapObject(current, oid);
+      const object = getObject(current.state, oid);
+      current = withState(
+        current,
+        removeObjectFromCombat(
+          putObject(current.state, {
+            ...object,
+            damage: 0,
+            deathtouched: false,
+          }),
+          oid,
+        ),
+      );
+      current = emit(current, { type: 'permanentRegenerated', oid });
+    }
+    for (const victim of destroyed) {
+      const victimController = controllerOf(current.state, victim.oid);
+      const isNoncreature = !hasCardType(current.state, victim.oid, 'creature');
+      const byOpponent =
+        victim.reason === 'destroyEffect' &&
+        current.state.stack.at(-1)?.controller === opponentOf(victimController);
+      if (isNoncreature && byOpponent) {
+        current = withState(current, {
+          ...current.state,
+          turn: {
+            ...current.state.turn,
+            playersWithNoncreatureDestroyedByOpponentThisTurn: [
+              ...(current.state.turn.playersWithNoncreatureDestroyedByOpponentThisTurn ?? []),
+              victimController,
+            ],
+          },
+        });
+      }
+      current = emit(current, { type: 'permanentDestroyed', oid: victim.oid, reason: victim.reason });
+    }
+    for (const victim of destroyed) {
+      current = moveObject(current, victim.oid, 'graveyard');
+    }
+    return current;
+  };
+
+  return destroyed.length > 1 ? departTogether(trace, applyOutcomes) : applyOutcomes(trace);
+}
+
+export function destroyPermanent(
+  trace: Trace,
+  oid: ObjectId,
+  reason: DestroyReason,
+  noRegenerate?: true,
+  choose: ReplacementChooser = earliestTimestamp,
+): Trace {
+  return destroyPermanents(
+    trace,
+    [{ oid, reason, ...(noRegenerate === true ? { noRegenerate: true as const } : {}) }],
+    choose,
+  );
 }

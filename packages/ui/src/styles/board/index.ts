@@ -114,7 +114,9 @@ import { BAND_CSS } from './band';
 import { ARRIVAL_CSS } from './arrival';
 import { MOTION_CSS } from './motion';
 import { COMMAND_CSS } from './command';
+import { LAND_STATION_CSS } from './land-station';
 import { POD_CSS } from './pod';
+import { FULLVIEW_CSS } from './fullview';
 
 /** Every board surface, in cascade order. */
 export const BOARD_SHEETS: readonly string[] = [
@@ -142,6 +144,10 @@ export const BOARD_SHEETS: readonly string[] = [
   ARRIVAL_CSS,
   MOTION_CSS,
   COMMAND_CSS,
+  LAND_STATION_CSS,
+  // Before the pod sheet, which ../../../test/seat-rail.test.ts reads as the
+  // sheet's tail: every rule from its first selector on is the pod arm's.
+  FULLVIEW_CSS,
   POD_CSS,
 ];
 

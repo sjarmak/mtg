@@ -26,6 +26,8 @@ import type { GreedyBotConfig, StateEvalConfig } from './config';
 import { DEFAULT_GREEDY_CONFIG, DEFAULT_STATE_EVAL_CONFIG } from './config';
 import { evaluateState } from './evaluate-state';
 import { decideGreedy, greedyBot } from './greedy-bot';
+import { createFreeEquipGuard } from './policies/free-equip';
+import { createTapUntapGuard } from './policies/tap-untap';
 
 export interface RolloutBotConfig {
   readonly greedy: GreedyBotConfig;
@@ -191,11 +193,20 @@ export function rolloutBot(
 ): PlayerAgent {
   validateConfig(config);
   let decisionIndex = 0;
+  const freeEquipGuard = createFreeEquipGuard();
+  const tapUntapGuard = createTapUntapGuard();
   return {
     name,
     decide(view) {
-      const chosen = decideRollout(view, config, gameSeed, decisionIndex);
+      const chosen = decideRollout(
+        tapUntapGuard.filterView(freeEquipGuard.filterView(view)),
+        config,
+        gameSeed,
+        decisionIndex,
+      );
       decisionIndex += 1;
+      freeEquipGuard.record(view.state, chosen);
+      tapUntapGuard.record(view.state, chosen);
       return chosen;
     },
   };

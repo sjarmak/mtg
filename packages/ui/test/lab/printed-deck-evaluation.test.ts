@@ -249,3 +249,138 @@ it('uses staged set rankings when constructing an unauthored printed pool', () =
   expect(ranked.selectedPhysicalIds).toContain('copy-24');
   expect(validateLimitedDeck(ranked).legal).toBe(true);
 });
+
+it('uses allocateLimitedMana across structural and ranked tiers and deducts nonbasic lands', () => {
+  const original = cards[0]!;
+  const heldOutSpell = (id: string, color: 'W' | 'U', manaCost: string): PrintedBoosterCopy => ({
+    physicalId: id,
+    payload: {
+      printing: {
+        ...original,
+        correctedName: id,
+        physicalId: `held-out:basics:${id}`,
+        colors: [color],
+        manaValue: 2,
+        manaCost,
+        typeLine: 'Creature — Test',
+        faces: [{ ...original.faces[0]!, name: id, colors: [color], manaCost, typeLine: 'Creature — Test' }],
+      },
+      sourceSetCode: 'NEW',
+      productId: 'fixture',
+      slot: { sheet: 'common', foil: null },
+    },
+  });
+  const dualLand: PrintedBoosterCopy = {
+    physicalId: 'dual-wu',
+    payload: {
+      printing: {
+        ...original,
+        correctedName: 'Test Dual',
+        physicalId: 'held-out:basics:dual-wu',
+        colors: [],
+        manaValue: 0,
+        manaCost: '',
+        typeLine: 'Land',
+        producedMana: ['W', 'U'],
+        faces: [{ ...original.faces[0]!, name: 'Test Dual', colors: [], manaCost: '', typeLine: 'Land' }],
+      },
+      sourceSetCode: 'NEW',
+      productId: 'fixture',
+      slot: { sheet: 'common', foil: null },
+    },
+  };
+  const pool = [
+    ...Array.from({ length: 12 }, (_, i) => heldOutSpell(`w-${String(i)}`, 'W', '{W}{W}')),
+    ...Array.from({ length: 11 }, (_, i) => heldOutSpell(`u-${String(i)}`, 'U', '{1}{U}')),
+    dualLand,
+  ];
+  const prepared = { ...prepare(pool), selectedPhysicalIds: pool.map((c) => c.physicalId) };
+  const suggested = suggestPrintedBasics(prepared);
+  expect(suggested.basics.Plains).toBeGreaterThan(suggested.basics.Island);
+  expect(validateLimitedDeck(suggested).cards).toBe(40);
+  expect(validateLimitedDeck(suggested).basicLands).toBe(16);
+});
+
+it('keeps ranked printed bot open in Pack 1 and committed in Pack 2-3', () => {
+  const original = cards[0]!;
+  const heldOutCard = (name: string, color: 'W' | 'U' | 'B', id: string): PrintedBoosterCopy => ({
+    physicalId: id,
+    payload: {
+      printing: {
+        ...original,
+        correctedName: name,
+        physicalId: `held-out:ranked-bot:${id}`,
+        colors: [color],
+        manaValue: 3,
+        manaCost: `{2}{${color}}`,
+        typeLine: 'Creature — Test',
+        faces: [
+          {
+            ...original.faces[0]!,
+            name,
+            colors: [color],
+            manaCost: `{2}{${color}}`,
+            typeLine: 'Creature — Test',
+          },
+        ],
+      },
+      sourceSetCode: 'NEW',
+      productId: 'fixture',
+      slot: { sheet: 'common', foil: null },
+    },
+  });
+  const pool = [
+    ...Array.from({ length: 10 }, (_, i) => heldOutCard(`W-${String(i)}`, 'W', `w-${String(i)}`)),
+    ...Array.from({ length: 10 }, (_, i) => heldOutCard(`U-${String(i)}`, 'U', `u-${String(i)}`)),
+  ];
+  const onColor = heldOutCard('On-Color Filler', 'U', 'cand-u');
+  const offColorBomb = heldOutCard('Off-Color Bomb', 'B', 'cand-b');
+  const allCards = [...pool, onColor, offColorBomb];
+  const ratings = PrintedDraftRatingsSchema.parse({
+    schemaVersion: 1,
+    kind: 'printed-draft-ratings',
+    source: {
+      kind: 'forge-limited-rankings',
+      version: 'test',
+      bridgeFingerprint: 'd'.repeat(64),
+      fingerprint: 'e'.repeat(64),
+    },
+    catalogs: [
+      {
+        code: 'NEW',
+        catalogSha256: 'f'.repeat(64),
+        cards: allCards.map(({ payload: { printing } }) => ({
+          physicalId: printing.physicalId,
+          sourceFingerprint: printedSourceFingerprint(printing),
+          quality: printing.correctedName === 'Off-Color Bomb' ? 4.8 : 2.5,
+        })),
+      },
+    ],
+  });
+  const bot = botForNewPrintedDraft(
+    { format: { sources: [{ catalogSha256: 'f'.repeat(64) }] } as PreparedPrintedLimitedFormat['format'] },
+    ratings,
+  );
+  const p1p2Input = {
+    seatId: 'seat-1',
+    picked: [pool[0]!],
+    round: 1,
+    pickNumber: 2,
+    packSize: 14,
+    openedBy: 'seat-1',
+  };
+  expect(bot.score({ ...p1p2Input, card: offColorBomb })).toBeGreaterThan(
+    bot.score({ ...p1p2Input, card: onColor }),
+  );
+  const p2Input = {
+    seatId: 'seat-1',
+    picked: pool,
+    round: 2,
+    pickNumber: 7,
+    packSize: 9,
+    openedBy: 'seat-1',
+  };
+  expect(bot.score({ ...p2Input, card: onColor })).toBeGreaterThan(
+    bot.score({ ...p2Input, card: offColorBomb }),
+  );
+});

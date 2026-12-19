@@ -7,8 +7,7 @@
  *
  * # Why it is a view preference and never a choice
  *
- * For `./pace-preference.ts`'s reason, which this file follows rather than
- * restates: an order reaches no `GameState` field, appends nothing to
+ * An order reaches no `GameState` field, appends nothing to
  * `choices`, and leaves `stateFingerprint` where it was. A hand is a set to the
  * rules, so two players looking at one game with two orders are looking at the
  * same game. The order is applied to the cards the table already holds, after
@@ -16,8 +15,8 @@
  *
  * # Why the mode is stored and the arrangement is not
  *
- * The mode (`mtg.play.hand-order`) is a habit, and is kept the way pace is
- * kept: one namespaced key through `../deck/local-store.ts`, an unknown word
+ * The mode (`mtg.play.hand-order`) uses one namespaced key through
+ * `../deck/local-store.ts`, with an unknown word
  * read as nothing stored. The manual arrangement is a list of object ids, and
  * an object id names a card in one game only, so it lives in the view for as
  * long as the table does. A card that left the hand drops out of it and a card

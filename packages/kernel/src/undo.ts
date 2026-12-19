@@ -202,6 +202,7 @@ function boundaryOf(event: GameEvent): CommitReason | null {
         player: event.player,
         why: `${String(event.oids.length)} card(s) went from player ${String(event.player)}'s hand to a public zone`,
       };
+    case 'explored':
     case 'cardsSurveilled':
     case 'cardsScried':
       return {

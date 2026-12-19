@@ -68,6 +68,7 @@ export const RETIRED_VOCABULARY: Readonly<Record<string, RetiredNames>> = {
   VIOLATION_CODES: {
     MANA_COST_ZERO: null,
     TOKEN_COLOR_OFF_IDENTITY: null,
+    ARTIFACT_NOT_COLORLESS: null,
   },
 };
 

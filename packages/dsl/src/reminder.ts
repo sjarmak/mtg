@@ -76,10 +76,10 @@
  * is wanted.
  */
 import { formatOverloadCost, type OverloadProfile } from './overload';
-import { HYBRID_MANA_COLORS, hybridPips, type ManaCost } from './mana';
+import { HYBRID_MANA_COLORS, hybridPips, phyrexianPips, type ManaCost } from './mana';
 import type { CardKind, Keyword } from './vocabulary';
 import { BASIC_LAND_TYPES, COLOR_WORDS, COLORS, KEYWORD_PRINT_NAMES, sortKeywords } from './vocabulary';
-import { capitalize, joinWithOr, withArticle } from './text-util';
+import { capitalize, joinWithOr, numberWord, withArticle } from './text-util';
 
 /**
  * What each keyword means, or `null` for a keyword this lab prints bare.
@@ -113,6 +113,18 @@ export const KEYWORD_REMINDER_TEXT: Readonly<Record<Keyword, string | null>> = {
  */
 export function hybridManaReminderText(cost: ManaCost): string | null {
   const pips = hybridPips(cost);
+  const phyrexian = phyrexianPips(cost);
+  if (pips.length === 0 && phyrexian.length === 0 && (cost.C ?? 0) > 0) {
+    return '({C} represents colorless mana.)';
+  }
+  if (
+    pips.length === 0 &&
+    phyrexian.length > 0 &&
+    new Set(phyrexian).size === 1 &&
+    phyrexian[0] !== undefined
+  ) {
+    return `({${phyrexian[0]}/P} can be paid with either {${phyrexian[0]}} or 2 life.)`;
+  }
   const only = pips[0];
   if (pips.length !== 1 || only === undefined || only[1] !== 1) return null;
   const [first, second] = HYBRID_MANA_COLORS[only[0]];
@@ -255,10 +267,40 @@ export const ABILITY_LINE_REMINDER_TEXT: Readonly<Record<string, string>> = {
   Changeling: 'This card is every creature type.',
   Cascade:
     'When you cast this spell, exile cards from the top of your library until you exile a nonland card with lesser mana value. You may cast it without paying its mana cost if the resulting spell has lesser mana value. Put the exiled cards on the bottom in a random order.',
+  Persist:
+    "When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.",
+  Undying:
+    "When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.",
+  'Umbra armor':
+    'If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.',
+  'Living weapon':
+    'When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this to it.',
+  'For Mirrodin!':
+    'When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.',
+  'Job select':
+    'When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.',
+  Flanking:
+    'Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.',
+  Shadow: 'This creature can block or be blocked by only creatures with shadow.',
+  Horsemanship: "This creature can't be blocked except by creatures with horsemanship.",
+  Skulk: "This creature can't be blocked by creatures with greater power.",
+  Mentor:
+    'Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.',
+  Training:
+    'Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.',
+  'Split second':
+    "As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.",
+  Daybound: 'If a player casts no spells during their own turn, it becomes night next turn.',
+  Nightbound: 'If a player casts at least two spells during their own turn, it becomes day next turn.',
+  Ascend: "If you control ten or more permanents, you get the city's blessing for the rest of the game.",
   'Affinity for artifacts': 'This spell costs {1} less to cast for each artifact you control.',
+  Delve: 'Each card you exile from your graveyard while casting this spell pays for {1}.',
   Convoke:
     "Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.",
   Exalted: 'Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.',
+  'Battle cry': 'Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.',
+  Soulbond:
+    'You may pair this creature with another unpaired creature when either enters. They remain paired for as long as you control both of them.',
   'Other creatures you control have exalted.':
     'If a creature has multiple instances of exalted, each triggers separately.',
   Defender: "This creature can't attack.",
@@ -269,8 +311,11 @@ export const ABILITY_LINE_REMINDER_TEXT: Readonly<Record<string, string>> = {
   Flash: 'You may cast this spell any time you could cast an instant.',
   Intimidate:
     "This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.",
+  Fear: "This creature can't be blocked except by artifact creatures and/or black creatures.",
   Unleash:
     "You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.",
+  Rebound:
+    'If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.',
   ...LANDWALK_REMINDER,
 };
 
@@ -422,6 +467,488 @@ function overloadLineReminder(line: string): KeywordReminder | null {
   };
 }
 
+const FLASHBACK_REMINDER_TEXT =
+  '(You may cast this card from your graveyard for its flashback cost. Then exile it.)';
+
+function flashbackLineReminder(line: string): KeywordReminder | null {
+  if (!/^Flashback(?: (?:\{[^}]+\})+|\u2014.+\.)$/u.test(line)) return null;
+  return { keyword: line, gloss: FLASHBACK_REMINDER_TEXT };
+}
+
+function buybackLineReminder(line: string): KeywordReminder | null {
+  const manaMatch = /^Buyback ((?:\{[^}]+\})+)$/u.exec(line);
+  if (manaMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(You may pay an additional ${manaMatch[1]} as you cast this spell. If you do, put this card into your hand as it resolves.)`,
+    };
+  }
+  const nonManaMatch = /^Buyback\u2014(.+)\.$/u.exec(line);
+  if (nonManaMatch !== null) {
+    const cost = nonManaMatch[1]!;
+    const lowered = cost.charAt(0).toLowerCase() + cost.slice(1);
+    return {
+      keyword: line,
+      gloss: `(You may ${lowered} in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.)`,
+    };
+  }
+  return null;
+}
+
+function escapeLineReminder(line: string): KeywordReminder | null {
+  if (!/^Escape\u2014.+\.$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss: '(You may cast this card from your graveyard for its escape cost.)',
+  };
+}
+
+function unearthLineReminder(line: string): KeywordReminder | null {
+  const match = /^Unearth ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match === null) return null;
+  const cost = match[1]!;
+  return {
+    keyword: line,
+    gloss: `(${cost}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)`,
+  };
+}
+
+function encoreLineReminder(line: string): KeywordReminder | null {
+  const match = /^Encore ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match === null) return null;
+  const cost = match[1]!;
+  return {
+    keyword: line,
+    gloss: `(${cost}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)`,
+  };
+}
+
+const SUSPEND_LINE = /^Suspend (\d+)\u2014((?:\{[^}]+\})+)$/;
+
+function suspendLineReminder(line: string, kind: CardKind): KeywordReminder | null {
+  const match = SUSPEND_LINE.exec(line);
+  const time = Number(match?.[1]);
+  const cost = match?.[2];
+  if (cost === undefined || !Number.isInteger(time) || time < 1) return null;
+  const counters = time === 1 ? 'a time counter' : `${numberWord(time)} time counters`;
+  const haste = kind === 'creature' ? ' It has haste.' : '';
+  return {
+    keyword: line,
+    gloss: `(Rather than cast this card from your hand, you may pay ${cost} and exile it with ${counters} on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.${haste})`,
+  };
+}
+
+const EVOKE_LINE = /^Evoke (?:\{[^}]+\})+$/;
+
+function evokeLineReminder(line: string): KeywordReminder | null {
+  return EVOKE_LINE.test(line)
+    ? {
+        keyword: line,
+        gloss: "(You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)",
+      }
+    : null;
+}
+
+const EVOLVE_REMINDER_TEXT =
+  '(Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)';
+
+function renownLineReminder(line: string): KeywordReminder | null {
+  const match = /^Renown ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const counters = count === 1 ? 'a +1/+1 counter' : `${numberWord(count)} +1/+1 counters`;
+  return {
+    keyword: line,
+    gloss: `(When this creature deals combat damage to a player, if it isn't renowned, put ${counters} on it and it becomes renowned.)`,
+  };
+}
+
+function annihilatorLineReminder(line: string): KeywordReminder | null {
+  const match = /^Annihilator ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const permanents = count === 1 ? 'a permanent' : `${numberWord(count)} permanents`;
+  return {
+    keyword: line,
+    gloss: `(Whenever this creature attacks, defending player sacrifices ${permanents} of their choice.)`,
+  };
+}
+
+function dredgeLineReminder(line: string): KeywordReminder | null {
+  const match = /^Dredge ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const cards = count === 1 ? 'a card' : `${numberWord(count)} cards`;
+  return {
+    keyword: line,
+    gloss: `(If you would draw a card, you may mill ${cards} instead. If you do, return this card from your graveyard to your hand.)`,
+  };
+}
+
+function tributeLineReminder(line: string): KeywordReminder | null {
+  const match = /^Tribute ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const counters = count === 1 ? 'a +1/+1 counter' : `${numberWord(count)} +1/+1 counters`;
+  return {
+    keyword: line,
+    gloss: `(As this creature enters, an opponent of your choice may put ${counters} on it.)`,
+  };
+}
+
+function afflictLineReminder(line: string): KeywordReminder | null {
+  const match = /^Afflict ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  return {
+    keyword: line,
+    gloss: `(Whenever this creature becomes blocked, defending player loses ${String(count)} life.)`,
+  };
+}
+
+function crewLineReminder(line: string): KeywordReminder | null {
+  const match = /^Crew ([0-9]+)$/.exec(line);
+  const power = Number(match?.[1]);
+  if (match === null || !Number.isInteger(power)) return null;
+  return {
+    keyword: line,
+    gloss: `(Tap any number of creatures you control with total power ${String(power)} or more: This Vehicle becomes an artifact creature until end of turn.)`,
+  };
+}
+
+function morphLineReminder(line: string): KeywordReminder | null {
+  if (
+    !/^Morph (?:\{[^}]+\})+$/u.test(line) &&
+    !/^Morph—Reveal a (white|blue|black|red|green) card in your hand\.$/u.test(line) &&
+    !/^Morph—Discard (?:a (?:[A-Z][A-Za-z-]* )?card|[a-z]+ cards)\.$/u.test(line) &&
+    !/^Morph—Sacrifice (?:a|an|[a-z]+) [A-Z][A-Za-z-]*s?\.$/u.test(line) &&
+    !/^Morph—Return (?:a|an|[a-z]+) [A-Z][A-Za-z-]*s? you control to (?:its|their) owner's hand\.$/u.test(
+      line,
+    )
+  ) {
+    return null;
+  }
+  return {
+    keyword: line,
+    gloss:
+      '(You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)',
+  };
+}
+
+function graftLineReminder(line: string): KeywordReminder | null {
+  const match = /^Graft ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const counters = count === 1 ? 'a +1/+1 counter' : `${numberWord(count)} +1/+1 counters`;
+  return {
+    keyword: line,
+    gloss: `(This creature enters with ${counters} on it. Whenever another creature enters, you may move a +1/+1 counter from this creature onto it.)`,
+  };
+}
+
+function hexproofFromLineReminder(line: string): KeywordReminder | null {
+  const match = /^Hexproof from (white|blue|black|red|green)$/u.exec(line);
+  if (!match) return null;
+  return {
+    keyword: line,
+    gloss: `(This creature can't be the target of ${match[1]!} spells or abilities your opponents control.)`,
+  };
+}
+
+function echoLineReminder(line: string): KeywordReminder | null {
+  if (!/^Echo (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)',
+  };
+}
+
+function vanishingLineReminder(line: string, kind: CardKind): KeywordReminder | null {
+  const match = /^Vanishing ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const counters = count === 1 ? 'a time counter' : `${numberWord(count)} time counters`;
+  const noun = kind === 'creature' ? 'creature' : kind === 'artifact' ? 'artifact' : 'permanent';
+  return {
+    keyword: line,
+    gloss: `(This ${noun} enters with ${counters} on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)`,
+  };
+}
+
+function ninjutsuLineReminder(line: string): KeywordReminder | null {
+  const match = /^Ninjutsu ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match?.[1] === undefined) return null;
+  return {
+    keyword: line,
+    gloss: `(${match[1]}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)`,
+  };
+}
+
+function wardSubjectNoun(kind: CardKind): string {
+  switch (kind) {
+    case 'artifact':
+      return 'artifact';
+    case 'creature':
+      return 'creature';
+    case 'enchantment':
+      return 'enchantment';
+    case 'land':
+      return 'land';
+    case 'planeswalker':
+      return 'planeswalker';
+    case 'battle':
+    case 'instant':
+    case 'sorcery':
+      return 'permanent';
+  }
+}
+
+function wardLineReminder(line: string, kind: CardKind): KeywordReminder | null {
+  const noun = wardSubjectNoun(kind);
+  const manaMatch = /^Ward ((?:\{[^}]+\})+)$/u.exec(line);
+  if (manaMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(Whenever this ${noun} becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${manaMatch[1]!}.)`,
+    };
+  }
+  const lifeMatch = /^Ward\u2014Pay ([1-9][0-9]*) life\.$/u.exec(line);
+  if (lifeMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(Whenever this ${noun} becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${lifeMatch[1]!} life.)`,
+    };
+  }
+  const discardMatch = /^Ward\u2014Discard (a card|[a-z]+ cards)\.$/u.exec(line);
+  if (discardMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(Whenever this ${noun} becomes the target of a spell or ability an opponent controls, counter it unless that player discards ${discardMatch[1]!}.)`,
+    };
+  }
+  const manaLifeMatch = /^Ward\u2014((?:\{[^}]+\})+), Pay ([1-9][0-9]*) life\.$/u.exec(line);
+  if (manaLifeMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(Whenever this ${noun} becomes the target of a spell or ability an opponent controls, counter it unless that player pays ${manaLifeMatch[1]!} and ${manaLifeMatch[2]!} life.)`,
+    };
+  }
+  const sacMatch =
+    /^Ward\u2014Sacrifice (a (?:creature|permanent|nonland permanent|Food)|(?:two|three) (?:creatures|permanents|nonland permanents))\.$/u.exec(
+      line,
+    );
+  if (sacMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(Whenever this ${noun} becomes the target of a spell or ability an opponent controls, counter it unless that player sacrifices ${sacMatch[1]!}.)`,
+    };
+  }
+  return null;
+}
+
+function championLineReminder(line: string): KeywordReminder | null {
+  const match = /^Champion (?:a|an) (creature|[A-Z][A-Za-z-]*)$/.exec(line);
+  if (match === null) return null;
+  const target = match[1]!;
+  return {
+    keyword: line,
+    gloss: `(When this enters, sacrifice it unless you exile another ${target} you control. When this leaves the battlefield, that card returns to the battlefield.)`,
+  };
+}
+
+function hideawayLineReminder(line: string): KeywordReminder | null {
+  const match = /^Hideaway ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  return {
+    keyword: line,
+    gloss: `(When this land enters, look at the top ${numberWord(count)} cards of your library, exile one face down, then put the rest on the bottom in a random order.)`,
+  };
+}
+
+function bushidoLineReminder(line: string): KeywordReminder | null {
+  const match = /^Bushido ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  return {
+    keyword: line,
+    gloss: `(Whenever this creature blocks or becomes blocked, it gets +${String(count)}/+${String(count)} until end of turn.)`,
+  };
+}
+
+function toxicLineReminder(line: string): KeywordReminder | null {
+  const match = /^Toxic ([1-9][0-9]*)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const counters = count === 1 ? 'a poison counter' : `${numberWord(count)} poison counters`;
+  return {
+    keyword: line,
+    gloss: `(Players dealt combat damage by this creature also get ${counters}.)`,
+  };
+}
+
+function soulshiftLineReminder(line: string): KeywordReminder | null {
+  const match = /^Soulshift ([0-9]+)$/.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  return {
+    keyword: line,
+    gloss: `(When this creature dies, you may return target Spirit card with mana value ${String(count)} or less from your graveyard to your hand.)`,
+  };
+}
+
+function megamorphLineReminder(line: string): KeywordReminder | null {
+  if (!/^Megamorph (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its megamorph cost and put a +1/+1 counter on it.)',
+  };
+}
+
+function disguiseLineReminder(line: string): KeywordReminder | null {
+  if (!/^Disguise (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(You may cast this card face down for {3} as a 2/2 creature with ward {2}. Turn it face up any time for its disguise cost.)',
+  };
+}
+
+function entwineLineReminder(line: string): KeywordReminder | null {
+  if (!/^Entwine(?: (?:\{[^}]+\})+|\u2014.+)$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss: '(Choose both if you pay the entwine cost.)',
+  };
+}
+
+function afterlifeLineReminder(line: string): KeywordReminder | null {
+  const match = /^Afterlife ([1-9][0-9]*)$/u.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const tokens =
+    count === 1
+      ? 'a 1/1 white and black Spirit creature token with flying'
+      : `${numberWord(count)} 1/1 white and black Spirit creature tokens with flying`;
+  return {
+    keyword: line,
+    gloss: `(When this creature dies, create ${tokens}.)`,
+  };
+}
+
+function mobilizeLineReminder(line: string): KeywordReminder | null {
+  const match = /^Mobilize ([1-9][0-9]*)$/u.exec(line);
+  const count = Number(match?.[1]);
+  if (match === null || !Number.isInteger(count)) return null;
+  const tokens =
+    count === 1
+      ? 'a tapped and attacking 1/1 red Warrior creature token. Sacrifice it at the beginning of the next end step.'
+      : `${numberWord(count)} tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.`;
+  return {
+    keyword: line,
+    gloss: `(Whenever this creature attacks, create ${tokens})`,
+  };
+}
+
+function offspringLineReminder(line: string): KeywordReminder | null {
+  const match = /^Offspring ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match === null) return null;
+  return {
+    keyword: line,
+    gloss: `(You may pay an additional ${match[1]!} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)`,
+  };
+}
+
+function squadLineReminder(line: string): KeywordReminder | null {
+  const match = /^Squad ((?:\{[^}]+\})+)$/u.exec(line);
+  if (match === null) return null;
+  return {
+    keyword: line,
+    gloss: `(As an additional cost to cast this spell, you may pay ${match[1]!} any number of times. When this creature enters, create that many tokens that are copies of it.)`,
+  };
+}
+
+const MYRIAD_REMINDER_TEXT =
+  "(Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)";
+
+function partnerLineReminder(line: string): KeywordReminder | null {
+  if (line === 'Partner') {
+    return { keyword: line, gloss: '(You can have two commanders if both have partner.)' };
+  }
+  const withMatch = /^Partner with (.+)$/u.exec(line);
+  if (withMatch !== null) {
+    return {
+      keyword: line,
+      gloss: `(When this creature enters, target player may put ${withMatch[1]!} into their hand from their library, then shuffle.)`,
+    };
+  }
+  if (/^Partner\u2014.+$/u.test(line)) {
+    return { keyword: line, gloss: '(You can have two commanders if both have this ability.)' };
+  }
+  return null;
+}
+
+function cumulativeUpkeepLineReminder(line: string): KeywordReminder | null {
+  if (!/^Cumulative upkeep(?: |\u2014).+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)',
+  };
+}
+
+function devourLineReminder(line: string): KeywordReminder | null {
+  if (line === 'Devour X, where X is the number of creatures devoured this way') {
+    return {
+      keyword: line,
+      gloss:
+        '(As this creature enters, you may sacrifice any number of creatures. It enters with X +1/+1 counters on it for each of those creatures.)',
+    };
+  }
+  const match = /^Devour (?:(artifact|Food|land) )?([1-9][0-9]*)$/u.exec(line);
+  if (match === null) return null;
+  const quality = match[1];
+  const count = Number(match[2]);
+  if (!Number.isInteger(count)) return null;
+  const noun =
+    quality === 'artifact'
+      ? 'artifacts'
+      : quality === 'Food'
+        ? 'Foods'
+        : quality === 'land'
+          ? 'lands'
+          : 'creatures';
+  const mult =
+    count === 1 ? 'that many' : count === 2 ? 'twice that many' : `${numberWord(count)} times that many`;
+  return {
+    keyword: line,
+    gloss: `(As this creature enters, you may sacrifice any number of ${noun}. It enters with ${mult} +1/+1 counters on it.)`,
+  };
+}
+
+function exploitLineReminder(line: string): KeywordReminder | null {
+  if (line !== 'Exploit') return null;
+  return { keyword: line, gloss: '(When this creature enters, you may sacrifice a creature.)' };
+}
+
+function foretellLineReminder(line: string): KeywordReminder | null {
+  if (!/^Foretell (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)',
+  };
+}
+const MIRACLE_REMINDER_TEXT =
+  "(You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)";
+
+function miracleLineReminder(line: string): KeywordReminder | null {
+  if (!/^Miracle (?:\{[^}]+\})+$/.test(line)) return null;
+  return { keyword: line, gloss: MIRACLE_REMINDER_TEXT };
+}
+
 /** Reminder presentation for an activated ability that grants its own creature a keyword. */
 function activatedSelfGrantReminder(line: string): KeywordReminder | null {
   const match = /^.+: This creature gains ([a-z ]+) until end of turn\.$/.exec(line);
@@ -456,6 +983,72 @@ export function abilityLineReminder(line: string, kind: CardKind = 'creature'): 
     gloomLineReminder(line) ??
     populateLineReminder(line) ??
     overloadLineReminder(line) ??
+    flashbackLineReminder(line) ??
+    buybackLineReminder(line) ??
+    escapeLineReminder(line) ??
+    unearthLineReminder(line) ??
+    encoreLineReminder(line) ??
+    (line === 'Retrace'
+      ? {
+          keyword: line,
+          gloss:
+            '(You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)',
+        }
+      : null) ??
+    (line === 'Jump-start'
+      ? {
+          keyword: line,
+          gloss:
+            '(You may cast this card from your graveyard by discarding a card in addition to paying its other costs. Then exile this card.)',
+        }
+      : null) ??
+    suspendLineReminder(line, kind) ??
+    evokeLineReminder(line) ??
+    renownLineReminder(line) ??
+    annihilatorLineReminder(line) ??
+    dredgeLineReminder(line) ??
+    tributeLineReminder(line) ??
+    afflictLineReminder(line) ??
+    crewLineReminder(line) ??
+    morphLineReminder(line) ??
+    graftLineReminder(line) ??
+    hexproofFromLineReminder(line) ??
+    echoLineReminder(line) ??
+    vanishingLineReminder(line, kind) ??
+    ninjutsuLineReminder(line) ??
+    (line === 'Wither'
+      ? { keyword: line, gloss: '(This deals damage to creatures in the form of -1/-1 counters.)' }
+      : null) ??
+    wardLineReminder(line, kind) ??
+    championLineReminder(line) ??
+    hideawayLineReminder(line) ??
+    bushidoLineReminder(line) ??
+    toxicLineReminder(line) ??
+    soulshiftLineReminder(line) ??
+    megamorphLineReminder(line) ??
+    disguiseLineReminder(line) ??
+    entwineLineReminder(line) ??
+    afterlifeLineReminder(line) ??
+    mobilizeLineReminder(line) ??
+    offspringLineReminder(line) ??
+    squadLineReminder(line) ??
+    (line === 'Myriad' ? { keyword: line, gloss: MYRIAD_REMINDER_TEXT } : null) ??
+    partnerLineReminder(line) ??
+    cumulativeUpkeepLineReminder(line) ??
+    devourLineReminder(line) ??
+    exploitLineReminder(line) ??
+    foretellLineReminder(line) ??
+    (line === 'Evolve' ? { keyword: line, gloss: EVOLVE_REMINDER_TEXT } : null) ??
+    (line === 'Haunt'
+      ? {
+          keyword: line,
+          gloss:
+            kind === 'instant' || kind === 'sorcery'
+              ? '(When this spell card is put into a graveyard after resolving, exile it haunting target creature.)'
+              : '(When this creature dies, exile it haunting target creature.)',
+        }
+      : null) ??
+    miracleLineReminder(line) ??
     activatedSelfGrantReminder(line)
   );
 }

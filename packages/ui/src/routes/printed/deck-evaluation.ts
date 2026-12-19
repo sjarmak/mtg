@@ -1,12 +1,13 @@
 /** Apply authored judgments without weakening the physical-copy deck contract. */
 import {
   evaluatePrintedCard,
+  evaluateStructuralPrintedCard,
   hasPrintedEvaluation,
   planLimitedPool,
   allocateLimitedMana,
 } from '@mtg/draft-export';
 import type { PrintedBoosterPayload } from '@mtg/draft-export';
-import { suggestLimitedBasics, suggestLimitedDeckWithReport, validateLimitedDeck } from '@mtg/limited';
+import { suggestLimitedDeckWithReport, validateLimitedDeck } from '@mtg/limited';
 import type { LimitedDeck } from '@mtg/limited';
 import { evaluateRankedPrintedCard, type PrintedDraftRatings } from '../../lab/printed-draft-ratings';
 
@@ -59,9 +60,13 @@ export function printedDeckCalibrationNote(deck: PrintedDeck, ratings?: PrintedD
   return 'Deck suggestions are not format-calibrated.';
 }
 
-export function suggestPrintedBasics(deck: PrintedDeck): PrintedDeck {
-  if (!supported(deck)) return suggestLimitedBasics(deck);
-  const selected = evaluate(deck).filter((c) => deck.selectedPhysicalIds.includes(c.id));
+export function suggestPrintedBasics(deck: PrintedDeck, ratings?: PrintedDraftRatings): PrintedDeck {
+  const evaluated = supported(deck)
+    ? evaluate(deck)
+    : ratings !== undefined
+      ? deck.pool.map((c) => evaluateRankedPrintedCard(ratings, c.payload.printing, c.physicalId))
+      : deck.pool.map((c) => evaluateStructuralPrintedCard(c.payload.printing, c.physicalId));
+  const selected = evaluated.filter((c) => deck.selectedPhysicalIds.includes(c.id));
   const lands = selected.filter((c) => c.type === 'nonbasic-land');
   const spells = selected.filter((c) => c.type !== 'nonbasic-land');
   const total = Math.max(deck.suggestedBasicLands, deck.minimumDeckSize - spells.length) - lands.length;

@@ -15,19 +15,19 @@
       "sourceSha256": "9132794d3e68f3c5d08c95abef257dca84999e52d67b16244bbd659a036f3b12",
       "mainSetPositions": 269
     },
-    "kept": 93,
-    "dropped": 176,
+    "kept": 134,
+    "dropped": 135,
     "census": {
       "kept": {
-        "positions": 93,
+        "positions": 134,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 63
+            "positions": 86
           },
           {
             "rarity": "uncommon",
-            "positions": 21
+            "positions": 36
           },
           {
             "rarity": "rare",
@@ -35,46 +35,46 @@
           },
           {
             "rarity": "mythic",
-            "positions": 1
+            "positions": 4
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 11
+            "positions": 23
           },
           {
             "color": "U",
-            "positions": 12
+            "positions": 17
           },
           {
             "color": "B",
-            "positions": 13
+            "positions": 20
           },
           {
             "color": "R",
-            "positions": 12
+            "positions": 19
           },
           {
             "color": "G",
-            "positions": 13
+            "positions": 22
           },
           {
             "color": "colorless",
-            "positions": 32
+            "positions": 37
           }
         ]
       },
       "dropped": {
-        "positions": 176,
+        "positions": 135,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 58
+            "positions": 35
           },
           {
             "rarity": "uncommon",
-            "positions": 59
+            "positions": 44
           },
           {
             "rarity": "rare",
@@ -82,33 +82,33 @@
           },
           {
             "rarity": "mythic",
-            "positions": 14
+            "positions": 11
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 32
+            "positions": 20
           },
           {
             "color": "U",
-            "positions": 31
+            "positions": 26
           },
           {
             "color": "B",
-            "positions": 30
+            "positions": 23
           },
           {
             "color": "R",
-            "positions": 31
+            "positions": 24
           },
           {
             "color": "G",
-            "positions": 31
+            "positions": 22
           },
           {
             "color": "colorless",
-            "positions": 26
+            "positions": 21
           }
         ]
       }
@@ -148,19 +148,27 @@
           "name": "common",
           "foil": false,
           "sourceCards": 101,
-          "cards": 43,
+          "cards": 66,
           "weights": {
             "m15-159": 1,
             "m15-10": 1,
             "m15-173": 1,
             "m15-14": 1,
             "m15-16": 1,
+            "m15-138": 1,
             "m15-181": 1,
             "m15-199": 1,
+            "m15-131": 1,
             "m15-86": 1,
             "m15-52": 1,
+            "m15-27": 1,
+            "m15-200": 1,
             "m15-165": 1,
+            "m15-245": 1,
             "m15-141": 1,
+            "m15-20": 1,
+            "m15-157": 1,
+            "m15-17": 1,
             "m15-53": 1,
             "m15-203": 1,
             "m15-223": 1,
@@ -172,24 +180,39 @@
             "m15-152": 1,
             "m15-118": 1,
             "m15-170": 1,
+            "m15-91": 1,
+            "m15-198": 1,
             "m15-70": 1,
+            "m15-38": 1,
+            "m15-19": 1,
             "m15-92": 1,
             "m15-238": 1,
             "m15-154": 1,
             "m15-35": 1,
+            "m15-88": 1,
             "m15-243": 1,
             "m15-155": 1,
+            "m15-147": 1,
+            "m15-239": 1,
+            "m15-98": 1,
+            "m15-11": 1,
             "m15-71": 1,
             "m15-85": 1,
             "m15-31": 1,
             "m15-104": 1,
             "m15-33": 1,
+            "m15-184": 1,
             "m15-185": 1,
             "m15-84": 1,
             "m15-166": 1,
             "m15-82": 1,
             "m15-125": 1,
+            "m15-113": 1,
+            "m15-40": 1,
+            "m15-72": 1,
             "m15-39": 1,
+            "m15-45": 1,
+            "m15-24": 1,
             "m15-77": 1,
             "m15-26": 1,
             "m15-192": 1
@@ -199,9 +222,11 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 269,
-          "cards": 93,
+          "cards": 134,
           "weights": {
+            "m15-73": 121,
             "m15-159": 192,
+            "m15-89": 121,
             "m15-263": 192,
             "m15-10": 192,
             "m15-106": 121,
@@ -211,25 +236,37 @@
             "m15-258": 192,
             "m15-242": 121,
             "m15-16": 192,
+            "m15-138": 192,
             "m15-181": 192,
             "m15-116": 121,
             "m15-199": 192,
             "m15-164": 121,
             "m15-2": 121,
+            "m15-129": 121,
+            "m15-131": 192,
             "m15-86": 192,
             "m15-249": 96,
             "m15-169": 121,
             "m15-175": 121,
+            "m15-111": 121,
             "m15-52": 192,
+            "m15-27": 192,
+            "m15-200": 192,
             "m15-165": 192,
+            "m15-245": 192,
             "m15-141": 192,
             "m15-80": 96,
+            "m15-20": 192,
             "m15-83": 121,
+            "m15-157": 192,
             "m15-220": 121,
             "m15-261": 192,
             "m15-255": 192,
+            "m15-17": 192,
+            "m15-211": 48,
             "m15-9": 121,
             "m15-259": 192,
+            "m15-168": 121,
             "m15-266": 192,
             "m15-53": 192,
             "m15-203": 192,
@@ -246,25 +283,39 @@
             "m15-119": 121,
             "m15-267": 192,
             "m15-253": 192,
+            "m15-174": 121,
             "m15-251": 192,
             "m15-269": 192,
+            "m15-91": 192,
+            "m15-188": 121,
+            "m15-198": 192,
+            "m15-213": 121,
             "m15-70": 192,
+            "m15-38": 192,
             "m15-256": 192,
             "m15-246": 96,
+            "m15-19": 192,
             "m15-257": 192,
+            "m15-158": 121,
             "m15-92": 192,
             "m15-194": 121,
             "m15-264": 192,
             "m15-13": 121,
             "m15-238": 192,
             "m15-154": 192,
+            "m15-189": 121,
             "m15-148": 121,
             "m15-35": 192,
+            "m15-88": 192,
             "m15-262": 192,
             "m15-243": 192,
             "m15-155": 192,
             "m15-196": 121,
             "m15-241": 96,
+            "m15-147": 192,
+            "m15-239": 192,
+            "m15-98": 192,
+            "m15-11": 192,
             "m15-71": 192,
             "m15-85": 192,
             "m15-31": 192,
@@ -274,23 +325,36 @@
             "m15-104": 192,
             "m15-216": 121,
             "m15-33": 192,
+            "m15-184": 192,
             "m15-252": 192,
+            "m15-6": 121,
             "m15-185": 192,
+            "m15-190": 121,
             "m15-84": 192,
             "m15-63": 121,
             "m15-260": 192,
+            "m15-224": 48,
             "m15-166": 192,
             "m15-82": 192,
             "m15-60": 121,
             "m15-237": 121,
             "m15-125": 192,
+            "m15-113": 192,
             "m15-254": 192,
+            "m15-40": 192,
+            "m15-32": 121,
+            "m15-72": 192,
             "m15-250": 192,
             "m15-228": 121,
             "m15-149": 96,
             "m15-39": 192,
+            "m15-45": 192,
+            "m15-24": 192,
             "m15-77": 192,
             "m15-26": 192,
+            "m15-231": 48,
+            "m15-23": 121,
+            "m15-51": 121,
             "m15-103": 48,
             "m15-192": 192,
             "m15-265": 192
@@ -300,16 +364,19 @@
           "name": "rareMythic",
           "foil": false,
           "sourceCards": 68,
-          "cards": 9,
+          "cards": 12,
           "weights": {
             "m15-178": 2,
             "m15-249": 2,
             "m15-80": 2,
+            "m15-211": 1,
             "m15-246": 2,
             "m15-241": 2,
             "m15-139": 2,
             "m15-244": 2,
+            "m15-224": 1,
             "m15-149": 2,
+            "m15-231": 1,
             "m15-103": 1
           }
         },
@@ -317,29 +384,44 @@
           "name": "uncommon",
           "foil": false,
           "sourceCards": 80,
-          "cards": 21,
+          "cards": 36,
           "weights": {
+            "m15-73": 1,
+            "m15-89": 1,
             "m15-106": 1,
             "m15-242": 1,
             "m15-116": 1,
             "m15-164": 1,
             "m15-2": 1,
+            "m15-129": 1,
             "m15-169": 1,
             "m15-175": 1,
+            "m15-111": 1,
             "m15-83": 1,
             "m15-220": 1,
             "m15-9": 1,
+            "m15-168": 1,
             "m15-119": 1,
+            "m15-174": 1,
+            "m15-188": 1,
+            "m15-213": 1,
+            "m15-158": 1,
             "m15-194": 1,
             "m15-13": 1,
+            "m15-189": 1,
             "m15-148": 1,
             "m15-196": 1,
             "m15-99": 1,
             "m15-216": 1,
+            "m15-6": 1,
+            "m15-190": 1,
             "m15-63": 1,
             "m15-60": 1,
             "m15-237": 1,
-            "m15-228": 1
+            "m15-32": 1,
+            "m15-228": 1,
+            "m15-23": 1,
+            "m15-51": 1
           }
         }
       ],
@@ -371,59 +453,25 @@
       "slotFindings": [
         {
           "kind": "concentrated",
-          "sheet": "common",
-          "need": 10,
-          "sourceCards": 101,
-          "cards": 43,
-          "sourceTotalWeight": 101,
-          "totalWeight": 43,
-          "concentration": 2.35,
-          "detail": "the common sheet fell from 101 distinct cards to 43 and from 101 weight to 43, so a card off this slot repeats 2.35 times as often as it did; the slot deals 10 per pack and still fills"
-        },
-        {
-          "kind": "concentrated",
-          "sheet": "foil",
-          "need": 1,
-          "sourceCards": 269,
-          "cards": 93,
-          "sourceTotalWeight": 38720,
-          "totalWeight": 15453,
-          "concentration": 2.51,
-          "detail": "the foil sheet fell from 269 distinct cards to 93 and from 38720 weight to 15453, so a card off this slot repeats 2.51 times as often as it did; the slot deals 1 per pack and still fills"
-        },
-        {
-          "kind": "concentrated",
           "sheet": "rareMythic",
           "need": 1,
           "sourceCards": 68,
-          "cards": 9,
+          "cards": 12,
           "sourceTotalWeight": 121,
-          "totalWeight": 17,
-          "concentration": 7.12,
-          "detail": "the rareMythic sheet fell from 68 distinct cards to 9 and from 121 weight to 17, so a card off this slot repeats 7.12 times as often as it did; the slot deals 1 per pack and still fills"
-        },
-        {
-          "kind": "colorAbsent",
-          "sheet": "rareMythic",
-          "need": 1,
-          "colors": [
-            "W"
-          ],
-          "sourceCounts": {
-            "W": 11
-          },
-          "detail": "the rareMythic sheet deals no W card at all, against 11 W on the source sheet; a drafter in that color can never open one"
+          "totalWeight": 20,
+          "concentration": 6.05,
+          "detail": "the rareMythic sheet fell from 68 distinct cards to 12 and from 121 weight to 20, so a card off this slot repeats 6.05 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "uncommon",
           "need": 3,
           "sourceCards": 80,
-          "cards": 21,
+          "cards": 36,
           "sourceTotalWeight": 80,
-          "totalWeight": 21,
-          "concentration": 3.81,
-          "detail": "the uncommon sheet fell from 80 distinct cards to 21 and from 80 weight to 21, so a card off this slot repeats 3.81 times as often as it did; the slot deals 3 per pack and still fills"
+          "totalWeight": 36,
+          "concentration": 2.22,
+          "detail": "the uncommon sheet fell from 80 distinct cards to 36 and from 80 weight to 36, so a card off this slot repeats 2.22 times as often as it did; the slot deals 3 per pack and still fills"
         }
       ]
     },
@@ -489,21 +537,6 @@
         }
       },
       {
-        "collectorNumber": 6,
-        "name": "Congregate",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 6 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 7,
         "name": "Constricting Sliver",
         "rarity": "uncommon",
@@ -527,21 +560,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 8 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 11,
-        "name": "Ephemeral Shields",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 11 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -579,21 +597,6 @@
         }
       },
       {
-        "collectorNumber": 17,
-        "name": "Marked by Honor",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 17 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 18,
         "name": "Mass Calcify",
         "rarity": "rare",
@@ -602,36 +605,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 18 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 19,
-        "name": "Meditation Puzzle",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 19 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 20,
-        "name": "Midnight Guard",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 20 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -669,36 +642,6 @@
         }
       },
       {
-        "collectorNumber": 23,
-        "name": "Paragon of New Dawns",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 23 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 24,
-        "name": "Pillar of Light",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 24 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 25,
         "name": "Preeminent Captain",
         "rarity": "rare",
@@ -707,21 +650,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 25 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 27,
-        "name": "Razorfoot Griffin",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 27 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -774,21 +702,6 @@
         }
       },
       {
-        "collectorNumber": 32,
-        "name": "Seraph of the Masses",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 32 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 34,
         "name": "Soul of Theros",
         "rarity": "mythic",
@@ -827,36 +740,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 37 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 38,
-        "name": "Sungrace Pegasus",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 38 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 40,
-        "name": "Triplicate Spirits",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 40 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -917,21 +800,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 44 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 45,
-        "name": "Amphin Pathmage",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 45 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1007,21 +875,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 50 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 51,
-        "name": "Dissipate",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 51 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1224,36 +1077,6 @@
         }
       },
       {
-        "collectorNumber": 72,
-        "name": "Nimbus of the Isles",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 72 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 73,
-        "name": "Paragon of Gathering Mists",
-        "rarity": "uncommon",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 73 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 74,
         "name": "Peel from Reality",
         "rarity": "common",
@@ -1359,51 +1182,6 @@
         }
       },
       {
-        "collectorNumber": 88,
-        "name": "Carrion Crow",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 88 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 89,
-        "name": "Caustic Tar",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 89 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 91,
-        "name": "Covenant of Blood",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 91 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 93,
         "name": "Cruel Sadist",
         "rarity": "rare",
@@ -1472,21 +1250,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 97 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 98,
-        "name": "Flesh to Dust",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 98 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1614,21 +1377,6 @@
         }
       },
       {
-        "collectorNumber": 111,
-        "name": "Paragon of Open Graves",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 111 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 112,
         "name": "Rotfeaster Maggot",
         "rarity": "common",
@@ -1637,21 +1385,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 112 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 113,
-        "name": "Shadowcloak Vampire",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 113 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1809,21 +1542,6 @@
         }
       },
       {
-        "collectorNumber": 129,
-        "name": "Belligerent Sliver",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 129 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 130,
         "name": "Blastfire Bolt",
         "rarity": "common",
@@ -1832,21 +1550,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 130 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 131,
-        "name": "Borderland Marauder",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 131 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1944,21 +1647,6 @@
         }
       },
       {
-        "collectorNumber": 138,
-        "name": "Crowd's Favor",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 138 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 140,
         "name": "Forge Devil",
         "rarity": "common",
@@ -2049,21 +1737,6 @@
         }
       },
       {
-        "collectorNumber": 147,
-        "name": "Hammerhand",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 147 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 150,
         "name": "Inferno Fist",
         "rarity": "common",
@@ -2117,36 +1790,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 156 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 157,
-        "name": "Miner's Bane",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 157 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 158,
-        "name": "Paragon of Fierce Defiance",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 158 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2214,21 +1857,6 @@
         }
       },
       {
-        "collectorNumber": 168,
-        "name": "Ancient Silverback",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 168 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 171,
         "name": "Charging Rhino",
         "rarity": "common",
@@ -2252,21 +1880,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 172 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 174,
-        "name": "Feral Incarnation",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 174 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2364,21 +1977,6 @@
         }
       },
       {
-        "collectorNumber": 184,
-        "name": "Living Totem",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 184 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 186,
         "name": "Netcaster Spider",
         "rarity": "common",
@@ -2402,51 +2000,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 187 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 188,
-        "name": "Nissa's Expedition",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 188 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 189,
-        "name": "Overwhelm",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 189 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 190,
-        "name": "Paragon of Eternal Wilds",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 190 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2492,36 +2045,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 195 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 198,
-        "name": "Satyr Wayfinder",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 198 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 200,
-        "name": "Siege Wurm",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 200 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2665,44 +2188,12 @@
         }
       },
       {
-        "collectorNumber": 211,
-        "name": "Sliver Hivelord",
-        "rarity": "mythic",
-        "colors": [
-          "W",
-          "U",
-          "B",
-          "R",
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 211 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 212,
         "name": "Avarice Amulet",
         "rarity": "rare",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 212 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 213,
-        "name": "Brawler's Plate",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 213 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2801,19 +2292,6 @@
         }
       },
       {
-        "collectorNumber": 224,
-        "name": "Perilous Vault",
-        "rarity": "mythic",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 224 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 225,
         "name": "Phyrexian Revoker",
         "rarity": "rare",
@@ -2872,19 +2350,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 230 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 231,
-        "name": "Soul of New Phyrexia",
-        "rarity": "mythic",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 231 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2957,38 +2422,12 @@
         }
       },
       {
-        "collectorNumber": 239,
-        "name": "Will-Forged Golem",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 239 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 240,
         "name": "Battlefield Forge",
         "rarity": "rare",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: M15 collector position 240 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 245,
-        "name": "Radiant Fountain",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: M15 collector position 245 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3072,6 +2511,54 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "m15-6",
+      "name": "Congregate",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 6
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "gainLife",
+          "amount": {
+            "kind": "ratePer",
+            "rate": 2,
+            "each": {
+              "kind": "countMatching",
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              },
+              "whose": "each"
+            }
+          },
+          "target": {
+            "kind": "targetPlayer"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "m15-9",
@@ -3164,6 +2651,47 @@
             "toughness": 3
           }
         ]
+      }
+    },
+    {
+      "id": "m15-11",
+      "name": "Ephemeral Shields",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 11
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "grantKeywordUntilEndOfTurn",
+          "keyword": "indestructible",
+          "printedReminder": "standard",
+          "target": {
+            "kind": "targetCreature"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
       }
     },
     {
@@ -3305,6 +2833,259 @@
       "artifact": false
     },
     {
+      "id": "m15-17",
+      "name": "Marked by Honor",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 17
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "statBonus",
+            "power": 2,
+            "toughness": 2
+          },
+          {
+            "kind": "grantKeyword",
+            "keyword": "vigilance"
+          }
+        ],
+        "printedKeywordReminder": true
+      }
+    },
+    {
+      "id": "m15-19",
+      "name": "Meditation Puzzle",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 19
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "gainLife",
+          "amount": 8,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m15-20",
+      "name": "Midnight Guard",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 20
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "anotherCreatureEnters",
+          "effects": [
+            {
+              "kind": "untapPermanent",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-23",
+      "name": "Paragon of New Dawns",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 23
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "W"
+            ]
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 1,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "vigilance",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "targetCreatureYouControl",
+                "filter": {
+                  "colors": [
+                    "W"
+                  ]
+                },
+                "excludeSource": true
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-24",
+      "name": "Pillar of Light",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 24
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "exileTarget",
+          "target": {
+            "kind": "targetCreature",
+            "restriction": {
+              "kind": "minToughness",
+              "toughness": 4
+            }
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "m15-26",
       "name": "Raise the Alarm",
       "rarity": "common",
@@ -3348,6 +3129,54 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-27",
+      "name": "Razorfoot Griffin",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 27
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Griffin"
+      ],
+      "keywords": [
+        "flying",
+        "firstStrike"
+      ],
+      "printedKeywordReminders": [
+        "flying",
+        "firstStrike"
+      ],
+      "keywordLineGroups": [
+        [
+          "flying"
+        ],
+        [
+          "firstStrike"
+        ]
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "m15-31",
@@ -3409,6 +3238,59 @@
       "manaCost": {
         "generic": 0,
         "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-32",
+      "name": "Seraph of the Masses",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 32
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Angel"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 0,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "both",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "battlefield",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 2,
         "U": 0,
         "B": 0,
         "R": 0,
@@ -3520,6 +3402,53 @@
       "artifact": false
     },
     {
+      "id": "m15-38",
+      "name": "Sungrace Pegasus",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 38
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Pegasus"
+      ],
+      "keywords": [
+        "flying",
+        "lifelink"
+      ],
+      "printedKeywordReminders": [
+        "lifelink"
+      ],
+      "keywordLineGroups": [
+        [
+          "flying"
+        ],
+        [
+          "lifelink"
+        ]
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-39",
       "name": "Tireless Missionaries",
       "rarity": "common",
@@ -3566,6 +3495,149 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "m15-40",
+      "name": "Triplicate Spirits",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 40
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 3,
+          "token": {
+            "name": "Spirit",
+            "power": 1,
+            "toughness": 1,
+            "colors": [
+              "W"
+            ],
+            "subtypes": [
+              "Spirit"
+            ],
+            "keywords": [
+              "flying"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 4,
+        "W": 2,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m15-45",
+      "name": "Amphin Pathmage",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 45
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Salamander",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "cantBeBlockedThisTurn",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-51",
+      "name": "Dissipate",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 51
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "counterSpell",
+          "destination": "exile"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 2,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "m15-52",
@@ -3825,6 +3897,125 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-72",
+      "name": "Nimbus of the Isles",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 72
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "printedKeywordReminders": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-73",
+      "name": "Paragon of Gathering Mists",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 73
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "U"
+            ]
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 1,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "flying",
+              "target": {
+                "kind": "targetCreatureYouControl",
+                "filter": {
+                  "colors": [
+                    "U"
+                  ]
+                },
+                "excludeSource": true
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "m15-77",
@@ -4185,6 +4376,112 @@
       "artifact": false
     },
     {
+      "id": "m15-88",
+      "name": "Carrion Crow",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 88
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Bird"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "printedKeywordReminders": [
+        "flying"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEntryReference": "thisCreature",
+      "artifact": false,
+      "entryReplacement": {
+        "kind": "entersTapped"
+      }
+    },
+    {
+      "id": "m15-89",
+      "name": "Caustic Tar",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 89
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "land",
+        "modifications": [
+          {
+            "kind": "grantActivatedAbility",
+            "ability": {
+              "kind": "activated",
+              "cost": {
+                "mana": {
+                  "generic": 0,
+                  "W": 0,
+                  "U": 0,
+                  "B": 0,
+                  "R": 0,
+                  "G": 0,
+                  "hasX": false
+                },
+                "tapSelf": true,
+                "sacrificeSelf": false
+              },
+              "effects": [
+                {
+                  "kind": "loseLife",
+                  "amount": 3,
+                  "target": {
+                    "kind": "targetPlayer"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "m15-90",
       "name": "Child of Night",
       "rarity": "common",
@@ -4218,6 +4515,56 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "m15-91",
+      "name": "Covenant of Blood",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 91
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 4,
+          "target": {
+            "kind": "anyTarget"
+          }
+        },
+        {
+          "kind": "gainLife",
+          "amount": 4,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectAndJoins": [
+        1
+      ]
     },
     {
       "id": "m15-92",
@@ -4260,6 +4607,42 @@
             "kind": "cantBlock"
           }
         ]
+      }
+    },
+    {
+      "id": "m15-98",
+      "name": "Flesh to Dust",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 98
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetCreature"
+          },
+          "noRegenerate": true
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
       }
     },
     {
@@ -4514,6 +4897,149 @@
       "artifact": false
     },
     {
+      "id": "m15-111",
+      "name": "Paragon of Open Graves",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 111
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Skeleton",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "B"
+            ]
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 1,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "deathtouch",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "targetCreatureYouControl",
+                "filter": {
+                  "colors": [
+                    "B"
+                  ]
+                },
+                "excludeSource": true
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-113",
+      "name": "Shadowcloak Vampire",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 113
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Vampire"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "payLife": 2,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "flying",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-114",
       "name": "Sign in Blood",
       "rarity": "common",
@@ -4733,7 +5259,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4750,6 +5277,143 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "m15-129",
+      "name": "Belligerent Sliver",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 129
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Sliver"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": "Sliver",
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "menace"
+          },
+          "printedReminder": true
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-131",
+      "name": "Borderland Marauder",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 131
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfAttacks",
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 2,
+              "toughness": 0,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-138",
+      "name": "Crowd's Favor",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 138
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 1,
+          "toughness": 0,
+          "target": {
+            "kind": "targetCreature"
+          },
+          "keyword": "firstStrike",
+          "printedReminder": "standard"
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "m15-139",
@@ -4853,6 +5517,64 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "m15-147",
+      "name": "Hammerhand",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 147
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Aura"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "cantBlockThisTurn",
+              "target": {
+                "kind": "targetCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisAura"
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "aura": {
+        "enchant": "creature",
+        "modifications": [
+          {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          {
+            "kind": "grantKeyword",
+            "keyword": "haste"
+          }
+        ]
+      }
     },
     {
       "id": "m15-148",
@@ -5065,6 +5787,150 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-157",
+      "name": "Miner's Bane",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 157
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 2,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 0,
+              "target": {
+                "kind": "selfCreature"
+              },
+              "keyword": "trample",
+              "printedReminder": "standard"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 6,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-158",
+      "name": "Paragon of Fierce Defiance",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 158
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "R"
+            ]
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 1,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "haste",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "targetCreatureYouControl",
+                "filter": {
+                  "colors": [
+                    "R"
+                  ]
+                },
+                "excludeSource": true
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "m15-159",
@@ -5328,6 +6194,59 @@
       "artifact": false
     },
     {
+      "id": "m15-168",
+      "name": "Ancient Silverback",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 168
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Ape"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "regenerateSelf": true,
+          "printedRegenerationReminder": true
+        }
+      ],
+      "costReduction": null,
+      "power": 6,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-169",
       "name": "Back to Nature",
       "rarity": "uncommon",
@@ -5492,6 +6411,55 @@
       "artifact": false
     },
     {
+      "id": "m15-174",
+      "name": "Feral Incarnation",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 174
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "createToken",
+          "count": 3,
+          "token": {
+            "name": "Beast",
+            "power": 3,
+            "toughness": 3,
+            "colors": [
+              "G"
+            ],
+            "subtypes": [
+              "Beast"
+            ],
+            "keywords": []
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 8,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
       "id": "m15-175",
       "name": "Gather Courage",
       "rarity": "uncommon",
@@ -5640,6 +6608,62 @@
       "artifact": false
     },
     {
+      "id": "m15-184",
+      "name": "Living Totem",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 184
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Plant",
+        "Elemental"
+      ],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "putCounters",
+              "counter": "plusOnePlusOne",
+              "count": 1,
+              "target": {
+                "kind": "targetCreature",
+                "excludeSource": true
+              }
+            }
+          ],
+          "optional": true,
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 3,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-185",
       "name": "Naturalize",
       "rarity": "common",
@@ -5673,6 +6697,181 @@
         "G": 1,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-188",
+      "name": "Nissa's Expedition",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 188
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "searchLibrary",
+          "filter": {
+            "cardTypes": [
+              "land"
+            ],
+            "supertypes": [
+              "basic"
+            ]
+          },
+          "destination": "battlefieldTapped",
+          "count": 2
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m15-189",
+      "name": "Overwhelm",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 189
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [
+        {
+          "kind": "pumpUntilEndOfTurn",
+          "power": 3,
+          "toughness": 3,
+          "target": {
+            "kind": "noTarget"
+          },
+          "scope": "permanentsYouControl",
+          "scopeFilter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "convoke": true,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m15-190",
+      "name": "Paragon of Eternal Wilds",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 190
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Druid"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "otherCreaturesYouControl",
+          "subtype": null,
+          "modification": {
+            "kind": "statBonus",
+            "power": 1,
+            "toughness": 1
+          },
+          "filter": {
+            "colors": [
+              "G"
+            ]
+          }
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 1,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "trample",
+              "printedReminder": "standard",
+              "target": {
+                "kind": "targetCreatureYouControl",
+                "filter": {
+                  "colors": [
+                    "G"
+                  ]
+                },
+                "excludeSource": true
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "m15-192",
@@ -5845,6 +7044,61 @@
       "artifact": false
     },
     {
+      "id": "m15-198",
+      "name": "Satyr Wayfinder",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 198
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Satyr"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "selectFromTopLibrary",
+              "count": 4,
+              "filter": {
+                "cardTypes": [
+                  "land"
+                ]
+              },
+              "optional": true,
+              "reveal": true,
+              "destination": "hand",
+              "rest": "graveyard",
+              "revealAll": true
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-199",
       "name": "Shaman of Spring",
       "rarity": "common",
@@ -5894,6 +7148,45 @@
       "artifact": false
     },
     {
+      "id": "m15-200",
+      "name": "Siege Wurm",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 200
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 5,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "m15-203",
       "name": "Titanic Growth",
       "rarity": "common",
@@ -5927,6 +7220,117 @@
         "B": 0,
         "R": 0,
         "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "m15-211",
+      "name": "Sliver Hivelord",
+      "rarity": "mythic",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 211
+      },
+      "colors": [
+        "B",
+        "G",
+        "R",
+        "U",
+        "W"
+      ],
+      "supertypes": [
+        "legendary"
+      ],
+      "subtypes": [
+        "Sliver"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "static",
+          "scope": "creaturesYouControl",
+          "subtype": "Sliver",
+          "modification": {
+            "kind": "grantKeyword",
+            "keyword": "indestructible"
+          },
+          "printedReminder": true
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 1,
+        "U": 1,
+        "B": 1,
+        "R": 1,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "m15-213",
+      "name": "Brawler's Plate",
+      "rarity": "uncommon",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 213
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Equipment"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 4,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [],
+          "attach": {
+            "printedReminder": true,
+            "printedKeywordReminder": "standard",
+            "modifications": [
+              {
+                "kind": "statBonus",
+                "power": 2,
+                "toughness": 2
+              },
+              {
+                "kind": "grantKeyword",
+                "keyword": "trample"
+              }
+            ]
+          }
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
         "hasX": false
       }
     },
@@ -6076,6 +7480,65 @@
       "artifact": true
     },
     {
+      "id": "m15-224",
+      "name": "Perilous Vault",
+      "rarity": "mythic",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 224
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 5,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false,
+            "exileSelf": true
+          },
+          "effects": [
+            {
+              "kind": "exileTarget",
+              "scope": "allPermanents",
+              "scopeFilter": {
+                "excludeCardTypes": [
+                  "land"
+                ]
+              },
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "m15-228",
       "name": "Sacred Armory",
       "rarity": "uncommon",
@@ -6127,6 +7590,95 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-231",
+      "name": "Soul of New Phyrexia",
+      "rarity": "mythic",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 231
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Phyrexian",
+        "Avatar"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 5,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "indestructible",
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl"
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 5,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "exileSelf": true
+          },
+          "effects": [
+            {
+              "kind": "grantKeywordUntilEndOfTurn",
+              "keyword": "indestructible",
+              "target": {
+                "kind": "noTarget"
+              },
+              "scope": "permanentsYouControl"
+            }
+          ],
+          "activationZone": "graveyard"
+        }
+      ],
+      "costReduction": null,
+      "power": 6,
+      "toughness": 6,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
     },
     {
       "id": "m15-237",
@@ -6229,6 +7781,41 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "m15-239",
+      "name": "Will-Forged Golem",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 239
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Golem"
+      ],
+      "keywords": [],
+      "printedKeywordReminders": [
+        "convoke"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 4,
+      "convoke": true,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
     },
     {
       "id": "m15-241",
@@ -6409,6 +7996,41 @@
               }
             }
           ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "land",
+      "producesMana": [
+        "C"
+      ]
+    },
+    {
+      "id": "m15-245",
+      "name": "Radiant Fountain",
+      "rarity": "common",
+      "set": {
+        "code": "M15",
+        "collectorNumber": 245
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 2,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisLand"
         }
       ],
       "costReduction": null,

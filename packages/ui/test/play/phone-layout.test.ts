@@ -53,9 +53,7 @@ describe('the played table at phone widths', () => {
     expect(PHONE).toContain('min-height: 46rem');
   });
 
-  it('makes every phase and priority press at least 44 CSS pixels on a coarse phone', () => {
-    expect(COARSE_PHONE).toMatch(/\.mtg-phasebar__node[^}]*min-width: 44px/);
-    expect(COARSE_PHONE).toMatch(/\.mtg-phasebar__beats[^}]*min-width: 44px/);
+  it('makes priority controls at least 44 CSS pixels on a coarse phone', () => {
     expect(COARSE_PHONE).toMatch(/\.mtg-priority[^}]*\.mtg-btn[^}]*min-height: 44px/);
   });
 

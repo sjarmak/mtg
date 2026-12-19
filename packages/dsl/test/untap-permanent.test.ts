@@ -120,6 +120,8 @@ describe('the target rules', () => {
       'targetCreatureYouControl',
       'selfCreature',
       'thatCreature',
+      'targetPermanentYouControl',
+      'noTarget',
     ]);
   });
 

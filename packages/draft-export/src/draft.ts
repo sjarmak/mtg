@@ -212,7 +212,7 @@ export interface SeatedDraftProgress {
 }
 
 interface DraftContext {
-  readonly openPack: PackSource;
+  readonly openPackForRound: (round: number, stream: string) => readonly Card[];
   readonly ratings: ReadonlyMap<string, EvaluatorRating>;
   readonly contextFree: ReadonlyMap<string, CardEvaluation>;
   readonly seed: string;
@@ -319,7 +319,7 @@ function passPacks(states: readonly SeatState[], direction: PassDirection): read
 function openRound(states: readonly SeatState[], context: DraftContext, round: number): readonly SeatState[] {
   return states.map((state) => {
     const stream = `${context.seed}/pack/${String(round)}/${String(state.seat)}`;
-    return { ...state, pack: { openedBy: state.seat, cards: context.openPack(stream) } };
+    return { ...state, pack: { openedBy: state.seat, cards: context.openPackForRound(round, stream) } };
   });
 }
 
@@ -406,6 +406,25 @@ function prepareDraft(cards: readonly Card[], options: DraftOptions): PreparedDr
   if (options.collation !== undefined && options.recipe !== undefined) {
     throw new DraftError("a draft takes either the printing's collation or a booster recipe, not both");
   }
+  const openPack = resolvePackSource(cards, options);
+  return prepareDraftWithRoundSources(
+    cards,
+    Array.from({ length: rounds }, () => openPack),
+    options,
+  );
+}
+
+/** Prepares a pod where each round can open packs from its own pack source (e.g. Chaos Draft). */
+export function prepareDraftWithRoundSources(
+  cards: readonly Card[],
+  roundSources: readonly PackSource[],
+  options: Pick<DraftOptions, 'seed' | 'seats' | 'weights' | 'botPolicy'>,
+): PreparedDraft {
+  const seats = options.seats ?? DEFAULT_SEATS;
+  const rounds = roundSources.length;
+  assertPodFits(seats, rounds);
+  if (cards.length === 0) throw new DraftError('cannot draft an empty set');
+
   const ratings = rateCards(cards, options.weights);
   const weights = options.weights ?? DEFAULT_SCORE_WEIGHTS;
   return {
@@ -413,7 +432,13 @@ function prepareDraft(cards: readonly Card[], options: DraftOptions): PreparedDr
     rounds,
     ratings,
     context: {
-      openPack: resolvePackSource(cards, options),
+      openPackForRound: (round, stream): readonly Card[] => {
+        const source = roundSources[round - 1];
+        if (source === undefined) {
+          throw new DraftError(`no pack source configured for round ${String(round)}`);
+        }
+        return source(stream);
+      },
       ratings: ratingsById(ratings),
       contextFree: new Map(cards.map((card) => [card.id, evaluateCard(card, weights)])),
       seed: options.seed ?? DEFAULT_DRAFT_SEED,
@@ -456,7 +481,13 @@ function draftResult(
  * every slot up front for the same reason, so neither arm discovers a short
  * pack on round three.
  */
-function resolvePackSource(cards: readonly Card[], options: DraftOptions): PackSource {
+export function resolvePackSource(
+  cards: readonly Card[],
+  options: Pick<DraftOptions, 'collation' | 'recipe'>,
+): PackSource {
+  if (options.collation !== undefined && options.recipe !== undefined) {
+    throw new DraftError("a draft takes either the printing's collation or a booster recipe, not both");
+  }
   if (options.collation !== undefined) return collationPackSource(cards, options.collation);
   const sheets = buildSheets(cards);
   return layoutPackSource(sheets, resolveLayouts(options.recipe ?? boosterRecipeFor(cards), sheets));
@@ -589,7 +620,14 @@ export function runSeatedDraft(
   cards: readonly Card[],
   options: SeatedDraftOptions = {},
 ): SeatedDraftProgress {
-  const prepared = prepareDraft(cards, options);
+  return runPreparedSeatedDraft(prepareDraft(cards, options), options);
+}
+
+/** Replays a prepared pod (single-set or multi-set Chaos) until a human owes a pick or every pack empties. */
+export function runPreparedSeatedDraft(
+  prepared: PreparedDraft,
+  options: Pick<SeatedDraftOptions, 'humanSeats' | 'picks'> = {},
+): SeatedDraftProgress {
   const humanSeats = options.humanSeats ?? [0];
   if (new Set(humanSeats).size !== humanSeats.length) {
     throw new DraftError('the same seat is listed as a person twice');

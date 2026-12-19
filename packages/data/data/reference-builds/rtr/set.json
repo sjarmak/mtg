@@ -4171,16 +4171,6 @@
       ],
       "abilities": [],
       "costReduction": null,
-      "kind": "instant",
-      "manaCost": {
-        "generic": 3,
-        "W": 0,
-        "U": 0,
-        "B": 1,
-        "R": 0,
-        "G": 0,
-        "hasX": false
-      },
       "additionalCost": {
         "sacrificeMatching": {
           "count": 1,
@@ -4190,6 +4180,16 @@
             ]
           }
         }
+      },
+      "kind": "instant",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
       }
     },
     {
@@ -11583,14 +11583,14 @@
           },
           {
             "kind": "cantBeBlockedThisTurn",
+            "target": {
+              "kind": "noTarget"
+            },
             "scope": "permanentsYouControl",
             "scopeFilter": {
               "cardTypes": [
                 "creature"
               ]
-            },
-            "target": {
-              "kind": "noTarget"
             }
           }
         ]

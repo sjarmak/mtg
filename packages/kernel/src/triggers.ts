@@ -22,18 +22,35 @@
  * being gained, a card being drawn, an opponent taking noncombat damage)
  * retain no referent because none of this slice's effects need one.
  */
-import type { Card, Color, StateTriggerCondition, TriggerCondition, TriggeredAbility } from '@mtg/dsl';
+import type {
+  Card,
+  Color,
+  KeywordAbility,
+  ManaCost,
+  StateTriggerCondition,
+  TriggerCondition,
+  TriggeredAbility,
+} from '@mtg/dsl';
+import { phyrexianPips } from '@mtg/dsl';
+import { emblemTriggersFrom } from './emblems';
+import { creaturesEnteringCauseTriggers, creaturesEnteringDontTrigger } from './game-rules';
+import { staticPlayerRuleApplies } from './player-rules';
 import { lastTurnSpellsHold } from './transform';
 import {
   COLOR_CAST_TRIGGER_CONDITIONS,
   TRIGGERING_CREATURE_CONDITIONS,
   TRIGGERING_PLAYER_CONDITIONS,
   TRIGGER_POWER_THRESHOLD,
+  canonicalJson,
+  cardManaValue,
   isCastable,
   isOpponentCreatureDiesReturnAbility,
+  isReturnOwnedCreatureUnlessOpponentPaysLifeAbility,
   isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility,
   isSourceLinkedMatchingPlayCompletionAbility,
+  isSoulbondAbility,
   manaValue,
+  printedCardTypes,
   resolveX,
 } from '@mtg/dsl';
 import { counterCount } from './continuous';
@@ -49,28 +66,41 @@ import {
   derivedCharacteristics,
   hasCardType,
   isCreatureObject,
+  powerOf,
   toughnessOf,
   triggerBearingPermanents,
 } from './layers';
+import { pairCandidates } from './pairing';
+import { staticPlayerRuleInstances } from './player-rules';
 import type {
   Attack,
   Block,
   DelayedCounterPlacement,
+  DelayedCreatureDeathTrigger,
+  DelayedRebound,
+  EncodedCipherLink,
+  DelayedTokenDeparture,
   DelayedSpellCopy,
   DelayedSpellCopyTrigger,
   DelayedZoneChange,
+  EntryCounterKind,
+  GameObject,
   GameState,
   IntrinsicTriggerCondition,
   LinkedExileReference,
+  PendingTriggerOrder,
+  PendingMiracle,
   SourceCharacteristics,
   StackEntry,
   Target,
   TriggerContext,
 } from './state';
 import { targetIsCurrentIncarnation } from './target-incarnations';
-import { apnapOrder, lastKnownCopiableCardOf } from './state';
+import { apnapOrder, copiableCardOf, lastKnownCopiableCardOf, PHASE_OF } from './state';
+import { stonehewerAvatarId } from './momir';
 import type { Trace } from './trace';
 import { emit, withState } from './trace';
+import { isSuspended, suspendAbilityOf } from './suspend';
 import { tryObject } from './zones';
 import { siegeValuesOf } from './siege';
 import { lookupObject } from './object-table';
@@ -102,6 +132,9 @@ export interface PendingTrigger {
   readonly triggeringCreatureToughness?: number;
   /** Final post-replacement amount of the damage event. */
   readonly triggeringDamageAmount?: number;
+  readonly triggeringLifeLossAmount?: number;
+  /** X bound from the triggering event (e.g. CR 701.31 Monstrosity X). */
+  readonly x?: number;
   readonly triggeringSpellChosenColorCount?: number;
   /** Player fixed on the source incarnation when the damage event occurred. */
   readonly chosenPlayer?: PlayerId;
@@ -121,11 +154,74 @@ export interface PendingTrigger {
   readonly sourceLinkedExile?: readonly LinkedExileReference[];
   /** A created one-shot trigger rather than a printed triggered ability. */
   readonly delayedZoneChange?: DelayedZoneChange;
+  readonly tokenLinkedExile?: NonNullable<GameState['tokenLinkedExiles']>[number];
   /** CR 310.11b's intrinsic Siege trigger rather than a printed ability. */
   readonly siegeDefeat?: true;
+  readonly sagaChapter?: true;
   readonly cascadeManaValue?: number;
+  readonly bloodthirstGrant?: { readonly spell: ObjectId; readonly count: number };
+  /** CR 702.94a's reflexive trigger, created when the drawn card was revealed. */
+  readonly miracle?: PendingMiracle;
+  readonly livingWeapon?: true;
+  readonly forMirrodin?: true;
+  readonly jobSelect?: true;
+  readonly bushido?: { readonly count: number; readonly incarnation: number };
+  readonly flanking?: { readonly blockerOid: ObjectId; readonly blockerIncarnation: number };
+  readonly soulshift?: { readonly count: number };
+  readonly afterlife?: { readonly count: number };
+  readonly mobilize?: { readonly count: number };
+  readonly mentor?: { readonly sourceIncarnation: number; readonly maxPower: number };
+  readonly training?: { readonly incarnation: number };
+  readonly stonehewer?: {
+    readonly creatureOid: ObjectId;
+    readonly creatureIncarnation: number;
+    readonly manaValue: number;
+  };
+  readonly recurrence?: { readonly counter: EntryCounterKind; readonly incarnation: number };
+  readonly suspendTrigger?: { readonly kind: 'tick' | 'cast'; readonly incarnation: number };
+  readonly evokeSacrifice?: { readonly incarnation: number };
+  readonly echoTrigger?: { readonly incarnation: number; readonly cost: ManaCost };
+  readonly cumulativeUpkeepTrigger?: {
+    readonly incarnation: number;
+    readonly ability: Extract<KeywordAbility, { readonly kind: 'cumulativeUpkeep' }>;
+  };
+  readonly exploitTrigger?: { readonly incarnation: number };
+  readonly partnerWithTrigger?: { readonly incarnation: number; readonly partnerWith: string };
+  readonly vanishingTrigger?: { readonly kind: 'tick' | 'sacrifice'; readonly incarnation: number };
+  readonly haunt?: { readonly incarnation: number };
+  readonly renownCount?: number;
+  readonly evolveEntered?: {
+    readonly oid?: ObjectId;
+    readonly incarnation?: number;
+    readonly power: number;
+    readonly toughness: number;
+  };
+  readonly graftEntered?: {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  };
+  readonly annihilator?: { readonly count: number; readonly defendingPlayer: PlayerId };
+  readonly afflict?: { readonly count: number; readonly defendingPlayer: PlayerId };
+  readonly ward?: {
+    readonly mana?: ManaCost;
+    readonly payLife?: number;
+    readonly discardCards?: number;
+    readonly sacrificePermanent?: {
+      readonly kind: 'creature' | 'permanent' | 'nonlandPermanent' | 'food';
+      readonly count: number;
+    };
+    readonly triggeringStackObject: ObjectId;
+  };
+  readonly replicateTrigger?: { readonly spellOid: ObjectId; readonly copies: number };
   readonly delayedCounterPlacement?: DelayedCounterPlacement;
+  readonly delayedTokenDeparture?: DelayedTokenDeparture;
   readonly delayedSpellCopy?: DelayedSpellCopyTrigger;
+  readonly delayedRebound?: DelayedRebound;
+  readonly encodedCipher?: EncodedCipherLink;
+  readonly delayedCreatureDeath?: DelayedCreatureDeathTrigger;
+  readonly delayedLifeGainLoss?: { readonly amount: number };
+  readonly delayedDeathLifeGain?: { readonly amount: number };
+  readonly reflexiveDestroy?: true;
   readonly damageRetaliation?: {
     readonly creatureOid: ObjectId;
     readonly creatureIncarnation: number;
@@ -242,9 +338,13 @@ function interveningIfHolds(
   ability: TriggeredAbility,
   sourceOid: ObjectId,
   controller: PlayerId,
+  triggeringCreature?: ObjectId,
 ): boolean {
   if (!lastTurnSpellsHold(state, ability)) return false;
   if (ability.interveningIf === undefined) return true;
+  if (ability.interveningIf.kind === 'triggeringPermanentIsCreature') {
+    return triggeringCreature !== undefined && hasCardType(state, triggeringCreature, 'creature');
+  }
   return conditionHolds(
     { state, battlefield: state.battlefield, map: derivedCharacteristics(state) },
     ability.interveningIf,
@@ -262,14 +362,21 @@ interface ConditionMatch {
   readonly opponentSacrificeCombat?: true;
   /** This controlledCreatureDies carrier uses the opposing-source bundle. */
   readonly opponentCreatureDeathReturn?: true;
+  /** This controlledCreatureDies carrier uses the owned-creature death return bundle. */
+  readonly ownedCreatureDeathReturn?: true;
   /** This selfDealsCombatDamageToPlayer match came from noncombat damage. */
   readonly noncombatDamage?: true;
   /** The damage recipient was this permanent's controller, not the permanent itself. */
   readonly controllerWasDealtDamage?: true;
   /** Colors of the spell that supplied a controller-scoped cast match. */
   readonly spellColors?: readonly Color[];
+  readonly spellIsHistoric?: true;
+  readonly spellWasKicked?: true;
+  readonly departedWasHistoric?: true;
   /** The physical card moved from a graveyard to the stack for this cast. */
   readonly castFromGraveyard?: true;
+  /** Owner of the spell that triggered a cast-from-graveyard event. */
+  readonly triggeringOwner?: PlayerId;
   /** Printed name retained from a spell cast or land played event. */
   readonly triggeringCardName?: string;
   readonly triggeringCreature?: ObjectId;
@@ -277,18 +384,34 @@ interface ConditionMatch {
   readonly triggeringCreaturePower?: number;
   readonly triggeringCreatureToughness?: number;
   readonly triggeringDamageAmount?: number;
+  readonly triggeringLifeLossAmount?: number;
+  readonly x?: number;
   readonly chosenPlayer?: PlayerId;
   readonly triggeringPlayer?: PlayerId;
+  readonly enchantedPermanent?: ObjectId;
+  readonly enchantedPermanentIncarnation?: number;
+  readonly tappedLandIsNonbasic?: true;
   /** This each-player match came from the active player's draw step. */
   readonly enchantedControllerDrawStep?: true;
   readonly triggeringStackObject?: ObjectId;
+  readonly castCreatureSubtypes?: readonly string[];
+  readonly castCreatureSpell?: ObjectId;
+  /** Source characteristics for `opponentDealtDamageByControlledSource`. */
+  readonly damageSourceColors?: readonly Color[];
+  readonly damageSourceCardTypes?: readonly string[];
+  readonly damageSourceController?: PlayerId;
   /** Basic land types on the permanent whose entry supplied this match. */
   readonly enteredLandSubtypes?: readonly string[];
+  readonly enteredCreatureSubtypes?: readonly string[];
   /**
    * Subtypes of one controlled attacker for the engine-only filtered attack
    * bundle. Presence distinguishes this board scan from reflexive selfAttacks.
    */
   readonly attackingCreatureSubtypes?: readonly string[];
+  readonly blockedCreatureKeywords?: readonly string[];
+  readonly attackingCreatureKeywords?: readonly string[];
+  /** New face name emitted by `permanentTransformed`. */
+  readonly transformedToName?: string;
 }
 
 /**
@@ -344,12 +467,32 @@ function becameTargetMatches(
     ),
     ...(includeMultiTargets ? currentPluralOids : []),
   ];
+  const isSpell = entry !== undefined && entry.ability === null;
+  const isInstantOrSorcerySpell =
+    isSpell &&
+    (() => {
+      const card = tryObject(state, entry.oid)?.card;
+      return card !== undefined && (card.kind === 'instant' || card.kind === 'sorcery');
+    })();
   return [...new Set(oids)].flatMap((oid): ConditionMatch[] => {
     const matches: ConditionMatch[] = [
       { oid, condition: 'selfBecomesTarget' },
-      ...attachedHostTargetMatches(state, oid),
+      ...attachedHostTargetMatches(state, oid, isSpell),
     ];
     const target = tryObject(state, oid);
+    if (isInstantOrSorcerySpell && target?.zone === 'battlefield' && isCreatureObject(state, oid)) {
+      const targetController = controllerOf(state, oid);
+      for (const watcher of triggerBearingPermanents(state)) {
+        if (controllerOf(state, watcher) === targetController) {
+          matches.push({
+            oid: watcher,
+            condition: 'controlledCreatureBecomesTargetOfInstantOrSorcerySpell',
+            triggeringCreature: oid,
+            triggeringCreatureIncarnation: target.incarnation ?? 0,
+          });
+        }
+      }
+    }
     if (
       castingPlayer !== undefined &&
       target?.zone === 'battlefield' &&
@@ -369,10 +512,17 @@ function becameTargetMatches(
 }
 
 /** Aura sources whose current attachment is the permanent that became a target. */
-function attachedHostTargetMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
+function attachedHostTargetMatches(
+  state: GameState,
+  host: ObjectId,
+  isSpell = false,
+): readonly ConditionMatch[] {
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
     lookupObject(state.objects, oid)?.attachedTo === host
-      ? [{ oid, condition: 'enchantedCreatureBecomesTarget' }]
+      ? [
+          { oid, condition: 'enchantedCreatureBecomesTarget' },
+          ...(isSpell ? [{ oid, condition: 'enchantedCreatureBecomesTargetOfSpell' as const }] : []),
+        ]
       : [],
   );
 }
@@ -382,7 +532,10 @@ function attachedLandTapMatches(state: GameState, host: ObjectId): readonly Cond
   const triggeringPlayer = controllerOf(state, host);
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
     lookupObject(state.objects, oid)?.attachedTo === host
-      ? [{ oid, condition: 'enchantedLandBecomesTapped', triggeringPlayer }]
+      ? [
+          { oid, condition: 'enchantedLandBecomesTapped', triggeringPlayer },
+          { oid, condition: 'enchantedPermanentBecomesTapped', triggeringPlayer },
+        ]
       : [],
   );
 }
@@ -477,6 +630,22 @@ function greaterPowerMatches(state: GameState, block: Block): readonly Condition
   return matches;
 }
 
+/**
+ * One pairing of a block for `selfBlocksOrIsBlockedByCreature`: `oid` is the
+ * source and `other` the creature on the far side. Power and toughness are
+ * retained as of the declaration, the fallback for an effect that runs after
+ * `other` has left the battlefield (CR 608.2h).
+ */
+function pairedCreatureMatch(state: GameState, oid: ObjectId, other: ObjectId): ConditionMatch {
+  return {
+    oid,
+    condition: 'selfBlocksOrIsBlockedByCreature',
+    triggeringCreature: other,
+    triggeringCreaturePower: powerOf(state, other),
+    triggeringCreatureToughness: toughnessOf(state, other),
+  };
+}
+
 /** Whether one attack is aimed at a source controller or their planeswalker. */
 function attacksControllerOrPlaneswalker(state: GameState, attack: Attack, controller: PlayerId): boolean {
   if (typeof attack.defender === 'number') return attack.defender === controller;
@@ -534,10 +703,55 @@ function conditionsFrom(
   sacrificed: Set<ObjectId>,
   castFromGraveyard: boolean,
   cohort: readonly ObjectId[] = [],
+  firstCreatureOfLibraryMove = false,
+  tappedForMana = false,
 ): readonly ConditionMatch[] {
   switch (event.type) {
+    case 'manaProduced':
+      // The land was tapped for this mana; a ritual or a second color of one tap is not a tap.
+      return triggerBearingPermanents(state).flatMap((oid): ConditionMatch[] => {
+        const out: ConditionMatch[] = [];
+        const oidCtrl = controllerOf(state, oid);
+        if (tappedForMana) {
+          out.push({
+            oid,
+            condition: 'aPlayerTapsLandForMana',
+            triggeringPlayer: event.player,
+            ...(characteristicsOf(state, event.sourceOid).supertypes.includes('basic')
+              ? {}
+              : { tappedLandIsNonbasic: true as const }),
+          });
+          out.push({
+            oid,
+            condition: oidCtrl === event.player ? 'youTapLandForMana' : 'opponentTapsLandForMana',
+            triggeringPlayer: event.player,
+            triggeringCreature: event.sourceOid,
+          });
+        }
+        if (
+          oidCtrl === event.player &&
+          hasCardType(state, event.sourceOid, 'land') &&
+          tryObject(state, oid)?.chosenColors?.includes(event.color as Color) === true
+        ) {
+          out.push({
+            oid,
+            condition: 'landAbilityAddsChosenColorMana',
+            triggeringPlayer: event.player,
+          });
+        }
+        return out;
+      });
     case 'permanentEntered': {
       const enteredIsCreature = wasCreature(state, event.oid);
+      if (
+        enteredIsCreature &&
+        (creaturesEnteringDontTrigger(state) ||
+          !creaturesEnteringCauseTriggers(state) ||
+          staticPlayerRuleApplies(state, 0, 'creaturesEnteringDontCauseTriggers') ||
+          staticPlayerRuleApplies(state, 1, 'creaturesEnteringDontCauseTriggers'))
+      ) {
+        return [];
+      }
       // CR 603.2 checks the condition against the game as it stands immediately
       // after the event, and `zones.ts` emits this one with the object already
       // on the battlefield, so the power is the layered power an anthem or a
@@ -551,6 +765,7 @@ function conditionsFrom(
       const bearers = triggerBearingPermanents(state);
       const enteredIsLand = hasCardType(state, event.oid, 'land');
       const enteredLandSubtypes = enteredIsLand ? characteristicsOf(state, event.oid).subtypes : [];
+      const enteredCreatureSubtypes = enteredIsCreature ? characteristicsOf(state, event.oid).subtypes : [];
       const landSources = enteredIsLand
         ? bearers.filter((oid) => controllerOf(state, oid) === event.controller)
         : [];
@@ -565,7 +780,18 @@ function conditionsFrom(
       const controlledCreatureSources = enteredIsCreature
         ? bearers
             .filter((oid) => controllerOf(state, oid) === event.controller)
-            .map((oid): ConditionMatch => ({ oid, condition: 'controlledCreatureEnters' }))
+            .flatMap((oid): ConditionMatch[] => [
+              {
+                oid,
+                condition: 'controlledCreatureEnters',
+                triggeringCreature: event.oid,
+                ...(enteredPower === null ? {} : { triggeringCreaturePower: enteredPower }),
+                ...(enteredToughness === null ? {} : { triggeringCreatureToughness: enteredToughness }),
+              },
+              ...(enteredPower !== null && enteredPower >= 4
+                ? [{ oid, condition: 'controlledCreatureWithPowerFourOrGreaterEnters' as const }]
+                : []),
+            ])
         : [];
       const others = bearers
         .filter((oid) => oid !== event.oid && controllerOf(state, oid) === event.controller)
@@ -584,6 +810,15 @@ function conditionsFrom(
           ...(enteredIsBig
             ? [{ oid, condition: 'anotherControlledCreatureWithPowerThreeOrGreaterEnters' as const }]
             : []),
+          ...(enteredCreatureSubtypes.length === 0
+            ? []
+            : [
+                {
+                  oid,
+                  condition: 'anotherControlledCreatureSubtypeEnters' as const,
+                  enteredCreatureSubtypes,
+                },
+              ]),
         ]);
       const allOtherCreatureSources =
         enteredPower === null
@@ -599,13 +834,44 @@ function conditionsFrom(
       return [
         { oid: event.oid, condition: 'selfEnters' },
         { oid: event.oid, condition: 'selfEntersOrAttacks' },
+        { oid: event.oid, condition: 'selfEntersOrTransformsInto' },
+        ...(enteredIsLand
+          ? bearers
+              .filter((oid) => {
+                if (controllerOf(state, oid) === event.controller) return false;
+                const enteredName = characteristicsOf(state, event.oid).name;
+                return (tryObject(state, oid)?.linkedExile ?? []).some((ref) => {
+                  const exiled = tryObject(state, ref.oid);
+                  return (
+                    exiled?.zone === 'exile' &&
+                    exiled.linkedExileId === ref.linkId &&
+                    exiled.card.name === enteredName
+                  );
+                });
+              })
+              .map((oid): ConditionMatch => ({
+                oid,
+                condition: 'landWithLinkedExileNameEntersUnderOpponent',
+                triggeringPlayer: event.controller,
+              }))
+          : []),
         ...controlledCreatureSources,
-        ...landSources.map((oid): ConditionMatch => ({ oid, condition: 'controlledLandEnters' })),
+        ...(enteredIsLand
+          ? [...landSources, ...state.players[event.controller].graveyard].map((oid): ConditionMatch => ({
+              oid,
+              condition: 'controlledLandEnters',
+            }))
+          : []),
         ...landSubtypeSources,
         ...others,
         ...allOtherCreatureSources,
       ];
     }
+    case 'permanentTransformed':
+      return [
+        { oid: event.oid, condition: 'selfTransformsInto', transformedToName: event.to },
+        { oid: event.oid, condition: 'selfEntersOrTransformsInto', transformedToName: event.to },
+      ];
     case 'stepBegan': {
       if (
         event.step !== 'upkeep' &&
@@ -625,11 +891,28 @@ function conditionsFrom(
               }));
       const eachUpkeep =
         event.step === 'upkeep'
-          ? state.battlefield.map((oid): ConditionMatch => ({
-              oid,
-              condition: 'beginningOfEachPlayersUpkeep',
-              triggeringPlayer: event.active,
-            }))
+          ? state.battlefield.flatMap((oid): ConditionMatch[] => {
+              const out: ConditionMatch[] = [
+                {
+                  oid,
+                  condition: 'beginningOfEachPlayersUpkeep',
+                  triggeringPlayer: event.active,
+                },
+              ];
+              const host = tryObject(state, oid)?.attachedTo;
+              if (
+                host !== undefined &&
+                tryObject(state, host)?.zone === 'battlefield' &&
+                controllerOf(state, host) === event.active
+              ) {
+                out.push({
+                  oid,
+                  condition: 'beginningOfEnchantedPermanentsControllersUpkeep',
+                  triggeringPlayer: event.active,
+                });
+              }
+              return out;
+            })
           : [];
       const eachDrawStep =
         event.step === 'draw'
@@ -638,6 +921,14 @@ function conditionsFrom(
               condition: 'beginningOfEachPlayersUpkeep',
               triggeringPlayer: event.active,
               enchantedControllerDrawStep: true,
+            }))
+          : [];
+      const eachDrawStepTrigger =
+        event.step === 'draw'
+          ? state.battlefield.map((oid): ConditionMatch => ({
+              oid,
+              condition: 'beginningOfEachPlayersDrawStep',
+              triggeringPlayer: event.active,
             }))
           : [];
       const eachCombat =
@@ -666,7 +957,40 @@ function conditionsFrom(
         event.step === 'end'
           ? state.battlefield.map((oid): ConditionMatch => ({ oid, condition: 'beginningOfEndStep' }))
           : [];
-      return [...mine, ...eachUpkeep, ...eachDrawStep, ...eachCombat, ...everyone];
+      const eachEndStep =
+        event.step === 'end'
+          ? state.battlefield.flatMap((oid): ConditionMatch[] => {
+              const controller = controllerOf(state, oid);
+              return [
+                { oid, condition: 'beginningOfEachPlayersEndStep', triggeringPlayer: event.active },
+                ...(controller !== event.active
+                  ? [
+                      {
+                        oid,
+                        condition: 'beginningOfEachOpponentsEndStep' as const,
+                        triggeringPlayer: event.active,
+                      },
+                    ]
+                  : []),
+              ];
+            })
+          : [];
+      const enchantedPlayerUpkeepMatches =
+        event.step === 'upkeep'
+          ? state.battlefield
+              .filter((oid) => lookupObject(state.objects, oid)?.attachedToPlayer === event.active)
+              .map((oid): ConditionMatch => ({ oid, condition: 'enchantedPlayerUpkeep' }))
+          : [];
+      return [
+        ...mine,
+        ...eachUpkeep,
+        ...eachDrawStep,
+        ...eachDrawStepTrigger,
+        ...eachCombat,
+        ...everyone,
+        ...eachEndStep,
+        ...enchantedPlayerUpkeepMatches,
+      ];
     }
     case 'spellCast': {
       const cast = tryObject(state, event.oid);
@@ -678,9 +1002,41 @@ function conditionsFrom(
       // layer system does not reach it, and nothing in this vocabulary changes
       // a spell's color while it is there.
       const castColors = cast === undefined ? [] : cast.card.colors;
+      const castIsHistoric =
+        cast !== undefined &&
+        (printedCardTypes(cast.card).includes('artifact') ||
+          cast.card.supertypes.includes('legendary') ||
+          cast.card.subtypes.includes('Saga'));
+      const castWasKicked = (cast?.kicked ?? 0) > 0;
       const colorConditions = castColors.map((color) => COLOR_CAST_TRIGGER_CONDITIONS[color]);
+      const graveyardHistoricWatchers = castIsHistoric
+        ? state.players[event.player].graveyard
+            .filter((oid) =>
+              copiableValuesOf(state, oid).abilities.some(
+                (ability) =>
+                  ability.kind === 'triggered' &&
+                  ability.triggerZone === 'graveyard' &&
+                  ability.condition === 'youCastSpell' &&
+                  ability.spellIsHistoric === true,
+              ),
+            )
+            .map((oid): ConditionMatch => ({
+              oid,
+              condition: 'youCastSpell',
+              spellColors: castColors,
+              spellIsHistoric: true,
+              ...(castWasKicked ? { spellWasKicked: true } : {}),
+            }))
+        : [];
       return [
+        ...(cast?.zone === 'stack' ? [{ oid: event.oid, condition: 'youCastThisSpell' as const }] : []),
+        ...(isInstantOrSorcery
+          ? state.battlefield
+              .filter((oid) => lookupObject(state.objects, oid)?.attachedToPlayer === event.player)
+              .map((oid): ConditionMatch => ({ oid, condition: 'enchantedPlayerCastsInstantOrSorcery' }))
+          : []),
         ...becameTargetMatches(state, event.oid, event.targets, true, event.player),
+        ...graveyardHistoricWatchers,
         ...state.battlefield
           .filter((oid) => controllerOf(state, oid) === event.player)
           .flatMap((oid): ConditionMatch[] => [
@@ -688,11 +1044,33 @@ function conditionsFrom(
               oid,
               condition: 'youCastSpell',
               spellColors: castColors,
+              ...(castIsHistoric ? { spellIsHistoric: true } : {}),
+              ...(castWasKicked ? { spellWasKicked: true } : {}),
               ...(cast === undefined ? {} : { triggeringCardName: cast.card.name }),
+              ...(cast?.card.kind === 'creature'
+                ? { castCreatureSubtypes: cast.card.subtypes, castCreatureSpell: event.oid }
+                : {}),
             },
             ...(isInstantOrSorcery ? [{ oid, condition: 'youCastInstantOrSorcery' as const }] : []),
+            ...(isInstantOrSorcery &&
+            cast !== undefined &&
+            state.players[event.player].graveyard.some(
+              (gyOid) => tryObject(state, gyOid)?.card.name === cast.card.name,
+            )
+              ? [{ oid, condition: 'controlledInstantOrSorcerySameNameInGraveyard' as const }]
+              : []),
             ...(cast !== undefined && cast.card.kind !== 'creature'
               ? [{ oid, condition: 'youCastNoncreatureSpell' as const }]
+              : []),
+            ...(cast !== undefined && 'manaCost' in cast.card && phyrexianPips(cast.card.manaCost).length > 0
+              ? [
+                  {
+                    oid,
+                    condition: 'youCastPhyrexianSpell' as const,
+                    triggeringPlayer: event.player,
+                    triggeringDamageAmount: manaValue(cast.card.manaCost),
+                  },
+                ]
               : []),
           ]),
         // The whole battlefield, not the caster's half: the printed line on the
@@ -707,6 +1085,7 @@ function conditionsFrom(
               condition: 'youCastSpell',
               castFromGraveyard: true,
               triggeringPlayer: event.player,
+              ...(cast === undefined ? {} : { triggeringOwner: cast.owner }),
             }))
           : []),
       ];
@@ -739,26 +1118,65 @@ function conditionsFrom(
           // one attacker. Preserve first-pair order without a mutable seen set.
           ...(event.blocks.slice(0, blockIndex).some((earlier) => earlier.blockers.includes(oid))
             ? []
-            : [{ oid, condition: 'selfBlocks' as const }, ...attachedHostCombatMatches(state, oid)]),
+            : [
+                { oid, condition: 'selfBlocks' as const },
+                ...attachedHostCombatMatches(state, oid),
+                ...attachedHostBlockMatches(state, oid),
+              ]),
+          { oid, condition: 'selfAttacksOrBlocks' as const },
           // CR 509.3b: a condition naming "a creature" fires per pairing and
           // retains that attacker without turning it into a CR 115 target.
           {
             oid,
             condition: 'selfBlocksCreature',
             triggeringCreature: block.attacker,
+            blockedCreatureKeywords: characteristicsOf(state, block.attacker).keywords,
+          },
+          {
+            oid: block.attacker,
+            condition: 'selfBecomesBlockedByCreature',
+            triggeringCreature: oid,
+          },
+          // CR 509.3c: the source blocked the attacker, so the attacker is the referent.
+          pairedCreatureMatch(state, oid, block.attacker),
+          // CR 509.3d: a creature blocked the source, so that blocker is the referent.
+          pairedCreatureMatch(state, block.attacker, oid),
+          {
+            oid: block.attacker,
+            condition: 'selfBecomesBlockedByCreature' as const,
+            triggeringCreature: oid,
+            triggeringCreaturePower: powerOf(state, oid),
+            triggeringCreatureToughness: toughnessOf(state, oid),
           },
         ]),
         ...greaterPowerMatches(state, block),
       ]);
     case 'lifeChanged': {
+      if (event.delta < 0) {
+        return state.battlefield
+          .filter((oid) => controllerOf(state, oid) !== event.player)
+          .map((oid): ConditionMatch => ({
+            oid,
+            condition: 'opponentLosesLife',
+            triggeringPlayer: event.player,
+            triggeringDamageAmount: -event.delta,
+            triggeringLifeLossAmount: -event.delta,
+          }));
+      }
       // `gainLife` (`damage.ts`) is the only source of a `'gainLife'` or
       // `'lifelink'` reason, and it early-returns on a non-positive amount, so
       // every event reaching this branch is a real gain, never a loss dressed
       // as one.
-      if (event.reason !== 'gainLife' && event.reason !== 'lifelink') return [];
+      if (event.reason !== 'gainLife' && event.reason !== 'lifelink') {
+        return [];
+      }
       return state.battlefield
         .filter((oid) => controllerOf(state, oid) === event.player)
-        .map((oid): ConditionMatch => ({ oid, condition: 'youGainLife' }));
+        .map((oid): ConditionMatch => ({
+          oid,
+          condition: 'youGainLife',
+          triggeringDamageAmount: event.delta,
+        }));
     }
     case 'cardDrawn':
       // One event per card, emitted only after that card reaches the hand.
@@ -768,8 +1186,45 @@ function conditionsFrom(
           ? { oid, condition: 'youDrawCard' }
           : { oid, condition: 'opponentDrawsCard', triggeringPlayer: event.player },
       );
+    case 'libraryShuffled':
+      return triggerBearingPermanents(state)
+        .filter((oid) => controllerOf(state, oid) !== event.player)
+        .map((oid): ConditionMatch => ({
+          oid,
+          condition: 'opponentShufflesLibrary',
+          triggeringPlayer: event.player,
+        }));
+    case 'spellCountered': {
+      const counterObj = lookupObject(state.objects, event.by);
+      const counterController =
+        counterObj === undefined
+          ? undefined
+          : counterObj.zone === 'battlefield'
+            ? controllerOf(state, event.by)
+            : counterObj.owner;
+      if (counterController === undefined) return [];
+      return triggerBearingPermanents(state)
+        .filter((oid) => controllerOf(state, oid) === counterController)
+        .map((oid): ConditionMatch => ({ oid, condition: 'controlledSpellOrAbilityCountersSpell' }));
+    }
     case 'permanentTapped':
       return attachedLandTapMatches(state, event.oid);
+    case 'permanentUntapped':
+      return [{ oid: event.oid, condition: 'selfBecomesUntapped' }];
+    case 'becameMonstrous':
+      return [{ oid: event.oid, condition: 'selfBecomesMonstrous', x: event.count }];
+    case 'becameRenowned': {
+      const controller = controllerOf(state, event.oid);
+      const isCreature = hasCardType(state, event.oid, 'creature');
+      return [
+        { oid: event.oid, condition: 'selfBecomesRenowned' },
+        ...(isCreature
+          ? triggerBearingPermanents(state)
+              .filter((oid) => controllerOf(state, oid) === controller)
+              .map((oid): ConditionMatch => ({ oid, condition: 'controlledCreatureBecomesRenowned' }))
+          : []),
+      ];
+    }
     case 'cardsDiscarded': {
       // The event batches the cards one effect discarded, while the printed
       // condition names one card. Repeat the source match once per oid so two
@@ -791,11 +1246,79 @@ function conditionsFrom(
         condition: 'selfPlusOnePlusOneCounterRemoved',
       }));
     case 'zoneChanged': {
+      const graveyardEntryMatches: readonly ConditionMatch[] =
+        event.from === 'graveyard' && event.to === 'battlefield'
+          ? [{ oid: event.oid, condition: 'selfEntersFromGraveyard' }]
+          : [];
+      const movedObj = tryObject(state, event.oid);
       const fromAnywhereMatches: readonly ConditionMatch[] =
-        event.to === 'graveyard' ? [{ oid: event.oid, condition: 'selfPutIntoGraveyardFromAnywhere' }] : [];
+        event.to === 'graveyard'
+          ? [
+              { oid: event.oid, condition: 'selfPutIntoGraveyardFromAnywhere' },
+              ...(event.from === 'library'
+                ? [{ oid: event.oid, condition: 'selfPutIntoGraveyardFromLibrary' as const }]
+                : []),
+              ...(movedObj?.token === true
+                ? []
+                : state.battlefield.flatMap((oid): ConditionMatch[] => {
+                    const controller = controllerOf(state, oid);
+                    return controller === event.owner
+                      ? [{ oid, condition: 'cardPutIntoYourGraveyardFromAnywhere' }]
+                      : [
+                          {
+                            oid,
+                            condition: 'cardPutIntoOpponentsGraveyardFromAnywhere',
+                            triggeringPlayer: event.owner,
+                          },
+                        ];
+                  })),
+            ]
+          : graveyardEntryMatches;
+      if (event.from === 'library' && event.to === 'graveyard' && firstCreatureOfLibraryMove) {
+        // "Your graveyard from your library": the card's owner is the seat whose
+        // permanents watch, and a mill that put several creature cards there at
+        // once is one trigger for each watcher (CR 603.2c), not one per card.
+        const watchers = triggerBearingPermanents(state).filter(
+          (oid) => controllerOf(state, oid) === event.owner,
+        );
+        return [
+          ...fromAnywhereMatches,
+          ...watchers.map((oid): ConditionMatch => ({
+            oid,
+            condition: 'youCreatureCardsPutIntoGraveyardFromLibrary',
+          })),
+        ];
+      }
+      if (event.from === 'graveyard' && event.to === 'battlefield' && wasCreature(state, event.oid)) {
+        const power = combatPower(state, event.oid);
+        const watchers = triggerBearingPermanents(state).filter(
+          (oid) => controllerOf(state, oid) === event.owner,
+        );
+        return watchers.map((oid): ConditionMatch => ({
+          oid,
+          condition: 'creatureEntersFromYourGraveyard',
+          triggeringCreature: event.oid,
+          ...(power === null ? {} : { triggeringCreaturePower: power }),
+        }));
+      }
       if (event.from !== 'battlefield') return fromAnywhereMatches;
+      const departedCard = tryObject(state, event.oid)?.card;
+      const departedIsHistoric =
+        departedCard !== undefined &&
+        (departedCard.kind === 'artifact' ||
+          (departedCard.kind === 'creature' && departedCard.artifact) ||
+          departedCard.supertypes.includes('legendary') ||
+          departedCard.subtypes.includes('Saga'));
+      const attachedLeaveMatches: readonly ConditionMatch[] = (event.attachedSources ?? []).map(
+        (oid): ConditionMatch => ({
+          oid,
+          condition: 'enchantedPermanentLeavesBattlefield',
+          ...(departedIsHistoric ? { departedWasHistoric: true } : {}),
+        }),
+      );
       const departureMatches: readonly ConditionMatch[] = [
         ...fromAnywhereMatches,
+        ...attachedLeaveMatches,
         { oid: event.oid, condition: 'selfLeavesBattlefield' },
         ...(event.to === 'graveyard'
           ? [{ oid: event.oid, condition: 'selfPutIntoGraveyardFromBattlefield' as const }]
@@ -810,19 +1333,52 @@ function conditionsFrom(
       // belongs to, so a permanent sacrificed, returned and destroyed inside one
       // scan window is read correctly both times.
       const selfMatches: readonly ConditionMatch[] = sacrificed.delete(event.oid)
-        ? [{ oid: event.oid, condition: 'selfDies' }]
+        ? [
+            { oid: event.oid, condition: 'selfDies' },
+            { oid: event.oid, condition: 'selfSacrificed' },
+            ...(PHASE_OF[state.turn.step] === 'combat'
+              ? [{ oid: event.oid, condition: 'selfDiesDuringCombat' as const }]
+              : []),
+          ]
         : [
             { oid: event.oid, condition: 'selfDies' },
             { oid: event.oid, condition: 'selfDiesNotSacrificed' },
+            ...(PHASE_OF[state.turn.step] === 'combat'
+              ? [{ oid: event.oid, condition: 'selfDiesDuringCombat' as const }]
+              : []),
           ];
-      const auraMatches = (event.attachedSources ?? []).map((oid): ConditionMatch => ({
-        oid,
-        condition: 'enchantedCreatureDies',
-        ...(event.lastKnownController === undefined ? {} : { triggeringPlayer: event.lastKnownController }),
-      }));
       const departed = tryObject(state, event.oid);
+      const dyingSubtypes =
+        departed?.lastKnownSourceCharacteristics?.subtypes ??
+        (departed !== undefined ? departed.card.subtypes : undefined);
+      const auraMatches = (event.attachedSources ?? []).flatMap((oid): ConditionMatch[] => [
+        {
+          oid,
+          condition: 'enchantedCreatureDies',
+          triggeringCreature: event.oid,
+          ...(event.departingBattlefieldIncarnation === undefined
+            ? {}
+            : { triggeringCreatureIncarnation: event.departingBattlefieldIncarnation }),
+          ...(event.departingCreaturePower === undefined
+            ? {}
+            : { triggeringCreaturePower: event.departingCreaturePower }),
+          ...(event.departingCreatureToughness === undefined
+            ? {}
+            : { triggeringCreatureToughness: event.departingCreatureToughness }),
+          enchantedPermanent: event.oid,
+          enchantedPermanentIncarnation: (event.departingBattlefieldIncarnation ?? 0) + 1,
+          ...(event.lastKnownController === undefined ? {} : { triggeringPlayer: event.lastKnownController }),
+        },
+        {
+          oid,
+          condition: 'equippedCreatureDies',
+          ...(dyingSubtypes === undefined ? {} : { enteredCreatureSubtypes: dyingSubtypes }),
+        },
+        { oid, condition: 'enchantedPermanentPutIntoGraveyard' },
+      ]);
       const lastKnownController = departed?.lastKnownController;
       const departingCreaturePower = event.departingCreaturePower;
+      const departingCreatureToughness = event.departingCreatureToughness;
       const departingBattlefieldIncarnation = event.departingBattlefieldIncarnation;
       // CR 603.10a: a leaves-the-battlefield ability looks back in time, so
       // the dying creature is a candidate for its own "a creature you control
@@ -843,6 +1399,9 @@ function conditionsFrom(
                 triggeringCreature: event.oid,
                 triggeringCreatureIncarnation: departingBattlefieldIncarnation,
                 triggeringCreaturePower: departingCreaturePower,
+                ...(departingCreatureToughness === undefined
+                  ? {}
+                  : { triggeringCreatureToughness: departingCreatureToughness }),
               }));
       const opponentCreatureMatches: readonly ConditionMatch[] =
         departingCreaturePower === undefined ||
@@ -861,6 +1420,27 @@ function conditionsFrom(
                 triggeringCreature: event.oid,
                 triggeringCreatureIncarnation: departingBattlefieldIncarnation,
                 triggeringCreaturePower: departingCreaturePower,
+                ...(departingCreatureToughness === undefined
+                  ? {}
+                  : { triggeringCreatureToughness: departingCreatureToughness }),
+              }));
+      const ownedCreatureMatches: readonly ConditionMatch[] =
+        departingCreaturePower === undefined ||
+        departingBattlefieldIncarnation === undefined ||
+        departed === undefined
+          ? []
+          : lookingBack
+              .filter((oid) => oid !== event.oid && controllerAsTriggered(state, oid) === departed.owner)
+              .map((oid): ConditionMatch => ({
+                oid,
+                condition: 'controlledCreatureDies',
+                ownedCreatureDeathReturn: true,
+                triggeringCreature: event.oid,
+                triggeringCreatureIncarnation: departingBattlefieldIncarnation,
+                triggeringCreaturePower: departingCreaturePower,
+                ...(departingCreatureToughness === undefined
+                  ? {}
+                  : { triggeringCreatureToughness: departingCreatureToughness }),
               }));
       return [
         ...departureMatches,
@@ -868,16 +1448,18 @@ function conditionsFrom(
         ...auraMatches,
         ...controlledCreatureMatches,
         ...opponentCreatureMatches,
+        ...ownedCreatureMatches,
       ];
     }
     case 'damageDealt': {
       const damagedPermanent =
         event.target.kind === 'permanent' ? tryObject(state, event.target.oid) : undefined;
+      const damagedOid = event.target.kind === 'permanent' ? event.target.oid : undefined;
       const received: readonly ConditionMatch[] =
-        event.target.kind === 'permanent' && event.amount > 0
+        damagedOid !== undefined && event.amount > 0
           ? [
               {
-                oid: event.target.oid,
+                oid: damagedOid,
                 condition: 'selfIsDealtDamage',
                 ...(damagedPermanent?.chosenPlayer === undefined
                   ? {}
@@ -886,18 +1468,53 @@ function conditionsFrom(
                       chosenPlayer: damagedPermanent.chosenPlayer,
                     }),
               },
+              // Hot Soup: each Equipment attached to the damaged permanent.
+              ...state.battlefield
+                .filter((oid) => lookupObject(state.objects, oid)?.attachedTo === damagedOid)
+                .map((oid): ConditionMatch => ({ oid, condition: 'equippedCreatureIsDealtDamage' })),
+              // Spiteful Shadows: each Aura attached to the damaged permanent.
+              ...state.battlefield
+                .filter((oid) => lookupObject(state.objects, oid)?.attachedTo === damagedOid)
+                .map((oid): ConditionMatch => ({
+                  oid,
+                  condition: 'enchantedCreatureIsDealtDamage',
+                  triggeringCreature: damagedOid,
+                  triggeringCreatureIncarnation: damagedPermanent?.incarnation ?? 0,
+                  triggeringDamageAmount: event.amount,
+                })),
             ]
           : [];
       const damagedPlayer = event.target.kind === 'player' ? event.target.player : undefined;
+      const damageSourceObj = tryObject(state, event.sourceOid);
+      const damageSourceSubtypes =
+        damageSourceObj === undefined
+          ? []
+          : damageSourceObj.zone === 'battlefield'
+            ? hasCardType(state, event.sourceOid, 'creature')
+              ? characteristicsOf(state, event.sourceOid).subtypes
+              : []
+            : (damageSourceObj.lastKnownSourceCharacteristics?.subtypes ?? damageSourceObj.card.subtypes);
       const controllerReceived: readonly ConditionMatch[] =
         damagedPlayer !== undefined && event.amount > 0
           ? state.battlefield
               .filter((oid) => controllerOf(state, oid) === damagedPlayer)
-              .map((oid): ConditionMatch => ({
-                oid,
-                condition: 'selfIsDealtDamage',
-                controllerWasDealtDamage: true,
-              }))
+              .flatMap((oid): readonly ConditionMatch[] => [
+                {
+                  oid,
+                  condition: 'selfIsDealtDamage',
+                  controllerWasDealtDamage: true,
+                },
+                ...(damageSourceSubtypes.length > 0
+                  ? [
+                      {
+                        oid,
+                        condition: 'subtypeCreatureDealsDamageToYou' as const,
+                        triggeringCreature: event.sourceOid,
+                        enteredCreatureSubtypes: damageSourceSubtypes,
+                      },
+                    ]
+                  : []),
+              ])
           : [];
       // `combat` is the flag `applyDamage` carries through the replacement
       // pipeline, so damage from a spell or an activated ability answers
@@ -913,6 +1530,64 @@ function conditionsFrom(
         // printed condition names a player.
         if (event.target.kind !== 'player') return received;
         const damaged = event.target.player;
+        const srcObj = lookupObject(state.objects, event.sourceOid);
+        const srcCard = srcObj === undefined ? undefined : (srcObj.faceCard ?? srcObj.card);
+        const isSpellOrPw =
+          srcCard !== undefined &&
+          (srcCard.kind === 'instant' || srcCard.kind === 'sorcery' || srcCard.kind === 'planeswalker');
+        const srcColors: readonly Color[] =
+          srcObj === undefined ? [] : characteristicsOf(state, event.sourceOid).colors;
+        const graveyardSpellPwMatches: readonly ConditionMatch[] =
+          event.amount <= 0 || !isSpellOrPw
+            ? []
+            : ([0, 1] as const)
+                .filter((owner) => owner !== damaged && srcObj !== undefined && srcObj.controller === owner)
+                .flatMap((owner) =>
+                  state.players[owner].graveyard.map((oid): ConditionMatch => ({
+                    oid,
+                    condition: 'opponentDealtDamageBySpellOrPlaneswalkerYouControl',
+                    damageSourceColors: srcColors,
+                  })),
+                );
+        const sourceObj = tryObject(state, event.sourceOid);
+        const sourceController =
+          sourceObj !== undefined && sourceObj.zone === 'battlefield'
+            ? controllerOf(state, event.sourceOid)
+            : sourceObj?.controller;
+        const sourceTraits =
+          sourceObj !== undefined && sourceObj.zone === 'battlefield'
+            ? characteristicsOf(state, event.sourceOid)
+            : undefined;
+        const sourceColors = sourceTraits?.colors ?? sourceObj?.card.colors ?? [];
+        const sourceCardTypes =
+          sourceTraits?.cardTypes ?? (sourceObj ? printedCardTypes(sourceObj.card) : []);
+        const opponentOwners = state.players.filter((p) => p.id !== damaged);
+        const gyPhoenixMatches: readonly ConditionMatch[] =
+          sourceController !== undefined && sourceController !== damaged
+            ? opponentOwners.flatMap((owner) =>
+                owner.graveyard.map((oid): ConditionMatch => ({
+                  oid,
+                  condition: 'opponentDealtDamageByControlledSource',
+                  damageSourceColors: sourceColors,
+                  damageSourceCardTypes: sourceCardTypes,
+                  damageSourceController: sourceController,
+                })),
+              )
+            : [];
+        const bfSourceMatches: readonly ConditionMatch[] =
+          sourceController !== undefined && sourceController !== damaged
+            ? state.battlefield
+                .filter((oid) => controllerOf(state, oid) === sourceController)
+                .map((oid): ConditionMatch => ({
+                  oid,
+                  condition: 'opponentDealtDamageByControlledSource',
+                  damageSourceColors: sourceColors,
+                  damageSourceCardTypes: sourceCardTypes,
+                  damageSourceController: sourceController,
+                }))
+            : [];
+        const damageSourceController =
+          tryObject(state, event.sourceOid) === undefined ? undefined : controllerOf(state, event.sourceOid);
         return [
           ...received,
           ...controllerReceived,
@@ -922,13 +1597,38 @@ function conditionsFrom(
             noncombatDamage: true,
             triggeringPlayer: damaged,
           },
-          ...state.battlefield
-            .filter((oid) => controllerOf(state, oid) !== damaged)
-            .map((oid): ConditionMatch => ({ oid, condition: 'opponentDealtNoncombatDamage' })),
+          ...(() => {
+            const sourceCtrl =
+              damageSourceController ?? state.stack.find((e) => e.oid === event.sourceOid)?.controller;
+            return [
+              ...state.battlefield
+                .filter((oid) => controllerOf(state, oid) !== damaged)
+                .flatMap((oid): ConditionMatch[] => [
+                  { oid, condition: 'opponentDealtNoncombatDamage' },
+                  ...(sourceCtrl !== undefined && sourceCtrl === controllerOf(state, oid) && event.amount > 0
+                    ? [{ oid, condition: 'controlledSourceDealsDamageToOpponent' as const }]
+                    : []),
+                ]),
+              ...(sourceCtrl !== undefined && sourceCtrl !== damaged && event.amount > 0
+                ? [{ oid: event.sourceOid, condition: 'selfDealsDamageToOpponent' as const }]
+                : []),
+            ];
+          })(),
+          ...graveyardSpellPwMatches,
+          ...bfSourceMatches,
+          ...gyPhoenixMatches,
         ];
       }
       if (event.target.kind === 'player') {
         const damageSource = tryObject(state, event.sourceOid);
+        const damagedPlayerSeat = event.target.player;
+        const graveyardCombatMatches: readonly ConditionMatch[] =
+          event.amount <= 0
+            ? []
+            : state.players[damagedPlayerSeat].graveyard.map((oid): ConditionMatch => ({
+                oid,
+                condition: 'combatDamageDealtToYouOrPlaneswalkerYouControl',
+              }));
         const controlledCreatureMatches: readonly ConditionMatch[] =
           event.amount <= 0 || damageSource?.zone !== 'battlefield' || !wasCreature(state, event.sourceOid)
             ? []
@@ -944,6 +1644,7 @@ function conditionsFrom(
         return [
           ...received,
           ...controllerReceived,
+          ...graveyardCombatMatches,
           {
             oid: event.sourceOid,
             condition: 'selfDealsCombatDamageToPlayer',
@@ -951,6 +1652,43 @@ function conditionsFrom(
             triggeringDamageAmount: event.amount,
           },
           ...controlledCreatureMatches,
+          ...(event.amount <= 0
+            ? []
+            : state.battlefield
+                .filter((oid) => lookupObject(state.objects, oid)?.attachedTo === event.sourceOid)
+                .flatMap((oid): ConditionMatch[] => [
+                  {
+                    oid,
+                    condition: 'equippedCreatureDealsCombatDamageToPlayer',
+                    triggeringPlayer: (event.target as { readonly player: PlayerId }).player,
+                  },
+                  {
+                    oid,
+                    condition: 'enchantedCreatureDealsCombatDamageToPlayer',
+                    triggeringPlayer: (event.target as { readonly player: PlayerId }).player,
+                  },
+                ])),
+          ...(event.amount > 0 && controllerOf(state, event.sourceOid) !== event.target.player
+            ? [
+                { oid: event.sourceOid, condition: 'selfDealsDamageToOpponent' as const },
+                ...state.battlefield
+                  .filter((oid) => controllerOf(state, oid) === controllerOf(state, event.sourceOid))
+                  .map((oid): ConditionMatch => ({
+                    oid,
+                    condition: 'controlledSourceDealsDamageToOpponent',
+                  })),
+              ]
+            : []),
+        ];
+      }
+      if (event.amount > 0 && hasCardType(state, event.target.oid, 'planeswalker')) {
+        const pwController = controllerOf(state, event.target.oid);
+        return [
+          ...received,
+          ...state.players[pwController].graveyard.map((oid): ConditionMatch => ({
+            oid,
+            condition: 'combatDamageDealtToYouOrPlaneswalkerYouControl',
+          })),
         ];
       }
       if (!wasCreature(state, event.target.oid)) return received;
@@ -961,6 +1699,14 @@ function conditionsFrom(
           condition: 'selfDealsCombatDamageToCreature',
           triggeringCreature: event.target.oid,
         },
+        ...(event.amount > 0 && wasCreature(state, event.sourceOid)
+          ? state.battlefield
+              .filter((oid) => controllerOf(state, oid) === controllerOf(state, event.sourceOid))
+              .map((oid): ConditionMatch => ({
+                oid,
+                condition: 'controlledCreatureDealsCombatDamageToCreature',
+              }))
+          : []),
       ];
     }
     case 'attackersDeclared': {
@@ -970,12 +1716,28 @@ function conditionsFrom(
       return [
         ...event.attacks.flatMap((attack): ConditionMatch[] => [
           { oid: attack.oid, condition: 'selfAttacks', triggeringCreature: attack.oid },
+          { oid: attack.oid, condition: 'selfAttacksOrBlocks' },
           { oid: attack.oid, condition: 'selfEntersOrAttacks' },
+          ...state.battlefield
+            .filter((oid) => controllerOf(state, oid) === event.player)
+            .map((oid): ConditionMatch => ({ oid, condition: 'controlledCreatureAttacks' })),
+          ...(event.attacks.length >= 3
+            ? [{ oid: attack.oid, condition: 'selfAndTwoOthersAttack' as const }]
+            : []),
           ...(event.attacks.length >= 4
             ? [{ oid: attack.oid, condition: 'selfAndThreeOthersAttack' as const }]
             : []),
           ...attachedHostCombatMatches(state, attack.oid),
+          ...attachedHostAttackMatches(state, attack.oid, event.attacks.length === 1),
         ]),
+        ...(event.attacks.length >= 1
+          ? state.battlefield
+              .filter((oid) => controllerOf(state, oid) === event.player)
+              .map((oid): ConditionMatch => ({
+                oid,
+                condition: 'oneOrMoreControlledCreaturesAttack',
+              }))
+          : []),
         ...(event.attacks.length === 1 && loneAttack !== undefined && defendingPlayer !== undefined
           ? [
               {
@@ -984,6 +1746,14 @@ function conditionsFrom(
                 triggeringPlayer: defendingPlayer,
               },
             ]
+          : []),
+        ...(event.attacks.length >= 1
+          ? state.battlefield
+              .filter((oid) => controllerOf(state, oid) === event.player)
+              .map((oid): ConditionMatch => ({
+                oid,
+                condition: 'oneOrMoreControlledCreaturesAttack',
+              }))
           : []),
         ...(event.attacks.length === 1 && loneAttack !== undefined
           ? state.battlefield
@@ -1001,6 +1771,8 @@ function conditionsFrom(
               oid,
               condition: 'creatureAttacksYouOrPlaneswalkerYouControl',
               triggeringPlayer: event.player,
+              triggeringCreature: attack.oid,
+              attackingCreatureKeywords: characteristicsOf(state, attack.oid).keywords,
             })),
         ),
         ...event.attacks.flatMap((attack): ConditionMatch[] => {
@@ -1020,10 +1792,17 @@ function conditionsFrom(
               oid,
               condition: 'selfAttacks',
               attackingCreatureSubtypes,
+              triggeringCreature: attack.oid,
             }));
         }),
       ];
     }
+    case 'cardCycled':
+      return [{ oid: event.oid, condition: 'selfIsCycled' }];
+    case 'creatureExerted':
+      return state.battlefield
+        .filter((oid) => controllerOf(state, oid) === event.player)
+        .map((oid): ConditionMatch => ({ oid, condition: 'youExertACreature' }));
     default:
       return [];
   }
@@ -1040,9 +1819,37 @@ function defendingPlayerOfAttack(state: GameState, attack: Attack): PlayerId | u
 
 /** Aura sources whose current attachment is the creature entering combat. */
 function attachedHostCombatMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
+  const hostController = controllerOf(state, host);
   return state.battlefield.flatMap((oid): ConditionMatch[] =>
     lookupObject(state.objects, oid)?.attachedTo === host
-      ? [{ oid, condition: 'enchantedCreatureAttacksOrBlocks' }]
+      ? [{ oid, condition: 'enchantedCreatureAttacksOrBlocks', triggeringPlayer: hostController }]
+      : [],
+  );
+}
+
+/** Aura and Equipment sources whose current attachment is a creature declared as an attacker; it is the retained referent. */
+function attachedHostAttackMatches(
+  state: GameState,
+  host: ObjectId,
+  alone = false,
+): readonly ConditionMatch[] {
+  return state.battlefield.flatMap((oid): ConditionMatch[] => {
+    if (lookupObject(state.objects, oid)?.attachedTo !== host) return [];
+    return [
+      { oid, condition: 'enchantedCreatureAttacks', triggeringCreature: host },
+      { oid, condition: 'equippedCreatureAttacks', triggeringCreature: host },
+      ...(alone
+        ? [{ oid, condition: 'equippedCreatureAttacksAlone' as const, triggeringCreature: host }]
+        : []),
+    ];
+  });
+}
+
+/** Aura sources whose current attachment is a creature declared as a blocker; it is the retained referent. */
+function attachedHostBlockMatches(state: GameState, host: ObjectId): readonly ConditionMatch[] {
+  return state.battlefield.flatMap((oid): ConditionMatch[] =>
+    lookupObject(state.objects, oid)?.attachedTo === host
+      ? [{ oid, condition: 'enchantedCreatureBlocks', triggeringCreature: host }]
       : [],
   );
 }
@@ -1074,26 +1881,825 @@ export function orderTriggers(state: GameState, fired: readonly PendingTrigger[]
   return apnapOrder(state).flatMap((player) => fired.filter((trigger) => trigger.controller === player));
 }
 
-function cascadeFrom(state: GameState, event: GameEvent): PendingTrigger | null {
-  if (event.type !== 'spellCast') return null;
-  const entry = state.stack.at(-1);
-  if (entry?.oid !== event.oid) return null;
-  const card = spellCard(state, entry);
-  if (!card || !isCastable(card) || !card.keywordAbilities?.some(({ kind }) => kind === 'cascade')) {
-    return null;
+export function evolveWouldTrigger(
+  state: GameState,
+  sourceOid: ObjectId,
+  entered: { readonly power: number; readonly toughness: number },
+): boolean {
+  return entered.power > powerOf(state, sourceOid) || entered.toughness > toughnessOf(state, sourceOid);
+}
+
+function evolveFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'permanentEntered' || !wasCreature(state, event.oid)) return [];
+  const enteredObject = tryObject(state, event.oid);
+  if (enteredObject === undefined) return [];
+  const entered = { power: powerOf(state, event.oid), toughness: toughnessOf(state, event.oid) };
+  return state.battlefield.flatMap((oid): readonly PendingTrigger[] => {
+    const object = tryObject(state, oid);
+    if (object === undefined || oid === event.oid || object.controller !== event.controller) return [];
+    const current = characteristicsOf(state, oid);
+    const index = current.keywordAbilities.findIndex((keyword) => keyword.kind === 'evolve');
+    if (index < 0 || !evolveWouldTrigger(state, oid, entered)) return [];
+    const sourceCard = copiableValuesOf(state, oid);
+    return [
+      {
+        sourceOid: oid,
+        sourceCard,
+        index: sourceCard.abilities.length + index,
+        condition: 'anotherControlledCreatureEnters',
+        controller: current.controller,
+        triggeringCreature: event.oid,
+        triggeringCreatureIncarnation: enteredObject.incarnation ?? 0,
+        triggeringCreatureToughness: entered.toughness,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        sourceBattlefieldIncarnation: object.incarnation ?? 0,
+        sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+        evolveEntered: {
+          oid: event.oid,
+          incarnation: enteredObject.incarnation ?? 0,
+          power: entered.power,
+          toughness: entered.toughness,
+        },
+      },
+    ];
+  });
+}
+
+function graftFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'permanentEntered' || !wasCreature(state, event.oid)) return [];
+  const enteredObject = tryObject(state, event.oid);
+  if (enteredObject === undefined) return [];
+  return state.battlefield.flatMap((oid): readonly PendingTrigger[] => {
+    const object = tryObject(state, oid);
+    if (object === undefined || oid === event.oid || counterCount(object.counters, 'plusOnePlusOne') <= 0) {
+      return [];
+    }
+    const current = characteristicsOf(state, oid);
+    const sourceCard = copiableValuesOf(state, oid);
+    return current.keywordAbilities.flatMap((keyword, index): readonly PendingTrigger[] =>
+      keyword.kind !== 'graft'
+        ? []
+        : [
+            {
+              sourceOid: oid,
+              sourceCard,
+              index: sourceCard.abilities.length + index,
+              condition: 'anotherCreatureEnters',
+              controller: current.controller,
+              triggeringCreature: event.oid,
+              triggeringCreatureIncarnation: enteredObject.incarnation ?? 0,
+              triggeringCreaturePower: powerOf(state, event.oid),
+              sourceCharacteristics: {
+                colors: [...current.colors],
+                subtypes: [...current.subtypes],
+                keywords: [...current.keywords],
+              },
+              sourceBattlefieldIncarnation: object.incarnation ?? 0,
+              sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+              graftEntered: {
+                oid: event.oid,
+                incarnation: enteredObject.incarnation ?? 0,
+              },
+            },
+          ],
+    );
+  });
+}
+
+function renownFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'damageDealt' || !event.combat || event.amount <= 0 || event.target.kind !== 'player') {
+    return [];
   }
-  return {
+  const object = tryObject(state, event.sourceOid);
+  if (object?.zone !== 'battlefield' || object.renowned === true) return [];
+  const current = characteristicsOf(state, object.oid);
+  const sourceCard = copiableValuesOf(state, object.oid);
+  const triggeringPlayer = event.target.player;
+  return current.keywordAbilities.flatMap((keyword, index): readonly PendingTrigger[] =>
+    keyword.kind !== 'renown'
+      ? []
+      : [
+          {
+            sourceOid: object.oid,
+            sourceCard,
+            index: sourceCard.abilities.length + index,
+            condition: 'selfDealsCombatDamageToPlayer',
+            controller: current.controller,
+            triggeringPlayer,
+            sourceCharacteristics: {
+              colors: [...current.colors],
+              subtypes: [...current.subtypes],
+              keywords: [...current.keywords],
+            },
+            sourceBattlefieldIncarnation: object.incarnation ?? 0,
+            sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+            renownCount: keyword.count,
+          },
+        ],
+  );
+}
+
+/** CR 702.86a-b: each instance of Annihilator N on an attacking creature triggers separately. */
+function annihilatorFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'attackersDeclared') return [];
+  return event.attacks.flatMap((attack): readonly PendingTrigger[] => {
+    const object = tryObject(state, attack.oid);
+    if (object?.zone !== 'battlefield') return [];
+    const defendingPlayer = defendingPlayerOfAttack(state, attack);
+    if (defendingPlayer === undefined) return [];
+    const current = characteristicsOf(state, object.oid);
+    const sourceCard = copiableValuesOf(state, object.oid);
+    return current.keywordAbilities.flatMap((keyword, index): readonly PendingTrigger[] =>
+      keyword.kind !== 'annihilator'
+        ? []
+        : [
+            {
+              sourceOid: object.oid,
+              sourceCard,
+              index: sourceCard.abilities.length + index,
+              condition: 'selfAttacks',
+              controller: current.controller,
+              sourceCharacteristics: {
+                colors: [...current.colors],
+                subtypes: [...current.subtypes],
+                keywords: [...current.keywords],
+              },
+              sourceBattlefieldIncarnation: object.incarnation ?? 0,
+              sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+              annihilator: { count: keyword.count, defendingPlayer },
+            },
+          ],
+    );
+  });
+}
+
+/** CR 702.45a-b: Bushido N triggers whenever this creature blocks or becomes blocked. */
+function bushidoFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'blockersDeclared') return [];
+  const blockedAttackers = [
+    ...new Set(event.blocks.filter((block) => block.blockers.length > 0).map((block) => block.attacker)),
+  ];
+  const blockers = [...new Set(event.blocks.flatMap((block) => block.blockers))];
+  const participants = [...new Set([...blockedAttackers, ...blockers])];
+  return participants.flatMap((oid): readonly PendingTrigger[] => {
+    const object = tryObject(state, oid);
+    if (object?.zone !== 'battlefield') return [];
+    const current = characteristicsOf(state, oid);
+    const sourceCard = copiableValuesOf(state, oid);
+    return current.keywordAbilities.flatMap((keyword, index): readonly PendingTrigger[] =>
+      keyword.kind !== 'bushido'
+        ? []
+        : [
+            {
+              sourceOid: oid,
+              sourceCard,
+              index: sourceCard.abilities.length + index,
+              condition: 'bushido',
+              controller: current.controller,
+              sourceCharacteristics: {
+                colors: [...current.colors],
+                subtypes: [...current.subtypes],
+                keywords: [...current.keywords],
+              },
+              sourceBattlefieldIncarnation: object.incarnation ?? 0,
+              sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+              bushido: { count: keyword.count, incarnation: object.incarnation ?? 0 },
+            },
+          ],
+    );
+  });
+}
+
+/** CR 702.25a-b: Flanking triggers whenever a creature without flanking blocks this creature. */
+function flankingFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'blockersDeclared') return [];
+  const fired: PendingTrigger[] = [];
+  for (const block of event.blocks) {
+    const attacker = tryObject(state, block.attacker);
+    if (attacker?.zone !== 'battlefield') continue;
+    const current = characteristicsOf(state, attacker.oid);
+    const flankingCount = current.keywordAbilities.filter((k) => k.kind === 'flanking').length;
+    if (flankingCount === 0) continue;
+    const sourceCard = copiableValuesOf(state, attacker.oid);
+    for (const blockerOid of block.blockers) {
+      const blocker = tryObject(state, blockerOid);
+      if (blocker?.zone !== 'battlefield') continue;
+      if (characteristicsOf(state, blockerOid).keywordAbilities.some((k) => k.kind === 'flanking')) continue;
+      for (let i = 0; i < flankingCount; i += 1) {
+        fired.push({
+          sourceOid: attacker.oid,
+          sourceCard,
+          index: sourceCard.abilities.length + i,
+          condition: 'flanking',
+          controller: current.controller,
+          sourceCharacteristics: {
+            colors: [...current.colors],
+            subtypes: [...current.subtypes],
+            keywords: [...current.keywords],
+          },
+          sourceBattlefieldIncarnation: attacker.incarnation ?? 0,
+          sourceIncarnationAtStackCreation: attacker.incarnation ?? 0,
+          flanking: { blockerOid, blockerIncarnation: blocker.incarnation ?? 0 },
+        });
+      }
+    }
+  }
+  return fired;
+}
+
+/** CR 702.46a: Soulshift N triggers when this creature dies. */
+function soulshiftFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield' || event.to !== 'graveyard') {
+    return [];
+  }
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'graveyard' || object.lastKnownSoulshift === undefined) return [];
+  const card = object.faceCard ?? object.card;
+  return object.lastKnownSoulshift.map((count, index) => ({
+    sourceOid: event.oid,
+    sourceCard: card,
+    index: card.abilities.length + index,
+    condition: 'soulshift',
+    controller: object.lastKnownController ?? object.owner,
+    sourceCharacteristics: object.lastKnownSourceCharacteristics ?? {
+      colors: [...card.colors],
+      subtypes: [...card.subtypes],
+      keywords: [...card.keywords],
+    },
+    soulshift: { count },
+  }));
+}
+
+/** CR 702.135a: Afterlife N triggers when this creature dies. */
+function afterlifeFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield' || event.to !== 'graveyard') {
+    return [];
+  }
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'graveyard' || object.lastKnownAfterlife === undefined) return [];
+  const card = object.faceCard ?? object.card;
+  return object.lastKnownAfterlife.map((count, index) => ({
+    sourceOid: event.oid,
+    sourceCard: card,
+    index: card.abilities.length + index,
+    condition: 'afterlife',
+    controller: object.lastKnownController ?? object.owner,
+    sourceCharacteristics: object.lastKnownSourceCharacteristics ?? {
+      colors: [...card.colors],
+      subtypes: [...card.subtypes],
+      keywords: [...card.keywords],
+    },
+    afterlife: { count },
+  }));
+}
+
+/** CR 702.181a: Mobilize N triggers when this creature attacks. */
+function mobilizeFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'attackersDeclared') return [];
+  const fired: PendingTrigger[] = [];
+  for (const attack of event.attacks) {
+    const object = tryObject(state, attack.oid);
+    if (object?.zone !== 'battlefield') continue;
+    const current = characteristicsOf(state, object.oid);
+    const mobilizes = current.keywordAbilities.filter(
+      (k): k is Extract<typeof k, { kind: 'mobilize' }> => k.kind === 'mobilize',
+    );
+    if (mobilizes.length === 0) continue;
+    const sourceCard = copiableValuesOf(state, object.oid);
+    for (let i = 0; i < mobilizes.length; i += 1) {
+      fired.push({
+        sourceOid: object.oid,
+        sourceCard,
+        index: sourceCard.abilities.length + i,
+        condition: 'mobilize',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        sourceBattlefieldIncarnation: object.incarnation ?? 0,
+        sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+        mobilize: { count: mobilizes[i]!.count },
+      });
+    }
+  }
+  return fired;
+}
+
+/** CR 702.134a: Mentor triggers when this creature attacks, targeting an attacking creature with lesser power. */
+function mentorFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'attackersDeclared') return [];
+  const attackingOids = event.attacks.map((attack) => attack.oid);
+  const fired: PendingTrigger[] = [];
+  for (const attack of event.attacks) {
+    const object = tryObject(state, attack.oid);
+    if (object?.zone !== 'battlefield') continue;
+    const current = characteristicsOf(state, object.oid);
+    const mentorCount = current.keywordAbilities.filter((k) => k.kind === 'mentor').length;
+    if (mentorCount === 0) continue;
+    const myPower = powerOf(state, object.oid);
+    const hasLesser = attackingOids.some((other) => other !== object.oid && powerOf(state, other) < myPower);
+    if (!hasLesser) continue;
+    const sourceCard = copiableValuesOf(state, object.oid);
+    for (let i = 0; i < mentorCount; i += 1) {
+      fired.push({
+        sourceOid: object.oid,
+        sourceCard,
+        index: sourceCard.abilities.length + i,
+        condition: 'mentor',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        sourceBattlefieldIncarnation: object.incarnation ?? 0,
+        sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+        mentor: { sourceIncarnation: object.incarnation ?? 0, maxPower: myPower - 1 },
+      });
+    }
+  }
+  return fired;
+}
+
+/** CR 702.149a: Training triggers when this creature attacks with another creature with greater power. */
+function trainingFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'attackersDeclared') return [];
+  const fired: PendingTrigger[] = [];
+  for (const attack of event.attacks) {
+    const object = tryObject(state, attack.oid);
+    if (object?.zone !== 'battlefield') continue;
+    const current = characteristicsOf(state, object.oid);
+    const trainingCount = current.keywordAbilities.filter((k) => k.kind === 'training').length;
+    if (trainingCount === 0) continue;
+    const myPower = powerOf(state, object.oid);
+    const hasGreater = event.attacks.some(
+      (other) =>
+        other.oid !== object.oid &&
+        controllerOf(state, other.oid) === current.controller &&
+        powerOf(state, other.oid) > myPower,
+    );
+    if (!hasGreater) continue;
+    const sourceCard = copiableValuesOf(state, object.oid);
+    for (let i = 0; i < trainingCount; i += 1) {
+      fired.push({
+        sourceOid: object.oid,
+        sourceCard,
+        index: sourceCard.abilities.length + i,
+        condition: 'training',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        sourceBattlefieldIncarnation: object.incarnation ?? 0,
+        sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+        training: { incarnation: object.incarnation ?? 0 },
+      });
+    }
+  }
+  return fired;
+}
+
+/** CR 702.130a-b: each instance of Afflict N triggers separately when that creature becomes blocked. */
+function afflictFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'blockersDeclared') return [];
+  const blockedAttackers = [
+    ...new Set(event.blocks.filter((block) => block.blockers.length > 0).map((block) => block.attacker)),
+  ];
+  return blockedAttackers.flatMap((attackerOid): readonly PendingTrigger[] => {
+    const object = tryObject(state, attackerOid);
+    if (object?.zone !== 'battlefield') return [];
+    const attack = state.combat?.attacks.find((entry) => entry.oid === attackerOid);
+    const defendingPlayer = attack === undefined ? undefined : defendingPlayerOfAttack(state, attack);
+    if (defendingPlayer === undefined) return [];
+    const current = characteristicsOf(state, object.oid);
+    const sourceCard = copiableValuesOf(state, object.oid);
+    return current.keywordAbilities.flatMap((keyword, index): readonly PendingTrigger[] =>
+      keyword.kind !== 'afflict'
+        ? []
+        : [
+            {
+              sourceOid: object.oid,
+              sourceCard,
+              index: sourceCard.abilities.length + index,
+              condition: 'selfBecomesBlocked',
+              controller: current.controller,
+              sourceCharacteristics: {
+                colors: [...current.colors],
+                subtypes: [...current.subtypes],
+                keywords: [...current.keywords],
+              },
+              sourceBattlefieldIncarnation: object.incarnation ?? 0,
+              sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+              afflict: { count: keyword.count, defendingPlayer },
+            },
+          ],
+    );
+  });
+}
+
+function cascadeFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'spellCast') return [];
+  const entry = state.stack.at(-1);
+  if (entry?.oid !== event.oid) return [];
+  const card = spellCard(state, entry);
+  if (!card || !isCastable(card)) return [];
+  const spellMv = manaValue(resolveX(card.manaCost, entry.x ?? 0));
+  let instances = card.keywordAbilities?.filter(({ kind }) => kind === 'cascade').length ?? 0;
+  const spellObj = tryObject(state, event.oid);
+  const isColorlessSpell = card.devoid === true || card.colors.length === 0;
+  if (spellObj?.castFromHand === true && isColorlessSpell) {
+    for (const permOid of state.battlefield) {
+      if (controllerOf(state, permOid) !== entry.controller) continue;
+      const permCard = copiableValuesOf(state, permOid);
+      if (
+        permCard.kind === 'creature' &&
+        permCard.grantSpellCascade !== undefined &&
+        spellMv >= permCard.grantSpellCascade.minManaValue
+      ) {
+        instances += permCard.grantSpellCascade.count;
+      }
+    }
+  }
+  return Array.from({ length: instances }, () => ({
     sourceOid: event.oid,
     sourceCard: card,
     index: card.abilities.length,
     condition: 'cascade',
     controller: entry.controller,
     sourceCharacteristics: { colors: card.colors, subtypes: card.subtypes, keywords: card.keywords },
-    cascadeManaValue: manaValue(resolveX(card.manaCost, entry.x ?? 0)),
+    cascadeManaValue: spellMv,
+  }));
+}
+
+function recurrencesFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield' || event.to !== 'graveyard') return [];
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'graveyard' || object.lastKnownRecurrence === undefined) return [];
+  const characteristics = object.lastKnownSourceCharacteristics;
+  return object.lastKnownRecurrence
+    .filter((recurrence) => !recurrence.hadCounter)
+    .map((recurrence): PendingTrigger => ({
+      sourceOid: event.oid,
+      sourceCard: object.card,
+      index: object.card.abilities.length,
+      condition: recurrence.keyword,
+      controller: object.lastKnownController ?? object.owner,
+      sourceCharacteristics: characteristics ?? { colors: [], subtypes: [] },
+      recurrence: {
+        counter: recurrence.keyword === 'persist' ? 'minusOneMinusOne' : 'plusOnePlusOne',
+        incarnation: object.incarnation ?? 0,
+      },
+    }));
+}
+
+function hauntFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (
+    event.type !== 'zoneChanged' ||
+    event.to !== 'graveyard' ||
+    (event.from !== 'battlefield' && event.from !== 'stack')
+  ) {
+    return [];
+  }
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'graveyard' || object.lastKnownHaunt !== true) return [];
+  const card = object.faceCard ?? object.card;
+  return [
+    {
+      sourceOid: event.oid,
+      sourceCard: card,
+      index: card.abilities.length,
+      condition: 'haunt',
+      controller: object.lastKnownController ?? object.owner,
+      sourceCharacteristics: object.lastKnownSourceCharacteristics ?? {
+        colors: [...card.colors],
+        subtypes: [...card.subtypes],
+        keywords: [...card.keywords],
+      },
+      haunt: { incarnation: object.incarnation ?? 0 },
+    },
+  ];
+}
+
+function replicateFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'spellCast') return [];
+  const entry = state.stack.find((item) => item.oid === event.oid && item.ability === null);
+  if (entry === undefined || (entry.replicate ?? 0) <= 0) return [];
+  const card = spellCard(state, entry);
+  if (card === null || (card.kind !== 'instant' && card.kind !== 'sorcery')) return [];
+  return [
+    {
+      sourceOid: event.oid,
+      sourceCard: card,
+      index: card.abilities.length,
+      condition: 'replicate',
+      controller: entry.controller,
+      sourceCharacteristics: { colors: [], subtypes: [] },
+      replicateTrigger: { spellOid: event.oid, copies: entry.replicate! },
+    },
+  ];
+}
+
+function evokeFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'permanentEntered') return [];
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'battlefield' || object.evoked !== true) return [];
+  return [
+    {
+      sourceOid: event.oid,
+      sourceCard: object.card,
+      index: object.card.abilities.length,
+      condition: 'evoke',
+      controller: object.controller,
+      sourceCharacteristics: { colors: [], subtypes: [] },
+      evokeSacrifice: { incarnation: object.incarnation ?? 0 },
+    },
+  ];
+}
+
+function suspendFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  const trigger = (oid: ObjectId, kind: 'tick' | 'cast', object: GameObject): readonly PendingTrigger[] => [
+    {
+      sourceOid: oid,
+      sourceCard: object.card,
+      index: object.card.abilities.length,
+      condition: kind === 'tick' ? 'suspendTick' : 'suspendCast',
+      controller: object.owner,
+      sourceCharacteristics: { colors: [], subtypes: [] },
+      suspendTrigger: { kind, incarnation: object.incarnation ?? 0 },
+    },
+  ];
+  if (event.type === 'stepBegan' && event.step === 'upkeep') {
+    return state.exile.flatMap((oid) => {
+      const object = tryObject(state, oid);
+      return object !== undefined && object.owner === event.active && isSuspended(object)
+        ? trigger(oid, 'tick', object)
+        : [];
+    });
+  }
+  if (event.type === 'timeCounterRemoved' && event.remaining === 0) {
+    const object = tryObject(state, event.oid);
+    return object?.zone === 'exile' && suspendAbilityOf(object.card) !== undefined
+      ? trigger(event.oid, 'cast', object)
+      : [];
+  }
+  return [];
+}
+
+function echoFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'stepBegan' || event.step !== 'upkeep') return [];
+  const fired: PendingTrigger[] = [];
+  for (const oid of state.battlefield) {
+    const object = tryObject(state, oid);
+    if (object?.zone !== 'battlefield' || object.echoPending !== true) continue;
+    const current = characteristicsOf(state, oid);
+    if (current.controller !== event.active) continue;
+    const echo = current.keywordAbilities.find((ability) => ability.kind === 'echo');
+    if (echo?.kind !== 'echo') continue;
+    fired.push({
+      sourceOid: oid,
+      sourceCard: object.card,
+      index: object.card.abilities.length,
+      condition: 'echo',
+      controller: current.controller,
+      sourceCharacteristics: {
+        colors: [...current.colors],
+        subtypes: [...current.subtypes],
+        keywords: [...current.keywords],
+      },
+      echoTrigger: { incarnation: object.incarnation ?? 0, cost: echo.cost },
+    });
+  }
+  return fired;
+}
+
+function vanishingFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type === 'stepBegan' && event.step === 'upkeep') {
+    const fired: PendingTrigger[] = [];
+    for (const oid of state.battlefield) {
+      const object = tryObject(state, oid);
+      if (object?.zone !== 'battlefield' || counterCount(object.counters, 'time') <= 0) continue;
+      const current = characteristicsOf(state, oid);
+      if (current.controller !== event.active) continue;
+      if (!current.keywordAbilities.some((ability) => ability.kind === 'vanishing')) continue;
+      fired.push({
+        sourceOid: oid,
+        sourceCard: object.card,
+        index: object.card.abilities.length,
+        condition: 'vanishingTick',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        vanishingTrigger: { kind: 'tick', incarnation: object.incarnation ?? 0 },
+      });
+    }
+    return fired;
+  }
+  if (event.type === 'timeCounterRemoved' && event.remaining === 0) {
+    const object = tryObject(state, event.oid);
+    if (object?.zone !== 'battlefield') return [];
+    const current = characteristicsOf(state, event.oid);
+    if (!current.keywordAbilities.some((ability) => ability.kind === 'vanishing')) return [];
+    return [
+      {
+        sourceOid: event.oid,
+        sourceCard: object.card,
+        index: object.card.abilities.length,
+        condition: 'vanishingSacrifice',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        vanishingTrigger: { kind: 'sacrifice', incarnation: object.incarnation ?? 0 },
+      },
+    ];
+  }
+  return [];
+}
+
+function livingWeaponFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'permanentEntered') return [];
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'battlefield') return [];
+  const current = characteristicsOf(state, event.oid);
+  const fired: PendingTrigger[] = [];
+  const base = {
+    sourceOid: event.oid,
+    sourceCard: object.card,
+    index: object.card.abilities.length,
+    controller: current.controller,
+    sourceCharacteristics: {
+      colors: [...current.colors],
+      subtypes: [...current.subtypes],
+      keywords: [...current.keywords],
+    },
+    sourceBattlefieldIncarnation: object.incarnation ?? 0,
+  };
+  if (current.keywordAbilities.some((ability) => ability.kind === 'livingWeapon')) {
+    fired.push({ ...base, condition: 'livingWeapon', livingWeapon: true });
+  }
+  if (current.keywordAbilities.some((ability) => ability.kind === 'forMirrodin')) {
+    fired.push({ ...base, condition: 'forMirrodin', forMirrodin: true });
+  }
+  if (current.keywordAbilities.some((ability) => ability.kind === 'jobSelect')) {
+    fired.push({ ...base, condition: 'jobSelect', jobSelect: true });
+  }
+  if (current.keywordAbilities.some((ability) => ability.kind === 'exploit')) {
+    fired.push({ ...base, condition: 'exploit', exploitTrigger: { incarnation: object.incarnation ?? 0 } });
+  }
+  const partnerWith = current.keywordAbilities.find(
+    (ability): ability is Extract<KeywordAbility, { readonly kind: 'partner' }> =>
+      ability.kind === 'partner' && ability.partnerWith !== undefined,
+  );
+  if (partnerWith?.partnerWith !== undefined) {
+    fired.push({
+      ...base,
+      condition: 'partnerWith',
+      partnerWithTrigger: { incarnation: object.incarnation ?? 0, partnerWith: partnerWith.partnerWith },
+    });
+  }
+  return fired;
+}
+
+function cumulativeUpkeepFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'stepBegan' || event.step !== 'upkeep') return [];
+  const fired: PendingTrigger[] = [];
+  for (const oid of state.battlefield) {
+    const object = tryObject(state, oid);
+    if (object?.zone !== 'battlefield') continue;
+    const current = characteristicsOf(state, oid);
+    if (current.controller !== event.active) continue;
+    for (const ability of current.keywordAbilities) {
+      if (ability.kind !== 'cumulativeUpkeep') continue;
+      fired.push({
+        sourceOid: oid,
+        sourceCard: object.card,
+        index: object.card.abilities.length,
+        condition: 'cumulativeUpkeep',
+        controller: current.controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        cumulativeUpkeepTrigger: { incarnation: object.incarnation ?? 0, ability },
+      });
+    }
+  }
+  return fired;
+}
+
+function stonehewerFrom(state: GameState, event: GameEvent): PendingTrigger | null {
+  if (event.type !== 'permanentEntered') return null;
+  const pool = state.momir?.stonehewerPool;
+  if (pool === undefined || pool.length === 0) return null;
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'battlefield') return null;
+  if (object.token && object.momirToken !== true) return null;
+  if (!isCreatureObject(state, event.oid)) return null;
+  const controller = controllerOf(state, event.oid);
+  return {
+    sourceOid: stonehewerAvatarId(controller),
+    sourceCard: object.card,
+    index: 0,
+    condition: 'stonehewer',
+    controller,
+    sourceCharacteristics: { colors: [], subtypes: [], keywords: [] },
+    stonehewer: {
+      creatureOid: event.oid,
+      creatureIncarnation: object.incarnation ?? 0,
+      manaValue: cardManaValue(copiableCardOf(object)),
+    },
   };
 }
 
+export function triggersInterchangeable(left: PendingTrigger, right: PendingTrigger): boolean {
+  if (left.condition !== right.condition) return false;
+  const leftAbility = left.sourceCard.abilities[left.index];
+  const rightAbility = right.sourceCard.abilities[right.index];
+  if (leftAbility === undefined || rightAbility === undefined) {
+    return (
+      leftAbility === rightAbility && left.index === right.index && left.sourceCard.id === right.sourceCard.id
+    );
+  }
+  return canonicalJson(leftAbility) === canonicalJson(rightAbility);
+}
+
+export function triggerOrderQuestion(
+  state: GameState,
+  fired: readonly PendingTrigger[],
+  settled: readonly PendingTrigger[] = [],
+): PendingTriggerOrder | null {
+  for (const player of apnapOrder(state)) {
+    const group = fired.filter((trigger) => trigger.controller === player);
+    if (state.config.triggerOrderStops?.[player] !== true) continue;
+    if (group.length < 2 || group.every((trigger) => triggersInterchangeable(trigger, group[0]!))) continue;
+    const earlier = fired.slice(
+      0,
+      fired.findIndex((trigger) => trigger.controller === player),
+    );
+    const after = fired.filter((trigger) => trigger.controller !== player && !earlier.includes(trigger));
+    return { player, before: [...settled, ...earlier], ordered: [], remaining: group, after };
+  }
+  return null;
+}
+
 /** Builds the rules-created trigger for the exact Siege that just reached zero defense. */
+/** CR 714.2b: when one or more lore counters are put on a Saga, trigger each chapter reached. */
+function sagaChaptersFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'countersPlaced' || event.counter !== 'lore' || event.count <= 0) return [];
+  const object = tryObject(state, event.oid);
+  if (object?.zone !== 'battlefield') return [];
+  const sourceCard = copiableValuesOf(state, event.oid);
+  if (sourceCard.kind !== 'enchantment' || sourceCard.sagaChapters === undefined) return [];
+  const after = counterCount(object.counters, 'lore');
+  const before = Math.max(0, after - event.count);
+  const current = characteristicsOf(state, event.oid);
+  const controller = current.controller;
+  const chapterCard: Card = {
+    ...sourceCard,
+    abilities: sourceCard.sagaChapters.map((chapter) => ({
+      kind: 'triggered' as const,
+      condition: 'selfEnters' as const,
+      effects: chapter.effects,
+    })),
+  };
+  const triggers: PendingTrigger[] = [];
+  for (let chapterNum = before + 1; chapterNum <= after; chapterNum += 1) {
+    sourceCard.sagaChapters.forEach((chapter, chapterIndex) => {
+      if (!chapter.chapters.includes(chapterNum)) return;
+      triggers.push({
+        sourceOid: event.oid,
+        sourceCard: chapterCard,
+        index: chapterIndex,
+        condition: 'selfEnters',
+        controller,
+        sourceCharacteristics: {
+          colors: [...current.colors],
+          subtypes: [...current.subtypes],
+          keywords: [...current.keywords],
+        },
+        sourceBattlefieldIncarnation: object.incarnation ?? 0,
+        sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+        sagaChapter: true,
+      });
+    });
+  }
+  return triggers;
+}
+
 function siegeDefeatFrom(state: GameState, event: GameEvent): PendingTrigger | null {
   if (event.type !== 'battleDefeated') return null;
   const object = tryObject(state, event.oid);
@@ -1163,6 +2769,63 @@ function structuredConditions(trace: Trace, index: number, state: GameState): re
 }
 
 /**
+ * Whether the event at `index` is the first creature card of one effect's move
+ * from a library to its owner's graveyard.
+ *
+ * An effect that puts several cards there moves them one after another with
+ * nothing emitted between, so the unbroken run of library-to-graveyard moves
+ * of one owner's cards ending at `index` is one simultaneous event (CR 603.2c:
+ * "one or more" triggers once for it). The run's first creature card is the one
+ * that answers; a later creature card in the same run does not.
+ */
+function startsCreatureLibraryMove(trace: Trace, index: number): boolean {
+  const event = trace.events[index];
+  if (event?.type !== 'zoneChanged' || event.from !== 'library' || event.to !== 'graveyard') return false;
+  const isCreatureCard = (at: number): boolean => {
+    const moved = trace.events[at];
+    if (moved?.type !== 'zoneChanged') return false;
+    return hasCardType(trace.eventStates?.[at] ?? trace.state, moved.oid, 'creature');
+  };
+  if (!isCreatureCard(index)) return false;
+  for (let at = index - 1; at >= 0; at--) {
+    const earlier = trace.events[at];
+    if (
+      earlier?.type !== 'zoneChanged' ||
+      earlier.from !== 'library' ||
+      earlier.to !== 'graveyard' ||
+      earlier.owner !== event.owner
+    )
+      return true;
+    if (isCreatureCard(at)) return false;
+  }
+  return true;
+}
+
+function exertReflexiveTriggersFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'creatureExerted') return [];
+  const object = tryObject(state, event.oid);
+  if (object === undefined || object.zone !== 'battlefield') return [];
+  const current = characteristicsOf(state, event.oid);
+  const copied = copiableValuesOf(state, event.oid);
+  const sourceCard: Card = { ...copied, abilities: [...current.abilities] };
+  const triggers: PendingTrigger[] = [];
+  for (const [index, ability] of sourceCard.abilities.entries()) {
+    if (ability.kind !== 'exertOnAttack' || ability.effects.length === 0) continue;
+    triggers.push({
+      sourceOid: event.oid,
+      sourceCard,
+      index,
+      condition: 'selfExerted',
+      controller: event.player,
+      sourceCharacteristics: current,
+      sourceBattlefieldIncarnation: object.incarnation ?? 0,
+      sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+    });
+  }
+  return triggers;
+}
+
+/**
  * Every printed trigger fired by the events from `from` onward, in the order
  * they belong on the stack.
  *
@@ -1207,14 +2870,55 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
       );
     }
     fired = [...fired, ...delayedZoneChangesFrom(state, event)];
+    fired = [
+      ...fired,
+      ...tokenLinkedExilesFrom(state, event).filter(
+        (trigger) => !fired.some((earlier) => earlier.tokenLinkedExile?.id === trigger.tokenLinkedExile?.id),
+      ),
+    ];
     fired = [...fired, ...attackDebuffsFrom(state, event)];
+    fired = [...fired, ...emblemTriggersFrom(state, event)];
     fired = [...fired, ...damageRetaliationsFrom(state, event)];
     const siegeDefeat = siegeDefeatFrom(state, event);
     if (siegeDefeat !== null) fired = [...fired, siegeDefeat];
-    const cascade = cascadeFrom(state, event);
-    if (cascade !== null) fired = [...fired, cascade];
+    fired = [...fired, ...sagaChaptersFrom(state, event)];
+    fired = [...fired, ...cascadeFrom(state, event)];
+    fired = [...fired, ...replicateFrom(state, event)];
+    fired = [...fired, ...livingWeaponFrom(state, event)];
+    const stonehewer = stonehewerFrom(state, event);
+    if (stonehewer !== null) fired = [...fired, stonehewer];
+    fired = [
+      ...fired,
+      ...recurrencesFrom(state, event),
+      ...hauntFrom(state, event),
+      ...suspendFrom(state, event),
+      ...evokeFrom(state, event),
+      ...echoFrom(state, event),
+      ...cumulativeUpkeepFrom(state, event),
+      ...vanishingFrom(state, event),
+    ];
+    fired = [...fired, ...renownFrom(state, event)];
+    fired = [...fired, ...evolveFrom(state, event)];
+    fired = [...fired, ...graftFrom(state, event)];
+    fired = [...fired, ...annihilatorFrom(state, event)];
+    fired = [...fired, ...exertReflexiveTriggersFrom(state, event)];
+    fired = [...fired, ...afflictFrom(state, event)];
+    fired = [...fired, ...bushidoFrom(state, event)];
+    fired = [...fired, ...flankingFrom(state, event)];
+    fired = [...fired, ...soulshiftFrom(state, event)];
+    fired = [...fired, ...afterlifeFrom(state, event)];
+    fired = [...fired, ...mobilizeFrom(state, event)];
+    fired = [...fired, ...mentorFrom(state, event)];
+    fired = [...fired, ...trainingFrom(state, event)];
     fired = [...fired, ...delayedCounterPlacementsFrom(state, event)];
+    fired = [...fired, ...delayedTokenDeparturesFrom(state, event)];
     fired = [...fired, ...delayedSpellCopiesFrom(state, event)];
+    fired = [...fired, ...delayedReboundsFrom(state, event)];
+    fired = [...fired, ...encodedCiphersFrom(state, event)];
+    fired = [...fired, ...delayedCreatureDeathsFrom(state, event)];
+    fired = [...fired, ...delayedLifeGainLossFrom(state, event)];
+    fired = [...fired, ...delayedOpponentGraveyardLifeLossFrom(state, event)];
+    fired = [...fired, ...delayedLifeGainLossFrom(state, event), ...delayedDeathLifeGainFrom(state, event)];
     // A real cast is recorded as the physical card's move to the stack and
     // then `spellCast`, adjacently (`pushSpell`). A copied-card cast emits only
     // `spellCast` (`pushCopiedCardSpell`). Reading that public event sequence
@@ -1233,15 +2937,70 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
       sacrificed,
       castFromGraveyard,
       cohortOf(trace, eventIndex),
+      startsCreatureLibraryMove(trace, eventIndex),
+      event.type === 'manaProduced' &&
+        previous?.type === 'permanentTapped' &&
+        previous.oid === event.sourceOid &&
+        hasCardType(state, event.sourceOid, 'land'),
     );
+    for (const match of namedMatches) {
+      if (match.condition !== 'selfBecomesTargetByOpponent' || match.triggeringStackObject === undefined) {
+        continue;
+      }
+      const object = tryObject(eventState, match.oid);
+      if (object?.zone !== 'battlefield') continue;
+      const current = characteristicsOf(eventState, object.oid);
+      const sourceCard = copiableValuesOf(eventState, object.oid);
+      for (const [index, keyword] of current.keywordAbilities.entries()) {
+        if (keyword.kind !== 'ward') continue;
+        fired = [
+          ...fired,
+          {
+            sourceOid: object.oid,
+            sourceCard,
+            index: sourceCard.abilities.length + index,
+            condition: 'selfBecomesTargetByOpponent',
+            controller: current.controller,
+            sourceCharacteristics: {
+              colors: [...current.colors],
+              subtypes: [...current.subtypes],
+              keywords: [...current.keywords],
+            },
+            sourceBattlefieldIncarnation: object.incarnation ?? 0,
+            sourceIncarnationAtStackCreation: object.incarnation ?? 0,
+            ward: {
+              ...(keyword.mana === undefined ? {} : { mana: keyword.mana }),
+              ...(keyword.payLife === undefined ? {} : { payLife: keyword.payLife }),
+              ...(keyword.discardCards === undefined ? {} : { discardCards: keyword.discardCards }),
+              ...(keyword.sacrificePermanent === undefined
+                ? {}
+                : { sacrificePermanent: keyword.sacrificePermanent }),
+              triggeringStackObject: match.triggeringStackObject,
+            },
+          },
+        ];
+      }
+    }
     for (const match of [...namedMatches, ...structuredConditions(trace, eventIndex, eventState)]) {
       const state = match.beforeDeparture ?? eventState;
       const object = tryObject(state, match.oid);
-      const destinationZoneTrigger = match.condition === 'selfPutIntoGraveyardFromAnywhere';
+      const destinationZoneTrigger =
+        match.condition === 'selfPutIntoGraveyardFromAnywhere' ||
+        match.condition === 'selfPutIntoGraveyardFromLibrary' ||
+        match.condition === 'selfIsCycled';
+      const sourceCastTrigger = match.condition === 'youCastThisSpell' && object?.zone === 'stack';
       const graveyardSourceTrigger =
-        match.condition === 'controlledLandSubtypeEnters' && object?.zone === 'graveyard';
-      const controller =
-        destinationZoneTrigger || graveyardSourceTrigger
+        (match.condition === 'controlledLandSubtypeEnters' ||
+          match.condition === 'controlledLandEnters' ||
+          match.condition === 'combatDamageDealtToYouOrPlaneswalkerYouControl' ||
+          match.condition === 'opponentDealtDamageBySpellOrPlaneswalkerYouControl' ||
+          match.condition === 'youCastSpell' ||
+          match.condition === 'structured') &&
+        object?.zone === 'graveyard';
+      const exileSourceTrigger = match.condition === 'structured' && object?.zone === 'exile';
+      const controller = sourceCastTrigger
+        ? object.controller
+        : destinationZoneTrigger || graveyardSourceTrigger || exileSourceTrigger
           ? (object?.owner ?? null)
           : controllerAsTriggered(state, match.oid);
       if (object === undefined || controller === null) continue;
@@ -1266,24 +3025,40 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         object.zone === 'battlefield' || destinationZoneTrigger
           ? characteristicsOf(state, match.oid)
           : undefined;
-      const copied = graveyardSourceTrigger
-        ? copiableValuesOf(state, match.oid)
-        : object.zone === 'battlefield' || destinationZoneTrigger
+      const copied =
+        graveyardSourceTrigger || exileSourceTrigger
           ? copiableValuesOf(state, match.oid)
-          : lastKnownCopiableCardOf(object);
-      const sourceCharacteristics = graveyardSourceTrigger
-        ? { colors: [...copied.colors], subtypes: [...copied.subtypes], keywords: [...copied.keywords] }
-        : (current ?? object.lastKnownSourceCharacteristics);
+          : object.zone === 'battlefield' || destinationZoneTrigger
+            ? copiableValuesOf(state, match.oid)
+            : lastKnownCopiableCardOf(object);
+      const sourceCharacteristics =
+        graveyardSourceTrigger || exileSourceTrigger || sourceCastTrigger
+          ? { colors: [...copied.colors], subtypes: [...copied.subtypes], keywords: [...copied.keywords] }
+          : (current ?? object.lastKnownSourceCharacteristics);
       if (sourceCharacteristics === undefined) continue;
-      const sourceCard: Card = graveyardSourceTrigger
-        ? copied
-        : current === undefined
-          ? { ...copied, abilities: [...(object.lastKnownAbilities ?? copied.abilities)] }
-          : { ...copied, abilities: [...current.abilities] };
+      const sourceCard: Card =
+        graveyardSourceTrigger || exileSourceTrigger || sourceCastTrigger
+          ? copied
+          : current === undefined
+            ? { ...copied, abilities: [...(object.lastKnownAbilities ?? copied.abilities)] }
+            : { ...copied, abilities: [...current.abilities] };
       for (const [index, ability] of sourceCard.abilities.entries()) {
         if (ability.kind !== 'triggered' || ability.condition !== match.condition) continue;
+        if (
+          (ability.condition === 'selfTransformsInto' ||
+            (ability.condition === 'selfEntersOrTransformsInto' && match.transformedToName !== undefined)) &&
+          ability.transformsIntoName !== match.transformedToName
+        ) {
+          continue;
+        }
         if (match.structuredIndex !== undefined && index !== match.structuredIndex) continue;
         if (isOpponentCreatureDiesReturnAbility(ability) !== (match.opponentCreatureDeathReturn === true)) {
+          continue;
+        }
+        if (
+          isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(ability) !==
+          (match.ownedCreatureDeathReturn === true)
+        ) {
           continue;
         }
         if (
@@ -1299,6 +3074,24 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
           continue;
         }
         if (match.noncombatDamage === true && ability.includesNoncombatDamage !== true) continue;
+        if (
+          ability.blockedCreatureKeyword !== undefined &&
+          match.blockedCreatureKeywords?.includes(ability.blockedCreatureKeyword) !== true
+        ) {
+          continue;
+        }
+        if (
+          ability.attackerExcludeKeyword !== undefined &&
+          match.attackingCreatureKeywords?.includes(ability.attackerExcludeKeyword) === true
+        ) {
+          continue;
+        }
+        if (
+          ability.damageSourceColors !== undefined &&
+          !ability.damageSourceColors.some((color) => match.damageSourceColors?.includes(color) === true)
+        ) {
+          continue;
+        }
         const isFilteredAttackMatch = match.attackingCreatureSubtypes !== undefined;
         const isFilteredAttackAbility = ability.attackingCreatureSubtype !== undefined;
         if (isFilteredAttackMatch !== isFilteredAttackAbility) continue;
@@ -1310,9 +3103,38 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         }
         if (
           match.condition === 'youCastSpell' &&
-          (match.castFromGraveyard === true) !== (ability.castFromGraveyardByAnyPlayer === true)
+          (match.castFromGraveyard === true) !==
+            (ability.castFromGraveyardByAnyPlayer === true || ability.castFromGraveyard === true)
         ) {
           continue;
+        }
+        if (
+          ability.castFromGraveyard === true &&
+          (match.triggeringPlayer !== controller || match.triggeringOwner !== controller)
+        ) {
+          continue;
+        }
+        if (ability.castOfChosenCreatureType === true) {
+          const chosenType = object.chosenCreatureType;
+          if (chosenType === undefined || match.castCreatureSubtypes?.includes(chosenType) !== true) {
+            continue;
+          }
+        }
+        if (ability.condition === 'opponentDealtDamageByControlledSource') {
+          const filter = ability.damageSourceFilter;
+          if (
+            filter === undefined ||
+            match.damageSourceController !== controller ||
+            match.damageSourceColors?.some((c) => filter.colors.includes(c)) !== true
+          ) {
+            continue;
+          }
+          const types = match.damageSourceCardTypes ?? [];
+          const matchesKind =
+            (filter.instantOrSorcerySpells === true &&
+              (types.includes('instant') || types.includes('sorcery'))) ||
+            (filter.planeswalkers === true && types.includes('planeswalker'));
+          if (!matchesKind) continue;
         }
         if (isSourceLinkedMatchingPlayCompletionAbility(ability)) {
           const playedName = match.triggeringCardName;
@@ -1348,6 +3170,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         ) {
           continue;
         }
+        if (ability.tappedLandIsNonbasic === true && match.tappedLandIsNonbasic !== true) continue;
         if (
           ability.triggeringPlayerHandAtMost !== undefined &&
           (match.triggeringPlayer === undefined ||
@@ -1365,14 +3188,63 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         ) {
           continue;
         }
-        if (!interveningIfHolds(state, ability, match.oid, controller)) continue;
+        if (
+          (match.condition === 'structured' || match.condition === 'controlledLandEnters') &&
+          (ability.event?.kind === 'hauntedCreatureDies'
+            ? object.zone !== 'exile' &&
+              !(ability.event.orSelfEnters === true && object.zone === 'battlefield')
+            : ability.triggerZone === 'graveyard'
+              ? object.zone !== 'graveyard'
+              : object.zone !== 'battlefield')
+        ) {
+          continue;
+        }
+        if (
+          (match.condition === 'anotherControlledCreatureSubtypeEnters' ||
+            match.condition === 'subtypeCreatureDealsDamageToYou') &&
+          (ability.creatureSubtype === undefined ||
+            match.enteredCreatureSubtypes?.includes(ability.creatureSubtype) !== true)
+        ) {
+          continue;
+        }
+        if (
+          match.condition === 'equippedCreatureDies' &&
+          ability.equippedCreatureSubtype !== undefined &&
+          match.enteredCreatureSubtypes?.includes(ability.equippedCreatureSubtype) !== true
+        ) {
+          continue;
+        }
+        if (!interveningIfHolds(state, ability, match.oid, controller, match.triggeringCreature)) continue;
+        // CR 702.95a's intervening "if": both creatures are unpaired. Checked as the
+        // trigger fires; `answerSoulbondPair` checks it again as the ability resolves.
+        if (isSoulbondAbility(ability)) {
+          const partners = pairCandidates(state, match.oid, controller);
+          if (
+            match.triggeringCreature === undefined
+              ? partners.length === 0
+              : !partners.includes(match.triggeringCreature)
+          )
+            continue;
+        }
         if (
           ability.spellColors !== undefined &&
           !ability.spellColors.some((color) => match.spellColors?.includes(color) === true)
         ) {
           continue;
         }
+        const bloodthirstGrant = ability.castCreatureSpellGainsBloodthirst;
+        if (
+          bloodthirstGrant !== undefined &&
+          (match.castCreatureSpell === undefined ||
+            match.castCreatureSubtypes?.includes(bloodthirstGrant.subtype) !== true)
+        ) {
+          continue;
+        }
         if (ability.spellIsMulticolored === true && (match.spellColors?.length ?? 0) < 2) continue;
+        if (ability.spellIsColorless === true && match.spellColors?.length !== 0) continue;
+        if (ability.spellIsHistoric === true && match.spellIsHistoric !== true) continue;
+        if (ability.ifHistoric === true && match.departedWasHistoric !== true) continue;
+        if (ability.spellWasKicked === true && match.spellWasKicked !== true) continue;
         const chosenColorCount =
           ability.spellSharesChosenColors === true
             ? (match.spellColors?.filter((color) => object.chosenColors?.includes(color) === true).length ??
@@ -1405,53 +3277,96 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
             `${match.condition} retained ${match.triggeringCreature}, which was not a battlefield object when it triggered`,
           );
         }
-        fired = [
-          ...fired,
-          {
-            sourceOid: match.oid,
-            sourceCard,
-            index,
-            condition: match.condition,
-            controller,
-            ...(match.triggeringCreature === undefined
-              ? {}
-              : {
-                  triggeringCreature: match.triggeringCreature,
-                  triggeringCreatureIncarnation:
-                    match.triggeringCreatureIncarnation ?? triggeringCreature?.incarnation ?? 0,
-                  ...(match.triggeringCreaturePower === undefined
-                    ? {}
-                    : { triggeringCreaturePower: match.triggeringCreaturePower }),
-                  ...(match.triggeringCreatureToughness === undefined
-                    ? {}
-                    : { triggeringCreatureToughness: match.triggeringCreatureToughness }),
-                }),
-            ...(match.triggeringPlayer === undefined ? {} : { triggeringPlayer: match.triggeringPlayer }),
-            ...(isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility(ability) &&
-            object.attachedTo !== undefined
+        const builtTrigger: PendingTrigger = {
+          sourceOid: match.oid,
+          sourceCard,
+          index,
+          condition: match.condition,
+          controller,
+          ...(match.triggeringCreature === undefined
+            ? {}
+            : {
+                triggeringCreature: match.triggeringCreature,
+                triggeringCreatureIncarnation:
+                  match.triggeringCreatureIncarnation ?? triggeringCreature?.incarnation ?? 0,
+                ...(match.triggeringCreaturePower === undefined
+                  ? {}
+                  : { triggeringCreaturePower: match.triggeringCreaturePower }),
+                ...(match.triggeringCreatureToughness === undefined
+                  ? {}
+                  : { triggeringCreatureToughness: match.triggeringCreatureToughness }),
+              }),
+          ...(match.triggeringPlayer === undefined ? {} : { triggeringPlayer: match.triggeringPlayer }),
+          ...(match.enchantedPermanent !== undefined
+            ? {
+                enchantedPermanent: match.enchantedPermanent,
+                enchantedPermanentIncarnation: match.enchantedPermanentIncarnation ?? 0,
+              }
+            : isSacrificeEnchantedPermanentUnlessControllerPaysManaValueAbility(ability) &&
+                object.attachedTo !== undefined
               ? {
                   enchantedPermanent: object.attachedTo,
                   enchantedPermanentIncarnation: tryObject(state, object.attachedTo)?.incarnation ?? 0,
                 }
               : {}),
-            ...(match.triggeringDamageAmount === undefined
-              ? {}
-              : { triggeringDamageAmount: match.triggeringDamageAmount }),
-            ...(chosenColorCount === undefined ? {} : { triggeringSpellChosenColorCount: chosenColorCount }),
-            ...(match.chosenPlayer === undefined ? {} : { chosenPlayer: match.chosenPlayer }),
-            ...(match.triggeringStackObject === undefined
-              ? {}
-              : { triggeringStackObject: match.triggeringStackObject }),
-            sourceCharacteristics: {
-              colors: [...sourceCharacteristics.colors],
-              subtypes: [...sourceCharacteristics.subtypes],
-              keywords: [...(sourceCharacteristics.keywords ?? sourceCard.keywords)],
-            },
-            ...(sourceBattlefieldIncarnation === undefined ? {} : { sourceBattlefieldIncarnation }),
-            sourceIncarnationAtStackCreation,
-            ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile: [...sourceLinkedExile] }),
+          ...(match.triggeringDamageAmount === undefined
+            ? {}
+            : { triggeringDamageAmount: match.triggeringDamageAmount }),
+          ...(match.triggeringLifeLossAmount === undefined
+            ? {}
+            : { triggeringLifeLossAmount: match.triggeringLifeLossAmount }),
+          ...(match.x === undefined ? {} : { x: match.x }),
+          ...(chosenColorCount === undefined ? {} : { triggeringSpellChosenColorCount: chosenColorCount }),
+          ...(match.chosenPlayer === undefined ? {} : { chosenPlayer: match.chosenPlayer }),
+          ...(match.triggeringStackObject === undefined
+            ? {}
+            : { triggeringStackObject: match.triggeringStackObject }),
+          sourceCharacteristics: {
+            colors: [...sourceCharacteristics.colors],
+            subtypes: [...sourceCharacteristics.subtypes],
+            keywords: [...(sourceCharacteristics.keywords ?? sourceCard.keywords)],
+            ...('counters' in sourceCharacteristics && sourceCharacteristics.counters !== undefined
+              ? { counters: { ...sourceCharacteristics.counters } }
+              : {}),
           },
-        ];
+          ...(sourceBattlefieldIncarnation === undefined ? {} : { sourceBattlefieldIncarnation }),
+          sourceIncarnationAtStackCreation,
+          ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile: [...sourceLinkedExile] }),
+          ...(bloodthirstGrant === undefined || match.castCreatureSpell === undefined
+            ? {}
+            : { bloodthirstGrant: { spell: match.castCreatureSpell, count: bloodthirstGrant.count } }),
+        };
+        let copies = 1;
+        if (event.type === 'permanentEntered' && object.zone === 'battlefield') {
+          const enteredObj = tryObject(state, event.oid);
+          if (enteredObj?.zone === 'battlefield' && controllerOf(state, event.oid) === controller) {
+            const enteredSubtypes = characteristicsOf(state, event.oid).subtypes;
+            for (const doublerOid of state.battlefield) {
+              if (controllerOf(state, doublerOid) !== controller) continue;
+              for (const ab of abilitiesOf(state, doublerOid)) {
+                if (
+                  ab.kind === 'staticPlayerRule' &&
+                  ab.rule === 'doubleControlledSubtypeEntryTriggers' &&
+                  ab.triggerSubtype !== undefined &&
+                  enteredSubtypes.includes(ab.triggerSubtype)
+                ) {
+                  copies += 1;
+                }
+              }
+            }
+          }
+          if (
+            hasCardType(eventState, event.oid, 'artifact') ||
+            hasCardType(eventState, event.oid, 'creature')
+          ) {
+            copies += staticPlayerRuleInstances(
+              eventState,
+              controller,
+              'artifactOrCreatureEtbTriggersAdditionalTime',
+            ).length;
+          }
+        }
+        for (let c = 0; c < copies; c += 1) fired = [...fired, builtTrigger];
       }
     }
   }
@@ -1505,12 +3420,16 @@ export function collectStateTriggers(state: GameState): readonly PendingTrigger[
       );
       if (alreadyOnStack) continue;
       const condition = ability.condition;
-      const hasRequiredCounter = state.battlefield.some(
-        (candidate) =>
-          controllerOf(state, candidate) === controller &&
-          counterCount(lookupObject(state.objects, candidate)!.counters, condition.counter) > 0,
-      );
-      if (hasRequiredCounter) continue;
+      if (condition.kind === 'selfLoyaltyAtMost') {
+        if (counterCount(object.counters, 'loyalty') > condition.count) continue;
+      } else {
+        const hasRequiredCounter = state.battlefield.some(
+          (candidate) =>
+            controllerOf(state, candidate) === controller &&
+            counterCount(lookupObject(state.objects, candidate)!.counters, condition.counter) > 0,
+        );
+        if (hasRequiredCounter) continue;
+      }
       fired.push({
         sourceOid,
         sourceCard,
@@ -1529,16 +3448,49 @@ export function collectStateTriggers(state: GameState): readonly PendingTrigger[
   return fired;
 }
 
-/** Delayed records due on this exact end-step-begin event. */
+function tokenLinkedExilesFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield') return [];
+  return (state.tokenLinkedExiles ?? [])
+    .filter(
+      (reference) =>
+        !reference.triggered &&
+        reference.tokens.some(
+          (token) => token.oid === event.oid && token.incarnation === event.departingBattlefieldIncarnation,
+        ),
+    )
+    .map((reference) => ({
+      sourceOid: reference.sourceOid,
+      sourceCard: reference.sourceCard,
+      index: reference.sourceAbilityIndex,
+      controller: reference.controller,
+      condition: 'selfLeavesBattlefield' as const,
+      sourceCharacteristics: {
+        colors: [...reference.sourceCard.colors],
+        subtypes: 'subtypes' in reference.sourceCard ? [...reference.sourceCard.subtypes] : [],
+      },
+      tokenLinkedExile: reference,
+    }));
+}
+
+/** Delayed records due on this exact step-begin event. */
 function delayedZoneChangesFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
-  if (event.type !== 'stepBegan' || event.step !== 'end') return [];
+  if (event.type !== 'stepBegan' || (event.step !== 'end' && event.step !== 'upkeep')) return [];
   return (state.delayedZoneChanges ?? [])
-    .filter((delayed) => delayed.dueTurn <= event.turn)
+    .filter((delayed) => {
+      if (delayed.dueTurn > event.turn) return false;
+      if ('when' in delayed && delayed.when === 'nextControllerUpkeep') {
+        return event.step === 'upkeep' && event.active === delayed.controller;
+      }
+      return event.step === 'end';
+    })
     .map((delayed): PendingTrigger => ({
       sourceOid: delayed.sourceOid,
       sourceCard: delayed.sourceCard,
       index: delayed.sourceAbilityIndex,
-      condition: 'beginningOfEndStep',
+      condition:
+        'when' in delayed && delayed.when === 'nextControllerUpkeep'
+          ? 'beginningOfYourUpkeep'
+          : 'beginningOfEndStep',
       controller: delayed.controller,
       sourceCharacteristics: {
         colors: [...delayed.sourceCard.colors],
@@ -1567,12 +3519,34 @@ function delayedCounterPlacementsFrom(state: GameState, event: GameEvent): reado
     }));
 }
 
-/** Controller-bound, one-shot triggers created by Chandra's resolved effect. */
+function delayedTokenDeparturesFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'stepBegan') return [];
+  return (state.delayedTokenDepartures ?? [])
+    .filter(
+      (delayed) =>
+        delayed.dueTurn <= event.turn &&
+        event.step === (delayed.when === 'nextEndStep' ? 'end' : 'endCombat'),
+    )
+    .map((delayed): PendingTrigger => ({
+      sourceOid: delayed.sourceOid,
+      sourceCard: delayed.sourceCard,
+      index: delayed.sourceAbilityIndex,
+      condition: 'beginningOfEndStep',
+      controller: delayed.controller,
+      sourceCharacteristics: {
+        colors: [...delayed.sourceCard.colors],
+        subtypes: 'subtypes' in delayed.sourceCard ? [...delayed.sourceCard.subtypes] : [],
+      },
+      delayedTokenDeparture: delayed,
+    }));
+}
+
+/** Controller-bound, one-shot triggers created by Chandra's resolved effect, plus turn-long copy listeners. */
 function delayedSpellCopiesFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
   if (event.type !== 'spellCast') return [];
   const spell = tryObject(state, event.oid);
   if (spell?.card.kind !== 'instant' && spell?.card.kind !== 'sorcery') return [];
-  return (state.delayedSpellCopies ?? [])
+  const oneShot = (state.delayedSpellCopies ?? [])
     .filter((delayed: DelayedSpellCopy) => delayed.controller === event.player)
     .map((delayed): PendingTrigger => ({
       sourceOid: delayed.sourceOid,
@@ -1585,6 +3559,169 @@ function delayedSpellCopiesFrom(state: GameState, event: GameEvent): readonly Pe
         subtypes: 'subtypes' in delayed.sourceCard ? [...delayed.sourceCard.subtypes] : [],
       },
       delayedSpellCopy: { ...delayed, spellOid: event.oid },
+    }));
+  const turnWide = (state.turn.copyInstantOrSorceryThisTurn ?? [])
+    .filter((entry) => entry.controller === event.player)
+    .map((entry): PendingTrigger => ({
+      sourceOid: entry.sourceOid,
+      sourceCard: entry.sourceCard,
+      index: 0,
+      condition: 'youCastInstantOrSorcery',
+      controller: entry.controller,
+      sourceCharacteristics: {
+        colors: [...entry.sourceCard.colors],
+        subtypes: 'subtypes' in entry.sourceCard ? [...entry.sourceCard.subtypes] : [],
+      },
+      delayedSpellCopy: {
+        id: entry.id,
+        controller: entry.controller,
+        sourceOid: entry.sourceOid,
+        sourceCard: entry.sourceCard,
+        sourceAbilityIndex: 0,
+        spellOid: event.oid,
+      },
+    }));
+  return [...oneShot, ...turnWide];
+}
+
+/** CR 603.7: one-shot delayed dies-this-turn triggers watching a specific creature incarnation. */
+function delayedCreatureDeathsFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.from !== 'battlefield' || event.to !== 'graveyard') return [];
+  const incarnation = event.departingBattlefieldIncarnation ?? 0;
+  const diedController = event.lastKnownController ?? event.owner;
+  return (state.delayedCreatureDeaths ?? [])
+    .filter(
+      (delayed) =>
+        delayed.watchedOid === event.oid &&
+        delayed.watchedIncarnation === incarnation &&
+        delayed.turn === state.turn.number,
+    )
+    .map((delayed): PendingTrigger => ({
+      sourceOid: delayed.sourceOid,
+      sourceCard: delayed.sourceCard,
+      index: delayed.sourceAbilityIndex,
+      condition: 'selfDies',
+      controller: delayed.controller,
+      sourceCharacteristics: {
+        colors: [...delayed.sourceCard.colors],
+        subtypes: 'subtypes' in delayed.sourceCard ? [...delayed.sourceCard.subtypes] : [],
+      },
+      delayedCreatureDeath: { ...delayed, diedController },
+    }));
+}
+
+/** CR 603.7a/c: turn-scoped delayed triggers fired whenever `player` gains life (Vizkopa Guildmage). */
+function delayedLifeGainLossFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (
+    event.type !== 'lifeChanged' ||
+    (event.reason !== 'gainLife' && event.reason !== 'lifelink') ||
+    event.delta <= 0
+  ) {
+    return [];
+  }
+  return (state.turn.lifeGainLossListeners ?? [])
+    .filter((listener) => listener.player === event.player)
+    .map((listener): PendingTrigger => ({
+      sourceOid: listener.sourceOid,
+      sourceCard: listener.sourceCard,
+      index: 0,
+      condition: 'selfEnters',
+      controller: listener.player,
+      sourceCharacteristics: {
+        colors: [...listener.sourceCard.colors],
+        subtypes: 'subtypes' in listener.sourceCard ? [...listener.sourceCard.subtypes] : [],
+      },
+      delayedLifeGainLoss: { amount: event.delta },
+    }));
+}
+
+/** CR 603.7 / Duskmantle Guildmage: opponent graveyard life-loss listeners active this turn. */
+function delayedOpponentGraveyardLifeLossFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'zoneChanged' || event.to !== 'graveyard') return [];
+  const listeners = state.turn.opponentGraveyardLifeLossThisTurn;
+  if (listeners === undefined || listeners.length === 0) return [];
+  const moved = tryObject(state, event.oid);
+  if (moved === undefined) return [];
+  return listeners
+    .filter((listener) => listener.controller !== moved.owner)
+    .map((listener, idx): PendingTrigger => ({
+      sourceOid: event.oid,
+      sourceCard: moved.card,
+      index: moved.card.abilities.length + idx,
+      condition: 'selfEnters',
+      controller: listener.controller,
+      sourceCharacteristics: { colors: [], subtypes: [] },
+      delayedLifeGainLoss: { amount: listener.amount },
+    }));
+}
+function delayedDeathLifeGainFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (
+    event.type !== 'zoneChanged' ||
+    event.from !== 'battlefield' ||
+    event.to !== 'graveyard' ||
+    event.departingCreaturePower === undefined
+  ) {
+    return [];
+  }
+  return (state.turn.creatureDeathLifeGainListeners ?? []).map((listener): PendingTrigger => ({
+    sourceOid: listener.sourceOid,
+    sourceCard: listener.sourceCard,
+    index: 0,
+    condition: 'selfEnters',
+    controller: listener.player,
+    sourceCharacteristics: {
+      colors: [...listener.sourceCard.colors],
+      subtypes: 'subtypes' in listener.sourceCard ? [...listener.sourceCard.subtypes] : [],
+    },
+    delayedDeathLifeGain: { amount: listener.amount },
+  }));
+}
+
+/** CR 702.88a: one-shot upkeep triggers created by resolving spells with rebound. */
+function delayedReboundsFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'stepBegan' || event.step !== 'upkeep') return [];
+  return (state.delayedRebounds ?? [])
+    .filter((delayed) => delayed.controller === event.active)
+    .map((delayed): PendingTrigger => ({
+      sourceOid: delayed.oid,
+      sourceCard: delayed.sourceCard,
+      index: delayed.sourceCard.abilities.length,
+      condition: 'rebound',
+      controller: delayed.controller,
+      sourceCharacteristics: {
+        colors: [...delayed.sourceCard.colors],
+        subtypes: [...delayed.sourceCard.subtypes],
+      },
+      delayedRebound: delayed,
+    }));
+}
+
+/** CR 702.99b: whenever an encoded creature deals combat damage to a player, its controller may cast a copy of the encoded card. */
+function encodedCiphersFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  if (event.type !== 'damageDealt' || !event.combat || event.amount <= 0 || event.target.kind !== 'player') {
+    return [];
+  }
+  const sourceObj = tryObject(state, event.sourceOid);
+  if (sourceObj?.zone !== 'battlefield') return [];
+  const hostIncarnation = sourceObj.incarnation ?? 0;
+  const hostController = controllerOf(state, event.sourceOid);
+  return (state.encodedCiphers ?? [])
+    .filter((link) => {
+      if (link.hostOid !== event.sourceOid || link.hostIncarnation !== hostIncarnation) return false;
+      const exiled = tryObject(state, link.exiledOid);
+      return exiled?.zone === 'exile' && (exiled.incarnation ?? 0) === link.exiledIncarnation;
+    })
+    .map((link): PendingTrigger => ({
+      sourceOid: link.hostOid,
+      sourceCard: link.sourceCard,
+      index: link.sourceCard.abilities.length,
+      condition: 'cipher',
+      controller: hostController,
+      sourceCharacteristics: {
+        colors: [...link.sourceCard.colors],
+        subtypes: [...link.sourceCard.subtypes],
+      },
+      encodedCipher: link,
     }));
 }
 
@@ -1600,14 +3737,48 @@ function readsCombatDamageAmount(trigger: PendingTrigger): boolean {
     ability?.kind === 'triggered' &&
     ability.effects.some(
       (effect) =>
-        effect.kind === 'millCards' &&
-        typeof effect.count !== 'number' &&
-        effect.count.kind === 'triggeringDamageAmount',
+        ((effect.kind === 'millCards' || effect.kind === 'createToken') &&
+          typeof effect.count !== 'number' &&
+          effect.count.kind === 'triggeringDamageAmount') ||
+        (effect.kind === 'getEnergy' &&
+          typeof effect.amount !== 'number' &&
+          effect.amount.kind === 'triggeringDamageAmount'),
+    )
+  );
+}
+
+/** Sanguine Bond / Sunbond: a life-gain trigger whose effect says "that much" / "that many". */
+function readsLifeGainAmount(trigger: PendingTrigger): boolean {
+  const ability = trigger.sourceCard.abilities[trigger.index];
+  return (
+    ability?.kind === 'triggered' &&
+    ability.effects.some(
+      (effect) =>
+        effect.kind === 'putCountersEqualToLifeGainedOnSelf' ||
+        (effect.kind === 'loseLife' &&
+          typeof effect.amount !== 'number' &&
+          effect.amount.kind === 'triggeringDamageAmount'),
     )
   );
 }
 
 function contextFor(trigger: PendingTrigger): TriggerContext | null {
+  if (trigger.condition === 'opponentLosesLife') {
+    return {
+      kind: 'opponentLosesLife',
+      triggeringPlayer: trigger.triggeringPlayer ?? (trigger.controller === 0 ? 1 : 0),
+      triggeringLifeLossAmount: trigger.triggeringLifeLossAmount ?? 0,
+    };
+  }
+  if (trigger.condition === 'youGainLife') {
+    // The amount rides the retained-amount field the damage triggers use, and only
+    // an ability that reads it keeps a context.
+    if (!readsLifeGainAmount(trigger)) return null;
+    if (trigger.triggeringDamageAmount === undefined) {
+      throw new Error('life-gain trigger retained no life amount');
+    }
+    return { kind: 'youGainLife', triggeringDamageAmount: trigger.triggeringDamageAmount };
+  }
   if (trigger.damageRetaliation !== undefined) {
     return {
       kind: 'selfIsDealtDamage',
@@ -1641,13 +3812,33 @@ function contextFor(trigger: PendingTrigger): TriggerContext | null {
       ...(retainsAmount ? { triggeringDamageAmount: trigger.triggeringDamageAmount } : {}),
     };
   }
+  if (trigger.condition === 'structured') {
+    if (
+      trigger.triggeringDamageAmount === undefined &&
+      trigger.triggeringPlayer === undefined &&
+      trigger.triggeringCreature === undefined
+    ) {
+      return null;
+    }
+    return {
+      kind: 'structured',
+      ...(trigger.triggeringDamageAmount === undefined
+        ? {}
+        : { triggeringDamageAmount: trigger.triggeringDamageAmount }),
+      ...(trigger.triggeringPlayer === undefined ? {} : { triggeringPlayer: trigger.triggeringPlayer }),
+      ...(trigger.triggeringCreature === undefined
+        ? {}
+        : {
+            triggeringCreature: trigger.triggeringCreature,
+            triggeringCreatureIncarnation: trigger.triggeringCreatureIncarnation ?? 0,
+          }),
+    };
+  }
   if (
     trigger.triggeringDamageAmount !== undefined &&
-    trigger.condition !== 'controlledCreatureDealsCombatDamageToPlayer'
+    trigger.condition !== 'controlledCreatureDealsCombatDamageToPlayer' &&
+    trigger.condition !== 'enchantedCreatureIsDealtDamage'
   ) {
-    if (trigger.condition === 'structured') {
-      return { kind: 'structured', triggeringDamageAmount: trigger.triggeringDamageAmount };
-    }
     if (trigger.condition !== 'selfIsDealtDamage' || trigger.chosenPlayer === undefined) {
       throw new Error('selfIsDealtDamage retained damage without its chosen player');
     }
@@ -1659,7 +3850,7 @@ function contextFor(trigger: PendingTrigger): TriggerContext | null {
   }
   if (trigger.triggeringPlayer !== undefined) {
     const kind = TRIGGERING_PLAYER_CONDITIONS.find((condition) => condition === trigger.condition);
-    if (kind === undefined || kind === 'selfDealsCombatDamageToPlayer') {
+    if (kind === undefined || kind === 'selfDealsCombatDamageToPlayer' || kind === 'opponentLosesLife') {
       throw new Error(`${trigger.condition} retained a player without being a player-referent condition`);
     }
     return {
@@ -1744,8 +3935,9 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
       sourceCard: trigger.sourceCard,
       mode: null,
       triggerContext: contextFor(trigger),
-      x: null,
+      x: trigger.x ?? null,
       sourceCharacteristics: trigger.sourceCharacteristics,
+      ...(trigger.reflexiveDestroy === undefined ? {} : { reflexiveDestroy: true }),
       ...(trigger.sourceBattlefieldIncarnation === undefined
         ? {}
         : { sourceBattlefieldIncarnation: trigger.sourceBattlefieldIncarnation }),
@@ -1756,21 +3948,97 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
         ? {}
         : { sourceLinkedExile: [...trigger.sourceLinkedExile] }),
       ...(trigger.delayedZoneChange === undefined ? {} : { delayedZoneChange: trigger.delayedZoneChange }),
+      ...(trigger.tokenLinkedExile === undefined ? {} : { tokenLinkedExile: trigger.tokenLinkedExile }),
       ...(trigger.siegeDefeat === undefined ? {} : { siegeDefeat: true }),
+      ...(trigger.sagaChapter === undefined ? {} : { sagaChapter: true }),
       ...(trigger.cascadeManaValue === undefined ? {} : { cascadeManaValue: trigger.cascadeManaValue }),
+      ...(trigger.bloodthirstGrant === undefined ? {} : { bloodthirstGrant: trigger.bloodthirstGrant }),
+      ...(trigger.miracle === undefined ? {} : { miracle: trigger.miracle }),
+      ...(trigger.livingWeapon === undefined ? {} : { livingWeapon: true }),
+      ...(trigger.forMirrodin === undefined ? {} : { forMirrodin: true }),
+      ...(trigger.jobSelect === undefined ? {} : { jobSelect: true }),
+      ...(trigger.bushido === undefined ? {} : { bushido: trigger.bushido }),
+      ...(trigger.flanking === undefined ? {} : { flanking: trigger.flanking }),
+      ...(trigger.soulshift === undefined ? {} : { soulshift: trigger.soulshift }),
+      ...(trigger.afterlife === undefined ? {} : { afterlife: trigger.afterlife }),
+      ...(trigger.mobilize === undefined ? {} : { mobilize: trigger.mobilize }),
+      ...(trigger.mentor === undefined ? {} : { mentor: trigger.mentor }),
+      ...(trigger.training === undefined ? {} : { training: trigger.training }),
+      ...(trigger.stonehewer === undefined ? {} : { stonehewer: trigger.stonehewer }),
+      ...(trigger.recurrence === undefined ? {} : { recurrence: trigger.recurrence }),
+      ...(trigger.suspendTrigger === undefined ? {} : { suspendTrigger: trigger.suspendTrigger }),
+      ...(trigger.evokeSacrifice === undefined ? {} : { evokeSacrifice: trigger.evokeSacrifice }),
+      ...(trigger.echoTrigger === undefined ? {} : { echoTrigger: trigger.echoTrigger }),
+      ...(trigger.cumulativeUpkeepTrigger === undefined
+        ? {}
+        : { cumulativeUpkeepTrigger: trigger.cumulativeUpkeepTrigger }),
+      ...(trigger.exploitTrigger === undefined ? {} : { exploitTrigger: trigger.exploitTrigger }),
+      ...(trigger.partnerWithTrigger === undefined ? {} : { partnerWithTrigger: trigger.partnerWithTrigger }),
+      ...(trigger.vanishingTrigger === undefined ? {} : { vanishingTrigger: trigger.vanishingTrigger }),
+      ...(trigger.haunt === undefined ? {} : { haunt: trigger.haunt }),
+      ...(trigger.renownCount === undefined ? {} : { renownCount: trigger.renownCount }),
+      ...(trigger.evolveEntered === undefined ? {} : { evolveEntered: trigger.evolveEntered }),
+      ...(trigger.graftEntered === undefined ? {} : { graftEntered: trigger.graftEntered }),
+      ...(trigger.annihilator === undefined ? {} : { annihilator: trigger.annihilator }),
+      ...(trigger.afflict === undefined ? {} : { afflict: trigger.afflict }),
+      ...(trigger.ward === undefined ? {} : { ward: trigger.ward }),
+      ...(trigger.replicateTrigger === undefined ? {} : { replicateTrigger: trigger.replicateTrigger }),
       ...(trigger.delayedCounterPlacement === undefined
         ? {}
         : { delayedCounterPlacement: trigger.delayedCounterPlacement }),
+      ...(trigger.delayedTokenDeparture === undefined
+        ? {}
+        : { delayedTokenDeparture: trigger.delayedTokenDeparture }),
       ...(trigger.delayedSpellCopy === undefined ? {} : { delayedSpellCopy: trigger.delayedSpellCopy }),
+      ...(trigger.delayedRebound === undefined ? {} : { delayedRebound: trigger.delayedRebound }),
+      ...(trigger.encodedCipher === undefined ? {} : { encodedCipher: trigger.encodedCipher }),
+      ...(trigger.delayedCreatureDeath === undefined
+        ? {}
+        : { delayedCreatureDeath: trigger.delayedCreatureDeath }),
+      ...(trigger.delayedLifeGainLoss === undefined
+        ? {}
+        : { delayedLifeGainLoss: trigger.delayedLifeGainLoss }),
+      ...(trigger.delayedDeathLifeGain === undefined
+        ? {}
+        : { delayedDeathLifeGain: trigger.delayedDeathLifeGain }),
     };
     const consumedZoneChange = consumeDelayedZoneChange(state, trigger.delayedZoneChange?.id);
     const consumedCounter = consumeDelayedCounterPlacement(
       consumedZoneChange,
       trigger.delayedCounterPlacement?.id,
     );
-    const consumed = consumeDelayedSpellCopy(consumedCounter, trigger.delayedSpellCopy?.id);
+    const consumedDeparture = consumeDelayedTokenDeparture(
+      consumedCounter,
+      trigger.delayedTokenDeparture?.id,
+    );
+    const consumedSpellCopy = consumeDelayedSpellCopy(consumedDeparture, trigger.delayedSpellCopy?.id);
+    const consumedRebound = consumeDelayedRebound(consumedSpellCopy, trigger.delayedRebound?.id);
+    const consumed = consumeDelayedCreatureDeath(consumedRebound, trigger.delayedCreatureDeath?.id);
     const pushed = withState(current, {
       ...consumed,
+      ...(trigger.sourceCard.abilities[trigger.index]?.kind === 'triggered' &&
+      (
+        trigger.sourceCard.abilities[trigger.index] as {
+          readonly event?: { readonly firstTimeEachTurn?: true };
+        }
+      ).event?.firstTimeEachTurn === true
+        ? {
+            turn: {
+              ...consumed.turn,
+              firstAttackTriggeredThisTurn: [
+                ...(consumed.turn.firstAttackTriggeredThisTurn ?? []),
+                trigger.sourceOid,
+              ],
+            },
+          }
+        : {}),
+      ...(trigger.tokenLinkedExile === undefined
+        ? {}
+        : {
+            tokenLinkedExiles: (consumed.tokenLinkedExiles ?? []).map((reference) =>
+              reference.id === trigger.tokenLinkedExile!.id ? { ...reference, triggered: true } : reference,
+            ),
+          }),
       nextId: state.nextId + 1,
       stack: [...state.stack, entry],
     });
@@ -1786,12 +4054,35 @@ export function putTriggersOnStack(trace: Trace, fired: readonly PendingTrigger[
   return current;
 }
 
+/** Consumes a one-shot delayed dies-this-turn trigger when it reaches the stack. */
+function consumeDelayedCreatureDeath(state: GameState, id: number | undefined): GameState {
+  if (id === undefined || state.delayedCreatureDeaths === undefined) return state;
+  const remaining = state.delayedCreatureDeaths.filter((delayed) => delayed.id !== id);
+  const { delayedCreatureDeaths: _consumed, ...withoutDelayed } = state;
+  return remaining.length === 0 ? withoutDelayed : { ...withoutDelayed, delayedCreatureDeaths: remaining };
+}
+
+/** Consumes a one-shot delayed rebound trigger when it reaches the stack. */
+function consumeDelayedRebound(state: GameState, id: number | undefined): GameState {
+  if (id === undefined || state.delayedRebounds === undefined) return state;
+  const remaining = state.delayedRebounds.filter((delayed) => delayed.id !== id);
+  const { delayedRebounds: _consumed, ...withoutDelayed } = state;
+  return remaining.length === 0 ? withoutDelayed : { ...withoutDelayed, delayedRebounds: remaining };
+}
+
 /** Consumes a one-shot next-spell copy when its trigger reaches the stack. */
 function consumeDelayedSpellCopy(state: GameState, id: number | undefined): GameState {
   if (id === undefined || state.delayedSpellCopies === undefined) return state;
   const remaining = state.delayedSpellCopies.filter((delayed) => delayed.id !== id);
   const { delayedSpellCopies: _consumed, ...withoutDelayed } = state;
   return remaining.length === 0 ? withoutDelayed : { ...withoutDelayed, delayedSpellCopies: remaining };
+}
+
+function consumeDelayedTokenDeparture(state: GameState, id: number | undefined): GameState {
+  if (id === undefined || state.delayedTokenDepartures === undefined) return state;
+  const remaining = state.delayedTokenDepartures.filter((delayed) => delayed.id !== id);
+  const { delayedTokenDepartures: _consumed, ...withoutDelayed } = state;
+  return remaining.length === 0 ? withoutDelayed : { ...withoutDelayed, delayedTokenDepartures: remaining };
 }
 
 /** Consumes a one-shot delayed counter record when its trigger is stacked. */

@@ -8,19 +8,32 @@
  */
 import { isAuraCard } from '@mtg/dsl';
 import { illegalAttachments, unattach } from './attach';
+import { removeObjectFromCombat } from './combat-state';
 import { counterCount } from './continuous';
 import { removeOpposedCounters } from './counters';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
 import { canPlayerLoseGame } from './game-rules';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
 import type { DestroyReason } from './events';
-import { characteristicsOf, copiableValuesOf, hasCardType, hasKeywordAbility, toughnessOf } from './layers';
-import { destroyPermanent } from './destruction';
+import {
+  characteristicsOf,
+  controllerOf,
+  copiableValuesOf,
+  hasCardType,
+  hasKeywordAbility,
+  isCreatureObject,
+  toughnessOf,
+} from './layers';
+import { destroyPermanents, sacrificePermanent } from './destruction';
+import { clearBrokenPairs } from './pairing';
+import { doomedSagas } from './saga';
 import type { GameEndReason, GameState, GameResult } from './state';
 import type { Trace } from './trace';
 import { emit, updatePlayer, withState } from './trace';
 import { withTurn } from './turn';
-import { creaturesOnBattlefield, departTogether, moveObject } from './zones';
+import { pruneExpiredControlledSourceUntapHolds } from './untap-holds';
+import { creaturesOnBattlefield, moveObject } from './zones';
 import { lookupObject, tableObjects } from './object-table';
 
 interface Doomed {
@@ -66,6 +79,34 @@ function zeroLoyaltyPlaneswalkers(state: GameState): readonly ObjectId[] {
       hasCardType(state, oid, 'planeswalker') &&
       counterCount(object.counters, 'loyalty') === 0
     );
+  });
+}
+
+/** CR 704.5s / 714.4: a Saga with lore counters >= its final chapter and no chapter trigger pending/on stack is sacrificed. */
+function completedSagas(trace: Trace): readonly ObjectId[] {
+  const { state, events } = trace;
+  return state.battlefield.filter((oid) => {
+    const object = lookupObject(state.objects, oid);
+    if (object === undefined) return false;
+    const card = copiableValuesOf(state, oid);
+    if (card.kind !== 'enchantment' || card.sagaChapters === undefined) return false;
+    const finalChapter = Math.max(...card.sagaChapters.flatMap((chapter) => chapter.chapters));
+    if (counterCount(object.counters, 'lore') < finalChapter) return false;
+    const pendingOrder = state.pendingTriggerOrder;
+    const hasPendingChapter =
+      events.some(
+        (e) => e.type === 'countersPlaced' && e.oid === oid && e.counter === 'lore' && e.count > 0,
+      ) ||
+      state.stack.some((entry) => entry.ability?.sourceOid === oid && entry.sagaChapter === true) ||
+      (pendingOrder !== undefined &&
+        [
+          ...pendingOrder.before,
+          ...pendingOrder.ordered,
+          ...pendingOrder.remaining,
+          ...pendingOrder.after,
+        ].some((t) => t.sourceOid === oid && t.sagaChapter === true)) ||
+      (state.deferredTriggers?.some((t) => t.sourceOid === oid && t.sagaChapter === true) ?? false);
+    return !hasPendingChapter;
   });
 }
 
@@ -265,7 +306,7 @@ function losingPlayers(state: GameState): readonly Loss[] {
   for (const seat of state.players) {
     if (seat.lost) continue;
     if (!canPlayerLoseGame(state, seat.id)) continue;
-    if (seat.life <= 0) {
+    if (seat.life <= 0 && !staticPlayerRuleApplies(state, seat.id, 'cantLoseForZeroOrLessLife')) {
       losing.push({ player: seat.id, reason: 'lifeZero' });
       continue;
     }
@@ -320,21 +361,53 @@ function markLost(state: GameState, losses: readonly Loss[]): GameState {
  * simultaneous loss loses no information to the single summary `result.reason`.
  */
 function endGame(trace: Trace, losses: readonly Loss[]): Trace {
-  const first = losses[0];
+  let current = trace;
+  const survivingLosses: Loss[] = [];
+  for (const loss of losses) {
+    const angels = staticPlayerRuleInstances(current.state, loss.player, 'exileToAvoidLosingSetStartingLife');
+    const angel = angels[0];
+    if (angel !== undefined && loss.reason !== 'concede') {
+      current = moveObject(current, angel.sourceOid, 'exile');
+      const seat = current.state.players[loss.player];
+      const targetLife = current.state.config.startingLife ?? 20;
+      const delta = targetLife - seat.life;
+      current = withState(
+        current,
+        updatePlayer(current.state, loss.player, (player) => ({
+          ...player,
+          life: targetLife,
+          drewFromEmptyLibrary: false,
+        })),
+      );
+      if (delta !== 0) {
+        current = emit(current, {
+          type: 'lifeChanged',
+          player: loss.player,
+          delta,
+          life: targetLife,
+          reason: delta > 0 ? 'gainLife' : 'lifeLoss',
+        });
+      }
+      continue;
+    }
+    survivingLosses.push(loss);
+  }
+  if (survivingLosses.length === 0) return current;
+  const first = survivingLosses[0];
   if (first === undefined) throw new Error('endGame: called with no losing player');
-  const drawn = losses.length === playersStillInGame(trace.state);
+  const drawn = survivingLosses.length === playersStillInGame(current.state);
   const winner = drawn ? null : opponentOf(first.player);
   const loser = drawn ? null : first.player;
   const result: GameResult = {
     winner,
     loser,
     reason: first.reason,
-    endedOnTurn: trace.state.turn.number,
+    endedOnTurn: current.state.turn.number,
   };
-  const state: GameState = { ...markLost(trace.state, losses), result };
+  const state: GameState = { ...markLost(current.state, survivingLosses), result };
 
-  let current = withState(trace, state);
-  for (const loss of losses) {
+  current = withState(current, state);
+  for (const loss of survivingLosses) {
     current = emit(current, { type: 'playerLost', player: loss.player, reason: loss.reason });
   }
   return emit(current, { type: 'gameEnded', winner, reason: result.reason, turn: state.turn.number });
@@ -346,10 +419,40 @@ function endGame(trace: Trace, losses: readonly Loss[]): Trace {
  * and the whole set of losses is collected before the game is ended, so
  * simultaneous losses are scored together rather than resolved one at a time.
  */
-export function checkStateBasedActions(trace: Trace): Trace {
+export function checkStateBasedActions(trace: Trace, scanned = 0): Trace {
   let current = trace;
   for (let pass = 0; pass < 64; pass += 1) {
     if (current.state.result !== null) return current;
+    // CR 702.131c: permanent with ascend grants controller the city's blessing at 10+ permanents.
+    for (const player of [0, 1] as const) {
+      if (current.state.citysBlessing?.includes(player) === true) continue;
+      const controlled = current.state.battlefield.filter(
+        (oid) => controllerOf(current.state, oid) === player,
+      );
+      if (
+        controlled.length >= 10 &&
+        controlled.some((oid) => hasKeywordAbility(current.state, oid, 'ascend'))
+      ) {
+        current = withState(current, {
+          ...current.state,
+          citysBlessing: [...(current.state.citysBlessing ?? []), player],
+        });
+      }
+    }
+    const prunedHolds = pruneExpiredControlledSourceUntapHolds(current.state);
+    if (prunedHolds !== current.state) current = withState(current, prunedHolds);
+
+    // CR 506.4: a permanent that stops being a creature is removed from combat.
+    const combatParticipants = new Set<ObjectId>([
+      ...current.state.combat.attacks.map((attack) => attack.oid),
+      ...current.state.combat.blocks.flatMap((block) => [block.attacker, ...block.blockers]),
+    ]);
+    for (const oid of combatParticipants) {
+      if (!isCreatureObject(current.state, oid)) {
+        const nextState = removeObjectFromCombat(current.state, oid);
+        if (nextState !== current.state) current = withState(current, nextState);
+      }
+    }
 
     const losing = losingPlayers(current.state);
     if (losing.length > 0) return endGame(current, losing);
@@ -387,10 +490,18 @@ export function checkStateBasedActions(trace: Trace): Trace {
     for (const oid of stranded) {
       const source = lookupObject(current.state.objects, oid);
       current =
-        source !== undefined && isAuraCard(copiableValuesOf(current.state, oid))
+        source !== undefined && source.bestowed !== true && isAuraCard(copiableValuesOf(current.state, oid))
           ? moveObject(current, oid, 'graveyard')
           : unattach(current, oid);
     }
+
+    // CR 702.95e: a pair that lost a creature, a creature type or a controller
+    // ends here, once and for all. Readers already treat a broken pair as no
+    // pair (`pair-link.ts`); erasing it is what stops a creature that comes
+    // back under its old controller from being paired again.
+    const unpaired = clearBrokenPairs(current);
+    const pairsChanged = unpaired !== current;
+    current = unpaired;
 
     const annihilated = annihilateOpposedCounters(current);
     const countersChanged = annihilated !== current;
@@ -402,12 +513,21 @@ export function checkStateBasedActions(trace: Trace): Trace {
     const emptyBattles = zeroDefenseBattles(current.state);
     for (const oid of emptyBattles) current = moveObject(current, oid, 'graveyard');
 
+    // CR 714.4: a Saga with lore counters >= its final chapter number and no
+    // chapter ability that has triggered and not yet left the stack is sacrificed.
+    const finishedSagas = [...new Set([...completedSagas(current), ...doomedSagas(current, scanned)])];
+    for (const oid of finishedSagas) {
+      current = sacrificePermanent(current, oid, controllerOf(current.state, oid));
+    }
+
     const changed =
+      pairsChanged ||
       ceased.length > 0 ||
       stranded.length > 0 ||
       countersChanged ||
       emptyWalkers.length > 0 ||
-      emptyBattles.length > 0;
+      emptyBattles.length > 0 ||
+      finishedSagas.length > 0;
 
     const doomed = doomedCreatures(current.state);
     if (doomed.length === 0) {
@@ -435,28 +555,12 @@ export function checkStateBasedActions(trace: Trace): Trace {
       return current;
     }
 
-    const regenerationParticipates = doomed.some((victim) =>
-      current.state.replacements.some(
-        (effect) =>
-          effect.modification.kind === 'regenerate' &&
-          effect.trigger.kind === 'destroy' &&
-          effect.trigger.oid === victim.oid,
-      ),
-    );
     // CR 704.3: one pass's deaths are one event, so each dying source sees the
     // others die (CR 603.10a).
-    current = departTogether(current, (start) => {
-      let swept = start;
-      if (regenerationParticipates) {
-        for (const victim of doomed) swept = destroyPermanent(swept, victim.oid, victim.reason);
-        return swept;
-      }
-      for (const victim of doomed) {
-        swept = emit(swept, { type: 'permanentDestroyed', oid: victim.oid, reason: victim.reason });
-      }
-      for (const victim of doomed) swept = moveObject(swept, victim.oid, 'graveyard');
-      return swept;
-    });
+    current = destroyPermanents(
+      current,
+      doomed.map((victim) => ({ oid: victim.oid, reason: victim.reason })),
+    );
     if (current.state.pendingBattlefieldEntryBatch !== undefined) return current;
   }
   throw new Error('state-based actions did not reach a fixed point');

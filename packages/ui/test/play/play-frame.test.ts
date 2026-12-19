@@ -49,11 +49,12 @@ afterEach(cleanup);
 
 const named = { setName: 'the flagship set', setLabel: 'Custom set' } as const;
 
-it('names the set, offers the sets, offers the two opponents and draws the body', () => {
+it('identifies the Draft set in the picker and draws the opponent choices and body', () => {
   render(h(PlayLanding, frame(named)));
-  expect(screen.getByRole('heading', { level: 1, name: 'the flagship set' })).toBeTruthy();
-  expect(screen.getByText('Custom set')).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  expect(screen.queryByText('Custom set')).toBeNull();
   expect(screen.getByRole('group', { name: SOURCE_CHOICE_LABEL })).toBeTruthy();
+  expect(screen.getByRole('option', { name: /^the flagship set/, selected: true })).toBeTruthy();
   const opponents = screen.getByRole('group', { name: OPPONENT_CHOICE_LABEL });
   expect(text(opponents)).toContain(OPPONENT_BOT_LABEL);
   expect(text(opponents)).toContain(OPPONENT_LAN_LABEL);
@@ -61,7 +62,7 @@ it('names the set, offers the sets, offers the two opponents and draws the body'
 });
 
 it('says `This set` when it is handed a kind but no name', () => {
-  render(h(PlayLanding, frame({ setLabel: 'Magic set' })));
+  render(h(PlayLanding, frame({ sources: [], selected: null, setLabel: 'Magic set' })));
   expect(text(screen.getByRole('heading', { level: 1, name: PLAY_UNNAMED_SET }))).toBe(PLAY_UNNAMED_SET);
 });
 

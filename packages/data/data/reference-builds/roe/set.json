@@ -15,96 +15,100 @@
       "sourceSha256": "810865c45120db5c5c1f5eb6f32ad1af30195d8e3fc87035856668e2defa63e9",
       "mainSetPositions": 248
     },
-    "kept": 67,
-    "dropped": 181,
+    "kept": 99,
+    "dropped": 149,
     "census": {
       "kept": {
-        "positions": 67,
+        "positions": 99,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 56
+            "positions": 74
           },
           {
             "rarity": "uncommon",
-            "positions": 6
+            "positions": 18
           },
           {
             "rarity": "rare",
-            "positions": 5
+            "positions": 6
+          },
+          {
+            "rarity": "mythic",
+            "positions": 1
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 13
+            "positions": 16
           },
           {
             "color": "U",
-            "positions": 4
+            "positions": 7
           },
           {
             "color": "B",
-            "positions": 9
+            "positions": 15
           },
           {
             "color": "R",
-            "positions": 10
+            "positions": 17
           },
           {
             "color": "G",
-            "positions": 8
+            "positions": 18
           },
           {
             "color": "colorless",
-            "positions": 23
+            "positions": 26
           }
         ]
       },
       "dropped": {
-        "positions": 181,
+        "positions": 149,
         "byRarity": [
           {
             "rarity": "common",
-            "positions": 64
+            "positions": 46
           },
           {
             "rarity": "uncommon",
-            "positions": 54
+            "positions": 42
           },
           {
             "rarity": "rare",
-            "positions": 48
+            "positions": 47
           },
           {
             "rarity": "mythic",
-            "positions": 15
+            "positions": 14
           }
         ],
         "byColor": [
           {
             "color": "W",
-            "positions": 27
+            "positions": 24
           },
           {
             "color": "U",
-            "positions": 36
+            "positions": 33
           },
           {
             "color": "B",
-            "positions": 32
+            "positions": 26
           },
           {
             "color": "R",
-            "positions": 31
+            "positions": 24
           },
           {
             "color": "G",
-            "positions": 32
+            "positions": 22
           },
           {
             "color": "colorless",
-            "positions": 24
+            "positions": 21
           }
         ]
       }
@@ -144,18 +148,27 @@
           "name": "common",
           "foil": false,
           "sourceCards": 100,
-          "cards": 36,
+          "cards": 54,
           "weights": {
             "roe-15": 1,
             "roe-78": 1,
             "roe-34": 1,
+            "roe-222": 1,
+            "roe-193": 1,
+            "roe-121": 1,
             "roe-228": 1,
+            "roe-203": 1,
+            "roe-201": 1,
             "roe-182": 1,
+            "roe-108": 1,
             "roe-18": 1,
             "roe-199": 1,
+            "roe-85": 1,
             "roe-196": 1,
             "roe-95": 1,
+            "roe-213": 1,
             "roe-210": 1,
+            "roe-42": 1,
             "roe-153": 1,
             "roe-98": 1,
             "roe-135": 1,
@@ -164,22 +177,31 @@
             "roe-194": 1,
             "roe-147": 1,
             "roe-126": 1,
+            "roe-27": 1,
+            "roe-110": 1,
             "roe-132": 1,
             "roe-144": 1,
             "roe-36": 1,
             "roe-41": 1,
+            "roe-142": 1,
             "roe-83": 1,
             "roe-111": 1,
             "roe-67": 1,
             "roe-209": 1,
+            "roe-88": 1,
             "roe-145": 1,
             "roe-148": 1,
             "roe-155": 1,
+            "roe-174": 1,
             "roe-30": 1,
+            "roe-116": 1,
+            "roe-72": 1,
             "roe-29": 1,
             "roe-202": 1,
             "roe-150": 1,
             "roe-50": 1,
+            "roe-186": 1,
+            "roe-164": 1,
             "roe-68": 1,
             "roe-159": 1
           }
@@ -188,29 +210,41 @@
           "name": "foil",
           "foil": true,
           "sourceCards": 248,
-          "cards": 67,
+          "cards": 99,
           "weights": {
             "roe-15": 726,
             "roe-78": 726,
             "roe-34": 726,
+            "roe-222": 726,
+            "roe-193": 726,
+            "roe-45": 605,
             "roe-232": 726,
+            "roe-121": 726,
             "roe-53": 605,
             "roe-124": 360,
+            "roe-163": 605,
             "roe-228": 726,
+            "roe-203": 726,
+            "roe-201": 726,
             "roe-182": 726,
             "roe-234": 726,
             "roe-247": 726,
             "roe-233": 726,
+            "roe-103": 605,
             "roe-112": 360,
+            "roe-108": 726,
             "roe-191": 360,
             "roe-18": 726,
             "roe-230": 726,
             "roe-199": 726,
+            "roe-85": 726,
             "roe-196": 726,
             "roe-248": 726,
             "roe-95": 726,
             "roe-241": 726,
+            "roe-213": 726,
             "roe-210": 726,
+            "roe-42": 726,
             "roe-244": 726,
             "roe-153": 726,
             "roe-127": 605,
@@ -222,9 +256,15 @@
             "roe-44": 726,
             "roe-194": 726,
             "roe-246": 726,
+            "roe-224": 605,
+            "roe-162": 605,
             "roe-147": 726,
+            "roe-152": 180,
             "roe-235": 726,
             "roe-126": 726,
+            "roe-27": 726,
+            "roe-110": 726,
+            "roe-178": 605,
             "roe-132": 726,
             "roe-17": 360,
             "roe-243": 726,
@@ -232,25 +272,39 @@
             "roe-36": 726,
             "roe-41": 726,
             "roe-217": 605,
+            "roe-142": 726,
             "roe-83": 726,
             "roe-237": 726,
             "roe-111": 726,
             "roe-67": 726,
             "roe-242": 726,
+            "roe-204": 605,
+            "roe-119": 605,
             "roe-209": 726,
             "roe-168": 605,
+            "roe-88": 726,
             "roe-145": 726,
             "roe-148": 726,
             "roe-155": 726,
+            "roe-134": 605,
+            "roe-174": 726,
             "roe-220": 605,
             "roe-30": 726,
+            "roe-216": 605,
+            "roe-137": 605,
+            "roe-116": 726,
+            "roe-176": 360,
             "roe-238": 726,
+            "roe-180": 605,
+            "roe-72": 726,
             "roe-29": 726,
             "roe-202": 726,
             "roe-14": 605,
             "roe-150": 726,
             "roe-240": 726,
             "roe-50": 726,
+            "roe-186": 726,
+            "roe-164": 726,
             "roe-245": 726,
             "roe-229": 726,
             "roe-68": 726,
@@ -263,26 +317,40 @@
           "name": "rareMythic",
           "foil": false,
           "sourceCards": 68,
-          "cards": 5,
+          "cards": 7,
           "weights": {
             "roe-124": 2,
             "roe-112": 2,
             "roe-191": 2,
             "roe-47": 2,
-            "roe-17": 2
+            "roe-152": 1,
+            "roe-17": 2,
+            "roe-176": 2
           }
         },
         {
           "name": "uncommon",
           "foil": false,
           "sourceCards": 60,
-          "cards": 6,
+          "cards": 18,
           "weights": {
+            "roe-45": 1,
             "roe-53": 1,
+            "roe-163": 1,
+            "roe-103": 1,
             "roe-127": 1,
+            "roe-224": 1,
+            "roe-162": 1,
+            "roe-178": 1,
             "roe-217": 1,
+            "roe-204": 1,
+            "roe-119": 1,
             "roe-168": 1,
+            "roe-134": 1,
             "roe-220": 1,
+            "roe-216": 1,
+            "roe-137": 1,
+            "roe-180": 1,
             "roe-14": 1
           }
         }
@@ -315,75 +383,60 @@
       "slotFindings": [
         {
           "kind": "concentrated",
-          "sheet": "common",
-          "need": 10,
-          "sourceCards": 100,
-          "cards": 36,
-          "sourceTotalWeight": 100,
-          "totalWeight": 36,
-          "concentration": 2.78,
-          "detail": "the common sheet fell from 100 distinct cards to 36 and from 100 weight to 36, so a card off this slot repeats 2.78 times as often as it did; the slot deals 10 per pack and still fills"
-        },
-        {
-          "kind": "concentrated",
           "sheet": "foil",
           "need": 1,
           "sourceCards": 248,
-          "cards": 67,
+          "cards": 99,
           "sourceTotalWeight": 145200,
-          "totalWeight": 46086,
-          "concentration": 3.15,
-          "detail": "the foil sheet fell from 248 distinct cards to 67 and from 145200 weight to 46086, so a card off this slot repeats 3.15 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 66954,
+          "concentration": 2.17,
+          "detail": "the foil sheet fell from 248 distinct cards to 99 and from 145200 weight to 66954, so a card off this slot repeats 2.17 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "concentrated",
           "sheet": "rareMythic",
           "need": 1,
           "sourceCards": 68,
-          "cards": 5,
+          "cards": 7,
           "sourceTotalWeight": 121,
-          "totalWeight": 10,
-          "concentration": 12.1,
-          "detail": "the rareMythic sheet fell from 68 distinct cards to 5 and from 121 weight to 10, so a card off this slot repeats 12.1 times as often as it did; the slot deals 1 per pack and still fills"
+          "totalWeight": 13,
+          "concentration": 9.31,
+          "detail": "the rareMythic sheet fell from 68 distinct cards to 7 and from 121 weight to 13, so a card off this slot repeats 9.31 times as often as it did; the slot deals 1 per pack and still fills"
         },
         {
           "kind": "colorAbsent",
           "sheet": "rareMythic",
           "need": 1,
           "colors": [
-            "U",
-            "R"
+            "U"
           ],
           "sourceCounts": {
-            "U": 11,
-            "R": 12
+            "U": 11
           },
-          "detail": "the rareMythic sheet deals no U, R card at all, against 11 U, 12 R on the source sheet; a drafter in those colors can never open one"
+          "detail": "the rareMythic sheet deals no U card at all, against 11 U on the source sheet; a drafter in that color can never open one"
         },
         {
           "kind": "concentrated",
           "sheet": "uncommon",
           "need": 3,
           "sourceCards": 60,
-          "cards": 6,
+          "cards": 18,
           "sourceTotalWeight": 60,
-          "totalWeight": 6,
-          "concentration": 10,
-          "detail": "the uncommon sheet fell from 60 distinct cards to 6 and from 60 weight to 6, so a card off this slot repeats 10 times as often as it did; the slot deals 3 per pack and still fills"
+          "totalWeight": 18,
+          "concentration": 3.33,
+          "detail": "the uncommon sheet fell from 60 distinct cards to 18 and from 60 weight to 18, so a card off this slot repeats 3.33 times as often as it did; the slot deals 3 per pack and still fills"
         },
         {
           "kind": "colorAbsent",
           "sheet": "uncommon",
           "need": 3,
           "colors": [
-            "U",
-            "G"
+            "U"
           ],
           "sourceCounts": {
-            "U": 10,
-            "G": 10
+            "U": 10
           },
-          "detail": "the uncommon sheet deals no U, G card at all, against 10 U, 10 G on the source sheet; a drafter in those colors can never open one"
+          "detail": "the uncommon sheet deals no U card at all, against 10 U on the source sheet; a drafter in that color can never open one"
         }
       ]
     },
@@ -693,21 +746,6 @@
         }
       },
       {
-        "collectorNumber": 27,
-        "name": "Ikiral Outrider",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 27 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 28,
         "name": "Kabira Vindicator",
         "rarity": "uncommon",
@@ -843,21 +881,6 @@
         }
       },
       {
-        "collectorNumber": 42,
-        "name": "Repel the Darkness",
-        "rarity": "common",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 42 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 43,
         "name": "Smite",
         "rarity": "common",
@@ -866,21 +889,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 43 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 45,
-        "name": "Soulbound Guardians",
-        "rarity": "uncommon",
-        "colors": [
-          "W"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 45 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1203,21 +1211,6 @@
         }
       },
       {
-        "collectorNumber": 72,
-        "name": "Halimar Wavewatch",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 72 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 73,
         "name": "Jwari Scuttler",
         "rarity": "common",
@@ -1368,21 +1361,6 @@
         }
       },
       {
-        "collectorNumber": 85,
-        "name": "Sea Gate Oracle",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 85 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 86,
         "name": "See Beyond",
         "rarity": "common",
@@ -1406,21 +1384,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 87 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 88,
-        "name": "Skywatcher Adept",
-        "rarity": "common",
-        "colors": [
-          "U"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 88 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1593,21 +1556,6 @@
         }
       },
       {
-        "collectorNumber": 103,
-        "name": "Corpsehatch",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 103 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 104,
         "name": "Curse of Wizardry",
         "rarity": "uncommon",
@@ -1668,21 +1616,6 @@
         }
       },
       {
-        "collectorNumber": 108,
-        "name": "Dread Drone",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 108 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 109,
         "name": "Escaped Null",
         "rarity": "uncommon",
@@ -1691,21 +1624,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 109 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 110,
-        "name": "Essence Feed",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 110 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1758,21 +1676,6 @@
         }
       },
       {
-        "collectorNumber": 116,
-        "name": "Last Kiss",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 116 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 117,
         "name": "Mortician Beetle",
         "rarity": "rare",
@@ -1803,21 +1706,6 @@
         }
       },
       {
-        "collectorNumber": 119,
-        "name": "Nirkana Cutthroat",
-        "rarity": "uncommon",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 119 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 120,
         "name": "Nirkana Revenant",
         "rarity": "mythic",
@@ -1826,21 +1714,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 120 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 121,
-        "name": "Null Champion",
-        "rarity": "common",
-        "colors": [
-          "B"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 121 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -1968,21 +1841,6 @@
         }
       },
       {
-        "collectorNumber": 134,
-        "name": "Akoum Boulderfoot",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 134 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 136,
         "name": "Battle-Rattle Shaman",
         "rarity": "common",
@@ -1991,21 +1849,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 136 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 137,
-        "name": "Brimstone Mage",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 137 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2073,21 +1916,6 @@
         }
       },
       {
-        "collectorNumber": 142,
-        "name": "Emrakul's Hatcher",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 142 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 143,
         "name": "Explosive Revelation",
         "rarity": "uncommon",
@@ -2141,21 +1969,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 151 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 152,
-        "name": "Kargan Dragonlord",
-        "rarity": "mythic",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 152 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2246,51 +2059,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 161 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 162,
-        "name": "Rapacious One",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 162 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 163,
-        "name": "Soulsurge Elemental",
-        "rarity": "uncommon",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 163 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 164,
-        "name": "Spawning Breath",
-        "rarity": "common",
-        "colors": [
-          "R"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 164 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2418,21 +2186,6 @@
         }
       },
       {
-        "collectorNumber": 174,
-        "name": "Ancient Stirrings",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 174 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 175,
         "name": "Aura Gnarlid",
         "rarity": "common",
@@ -2441,21 +2194,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 175 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 176,
-        "name": "Awakening Zone",
-        "rarity": "rare",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 176 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2478,21 +2216,6 @@
         }
       },
       {
-        "collectorNumber": 178,
-        "name": "Beastbreaker of Bala Ged",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 178 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 179,
         "name": "Boar Umbra",
         "rarity": "uncommon",
@@ -2501,21 +2224,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 179 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 180,
-        "name": "Bramblesnap",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 180 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2576,21 +2284,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 185 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 186,
-        "name": "Growth Spasm",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 186 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2673,21 +2366,6 @@
         }
       },
       {
-        "collectorNumber": 193,
-        "name": "Kozilek's Predator",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 193 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 195,
         "name": "Living Destiny",
         "rarity": "common",
@@ -2741,51 +2419,6 @@
         ],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 200 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 201,
-        "name": "Nest Invader",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 201 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 203,
-        "name": "Overgrown Battlement",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 203 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 204,
-        "name": "Pelakka Wurm",
-        "rarity": "uncommon",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 204 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2883,21 +2516,6 @@
         }
       },
       {
-        "collectorNumber": 213,
-        "name": "Wildheart Invoker",
-        "rarity": "common",
-        "colors": [
-          "G"
-        ],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 213 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 214,
         "name": "Sarkhan the Mad",
         "rarity": "mythic",
@@ -2920,19 +2538,6 @@
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 215 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 216,
-        "name": "Dreamstone Hedron",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 216 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -2979,38 +2584,12 @@
         }
       },
       {
-        "collectorNumber": 222,
-        "name": "Prophetic Prism",
-        "rarity": "common",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 222 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
         "collectorNumber": 223,
         "name": "Reinforced Bulwark",
         "rarity": "common",
         "colors": [],
         "code": "MISSING_POSITION",
         "reason": "Executable reference MISSING_POSITION: ROE collector position 223 has no coverage row",
-        "refusal": {
-          "code": "MISSING_EVIDENCE",
-          "detail": "no checkpoint exists for this source",
-          "missing": []
-        }
-      },
-      {
-        "collectorNumber": 224,
-        "name": "Runed Servitor",
-        "rarity": "uncommon",
-        "colors": [],
-        "code": "MISSING_POSITION",
-        "reason": "Executable reference MISSING_POSITION: ROE collector position 224 has no coverage row",
         "refusal": {
           "code": "MISSING_EVIDENCE",
           "detail": "no checkpoint exists for this source",
@@ -3278,6 +2857,71 @@
       }
     },
     {
+      "id": "roe-27",
+      "name": "Ikiral Outrider",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 27
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 4,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 2,
+            "toughness": 6,
+            "keywords": [
+              "vigilance"
+            ],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 3,
+            "toughness": 10,
+            "keywords": [
+              "vigilance"
+            ],
+            "minimum": 4,
+            "abilities": []
+          }
+        ]
+      }
+    },
+    {
       "id": "roe-29",
       "name": "Knight of Cliffhaven",
       "rarity": "common",
@@ -3533,6 +3177,52 @@
       }
     },
     {
+      "id": "roe-42",
+      "name": "Repel the Darkness",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 42
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "tapPermanent",
+          "target": {
+            "kind": "targetCreature",
+            "count": 2
+          }
+        },
+        {
+          "kind": "drawCards",
+          "count": 1,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectParagraphBreaks": [
+        1
+      ]
+    },
+    {
       "id": "roe-44",
       "name": "Soul's Attendant",
       "rarity": "common",
@@ -3572,6 +3262,56 @@
       "kind": "creature",
       "manaCost": {
         "generic": 0,
+        "W": 1,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-45",
+      "name": "Soulbound Guardians",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 45
+      },
+      "colors": [
+        "W"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Kor",
+        "Spirit"
+      ],
+      "keywords": [
+        "flying"
+      ],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "printedKeywordReminders": [],
+      "keywordLineGroups": [
+        [
+          {
+            "kind": "defender"
+          },
+          "flying"
+        ]
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
         "W": 1,
         "U": 0,
         "B": 0,
@@ -3870,6 +3610,73 @@
       "artifact": false
     },
     {
+      "id": "roe-72",
+      "name": "Halimar Wavewatch",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 72
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Merfolk",
+        "Soldier"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 2,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 0,
+            "toughness": 6,
+            "keywords": [],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 6,
+            "toughness": 6,
+            "keywords": [],
+            "keywordAbilities": [
+              {
+                "kind": "landwalk",
+                "landType": "Island"
+              }
+            ],
+            "minimum": 5,
+            "abilities": []
+          }
+        ]
+      }
+    },
+    {
       "id": "roe-78",
       "name": "Mnemonic Wall",
       "rarity": "common",
@@ -3961,6 +3768,122 @@
         "R": 0,
         "G": 0,
         "hasX": false
+      }
+    },
+    {
+      "id": "roe-85",
+      "name": "Sea Gate Oracle",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 85
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "selectFromTopLibrary",
+              "count": 2,
+              "filter": {},
+              "optional": false,
+              "reveal": false,
+              "destination": "hand",
+              "rest": "bottom"
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-88",
+      "name": "Skywatcher Adept",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 88
+      },
+      "colors": [
+        "U"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Merfolk",
+        "Wizard"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 1,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 3,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 2,
+            "toughness": 2,
+            "keywords": [
+              "flying"
+            ],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 4,
+            "toughness": 2,
+            "keywords": [
+              "flying"
+            ],
+            "minimum": 3,
+            "abilities": []
+          }
+        ]
       }
     },
     {
@@ -4139,6 +4062,263 @@
       "artifact": false
     },
     {
+      "id": "roe-103",
+      "name": "Corpsehatch",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 103
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "destroyPermanent",
+          "target": {
+            "kind": "targetCreature",
+            "filter": {
+              "excludeColors": [
+                "B"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "createToken",
+          "count": 2,
+          "token": {
+            "quoteAbilities": true,
+            "name": "Eldrazi Spawn",
+            "power": 0,
+            "toughness": 1,
+            "colors": [],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": true
+                },
+                "effects": [
+                  {
+                    "kind": "addMana",
+                    "produces": [
+                      "C"
+                    ],
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 2,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "roe-108",
+      "name": "Dread Drone",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 108
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Eldrazi",
+        "Drone"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 2,
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-110",
+      "name": "Essence Feed",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 110
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "loseLife",
+          "amount": 3,
+          "target": {
+            "kind": "targetPlayer"
+          }
+        },
+        {
+          "kind": "gainLife",
+          "amount": 3,
+          "target": {
+            "kind": "noTarget"
+          }
+        },
+        {
+          "kind": "createToken",
+          "count": 3,
+          "token": {
+            "quoteAbilities": true,
+            "name": "Eldrazi Spawn",
+            "power": 0,
+            "toughness": 1,
+            "colors": [],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": true
+                },
+                "effects": [
+                  {
+                    "kind": "addMana",
+                    "produces": [
+                      "C"
+                    ],
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectAndJoins": [
+        2
+      ]
+    },
+    {
       "id": "roe-111",
       "name": "Gloomhunter",
       "rarity": "common",
@@ -4282,6 +4462,204 @@
                     }
                   }
                 ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "roe-116",
+      "name": "Last Kiss",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 116
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 2,
+          "target": {
+            "kind": "targetCreature"
+          }
+        },
+        {
+          "kind": "gainLife",
+          "amount": 2,
+          "target": {
+            "kind": "noTarget"
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "printedEffectAndJoins": [
+        1
+      ]
+    },
+    {
+      "id": "roe-119",
+      "name": "Nirkana Cutthroat",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 119
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Vampire",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 2,
+          "W": 0,
+          "U": 0,
+          "B": 1,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 4,
+            "toughness": 3,
+            "keywords": [
+              "deathtouch"
+            ],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 5,
+            "toughness": 4,
+            "keywords": [
+              "firstStrike",
+              "deathtouch"
+            ],
+            "keywordLineGroups": [
+              [
+                "firstStrike",
+                "deathtouch"
+              ]
+            ],
+            "minimum": 3,
+            "abilities": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "roe-121",
+      "name": "Null Champion",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 121
+      },
+      "colors": [
+        "B"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Zombie",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 1,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 3,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 0,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 4,
+            "toughness": 2,
+            "keywords": [],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 7,
+            "toughness": 3,
+            "keywords": [],
+            "minimum": 4,
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 1,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": false
+                },
+                "effects": [],
+                "regenerateSelf": true
               }
             ]
           }
@@ -4495,7 +4873,8 @@
                 "kind": "selfCreature"
               }
             }
-          ]
+          ],
+          "printedSourceReference": "thisCreature"
         }
       ],
       "costReduction": null,
@@ -4508,6 +4887,55 @@
         "U": 0,
         "B": 1,
         "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-134",
+      "name": "Akoum Boulderfoot",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 134
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Giant",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "dealDamage",
+              "amount": 1,
+              "target": {
+                "kind": "anyTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 5,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
         "G": 0,
         "hasX": false
       },
@@ -4568,6 +4996,206 @@
       "kind": "creature",
       "manaCost": {
         "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-137",
+      "name": "Brimstone Mage",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 137
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 3,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 1,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 2,
+            "toughness": 3,
+            "keywords": [],
+            "minimum": 1,
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": true,
+                  "sacrificeSelf": false
+                },
+                "effects": [
+                  {
+                    "kind": "dealDamage",
+                    "amount": 1,
+                    "target": {
+                      "kind": "anyTarget"
+                    }
+                  }
+                ],
+                "printedSourceReference": "thisCreature"
+              }
+            ]
+          },
+          {
+            "power": 2,
+            "toughness": 4,
+            "keywords": [],
+            "minimum": 3,
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": true,
+                  "sacrificeSelf": false
+                },
+                "effects": [
+                  {
+                    "kind": "dealDamage",
+                    "amount": 3,
+                    "target": {
+                      "kind": "anyTarget"
+                    }
+                  }
+                ],
+                "printedSourceReference": "thisCreature"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "roe-142",
+      "name": "Emrakul's Hatcher",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 142
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Eldrazi",
+        "Drone"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 3,
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
         "W": 0,
         "U": 0,
         "B": 0,
@@ -4831,6 +5459,100 @@
       }
     },
     {
+      "id": "roe-152",
+      "name": "Kargan Dragonlord",
+      "rarity": "mythic",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 152
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 2,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 0,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 1,
+          "G": 0,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 4,
+            "toughness": 4,
+            "keywords": [
+              "flying"
+            ],
+            "minimum": 4,
+            "abilities": []
+          },
+          {
+            "power": 8,
+            "toughness": 8,
+            "keywords": [
+              "flying",
+              "trample"
+            ],
+            "minimum": 8,
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 1,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": false
+                },
+                "effects": [
+                  {
+                    "kind": "pumpUntilEndOfTurn",
+                    "power": 1,
+                    "toughness": 0,
+                    "target": {
+                      "kind": "selfCreature"
+                    }
+                  }
+                ],
+                "printedSourceReference": "thisCreature"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "roe-153",
       "name": "Kiln Fiend",
       "rarity": "common",
@@ -4986,6 +5708,223 @@
       "artifact": false
     },
     {
+      "id": "roe-162",
+      "name": "Rapacious One",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 162
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Eldrazi",
+        "Drone"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDealsCombatDamageToPlayer",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": {
+                "kind": "triggeringDamageAmount"
+              },
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 5,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 5,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-163",
+      "name": "Soulsurge Elemental",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 163
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [
+        "firstStrike"
+      ],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 1,
+      "characteristicPowerToughness": {
+        "kind": "countedStats",
+        "axes": "power",
+        "count": {
+          "kind": "filteredCount",
+          "zone": "battlefield",
+          "whose": "you",
+          "filter": {
+            "cardTypes": [
+              "creature"
+            ]
+          }
+        }
+      },
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-164",
+      "name": "Spawning Breath",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 164
+      },
+      "colors": [
+        "R"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "dealDamage",
+          "amount": 1,
+          "target": {
+            "kind": "anyTarget"
+          }
+        },
+        {
+          "kind": "createToken",
+          "count": 1,
+          "token": {
+            "quoteAbilities": true,
+            "name": "Eldrazi Spawn",
+            "power": 0,
+            "toughness": 1,
+            "colors": [],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": true
+                },
+                "effects": [
+                  {
+                    "kind": "addMana",
+                    "produces": [
+                      "C"
+                    ],
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "instant",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 1,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
       "id": "roe-168",
       "name": "Traitorous Instinct",
       "rarity": "uncommon",
@@ -5036,6 +5975,260 @@
       }
     },
     {
+      "id": "roe-174",
+      "name": "Ancient Stirrings",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 174
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "selectFromTopLibrary",
+          "count": 5,
+          "filter": {
+            "colorless": true
+          },
+          "optional": true,
+          "reveal": true,
+          "destination": "hand",
+          "rest": "bottom",
+          "printedThenPut": true
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 0,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "roe-176",
+      "name": "Awakening Zone",
+      "rarity": "rare",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 176
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "beginningOfYourUpkeep",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "optional": true
+        }
+      ],
+      "costReduction": null,
+      "kind": "enchantment",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
+    },
+    {
+      "id": "roe-178",
+      "name": "Beastbreaker of Bala Ged",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 178
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Human",
+        "Warrior"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false,
+      "levelUp": {
+        "mana": {
+          "generic": 2,
+          "W": 0,
+          "U": 0,
+          "B": 0,
+          "R": 0,
+          "G": 1,
+          "hasX": false
+        },
+        "tiers": [
+          {
+            "power": 4,
+            "toughness": 4,
+            "keywords": [],
+            "minimum": 1,
+            "abilities": []
+          },
+          {
+            "power": 6,
+            "toughness": 6,
+            "keywords": [
+              "trample"
+            ],
+            "minimum": 4,
+            "abilities": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "roe-180",
+      "name": "Bramblesnap",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 180
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elemental"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false,
+            "tapMatching": {
+              "count": 1,
+              "filter": {
+                "cardTypes": [
+                  "creature"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 1,
+              "toughness": 1,
+              "target": {
+                "kind": "selfCreature"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 1,
+      "toughness": 1,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "roe-182",
       "name": "Daggerback Basilisk",
       "rarity": "common",
@@ -5069,6 +6262,90 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "roe-186",
+      "name": "Growth Spasm",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 186
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [
+        {
+          "kind": "searchLibrary",
+          "filter": {
+            "cardTypes": [
+              "land"
+            ],
+            "supertypes": [
+              "basic"
+            ]
+          },
+          "destination": "battlefieldTapped"
+        },
+        {
+          "kind": "createToken",
+          "count": 1,
+          "token": {
+            "quoteAbilities": true,
+            "name": "Eldrazi Spawn",
+            "power": 0,
+            "toughness": 1,
+            "colors": [],
+            "subtypes": [
+              "Eldrazi",
+              "Spawn"
+            ],
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "mana": {
+                    "generic": 0,
+                    "W": 0,
+                    "U": 0,
+                    "B": 0,
+                    "R": 0,
+                    "G": 0,
+                    "hasX": false
+                  },
+                  "tapSelf": false,
+                  "sacrificeSelf": true
+                },
+                "effects": [
+                  {
+                    "kind": "addMana",
+                    "produces": [
+                      "C"
+                    ],
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "abilities": [],
+      "costReduction": null,
+      "kind": "sorcery",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      }
     },
     {
       "id": "roe-191",
@@ -5200,6 +6477,91 @@
           }
         ]
       }
+    },
+    {
+      "id": "roe-193",
+      "name": "Kozilek's Predator",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 193
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Eldrazi",
+        "Drone"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 2,
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 3,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 3,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
     },
     {
       "id": "roe-194",
@@ -5336,6 +6698,91 @@
       }
     },
     {
+      "id": "roe-201",
+      "name": "Nest Invader",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 201
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Eldrazi",
+        "Drone"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "createToken",
+              "count": 1,
+              "token": {
+                "quoteAbilities": true,
+                "name": "Eldrazi Spawn",
+                "power": 0,
+                "toughness": 1,
+                "colors": [],
+                "subtypes": [
+                  "Eldrazi",
+                  "Spawn"
+                ],
+                "keywords": [],
+                "abilities": [
+                  {
+                    "kind": "activated",
+                    "cost": {
+                      "mana": {
+                        "generic": 0,
+                        "W": 0,
+                        "U": 0,
+                        "B": 0,
+                        "R": 0,
+                        "G": 0,
+                        "hasX": false
+                      },
+                      "tapSelf": false,
+                      "sacrificeSelf": true
+                    },
+                    "effects": [
+                      {
+                        "kind": "addMana",
+                        "produces": [
+                          "C"
+                        ],
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
       "id": "roe-202",
       "name": "Ondu Giant",
       "rarity": "common",
@@ -5386,6 +6833,148 @@
         "B": 0,
         "R": 0,
         "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-203",
+      "name": "Overgrown Battlement",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 203
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wall"
+      ],
+      "keywords": [],
+      "keywordAbilities": [
+        {
+          "kind": "defender"
+        }
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "G"
+              ],
+              "amount": {
+                "kind": "countMatching",
+                "filter": {
+                  "cardTypes": [
+                    "creature"
+                  ],
+                  "keywordAbilities": [
+                    "defender"
+                  ]
+                },
+                "printed": "forEach"
+              }
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 0,
+      "toughness": 4,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 1,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 1,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-204",
+      "name": "Pelakka Wurm",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 204
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Wurm"
+      ],
+      "keywords": [
+        "trample"
+      ],
+      "printedKeywordReminders": [
+        "trample"
+      ],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "gainLife",
+              "amount": 7,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        },
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 7,
+      "toughness": 7,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 4,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 3,
         "hasX": false
       },
       "artifact": false
@@ -5459,6 +7048,147 @@
         "hasX": false
       },
       "artifact": false
+    },
+    {
+      "id": "roe-213",
+      "name": "Wildheart Invoker",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 213
+      },
+      "colors": [
+        "G"
+      ],
+      "supertypes": [],
+      "subtypes": [
+        "Elf",
+        "Shaman"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 8,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": false,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "pumpUntilEndOfTurn",
+              "power": 5,
+              "toughness": 5,
+              "target": {
+                "kind": "targetCreature"
+              },
+              "keyword": "trample",
+              "printedReminder": "standard"
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "power": 4,
+      "toughness": 3,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 2,
+        "hasX": false
+      },
+      "artifact": false
+    },
+    {
+      "id": "roe-216",
+      "name": "Dreamstone Hedron",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 216
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 0,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "C"
+              ],
+              "amount": 3
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 3,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": true
+          },
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 3,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 6,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
     },
     {
       "id": "roe-217",
@@ -5560,6 +7290,123 @@
         "G": 0,
         "hasX": false
       }
+    },
+    {
+      "id": "roe-222",
+      "name": "Prophetic Prism",
+      "rarity": "common",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 222
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfEnters",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              }
+            }
+          ],
+          "printedSourceReference": "thisArtifact"
+        },
+        {
+          "kind": "activated",
+          "cost": {
+            "mana": {
+              "generic": 1,
+              "W": 0,
+              "U": 0,
+              "B": 0,
+              "R": 0,
+              "G": 0,
+              "hasX": false
+            },
+            "tapSelf": true,
+            "sacrificeSelf": false
+          },
+          "effects": [
+            {
+              "kind": "addMana",
+              "produces": [
+                "W",
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "costReduction": null,
+      "kind": "artifact",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      }
+    },
+    {
+      "id": "roe-224",
+      "name": "Runed Servitor",
+      "rarity": "uncommon",
+      "set": {
+        "code": "ROE",
+        "collectorNumber": 224
+      },
+      "colors": [],
+      "supertypes": [],
+      "subtypes": [
+        "Construct"
+      ],
+      "keywords": [],
+      "effects": [],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "condition": "selfDies",
+          "effects": [
+            {
+              "kind": "drawCards",
+              "count": 1,
+              "target": {
+                "kind": "noTarget"
+              },
+              "players": "eachPlayer"
+            }
+          ],
+          "printedSourceReference": "thisCreature"
+        }
+      ],
+      "costReduction": null,
+      "power": 2,
+      "toughness": 2,
+      "kind": "creature",
+      "manaCost": {
+        "generic": 2,
+        "W": 0,
+        "U": 0,
+        "B": 0,
+        "R": 0,
+        "G": 0,
+        "hasX": false
+      },
+      "artifact": true
     },
     {
       "id": "roe-228",

@@ -84,8 +84,7 @@ import { COMMITTED_SUBJECT, DECLARED_SUBJECTS, SET_ENV_VAR, envSubjectId } from 
 /** The repository root, so the child sees the same `vitest.config.ts` this run did. */
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** The one file under test here: the gate, not the whole balance project. */
-const GATE_FILE = 'packages/metrics/test/balance/format-health.test.ts';
+const GATE_FILE = 'packages/metrics/test/balance/format-health';
 
 const VITEST_BIN = join(dirname(createRequire(import.meta.url).resolve('vitest/package.json')), 'vitest.mjs');
 
@@ -156,7 +155,7 @@ function runGate(setPath: string, describeName: string): ChildRun {
 
 /** The vitest failure lines, one per failed test, each naming the subject it belongs to. */
 function failedTests(output: string): readonly string[] {
-  return output.split('\n').filter((line) => line.includes(`${GATE_FILE} > `));
+  return output.split('\n').filter((line) => line.includes(GATE_FILE) && line.includes('.test.ts > '));
 }
 
 /** The report rows for a failed gate, e.g. ``| `balance.spread` | FAIL | 0.504 | ...``. */

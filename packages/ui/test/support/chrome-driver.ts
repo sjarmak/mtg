@@ -37,7 +37,7 @@ const DEFAULT_CHROME = join(
   '.cache',
   'ms-playwright',
   'chromium_headless_shell-1254',
-  'chrome-headless-shell-linux64',
+  process.arch === 'arm64' ? 'chrome-headless-shell-linux-arm64' : 'chrome-headless-shell-linux64',
   'chrome-headless-shell',
 );
 
@@ -998,7 +998,11 @@ export async function measurePage(
         );
       }
     }
-    const measured = await client.call('Runtime.evaluate', { expression, returnByValue: true }, sessionId);
+    const measured = await client.call(
+      'Runtime.evaluate',
+      { expression, awaitPromise: true, returnByValue: true },
+      sessionId,
+    );
     if (measured['exceptionDetails'] !== undefined) {
       throw new Error(`${label} measurement failed: ${JSON.stringify(measured['exceptionDetails'])}`);
     }

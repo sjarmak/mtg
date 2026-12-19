@@ -1,16 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The generic physical-card pool (`../../src/routes/play/SealedBuilder.ts`'s
- * `physicalCards`), which `../../src/routes/printed/PrintedPoolEditor.ts` reaches
- * through `PhysicalLimitedBuilder` for both the printed draft and sealed
- * screens. `mtg-eeqnj`: this pane drew small card-shaped tiles at compact,
- * unlike the deck pane beside it; it now draws the same name strips.
- *
- * The gestures asserted here are the pane's own, unchanged by the switch: a
- * click toggles a card into the deck, the pane has no double-click move of its
- * own (the strip's `onActivate` is a no-op that only absorbs the second click
- * of a double click), and a right click opens the inspect panel.
- */
 import { createElement as h, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -104,41 +92,38 @@ function asElement(value: unknown): ElementLike {
 function switchToCompact(): void {
   fireEvent.click(
     within(screen.getByRole('group', { name: 'Drafted pool, View' })).getByRole('button', {
-      name: 'Compact list',
+      name: 'Stacked columns',
     }),
   );
 }
 
-describe('the physical pool at compact, drawn as strips', () => {
-  it('draws one strip per card with no picture, the way the deck pane already does', () => {
+describe('the physical pool in stacked columns', () => {
+  it('draws one full face per physical card', () => {
     render(h(Rig));
     switchToCompact();
     const pool = asElement(screen.getByRole('group', { name: 'Drafted pool' }));
-    expect(pool.getAttribute('data-density')).toBe('compact');
-    expect(pool.querySelectorAll('.mtg-art').length).toBe(0);
-    expect(pool.querySelectorAll('img').length).toBe(0);
+    expect(pool.getAttribute('data-density')).toBe('full');
+    expect(pool.querySelectorAll('.mtg-art').length).toBe(CARDS.length);
+    expect(pool.querySelectorAll('img').length).toBe(CARDS.length);
     expect(within(screen.getByRole('group', { name: 'Drafted pool' })).getAllByRole('button')).toHaveLength(
       CARDS.length,
     );
   });
 
-  it('toggles the card into the deck on a click, and does not toggle it again on the second click of a double click', () => {
+  it('selects without moving, and adds on a deliberate double click', () => {
     render(h(Rig));
     switchToCompact();
     const card = CARDS[0];
     if (card === undefined) throw new Error('expected a fixture card');
     const pool = screen.getByRole('group', { name: 'Drafted pool' });
-    const strip = within(pool).getByRole('button', { name: card.name });
+    const strip = within(pool).getByRole('button', { name: (name) => name.startsWith(`${card.name}.`) });
 
     fireEvent.click(strip, { detail: 1 });
     expect(
       within(screen.getByRole('group', { name: 'Cards in your deck' })).queryByText(card.name),
-    ).toBeTruthy();
+    ).toBeNull();
+    expect(asElement(strip).getAttribute('data-selected')).toBe('true');
 
-    // The rest of a real double click: guarded by the same rule
-    // `../../src/routes/deck/StripColumns.ts` applies everywhere it has an
-    // `onActivate`, and this pane's is a no-op, so neither event toggles the
-    // card back out.
     fireEvent.click(strip, { detail: 2 });
     fireEvent.doubleClick(strip);
     expect(
@@ -152,7 +137,7 @@ describe('the physical pool at compact, drawn as strips', () => {
     const card = CARDS[1];
     if (card === undefined) throw new Error('expected a fixture card');
     const pool = screen.getByRole('group', { name: 'Drafted pool' });
-    const strip = within(pool).getByRole('button', { name: card.name });
+    const strip = within(pool).getByRole('button', { name: (name) => name.startsWith(`${card.name}.`) });
     const container = asElement(view.container);
 
     expect(container.querySelectorAll('.mtg-cardpeek').length).toBe(0);

@@ -190,6 +190,7 @@ export const FRAME_BAND_MM: number = 2.6;
  */
 export const CARD_EDGE_MM: number = 0.9;
 
+/** Default window geometry; a loaded web illustration supplies its own native ratio. */
 export const ART_WINDOW: Readonly<{ width: number; height: number }> = { width: 578, height: 380 };
 
 /** Compatibility name for the planeswalker frame's now-uniform nonland window. */

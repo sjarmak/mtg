@@ -38,7 +38,7 @@ const TAGS = ['Alpha', 'Beta', 'Gamma', 'Delta'] as const;
 
 const stat = (modification: object): AbilityInput =>
   ({ kind: 'static', scope: 'self', subtype: null, modification }) as AbilityInput;
-const MUST = stat({ kind: 'mustBeBlockedIfAble' });
+const MUST = stat({ kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' });
 const shun = (subtype: string): AbilityInput => stat({ kind: 'cantBeBlockedBySubtype', subtype });
 const shunTag = (index: number): string =>
   `Shun${String.fromCharCode(97 + Math.floor(index / 26))}${String.fromCharCode(97 + (index % 26))}`;
@@ -214,12 +214,19 @@ function bruteForceMaximum(state: GameState): number {
     if (index === blockers.length) {
       if (validateBlocks(state, 1, blocks) !== null) return;
       const counts = new Map<ObjectId, number>();
-      for (const block of blocks) counts.set(block.attacker, (counts.get(block.attacker) ?? 0) + 1);
-      const covered = requirements.filter((requirement) =>
-        requirement.kind === 'blocker'
+      const pairs = new Set<string>();
+      for (const block of blocks) {
+        counts.set(block.attacker, (counts.get(block.attacker) ?? 0) + 1);
+        pairs.add(`${block.blocker}\u0000${block.attacker}`);
+      }
+      const covered = requirements.filter((requirement) => {
+        if (requirement.kind === 'pair') {
+          return pairs.has(`${requirement.blocker}\u0000${requirement.attacker}`);
+        }
+        return requirement.kind === 'blocker'
           ? blocks.some((block) => block.blocker === requirement.oid)
-          : (counts.get(requirement.oid) ?? 0) >= (hasKeyword(state, requirement.oid, 'menace') ? 2 : 1),
-      ).length;
+          : (counts.get(requirement.oid) ?? 0) >= (hasKeyword(state, requirement.oid, 'menace') ? 2 : 1);
+      }).length;
       best = Math.max(best, covered);
       return;
     }

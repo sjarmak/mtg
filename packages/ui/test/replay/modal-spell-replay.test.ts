@@ -120,7 +120,7 @@ describe('a replay log carrying a modal spell on the stack', () => {
     const game = gameOf(recordedLog());
     const step = firstMode(game);
     const frame = boardFrame(game, step.state, step.active, null, namesFor(game, step.seq));
-    const entry = frame.stack.entries.find((candidate) => candidate.card.id === FORK.id);
+    const entry = frame.stack.entries.find((candidate) => candidate.card?.id === FORK.id);
     if (entry === undefined) throw new Error('the frame drew no modal spell on the stack');
     // The chosen mode is index 1 (gain life), rendered through the same
     // `renderEffectList` a spell's own oracle paragraph is built from. It is

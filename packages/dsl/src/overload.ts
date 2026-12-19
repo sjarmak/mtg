@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { AmountSchema, PumpAmountSchema } from './amount';
 import type { Card } from './card';
-import { CardEffectSchema, type Effect } from './effects';
+import { CardEffectSchema, effectChoosesTarget, type Effect } from './effects';
 import { formatManaCost, ManaCostSchema } from './mana';
 import { effectsFor } from './modal';
 import { TargetFilterSchema } from './targets';
@@ -113,7 +113,12 @@ export function formatOverloadCost(profile: OverloadProfile): string {
  * function, so an overloaded spell cannot target using one list and resolve
  * using another.
  */
-export function spellEffectsFor(card: Card, mode: number | null, profile: 'ordinary'): readonly Effect[];
+export function spellEffectsFor(
+  card: Card,
+  mode: number | null,
+  profile: 'ordinary',
+  kicked?: number,
+): readonly Effect[];
 export function spellEffectsFor(
   card: Card,
   mode: number | null,
@@ -123,8 +128,15 @@ export function spellEffectsFor(
   card: Card,
   mode: number | null,
   profile: SpellEffectProfile,
+  kicked?: number,
 ): readonly ExecutableSpellEffect[] {
   if (profile === 'ordinary') {
+    if (kicked !== undefined && (card.kind === 'instant' || card.kind === 'sorcery')) {
+      if (card.kickedInstead !== undefined) return card.kickedInstead;
+      if (card.kickedEffects?.some((effect) => effectChoosesTarget(effect)) === true) {
+        return [...effectsFor(card, mode), ...card.kickedEffects];
+      }
+    }
     const ordinary = effectsFor(card, mode);
     if ((card.kind !== 'instant' && card.kind !== 'sorcery') || card.overload === undefined) return ordinary;
     return ordinary.map((effect, index) =>

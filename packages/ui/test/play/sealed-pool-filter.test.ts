@@ -15,7 +15,7 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -149,6 +149,41 @@ describe('a pane that draws no faces draws a sentence', () => {
 });
 
 describe('the sealed pool narrows by color', () => {
+  it('exposes Clear, grouping, layouts and colors without opening a disclosure', () => {
+    builder();
+    const clear = screen.getByRole('button', { name: 'Clear' }) as unknown as {
+      readonly closest: (selector: string) => unknown;
+    };
+    expect(clear.closest('details')).toBeNull();
+    const pool = within(screen.getByRole('region', { name: SEALED_POOL_LABEL }));
+    for (const name of [
+      'Color',
+      'Mana value',
+      'Card type',
+      'Separate cards',
+      'Stacked columns',
+      'White',
+      'Blue',
+      'Black',
+      'Red',
+      'Green',
+      'Colorless',
+    ]) {
+      expect(pool.getByRole('button', { name })).toBeDefined();
+    }
+    const whole = faces(SEALED_POOL_LABEL);
+    for (const name of ['Color', 'Mana value', 'Card type']) {
+      fireEvent.click(pool.getByRole('button', { name }));
+      expect(pool.getByRole('button', { name, pressed: true })).toBeDefined();
+      expect(faces(SEALED_POOL_LABEL)).toBe(whole);
+    }
+    fireEvent.click(pool.getByRole('button', { name: 'Stacked columns' }));
+    expect(copies(SEALED_POOL_LABEL)).toBeGreaterThanOrEqual(whole);
+    expect(faces(SEALED_POOL_LABEL)).toBeGreaterThanOrEqual(whole);
+    fireEvent.click(pool.getByRole('button', { name: 'Separate cards' }));
+    expect(faces(SEALED_POOL_LABEL)).toBe(whole);
+  });
+
   it('draws the color facets with the shared mana-symbol vocabulary', () => {
     builder();
     for (const [name, token] of [

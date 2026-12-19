@@ -107,6 +107,12 @@ export const TARGET_KIND_TRAITS: Readonly<Record<DeclaredTargetKind, TargetKindT
     referentSource: null,
     cardTypeFilterable: false,
   },
+  targetArtifactYouControl: {
+    spaces: ['artifactOrEnchantment', 'creature'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: false,
+  },
   targetCreatureYouDontControl: {
     spaces: ['creature'],
     context: 'ordinary',
@@ -224,6 +230,48 @@ export const TARGET_KIND_TRAITS: Readonly<Record<DeclaredTargetKind, TargetKindT
   targetPermanentYouNeitherOwnNorControl: {
     spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
     context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: false,
+  },
+  targetPermanentYouOwn: {
+    spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
+  targetPermanentYouControl: {
+    spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
+  targetPermanentYouDontControl: {
+    spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
+  enchantedPermanent: {
+    spaces: [],
+    context: 'sourceAttachment',
+    referentSource: null,
+    cardTypeFilterable: false,
+  },
+  targetPermanentTriggeringPlayerControls: {
+    spaces: ['creature', 'artifactOrEnchantment', 'planeswalker', 'otherPermanent'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
+  targetExiledCardYouOwn: {
+    spaces: ['graveyardCard'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
+  triggeringAttackersTarget: {
+    spaces: [],
+    context: 'triggerEvent',
     referentSource: null,
     cardTypeFilterable: false,
   },

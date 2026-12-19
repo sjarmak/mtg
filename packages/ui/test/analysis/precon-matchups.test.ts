@@ -50,6 +50,7 @@ function aggregate(runSeed: string, games: number, wins: readonly [number, numbe
       concede: 0,
       turnLimit: 0,
       commanderDamage: 0,
+      mandatoryLoop: 0,
       boardCap: 0,
     },
     meanDecisions: 20,

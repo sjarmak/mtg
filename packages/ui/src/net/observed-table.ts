@@ -64,6 +64,7 @@ import {
 } from './backend-gateway';
 import type { ReadResult } from './backend-gateway';
 import type { SessionFeed } from '../routes/play/session-controller';
+import { labFetch } from './lab-fetch';
 
 export const OBSERVED_CLIENT_PROTOCOL = 1;
 
@@ -254,6 +255,7 @@ async function ask(request: typeof globalThis.fetch, url: string, init: RequestI
   try {
     const response = await request(url, init);
     const body = (await response.json()) as unknown;
+    if (response.status >= 500) return { kind: 'failed', message: refusalOf(response.status, body) };
     if (!response.ok)
       return { kind: 'refused', message: refusalOf(response.status, body), gone: response.status === 404 };
     const frame = readObservedFrame(body, 'the table');
@@ -267,7 +269,7 @@ async function ask(request: typeof globalThis.fetch, url: string, init: RequestI
 export async function startObservedTable(
   base: string,
   request: Omit<ObservedOpenRequest, 'protocol'>,
-  fetcher: typeof globalThis.fetch = (input, init) => globalThis.fetch(input, init),
+  fetcher: typeof globalThis.fetch = labFetch,
 ): Promise<ObservedTableStart> {
   try {
     const response = await fetcher(`${base}/observed`, {
@@ -399,10 +401,11 @@ export function observedSeatBackend(
   token: string,
   options: ObservedSeatOptions = {},
 ): ObservedSeatClient {
-  const request = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const request = options.fetch ?? labFetch;
   const at = `${base}/observed/${token}`;
   let state: ObservedSeatState = { frame: null, problem: null };
   let latest: ObservedSession | null = null;
+  let recovery = 0;
   const listeners = new Set<() => void>();
   const sessions = new Set<(session: ObservedSession) => void>();
   const arrivals = new Set<(frame: ObservedSeatFrame) => void>();
@@ -413,6 +416,11 @@ export function observedSeatBackend(
   };
 
   const submit = async (move: MoveId): Promise<SubmitResult<ObservedSession>> => {
+    if (state.problem !== null)
+      return {
+        ok: false,
+        error: { kind: 'backend-failure', message: 'Reconnecting: waiting for the current table position' },
+      };
     const answered = await ask(request, `${at}/moves`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -432,6 +440,10 @@ export function observedSeatBackend(
       if (latest !== null && state.frame?.phase.kind !== 'ended') return { ok: true, session: latest };
       return { ok: false, error: { kind: 'backend-failure', message: endedMessage(state.frame) } };
     }
+    if (answered.kind !== 'refused') {
+      recovery += 1;
+      publish({ frame: state.frame, problem: answered.message });
+    }
     return {
       ok: false,
       error: {
@@ -448,8 +460,12 @@ export function observedSeatBackend(
       publish({ frame: held, problem: 'the table answered for the other seat' });
       return;
     }
-    if (held !== null && frame.revision <= held.revision) {
-      if (state.problem !== null) publish({ frame: held, problem: null });
+    if (held !== null && frame.revision < held.revision) return;
+    if (held !== null && frame.revision === held.revision) {
+      if (state.problem !== null) {
+        publish({ frame: held, problem: null });
+        if (latest !== null) for (const listener of [...sessions]) listener(latest);
+      }
       return;
     }
     const phase = playedPhase(frame);
@@ -461,18 +477,24 @@ export function observedSeatBackend(
 
   const connect = (): (() => void) => {
     let live = true;
+    let refresh = true;
     const controller = new AbortController();
     const loop = async (): Promise<void> => {
       while (live) {
         const held = state.frame;
         if (held !== null && (held.phase.kind === 'ended' || held.phase.kind === 'finished')) return;
-        const url = held === null ? at : `${at}?revision=${String(held.revision)}`;
+        const generation = recovery;
+        const url =
+          held === null || refresh || state.problem !== null ? at : `${at}?revision=${String(held.revision)}`;
         const answered = await ask(request, url, { signal: controller.signal });
         if (!live) return;
+        if (generation !== recovery) continue;
         if (answered.kind === 'frame') {
+          refresh = false;
           accept(answered.frame);
           continue;
         }
+        refresh = true;
         publish({ frame: state.frame, problem: answered.message });
         if (answered.kind === 'refused' && answered.gone) return;
         await new Promise((resolve) => setTimeout(resolve, RETRY_MS));

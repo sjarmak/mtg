@@ -214,7 +214,7 @@ describe('a pool dealt off a printing that states its foil sheet', () => {
     // copies are foil, and the screen has stopped saying so.
     expect(faces(root, '.mtg-card[data-foil]')).toHaveLength(0);
     expect(faces(root, '.mtg-card__sheen')).toHaveLength(0);
-    expect(faces(root, '.mtg-card').length).toBe(expectedPoolFaces(opened, null));
+    expect(faces(root, '[data-pane="pool"] .mtg-card').length).toBe(expectedPoolFaces(opened, null));
     expect(opened.foils).not.toBeNull();
   });
 
@@ -314,19 +314,19 @@ describe('a foil copy that has been played into the deck', () => {
     );
   });
 
-  it('draws the star on exactly the strips it named foil, and speaks the word on them', () => {
+  it('draws the sheen on exactly the faces it named foil, and speaks the word on them', () => {
     const opened = build();
     const root = mount(opened);
 
-    expect(deckStrips(root, '.mtg-strips__foil').length).toBe(playedFoils(opened));
-    expect(deckStrips(root, '.mtg-strips__card[data-foil="false"] .mtg-strips__foil')).toHaveLength(0);
+    expect(deckStrips(root, '.mtg-card__sheen').length).toBe(playedFoils(opened));
+    expect(deckStrips(root, '.mtg-card[data-foil="false"] .mtg-card__sheen')).toHaveLength(0);
 
     // The spoken channel, which is what a reader who cannot see the star gets.
     // Counted off the accessible name rather than off the markup, so a star
     // drawn with no word behind it fails here. Scoped to the deck pane, because
     // the pool pane's faces are buttons too and a page-wide count would pass on
     // a label the deck never spoke.
-    const spoken = deckStrips(root, 'button.mtg-strips__card').filter((strip) => {
+    const spoken = deckStrips(root, 'button.mtg-card').filter((strip) => {
       const name = (strip as Labeled).getAttribute('aria-label');
       return name !== null && name.endsWith(', foil');
     });
@@ -390,14 +390,14 @@ describe('a foil copy still in the pool, drawn as a compact strip', () => {
     return mount(opened);
   }
 
-  it('draws one strip per unplayed position, whatever the card, with no picture', () => {
+  it('draws one illustrated strip per unplayed position, whatever the card', () => {
     const opened = build();
     const root = mountCompactPool(opened);
 
     const chosen = new Set(opened.chosen);
     const unplayed = opened.pool.length - chosen.size;
     expect(poolStrips(root, '.mtg-strips__card').length).toBe(unplayed);
-    expect(poolStrips(root, '.mtg-card')).toHaveLength(0);
+    expect(poolStrips(root, '.mtg-card')).toHaveLength(unplayed);
   });
 
   it('marks exactly the foil positions, apart from the ordinary ones', () => {
@@ -413,7 +413,7 @@ describe('a foil copy still in the pool, drawn as a compact strip', () => {
 
     expect(poolStrips(root, '.mtg-strips__card[data-foil="true"]').length).toBe(unplayedFoils);
     expect(poolStrips(root, '.mtg-strips__card[data-foil="false"]').length).toBe(unplayedOrdinary);
-    expect(poolStrips(root, '.mtg-strips__foil').length).toBe(unplayedFoils);
+    expect(poolStrips(root, '.mtg-card__sheen').length).toBe(unplayedFoils);
   });
 
   it('gives the marks back when the toggle is turned off, without changing the strip count', () => {

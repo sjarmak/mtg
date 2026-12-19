@@ -26,11 +26,11 @@ import { colorWord } from '../../card/symbols';
 export function shortfallNote(shortfall: Shortfall): string {
   switch (shortfall.kind) {
     case 'spellSlots':
-      return `${plural(shortfall.missing, 'more card')} to go before the deck is full.`;
+      return `${plural(shortfall.missing, 'more card')}.`;
     case 'curveSlot':
       return `${plural(shortfall.missing, 'more card')} at mana value ${curveBucketLabel(shortfall.bucket)}.`;
     case 'creatureFloor':
-      return `${plural(shortfall.missing, 'more creature')} for a deck that can hold the board.`;
+      return `${plural(shortfall.missing, 'more creature')}.`;
     case 'colorSources':
       return `${plural(shortfall.missing, 'more source')} of ${colorWord(shortfall.color) ?? shortfall.color} mana.`;
     default:

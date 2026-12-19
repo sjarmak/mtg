@@ -13,7 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from '../../src/dev/LabApp';
@@ -132,33 +132,37 @@ async function expectLanding(primary: string, section: string): Promise<void> {
   expect(screen.queryByRole('button', { name: 'Start draft' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'New Legacy Cube draft' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Open sealed pool' })).toBeNull();
-  expect(screen.getByRole('heading', { level: 2, name: section })).toBeTruthy();
+  expect(screen.getByRole('region', { name: section })).toBeTruthy();
 }
 
 it('draws the staged set’s draft landing in the frame', async () => {
   setup('#/play/draft?source=m11');
   render(h(LabApp, props));
   await expectLanding(DRAFT_NEW_LABEL, 'Draft');
-  expect(screen.getByRole('heading', { level: 1, name: 'Magic 2011' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 1, name: 'Magic 2011' })).toBeNull();
+  expect(screen.queryByText('Custom set · DSL')).toBeNull();
 });
 
 it('draws a printed format’s draft landing in the same frame', async () => {
   setup('#/play/draft?source=printed:akh-hou');
   render(h(LabApp, props));
   await expectLanding(DRAFT_NEW_LABEL, 'Draft');
-  expect(screen.getByRole('heading', { level: 1, name: 'Amonkhet / Hour of Devastation' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 1, name: 'Amonkhet / Hour of Devastation' })).toBeNull();
+  expect(screen.queryByText('Magic set · Forge')).toBeNull();
 });
 
 it('draws the staged set’s sealed landing in the frame', async () => {
   setup('#/play/sealed?source=m11');
   render(h(LabApp, props));
   await expectLanding(PLAY_GENERATE_LABEL, 'Sealed');
+  expect(screen.queryByText('Custom set · DSL')).toBeNull();
 });
 
 it('draws a printed format’s sealed landing in the same frame', async () => {
   setup('#/play/sealed?source=printed:akh-hou');
   render(h(LabApp, props));
   await expectLanding(PLAY_GENERATE_LABEL, 'Sealed');
+  expect(screen.queryByText('Magic set · Forge')).toBeNull();
 });
 
 /**
@@ -177,7 +181,12 @@ it('writes the pressed set into the hash and clears what belonged to the last on
       '&pool=full&path=p&deck=d&against=lan&vs=lan',
   );
   render(h(LabApp, props));
-  fireEvent.click(await screen.findByRole('button', { name: 'Amonkhet / Hour of Devastation' }));
+  const search = await screen.findByRole('combobox', { name: 'Search formats' });
+  fireEvent.focus(search);
+  const matches = await screen.findByRole('listbox', { name: 'Matching formats' });
+  fireEvent.click(
+    await within(matches).findByRole('option', { name: 'Amonkhet / Hour of Devastation (Forge)' }),
+  );
   await waitFor(() => {
     expect(hashSource()!.location.hash).toContain('source=printed%3Aakh-hou');
   });

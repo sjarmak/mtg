@@ -539,6 +539,19 @@ describe('Card', () => {
     expect(screen.queryByText(ART_PENDING_LABEL)).toBeNull();
   });
 
+  it('removes the loading notice only for the illustration that arrived', () => {
+    const card = baseCreature();
+    const view = render(h(Card, { card, art: { src: 'first.png', alt: 'first picture' } }));
+    const window = () => (view.container as unknown as ElementLike).querySelector('.mtg-art');
+    expect(window()?.getAttribute('data-art-loaded')).toBe('false');
+    fireEvent.load(screen.getByAltText('first picture'));
+    expect(window()?.getAttribute('data-art-loaded')).toBe('true');
+    view.rerender(h(Card, { card, art: { src: 'second.png', alt: 'second picture' } }));
+    expect(window()?.getAttribute('data-art-loaded')).toBe('false');
+    fireEvent.error(screen.getByAltText('second picture'));
+    expect(screen.getByLabelText(`${ART_PENDING_LABEL} for ${card.id}`)).toBeTruthy();
+  });
+
   it('names the mana cost for assistive technology', () => {
     const card = baseCreature();
     if (card.kind === 'land') throw new Error('expected a castable card');

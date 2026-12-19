@@ -67,12 +67,9 @@ export interface Keeping {
   readonly failure: string | null;
 }
 
-export const KEPT_BY_SERVER_NOTE =
-  'Saved decks are kept by this machine, so they survive this browser and can be backed up.';
+export const KEPT_BY_SERVER_NOTE = 'Saved on this machine.';
 
-export const KEPT_BY_BROWSER_NOTE =
-  'Saved decks are kept by this browser only: clearing site data loses them and another browser will ' +
-  'not see them. Start the lab with `npm run play` to have the machine keep them instead.';
+export const KEPT_BY_BROWSER_NOTE = 'Saved in this browser only. Clearing site data deletes them.';
 
 /** Mirrors the `DeckShelf` `@mtg/decklab`'s `workbench/library-store.ts` lists. */
 const ShelfSchema = z.object({

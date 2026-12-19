@@ -83,6 +83,8 @@ export interface RecordGameOptions {
   readonly agents: readonly [PlayerAgent, PlayerAgent];
   readonly startingPlayer: PlayerId;
   readonly maximumTurns: number;
+  readonly landStation?: GameSetup['landStation'];
+  readonly openingHandSize?: number;
   /** How many enumerated options a decision record carries. */
   readonly optionLimit?: number;
   /** Enumeration cap handed to the kernel; the recorder wants the full list. */
@@ -129,10 +131,23 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'damageAllocations',
   'triggerContext',
   'x',
+  // Momir/Jhoira/Stonehewer fields only select the kernel resolver; stack visuals read sourceEmblem/chosenX.
+  'momirX',
+  'jhoiraKind',
+  'stonehewer',
   'sourceCharacteristics',
   'paidSacrificePower',
+  'kicked',
+  'replicate',
+  'buyback',
   'paidSacrificeToughness',
+  'paidSacrificeGraveyardCard',
+  'paidSacrificeSubtypes',
+  'paidTapCount',
+  'castOrderThisTurn',
+  'cannotBeCountered',
   'paidDiscardManaValue',
+  'paidRevealManaValue',
   'copiedSpell',
   // These source-memory fields affect future resolution but not this board
   // snapshot: linked cards are already visible in `exile`, and an obsolete
@@ -144,9 +159,56 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'sourceLinkedExile',
   'delayedZoneChange',
   'siegeDefeat',
+  'reflexiveDestroy',
+  'commanderTypeScryCount',
   'cascadeManaValue',
+  'miracle',
+  'bloodthirstGrant',
+  'livingWeapon',
+  'forMirrodin',
+  'jobSelect',
+  'bushido',
+  'flanking',
+  'soulshift',
+  'afterlife',
+  'mobilize',
+  'mentor',
+  'training',
+  'recurrence',
+  'suspendTrigger',
+  'evokeSacrifice',
+  'haunt',
   'delayedCounterPlacement',
+  'delayedTokenDeparture',
+  'renownCount',
+  'evolveEntered',
+  'annihilator',
+  'afflict',
+  'ward',
+  'graftEntered',
   'delayedSpellCopy',
+  'delayedRebound',
+  'delayedCreatureDeath',
+  'emblemTrigger',
+  'tokenLinkedExile',
+  'replicateTrigger',
+  'faceDown',
+  'delayedLifeGainLoss',
+  'sagaChapter',
+  'paidExilePower',
+  'paidExileCard',
+  'echoTrigger',
+  'cumulativeUpkeepTrigger',
+  'exploitTrigger',
+  'partnerWithTrigger',
+  'wasForetold',
+  'castFromExile',
+  'vanishingTrigger',
+  'encodedCipher',
+  'delayedDeathLifeGain',
+  'exileInsteadOfLeavingBattlefield',
+  'sourceChosenPermanentOid',
+  'sourceChosenPermanentIncarnation',
 ] as const satisfies readonly (keyof StackEntry)[];
 export type StackEntryKeysCovered = MutuallyAssignable<
   keyof StackEntry,
@@ -190,6 +252,7 @@ export function snapshotOf(state: GameState): LogSnapshot {
     hand: [...seat.hand],
     library: seat.library.length,
     graveyard: [...seat.graveyard],
+    ...(seat.landStation === undefined ? {} : { landStation: [...seat.landStation] }),
     pool: { ...seat.pool },
     lost: seat.lost,
   }));
@@ -203,11 +266,15 @@ export function snapshotOf(state: GameState): LogSnapshot {
       const physical = lookupObject(state.objects, entry.oid)?.card;
       const active = entry.ability === null ? spellCardByOid(state, entry.oid) : null;
       const sourceCard = entry.sourceCard ?? (active !== null && active !== physical ? active : undefined);
+      const emblem = state.emblems.find((candidate) => candidate.id === entry.ability?.sourceOid);
       return {
         oid: entry.oid,
         controller: entry.controller,
         card: entry.ability?.sourceOid ?? entry.copiedSpell?.sourceOid ?? entry.oid,
         ...(sourceCard === undefined ? {} : { sourceCard }),
+        ...(emblem === undefined
+          ? {}
+          : { sourceEmblem: { id: emblem.id, name: emblem.spec.name, controller: emblem.controller } }),
         source: entry.ability === null ? null : entry.ability.sourceOid,
         ...(entry.ability === null ? {} : { abilityIndex: entry.ability.index }),
         copiedFrom: entry.copiedSpell?.copiedFrom ?? null,
@@ -226,13 +293,26 @@ export function snapshotOf(state: GameState): LogSnapshot {
         ...(entry.multiTargets === undefined ? {} : { multiTargets: entry.multiTargets }),
         ...(entry.damageAllocations === undefined ? {} : { damageAllocations: entry.damageAllocations }),
         ...(entry.paidSacrificePower === undefined ? {} : { paidSacrificePower: entry.paidSacrificePower }),
+        ...(entry.kicked === undefined ? {} : { kicked: entry.kicked }),
+        ...(entry.replicate === undefined ? {} : { replicate: entry.replicate }),
+        ...(entry.buyback === undefined ? {} : { buyback: entry.buyback }),
         ...(entry.paidSacrificeToughness === undefined
           ? {}
           : { paidSacrificeToughness: entry.paidSacrificeToughness }),
+        ...(entry.paidSacrificeSubtypes === undefined
+          ? {}
+          : { paidSacrificeSubtypes: [...entry.paidSacrificeSubtypes] }),
         ...(entry.paidDiscardManaValue === undefined
           ? {}
           : { paidDiscardManaValue: entry.paidDiscardManaValue }),
+        ...(entry.paidRevealManaValue === undefined
+          ? {}
+          : { paidRevealManaValue: entry.paidRevealManaValue }),
         ...(entry.siegeDefeat === undefined ? {} : { siegeDefeat: true }),
+        ...(entry.reflexiveDestroy === undefined ? {} : { reflexiveDestroy: true }),
+        ...(entry.commanderTypeScryCount === undefined
+          ? {}
+          : { commanderTypeScryCount: entry.commanderTypeScryCount }),
       };
     }),
   });
@@ -308,12 +388,15 @@ function objectTable(state: GameState): Readonly<Record<string, unknown>> {
 export function recordGame(options: RecordGameOptions): RecordedGame {
   const limit = options.optionLimit ?? DEFAULT_OPTION_LIMIT;
   const cap = options.enumerationCap ?? DEFAULT_ENUMERATION_CAP;
-  const created = createGame({
+  const setup: GameSetup = {
     seed: options.seed,
     decks: options.decks,
     startingPlayer: options.startingPlayer,
     maximumTurns: options.maximumTurns,
-  });
+    ...(options.landStation === undefined ? {} : { landStation: options.landStation }),
+    ...(options.openingHandSize === undefined ? {} : { openingHandSize: options.openingHandSize }),
+  };
+  const created = createGame(setup);
 
   let state: GameState = created.state;
   let previous = snapshotOf(state);
@@ -354,12 +437,6 @@ export function recordGame(options: RecordGameOptions): RecordedGame {
   if (state.result === null) {
     throw new Error(`game ${options.seed} stopped owing no decision but with no result`);
   }
-  const setup: GameSetup = {
-    seed: options.seed,
-    decks: options.decks,
-    startingPlayer: options.startingPlayer,
-    maximumTurns: options.maximumTurns,
-  };
   const seats: readonly [string, string] = [options.agents[0].name, options.agents[1].name];
   return { game: gameRecordOf(options.index, setup, seats, state, steps.length), steps };
 }

@@ -15,11 +15,25 @@
  * lethal, and the right realism for a defender deciding whether they survive.
  */
 import type { GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { canBlock, creaturesControlledBy, hasKeyword, lethalDamageFor, powerOf } from '@mtg/kernel';
+import {
+  canBlock,
+  creaturesAssignCombatDamageByToughness,
+  creaturesControlledBy,
+  hasKeyword,
+  hasKeywordAbility,
+  lethalDamageFor,
+  powerOf,
+  toughnessOf,
+} from '@mtg/kernel';
+import type { CastPolicyConfig } from '../config';
+import { boardCreatureValue, isLethalDamage } from '../evaluate';
 
 /** Damage this attacker still deals to the defending player past its blockers. */
 export function damageThrough(state: GameState, attacker: ObjectId, blockers: readonly ObjectId[]): number {
-  const power = Math.max(0, powerOf(state, attacker));
+  const power = Math.max(
+    0,
+    creaturesAssignCombatDamageByToughness(state) ? toughnessOf(state, attacker) : powerOf(state, attacker),
+  );
   if (blockers.length === 0) return power;
   if (!hasKeyword(state, attacker, 'trample')) return 0;
   const deathtouch = hasKeyword(state, attacker, 'deathtouch');
@@ -122,4 +136,172 @@ export function attackCapableCreatures(state: GameState, player: PlayerId): read
   return creaturesControlledBy(state, player)
     .filter((object) => !object.tapped || isAttacking(state, object.oid))
     .map((object) => object.oid);
+}
+
+/** Combat outcome of one attacker meeting two blockers in a gang block. */
+export interface DoubleBlockExchange {
+  readonly attackerDies: boolean;
+  readonly blockerADies: boolean;
+  readonly blockerBDies: boolean;
+}
+
+/**
+ * Top `limit` legal blockers for `attacker`, ranked by `power + toughness`
+ * descending. Used by both block and attack policies so pair evaluation stays
+ * bounded and both sides evaluate the same candidate pool.
+ */
+export function topLegalBlockers(
+  state: GameState,
+  attacker: ObjectId,
+  blockers: readonly ObjectId[],
+  limit = 6,
+): readonly ObjectId[] {
+  return [...legalBlockersFor(state, attacker, blockers)]
+    .sort((a, b) => powerOf(state, b) + toughnessOf(state, b) - (powerOf(state, a) + toughnessOf(state, a)))
+    .slice(0, limit);
+}
+
+/**
+ * Resolves one attacker against two blockers, simulating a first-strike step
+ * (when any participant has first strike or double strike) followed by a
+ * regular damage step.
+ *
+ * The attacker assigns its combat damage optimally to maximize the total
+ * `boardCreatureValue` of killed mortal blockers, skipping indestructible
+ * blockers when choosing who to kill first. Blockers deal their combined power
+ * to the attacker, with creatures killed in first strike dealing 0 regular
+ * damage.
+ */
+export function resolveDoubleBlock(
+  state: GameState,
+  attacker: ObjectId,
+  blockerA: ObjectId,
+  blockerB: ObjectId,
+  castConfig: CastPolicyConfig,
+): DoubleBlockExchange {
+  const attackerPower = Math.max(0, powerOf(state, attacker));
+  const powerA = Math.max(0, powerOf(state, blockerA));
+  const powerB = Math.max(0, powerOf(state, blockerB));
+
+  const attackerDeathtouch = hasKeyword(state, attacker, 'deathtouch');
+  const deathtouchA = hasKeyword(state, blockerA, 'deathtouch');
+  const deathtouchB = hasKeyword(state, blockerB, 'deathtouch');
+
+  const attackerDouble = hasKeywordAbility(state, attacker, 'doubleStrike');
+  const doubleA = hasKeywordAbility(state, blockerA, 'doubleStrike');
+  const doubleB = hasKeywordAbility(state, blockerB, 'doubleStrike');
+
+  const attackerFirst = hasKeyword(state, attacker, 'firstStrike') || attackerDouble;
+  const firstA = hasKeyword(state, blockerA, 'firstStrike') || doubleA;
+  const firstB = hasKeyword(state, blockerB, 'firstStrike') || doubleB;
+
+  const attackerRegular = !hasKeyword(state, attacker, 'firstStrike') || attackerDouble;
+  const regularA = !hasKeyword(state, blockerA, 'firstStrike') || doubleA;
+  const regularB = !hasKeyword(state, blockerB, 'firstStrike') || doubleB;
+
+  const attackerIndestructible = hasKeywordAbility(state, attacker, 'indestructible');
+  const indestructibleA = hasKeywordAbility(state, blockerA, 'indestructible');
+  const indestructibleB = hasKeywordAbility(state, blockerB, 'indestructible');
+
+  const valueA = boardCreatureValue(castConfig, state, blockerA);
+  const valueB = boardCreatureValue(castConfig, state, blockerB);
+
+  let damageToAttacker = 0;
+  let attackerHitByDeathtouch = false;
+  let damageToA = 0;
+  let damageToB = 0;
+  let attackerDies = false;
+  let blockerADies = false;
+  let blockerBDies = false;
+
+  const assignAttackerDamage = (pool: number): void => {
+    if (pool <= 0) return;
+    const mortalA = !blockerADies && !indestructibleA;
+    const mortalB = !blockerBDies && !indestructibleB;
+    const needA = mortalA
+      ? Math.max(0, lethalDamageFor(state, blockerA, attackerDeathtouch) - damageToA)
+      : Number.POSITIVE_INFINITY;
+    const needB = mortalB
+      ? Math.max(0, lethalDamageFor(state, blockerB, attackerDeathtouch) - damageToB)
+      : Number.POSITIVE_INFINITY;
+
+    if (mortalA && mortalB) {
+      if (pool >= needA + needB) {
+        damageToA += needA;
+        damageToB += pool - needA;
+        return;
+      }
+      const canKillA = pool >= needA;
+      const canKillB = pool >= needB;
+      if (canKillA && canKillB) {
+        if (valueA >= valueB) {
+          damageToA += needA;
+          damageToB += pool - needA;
+        } else {
+          damageToB += needB;
+          damageToA += pool - needB;
+        }
+        return;
+      }
+      if (canKillA) {
+        damageToA += needA;
+        damageToB += pool - needA;
+        return;
+      }
+      if (canKillB) {
+        damageToB += needB;
+        damageToA += pool - needB;
+        return;
+      }
+      if (valueA >= valueB) damageToA += pool;
+      else damageToB += pool;
+      return;
+    }
+
+    if (mortalA) {
+      damageToA += pool;
+    } else if (mortalB) {
+      damageToB += pool;
+    }
+  };
+
+  const checkDeaths = (): void => {
+    if (!attackerDies && !attackerIndestructible) {
+      attackerDies = isLethalDamage(state, attacker, damageToAttacker, attackerHitByDeathtouch);
+    }
+    if (!blockerADies && !indestructibleA) {
+      blockerADies = isLethalDamage(state, blockerA, damageToA, attackerDeathtouch);
+    }
+    if (!blockerBDies && !indestructibleB) {
+      blockerBDies = isLethalDamage(state, blockerB, damageToB, attackerDeathtouch);
+    }
+  };
+
+  if (attackerFirst || firstA || firstB) {
+    if (firstA && powerA > 0) {
+      damageToAttacker += powerA;
+      if (deathtouchA) attackerHitByDeathtouch = true;
+    }
+    if (firstB && powerB > 0) {
+      damageToAttacker += powerB;
+      if (deathtouchB) attackerHitByDeathtouch = true;
+    }
+    if (attackerFirst) assignAttackerDamage(attackerPower);
+    checkDeaths();
+  }
+
+  if (!attackerDies && attackerRegular) {
+    assignAttackerDamage(attackerPower);
+  }
+  if (!blockerADies && regularA && powerA > 0) {
+    damageToAttacker += powerA;
+    if (deathtouchA) attackerHitByDeathtouch = true;
+  }
+  if (!blockerBDies && regularB && powerB > 0) {
+    damageToAttacker += powerB;
+    if (deathtouchB) attackerHitByDeathtouch = true;
+  }
+  checkDeaths();
+
+  return { attackerDies, blockerADies, blockerBDies };
 }

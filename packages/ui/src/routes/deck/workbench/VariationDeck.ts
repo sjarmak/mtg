@@ -13,9 +13,9 @@ import type { Variation, VariationEntry } from './client';
 
 export const DECK_PANE = 'Deck';
 export const DECK_GROUPS_LABEL = 'Cards in this deck';
-export const SHARED_CRITERIA_LABEL = 'Criteria every card here meets';
+export const SHARED_CRITERIA_LABEL = 'Shared citations';
 export const SHARED_CRITERIA_LEAD =
-  'Every card below meets these; a card lists only what else it was chosen for.';
+  'Cards with citations share these. Each card lists any additional citations.';
 const STORE_PANE = 'workbench-deck';
 const COLOR_ORDER = 'WUBRG';
 
@@ -65,7 +65,7 @@ function cite(id: string, statements: ReadonlyMap<string, string>, text: string 
       className: 'mtg-workbench__cite',
       'data-criterion': id,
       'data-resolved': statement === undefined ? 'false' : 'true',
-      title: statement === undefined ? `no criterion ${id} was stated` : id,
+      title: statement === undefined ? `no criterion ${id} was stated` : text === id ? statement : id,
     },
     text,
   );
@@ -115,6 +115,9 @@ function entryBox(
       createElement('span', { className: 'mtg-workbench__entry-type' }, entry.typeLine),
     ),
     createElement('p', { className: 'mtg-workbench__entry-reason' }, entry.reason),
+    entry.criteria.length === 0
+      ? createElement('p', { className: 'mtg-workbench__issue' }, 'No criteria cited')
+      : null,
     own.length === 0
       ? null
       : createElement(

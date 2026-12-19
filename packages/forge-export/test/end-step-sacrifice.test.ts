@@ -88,7 +88,7 @@ describe('the two end-step conditions, which differ by one parameter', () => {
     const yours = mustTranspile(endStepSacrificer('Warden Runner', 'beginningOfYourEndStep'));
     expect(yours).toContain('ValidPlayer$ You');
 
-    expect(Object.fromEntries(FORGE_TRIGGER_MODES.beginningOfEndStep)).toEqual({
+    expect(Object.fromEntries(FORGE_TRIGGER_MODES.beginningOfEndStep ?? [])).toEqual({
       Mode: 'Phase',
       Phase: 'End of Turn',
     });

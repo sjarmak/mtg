@@ -5,19 +5,15 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createElement as h } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { exampleCard } from '@mtg/dsl';
+import { fileURLToPath } from 'node:url';
 import { encodePng } from '@mtg/raster';
 import { describe, expect } from 'vitest';
-import { ArtSlot } from '../../src/card/ArtSlot';
-import { Card } from '../../src/card/Card';
 import type { CardSize } from '../../src/card/Card';
 import { ART_LOADING_LABEL } from '../../src/styles/card';
-import { uiStyleSheet } from '../../src/styles/index';
 import { browserIt, launchChrome, measurePage, reason, shutdownChrome } from '../support/chrome';
+import { livePage } from '../support/live-page';
 
-const CARD = exampleCard('slc-skywatch-sentinel');
+const ENTRY = fileURLToPath(new URL('./art-loading-entry.ts', import.meta.url));
 
 const LOADED_SRC = `data:image/png;base64,${Buffer.from(
   encodePng({ width: 1, height: 1, data: new Uint8Array([40, 90, 160, 255]) }),
@@ -25,42 +21,14 @@ const LOADED_SRC = `data:image/png;base64,${Buffer.from(
 
 const SIZES = ['full', 'board', 'art'] as const satisfies readonly CardSize[];
 
-const WIDTH_BY_SIZE: Readonly<Record<(typeof SIZES)[number], number>> = {
-  full: 280,
-  board: 120,
-  art: 80,
-};
-
 const LABELED_SIZES: ReadonlySet<string> = new Set(['full', 'bare']);
 
 const BORDER_PX = 1.01;
 
-function probe(name: string, width: number, child: ReturnType<typeof h>): ReturnType<typeof h> {
-  return h('div', { 'data-probe': name, style: { width: `${String(width)}px` } }, child);
-}
-
-function page(heldSrc: string): string {
-  const waiting = { src: heldSrc, alt: 'an illustration that has not arrived' };
-  const arrived = { src: LOADED_SRC, alt: 'an illustration that has arrived' };
-  const markup = renderToStaticMarkup(
-    h(
-      'div',
-      { style: { display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-start' } },
-      ...SIZES.map((size) =>
-        probe(
-          `loading-${size}`,
-          WIDTH_BY_SIZE[size],
-          h(Card, { card: CARD, size, art: waiting, deferArt: true }),
-        ),
-      ),
-      probe('loading-bare', 200, h(ArtSlot, { art: waiting, subject: CARD.id, defer: true })),
-      ...SIZES.map((size) =>
-        probe(`loaded-${size}`, WIDTH_BY_SIZE[size], h(Card, { card: CARD, size, art: arrived })),
-      ),
-      probe('loaded-bare', 200, h(ArtSlot, { art: arrived, subject: CARD.id })),
-    ),
-  );
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Art loading</title><style>${uiStyleSheet()}html,body{margin:0;padding:0}</style></head><body>${markup}</body></html>`;
+async function page(heldSrc: string): Promise<string> {
+  return (await livePage(ENTRY, 'Art loading'))
+    .replaceAll('__HELD_SRC__', heldSrc)
+    .replaceAll('__LOADED_SRC__', LOADED_SRC);
 }
 
 const MEASURE = `(() => {
@@ -130,7 +98,7 @@ describe('an art window whose picture has not arrived', () => {
       const server = await holdEveryRequest();
       const { port } = server.address() as AddressInfo;
       const file = join(directory, 'loading.html');
-      await writeFile(file, page(`http://127.0.0.1:${String(port)}/held.png`), 'utf8');
+      await writeFile(file, await page(`http://127.0.0.1:${String(port)}/held.png`), 'utf8');
       const chrome = await launchChrome(userDataDir);
       try {
         const readings = (await measurePage(
@@ -161,7 +129,7 @@ describe('an art window whose picture has not arrived', () => {
           expect(seen.complete, `${at}: the picture has ${loading ? 'not ' : ''}arrived`).toBe(!loading);
           expect(seen.naturalWidth > 0, `${at}: the picture has pixels`).toBe(!loading);
 
-          if (LABELED_SIZES.has(sizeOf(at))) {
+          if (loading && LABELED_SIZES.has(sizeOf(at))) {
             expect(seen.inView, `${at}: the window is on screen`).toBe(true);
             const [left, top, width, height] = seen.slot;
             const [pictureLeft, pictureTop, pictureWidth, pictureHeight] = seen.picture;

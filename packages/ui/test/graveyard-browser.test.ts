@@ -18,6 +18,7 @@
  * property is a cascade property the test reads the rule and says so.
  */
 import { createElement as h } from 'react';
+import './support/dialog';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card as DslCard } from '@mtg/dsl';
@@ -103,12 +104,6 @@ function attribute(element: ElementLike, name: string): string | null {
   return element.getAttribute(name);
 }
 
-function nodes(list: NodeListLike): readonly ElementLike[] {
-  const found: ElementLike[] = [];
-  for (let index = 0; index < list.length; index += 1) found.push(asElement(list.item(index)));
-  return found;
-}
-
 describe('the graveyard browser opens and closes', () => {
   it('starts closed, with the count and nothing else', () => {
     render(h(Graveyard, { label: 'Your graveyard', cards: pile(6) }));
@@ -133,7 +128,7 @@ describe('the graveyard browser opens and closes', () => {
     render(h(Graveyard, { label: 'Your graveyard', cards: pile(3) }));
     const head = toggle('Your graveyard, 3 cards');
     fireEvent.click(head);
-    const panel = asElement(screen.getByRole('list'));
+    const panel = asElement(screen.getByRole('dialog'));
     expect(attribute(head, 'aria-controls')).toBe(panel.getAttribute('id'));
     expect(panel.getAttribute('id')).toBeTruthy();
   });
@@ -183,7 +178,7 @@ describe('the graveyard browser opens and closes', () => {
     render(h(Graveyard, { label: 'Your graveyard', cards: pile(6) }));
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(toggle('Your graveyard, 6 cards'));
-    expect(screen.getAllByRole('button')).toHaveLength(7);
+    expect(screen.getAllByRole('button')).toHaveLength(8);
   });
 });
 
@@ -234,39 +229,29 @@ describe('a card in the browser can be examined', () => {
     }
   });
 
-  /**
-   * The revealed face is the same full card the battlefield hover draws, and it
-   * is `aria-hidden` for the same reason it is there: the button beside it
-   * already carries the card's name and its detail text, so a screen reader
-   * that read the panel too would read every card twice.
-   */
-  it('draws the whole card beside each entry, out of the accessibility tree', () => {
+  it('selects a full card by tapping an entry and closes explicitly', () => {
     render(h(Graveyard, { label: 'Your graveyard', cards: pile(2) }));
     fireEvent.click(toggle('Your graveyard, 2 cards'));
-    const rows = nodes(asElement(screen.getByRole('list')).querySelectorAll('.mtg-browser__row'));
-    expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      // A child of the row and a sibling of the button, never a child of it:
-      // an interactive element inside another is the defect
-      // `../src/board/CardSlot.ts` records.
-      const zoom = row.querySelector(':scope > .mtg-zoom');
-      expect(zoom).not.toBeNull();
-      expect(zoom?.getAttribute('aria-hidden')).toBe('true');
-      expect(row.querySelector('.mtg-browser__card .mtg-zoom')).toBeNull();
-      expect(zoom?.querySelector('.mtg-card[data-size="full"]')).not.toBeNull();
-    }
+    const dialog = asElement(screen.getByRole('dialog', { name: 'Your graveyard' }));
+    const preview = (): ElementLike | null => dialog.querySelector('.mtg-card[data-size="full"]');
+    expect(preview()?.getAttribute('aria-label')).toBe(faceAccessibleName(pile(2)[1]!.card));
+    fireEvent.click(entries()[1]!);
+    expect(preview()?.getAttribute('aria-label')).toBe(faceAccessibleName(pile(2)[0]!.card));
+    expect(entries()[1]?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(attribute(toggle('Your graveyard, 2 cards'), 'aria-expanded')).toBe('false');
   });
 
-  /**
-   * The reveal is the battlefield's mechanism rather than a second one: the
-   * same `.mtg-zoom` panel, the same fixed placement, and the same pair of
-   * triggers. `:focus-within` is the half a keyboard uses and a hover-only
-   * affordance never has. jsdom evaluates neither pseudo-class, so this reads
-   * the emitted rule.
-   */
-  it('reveals on focus as well as on hover', () => {
-    expect(CSS).toContain('.mtg-browser__row:hover > .mtg-zoom');
-    expect(CSS).toContain('.mtg-browser__row:focus-within > .mtg-zoom');
+  it('selects the same full card with keyboard focus', () => {
+    render(h(Graveyard, { label: 'Your graveyard', cards: pile(2) }));
+    fireEvent.click(toggle('Your graveyard, 2 cards'));
+    fireEvent.focus(entries()[1]!);
+    expect(entries()[1]?.getAttribute('aria-pressed')).toBe('true');
+    const dialog = asElement(screen.getByRole('dialog'));
+    expect(dialog.querySelector('.mtg-card[data-size="full"]')?.getAttribute('aria-label')).toBe(
+      faceAccessibleName(pile(2)[0]!.card),
+    );
   });
 
   it('scrolls the panel rather than letting it grow', () => {

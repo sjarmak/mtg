@@ -186,6 +186,61 @@ describe('buildManaBase', () => {
       }
     }
   });
+
+  it('gives early 2-drop secondary colors >= 7 sources via hypergeometric marginal castability', () => {
+    const spells = [
+      ...Array.from({ length: 12 }, (_unused, index) => costCard(index, 'U', 1, 3 + (index % 3))),
+      ...Array.from({ length: 5 }, (_unused, index) => costCard(index + 100, 'G', 1, 2)),
+    ];
+    const manaBase = manaBaseFor(spells, ['U', 'G']);
+    expect(manaBase.lands).toHaveLength(17);
+    expect(manaBase.landsByColor.G).toBeGreaterThanOrEqual(7);
+    expect(manaBase.landsByColor.U + manaBase.landsByColor.G).toBe(17);
+  });
+
+  it('keeps a late-game splash to <= 6 sources', () => {
+    const spells = [
+      ...Array.from({ length: 15 }, (_unused, index) => costCard(index, 'U', 1, 2 + (index % 2))),
+      ...Array.from({ length: 3 }, (_unused, index) => costCard(index + 100, 'G', 1, 5 + (index % 2))),
+    ];
+    const manaBase = manaBaseFor(spells, ['U', 'G']);
+    expect(manaBase.lands).toHaveLength(17);
+    expect(manaBase.landsByColor.G).toBeLessThanOrEqual(6);
+  });
+
+  it('credits retained nonbasic dual lands before allocating remaining basics', () => {
+    const simicDual = (index: number): Card =>
+      parseCard({
+        kind: 'land',
+        id: `dual-${String(index)}`,
+        name: `Simic Gate ${String(index)}`,
+        rarity: 'common',
+        set: { code: 'MBT', collectorNumber: 900 + index },
+        producesMana: ['U', 'G'],
+        entryReplacement: { kind: 'entersTapped' },
+      } satisfies CardInput);
+    const spells = [
+      ...Array.from({ length: 12 }, (_unused, index) => costCard(index, 'U', 1, 3)),
+      ...Array.from({ length: 11 }, (_unused, index) => costCard(index + 100, 'G', 1, 2)),
+    ];
+    const duals = [simicDual(1), simicDual(2)];
+    const manaBase = manaBaseFor(spells, ['U', 'G'], [...spells, ...duals]);
+    expect(manaBase.lands).toHaveLength(17);
+    expect(manaBase.landsByColor.U + manaBase.landsByColor.G).toBe(15);
+    expect(manaBase.sourcesByColor.U).toBe(manaBase.landsByColor.U + 2);
+    expect(manaBase.sourcesByColor.G).toBe(manaBase.landsByColor.G + 2);
+
+    const chosenWithRetained = buildChosenManaBase(
+      evaluatePool(spells, DEFAULT_SCORE_WEIGHTS),
+      { U: 7, G: 8 },
+      [...spells, ...duals],
+      CONFIG,
+      duals,
+    );
+    expect(chosenWithRetained.lands).toHaveLength(17);
+    expect(chosenWithRetained.sourcesByColor.U).toBe(9);
+    expect(chosenWithRetained.sourcesByColor.G).toBe(10);
+  });
 });
 
 describe('more colors than a pair', () => {

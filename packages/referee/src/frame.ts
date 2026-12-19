@@ -145,6 +145,8 @@ function frameCombat(state: GameState): readonly string[] {
 /** The question this decision kind actually poses, in the seat's own terms. */
 function questionFor(state: GameState, decision: Decision): string {
   switch (decision.kind) {
+    case 'resolutionChoice':
+      return decision.prompt;
     case 'mulligan':
       return (
         `You are deciding your opening hand (CR 103.4) after ${String(decision.mulligans)} mulligan(s), ` +
@@ -189,6 +191,11 @@ function questionFor(state: GameState, decision: Decision): string {
       return `You have chosen ${String(decision.selected.length)} target(s). Choose another legal target or finish this target list.`;
     case 'damageAllocation':
       return `Divide ${String(decision.total)} damage among the chosen targets. Assign the next positive share.`;
+    case 'miracleReveal':
+      return (
+        'You drew a card with miracle as the first card you drew this turn (CR 702.94a). ' +
+        'Do you reveal it? Revealing lets you cast it for its miracle cost as the linked trigger resolves.'
+      );
     case 'optionalTrigger':
       return (
         'A triggered ability you control says "you may" and is resolving (CR 603.3b). ' +
@@ -196,13 +203,25 @@ function questionFor(state: GameState, decision: Decision): string {
       );
     case 'may':
       return 'A spell says "you may" and is resolving (CR 601.2c). Do you carry it out?';
-    case 'unless':
-      return (
-        `A spell aimed at you says it happens unless you pay ${formatManaCost(decision.cost)} ` +
-        '(CR 118.8), and it is resolving. Do you pay?'
-      );
+    case 'unless': {
+      const parts: string[] = [];
+      const manaText = formatManaCost(decision.cost);
+      if (manaText !== '{0}') parts.push(`pay ${manaText}`);
+      if (decision.lifeCost !== undefined) parts.push(`pay ${String(decision.lifeCost)} life`);
+      if (decision.discardCards !== undefined) {
+        parts.push(
+          decision.discardCards === 1 ? 'discard a card' : `discard ${String(decision.discardCards)} cards`,
+        );
+      }
+      const price = parts.length === 0 ? `pay ${manaText}` : parts.join(' and ');
+      const subject =
+        decision.lifeCost === undefined && decision.discardCards === undefined ? 'A spell' : 'An ability';
+      return `${subject} aimed at you says it happens unless you ${price} (CR 118.8), and it is resolving. Do you pay?`;
+    }
     case 'commanderReturn':
       return 'Do you move your commander to the command zone?';
+    case 'exertChoice':
+      return 'Do you exert this attacking creature?';
     case 'legendRule':
       return (
         `You control ${String(decision.candidates.length)} legendary permanents named ${decision.name} ` +
@@ -222,6 +241,26 @@ function questionFor(state: GameState, decision: Decision): string {
       return `You looked at ${String(decision.cards.length)} card(s). Which go to your graveyard, and in what order do you put the rest on top?`;
     case 'manaColor':
       return `A resolving mana effect offers ${decision.colors.map((color) => `{${color}}`).join(', ')}. Which color do you choose?`;
+    case 'protectionColor':
+      return 'Which color does the resolving protection grant name?';
+    case 'basicLandType':
+      return 'Which basic land type does the resolving effect name?';
+    case 'grantKeyword':
+      return 'Which keyword does the resolving grant name?';
+    case 'dredge':
+      return 'Do you draw a card normally or dredge a card from your graveyard instead?';
+    case 'damageSource':
+      return 'Which source does the resolving damage redirect apply to?';
+    case 'tapOrUntap':
+      return 'Do you tap the permanent, untap it, or leave it as it is?';
+    case 'adjustCounterKind':
+      return 'Do you put another counter of that kind on that permanent or remove one from it?';
+    case 'payEnergy':
+      return 'How much energy do you pay?';
+    case 'payXReveal':
+      return 'How much mana do you pay for X?';
+    case 'linkedExileCreature':
+      return 'Which creature card exiled with this permanent do you put onto the battlefield?';
     case 'topLibraryOrder':
       return `You looked at ${String(decision.cards.length)} cards. In what order do you put them back?`;
     case 'topLibraryShuffle':
@@ -244,6 +283,8 @@ function questionFor(state: GameState, decision: Decision): string {
       return `${String(decision.cards.length)} card(s) in a graveyard match a resolving effect. Which do you take, or do you take none?`;
     case 'battlefieldChoice':
       return `${String(decision.permanents.length)} permanent(s) you control match a mandatory resolving effect. Which do you choose?`;
+    case 'soulbondPair':
+      return `${String(decision.partners.length)} unpaired creature(s) you control may be paired by soulbond (CR 702.95a). Which do you pair, or do you decline?`;
     case 'populate':
       return `${String(decision.tokens.length)} creature token(s) you control may be copied by Populate (CR 701.30). Which do you choose?`;
     case 'entryCopy':
@@ -252,6 +293,8 @@ function questionFor(state: GameState, decision: Decision): string {
       return `${String(decision.permanents.length)} controlled permanent(s) may receive this mandatory entry counter. Which one receives it?`;
     case 'entryAura':
       return `${String(decision.permanents.length)} permanent(s) may legally host this non-targeted Aura entry. Which one does it enter attached to?`;
+    case 'triggerOrder':
+      return `${String(decision.remaining.length)} triggered abilities you control went on hold together. Which goes on the stack next? The last one you put on the stack resolves first.`;
     case 'entryTimestampOrder':
       return `${String(decision.remaining.length)} simultaneous entrants you control still need relative timestamps. Which receives the next timestamp?`;
     case 'entryCharacteristics':
@@ -260,6 +303,14 @@ function questionFor(state: GameState, decision: Decision): string {
       return 'Do you have this permanent enter with its optional +1/+1 counter?';
     case 'entryPayLife':
       return `Do you pay ${String(decision.life)} life as ${lookupObject(state.objects, decision.oid)?.card.name ?? decision.oid} enters?`;
+    case 'entryRevealSubtype':
+      return `Do you reveal a ${decision.subtype} card from your hand as ${lookupObject(state.objects, decision.oid)?.card.name ?? decision.oid} enters?`;
+    case 'entryLandSacrifice':
+      return "Do you sacrifice two untapped lands you control before this land enters, or put it into its owner's graveyard without entering?";
+    case 'entryCreatureType':
+      return 'Which creature type do you choose as this permanent enters?';
+    case 'entryBasicLandType':
+      return 'Which basic land type do you choose as this permanent enters?';
     case 'entryPlayer':
       return 'Which player do you choose as this permanent enters?';
     case 'entryColors':
@@ -284,8 +335,16 @@ function questionFor(state: GameState, decision: Decision): string {
     // permanent's controller, and no CR 701.19 cite for the same reason
     // `graveyardChoice` above has none: the battlefield is a public zone (CR
     // 403.2), so nothing here was revealed either.
+    case 'optionalSacrifice':
+      return 'A resolving ability lets you sacrifice a creature you control; if you do, a separate ability triggers to destroy target creature or planeswalker. Which creature do you sacrifice, or do you decline?';
     case 'permanentSacrifice':
       return `A resolving effect makes you sacrifice a creature you control (CR 701.17a). Which do you sacrifice?`;
+    case 'permanentPiles':
+      return decision.next === null
+        ? 'A resolving effect separated your permanents into two piles (CR 700.3). Which pile do you sacrifice?'
+        : "A resolving effect has you separate a player's permanents into two piles (CR 700.3). Which pile does the next permanent join?";
+    case 'permanentToKeep':
+      return `A resolving effect makes you keep one ${decision.cardType} you control and sacrifice the rest. Which do you keep?`;
     case 'permanentUntap':
       return `A resolving effect lets you choose up to ${String(decision.remaining)} more permanent(s) to untap. Which do you choose, or do you stop?`;
     case 'proliferate':
@@ -293,6 +352,9 @@ function questionFor(state: GameState, decision: Decision): string {
     case 'spellTargets':
       return `A resolving effect lets you keep or replace any legal subset of the targets of spell ${decision.oid}. Which target tuple do you choose?`;
     case 'freeCast':
+      if (state.pendingFreeCast?.rebound === true) {
+        return `Rebound lets you cast card ${decision.oid} from exile without paying its mana cost, or leave it in exile. Which do you choose?`;
+      }
       return decision.optional
         ? `A resolving effect lets you cast card ${decision.oid} transformed without paying its mana cost, or leave it in exile. Which do you choose?`
         : `A resolving effect requires you to cast revealed card ${decision.oid} without paying its mana cost. Which complete declaration do you choose?`;

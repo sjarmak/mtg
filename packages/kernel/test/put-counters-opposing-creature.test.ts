@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { parseCard, safeParseCard, type CardInput } from '@mtg/dsl';
+import {
+  getObject,
+  legalActions,
+  pendingDecision,
+  reduce,
+  reduceAll,
+  scenario,
+  validateAction,
+  type PlayerId,
+} from '@mtg/kernel';
+import { creature, FOREST, lands } from './cards';
+
+const source = (target: string): CardInput =>
+  ({
+    kind: 'artifact',
+    id: 'tst-opposing-counters',
+    name: 'Source',
+    rarity: 'rare',
+    set: { code: 'TST', collectorNumber: 1 },
+    manaCost: { generic: 1 },
+    colors: [],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: {}, tapSelf: true },
+        effects: [{ kind: 'putCounters', counter: 'minusOneMinusOne', count: 2, target: { kind: target } }],
+      },
+    ],
+  }) as unknown as CardInput;
+
+const other = (seat: PlayerId): PlayerId => (seat === 0 ? 1 : 0);
+
+describe('put counters on target creature you do not control', () => {
+  it('validates, and other kinds stay refused', () => {
+    expect(safeParseCard(source('targetCreatureYouDontControl')).ok).toBe(true);
+    expect(safeParseCard(source('targetArtifactOrEnchantment')).ok).toBe(false);
+  });
+
+  it.each([0, 1] as const)(
+    'offers only opposing creatures and counters exactly the chosen one (seat %i)',
+    (seat) => {
+      const card = parseCard(source('targetCreatureYouDontControl'));
+      const state = scenario({
+        active: seat,
+        battlefield: [
+          { card, controller: seat },
+          { card: creature('Grizzly Bears', 3, 3), controller: seat },
+          { card: creature('Hill Giant', 3, 3), controller: other(seat) },
+          { card: creature('Serra Angel', 4, 4), controller: other(seat) },
+          ...lands(FOREST, 1).map((land) => ({ card: land, controller: seat })),
+        ],
+      }).state;
+      const find = (name: string) => state.battlefield.find((id) => getObject(state, id).card.name === name)!;
+      const oid = find('Source');
+      const offered = legalActions(state).filter((a) => a.type === 'activateAbility' && a.oid === oid);
+      const targets = offered.map((a) => (a.type === 'activateAbility' ? a.targets[0] : null));
+      expect(targets).toEqual(
+        expect.arrayContaining([
+          { kind: 'permanent', oid: find('Hill Giant') },
+          { kind: 'permanent', oid: find('Serra Angel') },
+        ]),
+      );
+      expect(targets).toHaveLength(2);
+      const own = {
+        type: 'activateAbility',
+        player: seat,
+        oid,
+        abilityIndex: 0,
+        targets: [{ kind: 'permanent', oid: find('Grizzly Bears') }],
+        sacrifices: [],
+      } as const;
+      expect(validateAction(state, own)).not.toBeNull();
+      const chosen = { ...own, targets: [{ kind: 'permanent', oid: find('Hill Giant') }] } as const;
+      expect(validateAction(state, chosen)).toBeNull();
+      let current = reduce(state, chosen).state;
+      for (let guard = 0; guard < 4 && current.stack.length > 0; guard += 1) {
+        const decision = pendingDecision(current);
+        if (decision?.kind !== 'priority') break;
+        current = reduceAll(current, [{ type: 'passPriority', player: decision.player }]).state;
+      }
+      expect(getObject(current, find('Hill Giant')).counters.minusOneMinusOne).toBe(2);
+      expect(getObject(current, find('Serra Angel')).counters.minusOneMinusOne).toBe(0);
+      expect(getObject(current, find('Grizzly Bears')).counters.minusOneMinusOne).toBe(0);
+    },
+  );
+});

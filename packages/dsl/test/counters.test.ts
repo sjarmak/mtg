@@ -92,11 +92,42 @@ describe('the counter-kind table', () => {
           kind !== 'petrification' &&
           kind !== 'charge' &&
           kind !== 'filibuster' &&
-          kind !== 'level',
+          kind !== 'level' &&
+          kind !== 'unity' &&
+          kind !== 'quest' &&
+          kind !== 'wish' &&
+          kind !== 'lore' &&
+          kind !== 'despair' &&
+          kind !== 'velocity' &&
+          kind !== 'awakening' &&
+          kind !== 'fate' &&
+          kind !== 'eon' &&
+          kind !== 'blaze' &&
+          kind !== 'eyeball' &&
+          kind !== 'silver' &&
+          kind !== 'aim' &&
+          kind !== 'hatchling' &&
+          kind !== 'slime' &&
+          kind !== 'study' &&
+          kind !== 'storage' &&
+          kind !== 'muster' &&
+          kind !== 'gem' &&
+          kind !== 'landmark' &&
+          kind !== 'brick' &&
+          kind !== 'doom' &&
+          kind !== 'arrowhead' &&
+          kind !== 'minusZeroMinusOne' &&
+          kind !== 'hoofprint' &&
+          kind !== 'flood' &&
+          kind !== 'time' &&
+          kind !== 'mannequin' &&
+          kind !== 'gold' &&
+          kind !== 'oil',
       ),
     );
     for (const kind of MODEL_COUNTER_KINDS) expect(ModelCounterKindSchema.parse(kind)).toBe(kind);
     expect(ModelCounterKindSchema.parse('saberHorn')).toBe('horn');
+    expect(ModelCounterKindSchema.safeParse('landmark').success).toBe(false);
     expect(ModelCounterKindSchema.safeParse('phylactery').success).toBe(false);
     expect(ModelCounterKindSchema.safeParse('defense').success).toBe(false);
     expect(ModelCounterKindSchema.safeParse('pressure').success).toBe(false);

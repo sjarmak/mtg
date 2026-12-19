@@ -43,6 +43,7 @@ import type { IgnoredCard } from './ignored-cards';
 import type { TriggerYield } from './trigger-yields';
 import type { Pace } from '../../motion/pace';
 import type { HandOrder } from './hand-order';
+import type { ReadPacePreference } from './read-pace';
 
 /**
  * What the step bar needs: where the game is, whose turn it is, and what it may
@@ -92,6 +93,7 @@ export interface StepBarInput {
    */
   readonly pace?: Pace | undefined;
   readonly onPace?: ((next: Pace) => void) | undefined;
+  readonly readPace?: ReadPacePreference | undefined;
   /** The viewer's hand order (issue 332), passed through under the same rule. */
   readonly handOrder?: HandOrder | undefined;
   readonly onHandOrder?: ((next: HandOrder) => void) | undefined;
@@ -144,6 +146,7 @@ export function stepBar(input: StepBarInput): ReactElement | null {
     ...(input.onClearTriggerYield === undefined ? {} : { onClearTriggerYield: input.onClearTriggerYield }),
     ...(input.handOrder === undefined ? {} : { handOrder: input.handOrder }),
     ...(input.onHandOrder === undefined ? {} : { onHandOrder: input.onHandOrder }),
+    ...(input.readPace === undefined ? {} : { readPace: input.readPace }),
     ...(input.ignoredCards === undefined ? {} : { ignoredCards: input.ignoredCards }),
     ...(input.onClearIgnoredCard === undefined ? {} : { onClearIgnoredCard: input.onClearIgnoredCard }),
   });

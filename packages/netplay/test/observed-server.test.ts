@@ -115,6 +115,52 @@ async function seated(base: string): Promise<ObservedStart> {
 }
 
 describe('POST /api/observed', () => {
+  it('does not return the old decision from a snapshot while a move is settling', async () => {
+    const original = scriptBackend({ clock: 4 });
+    let entered: () => void = () => {};
+    let release: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const observed = createObservedDealer({
+      backend: {
+        ...original,
+        open: async (table) => {
+          const opened = await original.open(table);
+          if (!opened.ok) return opened;
+          return {
+            ok: true,
+            session: {
+              ...opened.session,
+              submit: async (move) => {
+                entered();
+                await held;
+                return opened.session.submit(move);
+              },
+            },
+          };
+        },
+      },
+      formats: ['toy'],
+      clock: fakeClock(),
+    });
+    const base = await start(observed);
+    const opened = await seated(base);
+    const path = `/api/observed/${opened.seats.host}`;
+    const moving = post(base, `${path}/moves`, { protocol: OBSERVED_TABLE_PROTOCOL, move: 'advance' });
+    try {
+      await started;
+      expect((await fetch(`${base}${path}`)).status).toBe(409);
+    } finally {
+      release();
+      await moving;
+    }
+    expect((await frame(base, opened.seats.host)).phase).toMatchObject({ transcriptLength: 2 });
+  });
+
   it('opens with the requested guest deck already seated', async () => {
     const base = await start(dealer());
     const response = await post(base, '/api/observed', { ...OPEN, deck: GUEST_DECK });

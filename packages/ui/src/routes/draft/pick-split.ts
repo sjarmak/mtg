@@ -22,7 +22,7 @@
  * outlives whatever wrote it, and an entry whose position now holds a different
  * card is dropped rather than applied to a card nobody moved.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { readStored, writeStored } from '../deck/local-store';
 
@@ -121,13 +121,16 @@ export function usePickSplit(draftKey: string | undefined, keys: readonly string
   const read = (key: string | undefined): readonly SideboardEntry[] =>
     key === undefined ? [] : (readPickSplit(key) ?? []);
   const [held, setHeld] = useState(() => ({ key: draftKey, sideboard: read(draftKey) }));
+  const latest = useRef(held);
   const sideboard = held.key === draftKey ? held.sideboard : read(draftKey);
   return {
     sideboard: sideboardPositions(sideboard, keys),
     place: (entry, destination): void => {
-      const next = placePick(sideboard, entry, destination);
-      setHeld({ key: draftKey, sideboard: next });
-      if (draftKey !== undefined) writePickSplit(draftKey, next);
+      const previous = latest.current.key === draftKey ? latest.current.sideboard : read(draftKey);
+      const next = { key: draftKey, sideboard: placePick(previous, entry, destination) };
+      latest.current = next;
+      setHeld(next);
+      if (draftKey !== undefined) writePickSplit(draftKey, next.sideboard);
     },
   };
 }

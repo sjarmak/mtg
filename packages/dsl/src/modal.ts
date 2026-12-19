@@ -48,6 +48,7 @@ import { z } from 'zod';
 import { CardEffectSchema } from './effects';
 import type { Effect } from './effects';
 import type { Card } from './card';
+import { SUBTYPE_PATTERN } from './vocabulary';
 
 export const MIN_MODES = 2;
 export const MAX_MODES = 6;
@@ -58,6 +59,7 @@ export const MAX_MODES = 6;
  * `validate/effects.ts`).
  */
 export const ModeSchema = z.strictObject({
+  flavorWord: z.string().min(1).optional(),
   effects: z.array(CardEffectSchema).min(1),
 });
 export type Mode = z.infer<typeof ModeSchema>;
@@ -71,23 +73,133 @@ export const ModesSchema = z.array(ModeSchema).min(MIN_MODES).max(MAX_MODES);
 export type Modes = z.infer<typeof ModesSchema>;
 
 export const ModeRangeSchema = z.strictObject({
-  min: z.union([z.literal(0), z.literal(1)]),
+  min: z.int().min(0).max(MAX_MODES),
   max: z.int().min(1).max(MAX_MODES),
+  /** CR 700.2d: "You may choose the same mode more than once." (Confluences, Unite the Coalition). */
+  allowRepeat: z.literal(true).optional(),
 });
 export type ModeRange = z.infer<typeof ModeRangeSchema>;
 
-/** Ranged spells record a bit set of distinct modes in printed order. Choose-one
- * spells keep their original zero-based index, including in existing replays. */
+/** CR 700.2: conditional extra-mode unlock ("Choose one. If <condition>, [you may] choose <both|two|any number> instead."). */
+export const ModalBonusConditionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('controlCommander') }),
+  z.strictObject({ kind: z.literal('controlSubtype'), subtype: z.string().regex(SUBTYPE_PATTERN) }),
+  z.strictObject({ kind: z.literal('controlArtifactAndEnchantment') }),
+  z.strictObject({ kind: z.literal('kicked') }),
+  z.strictObject({ kind: z.literal('descendedThisTurn'), printedReminder: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal('opponentGraveyardAtLeast'), count: z.int().min(1).max(20) }),
+]);
+export type ModalBonusCondition = z.infer<typeof ModalBonusConditionSchema>;
+
+export const ModalBonusSchema = z.strictObject({
+  condition: ModalBonusConditionSchema,
+  unlockedMax: z.union([z.literal(2), z.literal('anyNumber')]),
+  optional: z.boolean(),
+});
+export type ModalBonus = z.infer<typeof ModalBonusSchema>;
+
+/**
+ * CR 700.2 / CR 601.2b: conditional modal upgrade ("Choose one. If <condition>,
+ * [you may ]choose <both / two / any number> instead."), used by Commander Wills,
+ * Inscriptions (Kicker), Flame of Anor, Soul Transfer, Molten Collapse, See Double.
+ */
+export const ConditionalModesSchema = z.strictObject({
+  condition: z.enum([
+    'controlCommander',
+    'kicked',
+    'controlWizard',
+    'controlArtifactAndEnchantment',
+    'descendedThisTurn',
+    'opponentGraveyardAtLeastEight',
+    'additionalCostPaid',
+  ]),
+  min: z.int().min(1).max(MAX_MODES),
+  max: z.int().min(2).max(MAX_MODES),
+  optional: z.literal(true).optional(),
+  printedReminder: z.literal(true).optional(),
+});
+export type ConditionalModes = z.infer<typeof ConditionalModesSchema>;
+
+/**
+ * Enumerates canonical base-`modeCount` encodings for `pickCount` repeatable mode
+ * choices in non-decreasing printed order (CR 700.2c).
+ */
+export function repeatableModeChoices(modeCount: number, pickCount: number): readonly number[] {
+  if (modeCount < MIN_MODES || pickCount < 1) return [];
+  const results: number[] = [];
+  const walk = (depth: number, minIndex: number, acc: number, factor: number): void => {
+    if (depth === pickCount) {
+      results.push(acc);
+      return;
+    }
+    for (let index = minIndex; index < modeCount; index += 1) {
+      walk(depth + 1, index, acc + index * factor, factor * modeCount);
+    }
+  };
+  walk(0, 0, 0, 1);
+  return results;
+}
+
+function decodeRepeatableModes(
+  modes: readonly Mode[],
+  choice: number,
+  pickCount: number,
+): readonly Mode[] | undefined {
+  const base = modes.length;
+  const maxChoice = base ** pickCount;
+  if (!Number.isInteger(choice) || choice < 0 || choice >= maxChoice) return undefined;
+  const selected: Mode[] = [];
+  let rem = choice;
+  let prev = 0;
+  for (let i = 0; i < pickCount; i += 1) {
+    const idx = rem % base;
+    rem = Math.floor(rem / base);
+    if (idx < prev) return undefined;
+    prev = idx;
+    const mode = modes[idx];
+    if (mode === undefined) return undefined;
+    selected.push(mode);
+  }
+  return selected;
+}
+
+/** Ranged, `modalBonus`, and `conditionalModes` spells record a bit set of distinct modes in printed order.
+ * Repeatable-mode spells (CR 700.2d) record a canonical non-decreasing base-`modes.length` tuple.
+ * Choose-one spells keep their original zero-based index, including in existing replays.
+ * Entwine spells (CR 702.42) use `choice === modes.length` to select all modes. */
 export function selectedSpellModes(card: Card, choice: number): readonly Mode[] | undefined {
   const { modes, modeRange } = card;
   if (modes === undefined || !Number.isInteger(choice) || choice < 0) return undefined;
-  if (modeRange === undefined) {
-    const mode = modes[choice];
-    return mode === undefined ? undefined : [mode];
+  if (modeRange !== undefined) {
+    if (modeRange.allowRepeat === true) {
+      if (modeRange.min !== modeRange.max) return undefined;
+      return decodeRepeatableModes(modes, choice, modeRange.min);
+    }
+    if (choice >= 2 ** modes.length) return undefined;
+    const selected = modes.filter((_, index) => (choice & (1 << index)) !== 0);
+    return selected.length < modeRange.min || selected.length > modeRange.max ? undefined : selected;
   }
-  if (choice >= 2 ** modes.length) return undefined;
-  const selected = modes.filter((_, index) => (choice & (1 << index)) !== 0);
-  return selected.length < modeRange.min || selected.length > modeRange.max ? undefined : selected;
+  const modalBonus = card.kind === 'instant' || card.kind === 'sorcery' ? card.modalBonus : undefined;
+  if (modalBonus !== undefined) {
+    if (choice === 0 || choice >= 2 ** modes.length) return undefined;
+    const selected = modes.filter((_, index) => (choice & (1 << index)) !== 0);
+    const maxAllowed = modalBonus.unlockedMax === 'anyNumber' ? modes.length : modalBonus.unlockedMax;
+    return selected.length < 1 || selected.length > maxAllowed ? undefined : selected;
+  }
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.conditionalModes !== undefined) {
+    if (choice >= 2 ** modes.length) return undefined;
+    const selected = modes.filter((_, index) => (choice & (1 << index)) !== 0);
+    return selected.length < 1 || selected.length > card.conditionalModes.max ? undefined : selected;
+  }
+  if (
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.entwine !== undefined &&
+    choice === modes.length
+  ) {
+    return modes;
+  }
+  const mode = modes[choice];
+  return mode === undefined ? undefined : [mode];
 }
 
 /**

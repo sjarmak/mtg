@@ -6,7 +6,7 @@ import { BASICS_CAPTION, BasicsPanel, SUGGEST_BASICS_LABEL } from '../../src/rou
 
 const COUNTS = { W: 5, U: 4, B: 3, R: 2, G: 1 } as const;
 
-function panel(symbols: 'original' | 'local', chosen = true): string {
+function panel(symbols: 'original' | 'local', chosen = true, collapsible = false): string {
   return renderToStaticMarkup(
     h(BasicsPanel, {
       deck: { lands: Array.from({ length: 15 }), manaBase: { landsByColor: COUNTS } },
@@ -14,11 +14,23 @@ function panel(symbols: 'original' | 'local', chosen = true): string {
       onAdjustBasics: () => undefined,
       onSuggestBasics: () => undefined,
       symbols,
+      collapsible,
     }),
   );
 }
 
 describe('the mana-base land identities', () => {
+  it('offers an optional closed land editor while leaving the default expanded', () => {
+    const collapsed = panel('original', true, true);
+    expect(collapsed).toMatch(/<details[^>]*>/);
+    expect(collapsed).not.toMatch(/<details[^>]*\bopen/);
+    expect(collapsed).toContain('<summary');
+    expect(collapsed).toContain('Lands');
+    expect(collapsed).toContain('15');
+    expect(collapsed).toContain('aria-label="Add an Island"');
+    expect(panel('original')).not.toContain('<details');
+  });
+
   it('uses the five drawn offline mana glyphs with complete land names', () => {
     const html = panel('original');
     for (const [color, land] of [
@@ -66,6 +78,6 @@ describe('the mana base suggest control', () => {
     const tag = /<button[^>]*>Suggest<\/button>/.exec(html)?.[0] ?? '';
     expect(tag).not.toContain('disabled');
     expect(tag).not.toContain('aria-describedby');
-    expect(html).toContain(`>${BASICS_CAPTION.chosen}<`);
+    expect(html).not.toContain('mtg-manabar__note');
   });
 });

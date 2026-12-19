@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COMMANDER_RULES, scriptBackend } from '@mtg/engine';
 import type { ObservedSession, SessionSpec } from '@mtg/engine';
-import { botSeat, choose, createSession, humanSeat } from '@mtg/kernel';
+import { agentView, botSeat, choose, chooseAction, createSession, humanSeat } from '@mtg/kernel';
 import type { Choice, GameResult, GameSetup, Seat } from '@mtg/kernel';
 import { NETPLAY_PROTOCOL } from '@mtg/netplay';
 import type {
@@ -22,6 +22,7 @@ import type {
   ObservedGameCapture,
 } from '@mtg/netplay';
 import { FIXTURE_DECK_RW, FIXTURE_DECK_UB, greedyBot } from '@mtg/sim';
+import { strongBot } from '@mtg/sim/strong';
 import { GameplayIndexRowSchema, GameplayRecordSchema } from '../../src/routes/replay/gameplay-record';
 import type { SetIdentitySource } from '../../tools/gameplay-identity';
 import { gameplayId, gameplayRecorder } from '../../tools/gameplay-recorder';
@@ -41,18 +42,26 @@ interface Played {
   readonly result: GameResult;
 }
 
-function playedGame(): Played {
+function playedGame(policy: 'greedy' | 'strong' = 'greedy'): Played {
   const setup: GameSetup = {
-    seed: 'gameplay/recorder/human-vs-greedy',
+    seed: policy === 'strong' ? 'gameplay/recorder/strong-0' : 'gameplay/recorder/human-vs-greedy',
     decks: [FIXTURE_DECK_RW, FIXTURE_DECK_UB],
     startingPlayer: 0,
-    maximumTurns: 4,
+    maximumTurns: policy === 'strong' ? 8 : 4,
   };
-  const seats: readonly [Seat, Seat] = [humanSeat('One'), botSeat(greedyBot('greedy-ub'))];
+  const bot =
+    policy === 'strong'
+      ? strongBot('greedy-ub', { ownDeck: FIXTURE_DECK_UB.cards, opponentPool: FIXTURE_DECK_RW.cards })
+      : greedyBot('greedy-ub');
+  const seats: readonly [Seat, Seat] = [humanSeat('One'), botSeat(bot)];
   let session = createSession(setup, seats);
-  for (let guard = 0; session.result === null; guard += 1) {
+  const pilot = greedyBot('human');
+  for (let guard = 0; session.pending !== null; guard += 1) {
     if (guard > 2000) throw new Error('the played game did not end');
-    session = choose(session, 0);
+    session =
+      policy === 'strong'
+        ? chooseAction(session, pilot.decide(agentView(session.state, 0, session.pending, 'test')))
+        : choose(session, 0);
   }
   if (session.result === null) throw new Error('unreachable');
   return { setup, seats, choices: session.choices, result: session.result };
@@ -220,7 +229,7 @@ describe('recording a kernel table', () => {
 });
 
 describe('recording a browser game', () => {
-  it('rebuilds the bot as the greedy bot, reproduces the game, and records it as browser-kernel', async () => {
+  it('replays a legacy finish with no policy using the greedy bot', async () => {
     const recorded = await recorder.record(wireCapture());
     expect(recorded).toEqual({ ok: true, id: '20260916T235958Z-uuid-1' });
     const text = await recorder.read('20260916T235958Z-uuid-1');
@@ -230,6 +239,21 @@ describe('recording a browser game', () => {
     expect(record.seats.map((seat) => seat.kind)).toEqual(['human', 'kernel-bot']);
     expect(record.result).toEqual(PLAYED.result);
   });
+
+  it('saves a strong finish that does not replay with the legacy greedy policy', async () => {
+    const { setup, choices, result } = playedGame('strong');
+    const { decks: _decks, ...wireSetup } = setup;
+    const legacy = await recorder.record(wireCapture({ setup: wireSetup, choices, result }));
+    expect(legacy).toMatchObject({ ok: false, code: 'invalid-choice' });
+    const recorded = await recorder.record(
+      wireCapture({ setup: wireSetup, choices, result, botPolicy: 'strong' }),
+    );
+    if (!recorded.ok) throw new Error(recorded.message);
+    const text = await recorder.read(recorded.id);
+    const record = GameplayRecordSchema.parse(JSON.parse(text ?? ''));
+    expect(record.id).toBe(recorded.id);
+    expect(record.result).toEqual(result);
+  }, 30_000);
 
   it('refuses a claimed result the replay disagrees with', async () => {
     const winner = PLAYED.result.winner === 0 ? 1 : 0;

@@ -190,14 +190,16 @@ describe('a land in play says which mana it makes', () => {
     expect([...ART_REGIONS]).toEqual(['art', 'title']);
   });
 
-  it('is the tile only, so no other face gains a symbol it did not draw before', () => {
-    for (const size of ['board', 'full'] as const) {
-      expect(tile(island(), size), `the ${size} face drew a land pip`).not.toContain('mtg-card__mana');
+  it('identifies a board land without adding a mana overlay to full land faces or to creatures', () => {
+    const board = tile(island(), 'board');
+    expect(board).toMatch(/class="mtg-card__mana" aria-hidden="true"><abbr\b[^>]*data-symbol="\{U\}"/);
+    expect(board).toContain('aria-label="Island. Basic Land — Island. Produces blue mana."');
+    expect(board).toContain('data-region="title"');
+    expect(board).toContain('data-region="type"');
+    expect(tile(island(), 'full')).not.toContain('mtg-card__mana');
+    for (const size of ['art', 'board', 'full'] as const) {
+      expect(tile(creature(), size), `a ${size} creature drew a land pip`).not.toContain('mtg-card__mana');
     }
-    // And a permanent that is not a land never draws one at any size, which is
-    // what makes the symbol a statement about the card rather than about the
-    // tile it happens to be in.
-    expect(tile(creature()), 'a creature drew a land pip').not.toContain('mtg-card__mana');
   });
 });
 

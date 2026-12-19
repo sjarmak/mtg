@@ -95,6 +95,69 @@ describe('rankColorPairs', () => {
       }
     }
   });
+
+  it('ranks legal pairs with enough playables ahead of shallow pairs that omit negative tail cards', () => {
+    const weakVanilla = (index: number, color: Color): Card => {
+      const cost: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      cost[color] = 1;
+      return parseCard({
+        kind: 'creature',
+        id: `weak-${color.toLowerCase()}-${String(index)}`,
+        name: `Weak ${color} ${String(index)}`,
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: 200 + index },
+        manaCost: { generic: 6, ...cost },
+        colors: [color],
+        power: 1,
+        toughness: 1,
+      } satisfies CardInput);
+    };
+
+    // WB has only 20 strong cards (shallow, avoids negative tail); BG has 26 cards
+    // including weak negative-scored tail cards. BG must still win because it fills 23.
+    const pool: Card[] = [
+      ...Array.from({ length: 9 }, (_unused, index) => payoff(index, 'W')),
+      ...Array.from({ length: 11 }, (_unused, index) => payoff(index + 20, 'B')),
+      ...Array.from({ length: 15 }, (_unused, index) => weakVanilla(index + 40, 'G')),
+    ];
+    const ranked = rankColorPairs(evaluatePool(pool, DEFAULT_SCORE_WEIGHTS), 23);
+    const bg = ranked.find((entry) => entry.key === 'BG');
+    const wb = ranked.find((entry) => entry.key === 'WB');
+    expect(bg?.playableCount).toBe(26);
+    expect(wb?.playableCount).toBe(20);
+    expect(wb?.topScore).toBeGreaterThan(bg?.topScore ?? Number.POSITIVE_INFINITY);
+    expect(ranked[0]?.key).toBe('BG');
+  });
+
+  it('ranks deeper shallow pairs ahead of shallower ones when no pair reaches spellCount', () => {
+    const weakVanilla = (index: number, color: Color): Card => {
+      const cost: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+      cost[color] = 1;
+      return parseCard({
+        kind: 'creature',
+        id: `shallow-weak-${color.toLowerCase()}-${String(index)}`,
+        name: `Shallow Weak ${color} ${String(index)}`,
+        rarity: 'common',
+        set: { code: 'TST', collectorNumber: 400 + index },
+        manaCost: { generic: 6, ...cost },
+        colors: [color],
+        power: 1,
+        toughness: 1,
+      } satisfies CardInput);
+    };
+
+    // WU has 6 strong cards; BG has 18 cards (some negative-scored). Neither hits 23,
+    // so BG must rank ahead of WU to minimize off-pair fallback.
+    const pool: Card[] = [
+      ...Array.from({ length: 3 }, (_unused, index) => payoff(index, 'W')),
+      ...Array.from({ length: 3 }, (_unused, index) => payoff(index + 10, 'U')),
+      ...Array.from({ length: 4 }, (_unused, index) => payoff(index + 20, 'B')),
+      ...Array.from({ length: 14 }, (_unused, index) => weakVanilla(index + 30, 'G')),
+    ];
+    const ranked = rankColorPairs(evaluatePool(pool, DEFAULT_SCORE_WEIGHTS), 23);
+    expect(ranked[0]?.key).toBe('BG');
+    expect(ranked[0]?.playableCount).toBe(18);
+  });
 });
 
 describe('playablesFor', () => {

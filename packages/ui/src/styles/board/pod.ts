@@ -188,7 +188,10 @@ ${TABLE} .mtg-board__opponents { flex: 2 1 auto; min-height: 0; }
 .mtg-pod-tile .mtg-command .mtg-zone { padding-block: 2px; }
 .mtg-pod-tile .mtg-command .mtg-zone__body { padding-block: 0; }
 .mtg-pod-tile .mtg-command .mtg-zone__empty { white-space: normal; overflow-wrap: anywhere; }
-.mtg-pod-tile .mtg-command .mtg-zone:not([data-empty='true']) > .mtg-zone__head {
+/* Give the in-play tally the strip's full width, just like a visible commander.
+   Squeezing it beside the heading let its wrapped text consume the card well. */
+.mtg-pod-tile .mtg-command .mtg-zone[data-empty='true'] { flex-direction: column; align-items: stretch; }
+.mtg-pod-tile .mtg-command .mtg-zone > .mtg-zone__head {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .mtg-pod-tile .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) {

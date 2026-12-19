@@ -6,84 +6,56 @@
   "forgeVersion": "2.0.14",
   "builds": [
     {
-      "sourceCodes": [
-        "SCD"
-      ],
+      "sourceCodes": ["SCD"],
       "sourceSha256": "c1694b761d3b0ffd3440be2ba14ea5514cb5cccf9f4c4dbd5ed13b325bbc36d6",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 337,
       "elapsedMs": 1167.459596
     },
     {
-      "sourceCodes": [
-        "C17",
-        "ALA",
-        "C13",
-        "CMA",
-        "C16",
-        "CMM"
-      ],
+      "sourceCodes": ["C17", "ALA", "C13", "CMA", "C16", "CMM"],
       "sourceSha256": "564e567bd53812d7adeec53c246fcd2cadc5fc33b820eb3bc4746d0fa9ccde2c",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 1789,
       "elapsedMs": 18990.557962
     },
     {
-      "sourceCodes": [
-        "KHC",
-        "KHM"
-      ],
+      "sourceCodes": ["KHC", "KHM"],
       "sourceSha256": "92eb93af33ab25041739f821c1374dac9c9156a3a3b659e8ae98b661c5b06632",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 73,
       "elapsedMs": 1107.714606
     },
     {
-      "sourceCodes": [
-        "LCC",
-        "LCI",
-        "PIP"
-      ],
+      "sourceCodes": ["LCC", "LCI", "PIP"],
       "sourceSha256": "afba3d3abea31d26890f9b7103eeb8eafadb0b6d605da59539180dd63a326171",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 158,
       "elapsedMs": 1141.108385
     },
     {
-      "sourceCodes": [
-        "MIC",
-        "MID"
-      ],
+      "sourceCodes": ["MIC", "MID"],
       "sourceSha256": "cae1647f811b18194036ff5f3132d71360e1d37466f252a70184a27f7b93d651",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 75,
       "elapsedMs": 1047.597319
     },
     {
-      "sourceCodes": [
-        "EOC",
-        "EOE"
-      ],
+      "sourceCodes": ["EOC", "EOE"],
       "sourceSha256": "7d1cb66c2eb121a5f5553f9424d646859facac78695de44063c275fb0018b98f",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 87,
       "elapsedMs": 573.8580460000001
     },
     {
-      "sourceCodes": [
-        "ECC",
-        "ECL"
-      ],
+      "sourceCodes": ["ECC", "ECL"],
       "sourceSha256": "d5ea09ee68cd23027f23e9af3165d4224558e86a7ba2850d0fdbcdbcf16e0ec5",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 89,
       "elapsedMs": 1279.378891
     },
     {
-      "sourceCodes": [
-        "TDC",
-        "TDM"
-      ],
+      "sourceCodes": ["TDC", "TDM"],
       "sourceSha256": "be6a5c09aad1e93890666b2084276ddf67685e6df272c765bb1403ee251172d3",
       "archiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
       "scriptReads": 88,

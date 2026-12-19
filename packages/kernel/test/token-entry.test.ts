@@ -135,6 +135,34 @@ function tokenOid(state: GameState): ObjectId {
 }
 
 describe('a token entering the battlefield', () => {
+  it('creates the token tapped only when the creating instruction says so', () => {
+    const maker = sorcery(
+      'Call the Tapped Guard',
+      [
+        {
+          kind: 'createToken',
+          count: 1,
+          token: {
+            name: 'Guard',
+            power: 2,
+            toughness: 2,
+            colors: ['R'],
+            subtypes: ['Soldier'],
+            keywords: [],
+            entersTapped: true,
+          },
+        },
+      ],
+      { generic: 1, R: 1 },
+    );
+    const tapped = castAndResolve(board(maker));
+    const ordinary = castAndResolve(board());
+    const token = tokenOid(tapped.state);
+    expect(lookupObject(tapped.state.objects, token)?.tapped).toBe(true);
+    expect(lookupObject(ordinary.state.objects, tokenOid(ordinary.state))?.tapped).toBe(false);
+    expect(eventsOfType(tapped.events, 'permanentEntered').map((event) => event.oid)).toContain(token);
+  });
+
   it('emits permanentEntered, the event a triggered ability reads', () => {
     const result = castAndResolve(board());
     const token = tokenOid(result.state);

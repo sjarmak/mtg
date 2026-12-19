@@ -143,13 +143,10 @@ describe('the stack zone', () => {
   });
 
   it('carries the rule it enforces as its description, not as printed chrome', () => {
-    // The words moved off the face when the block became a 32px strip: a
-    // standing rule would have taken about a third of the row from the objects
-    // it is drawing. They are still said, as the group's description, which is
-    // what a `title` beside an `aria-label` becomes.
     render(h(StackZone, { entries: [{ key: 'a', card: BOLT, controller: 'You' }] }));
     const strip = screen.getByLabelText('Stack') as unknown as ElementLike;
-    expect(strip.getAttribute('title')).toBe(STACK_NOTE);
+    expect(strip.getAttribute('aria-description')).toBe(STACK_NOTE);
+    expect(strip.getAttribute('title')).toBeNull();
     expect(textOf(strip)).not.toContain(STACK_NOTE);
   });
 

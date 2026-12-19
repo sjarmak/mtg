@@ -2,13 +2,15 @@
 #
 # These are captured transport payloads, not source: `@mtg/llm`'s claude-cli
 # fixtures came from real probe runs, `@mtg/setgen`'s came from one live
-# generation, and `@mtg/referee`'s is the one live ruling that package replays.
+# generation, `@mtg/referee`'s is the one live ruling that package replays, and
+# `@mtg/draft-export`'s card-role recordings came from one labeling run (#305).
 # Reformatting them would break the claim that what is on disk is what the
 # provider actually returned, and `npm run format` was failing on three of them.
 packages/llm/test/fixtures/
 packages/setgen/fixtures/
 packages/referee/fixtures/
 packages/cube/fixtures/
+packages/draft-export/fixtures/llm-card-roles/
 
 # Written by `decklab --artifact`, byte-for-byte as the tool emits it. Formatting
 # it here would put `npm run format` and every rebuild of the deck in a loop.
@@ -59,3 +61,7 @@ packages/ui/public/formats/
 packages/ui/data/akh-hou-complete-coverage-plan-v6.json
 
 packages/data/data/reference-builds/
+
+# `@mtg/llm` fixture recordings for the printed card-role labeler, kept
+# byte-for-byte as the provider returned them, like the fixtures above.
+packages/draft-export/fixtures/

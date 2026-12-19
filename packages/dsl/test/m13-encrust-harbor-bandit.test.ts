@@ -68,6 +68,7 @@ describe('Harbor Bandit self referent', () => {
       'targetCreatureYouControl',
       'selfCreature',
       'thatCreature',
+      'noTarget',
     ]);
     expect(renderOracleText(parseCard(HARBOR_BANDIT))).toBe(
       "As long as you control an Island, Harbor Bandit gets +1/+1.\n{1}{U}: This creature can't be blocked this turn.",

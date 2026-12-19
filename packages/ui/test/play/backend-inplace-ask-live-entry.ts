@@ -39,10 +39,12 @@ function object(oid: string, name: string, typeLine: string): ObjectView {
 
 interface Evidence {
   readonly moves: string[];
+  before?: readonly number[];
 }
 
 interface ElementLike {
   readonly textContent: string | null;
+  getBoundingClientRect(): { readonly height: number };
   click(): void;
   scrollIntoView(options: { readonly block: 'center' }): void;
   setAttribute(name: string, value: string): void;
@@ -70,7 +72,7 @@ function source(card: ObjectView, move: string, color: string): MoveOption {
 
 async function main(): Promise<void> {
   const browser = (globalThis as typeof globalThis & { readonly window: BrowserLike }).window;
-  const scenario = browser.mtgScenario === 'payment' ? 'payment' : 'shockland';
+  const scenario = browser.mtgScenario ?? 'shockland';
   const opened = await scriptBackend({ clock: 3 }).open(TABLE);
   if (!opened.ok) throw new Error(opened.error.message);
   const base = opened.session;
@@ -91,7 +93,7 @@ async function main(): Promise<void> {
     power: 5,
     toughness: 3,
   };
-  const held = scenario === 'payment' ? thragtusk : pool;
+  const held = scenario === 'shockland' ? pool : thragtusk;
   const battlefield = scenario === 'payment' ? [rofellos, forestA, forestB, island] : [forestA];
   const seat = (hand: readonly ObjectView[]) => ({
     ...base.view.seats[0],
@@ -113,59 +115,81 @@ async function main(): Promise<void> {
     source(island, 'mana-source-128-0-U', 'U'),
   ];
   const question: ObservedSession =
-    scenario === 'payment'
+    scenario === 'target'
       ? {
           ...base,
           submitted: 1,
-          view: after,
+          view,
           decision: {
             seat: 0,
-            kind: 'mana-payment',
-            prompt: 'Pay for Thragtusk: {4}{G}',
-            options: [...sources, { id: 'mana-payment-cancel', text: 'Cancel mana payment', targets: [] }],
+            kind: 'target',
+            prompt: 'Choose a Forest',
             complete: true,
-          },
-          play: {
-            turnStep: 'precombatMain',
-            passPriority: null,
-            concede: null,
-            objectActions: sources.map((option, index) => ({
-              oid: option.targets[0]!.oid,
-              move: option.id,
-              category: 'mana' as const,
-              manaOutput: index === 3 ? ('U' as const) : ('G' as const),
-            })),
-            automatic: { move: 'mana-payment-cancel', reason: 'mana-payment-cancel' },
-          },
-          submit: record,
-        }
-      : {
-          ...base,
-          submitted: 1,
-          view: after,
-          decision: {
-            seat: 0,
-            kind: 'optional-cost',
-            prompt: 'As Breeding Pool enters, pay 2 life?',
             options: [
               {
-                id: 'optional-cost-pay-life-2',
-                text: 'Pay 2 life for Breeding Pool to enter untapped',
-                targets: [],
+                id: 'choose-forest',
+                text: 'Choose Forest',
+                targets: [{ oid: forestA.oid, name: forestA.name }],
               },
-              { id: 'optional-cost-decline', text: 'Have Breeding Pool enter tapped', targets: [] },
+              { id: 'cancel-target', text: 'Cancel', targets: [] },
             ],
-            complete: true,
           },
-          play: {
-            turnStep: 'precombatMain',
-            passPriority: null,
-            concede: null,
-            objectActions: [],
-            automatic: null,
-          },
+          play: { turnStep: 'precombatMain', passPriority: null, concede: null, objectActions: [] },
           submit: record,
-        };
+        }
+      : scenario === 'payment'
+        ? {
+            ...base,
+            submitted: 1,
+            view: after,
+            decision: {
+              seat: 0,
+              kind: 'mana-payment',
+              prompt: 'Pay for Thragtusk: {4}{G}',
+              options: [...sources, { id: 'mana-payment-cancel', text: 'Cancel mana payment', targets: [] }],
+              complete: true,
+            },
+            play: {
+              turnStep: 'precombatMain',
+              passPriority: null,
+              concede: null,
+              objectActions: sources.map((option, index) => ({
+                oid: option.targets[0]!.oid,
+                move: option.id,
+                category: 'mana' as const,
+                manaOutput: index === 3 ? ('U' as const) : ('G' as const),
+              })),
+              automatic: { move: 'mana-payment-cancel', reason: 'mana-payment-cancel' },
+            },
+            submit: record,
+          }
+        : {
+            ...base,
+            submitted: 1,
+            view: after,
+            decision: {
+              seat: 0,
+              kind: 'optional-cost',
+              prompt: 'As Breeding Pool enters, pay 2 life?',
+              options: [
+                {
+                  id: 'optional-cost-pay-life-2',
+                  text: 'Pay 2 life for Breeding Pool to enter untapped',
+                  targets: [],
+                },
+                { id: 'optional-cost-decline', text: 'Have Breeding Pool enter tapped', targets: [] },
+              ],
+              complete: true,
+            },
+            play: {
+              turnStep: 'precombatMain',
+              passPriority: null,
+              concede: null,
+              objectActions: [],
+              automatic: null,
+            },
+            submit: record,
+          };
   const handMove = scenario === 'payment' ? 'ability-122-0' : 'ability-121-0';
   const priority: ObservedSession = {
     ...base,
@@ -175,7 +199,14 @@ async function main(): Promise<void> {
       prompt: 'You have priority',
       options: [
         { id: 'pass', text: 'Pass priority', targets: [] },
-        { id: handMove, text: scenario === 'payment' ? 'Cast Thragtusk' : 'Play Breeding Pool', targets: [] },
+        {
+          id: handMove,
+          text: scenario === 'shockland' ? 'Play Breeding Pool' : 'Cast Thragtusk',
+          targets: [],
+        },
+        ...(scenario === 'inspection'
+          ? [{ id: 'alternate-cast', text: 'Cast Thragtusk with an alternative payment', targets: [] }]
+          : []),
       ],
       complete: true,
     },
@@ -184,7 +215,13 @@ async function main(): Promise<void> {
       turnStep: 'precombatMain',
       passPriority: 'pass',
       concede: null,
-      objectActions: [{ oid: held.oid, move: handMove, category: scenario === 'payment' ? 'cast' : 'play' }],
+      objectActions:
+        scenario === 'inspection'
+          ? [
+              { oid: held.oid, move: handMove, category: 'cast' },
+              { oid: held.oid, move: 'alternate-cast', category: 'cast' },
+            ]
+          : [{ oid: held.oid, move: handMove, category: scenario === 'shockland' ? 'play' : 'cast' }],
     },
     submit: (move) => {
       evidence.moves.push(move);
@@ -216,8 +253,20 @@ async function main(): Promise<void> {
     if (card === undefined) return;
     card.scrollIntoView({ block: 'center' });
     browser.clearInterval(press);
+    if (scenario === 'target') {
+      evidence.before = Array.from(
+        browser.document.querySelectorAll('.mtg-zone[data-tone="sunken"]'),
+        (zone) => zone.getBoundingClientRect().height,
+      );
+    }
     card.click();
-    browser.setTimeout(() => browser.document.body.setAttribute('data-probe', 'done'), 400);
+    browser.setTimeout(() => {
+      const cast = Array.from(browser.document.querySelectorAll('.mtg-inline-cast button')).find(
+        (button) => button.textContent === 'Cast',
+      );
+      cast?.click();
+      browser.setTimeout(() => browser.document.body.setAttribute('data-probe', 'done'), 400);
+    }, 0);
   }, 150);
 }
 

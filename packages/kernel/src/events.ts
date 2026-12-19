@@ -126,6 +126,8 @@ export type GameEvent =
       readonly multiTargets?: Readonly<Record<number, readonly Target[]>>;
       readonly damageAllocations?: Readonly<Record<number, readonly number[]>>;
       readonly chosenX: number | null;
+      /** Zone the spell was cast from (CR 601.2a), when known (e.g., 'hand'). */
+      readonly fromZone?: ZoneId;
     }
   | {
       readonly type: 'spellCopied';
@@ -268,6 +270,33 @@ export type GameEvent =
   | { readonly type: 'spellCountered'; readonly oid: ObjectId; readonly by: ObjectId }
   | { readonly type: 'abilityCountered'; readonly oid: ObjectId; readonly by: ObjectId }
   | { readonly type: 'freeCastDeclined'; readonly oid: ObjectId; readonly player: PlayerId }
+  | {
+      readonly type: 'cardSuspended';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly time: number;
+    }
+  | {
+      readonly type: 'cardForetold';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+    }
+  | {
+      readonly type: 'creatureExploited';
+      readonly controller: PlayerId;
+      readonly exploiter: ObjectId;
+      readonly exploited: ObjectId;
+      readonly wasToken: boolean;
+      readonly power: number;
+      readonly toughness: number;
+      readonly subtypes: readonly string[];
+    }
+  | {
+      readonly type: 'timeCounterRemoved';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly remaining: number;
+    }
   | { readonly type: 'spellFizzled'; readonly oid: ObjectId }
   | {
       /**
@@ -316,6 +345,7 @@ export type GameEvent =
       readonly from: ZoneId;
       readonly to: ZoneId;
       readonly owner: PlayerId;
+      readonly identityVisibleTo?: PlayerId;
       /** Layer-derived controller immediately before a battlefield departure. */
       readonly lastKnownController?: PlayerId | undefined;
       /** Attachment sources pointing at this object immediately before departure. */
@@ -360,6 +390,13 @@ export type GameEvent =
       readonly minusOneMinusOne: number;
       readonly loyalty?: number | undefined;
       readonly defense?: number | undefined;
+    }
+  | {
+      readonly type: 'countersPlaced';
+      readonly oid: ObjectId;
+      readonly counter: CounterKind;
+      readonly count: number;
+      readonly by: PlayerId;
     }
   | { readonly type: 'battleDefeated'; readonly oid: ObjectId }
   | {
@@ -447,6 +484,22 @@ export type GameEvent =
       readonly keyword: GrantableKeyword;
       readonly layer: string;
     }
+  | { readonly type: 'becameMonstrous'; readonly oid: ObjectId; readonly count: number }
+  | { readonly type: 'becameRenowned'; readonly oid: ObjectId; readonly count: number }
+  | {
+      /** CR 702.16: protection from one color, granted until end of turn. `id` joins its expiry. */
+      readonly type: 'protectionGranted';
+      readonly id: string;
+      readonly targetOid: ObjectId;
+      readonly color: Color;
+      readonly layer: string;
+    }
+  | {
+      /** CR 702.16j: a player gains protection from one color until end of turn. */
+      readonly type: 'playerProtectionGranted';
+      readonly player: PlayerId;
+      readonly color: Color;
+    }
   | {
       readonly type: 'keywordAbilityRemoved';
       readonly id: string;
@@ -503,6 +556,19 @@ export type GameEvent =
       readonly bottom: number;
     }
   | {
+      /** CR 702.95b: `soulbond` paired the source with `partner`; both are public battlefield objects. */
+      readonly type: 'creaturesPaired';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly partner: ObjectId;
+    }
+  | {
+      readonly type: 'explored';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly land: boolean;
+    }
+  | {
       /** Public counts only; kept identities and their order remain private. */
       readonly type: 'cardsSurveilled';
       readonly player: PlayerId;
@@ -534,6 +600,12 @@ export type GameEvent =
       readonly player: PlayerId;
       readonly amount: number;
       readonly total: number;
+    }
+  | {
+      /** CR 724.1: `player` became the monarch (`previous` was the prior monarch, or `null`). */
+      readonly type: 'monarchChanged';
+      readonly player: PlayerId;
+      readonly previous: PlayerId | null;
     }
   | { readonly type: 'cardsDiscarded'; readonly player: PlayerId; readonly oids: readonly ObjectId[] }
   | {
@@ -665,6 +737,52 @@ export type GameEvent =
       readonly bottomed: readonly ObjectId[];
     }
   | { readonly type: 'damageCleared'; readonly turn: number }
+  | { readonly type: 'cardCycled'; readonly player: PlayerId; readonly oid: ObjectId }
+  | {
+      readonly type: 'creatureExerted';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly incarnation: number;
+    }
+  | {
+      readonly type: 'energyChanged';
+      readonly player: PlayerId;
+      readonly delta: number;
+      readonly total: number;
+    }
+  | {
+      readonly type: 'creatureCrewedVehicle';
+      readonly crewOid: ObjectId;
+      readonly vehicleOid: ObjectId;
+    }
+  | {
+      readonly type: 'turnedFaceUp';
+      readonly oid: ObjectId;
+      readonly controller: PlayerId;
+    }
+  | {
+      /** CR 709.5e/g: a locked door of a Room permanent became unlocked. */
+      readonly type: 'doorUnlocked';
+      readonly oid: ObjectId;
+      readonly door: 0 | 1;
+      readonly controller: PlayerId;
+    }
+  | {
+      readonly type: 'outlastActivated';
+      readonly oid: ObjectId;
+      readonly controller: PlayerId;
+    }
+  | {
+      readonly type: 'cardsExiledFromGraveyard';
+      readonly player: PlayerId;
+      readonly count: number;
+    }
+  | {
+      readonly type: 'lookedAt';
+      readonly player: PlayerId;
+      readonly aspect: 'hand' | 'faceDownPermanent';
+      readonly target: PlayerId | ObjectId;
+    }
   | { readonly type: 'playerLost'; readonly player: PlayerId; readonly reason: GameEndReason }
   | {
       readonly type: 'gameEnded';

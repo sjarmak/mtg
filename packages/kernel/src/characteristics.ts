@@ -29,7 +29,20 @@ import type {
   TargetingRestriction,
   Supertype,
 } from '@mtg/dsl';
-import { assertNever, printedCardTypes } from '@mtg/dsl';
+import {
+  assertNever,
+  BASIC_LAND_TYPES,
+  canonicalJson,
+  cardManaValue,
+  CREATURE_TYPES,
+  isAuraCard,
+  isCyclingFamilyAbility,
+  isSoulbondAbility,
+  printedCardTypes,
+} from '@mtg/dsl';
+import { pairedPartner } from './pair-link';
+import { devotionFromMap } from './devotion';
+import { lifeGainedThisTurn } from './life-history';
 import type {
   AbilityChangeEffect,
   ColorChangeEffect,
@@ -37,23 +50,25 @@ import type {
   CopyEffect,
   ObjectFilter,
   PtCount,
+  PtAttachmentScaledModEffect,
   PtColorScaledModEffect,
+  PtControllerGraveyardScaledModEffect,
   PtControllerHandScaledModEffect,
   PtDefiningEffect,
   PtModEffect,
   PtScaledModEffect,
   PtSetEffect,
+  PtSharedCreatureTypeScaledModEffect,
   TextChangeEffect,
   TypeChangeEffect,
 } from './continuous';
-import { counterCount, targetObjectFilter } from './continuous';
+import { counterCount, hasAnyCounter, hasPlusOneCounter, targetObjectFilter } from './continuous';
 import { opponentOf } from './ids';
 import type { ObjectId, PlayerId } from './ids';
 import { copiableCardOf } from './state';
 import type { GameObject, GameState } from './state';
 import { graveyardMembers } from './zone-members';
 import { lookupObject } from './object-table';
-import { CREATURE_TYPES } from './creature-types';
 
 export interface Characteristics {
   readonly name: string;
@@ -61,10 +76,14 @@ export interface Characteristics {
   readonly toughness: number;
   readonly keywords: readonly Keyword[];
   readonly keywordAbilities: readonly KeywordAbility[];
+  /** CR 101.2: keywords/keywordAbilities stripped regardless of timestamp ("can't have or gain"). */
+  readonly prohibitedKeywords?: readonly Keyword[];
+  readonly prohibitedKeywordAbilities?: readonly KeywordAbility['kind'][];
   /** All printed non-keyword abilities after copy and layer-6 removal. */
   readonly abilities: readonly Ability[];
   /** A layer-6 rule that prohibits activating every ability of this permanent. */
   readonly activatedAbilitiesProhibited: boolean;
+  readonly nonManaActivatedAbilitiesProhibited: boolean;
   /** Non-keyword static rules that constrain the source of a target choice. */
   readonly targetingRestrictions: readonly TargetingRestriction[];
   readonly colors: readonly Color[];
@@ -79,6 +98,12 @@ export interface Characteristics {
   readonly startingLoyalty: number | null;
   /** Copiable printed defense; absent from non-Battles. */
   readonly startingDefense: number | null;
+  /** CR 702.89a: live layer-6 umbra armor ability on an Aura. */
+  readonly umbraArmor: boolean;
+  /** CR 702.16: live layer-6 protection from non-<Subtype> creatures (e.g. Spare from Evil). */
+  readonly protectionFromNonSubtypeCreatures?: readonly string[];
+  /** CR 305.7: a basic-land-type override replaced printed land abilities/mana. */
+  readonly printedLandManaSuppressed: boolean;
 }
 
 export type CharacteristicMap = ReadonlyMap<ObjectId, Characteristics>;
@@ -92,6 +117,13 @@ export interface LayerContext {
   readonly state: GameState;
   readonly battlefield: readonly ObjectId[];
   readonly map: CharacteristicMap;
+  readonly copiableCards?: ReadonlyMap<ObjectId, Card>;
+}
+
+function withAllCreatureTypes(subtypes: readonly string[]): readonly string[] {
+  return subtypes.every((subtype) => CREATURE_TYPES.includes(subtype))
+    ? CREATURE_TYPES
+    : union(subtypes, CREATURE_TYPES);
 }
 
 /** Changeling is a type-layer CDA (CR 702.73a); it works outside play too. */
@@ -100,9 +132,7 @@ export function applyChangelingSubtypes(
   abilities: readonly KeywordAbility[] | undefined,
 ): readonly string[] {
   if (!abilities?.some(({ kind }) => kind === 'changeling')) return subtypes;
-  return subtypes.every((subtype) => CREATURE_TYPES.includes(subtype))
-    ? CREATURE_TYPES
-    : union(subtypes, CREATURE_TYPES);
+  return withAllCreatureTypes(subtypes);
 }
 
 export function printedCardSubtypes(card: Card, includeChangeling = true): readonly string[] {
@@ -141,8 +171,12 @@ export function printedCardCharacteristics(
           ]
         : card.abilities,
     activatedAbilitiesProhibited: false,
+    nonManaActivatedAbilitiesProhibited: false,
     targetingRestrictions: card.targetingRestrictions ?? [],
-    colors: card.colors,
+    // CR 702.114a: Devoid is a characteristic-defining ability that makes the
+    // object colorless in all zones (CR 604.3) while keeping its colored mana
+    // cost. Layer-5 color-changing effects still apply on top (CR 613.3).
+    colors: card.kind !== 'land' && card.devoid === true ? [] : card.colors,
     // Both types for an artifact creature, and the second one is a bug fix
     // rather than a widening (`mtg-6y4g`). `CreatureCardSchema` has carried an
     // `artifact` flag since artifact creatures started filling a generated
@@ -161,11 +195,39 @@ export function printedCardCharacteristics(
         : null,
     startingLoyalty: card.kind === 'planeswalker' ? card.startingLoyalty : null,
     startingDefense: card.kind === 'battle' ? card.defense : null,
+    umbraArmor: isAuraCard(card) && card.aura.umbraArmor === true,
+    printedLandManaSuppressed: false,
   };
 }
 
 export function printedCharacteristics(object: GameObject, includeChangeling = true): Characteristics {
-  return printedCardCharacteristics(copiableCardOf(object), object.controller, includeChangeling);
+  const card = copiableCardOf(object);
+  const printed = bestowCharacteristics(
+    object,
+    printedCardCharacteristics(card, object.controller, includeChangeling),
+  );
+  const creature = card.kind === 'planeswalker' ? card.offBattlefieldCreature : undefined;
+  if (object.zone === 'battlefield' || creature === undefined) return printed;
+  return {
+    ...printed,
+    power: creature.power,
+    toughness: creature.toughness,
+    cardTypes: union(printed.cardTypes, ['creature']),
+    subtypes: union(printed.subtypes, creature.subtypes),
+  };
+}
+
+/** CR 702.103b: Bestow's type change does not change what a copy receives. */
+export function bestowCharacteristics(object: GameObject, current: Characteristics): Characteristics {
+  if (object.bestowed !== true) return current;
+  return {
+    ...current,
+    cardTypes: union(
+      current.cardTypes.filter((type) => type !== 'creature'),
+      ['enchantment'],
+    ),
+    subtypes: ['Aura'],
+  };
 }
 
 export function isCreatureCharacteristics(current: Characteristics): boolean {
@@ -206,6 +268,7 @@ export function matchesFilter(
   if (!allOf(filter.allCardTypes, current.cardTypes)) return false;
   if (!noneOf(filter.excludeCardTypes, current.cardTypes)) return false;
   if (!anyOf(filter.subtypes, current.subtypes)) return false;
+  if (!noneOf(filter.excludeSubtypes ?? null, current.subtypes)) return false;
   if (!anyOf(filter.supertypes, current.supertypes)) return false;
   if (!noneOf(filter.excludeSupertypes ?? null, current.supertypes)) return false;
   if (!anyOf(filter.names, [current.name])) return false;
@@ -220,6 +283,24 @@ export function matchesFilter(
   )
     return false;
   if (!noneOf(filter.excludeKeywords, current.keywords)) return false;
+  if (filter.minPower !== undefined && current.power < filter.minPower) return false;
+  if (filter.maxPower !== undefined && current.power > filter.maxPower) return false;
+  if (filter.minToughness !== undefined && current.toughness < filter.minToughness) return false;
+  if (filter.maxToughness !== undefined && current.toughness > filter.maxToughness) return false;
+  if (
+    filter.maxPowerOrToughness !== undefined &&
+    current.power > filter.maxPowerOrToughness &&
+    current.toughness > filter.maxPowerOrToughness
+  ) {
+    return false;
+  }
+  if (
+    filter.minPowerOrToughness !== undefined &&
+    current.power < filter.minPowerOrToughness &&
+    current.toughness < filter.minPowerOrToughness
+  ) {
+    return false;
+  }
   if (filter.token !== null && filter.token !== token) return false;
   if (filter.controller !== null && filter.controller !== current.controller) return false;
   return true;
@@ -256,9 +337,30 @@ function resolveFilter(
   filter: ObjectFilter,
   sourceOid: ObjectId,
 ): ObjectFilter | null {
-  if (!filter.controllerIsSource) return filter;
+  const controlled = resolveController(context, filter, sourceOid);
+  if (controlled === null || controlled.pairedWithSource !== true) return controlled;
+  const partner = pairedPartner(context.state.objects, sourceOid, (oid) => {
+    const current = context.map.get(oid);
+    return current === undefined
+      ? undefined
+      : { creature: current.cardTypes.includes('creature'), controller: current.controller };
+  });
+  if (partner === undefined) return null;
+  const { pairedWithSource: _resolved, ...rest } = controlled;
+  return { ...rest, oids: [sourceOid, partner] };
+}
+
+function resolveController(
+  context: LayerContext,
+  filter: ObjectFilter,
+  sourceOid: ObjectId,
+): ObjectFilter | null {
+  if (!filter.controllerIsSource && filter.controllerIsOpponentOfSource !== true) return filter;
   const source = context.map.get(sourceOid);
   if (source === undefined) return null;
+  if (filter.controllerIsOpponentOfSource === true) {
+    return { ...filter, controller: opponentOf(source.controller), controllerIsSource: false };
+  }
   return { ...filter, controller: source.controller, controllerIsSource: false };
 }
 
@@ -279,12 +381,28 @@ function applyCopy(current: Characteristics, effect: CopyEffect, context: LayerC
     context.map.get(effect.copyOf) ??
     (object === undefined ? undefined : printedCharacteristics(object, false));
   if (source === undefined) return current;
-  // CR 613.1a / 707.2: a copy takes the copiable (printed) values. Control is
-  // not copiable, so it survives from whatever layer 2 said.
+  // CR 613.1a / 707.2 / 707.9: a copy takes copiable values plus any printed copy exceptions.
+  const supertypes =
+    effect.exceptAddSupertype !== undefined && !source.supertypes.includes(effect.exceptAddSupertype)
+      ? [...source.supertypes, effect.exceptAddSupertype]
+      : source.supertypes;
+  const keywordAbilities =
+    effect.exceptAddKeywordAbilities !== undefined && effect.exceptAddKeywordAbilities.length > 0
+      ? [...source.keywordAbilities, ...effect.exceptAddKeywordAbilities]
+      : source.keywordAbilities;
+  const abilities =
+    effect.exceptAddAbilities !== undefined && effect.exceptAddAbilities.length > 0
+      ? [...source.abilities, ...effect.exceptAddAbilities]
+      : source.abilities;
   return {
     ...source,
+    name: effect.exceptName ?? source.name,
+    supertypes,
+    keywordAbilities,
+    abilities,
     controller: current.controller,
     activatedAbilitiesProhibited: current.activatedAbilitiesProhibited,
+    nonManaActivatedAbilitiesProhibited: current.nonManaActivatedAbilitiesProhibited,
   };
 }
 
@@ -298,12 +416,57 @@ function applyTextChange(current: Characteristics, effect: TextChangeEffect): Ch
   };
 }
 
+const NONBASIC_LAND_SUBTYPES = new Set([
+  'Cave',
+  'Desert',
+  'Gate',
+  'Lair',
+  'Locus',
+  'Mine',
+  'Planet',
+  'Power-Plant',
+  'Sphere',
+  'Tower',
+  'Town',
+  "Urza's",
+]);
+
+function isLandSubtype(subtype: string): boolean {
+  return (BASIC_LAND_TYPES as readonly string[]).includes(subtype) || NONBASIC_LAND_SUBTYPES.has(subtype);
+}
+
 function applyTypeChange(current: Characteristics, effect: TypeChangeEffect): Characteristics {
-  const base = effect.removeAllSubtypes ? [] : current.subtypes;
+  const cardTypes = union(without(current.cardTypes, effect.removeTypes), effect.addTypes);
+  if (effect.replaceLandTypesWithBasic !== undefined) {
+    // CR 305.7: setting a land's subtype to a basic land type without "in addition" replaces
+    // all land subtypes with that basic land type and removes abilities from rules text.
+    const keptNonLand = current.subtypes.filter((subtype) => !isLandSubtype(subtype));
+    const merged = union(keptNonLand, [effect.replaceLandTypesWithBasic]);
+    return {
+      ...current,
+      cardTypes,
+      subtypes: effect.addAllCreatureTypes === true ? withAllCreatureTypes(merged) : merged,
+      keywords: [],
+      keywordAbilities: [],
+      abilities: [],
+      printedLandManaSuppressed: true,
+    };
+  }
+  const base = effect.removeAllSubtypes
+    ? []
+    : effect.removeAllCreatureTypes === true ||
+        (effect.removeTypes.includes('creature') && !cardTypes.includes('creature'))
+      ? current.subtypes.filter((subtype) => !CREATURE_TYPES.includes(subtype))
+      : current.subtypes;
+  const merged = union(base, effect.addSubtypes);
   return {
     ...current,
-    cardTypes: union(without(current.cardTypes, effect.removeTypes), effect.addTypes),
-    subtypes: union(base, effect.addSubtypes),
+    cardTypes,
+    supertypes:
+      effect.addSupertypes === undefined
+        ? current.supertypes
+        : union(current.supertypes, effect.addSupertypes),
+    subtypes: effect.addAllCreatureTypes === true ? withAllCreatureTypes(merged) : merged,
   };
 }
 
@@ -328,16 +491,50 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
   switch (left.kind) {
     case 'landwalk':
       return right.kind === 'landwalk' && right.landType === left.landType;
-    case 'protection':
+    case 'renown':
+      return right.kind === 'renown' && right.count === left.count;
+    case 'annihilator':
+      return right.kind === 'annihilator' && right.count === left.count;
+    case 'dredge':
+      return right.kind === 'dredge' && right.count === left.count;
+    case 'tribute':
+      return right.kind === 'tribute' && right.count === left.count;
+    case 'afflict':
+      return right.kind === 'afflict' && right.count === left.count;
+    case 'morph':
+      return right.kind === 'morph' && JSON.stringify(right.cost) === JSON.stringify(left.cost);
+    case 'hexproofFrom':
+      return right.kind === 'hexproofFrom' && right.color === left.color;
+    case 'graft':
+      return right.kind === 'graft' && right.count === left.count;
+    case 'ward':
       return (
-        right.kind === 'protection' &&
-        right.quality.kind === left.quality.kind &&
-        (right.quality.kind === 'color' && left.quality.kind === 'color'
-          ? right.quality.color === left.quality.color
-          : right.quality.kind === 'subtype' &&
-            left.quality.kind === 'subtype' &&
-            right.quality.subtype === left.quality.subtype)
+        right.kind === 'ward' &&
+        right.payLife === left.payLife &&
+        right.discardCards === left.discardCards &&
+        JSON.stringify(right.sacrificePermanent) === JSON.stringify(left.sacrificePermanent) &&
+        JSON.stringify(right.mana) === JSON.stringify(left.mana)
       );
+    case 'protection': {
+      if (right.kind !== 'protection' || right.quality.kind !== left.quality.kind) return false;
+      if (right.quality.kind === 'color' && left.quality.kind === 'color') {
+        return right.quality.color === left.quality.color;
+      }
+      if (right.quality.kind === 'subtype' && left.quality.kind === 'subtype') {
+        return right.quality.subtype === left.quality.subtype;
+      }
+      if (right.quality.kind === 'chosenCreatureType' && left.quality.kind === 'chosenCreatureType') {
+        return true;
+      }
+      if (right.quality.kind === 'multicolored' && left.quality.kind === 'multicolored') {
+        return true;
+      }
+      return (
+        right.quality.kind === 'cardType' &&
+        left.quality.kind === 'cardType' &&
+        right.quality.cardType === left.quality.cardType
+      );
+    }
     case 'defender':
     case 'hexproof':
     case 'indestructible':
@@ -345,12 +542,78 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
     case 'shroud':
     case 'flash':
     case 'intimidate':
+    case 'fear':
     case 'unleash':
     case 'infect':
+    case 'wither':
     case 'changeling':
     case 'cascade':
     case 'artifactAffinity':
+    case 'livingWeapon':
+    case 'persist':
+    case 'undying':
+    case 'evolve':
+    case 'haunt':
+    case 'flanking':
+    case 'shadow':
+    case 'horsemanship':
+    case 'skulk':
+    case 'mentor':
+    case 'training':
+    case 'splitSecond':
+    case 'forMirrodin':
+    case 'jobSelect':
+    case 'daybound':
+    case 'nightbound':
+    case 'ascend':
+    case 'myriad':
       return right.kind === left.kind;
+    case 'afterlife':
+      return right.kind === 'afterlife' && right.count === left.count;
+    case 'mobilize':
+      return right.kind === 'mobilize' && right.count === left.count;
+    case 'offspring':
+      return right.kind === 'offspring' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'squad':
+      return right.kind === 'squad' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'evoke':
+      return right.kind === 'evoke' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'echo':
+      return right.kind === 'echo' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'ninjutsu':
+      return right.kind === 'ninjutsu' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'vanishing':
+      return right.kind === 'vanishing' && right.count === left.count;
+    case 'suspend':
+      return (
+        right.kind === 'suspend' &&
+        right.time === left.time &&
+        canonicalJson(right.cost) === canonicalJson(left.cost)
+      );
+    case 'crew':
+      return right.kind === 'crew' && right.power === left.power;
+    case 'champion':
+      return right.kind === 'champion' && right.filter === left.filter;
+    case 'hideaway':
+      return right.kind === 'hideaway' && right.count === left.count;
+    case 'bushido':
+      return right.kind === 'bushido' && right.count === left.count;
+    case 'toxic':
+      return right.kind === 'toxic' && right.count === left.count;
+    case 'soulshift':
+      return right.kind === 'soulshift' && right.count === left.count;
+    case 'partner':
+      return (
+        right.kind === 'partner' && right.partnerWith === left.partnerWith && right.variant === left.variant
+      );
+    case 'cumulativeUpkeep':
+      return right.kind === 'cumulativeUpkeep' && canonicalJson(right) === canonicalJson(left);
+    case 'devour':
+      return right.kind === 'devour' && right.count === left.count && right.quality === left.quality;
+    case 'exploit':
+      return right.kind === 'exploit';
+    case 'foretell':
+      return right.kind === 'foretell' && canonicalJson(right.cost) === canonicalJson(left.cost);
     default:
       return assertNever(left, 'sameKeywordAbility');
   }
@@ -358,6 +621,14 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
 
 function applyAbilityChange(current: Characteristics, effect: AbilityChangeEffect): Characteristics {
   // CR 613.1f: one effect that removes and grants does both, removal first.
+  const prohibitedKeywords =
+    effect.prohibitKeywords !== undefined && effect.prohibitKeywords.length > 0
+      ? union(current.prohibitedKeywords ?? [], effect.prohibitKeywords)
+      : current.prohibitedKeywords;
+  const prohibitedKeywordAbilities =
+    effect.prohibitKeywordAbilities !== undefined && effect.prohibitKeywordAbilities.length > 0
+      ? union(current.prohibitedKeywordAbilities ?? [], effect.prohibitKeywordAbilities)
+      : current.prohibitedKeywordAbilities;
   const base = effect.removeAll ? [] : without(current.keywords, effect.removeKeywords);
   const keywordAbilities = effect.removeAll
     ? []
@@ -369,14 +640,36 @@ function applyAbilityChange(current: Characteristics, effect: AbilityChangeEffec
       keywordAbilities.push(granted);
     }
   }
+  const finalKeywords =
+    prohibitedKeywords !== undefined && prohibitedKeywords.length > 0
+      ? without(union(base, effect.addKeywords), prohibitedKeywords)
+      : union(base, effect.addKeywords);
+  const finalKeywordAbilities =
+    prohibitedKeywordAbilities !== undefined && prohibitedKeywordAbilities.length > 0
+      ? keywordAbilities.filter((ability) => !prohibitedKeywordAbilities.includes(ability.kind))
+      : keywordAbilities;
   return {
     ...current,
-    keywords: union(base, effect.addKeywords),
-    keywordAbilities,
+    keywords: finalKeywords,
+    keywordAbilities: finalKeywordAbilities,
+    ...(prohibitedKeywords !== undefined ? { prohibitedKeywords } : {}),
+    ...(prohibitedKeywordAbilities !== undefined ? { prohibitedKeywordAbilities } : {}),
     abilities: [...(effect.removeAll ? [] : current.abilities), ...effect.addAbilities],
     activatedAbilitiesProhibited: current.activatedAbilitiesProhibited || effect.prohibitActivation,
+    nonManaActivatedAbilitiesProhibited:
+      current.nonManaActivatedAbilitiesProhibited || effect.prohibitNonManaActivation === true,
     targetingRestrictions: effect.removeAll ? [] : current.targetingRestrictions,
     powerToughnessDefinition: effect.removeAll ? null : current.powerToughnessDefinition,
+    umbraArmor: (effect.removeAll ? false : current.umbraArmor) || effect.grantUmbraArmor === true,
+    ...(effect.protectionFromNonSubtypeCreatures !== undefined ||
+    current.protectionFromNonSubtypeCreatures !== undefined
+      ? {
+          protectionFromNonSubtypeCreatures: [
+            ...(effect.removeAll ? [] : (current.protectionFromNonSubtypeCreatures ?? [])),
+            ...(effect.protectionFromNonSubtypeCreatures ?? []),
+          ],
+        }
+      : {}),
   };
 }
 
@@ -397,9 +690,21 @@ export function applyIntrinsicPowerToughness(
   state: GameState,
   battlefield: readonly ObjectId[],
   map: CharacteristicMap,
+  copiableCards?: ReadonlyMap<ObjectId, Card>,
 ): CharacteristicMap {
   let next: Map<ObjectId, Characteristics> | null = null;
   for (const [oid, current] of map) {
+    const object = lookupObject(state.objects, oid);
+    const card = copiableCards?.get(oid) ?? (object === undefined ? undefined : copiableCardOf(object));
+    if (
+      card?.kind === 'artifact' &&
+      card.power !== undefined &&
+      card.toughness !== undefined &&
+      current.cardTypes.includes('creature')
+    ) {
+      next ??= new Map(map);
+      next.set(oid, { ...current, power: card.power, toughness: card.toughness });
+    }
     const definition = current.powerToughnessDefinition;
     if (definition === null) continue;
     if (definition.kind === 'countedStats') {
@@ -411,6 +716,31 @@ export function applyIntrinsicPowerToughness(
       );
       next ??= new Map(map);
       next.set(oid, withCountedStats(current, definition.axes, count));
+      continue;
+    }
+    if (definition.kind === 'sumOfCountedStats') {
+      const total = definition.counts.reduce(
+        (sum, count) => sum + filteredCountValue({ state, battlefield, map }, count, current.controller, oid),
+        0,
+      );
+      next ??= new Map(map);
+      next.set(oid, withCountedStats(current, definition.axes, total));
+      continue;
+    }
+    if (definition.kind === 'linkedExileTotalStats') {
+      const source = lookupObject(state.objects, oid);
+      let power = 0;
+      let toughness = 0;
+      for (const ref of source?.linkedExile ?? []) {
+        const exiled = lookupObject(state.objects, ref.oid);
+        if (exiled?.zone === 'exile' && exiled.linkedExileId === ref.linkId) {
+          const stats = printedCharacteristics(exiled);
+          power += stats.power;
+          toughness += stats.toughness;
+        }
+      }
+      next ??= new Map(map);
+      next.set(oid, { ...current, power, toughness });
       continue;
     }
     let value: number;
@@ -435,6 +765,31 @@ export function applyIntrinsicPowerToughness(
             found.subtypes.includes(definition.subtype)
           );
         }).length;
+        break;
+      case 'halfHighestOpponentLifeRoundedUp': {
+        const oppLife = state.players[opponentOf(current.controller)].life;
+        value = Math.ceil(Math.max(0, oppLife) / 2);
+        break;
+      }
+      case 'twiceCreaturesYouControl': {
+        let count = 0;
+        for (const otherOid of battlefield) {
+          const found = map.get(otherOid);
+          if (
+            found !== undefined &&
+            found.controller === current.controller &&
+            found.cardTypes.includes('creature')
+          ) {
+            count += 1;
+          }
+        }
+        value = count * 2;
+        break;
+      }
+      case 'summedCountedStats':
+        value =
+          filteredCountValue({ state, battlefield, map }, definition.counts[0], current.controller, oid) +
+          filteredCountValue({ state, battlefield, map }, definition.counts[1], current.controller, oid);
         break;
     }
     next ??= new Map(map);
@@ -462,6 +817,20 @@ export function evaluateOffBattlefieldPowerToughness(
     );
     return withCountedStats(printed, definition.axes, count);
   }
+  if (definition.kind === 'sumOfCountedStats') {
+    const total = definition.counts.reduce(
+      (sum, count) =>
+        sum +
+        filteredCountValue(
+          { state, battlefield: state.battlefield, map: battlefield },
+          count,
+          player,
+          object.oid,
+        ),
+      0,
+    );
+    return withCountedStats(printed, definition.axes, total);
+  }
   let value: number;
   switch (definition.kind) {
     case 'controllerLifeTotal':
@@ -476,6 +845,40 @@ export function evaluateOffBattlefieldPowerToughness(
       value = [...battlefield.values()].filter(
         (current) => current.controller === player && current.subtypes.includes(definition.subtype),
       ).length;
+      break;
+    case 'linkedExileTotalStats':
+      value = 0;
+      break;
+    case 'halfHighestOpponentLifeRoundedUp': {
+      const oppLife = state.players[opponentOf(player)].life;
+      value = Math.ceil(Math.max(0, oppLife) / 2);
+      break;
+    }
+    case 'twiceCreaturesYouControl': {
+      let count = 0;
+      for (const otherOid of state.battlefield) {
+        const found = battlefield.get(otherOid);
+        if (found !== undefined && found.controller === player && found.cardTypes.includes('creature')) {
+          count += 1;
+        }
+      }
+      value = count * 2;
+      break;
+    }
+    case 'summedCountedStats':
+      value =
+        filteredCountValue(
+          { state, battlefield: state.battlefield, map: battlefield },
+          definition.counts[0],
+          player,
+          object.oid,
+        ) +
+        filteredCountValue(
+          { state, battlefield: state.battlefield, map: battlefield },
+          definition.counts[1],
+          player,
+          object.oid,
+        );
       break;
   }
   return { ...printed, power: value, toughness: value };
@@ -513,22 +916,36 @@ export function filteredCountValue(
   const seat = count.whose === 'opponent' ? opponentOf(controller) : controller;
   const filter = targetObjectFilter(count.filter);
   if (count.zone === 'battlefield') {
-    return selectMatching(context.state, context.battlefield, context.map, {
+    const selected = selectMatching(context.state, context.battlefield, context.map, {
       ...filter,
       controller: count.whose === 'each' ? null : seat,
       ...(count.filter.orSelf && source !== undefined ? { includeOid: source } : {}),
       excludeOids: count.excludeSource && source !== undefined ? [source] : null,
-    }).length;
+    });
+    return count.filter.tapped
+      ? selected.filter((oid) => lookupObject(context.state.objects, oid)?.tapped === true).length
+      : selected.length;
   }
   const players = context.state.players;
   const members =
     count.whose === 'each'
       ? [...players[0][count.zone], ...players[1][count.zone]]
       : players[seat][count.zone];
+  const sourceName =
+    count.filter.sameNameAsSource === true && source !== undefined
+      ? (context.map.get(source)?.name ?? lookupObject(context.state.objects, source)?.card.name)
+      : undefined;
+  if (count.filter.sameNameAsSource === true && sourceName === undefined) return 0;
   return members.filter((oid) => {
     if (count.zone === 'hand' && oid === castingFromHand) return false;
     const object = lookupObject(context.state.objects, oid);
-    return object !== undefined && matchesFilter(filter, oid, printedCharacteristics(object), object.token);
+    if (object === undefined) return false;
+    if (count.filter.hasCycling === true && !object.card.abilities.some(isCyclingFamilyAbility)) {
+      return false;
+    }
+    const printed = printedCharacteristics(object);
+    if (sourceName !== undefined && printed.name !== sourceName) return false;
+    return matchesFilter(filter, oid, printed, object.token);
   }).length;
 }
 
@@ -562,15 +979,68 @@ function ptCountValue(context: LayerContext, count: PtCount, sourceOid: ObjectId
         return count.counters.some((kind) => counterCount(object.counters, kind) > 0);
       }).length;
     }
+    case 'sourceCounters': {
+      const object = lookupObject(context.state.objects, sourceOid);
+      return object === undefined ? 0 : counterCount(object.counters, count.counter);
+    }
+    case 'sourceAttachments':
+      return context.battlefield.filter((oid) => {
+        if (lookupObject(context.state.objects, oid)?.attachedTo !== sourceOid) return false;
+        const subs = context.map.get(oid)?.subtypes;
+        if (subs === undefined) return false;
+        return count.attachment === 'AuraOrEquipment'
+          ? subs.includes('Aura') || subs.includes('Equipment')
+          : subs.includes(count.attachment);
+      }).length;
+    case 'controlledLandsAndGraveyardLands': {
+      const controller = context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return 0;
+      const bfLands = context.battlefield.filter((oid) => {
+        const c = context.map.get(oid);
+        return c !== undefined && c.controller === controller && c.cardTypes.includes('land');
+      }).length;
+      const gyLands = context.state.players[controller].graveyard.filter((oid) => {
+        const object = lookupObject(context.state.objects, oid);
+        return object !== undefined && printedCharacteristics(object).cardTypes.includes('land');
+      }).length;
+      return bfLands + gyLands;
+    }
+    case 'playerPoisonCounters': {
+      const controller = context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return 0;
+      if (count.whose === 'you') return context.state.players[controller].poison ?? 0;
+      if (count.whose === 'opponent') return context.state.players[opponentOf(controller)].poison ?? 0;
+      return (context.state.players[0].poison ?? 0) + (context.state.players[1].poison ?? 0);
+    }
     case 'graveyardCardTypes':
       return graveyardCardTypeCount(context.state, count.whose);
     case 'controllerGraveyardCreatures': {
       const controller = context.map.get(sourceOid)?.controller;
       if (controller === undefined) return 0;
+      const wantedTypes = count.cardTypes ?? ['creature'];
       return context.state.players[controller].graveyard.filter((oid) => {
         const object = lookupObject(context.state.objects, oid);
-        return object !== undefined && printedCharacteristics(object).cardTypes.includes('creature');
+        if (object === undefined) return false;
+        const types = printedCharacteristics(object).cardTypes;
+        return wantedTypes.some((type) => types.includes(type));
       }).length;
+    }
+    case 'linkedSourceCounters': {
+      const linked = lookupObject(context.state.objects, count.sourceOid);
+      if (
+        linked === undefined ||
+        linked.zone !== 'battlefield' ||
+        (linked.incarnation ?? 0) !== count.sourceIncarnation
+      ) {
+        return 0;
+      }
+      return counterCount(linked.counters, count.counter);
+    }
+    case 'hostManaValue': {
+      const hostOid = lookupObject(context.state.objects, sourceOid)?.attachedTo;
+      if (hostOid === null || hostOid === undefined) return 0;
+      const host = lookupObject(context.state.objects, hostOid);
+      return host === undefined ? 0 : cardManaValue(copiableCardOf(host));
     }
     default:
       return assertNever(count, 'ptCountValue');
@@ -591,7 +1061,11 @@ function applyPtDefine(
 }
 
 function applyPtSet(current: Characteristics, effect: PtSetEffect): Characteristics {
-  return { ...current, power: effect.power, toughness: effect.toughness };
+  return {
+    ...current,
+    power: effect.preservePower === true ? current.power : effect.power,
+    toughness: effect.toughness,
+  };
 }
 
 function applyPtMod(current: Characteristics, effect: PtModEffect): Characteristics {
@@ -638,10 +1112,107 @@ function applyPtControllerHandScaledMod(
   };
 }
 
+function applyPtSharedCreatureTypeScaledMod(
+  current: Characteristics,
+  effect: PtSharedCreatureTypeScaledModEffect,
+  context: LayerContext,
+  subjectOid?: ObjectId,
+): Characteristics {
+  const creatureSubtypes = new Set(current.subtypes.filter((subtype) => CREATURE_TYPES.includes(subtype)));
+  if (creatureSubtypes.size === 0) return current;
+  let sharedCount = 0;
+  for (const oid of context.battlefield) {
+    if (oid === subjectOid) continue;
+    const other = context.map.get(oid);
+    if (other === undefined || !isCreatureCharacteristics(other)) continue;
+    if (other.subtypes.some((subtype) => creatureSubtypes.has(subtype))) sharedCount += 1;
+  }
+  return {
+    ...current,
+    power: current.power + effect.power * sharedCount,
+    toughness: current.toughness + effect.toughness * sharedCount,
+  };
+}
+function applyPtControllerGraveyardScaledMod(
+  current: Characteristics,
+  effect: PtControllerGraveyardScaledModEffect,
+  context: LayerContext,
+): Characteristics {
+  const graveyard = context.state.players[current.controller].graveyard;
+  let count = 0;
+  for (const oid of graveyard) {
+    const obj = lookupObject(context.state.objects, oid);
+    if (obj !== undefined && printedCardTypes(obj.card).includes(effect.cardType)) count += 1;
+  }
+  return {
+    ...current,
+    power: current.power + effect.power * count,
+    toughness: current.toughness + effect.toughness * count,
+  };
+}
+
+function applyPtAttachmentScaledMod(
+  current: Characteristics,
+  effect: PtAttachmentScaledModEffect,
+  context: LayerContext,
+  subjectOid?: ObjectId,
+): Characteristics {
+  let count = 0;
+  if (effect.basis === 'sourceCounter' && effect.counter !== undefined) {
+    const src = lookupObject(context.state.objects, effect.sourceOid);
+    count = src === undefined ? 0 : counterCount(src.counters, effect.counter);
+  } else if (effect.basis === 'controlledColors') {
+    const srcChar = context.map.get(effect.sourceOid);
+    const ctrl = srcChar?.controller;
+    if (ctrl !== undefined) {
+      const colors = new Set<Color>();
+      for (const oid of context.battlefield) {
+        const c = context.map.get(oid);
+        if (c !== undefined && c.controller === ctrl) {
+          for (const col of c.colors) colors.add(col);
+        }
+      }
+      count = colors.size;
+    }
+  } else if (effect.basis === 'attachedToHost' && subjectOid !== undefined) {
+    for (const oid of context.battlefield) {
+      const obj = lookupObject(context.state.objects, oid);
+      if (obj?.attachedTo !== subjectOid) continue;
+      const c = context.map.get(oid);
+      if (c !== undefined && (c.subtypes.includes('Aura') || c.subtypes.includes('Equipment'))) {
+        count += 1;
+      }
+    }
+  } else if (effect.basis === 'domain') {
+    const srcChar = context.map.get(effect.sourceOid);
+    const ctrl = srcChar?.controller;
+    if (ctrl !== undefined) {
+      const landTypes = new Set<string>();
+      for (const oid of context.battlefield) {
+        const c = context.map.get(oid);
+        if (c !== undefined && c.controller === ctrl && c.cardTypes.includes('land')) {
+          for (const bt of BASIC_LAND_TYPES) {
+            if (c.subtypes.includes(bt)) landTypes.add(bt);
+          }
+        }
+      }
+      count = landTypes.size;
+    }
+  } else if (effect.basis === 'hostColors') {
+    count = new Set(current.colors).size;
+  }
+  return {
+    ...current,
+    power: current.power + effect.power * count,
+    toughness: current.toughness + effect.toughness * count,
+  };
+}
+
 export function applyEffectTo(
   current: Characteristics,
   effect: ContinuousEffect,
   context: LayerContext,
+  subjectOid?: ObjectId,
 ): Characteristics {
   switch (effect.kind) {
     case 'copy':
@@ -668,6 +1239,12 @@ export function applyEffectTo(
       return applyPtColorScaledMod(current, effect);
     case 'ptControllerHandScaledMod':
       return applyPtControllerHandScaledMod(current, effect, context);
+    case 'ptSharedCreatureTypeScaledMod':
+      return applyPtSharedCreatureTypeScaledMod(current, effect, context, subjectOid);
+    case 'ptControllerGraveyardScaledMod':
+      return applyPtControllerGraveyardScaledMod(current, effect, context);
+    case 'ptAttachmentScaledMod':
+      return applyPtAttachmentScaledMod(current, effect, context, subjectOid);
     case 'ptSwitch':
       return { ...current, power: current.toughness, toughness: current.power };
   }
@@ -705,11 +1282,28 @@ export function applyEffectTo(
  * argues why a hand-maintained tripwire type is no longer the right
  * instrument for keeping this exhaustive.
  */
+function liveBattlefieldSource(
+  objects: GameState['objects'],
+  sourceOid: ObjectId,
+  sourceBattlefieldIncarnation?: number,
+) {
+  const source = lookupObject(objects, sourceOid);
+  if (source === undefined || source.zone !== 'battlefield') return undefined;
+  if (
+    sourceBattlefieldIncarnation !== undefined &&
+    (source.incarnation ?? 0) !== sourceBattlefieldIncarnation
+  ) {
+    return undefined;
+  }
+  return source;
+}
+
 export function conditionHolds(
   context: LayerContext,
   condition: Condition,
   sourceOid: ObjectId,
   controllerOverride?: PlayerId,
+  sourceBattlefieldIncarnation?: number,
 ): boolean {
   switch (condition.kind) {
     case 'countComparison': {
@@ -740,6 +1334,7 @@ export function conditionHolds(
       if (controller === undefined) return false;
       let count = 0;
       for (const oid of context.battlefield) {
+        if (condition.excludeSelf === true && oid === sourceOid) continue;
         const current = context.map.get(oid);
         if (current === undefined) continue;
         if (current.controller !== controller) continue;
@@ -747,6 +1342,32 @@ export function conditionHolds(
         count += 1;
       }
       return count >= condition.atLeast;
+    }
+    case 'controlsAnotherNontokenSubtype': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      if (controller === undefined) return false;
+      for (const oid of context.battlefield) {
+        if (oid === sourceOid) continue;
+        const current = context.map.get(oid);
+        if (current === undefined || current.controller !== controller) continue;
+        if (!current.subtypes.includes(condition.subtype)) continue;
+        const object = lookupObject(context.state.objects, oid);
+        if (object !== undefined && !object.token) return true;
+      }
+      return false;
+    }
+    case 'controlsCreatureWithCounters': {
+      const controller = context.map.get(sourceOid)?.controller;
+      for (const oid of context.battlefield) {
+        const current = context.map.get(oid);
+        if (current === undefined || current.controller !== controller) continue;
+        if (!current.cardTypes.includes('creature')) continue;
+        const object = lookupObject(context.state.objects, oid);
+        if (object !== undefined && counterCount(object.counters, condition.counter) >= condition.atLeast)
+          return true;
+      }
+      return false;
     }
     case 'anyCreatureHasCounter': {
       for (const oid of context.battlefield) {
@@ -759,6 +1380,50 @@ export function conditionHolds(
       }
       return false;
     }
+    case 'controlsCreatureWithCounter': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const current = context.map.get(oid);
+        const object = lookupObject(context.state.objects, oid);
+        return (
+          current !== undefined &&
+          object !== undefined &&
+          current.controller === controller &&
+          current.cardTypes.includes('creature') &&
+          counterCount(object.counters, condition.counter) > 0
+        );
+      });
+    }
+    case 'selfIsMonstrous':
+      return lookupObject(context.state.objects, sourceOid)?.monstrous === true;
+    case 'selfIsRenowned': {
+      const object = lookupObject(context.state.objects, sourceOid);
+      if (
+        sourceBattlefieldIncarnation !== undefined &&
+        (object?.zone !== 'battlefield' || (object.incarnation ?? 0) !== sourceBattlefieldIncarnation)
+      ) {
+        // CR 608.2h + CR 702.112b: a renowned permanent cannot lose renowned status while on the
+        // battlefield, so a trigger that passed its intervening-if still sees renowned via LKI
+        // if the source left the battlefield before resolution.
+        return true;
+      }
+      return object?.renowned === true;
+    }
+    case 'selfIsEquipped':
+      return context.battlefield.some(
+        (oid) =>
+          lookupObject(context.state.objects, oid)?.attachedTo === sourceOid &&
+          context.map.get(oid)?.subtypes.includes('Equipment') === true,
+      );
+    case 'devotionLessThan': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return (
+        devotionFromMap(context.state, controller, condition.colors, context.map, context.copiableCards) <
+        condition.lessThan
+      );
+    }
     case 'opponentGraveyardAtLeast': {
       // The one condition in this switch that reads no battlefield. A
       // graveyard has no derived characteristics for the layer walk to compute
@@ -770,12 +1435,220 @@ export function conditionHolds(
       if (controller === undefined) return false;
       return graveyardMembers(context.state, opponentOf(controller)).length >= condition.atLeast;
     }
+    case 'landEnteredThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        context.state.turn.playersWhoHadLandEnterThisTurn?.includes(controller) === true
+      );
+    }
+    case 'castHistoricSpellThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        context.state.turn.playersWhoCastHistoricSpellThisTurn?.includes(controller) === true
+      );
+    }
+    case 'selfBlockedByAtLeast': {
+      const block = context.state.combat.blocks.find((entry) => entry.attacker === sourceOid);
+      return (block?.blockers.length ?? 0) >= condition.count;
+    }
+    case 'sourceNotKicked': {
+      const object = lookupObject(context.state.objects, sourceOid);
+      return (object?.kicked ?? 0) === 0;
+    }
+    case 'sourceHasSubtype': {
+      const current = context.map.get(sourceOid);
+      return current?.subtypes.includes(condition.subtype) === true;
+    }
+    case 'controlledCreatureEnteredLastTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const entered = context.state.turn.creaturesEnteredLastTurnOids?.[controller] ?? [];
+      return entered.some((oid) => oid !== sourceOid);
+    }
+    case 'duringYourTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.turn.active === controller;
+    }
+    case 'duringOtherPlayersTurns': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.turn.active !== controller;
+    }
+    case 'castFromGraveyard':
+      return lookupObject(context.state.objects, sourceOid)?.castFromGraveyard === true;
+    case 'controllerLifeAtLeastStartingPlus': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        context.state.players[controller].life >= context.state.config.startingLife + condition.delta
+      );
+    }
+    case 'triggeringPermanentIsCreature':
+    case 'targetHasCounter':
+      return false;
+    case 'selfAttacking':
+      return context.state.combat.attacks.some((attack) => attack.oid === sourceOid);
+    case 'lostLifeLastTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const last = context.state.turn.previousTurnLifeLost;
+      if (last === undefined) return false;
+      const target = condition.whose === 'you' ? controller : opponentOf(controller);
+      return last[target] > 0;
+    }
+    case 'controllerCastSpellThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.turn.playersWhoCastSpellThisTurn.includes(controller);
+    }
+    case 'opponentOwnsCardInExile': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return context.state.exile.some((oid) => lookupObject(context.state.objects, oid)?.owner === opp);
+    }
+    case 'controllerLifeBelowStarting': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined && context.state.players[controller].life < context.state.config.startingLife
+      );
+    }
+    case 'controlsAllGreatestPowerCreatures': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const creatures = context.battlefield.filter((oid) => {
+        const current = context.map.get(oid);
+        return current !== undefined && current.cardTypes.includes('creature');
+      });
+      if (creatures.length === 0) return false;
+      let maxPower = -Infinity;
+      for (const oid of creatures) {
+        const power = context.map.get(oid)?.power ?? 0;
+        if (power > maxPower) maxPower = power;
+      }
+      return creatures.every((oid) => {
+        const current = context.map.get(oid);
+        return (current?.power ?? 0) < maxPower || current?.controller === controller;
+      });
+    }
+    case 'didntActivateLoyaltyAbilityThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined && !(context.state.turn.loyaltyActivatedThisTurn ?? []).includes(controller)
+      );
+    }
+    case 'defendingPlayerControlsNoneOfSubtypes': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return !context.battlefield.some((oid) => {
+        const current = context.map.get(oid);
+        return (
+          current !== undefined &&
+          current.controller === opp &&
+          condition.subtypes.some((subtype) => current.subtypes.includes(subtype))
+        );
+      });
+    }
+    case 'controllerLifeGainedThisTurnAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && lifeGainedThisTurn(context.state, controller) >= condition.atLeast;
+    }
+    case 'controllerLifeAtLeastStartingLife': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        context.state.players[controller].life >= context.state.config.startingLife
+      );
+    }
+    case 'selfHasKeywordAbility': {
+      const source = context.map.get(sourceOid);
+      return (
+        source !== undefined &&
+        source.keywordAbilities.some((ability) => ability.kind === condition.keywordAbility)
+      );
+    }
+    case 'controlsCreatureNamed': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const entry = context.map.get(oid);
+        const obj = lookupObject(context.state.objects, oid);
+        return (
+          entry !== undefined &&
+          entry.controller === controller &&
+          entry.cardTypes.includes('creature') &&
+          obj?.card.name === condition.name
+        );
+      });
+    }
+    case 'controlsNoCreatureNamed': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return !context.battlefield.some((oid) => {
+        const entry = context.map.get(oid);
+        const obj = lookupObject(context.state.objects, oid);
+        return (
+          entry !== undefined &&
+          entry.controller === controller &&
+          entry.cardTypes.includes('creature') &&
+          obj?.card.name === condition.name
+        );
+      });
+    }
+    case 'enchantedEquipmentAttachedToCreature': {
+      const auraObj = lookupObject(context.state.objects, sourceOid);
+      const equipOid = auraObj?.attachedTo;
+      if (equipOid === undefined || equipOid === null) return false;
+      const equipObj = lookupObject(context.state.objects, equipOid);
+      if (equipObj === undefined || equipObj.zone !== 'battlefield') return false;
+      const hostOid = equipObj.attachedTo;
+      if (hostOid === undefined || hostOid === null) return false;
+      const hostEntry = context.map.get(hostOid);
+      return hostEntry !== undefined && hostEntry.cardTypes.includes('creature');
+    }
     case 'opponentUndamagedThisTurn': {
       const source = context.map.get(sourceOid);
       const controller = controllerOverride ?? source?.controller;
       return (
         controller !== undefined &&
         !context.state.turn.playersDealtDamageThisTurn.includes(opponentOf(controller))
+      );
+    }
+    case 'isMonarch': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return controller !== undefined && context.state.monarch === controller;
+    }
+    case 'opponentIsMonarch': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return (
+        controller !== undefined &&
+        context.state.monarch !== undefined &&
+        context.state.monarch !== controller
+      );
+    }
+    case 'controllerAttackedThisTurn': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return (
+        controller !== undefined &&
+        context.state.turn.playersWhoAttackedWithCreatureThisTurn.includes(controller)
+      );
+    }
+    case 'creatureDiedThisTurn':
+      return (context.state.turn.battlefieldDeparturesThisTurn ?? []).some(
+        (departure) => departure.creature && departure.died,
+      );
+    case 'controllerPermanentLeftThisTurn': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return (
+        controller !== undefined &&
+        (context.state.turn.battlefieldDeparturesThisTurn ?? []).some(
+          (departure) => departure.controller === controller,
+        )
       );
     }
     case 'controllerLifeAtLeast': {
@@ -787,6 +1660,18 @@ export function conditionHolds(
       const source = context.map.get(sourceOid);
       const controller = controllerOverride ?? source?.controller;
       return controller !== undefined && context.state.players[controller].life < condition.fewerThan;
+    }
+    case 'controllerLifeAtMost': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return controller !== undefined && context.state.players[controller].life <= condition.atMost;
+    }
+    case 'opponentLifeAtMost': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      return (
+        controller !== undefined && context.state.players[opponentOf(controller)].life <= condition.atMost
+      );
     }
     case 'controllerLibraryAtLeast': {
       const source = context.map.get(sourceOid);
@@ -822,9 +1707,20 @@ export function conditionHolds(
         return (
           current !== undefined &&
           current.controller === controller &&
+          !(condition.another === true && oid === sourceOid) &&
           condition.subtypes.some((subtype) => current.subtypes.includes(subtype))
         );
       });
+    }
+    case 'selfNotPairedWithSoulbond': {
+      const partner = pairedPartner(context.state.objects, sourceOid, (oid) => {
+        const current = context.map.get(oid);
+        return current === undefined
+          ? undefined
+          : { creature: current.cardTypes.includes('creature'), controller: current.controller };
+      });
+      const partnerNow = partner === undefined ? undefined : context.map.get(partner);
+      return partnerNow === undefined || !partnerNow.abilities.some(isSoulbondAbility);
     }
     case 'selfCounterCountBelow': {
       const object = lookupObject(context.state.objects, sourceOid);
@@ -833,6 +1729,610 @@ export function conditionHolds(
     case 'selfCounterCountAtLeast': {
       const object = lookupObject(context.state.objects, sourceOid);
       return object !== undefined && counterCount(object.counters, condition.counter) >= condition.atLeast;
+    }
+    case 'sourceKicked':
+      return (lookupObject(context.state.objects, sourceOid)?.kicked ?? 0) >= (condition.atLeast ?? 1);
+    case 'controllerDidntLoseLifeThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller === undefined
+        ? false
+        : (context.state.turn.lifeLostThisTurn?.[controller] ?? 0) === 0;
+    }
+    case 'controllerDrewCardsThisTurnAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        (context.state.turn.cardsDrawnThisTurn?.[controller] ?? 0) >= condition.atLeast
+      );
+    }
+    case 'opponentLostLifeThisTurnAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        (context.state.turn.lifeLostThisTurn?.[opponentOf(controller)] ?? 0) >= condition.atLeast
+      );
+    }
+    case 'tributeNotPaid':
+      return lookupObject(context.state.objects, sourceOid)?.tributePaid === false;
+    case 'manaColorSpent':
+      return (
+        lookupObject(context.state.objects, sourceOid)?.manaColorsSpent?.includes(condition.color) === true
+      );
+    case 'selfUntapped': {
+      const object = lookupObject(context.state.objects, sourceOid);
+      return object !== undefined && !object.tapped;
+    }
+    case 'selfDidntAttackThisTurn': {
+      const object = lookupObject(context.state.objects, sourceOid);
+      const incarnation = sourceBattlefieldIncarnation ?? object?.incarnation ?? 0;
+      return !(context.state.turn.attackedThisTurn ?? []).some(
+        (entry) => entry.oid === sourceOid && entry.incarnation === incarnation,
+      );
+    }
+    case 'selfNotEquipped': {
+      return !context.state.battlefield.some((candidate) => {
+        const attachment = lookupObject(context.state.objects, candidate);
+        return (
+          attachment?.zone === 'battlefield' &&
+          attachment.attachedTo === sourceOid &&
+          (context.map.get(candidate)?.subtypes.includes('Equipment') ??
+            attachment.card.subtypes.includes('Equipment'))
+        );
+      });
+    }
+    case 'defendingPlayerIsPoisoned': {
+      const source = context.map.get(sourceOid);
+      const controller = controllerOverride ?? source?.controller;
+      if (controller === undefined) return false;
+      const targetDefender = context.state.combat?.attacks.find(
+        (attack) => attack.oid === sourceOid,
+      )?.defender;
+      const defender = typeof targetDefender === 'number' ? targetDefender : opponentOf(controller);
+      return (context.state.players[defender]?.poison ?? 0) > 0;
+    }
+    case 'enchantedCreatureUntapped': {
+      const host = liveBattlefieldSource(
+        context.state.objects,
+        sourceOid,
+        sourceBattlefieldIncarnation,
+      )?.attachedTo;
+      const object = host === undefined ? undefined : lookupObject(context.state.objects, host);
+      const traits = host === undefined ? undefined : context.map.get(host);
+      return (
+        object !== undefined &&
+        object.zone === 'battlefield' &&
+        traits !== undefined &&
+        traits.cardTypes.includes('creature') &&
+        !object.tapped
+      );
+    }
+    case 'enchantedCreaturePowerAtLeast': {
+      const host = liveBattlefieldSource(
+        context.state.objects,
+        sourceOid,
+        sourceBattlefieldIncarnation,
+      )?.attachedTo;
+      const traits = host === undefined ? undefined : context.map.get(host);
+      return (
+        traits !== undefined && traits.cardTypes.includes('creature') && traits.power >= condition.atLeast
+      );
+    }
+    case 'selfIsEnchanted':
+      return context.battlefield.some((candidate) => {
+        const attached = lookupObject(context.state.objects, candidate);
+        const traits = context.map.get(candidate);
+        return attached?.attachedTo === sourceOid && traits?.subtypes.includes('Aura') === true;
+      });
+    case 'controlsOrGraveyardHasSubtype': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const onBoard = context.battlefield.some((candidate) => {
+        const traits = context.map.get(candidate);
+        return (
+          traits !== undefined &&
+          traits.controller === controller &&
+          traits.subtypes.includes(condition.subtype)
+        );
+      });
+      if (onBoard) return true;
+      return context.state.players[controller].graveyard.some((gyOid) => {
+        const obj = lookupObject(context.state.objects, gyOid);
+        return obj?.card.subtypes.includes(condition.subtype) === true;
+      });
+    }
+    case 'controllerGainedLifeThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        (context.state.turn.playersWhoGainedLifeThisTurn ?? []).includes(controller)
+      );
+    }
+    case 'noCreatureDiedUnderYourControlThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return !(context.state.turn.battlefieldDeparturesThisTurn ?? []).some(
+        (d) => d.controller === controller && d.creature && d.died,
+      );
+    }
+    case 'castNoncreatureSpellThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        (context.state.turn.playersWhoCastNoncreatureSpellThisTurn ?? []).includes(controller)
+      );
+    }
+    case 'sourcePowerAtLeast': {
+      const traits = context.map.get(sourceOid);
+      return traits !== undefined && traits.power >= condition.atLeast;
+    }
+    case 'enchantedPermanentTapped': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      if (
+        obj === undefined ||
+        obj.zone !== 'battlefield' ||
+        (sourceBattlefieldIncarnation !== undefined &&
+          (obj.incarnation ?? 0) !== sourceBattlefieldIncarnation) ||
+        obj.attachedTo === undefined
+      ) {
+        return false;
+      }
+      return lookupObject(context.state.objects, obj.attachedTo)?.tapped === true;
+    }
+    case 'opponentHadAnotherLandEnterThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return (context.state.turn.landsEnteredThisTurnByPlayer?.[opp] ?? 0) >= 2;
+    }
+    case 'defendingPlayerControlsArtifact': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return context.battlefield.some((oid) => {
+        const traits = context.map.get(oid);
+        return traits?.controller === opp && traits.cardTypes.includes('artifact');
+      });
+    }
+    case 'opponentPoisoned': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && (context.state.players[opponentOf(controller)].poison ?? 0) > 0;
+    }
+    case 'opponentNotPoisoned': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && (context.state.players[opponentOf(controller)].poison ?? 0) === 0;
+    }
+    case 'selfPowerAtLeast': {
+      const traits = context.map.get(sourceOid);
+      return traits !== undefined && traits.power >= condition.atLeast;
+    }
+    case 'controlsAnyLandSubtype': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const traits = context.map.get(oid);
+        return (
+          traits !== undefined &&
+          traits.controller === controller &&
+          condition.landTypes.some((landType) => traits.subtypes.includes(landType))
+        );
+      });
+    }
+    case 'controlsCreaturePowerAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const traits = context.map.get(oid);
+        return (
+          traits !== undefined &&
+          traits.controller === controller &&
+          isCreatureCharacteristics(traits) &&
+          traits.power >= condition.power
+        );
+      });
+    }
+    case 'handSizeEquals': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.players[controller].hand.length === condition.count;
+    }
+    case 'controlsLegendaryCreature': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const traits = context.map.get(oid);
+        return (
+          traits !== undefined &&
+          traits.controller === controller &&
+          isCreatureCharacteristics(traits) &&
+          traits.supertypes.includes('legendary')
+        );
+      });
+    }
+    case 'selfTapped': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj?.zone === 'battlefield' && obj.tapped === true;
+    }
+    case 'controlsDifferentNamedLandsAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const names = new Set<string>();
+      for (const oid of context.battlefield) {
+        const traits = context.map.get(oid);
+        if (traits !== undefined && traits.controller === controller && traits.cardTypes.includes('land')) {
+          names.add(traits.name);
+        }
+      }
+      return names.size >= condition.count;
+    }
+    case 'hasCitysBlessing': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const has = context.state.citysBlessing?.includes(controller) === true;
+      return condition.negated === true ? !has : has;
+    }
+    case 'selfIsCreature': {
+      const traits = context.map.get(sourceOid);
+      return traits !== undefined && traits.cardTypes.includes('creature');
+    }
+    case 'defendingPlayerIsYou': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined || context.state.combat === null) return false;
+      return context.state.turn.active !== controller;
+    }
+    case 'selfEnteredThisTurnOrControlsBasicLand': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      if (obj?.zone === 'battlefield' && obj.enteredTurn === context.state.turn.number) {
+        return true;
+      }
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      for (const oid of context.battlefield) {
+        const traits = context.map.get(oid);
+        if (
+          traits !== undefined &&
+          traits.controller === controller &&
+          traits.cardTypes.includes('land') &&
+          traits.supertypes.includes('basic')
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+    case 'selfDevouredCreature': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return (obj?.devouredCount ?? 0) > 0;
+    }
+    case 'wasForetold': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj?.wasForetold === true;
+    }
+    case 'castFromExile': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj?.castFromExile === true;
+    }
+    case 'controlsCommander': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined || context.state.commander === undefined) return false;
+      return context.state.commander.cards.some((cmdOid) => {
+        const cmd = lookupObject(context.state.objects, cmdOid);
+        return cmd?.zone === 'battlefield' && context.map.get(cmdOid)?.controller === controller;
+      });
+    }
+    case 'descendedThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.state.descendedThisTurn?.includes(controller) === true;
+    }
+    case 'opponentDiscardedThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return (context.state.turn.discardedThisTurn ?? []).some((entry) => entry.player === opp);
+    }
+    case 'noCreatureDiedThisTurn':
+      return (
+        !(context.state.turn.battlefieldDeparturesThisTurn ?? []).some((d) => d.creature && d.died) &&
+        (context.state.turn.creaturesPutIntoGraveyardThisTurn ?? []).length === 0
+      );
+    case 'noCreatureAttackedThisTurn':
+      return context.state.turn.playersWhoAttackedWithCreatureThisTurn.length === 0;
+    case 'sourceWasCast': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj?.castFromHand === true || obj?.kicked !== undefined || obj?.manaColorsSpent !== undefined;
+    }
+    case 'castOrActivatedFromGraveyardThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return (
+        (context.state.turn.spellsCastThisTurn?.[controller] ?? 0) > 0 &&
+        context.state.players[controller].graveyard.length > 0
+      );
+    }
+    case 'triggeringPlayerHandAtLeast': {
+      const active = context.state.turn.active;
+      return context.state.players[active].hand.length >= condition.atLeast;
+    }
+    case 'twoOrMorePlayersLost':
+      return false;
+    case 'anyGraveyardAtLeast':
+      return (
+        context.state.players[0].graveyard.length >= condition.atLeast ||
+        context.state.players[1].graveyard.length >= condition.atLeast
+      );
+    case 'lessLifeThanOpponent': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined &&
+        context.state.players[controller].life < context.state.players[opponentOf(controller)].life
+      );
+    }
+    case 'fewerCreaturesThanOpponent': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const mine = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === controller && isCreatureCharacteristics(traits);
+      }).length;
+      const opp = opponentOf(controller);
+      const theirs = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === opp && isCreatureCharacteristics(traits);
+      }).length;
+      return mine < theirs;
+    }
+    case 'controlsNamedPermanents': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      if (condition.atLeast !== undefined && condition.names.length === 1) {
+        const targetName = condition.names[0]!;
+        let count = 0;
+        for (const oid of context.battlefield) {
+          const traits = context.map.get(oid);
+          if (
+            traits !== undefined &&
+            traits.controller === controller &&
+            traits.name === targetName &&
+            (condition.cardType === undefined || traits.cardTypes.includes(condition.cardType))
+          ) {
+            count += 1;
+          }
+        }
+        return count >= condition.atLeast;
+      }
+      return condition.names.every((name) =>
+        context.battlefield.some((oid) => {
+          const traits = context.map.get(oid);
+          return (
+            traits !== undefined &&
+            traits.controller === controller &&
+            traits.name === name &&
+            (condition.cardType === undefined || traits.cardTypes.includes(condition.cardType))
+          );
+        }),
+      );
+    }
+    case 'controlsCreatureWithGreatestPower': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      let maxPower = -Infinity;
+      let youControlMax = false;
+      for (const traits of context.map.values()) {
+        if (!traits.cardTypes.includes('creature')) continue;
+        if (traits.power > maxPower) {
+          maxPower = traits.power;
+          youControlMax = traits.controller === controller;
+        } else if (traits.power === maxPower && traits.controller === controller) {
+          youControlMax = true;
+        }
+      }
+      return maxPower > -Infinity && youControlMax;
+    }
+    case 'spellMastery': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const count = context.state.players[controller].graveyard.filter((oid) => {
+        const card = lookupObject(context.state.objects, oid)?.card;
+        return card !== undefined && (card.kind === 'instant' || card.kind === 'sorcery');
+      }).length;
+      return count >= 2;
+    }
+    case 'opponentControlsMoreLands': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const mine = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === controller && traits.cardTypes.includes('land');
+      }).length;
+      const opp = opponentOf(controller);
+      const theirs = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === opp && traits.cardTypes.includes('land');
+      }).length;
+      return theirs > mine;
+    }
+    case 'controlsAnotherNamedPermanent': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        if (oid === sourceOid) return false;
+        const traits = context.map.get(oid);
+        return (
+          traits !== undefined &&
+          traits.controller === controller &&
+          traits.name === condition.name &&
+          (condition.cardType === undefined || traits.cardTypes.includes(condition.cardType))
+        );
+      });
+    }
+    case 'selfEnteredThisTurn': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj !== undefined && obj.enteredTurn === context.state.turn.number;
+    }
+    case 'selfDealtDamageAtLeastThisTurn': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      if (obj === undefined) return false;
+      const key = `${sourceOid}:${String(obj.incarnation ?? 0)}`;
+      return (context.state.turn.sourceDamageDealtThisTurn?.[key] ?? 0) >= condition.atLeast;
+    }
+    case 'lastTurnSpellsAtLeastByOnePlayer':
+      return condition.atLeast <= 2
+        ? context.state.turn.previousTurnSpells === 'twoOrMoreByOnePlayer'
+        : false;
+    case 'sourceAndOthersAttackedThisCombat': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      if (obj === undefined) return false;
+      const list = context.state.turn.attackedThisCombat ?? [];
+      const selfAttacked = list.some(
+        (entry) => entry.oid === sourceOid && entry.incarnation === (obj.incarnation ?? 0),
+      );
+      if (!selfAttacked) return false;
+      const others = list.filter((entry) => entry.oid !== sourceOid).length;
+      return others >= condition.atLeastOthers;
+    }
+    case 'castFromHand':
+      return lookupObject(context.state.objects, sourceOid)?.castFromHand === true;
+    case 'controlsAnotherSubtype': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        if (oid === sourceOid) return false;
+        const traits = context.map.get(oid);
+        if (traits === undefined || traits.controller !== controller) return false;
+        if (condition.nontoken === true && lookupObject(context.state.objects, oid)?.token === true) {
+          return false;
+        }
+        return traits.subtypes.includes(condition.subtype);
+      });
+    }
+    case 'controlsAnotherSubtypeOrSubtype': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return context.battlefield.some((oid) => {
+        const traits = context.map.get(oid);
+        if (traits === undefined || traits.controller !== controller) return false;
+        return (
+          (oid !== sourceOid && traits.subtypes.includes(condition.anotherSubtype)) ||
+          traits.subtypes.includes(condition.orSubtype)
+        );
+      });
+    }
+    case 'controllerGraveyardAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return (
+        controller !== undefined && context.state.players[controller].graveyard.length >= condition.atLeast
+      );
+    }
+    case 'controlsPlaneswalkerSubtype': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      for (const [oid, chars] of context.map) {
+        if (
+          chars.controller === controller &&
+          chars.cardTypes.includes('planeswalker') &&
+          chars.subtypes.includes(condition.subtype) &&
+          lookupObject(context.state.objects, oid)?.zone === 'battlefield'
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+    case 'yourTurnBeforeAttackers': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const { active, step } = context.state.turn;
+      return (
+        active === controller &&
+        (step === 'untap' ||
+          step === 'upkeep' ||
+          step === 'draw' ||
+          step === 'precombatMain' ||
+          step === 'beginCombat')
+      );
+    }
+    case 'eachPlayerHasNoCardsInHand':
+      return context.state.players[0].hand.length === 0 && context.state.players[1].hand.length === 0;
+    case 'controlledCreaturesTotalPowerAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const total = context.battlefield.reduce((sum, oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === controller && isCreatureCharacteristics(traits)
+          ? sum + (traits.power ?? 0)
+          : sum;
+      }, 0);
+      return total >= condition.threshold;
+    }
+    case 'anyLibraryAtMost':
+      return (
+        context.state.players[0].library.length <= condition.threshold ||
+        context.state.players[1].library.length <= condition.threshold
+      );
+    case 'opponentDealtDamageThisTurnAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return (context.state.turn.damageDealtToPlayersThisTurn?.[opp] ?? 0) >= condition.threshold;
+    }
+    case 'attackedWithCreaturesThisTurnAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      return (context.state.turn.attackersDeclaredCountThisTurn?.[controller] ?? 0) >= condition.threshold;
+    }
+    case 'sourceExiledCardsAtLeast': {
+      const src = lookupObject(context.state.objects, sourceOid);
+      return (src?.linkedExile?.length ?? 0) >= condition.threshold;
+    }
+    case 'wonLastClash':
+      return context.state.turn.lastClashWon === true;
+    case 'notYourTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.turn.active !== controller;
+    }
+    case 'moreLifeThanOpponent': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      return context.state.players[controller].life > context.state.players[opp].life;
+    }
+    case 'controllerLifeEquals': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      return controller !== undefined && context.state.players[controller].life === condition.amount;
+    }
+    case 'secondCreatureSpellThisTurn': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const castCount = context.state.stack.filter((e) => {
+        if (e.controller !== controller || e.ability !== null) return false;
+        const obj = lookupObject(context.state.objects, e.oid);
+        return (
+          obj !== undefined && printedCardCharacteristics(obj.card, controller).cardTypes.includes('creature')
+        );
+      }).length;
+      return castCount === 2 || (context.state.turn.creatureSpellsCastThisTurn?.[controller] ?? 0) === 2;
+    }
+    case 'controlsMoreCreaturesThanSpellController': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const opp = opponentOf(controller);
+      const mine = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === controller && isCreatureCharacteristics(traits);
+      }).length;
+      const theirs = context.battlefield.filter((oid) => {
+        const traits = context.map.get(oid);
+        return traits !== undefined && traits.controller === opp && isCreatureCharacteristics(traits);
+      }).length;
+      return mine > theirs;
+    }
+    case 'topLibraryCardType': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const topOid = context.state.players[controller].library[0];
+      if (topOid === undefined) return false;
+      const topObj = lookupObject(context.state.objects, topOid);
+      if (topObj === undefined) return false;
+      return printedCardCharacteristics(topObj.card, controller).cardTypes.includes(condition.cardType);
     }
     default:
       return assertNever(condition, 'conditionHolds');
@@ -862,15 +2362,88 @@ export function affectedByEffect(context: LayerContext, effect: ContinuousEffect
     const source = context.map.get(effect.sourceOid);
     if (source === undefined || context.state.turn.active === source.controller) return [];
   }
+  if (effect.requiresSourceControlledBy !== undefined) {
+    const source = context.map.get(effect.sourceOid);
+    if (source === undefined || source.controller !== effect.requiresSourceControlledBy) return [];
+  }
+  if (effect.duration === 'whileSourceRemainsTapped') {
+    const srcObj = lookupObject(context.state.objects, effect.sourceOid);
+    if (srcObj?.zone !== 'battlefield' || !srcObj.tapped) return [];
+  }
   if (effect.enabledWhile !== null && !conditionHolds(context, effect.enabledWhile, effect.sourceOid)) {
     return [];
   }
+  if (effect.attachmentGate !== undefined) {
+    const srcObj = lookupObject(context.state.objects, effect.sourceOid);
+    const srcChar = context.map.get(effect.sourceOid);
+    if (effect.attachmentGate === 'controllerHellbent') {
+      if (srcChar === undefined || context.state.players[srcChar.controller].hand.length !== 0) return [];
+    } else {
+      const hostOid = srcObj?.attachedTo;
+      if (hostOid === undefined) return [];
+      const hostChar = context.map.get(hostOid);
+      if (hostChar === undefined) return [];
+      if (effect.attachmentGate === 'hostLegendary' && !hostChar.supertypes.includes('legendary')) return [];
+      if (effect.attachmentGate === 'hostIsEnchantment' && !hostChar.cardTypes.includes('enchantment')) {
+        return [];
+      }
+      if (effect.attachmentGate === 'hostNotEnchantment' && hostChar.cardTypes.includes('enchantment')) {
+        return [];
+      }
+      if (effect.attachmentGate === 'hostIsCreature' && !hostChar.cardTypes.includes('creature')) {
+        return [];
+      }
+      if (effect.attachmentGate === 'hostTwoOrMoreEquipment') {
+        let eqCount = 0;
+        for (const oid of context.battlefield) {
+          const obj = lookupObject(context.state.objects, oid);
+          if (obj?.attachedTo === hostOid && context.map.get(oid)?.subtypes.includes('Equipment')) {
+            eqCount += 1;
+          }
+        }
+        if (eqCount < 2) return [];
+      }
+    }
+  }
   const filter = resolveFilter(context, effect.affects, effect.sourceOid);
   if (filter === null) return [];
-  const selected = selectMatching(context.state, context.battlefield, context.map, filter);
-  return effect.requiresTapped === true
-    ? selected.filter((oid) => lookupObject(context.state.objects, oid)?.tapped === true)
-    : selected;
+  const rawSelected = selectMatching(context.state, context.battlefield, context.map, filter);
+  const selected =
+    filter.enchantedOnly === true
+      ? rawSelected.filter((oid) =>
+          context.battlefield.some((cand) => {
+            const o = lookupObject(context.state.objects, cand);
+            return o?.attachedTo === oid && context.map.get(cand)?.subtypes.includes('Aura');
+          }),
+        )
+      : rawSelected;
+  const tapped =
+    effect.requiresTapped === true
+      ? selected.filter((oid) => lookupObject(context.state.objects, oid)?.tapped === true)
+      : effect.requiresUntapped === true
+        ? selected.filter((oid) => lookupObject(context.state.objects, oid)?.tapped !== true)
+        : selected;
+  const attacking =
+    effect.requiresAttacking === true
+      ? tapped.filter((oid) => context.state.combat.attacks.some((attack) => attack.oid === oid))
+      : tapped;
+  const plusOne =
+    effect.requiresPlusOneCounter === true
+      ? attacking.filter((oid) => {
+          const counters = lookupObject(context.state.objects, oid)?.counters;
+          return counters !== undefined && hasPlusOneCounter(counters);
+        })
+      : attacking;
+  const anyCounter =
+    effect.requiresAnyCounter === true
+      ? plusOne.filter((oid) => {
+          const counters = lookupObject(context.state.objects, oid)?.counters;
+          return counters !== undefined && hasAnyCounter(counters);
+        })
+      : plusOne;
+  return effect.requiresFaceDown === true
+    ? anyCounter.filter((oid) => lookupObject(context.state.objects, oid)?.faceDown === true)
+    : anyCounter;
 }
 
 /** Applies one effect to every permanent it currently matches. */
@@ -881,7 +2454,7 @@ export function applyEffect(context: LayerContext, effect: ContinuousEffect): Ch
   for (const oid of affected) {
     const current = next.get(oid);
     if (current === undefined) continue;
-    next.set(oid, applyEffectTo(current, effect, context));
+    next.set(oid, applyEffectTo(current, effect, context, oid));
   }
   return next;
 }

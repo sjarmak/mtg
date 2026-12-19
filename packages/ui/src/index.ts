@@ -424,13 +424,7 @@ export {
 export type { SealedSession } from './routes/play/sealed-session';
 export { PreconGame } from './routes/play/PreconGame';
 export type { PreconGameProps, PreconSelection } from './routes/play/PreconGame';
-export {
-  chooseTheirsLabel,
-  chooseYoursLabel,
-  PRECON_LABEL,
-  PRECON_PLAY_LABEL,
-  PreconPicker,
-} from './routes/play/PreconPicker';
+export { PRECON_LABEL, PRECON_PLAY_LABEL, PreconPicker } from './routes/play/PreconPicker';
 export type { PreconPickerProps } from './routes/play/PreconPicker';
 export { preconFacts, preconProblem } from './routes/play/precon-facts';
 export type { PreconFacts } from './routes/play/precon-facts';

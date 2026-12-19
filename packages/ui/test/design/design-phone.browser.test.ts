@@ -163,7 +163,8 @@ describe('the brief editor on a phone', () => {
           entryPoints: [entry],
           bundle: true,
           outfile: bundle,
-          format: 'iife',
+          // The shared sheet resolves the d20 font through import.meta.url.
+          format: 'esm',
           platform: 'browser',
           absWorkingDir: '/',
           alias: { 'node:crypto': join(UI, 'shims', 'node-crypto.ts') },
@@ -174,7 +175,7 @@ describe('the brief editor on a phone', () => {
         const script = await readFile(bundle, 'utf8');
         await writeFile(
           file,
-          `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Design</title></head><body><script>${script}</script></body></html>`,
+          `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Design</title></head><body><script type="module">${script}</script></body></html>`,
           'utf8',
         );
 

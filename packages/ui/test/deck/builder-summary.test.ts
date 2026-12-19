@@ -154,7 +154,7 @@ describe('counting the deck being built', () => {
 });
 
 describe('a control that refuses to be pressed', () => {
-  it('carries its reason and repeats it under the row', () => {
+  it('carries both reasons but only repeats the actionable play shortfall', () => {
     const build = emptyBuild(SET);
     const deck = deckFor(build);
     const playReason = playBlocked(deck);
@@ -169,11 +169,11 @@ describe('a control that refuses to be pressed', () => {
       expect(control.hasAttribute('disabled'), `${label} is not the dark control under test`).toBe(true);
       expect(control.getAttribute('title'), `${label} is dark and says nothing about why`).toBe(reason);
     }
-    for (const note of blockedNotes([
-      { label: CLEAR_DECK_LABEL, reason: clearReason },
-      { label: PLAY_LABEL, reason: playReason },
-    ])) {
+    for (const note of blockedNotes([{ label: PLAY_LABEL, reason: playReason }])) {
       expect(screen.getByText(note), 'the reason is not on screen').toBeTruthy();
+    }
+    for (const note of blockedNotes([{ label: CLEAR_DECK_LABEL, reason: clearReason }])) {
+      expect(screen.queryByText(note)).toBeNull();
     }
   });
 

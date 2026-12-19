@@ -217,3 +217,19 @@ ds-5090; restoration evidence is at `out/restore-precons-371/bng/`.
 Staging requires completed games bound to the exact candidate
 checksum. A floor pass does not account for tapped-land timing or establish
 joint on-curve casting or a measured win rate.
+
+## Four constructed matchups
+
+`bng-constructed-format-v1.json` now adds Black-Red Minotaurs alongside the
+unchanged Inspired, Tribute and Green-White Heroic decks. Minotaurs was built
+through decklab's handoff provider using the approved ChatGPT
+`openai/gpt-6.1-sol` subscription with no API spend. All four decks have 60
+cards, exactly 24 lands, pass the calibrated conditional color-source floors
+and use only installed Forge-admitted BNG and THS printings.
+
+All four completed fresh Forge games bound to candidate checksum
+`a80abae021cab6fee8378680d6910433297dfbd4ded33780aeaed42d36a809f8`:
+Inspired 135 decisions, Minotaurs 154, Tribute 104 and Heroic 163. Requests,
+answers, artifacts, candidate and receipt are retained under
+`out/constructed-variety/bng/` on ds-5090. No new deck failed Forge.
+White-Blue Heroic remains unstaged; no admission, bridge or adapter changed.

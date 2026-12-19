@@ -63,41 +63,189 @@ const SCHEMA_CHILDREN = new Set([
   'contentSchema',
 ]);
 
-/** Zod's generated definition names repeat on every reference sent over argv. */
-function compactDefinitionNames(schema: Record<string, unknown>): JsonSchema {
-  const definitions = schema['$defs'];
-  if (definitions === null || typeof definitions !== 'object' || Array.isArray(definitions)) {
-    return schema;
+const DEFINITION_NAME_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function shortDefinitionName(index: number): string {
+  const base = DEFINITION_NAME_ALPHABET.length;
+  return index < base
+    ? (DEFINITION_NAME_ALPHABET[index] ?? '')
+    : shortDefinitionName(Math.floor(index / base) - 1) + (DEFINITION_NAME_ALPHABET[index % base] ?? '');
+}
+
+type SchemaNode = Record<string, unknown>;
+
+function isSchemaMap(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function* schemaNodes(node: unknown): Generator<SchemaNode> {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* schemaNodes(child);
+    return;
   }
-  const names = new Map(
-    Object.keys(definitions)
-      .filter((name) => /^__schema\d+$/.test(name))
-      .map((name) => [name, `d${name.slice('__schema'.length)}`] as const)
-      .filter(([, short]) => !(short in definitions)),
-  );
-  const references = new Map([...names].map(([name, short]) => [`#/$defs/${name}`, `#/$defs/${short}`]));
-  function rewrite(node: unknown): unknown {
-    if (Array.isArray(node)) return node.map(rewrite);
-    if (node === null || typeof node !== 'object') return node;
-    return Object.fromEntries(
+  if (node === null || typeof node !== 'object') return;
+  yield node as SchemaNode;
+  for (const [key, value] of Object.entries(node)) {
+    if (SCHEMA_MAPS.has(key) && isSchemaMap(value)) {
+      for (const child of Object.values(value)) yield* schemaNodes(child);
+    } else if (SCHEMA_CHILDREN.has(key)) {
+      yield* schemaNodes(value);
+    }
+  }
+}
+
+function mapSchemaNodes(node: unknown, transform: (rebuilt: SchemaNode) => SchemaNode): unknown {
+  if (Array.isArray(node)) return node.map((child) => mapSchemaNodes(child, transform));
+  if (node === null || typeof node !== 'object') return node;
+  return transform(
+    Object.fromEntries(
       Object.entries(node).map(([key, value]) => {
-        if (key === '$ref' && typeof value === 'string') return [key, references.get(value) ?? value];
-        if (SCHEMA_MAPS.has(key) && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        if (SCHEMA_MAPS.has(key) && isSchemaMap(value)) {
           return [
             key,
-            Object.fromEntries(Object.entries(value).map(([name, child]) => [name, rewrite(child)])),
+            Object.fromEntries(
+              Object.entries(value).map(([name, child]) => [name, mapSchemaNodes(child, transform)]),
+            ),
           ];
         }
-        return [key, SCHEMA_CHILDREN.has(key) ? rewrite(value) : value];
+        return [key, SCHEMA_CHILDREN.has(key) ? mapSchemaNodes(value, transform) : value];
       }),
-    );
-  }
+    ),
+  );
+}
+
+function definitionsOf(schema: SchemaNode): SchemaNode | null {
+  const definitions = schema['$defs'];
+  return isSchemaMap(definitions) ? definitions : null;
+}
+
+function schemaRoots(schema: SchemaNode, definitions: SchemaNode): unknown[] {
+  const { $defs: _definitions, ...root } = schema;
+  return [root, ...Object.values(definitions)];
+}
+
+function redirectDefinitions(
+  schema: SchemaNode,
+  definitions: SchemaNode,
+  redirect: ReadonlyMap<string, string>,
+  dropped: ReadonlySet<string>,
+): JsonSchema {
+  const references = new Map([...redirect].map(([name, to]) => [`#/$defs/${name}`, `#/$defs/${to}`]));
+  const rewrite = (node: unknown): unknown =>
+    mapSchemaNodes(node, (rebuilt) => {
+      const target = typeof rebuilt['$ref'] === 'string' ? references.get(rebuilt['$ref']) : undefined;
+      return target === undefined ? rebuilt : { ...rebuilt, $ref: target };
+    });
   return {
     ...(rewrite(schema) as JsonSchema),
     $defs: Object.fromEntries(
-      Object.entries(definitions).map(([name, value]) => [names.get(name) ?? name, rewrite(value)]),
+      Object.entries(definitions)
+        .filter(([name]) => !dropped.has(name))
+        .map(([name, value]) => [redirect.get(name) ?? name, rewrite(value)]),
     ),
   };
+}
+
+function mergeIdenticalDefinitions(schema: SchemaNode): JsonSchema | null {
+  const definitions = definitionsOf(schema);
+  if (definitions === null) return null;
+  const first = new Map<string, string>();
+  const redirect = new Map<string, string>();
+  for (const [name, value] of Object.entries(definitions)) {
+    const body = JSON.stringify(value);
+    const kept = first.get(body);
+    if (kept === undefined) first.set(body, name);
+    else redirect.set(name, kept);
+  }
+  return redirect.size === 0
+    ? null
+    : redirectDefinitions(schema, definitions, redirect, new Set(redirect.keys()));
+}
+
+const HOISTED_REFERENCE_BYTES = 22;
+const HOISTED_ENTRY_BYTES = 8;
+
+function hoistedGain(body: string, occurrences: number): number {
+  return (occurrences - 1) * body.length - occurrences * HOISTED_REFERENCE_BYTES - HOISTED_ENTRY_BYTES;
+}
+
+function hoistMostRepeatedSubschema(schema: SchemaNode): JsonSchema | null {
+  const definitions = definitionsOf(schema) ?? {};
+  const occurrences = new Map<string, number>();
+  for (const root of schemaRoots(schema, definitions)) {
+    for (const node of schemaNodes(root)) {
+      if (typeof node['$ref'] === 'string' && Object.keys(node).length === 1) continue;
+      const body = JSON.stringify(node);
+      occurrences.set(body, (occurrences.get(body) ?? 0) + 1);
+    }
+  }
+  let best: { readonly body: string; readonly gain: number } | null = null;
+  for (const [body, count] of occurrences) {
+    const gain = hoistedGain(body, count);
+    if (gain > 0 && (best === null || gain > best.gain)) best = { body, gain };
+  }
+  if (best === null) return null;
+  const name = `__schema${String(
+    1 +
+      Math.max(-1, ...Object.keys(definitions).map((key) => Number(/^__schema(\d+)$/.exec(key)?.[1] ?? -1))),
+  )}`;
+  const reference = { $ref: `#/$defs/${name}` };
+  const target = best.body;
+  const replace = (node: unknown): unknown =>
+    mapSchemaNodes(node, (rebuilt) => (JSON.stringify(rebuilt) === target ? reference : rebuilt));
+  return {
+    ...(replace(Object.fromEntries(Object.entries(schema).filter(([key]) => key !== '$defs'))) as JsonSchema),
+    $defs: {
+      ...Object.fromEntries(Object.entries(definitions).map(([key, value]) => [key, replace(value)])),
+      [name]: JSON.parse(target) as unknown,
+    },
+  };
+}
+
+function referenceCounts(schema: SchemaNode, definitions: SchemaNode): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const root of schemaRoots(schema, definitions)) {
+    for (const node of schemaNodes(root)) {
+      const reference = node['$ref'];
+      if (typeof reference === 'string') counts.set(reference, (counts.get(reference) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+function shortenDefinitionNames(schema: SchemaNode): JsonSchema {
+  const definitions = definitionsOf(schema);
+  if (definitions === null) return schema;
+  const counts = referenceCounts(schema, definitions);
+  const generated = Object.keys(definitions)
+    .filter((name) => /^__schema\d+$/.test(name))
+    .sort((left, right) => (counts.get(`#/$defs/${right}`) ?? 0) - (counts.get(`#/$defs/${left}`) ?? 0));
+  const authored = new Set(Object.keys(definitions).filter((name) => !generated.includes(name)));
+  const redirect = new Map<string, string>();
+  let next = 0;
+  for (const name of generated) {
+    let short = shortDefinitionName(next);
+    next += 1;
+    while (authored.has(short)) {
+      short = shortDefinitionName(next);
+      next += 1;
+    }
+    redirect.set(name, short);
+  }
+  return redirectDefinitions(schema, definitions, redirect, new Set());
+}
+
+function untilStable(schema: JsonSchema, step: (current: SchemaNode) => JsonSchema | null): JsonSchema {
+  let current = schema;
+  for (let next = step(current); next !== null; next = step(current)) current = next;
+  return current;
+}
+
+function compactDefinitions(schema: SchemaNode): JsonSchema {
+  const merged = untilStable(schema, mergeIdenticalDefinitions);
+  return shortenDefinitionNames(
+    untilStable(untilStable(merged, hoistMostRepeatedSubschema), mergeIdenticalDefinitions),
+  );
 }
 
 export function toJsonSchema(
@@ -123,7 +271,7 @@ export function toJsonSchema(
   }
   const copy = { ...(produced as Record<string, unknown>) };
   for (const key of DROPPED_KEYS) delete copy[key];
-  return encoding === 'ref' ? compactDefinitionNames(copy) : copy;
+  return encoding === 'ref' ? compactDefinitions(copy) : copy;
 }
 
 /**

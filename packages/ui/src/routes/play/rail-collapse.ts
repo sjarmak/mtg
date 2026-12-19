@@ -50,7 +50,6 @@
  */
 import { createElement, useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
-import { CRAMPED_TABLE_QUERY } from '../../styles/board/geometry';
 import { useCollapsePreference } from './collapse-preference';
 import type { CollapsePreference } from './collapse-preference';
 
@@ -128,7 +127,7 @@ export type RailCollapse = CollapsePreference;
  * again: it stays where they put it.
  */
 export function useRailCollapse(coarse = false): RailCollapse {
-  const stored = useCollapsePreference(STORE_KEY, CRAMPED_TABLE_QUERY);
+  const stored = useCollapsePreference(STORE_KEY, 'all');
   // A phone starts each table closed, including after an earlier inspection.
   const [phoneClosed, setPhoneClosed] = useState(true);
   const collapsed = coarse ? phoneClosed : stored.collapsed;

@@ -16,10 +16,8 @@ import { RenderBoundary } from '../../app/RenderBoundary';
 import type { GameplayReport } from '../../net/gameplay';
 import type { PositionArt } from './position';
 import { OpeningRollBeat } from './OpeningRoll';
-import { openingRollText } from './opening-roll';
+import { openingRollText, rollForFirst } from './opening-roll';
 import { PlayView } from './PlayView';
-import { useFeedbackSubject } from '../../feedback/subject';
-import type { FeedbackSubject } from '../../feedback/wire';
 import { useGameplayReport } from './use-gameplay-report';
 import { usePlaySession } from './use-session';
 import type { PlayConfig } from './use-session';
@@ -36,6 +34,7 @@ export interface LiveGameProps {
   readonly report: GameplayReport | null;
   /** Controls belonging to whatever dealt the game; they join `PlayView`'s own strip. */
   readonly toolbar?: ReactNode;
+  readonly gameUtilities?: ReactNode;
   /** Passed straight through to the table; see `PlayView`. */
   readonly artFor?: PositionArt;
   readonly checkpoint?: { readonly key: string; readonly saved: LocalCheckpoint | null };
@@ -53,19 +52,37 @@ function DrawnMark(props: { readonly onDraw: () => void }): null {
   return null;
 }
 
-export function LiveGame(props: LiveGameProps): ReactElement {
+/**
+ * Builds a fresh `PlayConfig` for a rematch after `New game` is pressed:
+ * re-seeds the shuffle (and opening roll when present) and clears any initial
+ * replay choices so the player gets a genuinely new game with the same decks.
+ */
+export function rematchConfig(config: PlayConfig, gameNumber: number, nonce: string): PlayConfig {
+  const seed = `${config.setup.seed}/rematch-${String(gameNumber)}-${nonce}`;
+  const openingRoll = config.openingRoll === undefined ? undefined : rollForFirst(seed);
+  return {
+    ...config,
+    setup: {
+      ...config.setup,
+      seed,
+      ...(openingRoll === undefined ? {} : { startingPlayer: openingRoll.winner }),
+    },
+    choices: undefined,
+    ...(openingRoll === undefined ? {} : { openingRoll }),
+  };
+}
+
+function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }): ReactElement {
   const {
     session,
     viewer,
     beat,
     resume,
     choose,
-    restart,
     error,
     autoPass,
     setAutoPass,
     watchBeats,
-    setWatchBeats,
     yieldTo,
     triggerYields,
     yieldToTrigger,
@@ -83,21 +100,6 @@ export function LiveGame(props: LiveGameProps): ReactElement {
   // whether the lab kept it without a network of its own.
   const gameplay = useGameplayReport(session, props.config, props.report);
   const names = props.config.names;
-  // What a feedback report written over this board says the board was: the
-  // config and the choice list, which is the whole game, read at filing time.
-  const latest = useRef({ session, config: props.config, beat });
-  latest.current = { session, config: props.config, beat };
-  const readSubject = useCallback(
-    (): FeedbackSubject => ({
-      kind: 'kernel-game',
-      config: latest.current.config,
-      choices: latest.current.session.choices,
-      beat: latest.current.beat,
-      finished: latest.current.session.result !== null,
-    }),
-    [],
-  );
-  useFeedbackSubject(readSubject);
   // The last position the table drew, which `Try again` puts back when one
   // does not draw. Without it the route's boundary unmounted the game and the
   // retry dealt a new one.
@@ -107,15 +109,23 @@ export function LiveGame(props: LiveGameProps): ReactElement {
   }, [restore]);
   const [rolled, setRolled] = useState(props.checkpoint?.saved?.rolled ?? false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saveWarningDismissed, setSaveWarningDismissed] = useState(false);
   const checkpointKey = props.checkpoint?.key;
   const strong = props.config.botThinks === true;
   const markDrawn = useCallback(() => {
     drawn.current = session;
     if (checkpointKey === undefined) return;
     const { seats: _seats, ...position } = session;
-    setSaveFailed(
-      !saveCheckpoint(checkpointKey, { session: position, viewer, rolled, strong, autoPass, watchBeats }),
-    );
+    const failed = !saveCheckpoint(checkpointKey, {
+      session: position,
+      viewer,
+      rolled,
+      strong,
+      autoPass,
+      watchBeats,
+    });
+    setSaveFailed(failed);
+    if (!failed) setSaveWarningDismissed(false);
   }, [checkpointKey, session, viewer, rolled, strong, autoPass, watchBeats]);
   const finishRoll = useCallback((): void => {
     setRolled(true);
@@ -139,11 +149,21 @@ export function LiveGame(props: LiveGameProps): ReactElement {
       ...(thinking ? { 'aria-busy': 'true' } : {}),
     },
     error === null ? null : createElement('p', { className: 'mtg-prompt__warning', role: 'alert' }, error),
-    saveFailed
+    saveFailed && !saveWarningDismissed
       ? createElement(
-          'p',
-          { className: 'mtg-prompt__warning', role: 'alert' },
-          'This browser could not save the game. Reloading may lose progress.',
+          'div',
+          { className: 'mtg-prompt__warning mtg-save-warning', role: 'alert' },
+          createElement('span', null, 'This browser could not save the game. Reloading may lose progress.'),
+          createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-save-warning__dismiss',
+              'aria-label': 'Dismiss save warning',
+              onClick: () => setSaveWarningDismissed(true),
+            },
+            'Dismiss',
+          ),
         )
       : null,
     thinking
@@ -165,19 +185,15 @@ export function LiveGame(props: LiveGameProps): ReactElement {
         viewer,
         names,
         onChoose: choose,
-        onNewGame: restart,
+        onNewGame: props.onNewGame,
         beat,
         onContinue: resume,
         // The auto-pass controls belong to whoever holds the session, which is
         // this component: they are settings for the seat being asked.
         autoPass,
         onAutoPass: setAutoPass,
-        // And the pauses, which belong to the same owner for the same reason
-        // (`mtg-885`). One screen, one person's pacing: this is the component
-        // that owns the session, so it is the one that can change an option on
-        // it without the change reaching anything the game records.
+        // Draw the session's pause markers without making them player settings.
         beats: watchBeats,
-        onBeats: setWatchBeats,
         onYield: yieldTo,
         // The third yield, from the same owner and for the same reason
         // (`./trigger-yields.ts`, `mtg-bz2.7`). All three of these arrive
@@ -199,9 +215,37 @@ export function LiveGame(props: LiveGameProps): ReactElement {
         onClearIgnoredCard: clearIgnoredCard,
         ...(props.config.boardCap === undefined ? {} : { boardCap: props.config.boardCap }),
         ...(props.toolbar === undefined ? {} : { toolbar: props.toolbar }),
+        ...(props.gameUtilities === undefined ? {} : { gameUtilities: props.gameUtilities }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
         ...(rollNote === undefined ? {} : { status: rollNote }),
       }),
     ),
   );
+}
+
+export function LiveGame(props: LiveGameProps): ReactElement {
+  const [rematch, setRematch] = useState<{ readonly count: number; readonly config: PlayConfig } | null>(
+    null,
+  );
+  const startNewGame = useCallback((): void => {
+    setRematch((current) => {
+      const next = (current?.count ?? 0) + 1;
+      const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      return { count: next, config: rematchConfig(props.config, next, nonce) };
+    });
+  }, [props.config]);
+  const activeConfig = rematch?.config ?? props.config;
+  const activeCheckpoint =
+    rematch === null
+      ? props.checkpoint
+      : props.checkpoint === undefined
+        ? undefined
+        : { key: props.checkpoint.key, saved: null };
+  return createElement(LiveGameTable, {
+    key: rematch?.count ?? 0,
+    ...props,
+    config: activeConfig,
+    ...(activeCheckpoint === undefined ? {} : { checkpoint: activeCheckpoint }),
+    onNewGame: startNewGame,
+  });
 }

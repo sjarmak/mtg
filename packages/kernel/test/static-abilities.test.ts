@@ -12,6 +12,7 @@
  * dependency pass is what is doing the ordering.
  */
 import { describe, expect, it } from 'vitest';
+import { parseCard, transformedPermanentFaceOf } from '@mtg/dsl';
 import type { GameState, ObjectId, PlayerId, ReduceResult } from '@mtg/kernel';
 import {
   controllerOf,
@@ -23,7 +24,9 @@ import {
   scenario,
   toughnessOf,
   lookupObject,
+  withObjects,
 } from '@mtg/kernel';
+import { refreshTransformStatics } from '../src/abilities';
 import { creature, instant, keywordAnthem, lands, MOUNTAIN, PLAINS, tribalLord } from './cards';
 import { apply, handOidOf, oidOf, oidsOf, playCombat } from './helpers';
 import { controlledBy as controlChange, onlyObject, retype, withContinuous } from './continuous-helpers';
@@ -40,6 +43,57 @@ const HUMAN_SCOUT = creature('Vantia Scout', 2, 2, { subtypes: ['Human'] });
 const BANNER = keywordAnthem('Banner of the Goddess', 'vigilance', { generic: 2 });
 const UNMAKE = instant('Unmake', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
   generic: 1,
+});
+
+it('replaces a transforming permanent’s printed effects without expiring another effect from it', () => {
+  const front = parseCard({
+    ...MERFOLK_LORD,
+    abilities: [
+      ...MERFOLK_LORD.abilities,
+      { kind: 'activated', cost: { mana: { G: 1 } }, transformSelf: true, effects: [] },
+    ],
+    backFace: {
+      name: MERFOLK_ELDER.name,
+      kind: 'creature',
+      colors: [],
+      power: 4,
+      toughness: 4,
+      abilities: MERFOLK_ELDER.abilities,
+    },
+  });
+  if (front.kind !== 'creature') throw new Error('expected a transforming creature');
+  const back = transformedPermanentFaceOf(front);
+  if (back === null) throw new Error('expected a back face');
+  const { state } = scenario({
+    seed: 'static/face-swap',
+    battlefield: [front, MERFOLK_GUARD].map((card) => ({ card, controller: 0 })),
+  });
+  const source = oidOf(state, front.name);
+  const guard = oidOf(state, MERFOLK_GUARD.name);
+  const object = lookupObject(state.objects, source);
+  if (object === undefined) throw new Error('expected a battlefield object');
+  const retained = retype(
+    onlyObject(guard),
+    { addSubtypes: ['Scout'] },
+    {
+      source,
+      duration: 'whileOnBattlefield',
+      ts: state.nextId - 1,
+    },
+  );
+  expect([powerOf(state, guard), toughnessOf(state, guard)]).toEqual([3, 3]);
+  const swapped = refreshTransformStatics(
+    {
+      ...withContinuous(state, [retained]),
+      objects: withObjects(state.objects, { [source]: { ...object, faceCard: back } }),
+    },
+    source,
+  );
+  expect([powerOf(swapped, guard), toughnessOf(swapped, guard)]).toEqual([4, 2]);
+  expect(effectsApplyingTo(swapped, guard)).toEqual([
+    retained,
+    expect.objectContaining({ layer: '7c', sourceOid: source, timestamp: state.nextId }),
+  ]);
 });
 
 function myLands(card: typeof MOUNTAIN, count: number) {

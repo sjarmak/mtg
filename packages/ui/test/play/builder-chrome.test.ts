@@ -21,7 +21,7 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -116,5 +116,61 @@ describe('the builder keeps its prose out of the workspace', () => {
     // And the deck pane still says what it is, so nothing lost a label with
     // the line.
     expect(texts(root, '.mtg-deck__pane-title')).toContain(DECK_LABEL);
+  });
+
+  it('dismisses Lands and Details disclosures via Done, outside pointerdown, and Escape', () => {
+    const build = openSealed(loadSet(), SEED);
+    const { container, getByRole } = render(
+      h(SealedBuilder, {
+        build,
+        deck: deckFor(build),
+        onToggle: () => undefined,
+        onSuggest: () => undefined,
+        onClear: () => undefined,
+        onAdjustBasics: () => undefined,
+        onSuggestBasics: () => undefined,
+        onPlay: () => undefined,
+        contextNote: NOTE,
+        seed: SEED,
+        source: 'sealed' as const,
+      }),
+    );
+
+    const root = container as unknown as {
+      readonly querySelector: (
+        selector: string,
+      ) => ({ readonly open?: boolean } & Parameters<typeof fireEvent.click>[0]) | null;
+    };
+    const landsDetails = root.querySelector('details.mtg-basics-disclosure');
+    const landsSummary = root.querySelector('details.mtg-basics-disclosure > summary');
+    expect(landsDetails).not.toBeNull();
+    expect(landsSummary).not.toBeNull();
+    expect(landsDetails?.open).toBe(false);
+
+    fireEvent.click(landsSummary!);
+    expect(landsDetails?.open).toBe(true);
+    fireEvent.click(getByRole('button', { name: 'Close lands' }));
+    expect(landsDetails?.open).toBe(false);
+
+    fireEvent.click(landsSummary!);
+    expect(landsDetails?.open).toBe(true);
+    fireEvent.pointerDown(container);
+    expect(landsDetails?.open).toBe(false);
+
+    const detailsEl = root.querySelector('details.mtg-limited__details');
+    const detailsSummary = root.querySelector('details.mtg-limited__details > summary');
+    expect(detailsEl).not.toBeNull();
+    expect(detailsSummary).not.toBeNull();
+    expect(detailsEl?.open).toBe(false);
+
+    fireEvent.click(detailsSummary!);
+    expect(detailsEl?.open).toBe(true);
+    fireEvent.click(getByRole('button', { name: 'Close details' }));
+    expect(detailsEl?.open).toBe(false);
+
+    fireEvent.click(detailsSummary!);
+    expect(detailsEl?.open).toBe(true);
+    fireEvent.keyDown(container, { key: 'Escape' });
+    expect(detailsEl?.open).toBe(false);
   });
 });

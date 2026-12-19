@@ -38,11 +38,10 @@ describe('Dominaria printed format sources', () => {
     expect(catalog.cards).toHaveLength(280);
   });
 
-  it('closes syntax while excluding refused costs and the unreviewed split-mana source', () => {
+  it('closes syntax while excluding refused costs', () => {
     expectPrintedCoverageClosed([catalogInput], {
       physicalCards: 280,
       scripts: 265,
-      additionalRefusedScripts: ['g/grand_warlord_radha.txt'],
     });
   }, 180_000);
 
@@ -74,7 +73,6 @@ describe('Dominaria printed format sources', () => {
     expect(verdict.refusedCardIds.map((id) => names.get(id)).sort()).toEqual([
       'Aryel, Knight of Windgrace',
       'Fungal Plots',
-      'Grand Warlord Radha',
       "Multani, Yavimaya's Avatar",
       'Sanctum Spirit',
       'Torgaar, Famine Incarnate',

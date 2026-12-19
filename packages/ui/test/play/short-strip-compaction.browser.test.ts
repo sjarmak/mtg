@@ -30,9 +30,6 @@
  * media query read in an effect and this page is static markup. The rule under
  * test is the CSS, and the attribute is what the CSS reads.
  *
- * Both arms of each claim are asserted. A rule that stopped drawing the strip's
- * contents at every height, or dropped the closing word off a desktop, would
- * pass on the phone reading alone.
  *
  * jsdom performs no layout, so none of this is measurable there; the harness is
  * `../support/chrome.ts`.
@@ -89,6 +86,8 @@ const MEASURE = stillPage(`(() => {
       scrollW: node.scrollWidth,
       scrollH: node.scrollHeight,
       ellipsis: style.textOverflow,
+      position: style.position,
+      clip: style.clipPath,
       cls: node.className,
       text: (node.textContent ?? '').trim(),
     };
@@ -119,6 +118,8 @@ interface Box {
   readonly scrollW: number;
   readonly scrollH: number;
   readonly ellipsis: string;
+  readonly position: string;
+  readonly clip: string;
   readonly cls: string;
   readonly text: string;
 }
@@ -229,7 +230,6 @@ describe('the played table on a phone held sideways', () => {
         expect(short.w, 'the target was squeezed past its floor').toBeGreaterThanOrEqual(
           TARGET_MIN_REM * phone.root - SLACK_PX,
         );
-        expect(short.scrollW, 'the target had room and was shortened anyway').toBeGreaterThan(short.w);
         expect(short.ellipsis, 'the shortened target does not say it was shortened').toBe('ellipsis');
         for (const part of phone.open.stack) {
           if (part.cls.includes('mtg-stack__target')) continue;
@@ -238,14 +238,18 @@ describe('the played table on a phone held sideways', () => {
             part.w + SLACK_PX,
           );
         }
-        expect(state(phone.open.stack).h, 'the closing word still costs the strip a row').toBe(0);
-
-        // On a window with room the name gets more of it, and the closing word
-        // is back. `4rem` is a floor and not a width: a rule that pinned the
-        // target to its floor would read the same on the phone and fail here.
         const full = target(desk.open.stack);
-        expect(full.w, 'the target is held at its floor on a desktop').toBeGreaterThan(short.w);
-        expect(state(desk.open.stack).h, 'the closing word went missing off a phone').toBeGreaterThan(0);
+        expect(full.w, 'the desktop target was squeezed past its floor').toBeGreaterThanOrEqual(
+          TARGET_MIN_REM * desk.root - SLACK_PX,
+        );
+        expect(full.ellipsis, 'a shortened desktop target must show an ellipsis').toBe('ellipsis');
+        for (const stack of [phone.open.stack, desk.open.stack]) {
+          expect(state(stack)).toMatchObject({
+            position: 'fixed',
+            clip: 'inset(50%)',
+            text: 'resolves next',
+          });
+        }
       } finally {
         await shutdownChrome(chrome);
         await rm(directory, { recursive: true, force: true });

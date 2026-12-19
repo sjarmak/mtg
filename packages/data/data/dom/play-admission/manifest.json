@@ -621,6 +621,13 @@
     },
     {
       "sourceScript": {
+        "path": "g/grand_warlord_radha.txt",
+        "sha256": "7fc5faa30b1c3e089ae569af03e8e494087bd9d1f593d8693df86edc4c92a87d"
+      },
+      "path": "qualifications/7fc5faa30b1c3e089ae569af03e8e494087bd9d1f593d8693df86edc4c92a87d.json"
+    },
+    {
+      "sourceScript": {
         "path": "g/grow_from_the_ashes.txt",
         "sha256": "a95a6bf3e0179c7acf78d952d769e526b983aa344e8130af8507c63469011b8e"
       },
@@ -1831,20 +1838,6 @@
         "replacement-trigger-choices",
         "naming-text-numbers",
         "cost-card-selection"
-      ]
-    },
-    {
-      "sourceScript": {
-        "path": "g/grand_warlord_radha.txt",
-        "sha256": "7fc5faa30b1c3e089ae569af03e8e494087bd9d1f593d8693df86edc4c92a87d"
-      },
-      "status": "partial",
-      "decisionFamilies": [
-        "priority",
-        "mana-x",
-        "combat",
-        "replacement-trigger-choices",
-        "naming-text-numbers"
       ]
     },
     {

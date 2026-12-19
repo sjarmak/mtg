@@ -766,9 +766,70 @@ it("accepts an exact action on a controlled exile source during its controller's
     family: 'confirm-exile-action',
   });
   expect(choose(pending, [source], play(), { zone: 'battlefield', step: 'UPKEEP' })).toEqual({
-    status: 'unsupported',
-    family: 'confirm-action',
-    reason: 'no reviewed action role identifies a legal move',
+    status: 'chosen',
+    move: 'confirm-action-no',
+    family: 'decline-unclassified-action',
+  });
+});
+
+it('declines an unclassified optional action on its own permanent instead of stalling', () => {
+  const source = card('forge-card-94', 1, { name: 'structural devourer', typeLine: 'Creature - Fungus' });
+  const pending = decision('confirm-action', [
+    option('confirm-action-yes', [source]),
+    option('confirm-action-no', [source]),
+  ]);
+
+  expect(choose(pending, [source], play(), { zone: 'battlefield', step: 'MAIN1' })).toEqual({
+    status: 'chosen',
+    move: 'confirm-action-no',
+    family: 'decline-unclassified-action',
+  });
+});
+
+it('puts a land from hand onto the battlefield when the bridge names that optional move', () => {
+  const spell = card('forge-card-57', 1, { typeLine: 'Instant', power: null, toughness: null });
+  const pending = decision('confirm-optional-land-from-hand', [
+    option('confirm-optional-land-from-hand-yes', [spell]),
+    option('confirm-optional-land-from-hand-no', [spell]),
+  ]);
+
+  expect(choose(pending, [spell])).toEqual({
+    status: 'chosen',
+    move: 'confirm-optional-land-from-hand-yes',
+    family: 'accept-optional-land-from-hand',
+  });
+});
+
+it("takes an opponent's spell's optional basic land search for itself", () => {
+  const spell = card('forge-card-109', 0, { typeLine: 'Instant', power: null, toughness: null });
+  const pending = decision('confirm-optional-basic-land-search', [
+    option('confirm-optional-basic-land-search-yes', [spell]),
+    option('confirm-optional-basic-land-search-no', [spell]),
+  ]);
+
+  expect(choose(pending, [spell])).toEqual({
+    status: 'chosen',
+    move: 'confirm-optional-basic-land-search-yes',
+    family: 'accept-optional-basic-land-search',
+  });
+  const ownSourceOnly = decision(
+    'confirm-action',
+    pending.options.map((o) => ({ ...o, id: o.id.replace('optional-basic-land-search', 'action') })),
+  );
+  expect(reviewedForgeActions(ownSourceOnly)).toEqual([]);
+});
+
+it('declines an optional sacrifice of its own permanents when the bridge names one', () => {
+  const source = card('forge-card-94', 1, { typeLine: 'Creature - Fungus' });
+  const pending = decision('confirm-optional-self-sacrifice', [
+    option('confirm-optional-self-sacrifice-yes', [source]),
+    option('confirm-optional-self-sacrifice-no', [source]),
+  ]);
+
+  expect(choose(pending, [source], play(), { zone: 'battlefield', step: 'MAIN1' })).toEqual({
+    status: 'chosen',
+    move: 'confirm-optional-self-sacrifice-no',
+    family: 'decline-optional-self-sacrifice',
   });
 });
 
@@ -883,7 +944,7 @@ it('casts a bridge-checked revealed library creature without reading hidden libr
     option('confirm-action-yes', [spell]),
     option('confirm-action-no', [spell]),
   ]);
-  expect(choose(generic, [source])).toMatchObject({ status: 'unsupported' });
+  expect(choose(generic, [source])).toMatchObject({ status: 'chosen', move: 'confirm-action-no' });
 });
 
 it('keeps a free-cast confirmation with a relocated permission source unsupported', () => {

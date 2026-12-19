@@ -4,8 +4,8 @@
  * The file is a boundary, so nothing here trusts it: every line is schema-
  * checked, the record order is checked, and every object id a snapshot mentions
  * must exist in the game's object table whose card must exist in its card
- * dictionary. That last check is what lets the viewer render a name for every
- * id without a fallback branch — if the log is readable at all, it is complete.
+ * dictionary. A command-zone emblem ability instead carries explicit non-card
+ * source metadata; it never makes that id valid in a card zone.
  *
  * Carry-forward snapshots are resolved here rather than in the components, so
  * a `ReplayStep` always holds a full board and stepping backwards is an array
@@ -14,6 +14,8 @@
 import type { ZodType } from 'zod';
 import type { Card } from '@mtg/dsl';
 import {
+  EMBLEM_SOURCE_SCHEMA_VERSION,
+  ENTRY_LAND_PAYMENT_SCHEMA_VERSION,
   GameRecordSchema,
   HeaderRecordSchema,
   READABLE_EVENT_LOG_SCHEMA_VERSIONS,
@@ -131,6 +133,11 @@ function checkSnapshotIds(
   objects: ReadonlyMap<string, ReplayObject>,
   line: number,
 ): void {
+  for (const entry of snapshot.stack) {
+    if (entry.sourceEmblem !== undefined && objects.has(entry.sourceEmblem.id)) {
+      throw new EventLogError(line, `emblem ${entry.sourceEmblem.id} collides with a card-backed object`);
+    }
+  }
   const seen: string[] = [
     ...snapshot.battlefield.map((permanent) => permanent.oid),
     ...snapshot.battlefield.flatMap((permanent) =>
@@ -141,7 +148,7 @@ function checkSnapshotIds(
     // and its `ab<n>` id is in no object table, so what has to resolve for the
     // entry to be drawable is the permanent it was printed on. A spell carries
     // no source and is checked by its own id, which is a real object.
-    ...snapshot.stack.map((entry) => entry.card),
+    ...snapshot.stack.filter((entry) => entry.sourceEmblem === undefined).map((entry) => entry.card),
     ...snapshot.stack.flatMap((entry) =>
       entry.triggerContext === null || !('triggeringCreature' in entry.triggerContext)
         ? []
@@ -380,6 +387,29 @@ function stepHasVersion9EntryPaymentEvidence(value: unknown): boolean {
 }
 
 function assertVersionedStep(version: EventLogSchemaVersion, value: unknown, line: number): void {
+  if (!versionAtLeast(version, ENTRY_LAND_PAYMENT_SCHEMA_VERSION) && isRecord(value)) {
+    const isLandPayment = (candidate: unknown): boolean =>
+      isRecord(candidate) && candidate.type === 'chooseEntryLandSacrifice';
+    const decision = value.decision;
+    if (
+      isLandPayment(value.action) ||
+      (isRecord(decision) &&
+        (decision.kind === 'entryLandSacrifice' ||
+          (Array.isArray(decision.options) && decision.options.some(isLandPayment))))
+    ) {
+      throw new EventLogError(line, `${version} cannot contain /10 pre-entry land-payment evidence`);
+    }
+  }
+  if (!versionAtLeast(version, EMBLEM_SOURCE_SCHEMA_VERSION) && isRecord(value)) {
+    const state = value.state;
+    if (
+      isRecord(state) &&
+      Array.isArray(state.stack) &&
+      state.stack.some((entry) => isRecord(entry) && hasOwn(entry, 'sourceEmblem'))
+    ) {
+      throw new EventLogError(line, `${version} cannot contain /10 emblem source evidence`);
+    }
+  }
   if (!versionAtLeast(version, 'mtg-ui/event-log/9') && stepHasVersion9EntryPaymentEvidence(value)) {
     throw new EventLogError(line, `${version} cannot contain /9 entry-payment evidence`);
   }

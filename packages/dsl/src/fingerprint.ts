@@ -26,7 +26,15 @@ import { sortColors, sortKeywords } from './vocabulary';
  * changes also keeps the fingerprint it had before the field existed, so no
  * committed set re-hashes.
  */
-const ALWAYS_OMITTED = ['id', 'set', 'oracleText', 'flavorText', 'keywordLineGroups'] as const;
+const ALWAYS_OMITTED = [
+  'id',
+  'set',
+  'oracleText',
+  'flavorText',
+  'keywordLineGroups',
+  'printedKeywordReminders',
+  'printedProtectionColorReminder',
+] as const;
 
 function normalize(card: Card, alsoOmitted: readonly string[]): Record<string, unknown> {
   const omit = new Set<string>([

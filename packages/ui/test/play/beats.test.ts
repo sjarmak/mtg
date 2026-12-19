@@ -134,10 +134,21 @@ const BEAT_TITLES = ['Attackers declared', 'Blockers declared', 'Combat damage']
 
 /** Which of them the rail is showing, or null when it is showing something else. */
 function pausedTitle(): string | null {
-  for (const title of BEAT_TITLES) {
-    if (screen.queryByText(title) !== null) return title;
-  }
-  return null;
+  const announcement = screen.queryByRole('status', { name: 'Paused on the board' });
+  const kind = (
+    announcement as unknown as {
+      closest: (selector: string) => { getAttribute: (name: string) => string | null } | null;
+    } | null
+  )
+    ?.closest('[data-beat]')
+    ?.getAttribute('data-beat');
+  return kind === 'attackers'
+    ? BEAT_TITLES[0]
+    : kind === 'blockers'
+      ? BEAT_TITLES[1]
+      : kind === 'damage'
+        ? BEAT_TITLES[2]
+        : null;
 }
 
 function dealt(): ReturnType<typeof dealMirrorGame> {

@@ -58,6 +58,19 @@ function Rail(props: { readonly foot?: string }): ReturnType<typeof ContextRail>
 }
 
 describe('the contextual rail', () => {
+  it('names a single section without offering a redundant section switch', () => {
+    render(
+      h(ContextRail, {
+        label: 'Draft context',
+        sections: [SECTIONS[0] as RailSection],
+        active: 'Card',
+        onSelect: () => undefined,
+      }),
+    );
+    expect(screen.getByRole('group', { name: 'Card' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Draft context sections' })).toBeNull();
+  });
+
   it('shows one section, presses one control, and labels the region with its name', () => {
     render(h(Rail));
 

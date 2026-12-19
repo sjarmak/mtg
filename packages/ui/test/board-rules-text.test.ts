@@ -124,9 +124,8 @@ describe('a card in play prints its rules text', () => {
   });
 
   it('sizes the box against the face, cuts it at whole lines, and marks the cut', () => {
-    // Four declarations, and each one is a different failure if it goes. The
-    // clamp is what makes the text a share of the card rather than a fixed
-    // number of pixels on a thumbnail; the line-box budget is what makes a cut
+    // The outer panel sizes the type as a share of the card rather than a fixed
+    // number of pixels on a thumbnail; the inner clamp's line-box limit makes a cut
     // land between lines instead of through them; the ellipsis is what says a
     // cut happened at all, which `mtg-5f9` is open on; and the absence of a
     // scroller is what says there is no scrollbar to reach for, which matters
@@ -138,56 +137,39 @@ describe('a card in play prints its rules text', () => {
     const box = rule(".mtg-card[data-size='board'] > [data-region='rules']");
     expect(box, 'the sheet declares no board rules box').not.toBeNull();
     expect(box, 'the text is not a share of the face').toMatch(/font-size: clamp\([^)]*cqw/);
-    expect(box, 'the budget is not stated in line boxes').toMatch(/-webkit-line-clamp: \d+/);
-    expect(box, 'a cut line ends in no mark').toContain('text-overflow: ellipsis');
+    expect(box, 'the panel states no line budget').toMatch(/--rules-lines: \d+/);
+    expect(box, 'rules fill the space left below the standard art window').toContain('flex: 1 1 auto');
+    expect(box).toContain('min-height: 0');
+    expect(box).not.toContain('-webkit-line-clamp:');
+    const lines = rule(".mtg-card[data-size='board'] .mtg-card__rules-lines");
+    expect(lines, 'the inner lines have no clamp').toContain(
+      '-webkit-line-clamp: var(--visible-rules-lines, var(--rules-lines))',
+    );
+    expect(lines, 'the cut is not limited to whole line boxes').toContain(
+      'max-height: min(100%, calc(var(--visible-rules-lines, var(--rules-lines)) * 1lh))',
+    );
+    expect(lines, 'a cut line ends in no mark').toContain('text-overflow: ellipsis');
+    expect(lines, 'the clamped lines offer a scrollbar').toContain('overflow: hidden');
     expect(box, 'the box offers a scrollbar nobody can reach').not.toContain('overflow: auto');
+    expect(boardFace(keyworded())).toContain('class="mtg-card__rules-lines"');
   });
 
-  it('takes the box out of the column on a face too narrow to set it there', () => {
-    // The one region that gives is the window (`../src/styles/card.ts`,
-    // BOARD_RULES_PANEL_MAX_REM), so below the width at which a column can
-    // spend two line boxes and still leave a picture worth looking at, the box
-    // leaves the column and draws as a panel over the foot of the window. It
-    // used to go entirely, and `mtg-8kc` is the measurement that says why it no
-    // longer does: at a 63.3px face the shipped sheet drew zero characters on
-    // all eleven flagship subjects. It still goes below the panel's own floor,
-    // where the window has no room for a line of text between the cost pips and
-    // the P/T badge, so the sheet declares both and this reads both.
-    //
-    // jsdom evaluates no container query and lays nothing out, so what is
-    // checkable here is that the declarations are in the sheet and that the old
-    // one is gone. Where the panel lands and what it draws there are browser
-    // claims, held by `./card-board-panel.browser.test.ts`.
+  it('reduces narrow rules to whole lines without drawing over the art', () => {
     const panel = PANEL_BAND.exec(SHEET);
     expect(panel, 'the sheet declares no board rules panel').not.toBeNull();
     const declared = panel?.[3] ?? '';
-    expect(declared, 'the box never leaves the column').toContain('position: absolute');
-    // Clear of the P/T badge rather than under it, which is the arrangement
-    // that was chosen over two others and the reason `--board-pt-box` exists at
-    // all: CSS cannot read a sibling's box, so the badge's height is an
-    // expression the panel subtracts.
-    expect(declared, 'the panel does not clear the P/T badge').toContain('--board-pt-box');
-    expect(SHEET, 'the badge height it clears is never declared').toContain('--board-pt-box:');
-
-    // The box still goes on a face narrower than the panel's own floor, and the
-    // two widths have to be the same number: the hide fires at the panel's head
-    // and the panel takes the band back from its floor up. Read out of the sheet
-    // rather than typed, so moving one and not the other fails here.
+    expect(declared).toContain('--rules-lines: 1');
+    expect(declared).not.toContain('position: absolute');
+    expect(declared).not.toContain('--board-pt-box');
     const hidden =
-      /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ display: none; \}\n\}/.exec(
+      /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] \.mtg-card__rules-lines \{\n {4}visibility: hidden;\n {2}\}\n\}/.exec(
         SHEET,
       );
-    expect(hidden, 'nothing hides the board rules box under the panel band').not.toBeNull();
-    expect(hidden?.[1], 'the hide band and the panel band fire at different widths').toBe(panel?.[1]);
-    // And the panel's floor is under its head, which is what makes the pair a
-    // band rather than two rules that cancel.
+    expect(hidden, 'nothing hides text below the whole-line floor').not.toBeNull();
+    expect(hidden?.[1], 'the text floor and one-line band disagree').toBe(panel?.[2]);
     expect(Number(panel?.[2])).toBeLessThan(Number(panel?.[1]));
-
-    // And a step between the two: a narrow face draws fewer lines rather than
-    // all of them, so the keyword line survives further down than the full
-    // budget does.
     expect(SHEET).toMatch(
-      /@container \(max-width: [\d.]+rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ -webkit-line-clamp: 2; \}/,
+      /@container \(max-width: [\d.]+rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ --rules-lines: 2; \}/,
     );
   });
 
@@ -205,7 +187,7 @@ describe('a card in play prints its rules text', () => {
     const gated = SHEET.split('\n').filter(
       (line) =>
         line.includes("data-size='board'") &&
-        line.includes("data-region='rules'") &&
+        (line.includes("data-region='rules'") || line.includes('.mtg-card__rules-lines')) &&
         (line.includes(':hover') || line.includes(':focus')),
     );
     expect(gated, 'a pointer state reveals the board rules box').toEqual([]);
@@ -249,7 +231,7 @@ describe('a card in hand prints more of it than the same card in play', () => {
     readonly scope: string;
   }[] {
     const pattern =
-      /@container \(min-width: ([\d.]+)rem\) \{\n {2}([^\n]*?) \.mtg-slot\[data-slot='hand'\] \.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{\n {4}-webkit-line-clamp: (\d+);\n {2}\}\n\}/g;
+      /@container \(min-width: ([\d.]+)rem\) \{\n {2}([^\n]*?) \.mtg-slot\[data-slot='hand'\] \.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{\n {4}--rules-lines: (\d+);\n {2}\}\n\}/g;
     const found: { width: number; lines: number; scope: string }[] = [];
     for (const match of SHEET.matchAll(pattern)) {
       found.push({
@@ -289,12 +271,12 @@ describe('a card in hand prints more of it than the same card in play', () => {
    */
   function playedBudgetAt(width: number): number {
     const narrow =
-      /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ -webkit-line-clamp: (\d+); \}/.exec(
+      /@container \(max-width: ([\d.]+)rem\) \{\n {2}\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{ --rules-lines: (\d+); \}/.exec(
         SHEET,
       );
     const played = rule(".mtg-card[data-size='board'] > [data-region='rules']");
     expect(played, 'the sheet declares no board rules box').not.toBeNull();
-    const budget = /-webkit-line-clamp: (\d+)/.exec(played ?? '');
+    const budget = /--rules-lines: (\d+)/.exec(played ?? '');
     expect(budget, 'the board box states no line budget').not.toBeNull();
     expect(narrow, 'the board box has no narrow band').not.toBeNull();
     if (width <= Number(narrow?.[1])) return Number(narrow?.[2]);
@@ -333,7 +315,7 @@ describe('a card in hand prints more of it than the same card in play', () => {
     );
   });
 
-  it('changes the budget and nothing else, and only where a card is held', () => {
+  it('changes only the budget in text bands and keeps paper independent of art loading', () => {
     // The bead asked for more text, and the cheap way to get it is smaller type.
     // That is the fix it explicitly does not want: a hand face is the one face
     // being read at arm's length, and shrinking it trades the complaint for a
@@ -342,56 +324,39 @@ describe('a card in hand prints more of it than the same card in play', () => {
     for (const band of handBands()) {
       expect(band.scope, 'a hand band is not scoped to a play surface').toContain("data-mtg-mode='play'");
     }
-    const hand = SHEET.split('\n').filter(
-      (line) => line.includes("data-slot='hand'") && line.includes("data-region='rules'"),
-    );
-    expect(hand.length, 'no hand rules rule is in the sheet').toBeGreaterThan(0);
     const declarations = SHEET.split('\n')
       .map((line, index) => ({ line, index }))
-      .filter(({ line }) => line.includes("data-slot='hand'") && line.includes("data-region='rules'"))
-      .map(({ index }) => SHEET.split('\n')[index + 1] ?? '');
-    for (const declared of declarations) {
-      expect(declared.trim(), 'a hand rules rule declares something other than the budget').toMatch(
-        /^-webkit-line-clamp: \d+;$/,
-      );
+      .filter(
+        ({ line }) =>
+          line.includes("data-slot='hand'") &&
+          line.includes("data-region='rules'") &&
+          !line.includes('[data-phone-play]'),
+      )
+      .map(({ line, index }) => ({
+        selector: line,
+        value: SHEET.split('\n')[index + 1]?.trim(),
+      }));
+    const ready = declarations.filter(({ selector }) => selector.includes("data-art-state='ready'"));
+    expect(ready).toHaveLength(0);
+    const paper = declarations.filter(({ value }) => value === 'visibility: visible;');
+    expect(paper).toHaveLength(1);
+    for (const { value } of declarations.filter((entry) => !paper.includes(entry))) {
+      expect(value, 'a width band declares something other than the budget').toMatch(/^--rules-lines: \d+;$/);
     }
   });
 });
 
 describe('the name and the type line on a played face', () => {
-  it('wrap rather than ending in an ellipsis', () => {
-    // mtg-9k0: ten of ten type lines visible at one moment were clipped, and two
-    // of four names with them. The full face keeps `nowrap`, because there the
-    // rules box is the residual under a fixed window and a second line above it
-    // is height the fit ladder is not told about; this face's window is
-    // `aspect-ratio: auto` and absorbs it.
-    // The name alone. The type line's second line was spent on the art window
-    // (`../src/styles/card.ts`, `BOARD_NAME_LINES`), so it takes one ellipsized
-    // line here exactly as it does on the full face and on the printed one, and
-    // the whole line is still in the face's `title` and `aria-label`. The name's
-    // budget is counted in line boxes, so a line past it is dropped whole rather
-    // than sliced through its glyphs.
-    //
-    // The last two are `mtg-6hrz`/`mtg-9f0e`: a name that no longer fits keeps
-    // its words whole and says it was cut. Neither is a pixel claim — jsdom lays
-    // nothing out — and what the pixels do was read in chrome-headless-shell 151
-    // over `../tools/face-floor.ts` against the 249-card flagship, written down
-    // in `../src/styles/card.ts`'s `BOARD_NAME_LINES`. This is the sheet's half:
-    // the declaration that produced `Sprin g of Wisdo` was `overflow-wrap:
-    // break-word` and the one that cut a name with no mark at all was
-    // `overflow: clip`, so both are named as absences.
+  it('ends long names in an ellipsis without wrapping', () => {
     const selector = ".mtg-card[data-size='board'] .mtg-card__name";
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const declared = [...SHEET.matchAll(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`, 'g'))]
       .map((match) => match[1] ?? '')
       .join('\n');
-    expect(declared, 'no line budget for the board name').toMatch(/-webkit-line-clamp: \d+/);
-    expect(declared, 'the board name lost its wrap').toContain('white-space: normal');
+    expect(declared, 'the board name wraps').toContain('white-space: nowrap');
     expect(declared, 'the board name breaks words inside their letters').toContain('overflow-wrap: normal');
     expect(declared, 'a cut board name shows no mark').toContain('text-overflow: ellipsis');
 
-    // The full face is unchanged, and that is the half of this that is a
-    // regression guard rather than a feature.
     const full = rule('.mtg-card__name');
     expect(full).toContain('white-space: nowrap');
     expect(full).toContain('text-overflow: ellipsis');
@@ -400,9 +365,8 @@ describe('the name and the type line on a played face', () => {
   /**
    * And both of them go on shrinking with the face after `--mtg-text-xs`.
    *
-   * The type line wraps on this face, so a floor it cannot get under does not
-   * clip the line — it *spends height*, which on a face whose window is the
-   * residual is the picture. Measured in chrome-headless-shell 151 over
+   * The type line used to wrap on this face, so a floor it could not get under
+   * spent height on the bar instead of the picture. Measured in chrome-headless-shell 151 over
    * `../tools/hand-scale.ts`, a 124px face at 1440x900 gave 30.4px of type bar
    * against 33.1px of window on the wordiest card, and 30.4px against 18.7px at
    * 1280x800: the two-line type bar was larger than the illustration. The floor

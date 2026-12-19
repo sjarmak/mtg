@@ -44,6 +44,8 @@ export function pickerPanel(
   cardName: string,
   choices: readonly PlayChoice[],
   onChoose: (index: number) => void,
+  onCancel: () => void,
+  inspectKey?: string,
 ): ReactElement {
   return createElement(
     'div',
@@ -53,6 +55,23 @@ export function pickerPanel(
       'aria-label': pickerLabel(cardName),
     },
     createElement('span', { className: 'mtg-picker__title' }, cardName),
+    createElement(
+      'div',
+      { className: 'mtg-picker__controls' },
+      inspectKey === undefined
+        ? null
+        : createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              'data-permanent-key': inspectKey,
+              'data-inspect-full': true,
+            },
+            'Inspect',
+          ),
+      createElement('button', { type: 'button', className: 'mtg-btn', onClick: onCancel }, 'Cancel'),
+    ),
     createElement(
       'div',
       { className: 'mtg-picker__list' },

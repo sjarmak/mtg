@@ -23,14 +23,32 @@
 import { createElement } from 'react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from './dev/LabApp';
+import { COMPILED_MOMIR_FILE } from './lab/compiled-momir';
+import { COMPILED_BATTLE_BOX_FILE } from './lab/battle-box';
+import { NATIVE_TABLE_ART } from './lab/native-table-art';
 import { SET_INDEX_URL } from './lab/set-index';
 import { PRINTED_FORMAT_INDEX_URL } from './lab/printed-format';
+import { OFFICIAL_TOKENS_URL } from './lab/token-art';
 import { EVIDENCE_URL } from './routes/analysis/evidence-record';
 import { mount } from './mount';
+import type { CommanderTable } from './lab/commander-table';
+
+declare const __MTG_COMMANDER_TABLE__: CommanderTable | null | undefined;
+declare const __MTG_APP_TITLE__: string | null | undefined;
+declare const __MTG_HIDE_COMMANDER__: boolean | undefined;
+declare const __MTG_NATIVE_ONLY__: boolean | undefined;
+
+const appTitle =
+  typeof __MTG_APP_TITLE__ === 'string' && __MTG_APP_TITLE__.length > 0 ? __MTG_APP_TITLE__ : 'The Taproom';
+const hideCommander = typeof __MTG_HIDE_COMMANDER__ === 'boolean' && __MTG_HIDE_COMMANDER__;
+const nativeOnly = typeof __MTG_NATIVE_ONLY__ === 'boolean' && __MTG_NATIVE_ONLY__;
 
 mount(
   'root',
   createElement(LabApp, {
+    commanderTable: typeof __MTG_COMMANDER_TABLE__ === 'undefined' ? null : (__MTG_COMMANDER_TABLE__ ?? null),
+    ...(hideCommander ? { hiddenSubs: ['commander'] as const } : {}),
+    ...(nativeOnly ? { nativeOnly: true } : {}),
     // Staged by `npm run play` when a statistics log about the staged set is on
     // disk; absent otherwise, which leaves the Analysis tab's games section
     // naming `npm run slice` rather than summarizing somebody else's run.
@@ -59,7 +77,11 @@ mount(
     // sets is a click rather than a server restart. Absent in a plain `vite
     // dev`, which leaves the three flat urls above answering as they always did.
     setIndexUrl: SET_INDEX_URL,
+    nativeConstructedInventoryUrl: 'native-constructed-inventory.json',
     printedFormatIndexUrl: PRINTED_FORMAT_INDEX_URL,
+    compiledMomirUrl: COMPILED_MOMIR_FILE,
+    compiledBattleBoxUrl: COMPILED_BATTLE_BOX_FILE,
+    nativeTableArtUrl: NATIVE_TABLE_ART,
     // Staged by `npm run lab`; absent until something builds a deck, which the
     // Deck tab says rather than showing an empty page.
     deckUrl: 'deck.json',
@@ -69,12 +91,17 @@ mount(
     // Staged by `npm run play` alongside the set, when that set has been through
     // the art pipeline. Absent leaves every card on its pending frame.
     artUrl: 'art.json',
-    // A separate printed-card artifact: it is never parsed as a generated set.
-    legacyCubeUrl: 'legacy-cube-2021-card-catalog-v1.json',
-    legacyCubeCalibrationUrl: 'legacy-cube-advisor-calibration.json',
-    legacyCubeForgeReadyUrl: 'legacy-cube-2021-forge-ready-v1.json',
-    legacyCubeTokensUrl: 'legacy-cube-2021-token-printings-v1.json',
+    // A separate printed-card artifact: it is never parsed as a generated set, and is omitted in DSL-only external builds.
+    ...(nativeOnly
+      ? {}
+      : {
+          legacyCubeUrl: 'legacy-cube-2021-card-catalog-v1.json',
+          legacyCubeCalibrationUrl: 'legacy-cube-advisor-calibration.json',
+          legacyCubeForgeReadyUrl: 'legacy-cube-2021-forge-ready-v1.json',
+          legacyCubeTokensUrl: 'legacy-cube-2021-token-printings-v1.json',
+        }),
+    officialTokensUrl: OFFICIAL_TOKENS_URL,
     cards: EXAMPLE_CARDS,
-    title: 'MTG Lab',
+    title: appTitle,
   }),
 );

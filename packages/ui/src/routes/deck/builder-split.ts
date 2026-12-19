@@ -37,15 +37,7 @@ export type BuilderKind = 'constructed' | 'sealed';
  */
 export const BUILDER_DEFAULT_SHARE = BUILDER_POOL_SHARE;
 
-/**
- * The Constructed builder's, which divides the width rather than the height.
- *
- * `mtg-x6xq`: five fifths to three, the collection on the left. The two are
- * different numbers because they are shares of different things -- a pool you
- * are reading against a deck you are building, laid out along different axes --
- * and one constant serving both would be a coincidence rather than a decision.
- */
-export const DECKBUILD_DEFAULT_SHARE = 0.625;
+export const DECKBUILD_DEFAULT_SHARE = 0.4;
 
 /**
  * The least either pane may be dragged to.

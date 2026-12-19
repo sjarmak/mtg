@@ -39,6 +39,7 @@ import type {
 } from '@mtg/kernel';
 import {
   asksInSteps,
+  applyKernelReplayChoice,
   canonicalAction,
   choose,
   chooseAction,
@@ -48,6 +49,7 @@ import {
   opponentOf,
   pendingDecision,
   reduce,
+  recordKernelReplayChoice,
   replaySession,
   sameAction,
   scenario,
@@ -221,12 +223,15 @@ describe('a legal declaration the cap dropped', () => {
     expect(applied.state.combat.blocks[0]?.blockers.length).toBe(8);
   });
 
-  it('lands where spending the same recorded value lands', () => {
+  it('replays an off-list declaration without needing an index', () => {
     const state = blockingState(vanilla(3, 'Attacker'), vanilla(8, 'Blocker'));
     const wanted = gangUp(blockerDecisionOn(state));
 
-    const made = chooseAction(sessionOn(state), wanted);
-    const spent = choose(sessionOn(state), made.choices[0] as Action);
+    const before = sessionOn(state);
+    const made = chooseAction(before, wanted);
+    const witness = recordKernelReplayChoice(before, made.choices[0]!);
+    expect(witness.indexHint).toBeUndefined();
+    const spent = applyKernelReplayChoice(before, witness);
 
     expect(stateFingerprint(spent.state)).toBe(stateFingerprint(made.state));
     expect(serializeEvents(spent.events)).toBe(serializeEvents(made.events));

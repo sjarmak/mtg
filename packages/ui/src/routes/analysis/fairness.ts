@@ -199,9 +199,7 @@ export function FairnessPanel(props: FairnessPanelProps): ReactElement {
         ? createElement(
             'span',
             { className: 'mtg-verdict__note' },
-            renderCopy(
-              'Not judged is not a pass. Something below could not be measured on this run; a longer sweep (`npm run analyze -- --games 223`) is what buys the evidence.',
-            ),
+            renderCopy('Insufficient evidence. Run a larger sample: `npm run analyze -- --games 223`.'),
           )
         : null,
     ),

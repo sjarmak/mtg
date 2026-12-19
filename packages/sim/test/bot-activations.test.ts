@@ -292,6 +292,146 @@ describe('a permanent with a printed activated ability', () => {
   });
 
   /**
+   * Protection from a chosen color shares the keyword grant's scoring family
+   * but carries no keyword, so the keyword arm threw on it and every seeded
+   * game against a deck holding an Ordeal-cycle grant ended in an error.
+   */
+  it('scores a chosen-color protection grant onto its own creature', () => {
+    const WARD = artifact('Warding Idol', [
+      {
+        kind: 'activated',
+        cost: { mana: { generic: 1 } },
+        effects: [
+          { kind: 'grantProtectionFromChosenColorUntilEndOfTurn', target: { kind: 'targetCreature' } },
+        ],
+      },
+    ]);
+    const OWN = creature('Ward Sergeant', 2, 2, [], { generic: 1, W: 1 }, ['W']);
+    const start = scenario({
+      seed: 'sim/activate/protection',
+      battlefield: [
+        ...mountains(2),
+        { card: WARD, controller: 0 },
+        { card: OWN, controller: 0 },
+        { card: BRIGAND, controller: 1 },
+      ],
+      hands: [[], []],
+    });
+    const action = decide(start.state, greedyConfig({ activate: { minimumValue: 0 } }));
+    if (action.type !== 'activateAbility') return;
+    const target = action.targets[0];
+    if (target?.kind !== 'permanent') throw new Error('expected a permanent target');
+    expect(lookupObject(start.state.objects, target.oid)?.card.name).toBe('Ward Sergeant');
+  });
+
+  /**
+   * Chosen-keyword grants (`Butcher of the Horde`: "Choose vigilance, lifelink, or haste")
+   * share the `grantKeyword` scoring family; without handling `grantChosenKeywordUntilEndOfTurn`
+   * beside `grantProtectionFromChosenColorUntilEndOfTurn`, any game offering the activation threw.
+   */
+  it('scores a chosen-keyword grant on its source creature without throwing', () => {
+    const CHOSEN_DEMON = parseCard({
+      kind: 'creature',
+      id: 'tst-chosen-keyword-demon',
+      name: 'Ward Sergeant',
+      rarity: 'rare',
+      set: { code: 'TST', collectorNumber: 799 },
+      manaCost: { generic: 1, R: 1, W: 1, B: 1 },
+      colors: ['R', 'W', 'B'],
+      subtypes: ['Demon'],
+      keywords: ['flying'],
+      power: 5,
+      toughness: 4,
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: {}, sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] } } },
+          effects: [
+            {
+              kind: 'grantChosenKeywordUntilEndOfTurn',
+              keywords: ['vigilance', 'lifelink', 'haste'],
+              target: { kind: 'selfCreature' },
+            },
+          ],
+        },
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 1 } },
+          effects: [
+            {
+              kind: 'grantChosenKeywordUntilEndOfTurn',
+              keywords: ['vigilance', 'lifelink', 'haste'],
+              target: { kind: 'selfCreature' },
+            },
+          ],
+        },
+      ],
+    });
+    const start = scenario({
+      seed: 'sim/activate/chosen-keyword',
+      battlefield: [...mountains(1), { card: CHOSEN_DEMON, controller: 0 }, { card: BRIGAND, controller: 0 }],
+      hands: [[], []],
+    });
+    const action = activationFor(
+      start.state,
+      greedyConfig({ activate: { minimumValue: 0, manaValueWeight: 0 } }),
+    );
+    expect(action?.type).toBe('activateAbility');
+    if (action?.type !== 'activateAbility') return;
+    expect(action.abilityIndex).toBe(1);
+  });
+
+  /**
+   * An activation whose X also sizes the graveyard exile and the -X/-X it prints. The enumeration
+   * offers one action per X and per exiled set, and the target policy must price a pump whose
+   * magnitude is the announced X (negated) without throwing, and aim it at the opposing creature.
+   */
+  it('prices an X-sized graveyard exile pump and aims it at an opposing creature', () => {
+    const FIEND = parseCard({
+      kind: 'creature',
+      id: 'tst-graveyard-fiend',
+      name: 'Graveyard Fiend',
+      rarity: 'rare',
+      set: { code: 'TST', collectorNumber: 798 },
+      manaCost: { generic: 3, B: 1 },
+      colors: ['B'],
+      subtypes: ['Demon'],
+      power: 4,
+      toughness: 5,
+      abilities: [
+        {
+          kind: 'activated',
+          cost: {
+            mana: { hasX: true },
+            tapSelf: true,
+            exileFromGraveyard: { count: 'chosenX' },
+          },
+          effects: [
+            {
+              kind: 'pumpUntilEndOfTurn',
+              power: { kind: 'chosenX', negative: true },
+              toughness: { kind: 'chosenX', negative: true },
+              target: { kind: 'targetCreature' },
+            },
+          ],
+        },
+      ],
+    });
+    const start = scenario({
+      seed: 'sim/activate/graveyard-x',
+      battlefield: [...mountains(3), { card: FIEND, controller: 0 }, { card: BRIGAND, controller: 1 }],
+      hands: [[], []],
+      graveyards: [[BRIGAND, GILDED_FONT, STRONGBOX], []],
+    });
+    const action = decide(start.state, greedyConfig({ activate: { minimumValue: 0 } }));
+    if (action.type !== 'activateAbility') throw new Error(`the bot passed over the pump: ${action.type}`);
+    expect(action.exiledFromGraveyard).toHaveLength(action.x ?? -1);
+    const target = action.targets[0];
+    if (target?.kind !== 'permanent') throw new Error('expected a permanent target');
+    expect(lookupObject(start.state.objects, target.oid)?.card.name).toBe('Brigand Scout');
+  });
+
+  /**
    * `minimumValue` is a floor on value, and a floor nothing is measured against
    * is a number anybody may retune in any direction. Raised past what one
    * damage is worth, the same board produces the pass the unread ability
@@ -476,5 +616,119 @@ describe('the same ability on a card in hand', () => {
     expect(action.type).toBe('castSpell');
     if (action.type !== 'castSpell') return;
     expect(lookupObject(start.state.objects, action.oid)?.card.name).toBe('Spring Warden');
+  });
+});
+
+describe('Gargoyle Sentinel activation guards', () => {
+  const BIG_FLYER = creature('Sky Guardian', 4, 4, ['flying'], { generic: 3, W: 1 }, ['W']);
+  const SMALL_FLYER = creature('Wind Drake', 2, 2, ['flying'], { generic: 2, U: 1 }, ['U']);
+  const GROUND_BEATER = creature('Hill Giant', 4, 4, [], { generic: 3, R: 1 }, ['R']);
+
+  it('does not activate in postcombatMain or end', () => {
+    const start = scenario({
+      seed: 'sim/activate/gargoyle-postcombat',
+      battlefield: [...mountains(3), { card: GARGOYLE, controller: 0 }],
+      hands: [[], []],
+    });
+    for (const step of ['postcombatMain', 'end'] as const) {
+      const state: GameState = { ...start.state, turn: { ...start.state.turn, step } };
+      expect(activationFor(state, config)).toBeNull();
+    }
+  });
+
+  it('does not activate while summoningSick or tapped', () => {
+    const sick = scenario({
+      seed: 'sim/activate/gargoyle-sick',
+      battlefield: [...mountains(3), { card: GARGOYLE, controller: 0, summoningSick: true }],
+      hands: [[], []],
+    });
+    expect(activationFor(sick.state, config)).toBeNull();
+
+    const tapped = scenario({
+      seed: 'sim/activate/gargoyle-tapped',
+      battlefield: [...mountains(3), { card: GARGOYLE, controller: 0, tapped: true }],
+      hands: [[], []],
+    });
+    expect(activationFor(tapped.state, config)).toBeNull();
+  });
+
+  it('does not activate in precombatMain when opponent has a 4/4 flyer', () => {
+    const start = scenario({
+      seed: 'sim/activate/gargoyle-vs-big-flyer',
+      battlefield: [...mountains(3), { card: GARGOYLE, controller: 0 }, { card: BIG_FLYER, controller: 1 }],
+      hands: [[], []],
+    });
+    expect(activationFor(start.state, config)).toBeNull();
+  });
+
+  it('does not activate in precombatMain when opponent threatens lethal crackback', () => {
+    const start = scenario({
+      seed: 'sim/activate/gargoyle-lethal-crackback',
+      life: [4, 20],
+      battlefield: [
+        ...mountains(3),
+        { card: GARGOYLE, controller: 0 },
+        { card: GROUND_BEATER, controller: 1 },
+      ],
+      hands: [[], []],
+    });
+    expect(activationFor(start.state, config)).toBeNull();
+  });
+
+  it('does not activate on opponent turn when no flyer is attacking', () => {
+    const main = scenario({
+      seed: 'sim/activate/gargoyle-opp-main',
+      active: 1,
+      step: 'precombatMain',
+      battlefield: [
+        ...mountains(3),
+        { card: GARGOYLE, controller: 0 },
+        { card: GROUND_BEATER, controller: 1 },
+      ],
+      hands: [[], []],
+    });
+    const state: GameState = {
+      ...main.state,
+      turn: { ...main.state.turn, priority: 0, passes: 1 },
+    };
+    expect(activationFor(state, config)).toBeNull();
+  });
+
+  it('activates on opponent turn during declareAttackers when an opposing 2/2 flyer attacks', () => {
+    const start = scenario({
+      seed: 'sim/activate/gargoyle-block-flyer',
+      active: 1,
+      step: 'declareAttackers',
+      battlefield: [
+        ...mountains(3),
+        { card: GARGOYLE, controller: 0 },
+        { card: SMALL_FLYER, controller: 1, tapped: true },
+      ],
+      hands: [[], []],
+    });
+    const flyerOid = start.state.battlefield.find(
+      (oid) => lookupObject(start.state.objects, oid)?.card.name === 'Wind Drake',
+    );
+    if (flyerOid === undefined) throw new Error('expected Wind Drake on battlefield');
+    const combatState: GameState = {
+      ...start.state,
+      turn: {
+        ...start.state.turn,
+        active: 1,
+        step: 'declareAttackers',
+        priority: 0,
+        passes: 1,
+      },
+      combat: {
+        attacks: [{ oid: flyerOid, defender: 0 }],
+        blocks: [],
+        firstStrikeDamageDone: false,
+        regularDamageDone: false,
+      },
+    };
+    const action = activationFor(combatState, config);
+    expect(action?.type).toBe('activateAbility');
+    if (action?.type !== 'activateAbility') return;
+    expect(lookupObject(combatState.objects, action.oid)?.card.name).toBe('Gargoyle Sentinel');
   });
 });

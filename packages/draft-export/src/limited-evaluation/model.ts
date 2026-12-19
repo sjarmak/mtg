@@ -32,6 +32,7 @@ export const EvaluationCardSchema = CardProfileSchema.extend({
   manaValue: z.number().int().min(0),
   type: z.enum(['creature', 'noncreature-spell', 'nonbasic-land']),
   pips: z.partialRecord(ColorSchema, z.number().int().min(0)),
+  hybridPips: z.array(z.array(ColorSchema).min(2)).optional(),
   sources: z.array(ColorSchema),
 });
 export type EvaluationCard = z.infer<typeof EvaluationCardSchema>;

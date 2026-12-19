@@ -71,6 +71,27 @@ describe('a restricted target slot', () => {
     ).toBe('Destroy target creature with a gloom counter on it.');
   });
 
+  it('prints the printed relative clause only when the restriction asks for it', () => {
+    const text = (printed: object) =>
+      textOf(
+        sorcery({
+          kind: 'targetCreature',
+          restriction: { kind: 'withCounter', counter: 'minusOneMinusOne', ...printed },
+        }),
+      );
+    expect(text({ printedThatHas: true })).toBe('Destroy target creature that has a -1/-1 counter on it.');
+    expect(text({})).toBe('Destroy target creature with a -1/-1 counter on it.');
+  });
+
+  it('prints a toughness floor like the power floor and leaves the ceiling alone', () => {
+    expect(
+      textOf(sorcery({ kind: 'targetCreature', restriction: { kind: 'minToughness', toughness: 4 } })),
+    ).toBe('Destroy target creature with toughness 4 or greater.');
+    expect(
+      textOf(sorcery({ kind: 'targetCreature', restriction: { kind: 'maxToughness', toughness: 2 } })),
+    ).toBe('Destroy target creature with toughness 2 or less.');
+  });
+
   it('puts the clause behind "you control", where English puts it', () => {
     expect(
       textOf(sorcery({ kind: 'targetCreatureYouControl', restriction: { kind: 'maxPower', power: 2 } })),

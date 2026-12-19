@@ -167,6 +167,24 @@ async function openAt(base: string, table: SessionSpec = TABLE): Promise<Record<
 }
 
 describe('the backend session gateway', () => {
+  it('reads the current snapshot without replaying a move, keeping ordinary GET as a heartbeat', async () => {
+    const forge = fakeBackend('forge');
+    const base = await start([forge.backend]);
+    const opened = await openAt(base);
+    const token = String(opened['token']);
+    const advanced = await playOut(base, token, 0, 1);
+    const recovered = await fetch(`${base}/engine-api/sessions/${token}?snapshot=1`);
+    expect(recovered.status).toBe(200);
+    expect(await reply(recovered)).toEqual(advanced);
+    expect(advanced['revision']).toBe(1);
+    expect(await reply(await fetch(`${base}/engine-api/sessions/${token}`))).toEqual({
+      protocol: BACKEND_GATEWAY_PROTOCOL,
+      ok: true,
+      alive: true,
+    });
+    expect(forge.submit).toHaveBeenCalledTimes(1);
+  });
+
   it('reports readiness for each exact printed-format route', async () => {
     const forge = fakeBackend('forge');
     const base = await start([forge.backend]);
@@ -653,6 +671,9 @@ describe('the backend session gateway', () => {
     for (let spin = 0; spin < 100 && submit.mock.calls.length === 0; spin += 1) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
+    const unsettled = await fetch(`${base}/engine-api/sessions/${token}?snapshot=1`);
+    expect(unsettled.status).toBe(409);
+    expect(await reply(unsettled)).toMatchObject({ ok: false, error: { code: 'session-busy' } });
     const closing = await fetch(`${base}/engine-api/sessions/${token}`, { method: 'DELETE' });
     expect(closing.status).toBe(200);
     expect(closeCurrent).toHaveBeenCalledOnce();

@@ -111,8 +111,14 @@ describe('the fight primitive', () => {
     expect(isSourceBodyEffect('dealDamage')).toBe(false);
   });
 
-  it('takes the arrival-fight and defending-player target kinds and no others', () => {
-    expect([...legalTargetsFor('fight')]).toEqual([FOE, DEFENDER]);
+  it('takes the arrival-fight, defending-player, opponent-fight, and fighter-paired target kinds and no others', () => {
+    expect([...legalTargetsFor('fight')]).toEqual([
+      FOE,
+      DEFENDER,
+      'targetCreatureOpponentControls',
+      'thatCreature',
+      'targetCreature',
+    ]);
   });
 
   it('appends its target kind rather than inserting it, so the frozen four stay put', () => {

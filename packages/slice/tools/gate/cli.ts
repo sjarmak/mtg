@@ -87,7 +87,18 @@ import { LoadAttributionSchema, describeReds, type LoadAttribution } from './loa
 import { LIVE_LANE_REFUSAL_EXIT_CODE, checkLiveLanes, readLiveProcessTable } from './live-lanes';
 import type { GateOutcomeFile } from './outcome-reporter';
 import { laneSuiteText, laneTestCommand } from './suites';
-import { barForChangedFiles, directReaderTestFiles, relatedTestCommand, type GateBar } from './scope';
+import {
+  barForChangedFiles,
+  directReaderTestFiles,
+  needsProductVerification,
+  PRODUCT_VERIFIER,
+  lintCommand,
+  requiredReviewTests,
+  reviewTestCommand,
+  reviewProjects,
+  SEEDED_SWEEP,
+  type GateBar,
+} from './scope';
 import { runTypecheck } from './typecheck';
 import {
   POLL_INTERVAL_MS as HOST_LOCK_POLL_INTERVAL_MS,
@@ -116,13 +127,16 @@ import {
   reviewIdentityDigest,
   stageFrom,
 } from './verdict';
-import { git } from './git';
+import { changedFilesFrom, dirtyReviewPaths, git } from './git';
+import { reviewScopeDigest } from './scope-digest';
+import { FORGE_FLAGS } from '../test-load/forge-split';
+import { runTestGroups } from './split-run';
 
 /** The suite the gate stands for. Its text is part of the identity, so it is one string. */
-const SUITE = laneSuiteText();
+const REPORTING_POLICY = 'checked-reporting-v8';
+const SUITE = `${REPORTING_POLICY}\n${laneSuiteText()}`;
 
 const TYPECHECK = ['npm', 'run', 'typecheck'];
-const LINT = ['npm', 'run', 'lint'];
 const TESTS = laneTestCommand();
 
 function run(command: readonly string[], env: NodeJS.ProcessEnv): number {
@@ -147,19 +161,35 @@ function presentArtifacts(root: string): string[] {
   return GATED_ARTIFACTS.filter((path) => existsSync(join(root, path))).sort();
 }
 
-function readOutcomeFile(path: string): GateOutcomeFile {
-  const empty: GateOutcomeFile = { redFiles: [], timeoutOnlyFiles: [], selectedTestFiles: [], load: null };
+function readOutcomeFile(path: string) {
+  const empty = {
+    reporting: 'missing test outcome',
+    redFiles: [],
+    timeoutOnlyFiles: [],
+    selectedTestFiles: [],
+    passedTestFiles: [],
+    load: null,
+  };
   if (!existsSync(path)) return empty;
   try {
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
     const shape = parsed as Partial<GateOutcomeFile>;
+    if (
+      shape.reporting !== 'complete' &&
+      shape.reporting !== 'interrupted' &&
+      shape.reporting !== 'missing scheduled modules' &&
+      shape.reporting !== 'unexcused Vitest errors'
+    )
+      return empty;
     // The attribution only explains a verdict, so one that does not parse is dropped and the
     // red list beside it is kept.
     const load = LoadAttributionSchema.safeParse(shape.load);
     return {
+      reporting: shape.reporting,
       redFiles: Array.isArray(shape.redFiles) ? shape.redFiles : [],
       timeoutOnlyFiles: Array.isArray(shape.timeoutOnlyFiles) ? shape.timeoutOnlyFiles : [],
       selectedTestFiles: Array.isArray(shape.selectedTestFiles) ? shape.selectedTestFiles : [],
+      passedTestFiles: Array.isArray(shape.passedTestFiles) ? shape.passedTestFiles : [],
       load: load.success ? load.data : null,
     };
   } catch {
@@ -193,17 +223,28 @@ function acquireHostLock(path: string): boolean {
   return outcome.acquired;
 }
 
+function withoutForgeFlags(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const copy = { ...env };
+  for (const flag of FORGE_FLAGS) delete copy[flag];
+  return copy;
+}
+
 /** Run the suite and report what it did, in the shape `decideRecording` reads. */
 async function measure(
   testCommand: readonly string[],
-  lint: boolean,
-): Promise<{
-  outcome: RunOutcome;
-  /** What the run attributed its red files to; `null` when it attributed nothing. */
-  load: LoadAttribution | null;
-  durationMs: number;
-  selectedTestFiles: readonly string[];
-}> {
+  lint: readonly string[] | null,
+  verifyProducts = false,
+  sweepBase?: string,
+): Promise<
+  | {
+      outcome: RunOutcome;
+      load: LoadAttribution | null;
+      durationMs: number;
+      selectedTestFiles: readonly string[];
+      passedTestFiles?: readonly string[];
+    }
+  | { rejectedExit: number }
+> {
   const started = Date.now();
   const typecheckRun = await runTypecheck(TYPECHECK, process.env);
   const typecheck = judgeTypecheck(typecheckRun);
@@ -215,8 +256,8 @@ async function measure(
       selectedTestFiles: [],
     };
   }
-  if (lint) {
-    const lintStatus = run(LINT, process.env);
+  if (lint !== null) {
+    const lintStatus = run(lint, process.env);
     if (lintStatus !== 0) {
       return {
         outcome: { exitCode: lintStatus, typecheck, redFiles: [], timeoutOnlyFiles: [] },
@@ -231,13 +272,38 @@ async function measure(
   const lockPath = testLockPath();
   const holdingHostLock = acquireHostLock(lockPath);
   try {
-    const testRun = runTests(testCommand, { ...process.env, MTG_GATE_OUTCOME: outcomePath });
+    if (verifyProducts) {
+      const status = run([process.execPath, '--import', 'tsx', PRODUCT_VERIFIER], process.env);
+      if (status !== 0) {
+        process.stderr.write(`gate: ${PRODUCT_VERIFIER} exited ${status}; recording nothing.\n`);
+        return { rejectedExit: status };
+      }
+    }
+    if (sweepBase !== undefined) {
+      const status = run([process.execPath, '--import', 'tsx', SEEDED_SWEEP, sweepBase], process.env);
+      if (status !== 0) {
+        process.stderr.write(`gate: ${SEEDED_SWEEP} exited ${status}; recording nothing.\n`);
+        return { rejectedExit: status };
+      }
+    }
+    const testRun = runTestGroups({
+      command: testCommand,
+      env: withoutForgeFlags(process.env),
+      outcomePath,
+      scratch,
+      root: process.cwd(),
+      run: runTests,
+    });
     const hasOutcome = existsSync(outcomePath);
     const file = readOutcomeFile(outcomePath);
     const testStartFailure =
       !hasOutcome && (testRun.status === 249 || testRun.error !== undefined)
         ? (testRun.error ?? `exit ${testRun.status} with no outcome file`)
         : undefined;
+    if (file.reporting !== 'complete' && testStartFailure === undefined) {
+      process.stderr.write(`gate: ${file.reporting}; recording nothing.\n`);
+      return { rejectedExit: testRun.status || 1 };
+    }
     return {
       outcome: {
         exitCode: testRun.status,
@@ -249,6 +315,7 @@ async function measure(
       load: file.load,
       durationMs: Date.now() - started,
       selectedTestFiles: file.selectedTestFiles,
+      passedTestFiles: file.passedTestFiles,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -264,15 +331,8 @@ function describeRecord(record: BaseRecord | ReviewRecord): string {
   return `  ${record.outcome.toUpperCase()} — ${record.reason}${scope}${describeReds(record.redFiles, record.load)}`;
 }
 
-function changedFilesFrom(baseSha: string): string[] {
-  const output = git(['diff', '--name-only', '--diff-filter=ACDMR', `${baseSha}...HEAD`]);
-  return output === '' ? [] : [...new Set(output.split('\n'))].sort();
-}
-
-function reviewSuite(bar: GateBar): string {
-  return bar === 'full'
-    ? `npm run typecheck && npm run lint && ${TESTS.join(' ')}`
-    : 'npm run typecheck && npm run lint && node_modules/.bin/vitest related --run --project unit --project browser';
+function reviewSuite(_bar: GateBar): string {
+  return 'npm run typecheck && eslint on the changed files (the whole tree on a config change) && node_modules/.bin/vitest related --run, unit plus browser only for UI paths';
 }
 
 /**
@@ -346,7 +406,48 @@ function refuseIfBesideLiveLanes(besideLanes: boolean): number | null {
   return check.ok ? null : LIVE_LANE_REFUSAL_EXIT_CODE;
 }
 
+/** The flags `main` reads; the ones in `GATE_VALUE_FLAGS` take the next argument. */
+const GATE_FLAGS = ['--base', '--tree', '--refresh', '--show', '--stage', '--beside-lanes', '--help', '-h'];
+const GATE_VALUE_FLAGS = ['--base', '--tree', '--stage'];
+
+export const GATE_USAGE = `usage: npm run gate [-- <flags>]
+
+  npm run gate                         measure this tree (the stage is derived from commits ahead of --base)
+  npm run gate -- --refresh            measure again and replace what is stored
+  npm run gate -- --show               print the stored base verdict and stop
+  npm run gate -- --show --tree <rev>  print the stored review verdict for <rev>'s tree and stop
+  npm run gate -- --base <ref>         compare against <ref> (default origin/main)
+  npm run gate -- --stage <stage>      preflight or review, instead of deriving it
+  npm run gate -- --beside-lanes       run even beside live lanes
+  npm run gate -- --help               print this and stop
+`;
+
+/**
+ * The first argument `main` would not read, or `undefined`.
+ *
+ * The gate used to ignore any flag it did not know, so `--help` fell through to
+ * a full measuring run (mtg-lab issue 78). A flag nobody reads is now refused
+ * by name before anything is spent.
+ */
+export function unknownGateArgument(argv: readonly string[]): string | undefined {
+  for (let at = 0; at < argv.length; at += 1) {
+    const arg = argv[at] ?? '';
+    if (!GATE_FLAGS.includes(arg)) return arg;
+    if (GATE_VALUE_FLAGS.includes(arg)) at += 1;
+  }
+  return undefined;
+}
+
 export async function main(argv: readonly string[]): Promise<number> {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    process.stdout.write(GATE_USAGE);
+    return 0;
+  }
+  const unknown = unknownGateArgument(argv);
+  if (unknown !== undefined) {
+    process.stderr.write(`gate: unknown argument ${unknown}; nothing was run.\n\n${GATE_USAGE}`);
+    return 2;
+  }
   const root = process.cwd();
   const baseRef = valueOf(argv, '--base') ?? 'origin/main';
   const treeArg = valueOf(argv, '--tree');
@@ -375,6 +476,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     const tree = git(['rev-parse', `${treeArg}^{tree}`]);
     const stored = reviewRecordsForTree(home, tree).filter(
       (record) =>
+        record.identity.suite.startsWith(`${REPORTING_POLICY}\n`) &&
         record.identity.artifacts.length === artifacts.length &&
         record.identity.artifacts.every((artifact, at) => artifact === artifacts[at]) &&
         record.identity.runtime === process.version &&
@@ -415,22 +517,36 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   if (stage === 'review') {
     const tree = git(['rev-parse', 'HEAD^{tree}']);
-    const changedFiles = changedFilesFrom(baseSha);
+    const dirtyPaths = dirtyReviewPaths();
+    const mayRecordReview = mayRecord({ headSha: tree, baseSha: tree, dirtyPaths });
+    const changedFiles = [...new Set([...changedFilesFrom(baseSha), ...dirtyPaths])].sort();
     const bar = barForChangedFiles(changedFiles);
-    const directReaders = directReaderTestFiles(root, changedFiles);
-    const testCommand =
-      bar === 'full' ? TESTS : relatedTestCommand(changedFiles, directReaders, ['unit', 'browser']);
+    const required = requiredReviewTests(changedFiles);
+    const verifyProducts = needsProductVerification(changedFiles);
+    const directReaders = [...directReaderTestFiles(root, changedFiles), ...required];
+    const testCommand = reviewTestCommand(changedFiles, directReaders, reviewProjects(changedFiles));
+    const scopeDigest =
+      bar === 'scoped' && mayRecordReview.ok
+        ? reviewScopeDigest(changedFiles, directReaders, root)
+        : undefined;
     const reviewIdentity: ReviewIdentity = {
       tree,
-      suite: reviewSuite(bar),
+      scopeDigest,
+      suite: [
+        REPORTING_POLICY,
+        reviewSuite(bar),
+        ...(verifyProducts ? [PRODUCT_VERIFIER] : []),
+        SEEDED_SWEEP,
+        ...required,
+      ].join('\n'),
       bar,
       changedFiles,
       artifacts,
       runtime: process.version,
-      forgeBridge,
+      forgeBridge: false,
     };
     const reviewDigest = reviewIdentityDigest(reviewIdentity);
-    const storedReview = readReviewRecord(home, reviewDigest);
+    const storedReview = mayRecordReview.ok ? readReviewRecord(home, reviewDigest) : null;
 
     const reviewReuse = decideReviewReuse({
       wanted: reviewIdentity,
@@ -457,15 +573,6 @@ export async function main(argv: readonly string[]): Promise<number> {
         'separately by `npm run gate:merge`.\n',
     );
 
-    // Review always measures HEAD, so `mayRecord`'s "is this tree the sha the
-    // verdict would be filed under" check is trivially satisfied — passing the
-    // same value for both sides of it reduces it to the one check that still
-    // applies here: a dirty tree records nothing.
-    const dirtyPaths = git(['status', '--porcelain'])
-      .split('\n')
-      .map((line) => line.slice(3).trim())
-      .filter((path) => path !== '');
-    const mayRecordReview = mayRecord({ headSha: tree, baseSha: tree, dirtyPaths });
     if (!mayRecordReview.ok) {
       process.stdout.write(`gate: this run will not be recorded — ${mayRecordReview.why}\n`);
     }
@@ -473,7 +580,16 @@ export async function main(argv: readonly string[]): Promise<number> {
     const reviewLaneRefusal = refuseIfBesideLiveLanes(besideLanes);
     if (reviewLaneRefusal !== null) return reviewLaneRefusal;
 
-    const { outcome, load, durationMs, selectedTestFiles } = await measure(testCommand, true);
+    const measured = await measure(testCommand, lintCommand(changedFiles), verifyProducts, baseSha);
+    if ('rejectedExit' in measured) return measured.rejectedExit;
+    const { outcome, load, durationMs, selectedTestFiles, passedTestFiles } = measured;
+    if (passedTestFiles) {
+      const missing = required.filter((file) => !passedTestFiles.includes(file));
+      if (missing.length) {
+        process.stderr.write(`gate: required checks did not pass in full: ${missing.join(', ')}\n`);
+        return outcome.exitCode || 1;
+      }
+    }
     const recording = decideRecording(outcome);
     if (recording.kind === 'record' && mayRecordReview.ok) {
       const record: ReviewRecord = {
@@ -543,7 +659,9 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
 
   try {
-    const { outcome, load, durationMs } = await measure(TESTS, false);
+    const measured = await measure(TESTS, null);
+    if ('rejectedExit' in measured) return measured.rejectedExit;
+    const { outcome, load, durationMs } = measured;
     const recording = decideRecording(outcome);
     if (recording.kind === 'record' && tree.ok) {
       const record: BaseRecord = {

@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 const stagehandSdkImports = {
@@ -10,6 +11,10 @@ export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/*.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ['packages/ui/src/dev/*.mjs'],
+    languageOptions: { globals: globals.browser },
+  },
   {
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',

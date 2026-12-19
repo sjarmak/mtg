@@ -31,6 +31,16 @@
         "physicalId": "gpt-printed-v1:0149:8e2ae5b4-2caf-4992-b2c2-64f00e9e567a"
       },
       "plan": "Trade creatures for value, attach haunt cards to likely casualties, and use Orzhov Guildmage to win a long attrition game."
+    },
+    {
+      "id": "selesnya-convoke",
+      "name": "Selesnya Convoke",
+      "colors": ["W", "G"],
+      "signpost": {
+        "name": "Selesnya Guildmage",
+        "physicalId": "rav-printed-v1:0252:21061ce3-d098-4057-b341-c5db6ee1b6d4"
+      },
+      "plan": "Use the format's Ravnica token makers to develop a wide board, convoke larger creatures, and turn Selesnya Guildmage activations into a decisive attack."
     }
   ]
 }

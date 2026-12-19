@@ -49,6 +49,8 @@ import type { GreedyBotConfig, StateEvalConfig } from './config';
 import { DEFAULT_GREEDY_CONFIG, DEFAULT_STATE_EVAL_CONFIG } from './config';
 import { evaluateState } from './evaluate-state';
 import { decideGreedy } from './greedy-bot';
+import { createFreeEquipGuard, isFreeEquipOption } from './policies/free-equip';
+import { createTapUntapGuard } from './policies/tap-untap';
 
 /** What a search seat is tuned by: the policies it refines, and the position weights. */
 export interface SearchBotConfig {
@@ -169,9 +171,24 @@ export function decideSearch(view: AgentView, config: SearchBotConfig): Action {
 
   let best = first;
   let bestScore = Number.NEGATIVE_INFINITY;
-  for (const action of options) {
+  const currentScore =
+    first.type === 'activateAbility' && isFreeEquipOption(view.state, first)
+      ? evaluateState(config.greedy.cast, config.state, view.state, me)
+      : null;
+  for (const [index, action] of options.entries()) {
     const score = scoreAction(config, view, me, action);
     if (score === null) continue;
+    // Never replace greedy's free-equip choice with another free equip that
+    // fails to strictly improve the board over the current state (for example
+    // bouncing Lightning Greaves between two equal hosts).
+    if (
+      index > 0 &&
+      currentScore !== null &&
+      isFreeEquipOption(view.state, action) &&
+      score <= currentScore
+    ) {
+      continue;
+    }
     if (score > bestScore) {
       best = action;
       bestScore = score;
@@ -182,10 +199,15 @@ export function decideSearch(view: AgentView, config: SearchBotConfig): Action {
 
 /** A tier-1.5 bot: the greedy policies, refined by one ply of lookahead. */
 export function searchBot(name: string, config: SearchBotConfig = DEFAULT_SEARCH_CONFIG): PlayerAgent {
+  const freeEquipGuard = createFreeEquipGuard();
+  const tapUntapGuard = createTapUntapGuard();
   return {
     name,
     decide(view: AgentView): Action {
-      return decideSearch(view, config);
+      const action = decideSearch(tapUntapGuard.filterView(freeEquipGuard.filterView(view)), config);
+      freeEquipGuard.record(view.state, action);
+      tapUntapGuard.record(view.state, action);
+      return action;
     },
   };
 }

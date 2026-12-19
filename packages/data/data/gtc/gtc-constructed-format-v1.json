@@ -103,6 +103,78 @@
       ]
     },
     {
+      "id": "gruul-bloodrush",
+      "name": "Gruul Bloodrush",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "gtc-printed-v1:0196:00f206c0-a8a7-4ca0-b88f-4736c3dac588",
+          "name": "Skarrg Guildmage",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0167:382048ec-0bf5-49a5-90d5-f80fbda08962",
+          "name": "Ghor-Clan Rampager",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0134:fb3fcc7a-ff5b-4695-aa86-9166f6cba565",
+          "name": "Slaughterhorn",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0105:fe4f9b6c-3ba9-4f4f-8135-f5236195e507",
+          "name": "Skinbrand Goblin",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0210:cef93050-2f24-4c85-a00b-796e53868ac1",
+          "name": "Zhur-Taa Swine",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0119:2cc1d8d0-bb43-4962-ad29-bb6478aa986b",
+          "name": "Experiment One",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0216:899d5f35-3613-4c69-9176-13baf442fb50",
+          "name": "Burning-Tree Emissary",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0223:3624332e-60fc-4819-a0f1-d7ec41c6518b",
+          "name": "Pit Fight",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0168:a4220348-f030-4639-b1a9-6f61ac6bb6a8",
+          "name": "Ground Assault",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0247:f29f3415-971c-4a5d-aae9-3893f4bdab1e",
+          "name": "Stomping Ground",
+          "count": 4
+        },
+        {
+          "physicalId": "gtc-printed-v1:0243:99c54269-8798-4023-836f-640103e08ce0",
+          "name": "Gruul Guildgate",
+          "count": 4
+        },
+        {
+          "physicalId": "rtr-printed-v1:0265:3b4a196f-de7e-4100-ad65-56cf8b0a8b23",
+          "name": "Mountain",
+          "count": 7
+        },
+        {
+          "physicalId": "rtr-printed-v1:0270:f00849dd-c1ba-4171-a503-603fe77c0a43",
+          "name": "Forest",
+          "count": 9
+        }
+      ]
+    },
+    {
       "id": "orzhov-extort",
       "name": "Orzhov Extort",
       "commanders": [],
@@ -247,5 +319,5 @@
       ]
     }
   ],
-  "contentSha256": "dfd922e7da78c5db34a2e94160a48b5f7c7737ee7e63ae9c5d7db4b304a9b371"
+  "contentSha256": "f101f33185e27e6e4ace0fc732ccac7cd5dd6be07dba2edc0df3c33fd8d30aa8"
 }

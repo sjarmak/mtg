@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { expectPrintedCoverageClosed } from './printed-format-coverage';
 import { createHash } from 'node:crypto';
 import {
+  checkStandardDeck,
   parsePrintedCardCatalog,
+  parsePrintedConstructedFormat,
   parsePrintedLimitedFormat,
   parsePrintedTokenPrintings,
 } from '@mtg/printed-card';
@@ -52,6 +54,34 @@ describe('Gatecrash printed format sources', () => {
     expect(gtc.cards).toHaveLength(249);
     expect(rtr.cards).toHaveLength(274);
     expect(new Set([...gtc.cards, ...rtr.cards].map((card) => card.forgeScript)).size).toBe(503);
+  });
+
+  it('ships four legal Forge-admitted constructed matchups with 24 lands', () => {
+    const constructed = parsePrintedConstructedFormat(JSON.parse(readData('gtc-constructed-format-v1.json')));
+    const printings = new Map([...gtc.cards, ...rtr.cards].map((card) => [card.physicalId, card]));
+    const admission = JSON.parse(readData('play-admission/admission.json')) as {
+      readonly cards: readonly { readonly id: string; readonly review: string }[];
+    };
+    const admitted = new Set(
+      admission.cards.filter((card) => card.review === 'reviewed').map((card) => card.id),
+    );
+    expect(constructed.decks.map((deck) => deck.id)).toEqual([
+      'boros-battalion',
+      'gruul-bloodrush',
+      'orzhov-extort',
+      'simic-evolve',
+    ]);
+    for (const deck of constructed.decks) {
+      expect(checkStandardDeck(deck, printings)).toEqual({ legal: true, cards: 60, findings: [] });
+      expect(deck.cards.every((slot) => admitted.has(slot.physicalId))).toBe(true);
+      expect(
+        deck.cards.reduce(
+          (lands, slot) =>
+            lands + (printings.get(slot.physicalId)!.typeLine.includes('Land') ? slot.count : 0),
+          0,
+        ),
+      ).toBe(24);
+    }
   });
 
   it('closes every script against the shared review table and the reusable contracts', () => {

@@ -38,6 +38,7 @@ import {
   validateCriteria,
 } from './client';
 import { CriteriaForm } from './CriteriaForm';
+import { VariationComparison } from './VariationComparison';
 import { VariationShelf } from './VariationShelf';
 import { VariationView } from './VariationView';
 import type { WorkbenchDraft } from './draft';
@@ -310,6 +311,7 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
       ? undefined
       : shelf.variations.find((row) => row.id === selected.parentId);
   const selectedParent = parentRow === undefined ? null : { id: parentRow.id, name: parentRow.name };
+  const alternatives = shelf.variations.filter((row) => row.id !== selected?.id);
 
   const body = createElement(
     'div',
@@ -381,6 +383,14 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
               details,
               onRebuild: rebuild,
               onDelete: remove,
+              comparison:
+                alternatives.length === 0
+                  ? null
+                  : createElement(VariationComparison, {
+                      key: selected.id,
+                      base: selected,
+                      alternatives,
+                    }),
               ...(selectedParent === null ? {} : { parent: selectedParent, onOpenParent: open }),
               ...(props.refusal === undefined ? {} : { refusal: props.refusal }),
               ...(props.onPlay === undefined
@@ -393,9 +403,7 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
                     // A deck is not among its own opponents: a mirror is the
                     // select's first option and picking it twice would be two
                     // names for one game.
-                    opponents: shelf.variations
-                      .filter((row) => row.id !== selected.id)
-                      .map((row) => ({ id: row.id, name: row.name })),
+                    opponents: alternatives,
                   }),
             }),
       ),

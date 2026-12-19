@@ -105,7 +105,7 @@ describe('the targeting mode that names the defending player', () => {
   });
 
   /**
-   * Five effects, read out of the table rather than listed here, so an effect
+   * Six effects, read out of the table rather than listed here, so an effect
    * that gains the kind tomorrow fails this sentence and has to say why in the
    * row it changed.
    *
@@ -115,12 +115,23 @@ describe('the targeting mode that names the defending player', () => {
    * of the vocabulary instead of the until-end-of-turn half, and the set's
    * gloom cards were being written with a bare `targetCreature` because this
    * row did not admit the narrower phrase.
+   *
+   * `destroyPermanent` is the third in table order and arrived with Grimgrin,
+   * Corpse-Born: "Whenever Grimgrin attacks, destroy target creature defending
+   * player controls."
    */
   it('is legal on the effects with exact attack-trigger cards and on no other', () => {
     const allowed = Object.keys(HAND_AUTHORED_TARGETS).filter((kind) =>
       legalTargetsFor(kind as Effect['kind']).includes(DEFENDER_TARGET),
     );
-    expect(allowed).toEqual(['dealDamage', 'pumpUntilEndOfTurn', 'returnToHand', 'putCounters', 'fight']);
+    expect(allowed).toEqual([
+      'dealDamage',
+      'destroyPermanent',
+      'pumpUntilEndOfTurn',
+      'returnToHand',
+      'putCounters',
+      'fight',
+    ]);
   });
 
   it('is the one kind the restriction table names', () => {

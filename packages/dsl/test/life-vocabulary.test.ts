@@ -118,9 +118,10 @@ describe('containment: the life vocabulary the engine runs and the model cannot 
     // mtg-vobp is that each run stayed contiguous and in order wherever it
     // landed, so each one is located rather than assumed to be last.
     const loseLifeIndex = [...UNPRICED_EFFECT_KINDS].indexOf('loseLife');
-    expect([...UNPRICED_EFFECT_KINDS].slice(loseLifeIndex, loseLifeIndex + 3)).toEqual([
+    expect([...UNPRICED_EFFECT_KINDS].slice(loseLifeIndex, loseLifeIndex + 4)).toEqual([
       'loseLife',
       'setLife',
+      'setPlayerLifeTotal',
       'preventCombatDamage',
     ]);
     const doubleDamageIndex = [...STATIC_MODIFICATION_KINDS].indexOf('doubleDamage');

@@ -26,7 +26,7 @@ import {
   LOYALTY_BADGE_SHARE,
   LOYALTY_ROW_GAP_EM,
   LOYALTY_SHIELD_FLAT,
-  lineRuns,
+  lineSegments,
   nameFitScale,
   nameFitStep,
   rulesFitScale,
@@ -583,7 +583,7 @@ export function renderRules(context: RenderContext): RenderedRegion {
     // block's kind reaches every line of it without this file re-deriving
     // where a paragraph ended.
     const block = blocks[line.paragraph] ?? UNBLOCKED;
-    const runs = lineRuns(block, line.text, offsets[index] ?? 0);
+    const segments = lineSegments(block, line.text, offsets[index] ?? 0);
     // The column this row is set in, which is the box less whatever the badge
     // took. `fitParagraphs` wrapped it to exactly this width, so the origin
     // here and the width it was fitted to are the same statement.
@@ -606,18 +606,14 @@ export function renderRules(context: RenderContext): RenderedRegion {
       ...(context.symbols === undefined ? {} : { symbols: context.symbols }),
       ...safety,
     };
-    // The roman run is set first and the rest starts where it ended, measured
-    // with the call `richLine` advances its own cursor by, so the two runs sit
-    // on one baseline and meet at exactly the width the first was committed to.
-    if (runs.roman.length === 0) {
-      return [...badge, ...richLine(runs.rest, { ...shared, className: glossClass(block), x: originX })];
-    }
-    const width = measureText(runs.roman, { fontSize: layout.fontSize, ...safety });
-    return [
-      ...badge,
-      ...richLine(runs.roman, { ...shared, className: RULES_FACE, x: originX }),
-      ...richLine(runs.rest, { ...shared, className: glossClass(block), x: originX + width }),
-    ];
+    let cursorX = originX;
+    const painted = segments.flatMap((segment) => {
+      const className = segment.italic ? glossClass(block) : RULES_FACE;
+      const nodes = richLine(segment.text, { ...shared, className, x: cursorX });
+      cursorX += measureText(segment.text, { fontSize: layout.fontSize, ...safety });
+      return nodes;
+    });
+    return [...badge, ...painted];
   });
   const children = [
     el('rect', {

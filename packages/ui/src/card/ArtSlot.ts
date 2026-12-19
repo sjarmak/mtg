@@ -9,8 +9,14 @@
  */
 import { ART_PENDING_LABEL } from '@mtg/render-spec';
 import type { PrintedRarity } from '@mtg/printed-card';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+
+const REMOTE_RETRY_DELAYS_MS: readonly number[] = [750, 2000];
+
+function isRemoteHref(src: string): boolean {
+  return /^https?:\/\//i.test(src);
+}
 
 export { ART_PENDING_LABEL };
 
@@ -33,6 +39,8 @@ export interface CardArt {
   readonly src: string;
   /** Describes the illustration, not the card; the card name is already text. */
   readonly alt: string;
+  /** Official reduced sets retain printed geometry even when their art is pending. */
+  readonly origin?: 'official';
   /** Marks official printed-card provenance; the image itself remains illustration-only. */
   readonly presentation?: 'printed-card';
   /** The exact face fields that the shared frame paints around this illustration. */
@@ -81,18 +89,49 @@ export interface ArtSlotProps {
 export function ArtSlot(props: ArtSlotProps): ReactElement {
   const { art, subject } = props;
   const overlay = props.overlay ?? null;
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  if (art !== null && art.src.length > 0 && art.src !== failedSrc) {
+  const [failed, setFailed] = useState<{ readonly src: string; readonly attempt: number } | null>(null);
+  const [attempt, setAttempt] = useState<{ readonly src: string; readonly count: number }>({
+    src: '',
+    count: 0,
+  });
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const src = art?.src ?? '';
+  const retryCount = attempt.src === src ? attempt.count : 0;
+  const isFailed = failed !== null && failed.src === src;
+
+  useEffect(() => {
+    if (!isFailed || !isRemoteHref(src)) return undefined;
+    const delay = REMOTE_RETRY_DELAYS_MS[failed.attempt];
+    if (delay === undefined) return undefined;
+    const timer = globalThis.setTimeout(() => {
+      setFailed((current) => (current?.src === src ? null : current));
+      setAttempt({ src, count: failed.attempt + 1 });
+    }, delay);
+    return (): void => {
+      globalThis.clearTimeout(timer);
+    };
+  }, [isFailed, failed, src]);
+
+  if (art !== null && src.length > 0 && !isFailed) {
     return createElement(
       'span',
-      { className: 'mtg-art', 'data-region': 'art', 'data-art-state': 'ready' },
+      {
+        className: 'mtg-art',
+        'data-region': 'art',
+        'data-art-state': 'ready',
+        'data-art-loaded': src === loadedSrc,
+      },
       createElement('img', {
+        key: `${src}#${String(retryCount)}`,
         className: 'mtg-art__image',
-        src: art.src,
+        src,
         alt: art.alt,
+        onLoad: () => {
+          setLoadedSrc(src);
+        },
         ...(props.defer === true ? { loading: 'lazy' as const } : {}),
         onError: () => {
-          setFailedSrc(art.src);
+          setFailed({ src, attempt: retryCount });
         },
       }),
       overlay,

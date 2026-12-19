@@ -4,6 +4,12 @@
  * through the in-browser kernel, and the Legacy Cube through its own smoke.
  *
  *   npm run verify:live -- --url http://127.0.0.1:5310 [--artifacts <directory>] [--only <id,id>] [--skip-cube]
+ *   npm run verify:native-live -- --url http://127.0.0.1:5310 [--artifacts <directory>] [--only <id,id>]
+ *
+ * `verify:native-live` runs this tool with `--native-only` directly, without
+ * `verify:live`'s Forge-lock wrapper: it proves only the staged kernel sets
+ * through the in-browser kernel, never opens a printed Forge format or the
+ * Legacy Cube, and so runs without a Forge install or waiting on a Forge run.
  *
  * The subjects are discovered from the launcher, never from a list in this file:
  * `formats/index.json` names the printed formats whose play is supported,
@@ -49,6 +55,7 @@ import {
 import { gatewayResponsesOf } from './legacy-cube-live-evidence';
 import type { GatewayResponse } from './legacy-cube-live-evidence';
 import { FACE_FLIP_LABEL_SOURCE, playHash, sectionForPrecon } from './live-journey-routes';
+import { PAGED_GALLERY_READY, PRINTED_GALLERY_READY } from './live-journey-gallery';
 import { LAND_TYPE_LINE_SOURCE, MAX_MULLIGANS, MIN_LANDS_TO_KEEP } from './live-journey-mulligan';
 import { LAND_DROP_LABEL_PREFIX } from './live-journey-land-drop';
 import { MANA_ABILITY_LINE_SOURCE } from './live-journey-mana-source';
@@ -56,7 +63,7 @@ import { PRECON_BACK_LABEL } from '../src/routes/printed/PrintedPreconRoute';
 import { requireStagehandKey } from './stagehand-key';
 import type { StagehandProvider } from './stagehand-provider';
 import { spendLine } from './stagehand-report';
-import { readArgs } from './live-journey-args';
+import { readArgs, selectJourneySubjects } from './live-journey-args';
 import { transitionStallOutcome } from './live-journey-transition-recovery';
 
 const REPO_ROOT = resolve(new URL('../../../', import.meta.url).pathname);
@@ -583,7 +590,7 @@ async function printedGallery(page: Page, source: string, name: string): Promise
       `__j.waitFor('gallery heading', () => { const h1 = document.querySelector('h1'); return h1 && h1.textContent.includes(${JSON.stringify(name)}) ? h1.textContent : null; }, 60000)`,
     );
     const status = await page.evaluate(
-      `__j.waitFor('gallery loaded', () => { const s = document.querySelector('[role="status"]')?.textContent ?? ''; return /^\\d+ of \\d+ shown$/.test(s) && document.querySelector('[aria-label="Search cards"]') ? s : null; }, 60000)`,
+      `__j.waitFor('gallery loaded', () => ${PRINTED_GALLERY_READY}, 60000)`,
     );
     const cards = await page.evaluate(`document.querySelectorAll('[data-physical-id]').length`);
     const art = await page.evaluate(
@@ -850,9 +857,7 @@ async function momirJourney(page: Page, id: string, name: string): Promise<void>
   // so the gallery draws a page at a time and a second page has to arrive.
   await page.step('the gallery draws the creature catalog a page at a time', async () => {
     await page.navigate(`#/cards/gallery?source=printed%3A${encodeURIComponent(id)}`);
-    const status = await page.evaluate(
-      `__j.waitFor('gallery loaded', () => { const s = document.querySelector('[role="status"]')?.textContent ?? ''; return /^\\d+ of \\d+ shown$/.test(s) && document.querySelector('[aria-label="Search cards"]') ? s : null; }, 60000)`,
-    );
+    const status = await page.evaluate(`__j.waitFor('gallery loaded', () => ${PAGED_GALLERY_READY}, 60000)`);
     const first = (await page.evaluate(`document.querySelectorAll('[data-physical-id]').length`)) as number;
     const matching = Number(/^(\d+) of/u.exec(String(status))?.[1] ?? 0);
     if (first === 0 || first >= matching)
@@ -904,7 +909,7 @@ async function kernelJourney(page: Page, stem: string): Promise<void> {
   // short of forty: the reduced Return to Ravnica did, at twenty-nine. A person
   // then adds from the pool until the play control wakes, so the journey does
   // the same and records how many it added.
-  const fillFromPool = `(async () => { let added = 0; for (;;) { const b = __j.startControl(); if (b && !b.disabled) return added; const card = document.querySelector('[data-pane="pool"] button.mtg-card[aria-pressed="false"]'); if (!card) throw new Error('deck is short and the pool has nothing left to add; text=' + JSON.stringify(document.body.innerText.slice(0, 400))); if (added >= 60) throw new Error('added 60 pool cards without reaching a legal deck'); card.click(); added += 1; await new Promise((done) => setTimeout(done, 50)); } })()`;
+  const fillFromPool = `(async () => { let added = 0; for (;;) { const b = __j.startControl(); if (b && !b.disabled) return added; const card = document.querySelector('[data-pane="pool"] button.mtg-card[aria-pressed="false"]'); if (!card) throw new Error('deck is short and the pool has nothing left to add; text=' + JSON.stringify(document.body.innerText.slice(0, 400))); if (added >= 60) throw new Error('added 60 pool cards without reaching a legal deck'); card.click(); await new Promise((done) => setTimeout(done, 50)); const add = __j.named('Add selected'); if (!add || add.disabled) throw new Error('a selected pool card left Add selected disabled'); add.click(); added += 1; await new Promise((done) => setTimeout(done, 50)); } })()`;
   const startGame = `__j.waitFor('a start control', () => { const b = __j.startControl(); return b && !b.disabled ? b : null; }, 60000).then((b) => { const l = __j.label(b); b.click(); return l; })`;
 
   await page.step('gallery renders the staged set', async () => {
@@ -920,10 +925,8 @@ async function kernelJourney(page: Page, stem: string): Promise<void> {
 
   await page.step('a sealed pool is dealt, built, and played to a land drop in the kernel', async () => {
     await page.navigate(`#/play/sealed?seed=${encodeURIComponent(sealedSeed)}&source=${source}`);
-    await page.evaluate(
-      `__j.waitFor('sealed chooser', () => __j.named('Generate sealed pool') ? true : null, 60000)`,
-    );
-    await page.evaluate(`__j.click('Generate sealed pool')`);
+    await page.evaluate(`__j.waitFor('sealed chooser', () => __j.named('New sealed') ? true : null, 60000)`);
+    await page.evaluate(`__j.click('New sealed')`);
     await page.evaluate(
       `__j.waitFor('builder', () => { const b = __j.named('Suggest a build'); return b && !b.disabled ? true : null; }, 60000)`,
     );
@@ -973,12 +976,14 @@ async function readJson(url: string): Promise<unknown | null> {
 
 async function discover(
   base: string,
+  nativeOnly: boolean,
 ): Promise<{ subjects: readonly Subject[]; cube: boolean; unsupported: readonly string[] }> {
-  const printed = await readJson(`${base}/formats/index.json`);
+  const printed = nativeOnly ? null : await readJson(`${base}/formats/index.json`);
   const sets = await readJson(`${base}/sets/index.json`);
-  const cube =
-    (await fetch(`${base}/legacy-cube-2021-forge-ready-v1.json`, { method: 'HEAD' }).catch(() => null))?.ok ??
-    false;
+  const cube = nativeOnly
+    ? false
+    : ((await fetch(`${base}/legacy-cube-2021-forge-ready-v1.json`, { method: 'HEAD' }).catch(() => null))
+        ?.ok ?? false);
   const subjects: Subject[] = [];
   const unsupported: string[] = [];
   if (printed !== null) {
@@ -1096,17 +1101,23 @@ async function main(): Promise<void> {
     // running and its profile on disk.
     process.exit(exitCode);
   }
-  const { subjects, cube, unsupported } = await discover(args.url);
-  const chosen = subjects.filter((subject) => args.only === null || args.only.includes(subject.id));
-  if (chosen.length === 0 && (args.skipCube || !cube)) {
-    console.error(`nothing to prove at ${args.url}: is a launcher running there?`);
+  const { subjects, cube, unsupported } = await discover(args.url, args.nativeOnly);
+  const chosen = selectJourneySubjects(subjects, args.only, args.nativeOnly);
+  const runCube = cube && !args.skipCube && (args.only === null || args.only.includes('legacy-cube-2021'));
+  if (chosen.length === 0 && !runCube) {
+    console.error(
+      args.nativeOnly
+        ? `nothing native to prove at ${args.url}: is a launcher with staged kernel sets running there?`
+        : `nothing to prove at ${args.url}: is a launcher running there?`,
+    );
     process.exit(2);
   }
   await mkdir(args.artifacts, { recursive: true });
   console.log(
-    `launcher ${args.url}: ${String(chosen.length)} subject(s)${cube && !args.skipCube ? ' + Legacy Cube' : ''}; artifacts in ${args.artifacts}`,
+    `launcher ${args.url}: ${String(chosen.length)} subject(s)${runCube ? ' + Legacy Cube' : ''}; artifacts in ${args.artifacts}`,
   );
-  for (const entry of unsupported) console.log(`  skipping ${entry}: play is not registered as supported`);
+  if (!args.nativeOnly)
+    for (const entry of unsupported) console.log(`  skipping ${entry}: play is not registered as supported`);
 
   const profile = await mkdtemp(join(tmpdir(), 'mtg-live-journey-chrome-'));
   const chrome = await launchChrome(profile);
@@ -1150,7 +1161,7 @@ async function main(): Promise<void> {
     await shutdownChrome(chrome);
     await rm(profile, { recursive: true, force: true });
   }
-  if (cube && !args.skipCube && (args.only === null || args.only.includes('legacy-cube-2021'))) {
+  if (runCube) {
     console.log('legacy-cube legacy-cube-2021: Legacy Cube 2021');
     const directory = join(args.artifacts, 'legacy-cube-2021');
     await mkdir(directory, { recursive: true });

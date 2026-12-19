@@ -39,7 +39,16 @@ const EXPECTED: Readonly<Record<CastingCostChoice, string>> = {
   mana: 'using its printed mana cost',
   alternative: 'using its alternative cost',
   overload: 'using its overload cost',
+  bestow: 'using its bestow cost',
+  flashback: 'using its flashback cost',
+  grantedFlashback: 'using its flashback cost',
+  retrace: 'using retrace',
+  jumpStart: 'using jump-start',
+  escape: 'using its escape cost',
+  evoke: 'using its evoke cost',
+  foretell: 'using its foretell cost',
   withoutMana: 'using no mana payment',
+  miracle: 'using its miracle cost',
 };
 
 describe('Overload referee framing', () => {

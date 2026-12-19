@@ -47,17 +47,19 @@ describe('OpeningRollBeat', () => {
     const roll: OpeningRoll = { rounds: [[17, 4]], winner: 0 };
     const onDone = vi.fn();
     const { container } = render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone }));
-    expect(screen.getByRole('dialog', { name: 'Who plays first' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: ROLL_LABEL })).toBeTruthy();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(tints(container)).toEqual(['pink', 'purple']);
 
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
-    expect(textOf(screen.getByRole('status'))).toBe('Rolling.');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('button', { name: SKIP_ROLL_LABEL })).toBeTruthy();
 
     act(() => {
       vi.advanceTimersByTime(2100);
     });
-    expect(textOf(screen.getByRole('status'))).toBe('You won the die roll 17 to 4 and play first.');
+    expect(textOf(screen.getByRole('status'))).toBe('You play first');
     expect(all(container, '.mtg-d20__pip').map(textOf)).toEqual(['4', '17']);
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: BEGIN_LABEL }));
@@ -77,9 +79,7 @@ describe('OpeningRollBeat', () => {
     act(() => {
       vi.advanceTimersByTime(2100);
     });
-    expect(textOf(screen.getByRole('status'))).toBe(
-      'Bot won the die roll 14 to 2 after one tie and plays first.',
-    );
+    expect(textOf(screen.getByRole('status'))).toBe('Bot plays first');
     expect(screen.getByRole('button', { name: BEGIN_LABEL })).toBeTruthy();
   });
 
@@ -94,9 +94,7 @@ describe('OpeningRollBeat', () => {
     render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone: vi.fn() }));
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
     fireEvent.click(screen.getByRole('dialog'));
-    expect(textOf(screen.getByRole('status'))).toBe(
-      'You won the die roll 20 to 1 after one tie and play first.',
-    );
+    expect(textOf(screen.getByRole('status'))).toBe('You play first');
     expect(screen.getByRole('button', { name: BEGIN_LABEL })).toBeTruthy();
   });
 
@@ -113,7 +111,27 @@ describe('OpeningRollBeat', () => {
     ]);
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
     fireEvent.click(screen.getByRole('dialog'));
-    expect(textOf(screen.getByRole('status'))).toBe('You won the die roll 15 to 6 and play first.');
+    expect(textOf(screen.getByRole('status'))).toBe('You play first');
+  });
+
+  it('settles immediately when reduced motion is preferred', () => {
+    const roll: OpeningRoll = { rounds: [[18, 7]], winner: 0 };
+    const host = globalThis as unknown as {
+      matchMedia?: ((query: string) => { readonly matches: boolean }) | undefined;
+    };
+    const original = host.matchMedia;
+    host.matchMedia = (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' });
+    try {
+      const { container } = render(h(OpeningRollBeat, { roll, names: NAMES, viewer: 0, onDone: vi.fn() }));
+      fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
+      expect(textOf(screen.getByRole('status'))).toBe('You play first');
+      expect(all(container, '.mtg-d20__pip').map(textOf)).toEqual(['7', '18']);
+      expect(
+        all(container, '.mtg-d20__canvas').map((canvas) => nodeOf(canvas).getAttribute('data-front-face')),
+      ).toEqual(['7', '18']);
+    } finally {
+      host.matchMedia = original;
+    }
   });
 });
 
@@ -124,12 +142,12 @@ describe('LiveGame with an opening roll', () => {
     expect(roll).toBeDefined();
     expect(game.config.setup.startingPlayer).toBe(roll?.winner);
     render(h(LiveGame, { config: game.config, report: null }));
-    expect(screen.getByRole('dialog', { name: 'Who plays first' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: ROLL_LABEL })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: ROLL_LABEL }));
     fireEvent.click(screen.getByRole('dialog'));
     fireEvent.click(screen.getByRole('button', { name: BEGIN_LABEL }));
-    expect(screen.queryByRole('dialog', { name: 'Who plays first' })).toBeNull();
-    expect(nodeOf(screen.getByText(/won the die roll \d+ to \d+/)).getAttribute('class')).toBe(
+    expect(screen.queryByRole('dialog', { name: ROLL_LABEL })).toBeNull();
+    expect(nodeOf(screen.getByText(/^(You play|Bot plays) first$/)).getAttribute('class')).toBe(
       'mtg-page-note',
     );
   });
@@ -139,6 +157,6 @@ describe('LiveGame with an opening roll', () => {
     const resumed = dealMirrorGame(EXAMPLE_CARDS, { youName: 'You', opponentName: 'Bot', choices: [0] });
     expect(resumed.config.openingRoll).toEqual(fresh.config.openingRoll);
     render(h(LiveGame, { config: resumed.config, report: null }));
-    expect(screen.queryByRole('dialog', { name: 'Who plays first' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: ROLL_LABEL })).toBeNull();
   });
 });

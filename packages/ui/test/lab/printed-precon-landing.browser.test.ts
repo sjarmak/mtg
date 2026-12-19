@@ -31,6 +31,7 @@ import { browserIt, cleanupTarget, launchChrome, shutdownChrome } from '../suppo
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, mobile: false },
+  { name: 'tablet', width: 1024, height: 768, mobile: false },
   { name: 'phone portrait', width: 390, height: 844, mobile: true },
   { name: 'phone landscape', width: 844, height: 390, mobile: true },
   { name: 'large phone landscape', width: 932, height: 430, mobile: true },
@@ -78,7 +79,7 @@ const MEASURE = `(() => {
     })(),
     lastVisible: box.top < port.bottom && box.bottom <= port.bottom + 1 && box.bottom <= navTop + 0.5,
     commanderHead: document.querySelector('.mtg-printed-precon-commanders-head') !== null,
-    landingFurniture: document.querySelector('.mtg-opponents, .mtg-source-choice') !== null,
+    landingFurniture: document.querySelector('.mtg-opponents, .mtg-source-choice, .mtg-roster') !== null,
   };
 })()`;
 
@@ -116,7 +117,7 @@ browserIt(
         }; check();
       })`);
     const button = (label: string) =>
-      `[...document.querySelectorAll('button')].find(button => button.textContent === ${JSON.stringify(label)})`;
+      `[...document.querySelectorAll('button')].find(button => (button.getAttribute('aria-label') ?? button.textContent) === ${JSON.stringify(label)})`;
     try {
       const file = join(directory, 'landing.html');
       await writeFile(file, page);
@@ -128,8 +129,6 @@ browserIt(
       );
       await chrome.client.call('Page.enable', {}, sessionId);
       let loads = 0;
-      const readings: Record<string, unknown> = {};
-      const expected: Record<string, unknown> = {};
       for (const viewport of VIEWPORTS) {
         await chrome.client.call(
           'Emulation.setDeviceMetricsOverride',
@@ -137,6 +136,12 @@ browserIt(
           sessionId,
         );
         for (const deck of DECKS) {
+          if (viewport.name === 'tablet' && !deck.commander) continue;
+          await chrome.client.call(
+            'Emulation.setTouchEmulationEnabled',
+            { enabled: viewport.mobile && deck.commander },
+            sessionId,
+          );
           await Promise.all([
             loaded.next(),
             chrome.client.call(
@@ -147,32 +152,52 @@ browserIt(
               sessionId,
             ),
           ]);
-          await waitFor(`${button(`View ${deck.deck}`)} !== undefined`);
-          if (deck.commander && !viewport.mobile) {
+          const portrait = viewport.width < viewport.height;
+          if (deck.commander) {
+            await waitFor("document.querySelector('.mtg-roster__matchup') !== null");
             expect(
               await evaluate(`(() => {
-              const band = document.querySelector('.mtg-printed-pool-status');
-              const play = band.querySelector('button');
-              const buttonStyle = getComputedStyle(play);
-              const buttonBox = play.getBoundingClientRect();
-              return [...band.querySelectorAll('select')].map(select => {
-                const style = getComputedStyle(select);
-                const box = select.getBoundingClientRect();
-                return style.appearance === 'none' && style.backgroundImage !== 'none' &&
-                  style.fontFamily === buttonStyle.fontFamily && style.borderRadius === buttonStyle.borderRadius &&
-                  Math.abs(box.top - buttonBox.top) < 1 && Math.abs(box.height - buttonBox.height) < 1;
-              });
-            })()`),
-              'the two native deck selects match and align with the Play button',
-            ).toEqual([true, true]);
+                const find = (name) => document.querySelector('.mtg-roster__' + name);
+                const band = find('matchup').getBoundingClientRect();
+                const list = find('list');
+                const box = list.getBoundingClientRect();
+                const nav = document.querySelector('.mtg-modes').getBoundingClientRect();
+                const buttons = [...find('matchup').querySelectorAll('button:not(:disabled)')];
+                const usable = buttons.length > 0 && buttons.every(button => {
+                  const r = button.getBoundingClientRect();
+                  return (!${String(viewport.mobile)} || r.height >= 44 && r.width >= 44) &&
+                    [0.1, 0.5, 0.9].every(x => [0.1, 0.5, 0.9].every(y =>
+                      button.contains(document.elementFromPoint(r.left + x * r.width, r.top + y * r.height))));
+                });
+                return {
+                  contained: box.height > 0 && box.left >= 0 && box.right <= innerWidth && list.scrollWidth <= list.clientWidth + 1,
+                  inspectorWidth: find('inspector').getBoundingClientRect().width,
+                  actionPosition: ${String(portrait)} ? box.bottom <= band.top && band.bottom <= nav.top : band.bottom <= box.top,
+                  usable,
+                };
+              })()`),
+              viewport.name,
+            ).toEqual({
+              contained: true,
+              inspectorWidth: portrait ? 0 : viewport.mobile ? 205 : viewport.width === 1024 ? 215 : 280,
+              actionPosition: true,
+              usable: true,
+            });
+            if (portrait) {
+              await evaluate("document.querySelector('.mtg-roster__inspect').click()");
+              await waitFor("document.querySelector('.mtg-roster__expanded .mtg-card') !== null");
+            }
           }
-          await evaluate(`${button(`View ${deck.deck}`)}.click()`);
+          const viewDeck =
+            deck.commander && portrait
+              ? "document.querySelector('.mtg-roster__expanded button')"
+              : button(`View ${deck.deck}`);
+          await waitFor(`${viewDeck} != null`);
+          await evaluate(`${viewDeck}.click()`);
           await waitFor(
             "document.querySelector('[data-pane=deck] .mtg-deck__pane-scroll .mtg-card') !== null",
           );
-          const key = `${viewport.name}: ${deck.deck}`;
-          readings[key] = await evaluate(MEASURE);
-          expected[key] = {
+          expect(await evaluate(MEASURE), `${viewport.name}: ${deck.deck}`).toEqual({
             paneShare: expect.toSatisfy((share: number) => share >= 0.5),
             paneAboveFoot: true,
             // On a short screen the list, not the controls, takes most of it.
@@ -184,17 +209,16 @@ browserIt(
             lastVisible: true,
             commanderHead: deck.commander,
             landingFurniture: false,
-          };
+          });
           // The way out gives the landing back.
           await evaluate(
             `${button(deck.commander ? 'Back to Commander decks' : 'Back to Constructed decks')}.click()`,
           );
-          await waitFor(`${button(`View ${deck.deck}`)} !== undefined`);
+          await waitFor(`${viewDeck} != null`);
           if (!deck.commander)
             expect(await evaluate("document.querySelector('.mtg-opponents') !== null")).toBe(true);
         }
       }
-      expect(readings).toEqual(expected);
     } finally {
       loaded.stop();
       if (targetId !== '' && sessionId !== '') await cleanupTarget(chrome.client, targetId, sessionId);

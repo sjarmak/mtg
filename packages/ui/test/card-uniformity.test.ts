@@ -102,16 +102,14 @@ describe('a face in a slot is the trim, not its content', () => {
     expect(face, 'the ratio alone is overruled by the content-based minimum').toContain('min-height: 0');
   });
 
-  /**
-   * And what pays when a name takes a second line: the picture, because it is
-   * the only region on that face that can give. If a bar ever grew instead, the
-   * face would be back to choosing between overflowing and getting taller.
-   */
-  it('leaves the art window the only region on a board face that gives', () => {
+  it('keeps the same fixed art window before and after loading', () => {
     expect(declarations(".mtg-card[data-size='board'] > *")).toContain('flex: none');
-    expect(declarations(".mtg-card[data-size='board'] > [data-region='art']")).toContain(
-      'flex: 1 1 auto; min-height: 0',
-    );
+    const art = declarations(".mtg-card[data-size='board'] > [data-region='art']");
+    expect(art).toContain('flex: none; min-height: 0');
+    expect(art).toContain('aspect-ratio: 578 / 380');
+    const rules = declarations(".mtg-card[data-size='board'] > [data-region='rules']");
+    expect(rules).toContain('flex: 1 1 auto');
+    expect(rules).toContain('min-height: 0');
   });
 });
 
@@ -189,26 +187,14 @@ describe('a title shrinks to fit before it is ever cut', () => {
     expect(nameFitScale(NAME_FIT_STEPS.length - 1) * TEXT_XS_REM * ROOT_PX).toBeLessThan(SMALLEST_TYPE_PX);
   });
 
-  /**
-   * The full face takes one line and is ellipsized only past the ladder's floor;
-   * the board face wraps to a bounded number of whole lines instead, because a
-   * name breaks between words and no size a player can read fits three words of a
-   * board thumbnail on one line. Both budgets are counted in line boxes, so what
-   * is dropped is a line rather than the top half of one.
-   */
-  it('keeps the full face on one line and gives the board a bounded wrap', () => {
+  it('keeps full and board titles on one line with an ellipsis', () => {
     const full = declarations('.mtg-card__name');
     expect(full).toContain('white-space: nowrap');
     expect(full).toContain('text-overflow: ellipsis');
 
-    // The name is the only thing that wraps on a board face now, and the budget
-    // rides in the same rule. The type line lost its second line to the art
-    // window (`styles/card.ts`, `BOARD_NAME_LINES`), so it keeps the ellipsis
-    // `.mtg-card__name`'s own rule above declares for the full face — which is
-    // the printed face's rule and is checked from the other end below.
     const wrap = declarations(".mtg-card[data-size='board'] .mtg-card__name");
-    expect(wrap).toContain('white-space: normal');
-    expect(wrap).toMatch(/-webkit-line-clamp: \d+/);
+    expect(wrap).toContain('white-space: nowrap');
+    expect(wrap).toContain('text-overflow: ellipsis');
     expect(SHEET, 'the board type line took a wrap budget back').not.toContain(
       ".mtg-card[data-size='board'] .mtg-card__type { max-height",
     );
@@ -235,7 +221,7 @@ describe('the hover zoom sets both ladders back', () => {
   it('sizes a printed pack to be looked through and hides the idle commit on a wide screen', () => {
     // Both rules sit inside media blocks, which `declarations` does not enter.
     expect(SHEET).toMatch(
-      /\.mtg-draft \.mtg-work__scroll > \.mtg-thumbs:has\(> \[data-presentation='printed-card'\]\) \{\s*--thumb-w: 17.5rem;\s*--thumb-max: 17.5rem;/u,
+      /\.mtg-draft \.mtg-work__scroll > \.mtg-thumbs:has\(\[data-presentation='printed-card'\]\) \{\s*--thumb-w: 17.5rem;\s*--thumb-max: 17.5rem;/u,
     );
     expect(SHEET).toMatch(
       /@media \(min-width: 40\.001rem\) and \(min-height: 40\.001rem\) \{\s*\.mtg-draft \.mtg-rail > \.mtg-rail__foot:has\(> button:disabled\) \{\s*display: none;/u,
@@ -252,7 +238,14 @@ describe('the hover zoom sets both ladders back', () => {
     expect(declarations('.mtg-rail__body > .mtg-card')).not.toContain('--frame-band');
     expect(
       declarations(".mtg-rail__body > .mtg-card[data-presentation='printed-card'] .mtg-card__text"),
-    ).toContain('line-height: 1.1');
+    ).toContain('line-height: var(--printed-leading, 1.1)');
+    // Reading leading must leave the dense final rung's channel intact rather
+    // than resetting it to 1.1 and pushing immutable text out of the panel.
+    expect(
+      declarations(
+        ".mtg-card[data-size='full'][data-presentation='printed-card'] > .mtg-card__text[data-fit='9']",
+      ),
+    ).toContain('--printed-leading: 1');
     expect(
       declarations(
         ".mtg-rail__body > .mtg-card[data-presentation='printed-card'] .mtg-card__text[data-fit='0']",

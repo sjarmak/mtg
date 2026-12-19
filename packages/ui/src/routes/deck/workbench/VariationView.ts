@@ -121,6 +121,7 @@ function playControls(
 
 export interface VariationViewProps {
   readonly variation: Variation;
+  readonly comparison?: ReactNode;
   /** Whether the frame's `DECK_DETAILS_LABEL` is open: the plan, the shortfalls and the mana base. */
   readonly details: boolean;
   /**
@@ -251,6 +252,7 @@ export function VariationView(props: VariationViewProps): ReactElement {
           ),
     ),
 
+    props.comparison,
     !props.details
       ? null
       : createElement(

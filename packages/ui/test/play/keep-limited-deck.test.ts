@@ -205,8 +205,10 @@ describe('keeping the deck from the Limited builder', () => {
     sealedScreen('sealed');
     fireEvent.click(screen.getByRole('button', { name: KEEP_DECK_LABEL }));
     const kept = keptDeck();
-    const note = screen.getByRole('status') as unknown as NodeLike;
-    const text = note.textContent ?? '';
+    const text = screen
+      .getAllByRole('status')
+      .map((item) => (item as unknown as NodeLike).textContent ?? '')
+      .find((value) => value.includes(kept.name));
     expect(text).toContain(kept.name);
     // No deck server answers under jsdom, so this is the browser-only case and
     // it says so — in a clause. Not the whole keeper paragraph: this line sits

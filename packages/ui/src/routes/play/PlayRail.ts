@@ -49,19 +49,22 @@
  * which is the rule `ContextRail` was written around; the sentence it draws is
  * the draft rail's, one surface over, for the same reason.
  */
-import { createElement, Fragment, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
-import { formatManaCost, isCastable } from '@mtg/dsl';
+import { createContext, createElement, Fragment, useContext, useState } from 'react';
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
+import { isCastable } from '@mtg/dsl';
 import type { PlayerId } from '@mtg/kernel';
 import type { GameEvent } from '@mtg/kernel';
 import { ContextRail } from '../../panel/ContextRail';
 import type { RailSection } from '../../panel/ContextRail';
 import type { StackItem } from '../../board/StackZone';
 import { Card } from '../../card/Card';
+import { ReadCard } from './full-view';
+import { ManaPips } from '../../card/ManaPips';
 import type { InspectedCard } from './inspect';
 import { GameLog } from '../../log/GameLog';
 import { useLogOpen } from './log-open';
 import type { LogNames } from '../../log/narrate';
+import { ShellModeNavigation } from '../../app/Shell';
 
 /** Names the whole rail, and how a test finds the column. */
 export const PLAY_RAIL_LABEL = 'Game context';
@@ -69,6 +72,8 @@ export const PLAY_RAIL_LABEL = 'Game context';
 export const STACK_TAB = 'Stack';
 export const INFO_TAB = 'Info';
 export const LOG_TAB = 'Log';
+
+export const PlayRailRequest = createContext<{ readonly section: 'Info' | 'Log' | 'Game' } | null>(null);
 
 /** What the stack section says when the stack is empty, which is most of a game. */
 export const STACK_EMPTY = 'Nothing is on the stack.';
@@ -91,6 +96,8 @@ export interface PlayRailProps {
   readonly events: readonly GameEvent[];
   readonly names: LogNames;
   readonly viewer: PlayerId;
+  readonly gameUtilities?: ReactNode;
+  readonly onConcede?: (() => void) | undefined;
   /**
    * The card being read, or `null` before one has been touched (`mtg-aqxi.1`).
    *
@@ -132,6 +139,8 @@ export interface PlayContextRailProps {
   /** The stack, bottom-first, exactly as `../../board/StackZone.ts` takes it. */
   readonly entries: readonly StackItem[];
   readonly history: ReactNode;
+  readonly gameUtilities?: ReactNode;
+  readonly onConcede?: (() => void) | undefined;
   readonly inspected?: InspectedCard | null;
   readonly reveal?: string | null;
   readonly ignore?: IgnoreControl | null;
@@ -146,7 +155,7 @@ export interface IgnoreControl {
 /** The switch's visible words; `aria-pressed` carries its state. */
 export const IGNORE_TOGGLE_LABEL = 'Ignore for stops';
 
-function ignoreToggle(control: IgnoreControl, name: string): ReactElement {
+export function ignoreToggle(control: IgnoreControl, name: string): ReactElement {
   return createElement(
     'button',
     {
@@ -174,20 +183,33 @@ function entryNode(entry: StackItem, order: number): ReactElement {
   // An activation is not paid with the source's mana cost and a land has none,
   // so both draw no cost rather than a wrong one. This is the same pair
   // `../../board/StackZone.ts` handles on the strip, for the same reason.
-  const cost = entry.ability === true || !isCastable(entry.card) ? null : formatManaCost(entry.card.manaCost);
+  const cost =
+    entry.card === null || entry.ability === true || !isCastable(entry.card) ? null : entry.card.manaCost;
   return createElement(
     'li',
     { key: entry.instanceKey ?? entry.key, className: 'mtg-rail-stack__entry' },
     createElement('span', { className: 'mtg-rail-stack__order' }, String(order)),
+    entry.card === null
+      ? null
+      : createElement(
+          'div',
+          { className: 'mtg-rail-stack__face' },
+          createElement(Card, { card: entry.card, art: entry.art ?? null, size: 'full' }),
+        ),
     createElement(
       'div',
       { className: 'mtg-rail-stack__body' },
-      createElement('span', { className: 'mtg-rail-stack__name' }, entry.card.name),
+      createElement(
+        'span',
+        { className: 'mtg-rail-stack__name' },
+        entry.card === null ? entry.emblem.name : entry.card.name,
+      ),
       createElement(
         'span',
         { className: 'mtg-rail-stack__meta' },
         entry.ability === true ? `${entry.controller}'s ability` : entry.controller,
-        cost === null || cost === '' ? null : ` · ${cost}`,
+        cost === null ? null : ' · ',
+        cost === null ? null : createElement(ManaPips, { cost }),
       ),
       // The chosen mode reads as its own line rather than as a clause of the
       // aim, for `StackZone`'s reason: a modal spell with a target says two
@@ -206,7 +228,7 @@ function stackSection(entries: readonly StackItem[]): RailSection {
   const top = entries.length;
   return {
     name: STACK_TAB,
-    count: top,
+    count: top === 0 ? undefined : top,
     empty: STACK_EMPTY,
     render: (): ReactNode =>
       top === 0
@@ -229,6 +251,10 @@ function stackSection(entries: readonly StackItem[]): RailSection {
 }
 
 export function PlayContextRail(props: PlayContextRailProps): ReactElement {
+  const selectMode = useContext(ShellModeNavigation);
+  const railRequest = useContext(PlayRailRequest);
+  const [requestShown, setRequestShown] = useState(railRequest);
+  const [confirmConcede, setConfirmConcede] = useState(false);
   // The last key the surface asked to have read, so a *change* is the signal and
   // a steady value is not. Adjusting state during render rather than in an
   // effect is React's own answer for a prop-derived reset, and it is the right
@@ -249,6 +275,11 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
     setRevealed(asked);
     setSection(INFO_TAB);
   }
+  if (railRequest !== null && railRequest !== requestShown) {
+    setRequestShown(railRequest);
+    setConfirmConcede(false);
+    setSection(railRequest.section);
+  }
   const inspected = props.inspected ?? null;
   const sections: readonly RailSection[] = [
     stackSection(props.entries),
@@ -268,13 +299,11 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
               inspected.faceDown === true
                 ? createElement('p', { className: 'mtg-rail-info__note' }, FACE_DOWN_NOTE)
                 : null,
-              createElement(Card, {
-                key: inspected.key,
-                card: inspected.card,
-                art: inspected.art,
-                size: 'full',
-                ...(inspected.stats === undefined ? {} : { stats: inspected.stats }),
-              }),
+              createElement(
+                'div',
+                { className: 'mtg-rail-info__face' },
+                createElement(ReadCard, { key: inspected.key, inspected }),
+              ),
               props.ignore === undefined || props.ignore === null
                 ? null
                 : ignoreToggle(props.ignore, inspected.card.name),
@@ -284,13 +313,74 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
       name: LOG_TAB,
       render: (): ReactNode => props.history,
     },
+    {
+      name: 'Game',
+      render: (): ReactNode =>
+        createElement(
+          'div',
+          { className: 'mtg-rail-game' },
+          props.gameUtilities,
+          props.onConcede === undefined
+            ? null
+            : createElement(
+                Fragment,
+                null,
+                createElement(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mtg-btn',
+                    'data-variant': 'danger',
+                    onClick: (): void => {
+                      if (confirmConcede) {
+                        setConfirmConcede(false);
+                        props.onConcede?.();
+                      } else setConfirmConcede(true);
+                    },
+                  },
+                  confirmConcede ? 'Confirm concede' : 'Concede game…',
+                ),
+                confirmConcede
+                  ? createElement(
+                      'button',
+                      { type: 'button', className: 'mtg-btn', onClick: () => setConfirmConcede(false) },
+                      'Cancel',
+                    )
+                  : null,
+              ),
+          createElement(
+            'a',
+            {
+              className: 'mtg-btn',
+              href: '#/play',
+              onClick: (event: MouseEvent<HTMLAnchorElement>): void => {
+                if (
+                  selectMode === null ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                selectMode('play', {});
+              },
+            },
+            'Exit game',
+          ),
+        ),
+    },
   ];
   return createElement(ContextRail, {
     label: PLAY_RAIL_LABEL,
     className: 'mtg-rail--play',
     sections,
     active: section,
-    onSelect: setSection,
+    onSelect: (name): void => {
+      setConfirmConcede(false);
+      setSection(name);
+    },
   });
 }
 
@@ -298,6 +388,8 @@ export function PlayRail(props: PlayRailProps): ReactElement {
   const disclosure = useLogOpen();
   return createElement(PlayContextRail, {
     entries: props.entries,
+    onConcede: props.onConcede,
+    ...(props.gameUtilities === undefined ? {} : { gameUtilities: props.gameUtilities }),
     ...(props.inspected === undefined ? {} : { inspected: props.inspected }),
     ...(props.reveal === undefined ? {} : { reveal: props.reveal }),
     ...(props.ignore === undefined ? {} : { ignore: props.ignore }),

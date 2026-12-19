@@ -36,7 +36,7 @@ function side(name: string, avatars?: BoardSide['avatars']): BoardSide {
 }
 
 describe('avatar zone', () => {
-  it('draws beside the battlefield without becoming a command zone', () => {
+  it('draws the avatar in the shared side panel without a separate battlefield track', () => {
     const { container } = render(
       h(Board, {
         you: side('You', { label: 'You avatar', cards: [avatar] }),
@@ -45,9 +45,11 @@ describe('avatar zone', () => {
       }),
     );
     const you = asElement(container).querySelector(".mtg-board__side[data-seat='you']");
-    expect(you?.getAttribute('data-side-panel')).toBe('true');
+    expect(you?.hasAttribute('data-side-panel')).toBe(false);
     expect(you?.hasAttribute('data-command-zone')).toBe(false);
-    expect(you?.querySelector('.mtg-avatar .mtg-zone__label')?.textContent).toBe('You avatar');
+    expect(
+      asElement(container).querySelector('.mtg-board__rail .mtg-avatar .mtg-zone__label')?.textContent,
+    ).toBe('You avatar');
     expect(you?.querySelector('.mtg-command')).toBeNull();
   });
 

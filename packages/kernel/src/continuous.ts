@@ -29,6 +29,7 @@
  */
 import type {
   Ability,
+  BasicLandType,
   CardKind,
   Color,
   Condition,
@@ -36,10 +37,11 @@ import type {
   FilteredCount,
   Keyword,
   KeywordAbility,
+  KeywordAbilityFilter,
   Supertype,
   TargetFilter,
 } from '@mtg/dsl';
-import { counterGrantedKeywords, counterStatBonus } from '@mtg/dsl';
+import { COUNTER_KINDS, counterGrantedKeywords, counterStatBonus } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 
 /** Fixed CR 613 application order. Never reorder; only fill in. */
@@ -89,11 +91,13 @@ export type EffectLayer = Exclude<Layer, '7d'>;
  */
 export type EffectDuration =
   | 'endOfTurn'
+  | { readonly untilNextTurnOf: PlayerId }
   | 'permanent'
   | 'whileOnBattlefield'
   | 'whileAttached'
   | 'whileSubjectRemains'
-  | 'whileSourceAndSubjectRemain';
+  | 'whileSourceAndSubjectRemain'
+  | 'whileSourceRemainsTapped';
 
 /**
  * A declarative "which permanents" predicate.
@@ -148,9 +152,23 @@ export interface ObjectFilter {
    */
   readonly excludeCardTypes: readonly CardKind[] | null;
   readonly subtypes: readonly string[] | null;
+  readonly excludeSubtypes?: readonly string[];
   readonly supertypes: readonly Supertype[] | null;
   readonly excludeSupertypes?: readonly Supertype[];
+  readonly minPower?: number;
+  readonly maxPower?: number;
+  readonly minToughness?: number;
+  readonly maxToughness?: number;
+  readonly maxPowerOrToughness?: number;
+  readonly minPowerOrToughness?: number;
   readonly includeOid?: ObjectId;
+  /**
+   * CR 702.95: matches the source and the creature it is paired with, and
+   * nothing while the source is unpaired. Resolved against live state by
+   * `characteristics.ts`'s `resolveFilter`, the way `controllerIsSource` is,
+   * because the pair is a relation on objects that an `ObjectFilter` cannot see.
+   */
+  readonly pairedWithSource?: true;
   /** Current layer-derived names, not the printed card names used in hidden zones. */
   readonly names: readonly string[] | null;
   readonly colors: readonly Color[] | null;
@@ -185,6 +203,9 @@ export interface ObjectFilter {
    * are never both meaningful at once).
    */
   readonly controllerIsSource: boolean;
+  readonly controllerIsOpponentOfSource?: true;
+  /** Matches only permanents currently enchanted by at least one Aura (Magemark cycle). */
+  readonly enchantedOnly?: true;
 }
 
 /** Matches every permanent on the battlefield. */
@@ -213,7 +234,13 @@ export function objectFilter(patch: Partial<ObjectFilter>): ObjectFilter {
 }
 
 /** Lower only characteristic predicates; source identity and live state are supplied by each caller. */
-export function targetObjectFilter(filter: TargetFilter): ObjectFilter {
+export function targetObjectFilter(
+  filter: TargetFilter &
+    KeywordAbilityFilter & {
+      readonly excludeSubtypes?: readonly string[] | undefined;
+      readonly names?: readonly string[] | undefined;
+    },
+): ObjectFilter {
   return objectFilter({
     cardTypes: filter.cardTypes ?? null,
     allCardTypes: filter.allCardTypes ?? null,
@@ -221,10 +248,20 @@ export function targetObjectFilter(filter: TargetFilter): ObjectFilter {
     supertypes: filter.supertypes ?? null,
     ...(filter.excludeSupertypes === undefined ? {} : { excludeSupertypes: filter.excludeSupertypes }),
     subtypes: filter.subtypes ?? null,
+    ...(filter.excludeSubtypes === undefined ? {} : { excludeSubtypes: filter.excludeSubtypes }),
+    ...(filter.names === undefined ? {} : { names: filter.names }),
     colors: filter.colors ?? null,
-    excludeColors: filter.excludeColors ?? null,
+    excludeColors: filter.colorless === true ? ['W', 'U', 'B', 'R', 'G'] : (filter.excludeColors ?? null),
     keywords: filter.keywords ?? null,
+    keywordAbilities: filter.keywordAbilities ?? null,
     excludeKeywords: filter.excludeKeywords ?? null,
+    ...(filter.token === true ? { token: true } : filter.nontoken === true ? { token: false } : {}),
+    ...(filter.minPower === undefined ? {} : { minPower: filter.minPower }),
+    ...(filter.maxPower === undefined ? {} : { maxPower: filter.maxPower }),
+    ...(filter.minToughness === undefined ? {} : { minToughness: filter.minToughness }),
+    ...(filter.maxToughness === undefined ? {} : { maxToughness: filter.maxToughness }),
+    ...(filter.maxPowerOrToughness === undefined ? {} : { maxPowerOrToughness: filter.maxPowerOrToughness }),
+    ...(filter.minPowerOrToughness === undefined ? {} : { minPowerOrToughness: filter.minPowerOrToughness }),
   });
 }
 
@@ -262,7 +299,9 @@ export function detachEffectsFromSubject(
     const subjectBound =
       effect.duration === 'whileSubjectRemains' ||
       effect.duration === 'whileSourceAndSubjectRemain' ||
-      effect.duration === 'endOfTurn';
+      effect.duration === 'whileSourceRemainsTapped' ||
+      effect.duration === 'endOfTurn' ||
+      typeof effect.duration === 'object';
     const oids = effect.affects.oids;
     if (!subjectBound || oids === null || !oids.includes(subject)) {
       retained.push(effect);
@@ -282,6 +321,7 @@ interface EffectCommon {
   readonly id: string;
   readonly timestamp: number;
   readonly sourceOid: ObjectId;
+  readonly registeredFaceStatic?: true;
   readonly duration: EffectDuration;
   readonly affects: ObjectFilter;
   /**
@@ -297,8 +337,23 @@ interface EffectCommon {
   readonly enabledWhile: Condition | null;
   /** Optional live orientation gate; absent keeps prior effects byte-identical. */
   readonly requiresTapped?: true;
+  readonly requiresUntapped?: true;
+  /** Optional live combat gate for attacking-creature static effects (e.g., Gruul War Chant). */
+  readonly requiresAttacking?: true;
+  readonly requiresSourceControlledBy?: PlayerId;
+  readonly requiresPlusOneCounter?: true;
+  readonly requiresAnyCounter?: true;
+  readonly requiresFaceDown?: true;
   /** Optional static-only gate for turns controlled by another player. */
   readonly activeDuringOtherTurns?: true;
+  /** Optional live attachment gate evaluated in CR 613 layers. */
+  readonly attachmentGate?:
+    | 'hostLegendary'
+    | 'hostTwoOrMoreEquipment'
+    | 'hostIsEnchantment'
+    | 'hostNotEnchantment'
+    | 'hostIsCreature'
+    | 'controllerHellbent';
 }
 
 /** Layer 1 (CR 613.1a): the object's copiable values become another's. */
@@ -306,6 +361,11 @@ export interface CopyEffect extends EffectCommon {
   readonly kind: 'copy';
   readonly layer: '1';
   readonly copyOf: ObjectId;
+  /** CR 707.9: optional copy exceptions (Thespian's Stage, Lazav, Dimir Mastermind). */
+  readonly exceptName?: string;
+  readonly exceptAddSupertype?: Supertype;
+  readonly exceptAddKeywordAbilities?: readonly KeywordAbility[];
+  readonly exceptAddAbilities?: readonly Ability[];
 }
 
 /** Layer 2 (CR 613.1b): control change. */
@@ -333,9 +393,15 @@ export interface TypeChangeEffect extends EffectCommon {
   readonly layer: '4';
   readonly addTypes: readonly CardKind[];
   readonly removeTypes: readonly CardKind[];
+  readonly addSupertypes?: readonly Supertype[];
   readonly addSubtypes: readonly string[];
+  readonly addAllCreatureTypes?: true;
   /** CR 205.1a: an effect that sets a type line usually wipes the old subtypes. */
   readonly removeAllSubtypes: boolean;
+  /** CR 613.1d / 205.3m: strips all creature subtypes while preserving non-creature subtypes. */
+  readonly removeAllCreatureTypes?: true;
+  /** CR 305.7: replace land subtypes with this basic land type and strip rules-text abilities/mana. */
+  readonly replaceLandTypesWithBasic?: BasicLandType;
 }
 
 /** Layer 5 (CR 613.1e): color. `setColors` overrides; `addColors` unions. */
@@ -352,6 +418,9 @@ export interface AbilityChangeEffect extends EffectCommon {
   readonly layer: '6';
   readonly addKeywords: readonly Keyword[];
   readonly removeKeywords: readonly Keyword[];
+  /** CR 101.2: keywords prohibited by "can't have or gain" effects (Archetype cycle). */
+  readonly prohibitKeywords?: readonly Keyword[];
+  readonly prohibitKeywordAbilities?: readonly KeywordAbility['kind'][];
   /**
    * The other half of layer 6: keyword *abilities* granted.
    *
@@ -376,6 +445,17 @@ export interface AbilityChangeEffect extends EffectCommon {
   readonly addAbilities: readonly Ability[];
   /** Whether activated abilities of this permanent are prohibited. */
   readonly prohibitActivation: boolean;
+  readonly prohibitNonManaActivation?: boolean;
+  /**
+   * CR 704.5m's protection check ignores the keyword abilities this record
+   * grants: Spectra Ward's "This effect doesn't remove Auras." Protection from
+   * the same color by any other route still counts.
+   */
+  readonly keepsAuras?: true;
+  /** CR 702.89a / 613.1f: grants Umbra armor to affected Auras in layer 6. */
+  readonly grantUmbraArmor?: true;
+  /** CR 702.16 / Spare from Evil: grants protection from non-<Subtype> creatures in layer 6. */
+  readonly protectionFromNonSubtypeCreatures?: readonly string[];
   /** "Loses all abilities" — applied before `addKeywords` of the same effect. */
   readonly removeAll: boolean;
 }
@@ -404,9 +484,10 @@ export interface GraveyardCardTypesCount {
   readonly whose: PlayerId | 'each';
 }
 
-/** Live creature-card count in the source controller's graveyard. */
+/** Live filtered card count in the source controller's graveyard (defaults to creatures). */
 export interface ControllerGraveyardCreatureCount {
   readonly kind: 'controllerGraveyardCreatures';
+  readonly cardTypes?: readonly CardKind[];
 }
 
 /**
@@ -439,13 +520,49 @@ export interface BattlefieldWithCountersCount {
   readonly counters: readonly CounterKind[];
 }
 
+export interface SourceCountersCount {
+  readonly kind: 'sourceCounters';
+  readonly counter: CounterKind;
+}
+
+export interface SourceAttachmentsCount {
+  readonly kind: 'sourceAttachments';
+  readonly attachment: 'Aura' | 'Equipment' | 'AuraOrEquipment';
+}
+
+export interface ControlledLandsAndGraveyardLandsCount {
+  readonly kind: 'controlledLandsAndGraveyardLands';
+}
+
+export interface PlayerPoisonCountersCount {
+  readonly kind: 'playerPoisonCounters';
+  readonly whose: 'you' | 'opponent' | 'each';
+}
+
+export interface LinkedSourceCountersCount {
+  readonly kind: 'linkedSourceCounters';
+  readonly sourceOid: ObjectId;
+  readonly sourceIncarnation: number;
+  readonly counter: CounterKind;
+}
+
+export interface HostManaValueCount {
+  readonly kind: 'hostManaValue';
+}
+
 /** What a CDA's P/T reads a live count from. `characteristics.ts`'s `applyPtDefine` resolves every arm. */
 export type PtCount =
   | BattlefieldCount
   | FilteredCount
   | GraveyardCardTypesCount
   | BattlefieldWithCountersCount
-  | ControllerGraveyardCreatureCount;
+  | SourceCountersCount
+  | SourceAttachmentsCount
+  | ControlledLandsAndGraveyardLandsCount
+  | PlayerPoisonCountersCount
+  | ControllerGraveyardCreatureCount
+  | LinkedSourceCountersCount
+  | HostManaValueCount;
 
 /**
  * Layer 7a (CR 613.4a): a characteristic-defining ability that sets P/T from a
@@ -469,6 +586,8 @@ export interface PtSetEffect extends EffectCommon {
   readonly layer: '7b';
   readonly power: number;
   readonly toughness: number;
+  /** When true, only toughness is set (power is preserved — e.g. Tree of Redemption). */
+  readonly preservePower?: true;
 }
 
 /** Layer 7c (CR 613.4c): P/T modified without being set. The DSL's pump. */
@@ -521,7 +640,34 @@ export interface PtControllerHandScaledModEffect extends EffectCommon {
   readonly toughness: 1;
 }
 
+/** Layer 7c bonus per other creature on the battlefield sharing at least one creature type (Coat of Arms). */
+export interface PtSharedCreatureTypeScaledModEffect extends EffectCommon {
+  readonly kind: 'ptSharedCreatureTypeScaledMod';
+  readonly layer: '7c';
+  readonly power: number;
+  readonly toughness: number;
+}
+
 /** Layer 7c +1/+1 per creature card in the affected permanent controller's graveyard. */
+/** Layer 7c bonus per matching card in the affected permanent controller's graveyard. */
+export interface PtControllerGraveyardScaledModEffect extends EffectCommon {
+  readonly kind: 'ptControllerGraveyardScaledMod';
+  readonly layer: '7c';
+  readonly power: number;
+  readonly toughness: number;
+  readonly cardType: CardKind;
+}
+
+/** Layer 7c dynamic attachment-scaled bonus (counters on source, controlled colors, attached count, domain, host colors). */
+export interface PtAttachmentScaledModEffect extends EffectCommon {
+  readonly kind: 'ptAttachmentScaledMod';
+  readonly layer: '7c';
+  readonly power: number;
+  readonly toughness: number;
+  readonly basis: 'sourceCounter' | 'controlledColors' | 'attachedToHost' | 'domain' | 'hostColors';
+  readonly counter?: CounterKind;
+}
+
 /** Layer 7e (CR 613.4e): P/T switched. */
 export interface PtSwitchEffect extends EffectCommon {
   readonly kind: 'ptSwitch';
@@ -541,6 +687,9 @@ export type ContinuousEffect =
   | PtScaledModEffect
   | PtColorScaledModEffect
   | PtControllerHandScaledModEffect
+  | PtSharedCreatureTypeScaledModEffect
+  | PtControllerGraveyardScaledModEffect
+  | PtAttachmentScaledModEffect
   | PtSwitchEffect;
 
 /** CR 613.8a treats characteristic-defining abilities as their own class. */
@@ -565,6 +714,16 @@ export interface Counters extends Readonly<Partial<Record<CounterKind, number>>>
 }
 
 export const NO_COUNTERS: Counters = { plusOnePlusOne: 0, minusOneMinusOne: 0 };
+
+/** Whether a permanent carries at least one +1/+1 counter. */
+export function hasPlusOneCounter(current: Counters): boolean {
+  return counterCount(current, 'plusOnePlusOne') > 0;
+}
+
+/** True when a permanent carries at least one counter of any kind (CR 122.1). */
+export function hasAnyCounter(current: Counters): boolean {
+  return COUNTER_KINDS.some((kind) => counterCount(current, kind) > 0);
+}
 
 /** How many counters of one kind a permanent carries; absent means none. */
 export function counterCount(current: Counters, kind: CounterKind): number {

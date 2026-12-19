@@ -110,7 +110,7 @@ import { z } from 'zod';
 import { CountFilterSchema, FilteredCountSchema } from './amount';
 import { CounterKindSchema } from './counters';
 import { SharedFilterSchema } from './targets';
-import { ColorSchema } from './vocabulary';
+import { ColorSchema, CardKindSchema, BasicLandTypeSchema } from './vocabulary';
 
 /**
  * "You control [atLeast] or more permanents with the subtype [subtype]."
@@ -126,6 +126,7 @@ export const ControlsSubtypeConditionSchema = z.strictObject({
   kind: z.literal('controlsSubtype'),
   subtype: z.string(),
   atLeast: z.int().min(1),
+  excludeSelf: z.literal(true).optional(),
 });
 
 export type ControlsSubtypeCondition = z.infer<typeof ControlsSubtypeConditionSchema>;
@@ -211,6 +212,22 @@ export const ControllerLifeBelowConditionSchema = z.strictObject({
 
 export type ControllerLifeBelowCondition = z.infer<typeof ControllerLifeBelowConditionSchema>;
 
+/** "You have [atMost] or less life." (e.g. Fateful hour at 5 or less life). */
+export const ControllerLifeAtMostConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeAtMost'),
+  atMost: z.int().min(0),
+});
+
+export type ControllerLifeAtMostCondition = z.infer<typeof ControllerLifeAtMostConditionSchema>;
+
+/** "An opponent has [atMost] or less life." */
+export const OpponentLifeAtMostConditionSchema = z.strictObject({
+  kind: z.literal('opponentLifeAtMost'),
+  atMost: z.int().min(0),
+});
+
+export type OpponentLifeAtMostCondition = z.infer<typeof OpponentLifeAtMostConditionSchema>;
+
 /** "You have [atLeast] or more cards in your library." */
 export const ControllerLibraryAtLeastConditionSchema = z.strictObject({
   kind: z.literal('controllerLibraryAtLeast'),
@@ -282,11 +299,64 @@ export type BattlefieldCountBelowCondition = z.infer<typeof BattlefieldCountBelo
 export const ControlsNoneOfSubtypesConditionSchema = z.strictObject({
   kind: z.literal('controlsNoneOfSubtypes'),
   subtypes: z.array(z.string()).min(1),
+  another: z.literal(true).optional(),
 });
 
 export type ControlsNoneOfSubtypesCondition = z.infer<typeof ControlsNoneOfSubtypesConditionSchema>;
 
+/**
+ * CR 702.95: the source is not paired with a creature that has soulbond, which
+ * is when Flowering Lumberknot's restriction applies. Stated as the negation
+ * because `enabledWhile` names when a restriction is active, and Oracle prints
+ * the positive permission after "unless".
+ */
+export const SelfNotPairedWithSoulbondConditionSchema = z.strictObject({
+  kind: z.literal('selfNotPairedWithSoulbond'),
+});
+
+export type SelfNotPairedWithSoulbondCondition = z.infer<typeof SelfNotPairedWithSoulbondConditionSchema>;
+
+export const ControlsCreatureWithCountersConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreatureWithCounters'),
+  counter: CounterKindSchema,
+  atLeast: z.int().min(1),
+});
+
+export type ControlsCreatureWithCountersCondition = z.infer<
+  typeof ControlsCreatureWithCountersConditionSchema
+>;
+
 /** The source has fewer than the named number of one counter kind. */
+/** CR 701.31: this permanent has become monstrous and has not left the battlefield since. */
+export const SelfIsMonstrousConditionSchema = z.strictObject({ kind: z.literal('selfIsMonstrous') });
+
+/** CR 702.112b: this permanent has become renowned and has not left the battlefield since. */
+export const SelfIsRenownedConditionSchema = z.strictObject({ kind: z.literal('selfIsRenowned') });
+
+/** CR 702.6: at least one Equipment is currently attached to this permanent. */
+export const SelfIsEquippedConditionSchema = z.strictObject({
+  kind: z.literal('selfIsEquipped'),
+  subject: z.literal('cardName').optional(),
+});
+
+export type SelfIsEquippedCondition = z.infer<typeof SelfIsEquippedConditionSchema>;
+
+/** CR 702.6: no Equipment is currently attached to this permanent (e.g. Training Drone). */
+export const SelfNotEquippedConditionSchema = z.strictObject({
+  kind: z.literal('selfNotEquipped'),
+});
+
+/** CR 704.5c / 122.1: the defending player currently has one or more poison counters. */
+export const DefendingPlayerIsPoisonedConditionSchema = z.strictObject({
+  kind: z.literal('defendingPlayerIsPoisoned'),
+});
+
+/** "You control a creature with a +1/+1 counter on it": controller-scoped, unlike `anyCreatureHasCounter`. */
+export const ControlsCreatureWithCounterConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreatureWithCounter'),
+  counter: CounterKindSchema,
+});
+
 export const SelfCounterCountBelowConditionSchema = z.strictObject({
   kind: z.literal('selfCounterCountBelow'),
   counter: CounterKindSchema,
@@ -302,7 +372,210 @@ export const SelfCounterCountAtLeastConditionSchema = z.strictObject({
   atLeast: z.int().min(1),
 });
 
+export const EnchantedCreaturePowerAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('enchantedCreaturePowerAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+export const EnchantedCreatureUntappedConditionSchema = z.strictObject({
+  kind: z.literal('enchantedCreatureUntapped'),
+});
+
+/**
+ * "If this artifact is untapped": the source permanent itself, read live (CR 603.4 checks it both
+ * as the trigger would fire and as it resolves). `sourceNoun` is the printed self-reference.
+ */
+export const SelfUntappedConditionSchema = z.strictObject({
+  kind: z.literal('selfUntapped'),
+  sourceNoun: z.enum(['artifact', 'creature', 'enchantment', 'land']),
+});
+
+/**
+ * CR 506.4 / 508.1: true while the source creature was not declared as an
+ * attacker during the current turn (checked both at trigger time and at
+ * resolution time per CR 603.4).
+ */
+export const SelfDidntAttackThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('selfDidntAttackThisTurn'),
+});
+
+export type EnchantedCreaturePowerAtLeastCondition = z.infer<
+  typeof EnchantedCreaturePowerAtLeastConditionSchema
+>;
+
 export type SelfCounterCountAtLeastCondition = z.infer<typeof SelfCounterCountAtLeastConditionSchema>;
+
+export const SourceKickedConditionSchema = z.strictObject({
+  kind: z.literal('sourceKicked'),
+  atLeast: z.int().min(1).max(20).optional(),
+});
+
+export const SourceNotKickedConditionSchema = z.strictObject({
+  kind: z.literal('sourceNotKicked'),
+});
+
+export const ControllerDidntLoseLifeThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('controllerDidntLoseLifeThisTurn'),
+});
+
+export const ControllerDrewCardsThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controllerDrewCardsThisTurnAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+export const OpponentLostLifeThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('opponentLostLifeThisTurnAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+export type SourceKickedCondition = z.infer<typeof SourceKickedConditionSchema>;
+
+/** CR 702.104b: an opponent was chosen for this creature's tribute ability and declined to pay it. */
+export const TributeNotPaidConditionSchema = z.strictObject({
+  kind: z.literal('tributeNotPaid'),
+});
+
+export type TributeNotPaidCondition = z.infer<typeof TributeNotPaidConditionSchema>;
+
+/** CR 601.2h: a specific color of mana was spent to cast this spell or the permanent it became. */
+export const ManaColorSpentConditionSchema = z.strictObject({
+  kind: z.literal('manaColorSpent'),
+  color: ColorSchema,
+  /** Printed referent: `'thisSpell'` (default) for spells, `'it'` for permanent ETB triggers. */
+  subject: z.enum(['thisSpell', 'it']).optional(),
+});
+
+export type ManaColorSpentCondition = z.infer<typeof ManaColorSpentConditionSchema>;
+
+export const ControlsAnotherNontokenSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsAnotherNontokenSubtype'),
+  subtype: z.string(),
+});
+
+export type ControlsAnotherNontokenSubtypeCondition = z.infer<
+  typeof ControlsAnotherNontokenSubtypeConditionSchema
+>;
+
+export const ControllerAttackedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('controllerAttackedThisTurn'),
+});
+
+export type ControllerAttackedThisTurnCondition = z.infer<typeof ControllerAttackedThisTurnConditionSchema>;
+
+export const CreatureDiedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('creatureDiedThisTurn'),
+});
+
+export type CreatureDiedThisTurnCondition = z.infer<typeof CreatureDiedThisTurnConditionSchema>;
+
+export const ControllerPermanentLeftThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('controllerPermanentLeftThisTurn'),
+});
+
+export type ControllerPermanentLeftThisTurnCondition = z.infer<
+  typeof ControllerPermanentLeftThisTurnConditionSchema
+>;
+
+export const LandEnteredThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('landEnteredThisTurn'),
+});
+
+/** CR 603.4: another creature entered the battlefield under your control last turn (Ephara). */
+export const ControlledCreatureEnteredLastTurnConditionSchema = z.strictObject({
+  kind: z.literal('controlledCreatureEnteredLastTurn'),
+});
+
+export const DuringYourTurnConditionSchema = z.strictObject({ kind: z.literal('duringYourTurn') });
+
+export const SelfAttackingConditionSchema = z.strictObject({ kind: z.literal('selfAttacking') });
+
+export const LostLifeLastTurnConditionSchema = z.strictObject({
+  kind: z.literal('lostLifeLastTurn'),
+  whose: z.enum(['you', 'opponent']),
+});
+
+export const ControllerCastSpellThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('controllerCastSpellThisTurn'),
+});
+
+export const OpponentOwnsCardInExileConditionSchema = z.strictObject({
+  kind: z.literal('opponentOwnsCardInExile'),
+});
+
+export const ControllerLifeBelowStartingConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeBelowStarting'),
+});
+
+export const ControlsAllGreatestPowerCreaturesConditionSchema = z.strictObject({
+  kind: z.literal('controlsAllGreatestPowerCreatures'),
+});
+
+export const DidntActivateLoyaltyAbilityThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('didntActivateLoyaltyAbilityThisTurn'),
+});
+
+export const DefendingPlayerControlsNoneOfSubtypesConditionSchema = z.strictObject({
+  kind: z.literal('defendingPlayerControlsNoneOfSubtypes'),
+  subtypes: z.array(z.string().min(1)).min(1).max(3),
+});
+
+export const NotYourTurnConditionSchema = z.strictObject({ kind: z.literal('notYourTurn') });
+
+export const MoreLifeThanOpponentConditionSchema = z.strictObject({
+  kind: z.literal('moreLifeThanOpponent'),
+});
+
+export const ControllerLifeEqualsConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeEquals'),
+  amount: z.int(),
+});
+
+export const SecondCreatureSpellThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('secondCreatureSpellThisTurn'),
+});
+
+export const ControlsMoreCreaturesThanSpellControllerConditionSchema = z.strictObject({
+  kind: z.literal('controlsMoreCreaturesThanSpellController'),
+});
+
+export const TopLibraryCardTypeConditionSchema = z.strictObject({
+  kind: z.literal('topLibraryCardType'),
+  cardType: CardKindSchema,
+});
+
+/** CR 119.3: the controller gained at least `atLeast` total life during the current turn. */
+export const ControllerLifeGainedThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeGainedThisTurnAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+/** CR 103.3 / 119.1: the controller's live life total is greater than or equal to their starting life total. */
+export const ControllerLifeAtLeastStartingLifeConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeAtLeastStartingLife'),
+});
+
+/** CR 603.4 / 702.3: the source permanent currently has the named keyword ability. */
+export const SelfHasKeywordAbilityConditionSchema = z.strictObject({
+  kind: z.literal('selfHasKeywordAbility'),
+  keywordAbility: z.literal('defender'),
+});
+
+/** The controller controls at least one creature permanent with the exact printed card name. */
+export const ControlsCreatureNamedConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreatureNamed'),
+  name: z.string().min(1),
+});
+
+/** Negative form for `enabledWhile` restrictions phrased "unless you control a creature named ...". */
+export const ControlsNoCreatureNamedConditionSchema = z.strictObject({
+  kind: z.literal('controlsNoCreatureNamed'),
+  name: z.string().min(1),
+});
+
+/** CR 301.5 / 603.4: the Equipment this Aura enchants is currently attached to a creature. */
+export const EnchantedEquipmentAttachedToCreatureConditionSchema = z.strictObject({
+  kind: z.literal('enchantedEquipmentAttachedToCreature'),
+});
 
 /**
  * The predicate union, so readers can switch on `kind` and stay exhaustive as
@@ -316,20 +589,534 @@ export const CountComparisonSchema = z.strictObject({
   threshold: z.int32().min(0),
 });
 
+export const DevotionLessThanConditionSchema = z
+  .strictObject({
+    kind: z.literal('devotionLessThan'),
+    colors: z.array(ColorSchema).min(1).max(2),
+    lessThan: z.int().min(1),
+    printedReminder: z.literal(true).optional(),
+  })
+  .refine((condition) => new Set(condition.colors).size === condition.colors.length, {
+    path: ['colors'],
+    message: 'a devotion condition names each color at most once',
+  });
+
+export type DevotionLessThanCondition = z.infer<typeof DevotionLessThanConditionSchema>;
+
+/** "You control [cardType]s named A and B." (e.g. Empires cycle, Kaldra). */
+export const ControlsNamedPermanentsConditionSchema = z.strictObject({
+  kind: z.literal('controlsNamedPermanents'),
+  cardType: CardKindSchema.optional(),
+  names: z.array(z.string().min(1)).min(1).max(4),
+  atLeast: z.int().min(2).max(20).optional(),
+});
+
+export type ControlsNamedPermanentsCondition = z.infer<typeof ControlsNamedPermanentsConditionSchema>;
+
+/** "A graveyard has [atLeast] or more cards in it." (distinct from summing all graveyards). */
+export const AnyGraveyardAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('anyGraveyardAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+export type AnyGraveyardAtLeastCondition = z.infer<typeof AnyGraveyardAtLeastConditionSchema>;
+
+/** "You have less life than an opponent." */
+export const LessLifeThanOpponentConditionSchema = z.strictObject({
+  kind: z.literal('lessLifeThanOpponent'),
+});
+
+/** "You control fewer creatures than an opponent." */
+export const FewerCreaturesThanOpponentConditionSchema = z.strictObject({
+  kind: z.literal('fewerCreaturesThanOpponent'),
+});
+
+/** CR 303.4: at least one Aura is currently attached to this permanent. */
+export const SelfIsEnchantedConditionSchema = z.strictObject({
+  kind: z.literal('selfIsEnchanted'),
+});
+
+/** "You control the creature with the greatest power or tied for the greatest power." */
+export const ControlsCreatureWithGreatestPowerConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreatureWithGreatestPower'),
+});
+/** CR 603.4: the permanent retained by the triggering event is currently a creature. */
+export const TriggeringPermanentIsCreatureConditionSchema = z.strictObject({
+  kind: z.literal('triggeringPermanentIsCreature'),
+});
+
+/** CR 608.2h: the first targeted creature carries at least one counter of the named kind. */
+export const TargetHasCounterConditionSchema = z.strictObject({
+  kind: z.literal('targetHasCounter'),
+  counter: CounterKindSchema,
+});
+/** CR 603.4: this permanent was cast as a spell from its controller's hand. */
+export const CastFromHandConditionSchema = z.strictObject({
+  kind: z.literal('castFromHand'),
+});
+
+/** "You control another [nontoken] <Subtype>." */
+export const ControlsAnotherSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsAnotherSubtype'),
+  subtype: z.string().min(1),
+  nontoken: z.literal(true).optional(),
+});
+
+/** "You control another <SubtypeA> or a/an <SubtypeB>." */
+export const ControlsAnotherSubtypeOrSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsAnotherSubtypeOrSubtype'),
+  anotherSubtype: z.string().min(1),
+  orSubtype: z.string().min(1),
+});
+
+/** "You have [atLeast] or more cards in your graveyard." */
+export const ControllerGraveyardAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controllerGraveyardAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+/** "You control a <Subtype> planeswalker." */
+export const ControlsPlaneswalkerSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsPlaneswalkerSubtype'),
+  subtype: z.string().min(1).max(40),
+});
+/** "You control a [subtype] or there is a [subtype] card in your graveyard" (e.g. HOU Deserts). */
+export const ControlsOrGraveyardHasSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsOrGraveyardHasSubtype'),
+  subtype: z.string().min(1),
+});
+
+export type ControlsOrGraveyardHasSubtypeCondition = z.infer<
+  typeof ControlsOrGraveyardHasSubtypeConditionSchema
+>;
+
+/** "You gained life this turn" (CR 119 / Crested Sunmare). */
+export const ControllerGainedLifeThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('controllerGainedLifeThisTurn'),
+});
+
+/** Negative predicate for `enabledWhile`: no creature died under your control this turn (Bontu). */
+export const NoCreatureDiedUnderYourControlThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('noCreatureDiedUnderYourControlThisTurn'),
+});
+
+/** "You've cast a noncreature spell this turn" (e.g. Seeker of Insight). */
+export const CastNoncreatureSpellThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('castNoncreatureSpellThisTurn'),
+});
+
+/** CR 508.1: during controller's turn, before attackers are declared. */
+export const YourTurnBeforeAttackersConditionSchema = z.strictObject({
+  kind: z.literal('yourTurnBeforeAttackers'),
+});
+
+/** "During turns other than yours" — the complement of `duringYourTurn`. */
+export const DuringOtherPlayersTurnsConditionSchema = z.strictObject({
+  kind: z.literal('duringOtherPlayersTurns'),
+});
+
+/** CR 608.2h: whether the resolving spell was cast from a graveyard (e.g. via flashback). */
+export const CastFromGraveyardConditionSchema = z.strictObject({
+  kind: z.literal('castFromGraveyard'),
+});
+
+/** CR 103.4: "you have at least [delta] life more than your starting life total". */
+export const ControllerLifeAtLeastStartingPlusConditionSchema = z.strictObject({
+  kind: z.literal('controllerLifeAtLeastStartingPlus'),
+  delta: z.int().min(1),
+});
+
+/** CR 700.6: controller has cast a historic spell this turn. */
+const CastHistoricSpellThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('castHistoricSpellThisTurn'),
+});
+
+/** CR 509.1: source creature is currently blocked by at least N creatures. */
+const SelfBlockedByAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('selfBlockedByAtLeast'),
+  count: z.int().min(1).max(10),
+});
+
+/** True when the source permanent currently has the named subtype (Sorcerer's Wand). */
+const SourceHasSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('sourceHasSubtype'),
+  subtype: z.string().min(1),
+});
+
+/** Spell mastery: there are two or more instant and/or sorcery cards in your graveyard. */
+export const SpellMasteryConditionSchema = z.strictObject({
+  kind: z.literal('spellMastery'),
+});
+
+/** "An opponent controls more lands than you." */
+export const OpponentControlsMoreLandsConditionSchema = z.strictObject({
+  kind: z.literal('opponentControlsMoreLands'),
+});
+
+/** "You control another [cardType] named [name]." */
+export const ControlsAnotherNamedPermanentConditionSchema = z.strictObject({
+  kind: z.literal('controlsAnotherNamedPermanent'),
+  cardType: CardKindSchema.optional(),
+  name: z.string().min(1),
+});
+
+/** CR 603.4: this permanent entered the battlefield this turn. */
+export const SelfEnteredThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('selfEnteredThisTurn'),
+});
+
+/** This permanent has dealt at least `atLeast` total damage this turn. */
+export const SelfDealtDamageAtLeastThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('selfDealtDamageAtLeastThisTurn'),
+  atLeast: z.int().min(1),
+});
+
+/** A single player cast at least `atLeast` spells last turn. */
+export const LastTurnSpellsAtLeastByOnePlayerConditionSchema = z.strictObject({
+  kind: z.literal('lastTurnSpellsAtLeastByOnePlayer'),
+  atLeast: z.int().min(1),
+});
+
+/** CR 508.1: this creature and at least `atLeastOthers` other creatures attacked this combat. */
+export const SourceAndOthersAttackedThisCombatConditionSchema = z.strictObject({
+  kind: z.literal('sourceAndOthersAttackedThisCombat'),
+  atLeastOthers: z.int().min(1),
+});
+
+/** Each player has no cards in hand (Howltooth Hollow). */
+export const EachPlayerHasNoCardsInHandConditionSchema = z.strictObject({
+  kind: z.literal('eachPlayerHasNoCardsInHand'),
+});
+
+/** Creatures you control have total power `threshold` or greater (Mosswort Bridge). */
+export const ControlledCreaturesTotalPowerAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlledCreaturesTotalPowerAtLeast'),
+  threshold: z.int().min(1),
+});
+
+/** Any player's library has `threshold` or fewer cards in it (Shelldock Isle). */
+export const AnyLibraryAtMostConditionSchema = z.strictObject({
+  kind: z.literal('anyLibraryAtMost'),
+  threshold: z.int().min(0),
+});
+
+/** An opponent was dealt `threshold` or more damage this turn (Spinerock Knoll). */
+export const OpponentDealtDamageThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('opponentDealtDamageThisTurnAtLeast'),
+  threshold: z.int().min(1),
+});
+
+/** You attacked with `threshold` or more creatures this turn (Windbrisk Heights). */
+export const AttackedWithCreaturesThisTurnAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('attackedWithCreaturesThisTurnAtLeast'),
+  threshold: z.int().min(1),
+});
+
+/** At least `threshold` cards are currently exiled linked to this source (Colfenor's Urn). */
+export const SourceExiledCardsAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('sourceExiledCardsAtLeast'),
+  threshold: z.int().min(1),
+});
+
+/** The controller won the clash that triggered this ability (Entangling Trap, Rebellion of the Flamekin). */
+export const WonLastClashConditionSchema = z.strictObject({
+  kind: z.literal('wonLastClash'),
+});
+
+/** Source creature's current power is at least `atLeast`. */
+export const SourcePowerAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('sourcePowerAtLeast'),
+  atLeast: z.int(),
+});
+
+/** CR 303.4: the permanent this Aura is currently attached to is tapped. */
+export const EnchantedPermanentTappedConditionSchema = z.strictObject({
+  kind: z.literal('enchantedPermanentTapped'),
+});
+
+/** The triggering opponent had another land enter the battlefield under their control this turn. */
+export const OpponentHadAnotherLandEnterThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('opponentHadAnotherLandEnterThisTurn'),
+});
+
+/** Defending player (in 2-player: opponent) controls an artifact. */
+export const DefendingPlayerControlsArtifactConditionSchema = z.strictObject({
+  kind: z.literal('defendingPlayerControlsArtifact'),
+});
+
+/** True while an opponent has at least one poison counter. */
+export const OpponentPoisonedConditionSchema = z.strictObject({
+  kind: z.literal('opponentPoisoned'),
+});
+
+/** True while no opponent has a poison counter (for "can't attack unless defending player is poisoned"). */
+export const OpponentNotPoisonedConditionSchema = z.strictObject({
+  kind: z.literal('opponentNotPoisoned'),
+});
+
+/** True while this permanent's power is at least `atLeast`. */
+export const SelfPowerAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('selfPowerAtLeast'),
+  atLeast: z.int().min(1),
+});
+
+/** CR 724.1: "you're the monarch" */
+export const IsMonarchConditionSchema = z.strictObject({
+  kind: z.literal('isMonarch'),
+});
+
+/** CR 724.1: "an opponent is the monarch" */
+export const OpponentIsMonarchConditionSchema = z.strictObject({
+  kind: z.literal('opponentIsMonarch'),
+});
+
+/** True while you control a permanent with any of the named basic land subtypes (Verge lands). */
+export const ControlsAnyLandSubtypeConditionSchema = z.strictObject({
+  kind: z.literal('controlsAnyLandSubtype'),
+  landTypes: z.array(BasicLandTypeSchema).min(2).max(2),
+});
+
+/** True while you control a creature with power at least `power` (Bonders' Enclave / Ferocious). */
+export const ControlsCreaturePowerAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlsCreaturePowerAtLeast'),
+  power: z.int().min(1).max(20),
+});
+
+/** True while you have exactly `count` cards in hand (Library of Alexandria / Hellbent). */
+export const HandSizeEqualsConditionSchema = z.strictObject({
+  kind: z.literal('handSizeEquals'),
+  count: z.int().min(0).max(20),
+});
+/** True while you control a legendary creature (Rivendell). */
+export const ControlsLegendaryCreatureConditionSchema = z.strictObject({
+  kind: z.literal('controlsLegendaryCreature'),
+});
+
+/** True while the ability's source permanent is tapped (Fallen Empires storage lands). */
+export const SelfTappedConditionSchema = z.strictObject({
+  kind: z.literal('selfTapped'),
+});
+
+/** True while you control at least `count` lands with different names (Field of the Dead). */
+export const ControlsDifferentNamedLandsAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlsDifferentNamedLandsAtLeast'),
+  count: z.int().min(2).max(20),
+});
+
+/** CR 702.131 / CR 725: true once the controller has the city's blessing for the rest of the game. */
+export const HasCitysBlessingConditionSchema = z.strictObject({
+  kind: z.literal('hasCitysBlessing'),
+  negated: z.literal(true).optional(),
+});
+
+/** True while this permanent is currently a creature (e.g. Flywheel Racer). */
+export const SelfIsCreatureConditionSchema = z.strictObject({
+  kind: z.literal('selfIsCreature'),
+});
+
+/** CR 508.1: true when the trigger's controller is the defending player (e.g. Kazuul, Tyrant of the Cliffs). */
+export const DefendingPlayerIsYouConditionSchema = z.strictObject({
+  kind: z.literal('defendingPlayerIsYou'),
+});
+
+/** True while this land entered this turn or its controller controls a basic land (Gathering Place cycle). */
+export const SelfEnteredThisTurnOrControlsBasicLandConditionSchema = z.strictObject({
+  kind: z.literal('selfEnteredThisTurnOrControlsBasicLand'),
+});
+
+/** CR 702.82a: true while this creature devoured at least one creature on entry (Hellkite Hatchling). */
+export const SelfDevouredCreatureConditionSchema = z.strictObject({
+  kind: z.literal('selfDevouredCreature'),
+});
+
+/** CR 702.143a: true when this spell was cast for its foretell cost from exile. */
+export const WasForetoldConditionSchema = z.strictObject({
+  kind: z.literal('wasForetold'),
+});
+
+/** CR 406 / CR 702.143: true when this spell was cast from exile. */
+export const CastFromExileConditionSchema = z.strictObject({
+  kind: z.literal('castFromExile'),
+});
+
+/** CR 903.3: true while you control a commander on the battlefield. */
+export const ControlsCommanderConditionSchema = z.strictObject({
+  kind: z.literal('controlsCommander'),
+});
+
+/** CR 700.11: true if a permanent card was put into your graveyard from anywhere this turn. */
+export const DescendedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('descendedThisTurn'),
+});
+
+/** True if an opponent discarded at least one card during the current turn (Tinybones, Trinket Thief). */
+export const OpponentDiscardedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('opponentDiscardedThisTurn'),
+});
+
+/** True if no creatures died during the current turn (Titan Hunter). */
+export const NoCreatureDiedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('noCreatureDiedThisTurn'),
+});
+
+/** True if no creatures attacked during the current turn (Charging Cinderhorn). */
+export const NoCreatureAttackedThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('noCreatureAttackedThisTurn'),
+});
+
+/** CR 603.4: true if the source permanent was cast as a spell (Zacama, Tiamat). */
+export const SourceWasCastConditionSchema = z.strictObject({
+  kind: z.literal('sourceWasCast'),
+  pronoun: z.enum(['it', 'him', 'her']).optional(),
+});
+
+/** True if the controller cast a spell from a graveyard or activated an ability of a card in a graveyard this turn. */
+export const CastOrActivatedFromGraveyardThisTurnConditionSchema = z.strictObject({
+  kind: z.literal('castOrActivatedFromGraveyardThisTurn'),
+});
+
+/** True if the triggering player has at least `atLeast` cards in hand. */
+export const TriggeringPlayerHandAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('triggeringPlayerHandAtLeast'),
+  atLeast: z.int().min(1).max(20),
+});
+
+/** True if two or more players have lost the game (Hot Pursuit). */
+export const TwoOrMorePlayersLostConditionSchema = z.strictObject({
+  kind: z.literal('twoOrMorePlayersLost'),
+});
 export const ConditionSchema = z.discriminatedUnion('kind', [
   CountComparisonSchema,
   ControlsSubtypeConditionSchema,
   AnyCreatureHasCounterConditionSchema,
+  ControlsCreatureWithCounterConditionSchema,
+  SelfIsMonstrousConditionSchema,
+  SelfIsRenownedConditionSchema,
+  SelfIsEquippedConditionSchema,
+  SelfIsEnchantedConditionSchema,
+  SelfNotEquippedConditionSchema,
+  DefendingPlayerIsPoisonedConditionSchema,
+  SpellMasteryConditionSchema,
+  OpponentControlsMoreLandsConditionSchema,
+  ControlsAnotherNamedPermanentConditionSchema,
+  SelfEnteredThisTurnConditionSchema,
+  SelfDealtDamageAtLeastThisTurnConditionSchema,
+  LastTurnSpellsAtLeastByOnePlayerConditionSchema,
+  SourceAndOthersAttackedThisCombatConditionSchema,
+  TriggeringPermanentIsCreatureConditionSchema,
+  TargetHasCounterConditionSchema,
+  EachPlayerHasNoCardsInHandConditionSchema,
+  ControlledCreaturesTotalPowerAtLeastConditionSchema,
+  AnyLibraryAtMostConditionSchema,
+  OpponentDealtDamageThisTurnAtLeastConditionSchema,
+  AttackedWithCreaturesThisTurnAtLeastConditionSchema,
+  SourceExiledCardsAtLeastConditionSchema,
+  WonLastClashConditionSchema,
+  SourcePowerAtLeastConditionSchema,
+  EnchantedPermanentTappedConditionSchema,
+  OpponentHadAnotherLandEnterThisTurnConditionSchema,
+  DefendingPlayerControlsArtifactConditionSchema,
   OpponentGraveyardAtLeastConditionSchema,
+  AnyGraveyardAtLeastConditionSchema,
   OpponentUndamagedThisTurnConditionSchema,
   ControllerLifeAtLeastConditionSchema,
   ControllerLifeBelowConditionSchema,
+  ControllerLifeAtMostConditionSchema,
+  OpponentLifeAtMostConditionSchema,
+  LessLifeThanOpponentConditionSchema,
+  FewerCreaturesThanOpponentConditionSchema,
   ControllerLibraryAtLeastConditionSchema,
   ControllerTopLibraryHasColorConditionSchema,
   BattlefieldCountBelowConditionSchema,
   ControlsNoneOfSubtypesConditionSchema,
+  ControlsNamedPermanentsConditionSchema,
+  ControlsAnotherNontokenSubtypeConditionSchema,
   SelfCounterCountBelowConditionSchema,
   SelfCounterCountAtLeastConditionSchema,
+  SourceKickedConditionSchema,
+  SourceNotKickedConditionSchema,
+  ControllerDidntLoseLifeThisTurnConditionSchema,
+  ControllerDrewCardsThisTurnAtLeastConditionSchema,
+  OpponentLostLifeThisTurnAtLeastConditionSchema,
+  TributeNotPaidConditionSchema,
+  ManaColorSpentConditionSchema,
+  EnchantedCreaturePowerAtLeastConditionSchema,
+  EnchantedCreatureUntappedConditionSchema,
+  SelfUntappedConditionSchema,
+  SelfDidntAttackThisTurnConditionSchema,
+  ControllerAttackedThisTurnConditionSchema,
+  CreatureDiedThisTurnConditionSchema,
+  ControllerPermanentLeftThisTurnConditionSchema,
+  LandEnteredThisTurnConditionSchema,
+  ControlledCreatureEnteredLastTurnConditionSchema,
+  DuringYourTurnConditionSchema,
+  DuringOtherPlayersTurnsConditionSchema,
+  CastFromGraveyardConditionSchema,
+  ControllerLifeAtLeastStartingPlusConditionSchema,
+  SelfAttackingConditionSchema,
+  NotYourTurnConditionSchema,
+  MoreLifeThanOpponentConditionSchema,
+  ControllerLifeEqualsConditionSchema,
+  SecondCreatureSpellThisTurnConditionSchema,
+  ControlsMoreCreaturesThanSpellControllerConditionSchema,
+  TopLibraryCardTypeConditionSchema,
+  ControllerLifeGainedThisTurnAtLeastConditionSchema,
+  ControllerLifeAtLeastStartingLifeConditionSchema,
+  SelfHasKeywordAbilityConditionSchema,
+  ControlsCreatureNamedConditionSchema,
+  ControlsNoCreatureNamedConditionSchema,
+  EnchantedEquipmentAttachedToCreatureConditionSchema,
+  SelfNotPairedWithSoulbondConditionSchema,
+  ControlsCreatureWithCountersConditionSchema,
+  ControlsCreatureWithGreatestPowerConditionSchema,
+  DevotionLessThanConditionSchema,
+  LostLifeLastTurnConditionSchema,
+  ControllerCastSpellThisTurnConditionSchema,
+  OpponentOwnsCardInExileConditionSchema,
+  ControllerLifeBelowStartingConditionSchema,
+  ControlsAllGreatestPowerCreaturesConditionSchema,
+  DidntActivateLoyaltyAbilityThisTurnConditionSchema,
+  DefendingPlayerControlsNoneOfSubtypesConditionSchema,
+  CastHistoricSpellThisTurnConditionSchema,
+  SelfBlockedByAtLeastConditionSchema,
+  SourceHasSubtypeConditionSchema,
+  CastFromHandConditionSchema,
+  ControlsAnotherSubtypeConditionSchema,
+  ControlsAnotherSubtypeOrSubtypeConditionSchema,
+  ControllerGraveyardAtLeastConditionSchema,
+  ControlsPlaneswalkerSubtypeConditionSchema,
+  ControlsOrGraveyardHasSubtypeConditionSchema,
+  ControllerGainedLifeThisTurnConditionSchema,
+  NoCreatureDiedUnderYourControlThisTurnConditionSchema,
+  CastNoncreatureSpellThisTurnConditionSchema,
+  YourTurnBeforeAttackersConditionSchema,
+  OpponentPoisonedConditionSchema,
+  OpponentNotPoisonedConditionSchema,
+  SelfPowerAtLeastConditionSchema,
+  IsMonarchConditionSchema,
+  OpponentIsMonarchConditionSchema,
+  ControlsAnyLandSubtypeConditionSchema,
+  ControlsCreaturePowerAtLeastConditionSchema,
+  HandSizeEqualsConditionSchema,
+  ControlsLegendaryCreatureConditionSchema,
+  SelfTappedConditionSchema,
+  ControlsDifferentNamedLandsAtLeastConditionSchema,
+  HasCitysBlessingConditionSchema,
+  SelfIsCreatureConditionSchema,
+  DefendingPlayerIsYouConditionSchema,
+  SelfEnteredThisTurnOrControlsBasicLandConditionSchema,
+  SelfDevouredCreatureConditionSchema,
+  WasForetoldConditionSchema,
+  CastFromExileConditionSchema,
+  ControlsCommanderConditionSchema,
+  DescendedThisTurnConditionSchema,
+  OpponentDiscardedThisTurnConditionSchema,
+  NoCreatureDiedThisTurnConditionSchema,
+  NoCreatureAttackedThisTurnConditionSchema,
+  SourceWasCastConditionSchema,
+  CastOrActivatedFromGraveyardThisTurnConditionSchema,
+  TriggeringPlayerHandAtLeastConditionSchema,
+  TwoOrMorePlayersLostConditionSchema,
 ]);
 
 /**

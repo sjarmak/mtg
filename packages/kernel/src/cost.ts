@@ -49,17 +49,42 @@
  * requirement this seam has. `state.costModifiers` itself is the record a test
  * or a future log line can read.
  */
-import type { Card, CastableCard, ManaCost } from '@mtg/dsl';
-import { printedCardTypes, resolveX, ZERO_MANA_COST } from '@mtg/dsl';
+import type { ActivatedAbility, Card, CastableCard, Color, ManaCost } from '@mtg/dsl';
+import {
+  addManaCost,
+  cardManaValue,
+  isCyclingFamilyAbility,
+  printedCardTypes,
+  resolveX,
+  settlePhyrexian,
+  ZERO_MANA_COST,
+} from '@mtg/dsl';
+import { counterCount } from './continuous';
 import type { CastingCostChoice } from './actions';
-import { costModifierId } from './ids';
+import { costModifierId, objectId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
-import { controllerOf, hasCardType } from './layers';
+import { conditionHolds, filteredCountValue } from './characteristics';
+import { controllerOf, derivedCharacteristics, hasCardType, hasSubtype } from './layers';
+import type { Target } from './state';
 import { availableMana, canPay } from './mana';
 import { lifeLostByOpponentsThisTurn } from './life-history';
+import { devotionAmount } from './amount-evaluation';
 import { copiableCardOf } from './state';
 import type { GameState, RegisteredCostModifier } from './state';
+import { canSpendManaOfAnyTypeOnExiledCast, manaCostAsAnyType } from './exile-casting';
 import { lookupObject } from './object-table';
+import { bestowAuraOf } from './bestow';
+import { maySpendAnyColorForExiledCard } from './exile-casting';
+import { auraActivationCostIncreaseFor } from './attach';
+import {
+  spellCostIncreaseAmount,
+  staticPlayerRuleApplies,
+  staticPlayerRuleInstances,
+  targetingTaxAmount,
+} from './player-rules';
+import { satisfiesTargetFilter } from './target-filter';
+import { cardHasImprovise, improviseArtifactCount } from './improvise';
+import { selectPrintedByCardFilter } from './zone-filter';
 
 export interface CostModifierRegistration {
   readonly modifiers: readonly RegisteredCostModifier[];
@@ -85,11 +110,31 @@ function costModifiersFor(
     ? ({ amount: { kind: 'opponentsLifeLostThisTurn' }, cardTypes: ['creature'] } as const)
     : card.costReduction;
   if (reduction === null) return { modifiers: [], nextId };
+  if ('sharesCardTypeWithLinkedExile' in reduction) {
+    // Imprint populates `linkedExile` on resolution after arrival; evaluated live when costing spells.
+    return { modifiers: [], nextId };
+  }
   const modifier: RegisteredCostModifier = {
     id: costModifierId(nextId),
     sourceOid: source,
     controller: controller(),
     amount: reduction.amount,
+    ...('colorless' in reduction && reduction.colorless === true ? { colorless: true as const } : {}),
+    ...('minManaValue' in reduction && reduction.minManaValue !== undefined
+      ? { minManaValue: reduction.minManaValue }
+      : {}),
+    ...('historic' in reduction && reduction.historic === true ? { historic: true as const } : {}),
+    ...('subtypes' in reduction && reduction.subtypes !== undefined ? { subtypes: reduction.subtypes } : {}),
+    ...('colors' in reduction && reduction.colors !== undefined ? { colors: reduction.colors } : {}),
+    ...('whose' in reduction && reduction.whose === 'each' ? { eachPlayer: true as const } : {}),
+    ...('reducesColored' in reduction && reduction.reducesColored !== undefined
+      ? { reducesColored: reduction.reducesColored }
+      : {}),
+    ...('perSourceCounter' in reduction && reduction.perSourceCounter !== undefined
+      ? { perSourceCounter: reduction.perSourceCounter }
+      : {}),
+    ...('subtype' in reduction && reduction.subtype !== undefined ? { subtype: reduction.subtype } : {}),
+    ...('color' in reduction && reduction.color !== undefined ? { color: reduction.color } : {}),
     ...('withKeyword' in reduction && reduction.withKeyword !== undefined
       ? { withKeyword: reduction.withKeyword }
       : {}),
@@ -156,7 +201,7 @@ export function effectiveManaCost(
   x?: number,
   targetCount = 0,
 ): ManaCost {
-  return effectiveSelectedManaCost(state, player, card, card.manaCost, x, 1, targetCount);
+  return effectiveSelectedManaCost(state, player, card, card.manaCost, x, undefined, targetCount);
 }
 
 function effectiveSelectedManaCost(
@@ -165,24 +210,127 @@ function effectiveSelectedManaCost(
   card: CastableCard,
   base: ManaCost,
   x: number | undefined,
-  xSymbols: number,
+  xSymbols: number | undefined,
   targetCount: number,
   tax = 0,
+  targets?: readonly (Target | null)[],
+  extraGenericReduction = 0,
 ): ManaCost {
-  const withX = resolveX(base, x ?? 0, xSymbols);
-  const targetIncrease =
-    (card.kind === 'instant' || card.kind === 'sorcery') && card.targetCostIncrease !== undefined
-      ? Math.max(0, targetCount - 1) * card.targetCostIncrease.genericPerTargetBeyondFirst
+  const resolved = resolveX(base, x ?? 0, xSymbols);
+  // "Spend only black mana on X": the X share of the payment is that many pips of the color.
+  const spent =
+    base.hasX && card.xSpendColor !== undefined
+      ? Math.max(0, x ?? 0) * Math.max(1, xSymbols ?? base.xSymbols ?? 1)
       : 0;
-  const increase = targetIncrease + tax;
-  const increased = increase === 0 ? withX : { ...withX, generic: withX.generic + increase };
+  const withX =
+    spent === 0 || card.xSpendColor === undefined
+      ? resolved
+      : {
+          ...resolved,
+          generic: resolved.generic - spent,
+          [card.xSpendColor]: resolved[card.xSpendColor] + spent,
+        };
+  const perTarget =
+    (card.kind === 'instant' || card.kind === 'sorcery') && card.targetCostIncrease !== undefined
+      ? card.targetCostIncrease
+      : undefined;
+  const beyondFirst = Math.max(0, targetCount - 1);
+  const targetIncrease =
+    perTarget !== undefined && 'genericPerTargetBeyondFirst' in perTarget
+      ? beyondFirst * perTarget.genericPerTargetBeyondFirst
+      : 0;
+  // Strive (a casting-cost increase from the chosen targets): each target beyond the first
+  // adds the printed mana cost, colored pips included, to the total cost (CR 601.2f).
+  const striven: Partial<ManaCost> =
+    perTarget !== undefined && 'manaPerTargetBeyondFirst' in perTarget
+      ? {
+          generic: withX.generic + beyondFirst * perTarget.manaPerTargetBeyondFirst.generic,
+          W: withX.W + beyondFirst * perTarget.manaPerTargetBeyondFirst.W,
+          U: withX.U + beyondFirst * perTarget.manaPerTargetBeyondFirst.U,
+          B: withX.B + beyondFirst * perTarget.manaPerTargetBeyondFirst.B,
+          R: withX.R + beyondFirst * perTarget.manaPerTargetBeyondFirst.R,
+          G: withX.G + beyondFirst * perTarget.manaPerTargetBeyondFirst.G,
+        }
+      : {};
+  const staticIncrease =
+    spellCostIncreaseAmount(state, player, card) + targetingTaxAmount(state, player, targets, 'spell');
+  const flashExtra =
+    card.flashWithAdditionalCost !== undefined &&
+    card.kind !== 'instant' &&
+    card.keywordAbilities?.some((ability) => ability.kind === 'flash') !== true &&
+    !(
+      state.turn.active === player &&
+      (state.turn.step === 'precombatMain' || state.turn.step === 'postcombatMain') &&
+      state.stack.length === 0
+    )
+      ? card.flashWithAdditionalCost.mana
+      : undefined;
+  const increase = targetIncrease + tax + staticIncrease + (flashExtra?.generic ?? 0);
+  const increased = {
+    ...withX,
+    ...striven,
+    generic: (striven.generic ?? withX.generic) + increase,
+    ...(flashExtra === undefined
+      ? {}
+      : {
+          W: (striven.W ?? withX.W) + flashExtra.W,
+          U: (striven.U ?? withX.U) + flashExtra.U,
+          B: (striven.B ?? withX.B) + flashExtra.B,
+          R: (striven.R ?? withX.R) + flashExtra.R,
+          G: (striven.G ?? withX.G) + flashExtra.G,
+        }),
+  };
   let reduction = card.keywordAbilities?.some((ability) => ability.kind === 'artifactAffinity')
     ? state.battlefield.filter(
         (oid) => controllerOf(state, oid) === player && hasCardType(state, oid, 'artifact'),
       ).length
     : 0;
+  for (const oid of state.battlefield) {
+    if (controllerOf(state, oid) !== player) continue;
+    const source = lookupObject(state.objects, oid);
+    if (source === undefined || (source.linkedExile?.length ?? 0) === 0) continue;
+    const sourceCard = source.card;
+    const cr = sourceCard.costReduction;
+    if (cr === null || !('sharesCardTypeWithLinkedExile' in cr)) continue;
+    const spellTypes = printedCardTypes(card);
+    const shares = source.linkedExile!.some((ref) => {
+      const exiled = lookupObject(state.objects, ref.oid);
+      if (exiled?.zone !== 'exile' || exiled.linkedExileId !== ref.linkId) return false;
+      return printedCardTypes(exiled.card).some((t) => spellTypes.includes(t));
+    });
+    if (shares) reduction += cr.amount;
+  }
+  const self = card.selfCostReduction;
+  if (self !== undefined) {
+    const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+    if (self.forEach !== undefined) {
+      reduction += self.amount * filteredCountValue(context, self.forEach, player);
+    } else if (self.forEachDiscardedThisTurn === true) {
+      const discarded = (state.turn.discardedThisTurn ?? []).filter(
+        (entry) => entry.player === player,
+      ).length;
+      reduction += self.amount * discarded;
+    } else if (self.ifTargetsControlledSubtype !== undefined) {
+      if (
+        targets?.some(
+          (target) =>
+            target?.kind === 'permanent' &&
+            controllerOf(state, target.oid) === player &&
+            hasSubtype(state, target.oid, self.ifTargetsControlledSubtype!),
+        ) === true
+      ) {
+        reduction += self.amount;
+      }
+    } else if (self.devotion !== undefined) {
+      reduction += devotionAmount(state, player, self.devotion);
+    } else if (self.condition !== undefined && conditionHolds(context, self.condition, objectId(0), player)) {
+      reduction += self.amount;
+    }
+  }
+  reduction += extraGenericReduction;
+  const coloredReduction: Color[] = [];
   for (const modifier of state.costModifiers) {
-    if (modifier.controller !== player) continue;
+    if (modifier.eachPlayer !== true && controllerOf(state, modifier.sourceOid) !== player) continue;
     // Read through `printedCardTypes` rather than off `card.kind`, so an
     // artifact creature spell is reduced by "artifact spells you cast cost {1}
     // less". Its discriminant is `creature` and its type line reads both, and
@@ -195,13 +343,160 @@ function effectiveSelectedManaCost(
       continue;
     }
     if (modifier.withKeyword !== undefined && !card.keywords.includes(modifier.withKeyword)) continue;
-    reduction +=
-      typeof modifier.amount === 'number'
-        ? modifier.amount
-        : lifeLostByOpponentsThisTurn(state, modifier.controller);
+    if (
+      modifier.subtype !== undefined &&
+      !(('subtypes' in card ? card.subtypes : undefined) ?? []).includes(modifier.subtype)
+    ) {
+      continue;
+    }
+    if (
+      modifier.subtypes !== undefined &&
+      !modifier.subtypes.some((subtype) =>
+        (('subtypes' in card ? card.subtypes : undefined) ?? []).includes(subtype),
+      )
+    ) {
+      continue;
+    }
+    if (modifier.colors !== undefined && !modifier.colors.some((color) => card.colors.includes(color)))
+      continue;
+    if (modifier.color !== undefined && !card.colors.includes(modifier.color)) continue;
+    if (modifier.colorless === true && card.colors.length !== 0) continue;
+    if (modifier.minManaValue !== undefined && cardManaValue(card) < modifier.minManaValue) continue;
+    if (
+      modifier.historic === true &&
+      !printedCardTypes(card).includes('artifact') &&
+      !card.supertypes.includes('legendary') &&
+      !card.subtypes.includes('Saga')
+    ) {
+      continue;
+    }
+    if (modifier.reducesColored !== undefined) {
+      coloredReduction.push(...modifier.reducesColored);
+      continue;
+    }
+    const unit =
+      typeof modifier.amount === 'number' ? modifier.amount : lifeLostByOpponentsThisTurn(state, player);
+    if (modifier.perSourceCounter !== undefined) {
+      const src = lookupObject(state.objects, modifier.sourceOid);
+      const count = src === undefined ? 0 : counterCount(src.counters, modifier.perSourceCounter);
+      reduction += unit * count;
+    } else {
+      reduction += unit;
+    }
   }
-  if (reduction === 0) return increased;
-  return { ...increased, generic: Math.max(0, increased.generic - reduction) };
+  const reducedColors = { ...increased };
+  for (const color of coloredReduction) reducedColors[color] = Math.max(0, reducedColors[color] - 1);
+  if (reduction === 0) return reducedColors;
+  return { ...reducedColors, generic: Math.max(0, reducedColors.generic - reduction) };
+}
+
+/**
+ * CR 602.2b / 601.2f: effective mana cost to activate an ability, after resolving X and
+ * applying any self-contained activation cost reduction (reducing only generic mana, floored at 0).
+ */
+export function effectiveActivationManaCost(
+  state: GameState,
+  player: PlayerId,
+  sourceOid: ObjectId,
+  ability: ActivatedAbility,
+  x = 0,
+  targets?: readonly (Target | null)[],
+): ManaCost {
+  if (
+    isCyclingFamilyAbility(ability) &&
+    state.players[player].hand.length >= 7 &&
+    staticPlayerRuleApplies(state, player, 'cyclingCostsZeroWithSevenInHand')
+  ) {
+    return ZERO_MANA_COST;
+  }
+  const altEquip = ability.attach?.alternateEquip;
+  if (altEquip !== undefined && targets !== undefined && targets.length > 0) {
+    const first = targets[0];
+    if (
+      first !== null &&
+      first !== undefined &&
+      first.kind === 'permanent' &&
+      satisfiesTargetFilter(state, first.oid, altEquip.filter)
+    ) {
+      const altBase = resolveX(altEquip.cost, x);
+      const altTax = targetingTaxAmount(state, player, targets, 'ability');
+      return altTax > 0 ? { ...altBase, generic: altBase.generic + altTax } : altBase;
+    }
+  }
+  const altCost = ability.attach?.equipCostAlternative;
+  if (altCost !== undefined) {
+    if (altCost.kind === 'payManaOrDiscardCard') {
+      const altMana = resolveX(altCost.mana, x);
+      const altTax =
+        targetingTaxAmount(state, player, targets, 'ability') +
+        auraActivationCostIncreaseFor(state, sourceOid);
+      const taxedMana = altTax > 0 ? { ...altMana, generic: altMana.generic + altTax } : altMana;
+      if (canPay(state, player, taxedMana)) return taxedMana;
+      return altTax > 0 ? { ...ZERO_MANA_COST, generic: altTax } : ZERO_MANA_COST;
+    }
+    const altTax =
+      targetingTaxAmount(state, player, targets, 'ability') + auraActivationCostIncreaseFor(state, sourceOid);
+    return altTax > 0 ? { ...ZERO_MANA_COST, generic: altTax } : ZERO_MANA_COST;
+  }
+  const base = resolveX(ability.cost.mana, x);
+  const tax =
+    targetingTaxAmount(state, player, targets, 'ability') + auraActivationCostIncreaseFor(state, sourceOid);
+  const taxed = tax > 0 ? { ...base, generic: base.generic + tax } : base;
+  let reduction = 0;
+  const self = ability.costReduction;
+  if (self !== undefined) {
+    const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+    if (self.forEach !== undefined) {
+      reduction += self.amount * filteredCountValue(context, self.forEach, player);
+    } else if (self.ifTargetsColorlessCreature === true) {
+      const first = targets?.[0];
+      if (
+        first?.kind === 'permanent' &&
+        context.map.get(first.oid)?.cardTypes.includes('creature') &&
+        (context.map.get(first.oid)?.colors.length ?? 1) === 0
+      ) {
+        reduction += self.amount;
+      }
+    } else if (self.condition !== undefined && conditionHolds(context, self.condition, sourceOid, player)) {
+      reduction += self.amount;
+    }
+  }
+  if (ability.activationZone === 'graveyard') {
+    const obj = lookupObject(state.objects, sourceOid);
+    if (obj !== undefined && obj.card.kind === 'creature') {
+      reduction += staticPlayerRuleInstances(state, player, 'graveyardCreatureAbilitiesCostOneLess').length;
+    }
+  }
+  if (ability.boast === true) {
+    const map = derivedCharacteristics(state);
+    for (const oid of state.battlefield) {
+      const traits = map.get(oid);
+      if (traits === undefined || traits.controller !== player) continue;
+      for (const staticAb of traits.abilities) {
+        if (
+          staticAb.kind === 'static' &&
+          staticAb.modification.kind === 'reduceActivatedAbilityCost' &&
+          staticAb.modification.boastOnly === true
+        ) {
+          const perSubtype = staticAb.modification.perControlledSubtype;
+          if (perSubtype !== undefined) {
+            let matching = 0;
+            for (const cand of state.battlefield) {
+              const ct = map.get(cand);
+              if (ct !== undefined && ct.controller === player && ct.subtypes.includes(perSubtype)) {
+                matching += 1;
+              }
+            }
+            reduction += staticAb.modification.amount * matching;
+          } else {
+            reduction += staticAb.modification.amount;
+          }
+        }
+      }
+    }
+  }
+  if (reduction === 0) return taxed;
+  return { ...taxed, generic: Math.max(0, taxed.generic - reduction) };
 }
 
 /**
@@ -212,6 +507,54 @@ function effectiveSelectedManaCost(
  * life and permanent payments stay outside `ManaCost` and are charged by the
  * same cast transaction after legality has checked all of them.
  */
+/**
+ * CR 702.34a: the flashback mana cost available for `oid` under `choice`
+ * (`'flashback'` for the card's printed flashback, `'grantedFlashback'` for a
+ * live turn-scoped grant), or `undefined` when unavailable.
+ */
+export function effectiveFlashbackCost(
+  state: GameState,
+  oid: ObjectId | undefined,
+  card: CastableCard,
+  choice: 'flashback' | 'grantedFlashback',
+): ManaCost | undefined {
+  if (card.kind !== 'instant' && card.kind !== 'sorcery') return undefined;
+  if (choice === 'flashback') return card.flashback;
+  if (oid === undefined) return undefined;
+  const grant = lookupObject(state.objects, oid)?.flashbackGrant;
+  return grant !== undefined && grant.turn === state.turn.number ? grant.cost : undefined;
+}
+
+/**
+ * CR 702.56: the replicate unit mana cost for an instant or sorcery cast by
+ * `player` with announced `x`, or `undefined` when the spell has no replicate
+ * (neither printed nor granted by a controlled permanent with `grantReplicate`).
+ */
+export function replicateUnitCost(
+  state: GameState,
+  player: PlayerId,
+  card: CastableCard,
+  x: number | undefined,
+): ManaCost | undefined {
+  if (card.kind !== 'instant' && card.kind !== 'sorcery') return undefined;
+  if (card.replicate !== undefined) return card.replicate;
+  const grants = state.battlefield.some((id) => {
+    const object = lookupObject(state.objects, id);
+    return (
+      object?.zone === 'battlefield' &&
+      object.controller === player &&
+      object.card.kind === 'creature' &&
+      object.faceCard === undefined &&
+      object.card.grantReplicate?.spellTypes === 'instantOrSorcery'
+    );
+  });
+  if (!grants) return undefined;
+  const base = card.manaCost;
+  if (!base.hasX) return base;
+  const { hasX: _hasX, xSymbols, ...fixed } = base;
+  return { ...fixed, hasX: false, generic: fixed.generic + (x ?? 0) * (xSymbols ?? 1) };
+}
+
 export function selectedCastingManaCost(
   state: GameState,
   player: PlayerId,
@@ -220,6 +563,52 @@ export function selectedCastingManaCost(
   choice: CastingCostChoice,
   targetCount = 0,
   oid?: ObjectId,
+  kicked = 0,
+  lifePaid: readonly Color[] = [],
+  replicate = 0,
+  targets?: readonly (Target | null)[],
+  revealPaid = false,
+  buyback = false,
+  entwined = false,
+  extraGenericReduction = 0,
+): ManaCost {
+  const cost = selectedPrintedManaCost(
+    state,
+    player,
+    card,
+    x,
+    choice,
+    targetCount,
+    oid,
+    kicked,
+    replicate,
+    targets,
+    revealPaid,
+    buyback,
+    entwined,
+    extraGenericReduction,
+  );
+  const settled = settlePhyrexian(cost, lifePaid) ?? settlePhyrexian(cost) ?? cost;
+  return oid !== undefined && canSpendManaOfAnyTypeOnExiledCast(state, player, oid)
+    ? manaCostAsAnyType(settled)
+    : settled;
+}
+
+function selectedPrintedManaCost(
+  state: GameState,
+  player: PlayerId,
+  card: CastableCard,
+  x: number | undefined,
+  choice: CastingCostChoice,
+  targetCount = 0,
+  oid?: ObjectId,
+  kicked = 0,
+  replicate = 0,
+  targets?: readonly (Target | null)[],
+  revealPaid = false,
+  buyback = false,
+  entwined = false,
+  extraGenericReduction = 0,
 ): ManaCost {
   const tax =
     oid !== undefined &&
@@ -227,8 +616,120 @@ export function selectedCastingManaCost(
     lookupObject(state.objects, oid)?.zone === 'command'
       ? 2 * state.commander.casts[player]
       : 0;
-  if (choice === 'mana')
-    return effectiveSelectedManaCost(state, player, card, card.manaCost, x, 1, targetCount, tax);
+  const kicker = kicked > 0 ? card.kicker?.cost : undefined;
+  const entwineCost =
+    entwined && (card.kind === 'instant' || card.kind === 'sorcery') ? card.entwine?.cost : undefined;
+  const replicateCost = replicate > 0 ? replicateUnitCost(state, player, card, x) : undefined;
+  const buybackMana = buyback ? card.buyback?.mana : undefined;
+  const revealOrPayMana =
+    choice !== 'alternative' &&
+    !revealPaid &&
+    card.additionalCost !== undefined &&
+    'revealMatchingOrPayMana' in card.additionalCost
+      ? card.additionalCost.revealMatchingOrPayMana.mana
+      : undefined;
+  const withKicker = (base: ManaCost): ManaCost => {
+    const withAdditional = revealOrPayMana === undefined ? base : addManaCost(base, revealOrPayMana, 1);
+    const kickedBase = kicker === undefined ? withAdditional : addManaCost(withAdditional, kicker, kicked);
+    const entwinedBase = entwineCost === undefined ? kickedBase : addManaCost(kickedBase, entwineCost, 1);
+    const withBuyback = buybackMana === undefined ? entwinedBase : addManaCost(entwinedBase, buybackMana, 1);
+    const repBase =
+      replicateCost === undefined ? withBuyback : addManaCost(withBuyback, replicateCost, replicate);
+    if (card.additionalCost !== undefined && 'revealMatchingOrPay' in card.additionalCost) {
+      const otherHand = state.players[player].hand.filter((id) => id !== oid);
+      const matches = selectPrintedByCardFilter(
+        state,
+        otherHand,
+        card.additionalCost.revealMatchingOrPay.filter,
+      );
+      if (matches.length === 0) {
+        return addManaCost(repBase, card.additionalCost.revealMatchingOrPay.mana, 1);
+      }
+    }
+    return repBase;
+  };
+  if (choice === 'mana' || choice === 'retrace' || choice === 'jumpStart') {
+    const baseCost =
+      choice === 'mana' &&
+      oid !== undefined &&
+      lookupObject(state.objects, oid)?.zone === 'graveyard' &&
+      card.castFromGraveyard?.altManaCost !== undefined
+        ? card.castFromGraveyard.altManaCost
+        : choice === 'mana' && oid !== undefined && maySpendAnyColorForExiledCard(state, player, oid)
+          ? { ...ZERO_MANA_COST, generic: cardManaValue(card) }
+          : card.manaCost;
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      card,
+      withKicker(baseCost),
+      x,
+      undefined,
+      targetCount,
+      tax,
+      targets,
+      extraGenericReduction,
+    );
+  }
+  if (choice === 'escape' && card.escape !== undefined) {
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      card,
+      withKicker(card.escape.mana),
+      x,
+      undefined,
+      targetCount,
+      tax,
+      targets,
+    );
+  }
+  if (choice === 'bestow' && card.kind === 'creature' && card.bestow !== undefined) {
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      bestowAuraOf(card)!,
+      card.bestow.manaCost,
+      x,
+      undefined,
+      targetCount,
+      tax,
+    );
+  }
+  if (choice === 'evoke') {
+    const evoke = card.keywordAbilities?.find((ability) => ability.kind === 'evoke');
+    if (evoke?.kind === 'evoke') {
+      return effectiveSelectedManaCost(state, player, card, evoke.cost, x, undefined, targetCount, tax);
+    }
+  }
+  if (choice === 'foretell') {
+    const foretell = card.keywordAbilities?.find((ability) => ability.kind === 'foretell');
+    if (foretell?.kind === 'foretell') {
+      return effectiveSelectedManaCost(state, player, card, foretell.cost, x, undefined, targetCount, tax);
+    }
+  }
+  if (choice === 'flashback' || choice === 'grantedFlashback') {
+    const flashback = effectiveFlashbackCost(state, oid, card, choice);
+    if (flashback !== undefined) {
+      return effectiveSelectedManaCost(
+        state,
+        player,
+        card,
+        withKicker(flashback),
+        x,
+        undefined,
+        targetCount,
+        tax,
+      );
+    }
+  }
+  if (
+    choice === 'miracle' &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.miracle !== undefined
+  ) {
+    return effectiveSelectedManaCost(state, player, card, card.miracle, x, undefined, targetCount, tax);
+  }
   if (
     choice === 'overload' &&
     (card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -238,16 +739,40 @@ export function selectedCastingManaCost(
       state,
       player,
       card,
-      card.overload.cost,
+      withKicker(card.overload.cost),
       x,
-      card.overload.xSymbols ?? 1,
+      card.overload.xSymbols,
       targetCount,
       tax,
     );
   }
-  return tax === 0
-    ? ZERO_MANA_COST
-    : effectiveSelectedManaCost(state, player, card, ZERO_MANA_COST, 0, 1, 0, tax);
+  if (choice === 'alternative' && card.alternativeCost?.kind === 'conditionalMana') {
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      card,
+      withKicker(card.alternativeCost.mana),
+      x,
+      undefined,
+      targetCount,
+      tax,
+    );
+  }
+  if (choice === 'alternative' && card.alternativeCost?.kind === 'manaAndTapMatching') {
+    return effectiveSelectedManaCost(
+      state,
+      player,
+      card,
+      withKicker(card.alternativeCost.mana),
+      x,
+      undefined,
+      targetCount,
+      tax,
+    );
+  }
+  const unkicked =
+    tax === 0 ? ZERO_MANA_COST : effectiveSelectedManaCost(state, player, card, ZERO_MANA_COST, 0, 1, 0, tax);
+  return withKicker(unkicked);
 }
 
 /**
@@ -267,9 +792,20 @@ export function maxPayableX(
   oid?: ObjectId,
 ): number | null {
   if (!card.manaCost.hasX) return null;
-  const ceiling = availableMana(state, player);
+  const delveFodder =
+    card.delve === true
+      ? state.players[player].graveyard.filter(
+          (id) => id !== oid && lookupObject(state.objects, id)?.zone === 'graveyard',
+        ).length
+      : 0;
+  const improviseFodder = cardHasImprovise(state, player, card) ? improviseArtifactCount(state, player) : 0;
+  const genericAssist = delveFodder + improviseFodder;
+  const ceiling = availableMana(state, player) + genericAssist;
   for (let x = ceiling; x >= 0; x -= 1) {
-    if (canPay(state, player, selectedCastingManaCost(state, player, card, x, 'mana', 0, oid))) return x;
+    const cost = selectedCastingManaCost(state, player, card, x, 'mana', 0, oid);
+    const payable =
+      genericAssist > 0 ? { ...cost, generic: Math.max(0, cost.generic - genericAssist) } : cost;
+    if (canPay(state, player, payable, [], card)) return x;
   }
   return null;
 }

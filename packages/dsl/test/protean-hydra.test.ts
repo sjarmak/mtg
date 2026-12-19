@@ -70,6 +70,36 @@ describe('Protean Hydra DSL', () => {
     );
   });
 
+  it('prints the remove-one prevention and the Zombie entry count of Unbreathing Horde', () => {
+    const horde = parseCard(
+      input({
+        id: 'isd-105-unbreathing-horde',
+        name: 'Unbreathing Horde',
+        manaCost: { generic: 2, B: 1 },
+        colors: ['B'],
+        subtypes: ['Zombie'],
+        entryReplacement: {
+          kind: 'entersWithCounters',
+          counter: 'plusOnePlusOne',
+          count: { kind: 'otherSubtypeControlledAndInGraveyard', subtype: 'Zombie' },
+        },
+        abilities: [
+          { ...PREVENT_DAMAGE, modification: { ...PREVENT_DAMAGE.modification, removeOne: true } },
+        ],
+      }),
+    );
+    expect(renderOracleText(horde)).toBe(
+      'Unbreathing Horde enters with a +1/+1 counter on it for each other Zombie you control and each Zombie card in your graveyard.\n' +
+        'If Unbreathing Horde would be dealt damage, prevent that damage and remove a +1/+1 counter from it.',
+    );
+    expect(
+      ModelAbilitySchema.safeParse({
+        ...PREVENT_DAMAGE,
+        modification: { ...PREVENT_DAMAGE.modification, removeOne: true },
+      }).success,
+    ).toBe(false);
+  });
+
   it('keeps every new rule outside the generator-facing schemas', () => {
     expect(TRIGGER_CONDITIONS).toContain('selfPlusOnePlusOneCounterRemoved');
     expect(MODEL_TRIGGER_CONDITIONS).not.toContain('selfPlusOnePlusOneCounterRemoved');

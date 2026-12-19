@@ -67,6 +67,7 @@ export interface KernelGameWire {
   readonly setup: Omit<GameSetup, 'decks'>;
   readonly decks: readonly [WireDeck, WireDeck];
   readonly seats: readonly [WireSeat, WireSeat];
+  readonly botPolicy?: 'greedy' | 'strong';
   readonly choices: readonly Choice[];
   readonly result: GameResult;
 }
@@ -180,11 +181,19 @@ function readSetup(value: unknown): Read<Omit<GameSetup, 'decks'>> {
   if (skips !== undefined && typeof skips !== 'boolean') {
     return refuse('setup.startingPlayerSkipsFirstDraw is not true or false');
   }
+  const stops = value['triggerOrderStops'];
+  if (
+    stops !== undefined &&
+    !(Array.isArray(stops) && stops.length === 2 && stops.every((stop) => typeof stop === 'boolean'))
+  ) {
+    return refuse('setup.triggerOrderStops is not a pair of true or false');
+  }
   return {
     ok: true,
     value: {
       seed: seed.value,
       ...counts,
+      ...(stops === undefined ? {} : { triggerOrderStops: [stops[0], stops[1]] as [boolean, boolean] }),
       ...(starting === null ? {} : { startingPlayer: starting.value }),
       ...(skips === undefined ? {} : { startingPlayerSkipsFirstDraw: skips }),
     },
@@ -303,6 +312,10 @@ export function readKernelGameWire(body: unknown): KernelGameWire | string {
   if (!decks.ok) return decks.why;
   const seats = readPair(body['seats'], 'seats', readSeat);
   if (!seats.ok) return seats.why;
+  const botPolicy = body['botPolicy'];
+  if (botPolicy !== undefined && botPolicy !== 'greedy' && botPolicy !== 'strong') {
+    return 'botPolicy is not greedy or strong';
+  }
   const choices = readChoices(body['choices']);
   if (!choices.ok) return choices.why;
   const result = readResult(body['result']);
@@ -313,6 +326,7 @@ export function readKernelGameWire(body: unknown): KernelGameWire | string {
     setup: setup.value,
     decks: decks.value,
     seats: seats.value,
+    ...(botPolicy === undefined ? {} : { botPolicy }),
     choices: choices.value,
     result: result.value,
   };

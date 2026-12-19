@@ -63,8 +63,8 @@ Set-generation and playing lab. Engine strategy is settled in
 pre-committed fallbacks; the CR 613 kernel-velocity kill-test has been run and
 passed, so the Forge-bridge fallback does not fire. The decision is a
 **build-first hybrid** — custom strict-TypeScript event-sourced rules kernel
-plus a typed mechanics DSL as the core; Forge at arm's length (subprocess only,
-GPL — never vendored) as parity oracle, DSL transpile target and early human
+plus a typed mechanics DSL as the core; Forge, run as a separate process, as
+parity oracle, DSL transpile target and early human
 play surface; XMage and Argentum (MIT) mined as reference designs for the
 layers and replacement subsystems; an LLM referee handling only framed,
 schema-constrained rulings while the kernel owns all state.
@@ -84,7 +84,6 @@ Prior-art evidence and the two argued architectures live in `docs/research/`.
   no-dominant-strategy guards as tests.
 - Sim logs emit a superset of the 17Lands replay schema under identical column
   names, so human-data calibration is a join.
-- License: the project is AGPL-3.0-or-later. Forge runs as a separate process
-  and is never vendored; a CI guard fails the build on a vendored engine path.
-  The Forge bridge and quoted Forge script lines stay GPL-3.0 (see `LICENSE`).
+- License: the project is AGPL-3.0-or-later. The Forge bridge and quoted Forge
+  script lines stay GPL-3.0 (see `LICENSE`).
   Non-commercial, under the WotC Fan Content Policy.

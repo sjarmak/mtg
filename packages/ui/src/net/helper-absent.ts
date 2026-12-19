@@ -3,7 +3,6 @@ export const HELPER_ABSENT_CODE = 'helper-absent';
 export const HELPER_SERVERS = [
   { prefix: '/design-api', name: 'design' },
   { prefix: '/deck-api', name: 'deck' },
-  { prefix: '/feedback-api', name: 'feedback' },
   { prefix: '/curation-api', name: 'curation' },
 ] as const;
 

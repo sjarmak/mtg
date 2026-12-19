@@ -6,6 +6,7 @@ import {
   evaluateStructuralPrintedCard,
   printedPickValue,
   PRINTED_EVALUATION_POLICY,
+  projectedPoolGain,
   structuralPrintedPickValue,
   STRUCTURAL_PRINTED_EVALUATION_POLICY,
 } from '@mtg/draft-export';
@@ -83,15 +84,13 @@ function rankedPolicy(ratings: PrintedDraftRatings): EvaluatedPolicy {
 /** Static rank carries early picks until the observed pool contains enough signal to plan a deck. */
 function rankedPrintedPickValue(card: EvaluationCard, picked: readonly EvaluationCard[]): number {
   if (picked.length === 0) return card.quality;
-  const earlyRankWeight = Math.max(0.15, 1 - picked.length / 23);
-  return structuralPrintedPickValue(card, picked) + earlyRankWeight * card.quality;
+  const poolGain = projectedPoolGain(picked, card);
+  const openWeight = Math.max(0.01, 0.85 * Math.max(0, 1 - picked.length / 18));
+  return (1 - openWeight) * poolGain + openWeight * card.quality;
 }
 
 /** `undefined` is the baseline bot, which evaluates nothing. */
-function policyFor(
-  policy: string | undefined,
-  ratings?: PrintedDraftRatings,
-): EvaluatedPolicy | undefined {
+function policyFor(policy: string | undefined, ratings?: PrintedDraftRatings): EvaluatedPolicy | undefined {
   if (policy === undefined || policy === PRINTED_BASELINE_BOT.botPolicy) return undefined;
   if (policy === EVALUATED.botPolicy) return EVALUATED;
   if (policy === GENERAL.botPolicy) return GENERAL;

@@ -256,6 +256,26 @@ describe('the outcome reporter writes the attribution the load reporter made', (
     failedModule(ASSERTED_FILE, [{ name: 'wrong', message: 'expected 1 to be 2' }]),
   ];
 
+  it('credits only nonempty files with every scenario passing for admission', () => {
+    const suite = (file: string, states: string[]) =>
+      ({
+        moduleId: join(process.cwd(), file),
+        state: () => 'passed',
+        errors: () => [],
+        children: {
+          allSuites: () => [],
+          allTests: () => states.map((state) => ({ result: () => ({ state }) })),
+        },
+      }) as unknown as TestModule;
+    new GateOutcomeReporter().onTestRunEnd([
+      ...modules,
+      suite('complete.test.ts', ['passed', 'passed']),
+      suite('partial.test.ts', ['passed', 'skipped']),
+      suite('empty.test.ts', []),
+    ]);
+    expect(JSON.parse(readFileSync(outcomePath, 'utf8')).passedTestFiles).toEqual(['complete.test.ts']);
+  });
+
   it('writes the box and each red file, marking only the clock one', () => {
     offerLoadSource({
       timeouts: () => [timeout('packages/kernel/test/clock.test.ts', SATURATED)],

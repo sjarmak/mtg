@@ -267,6 +267,28 @@ describe('a sweep over a region of the board', () => {
   });
 });
 
+describe('a turn-long unblockable rule over every creature', () => {
+  it('is refused as unmapped, while the single-creature form still transpiles', () => {
+    const everyCreature = {
+      kind: 'cantBeBlockedThisTurn',
+      target: { kind: 'noTarget' },
+      allCreatures: true,
+    } as unknown as Effect;
+    const refused = transpileEffect(everyCreature, 'tst-all-unblockable', 'effects[0]');
+
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.rejections[0]?.code).toBe('UNMAPPED_EFFECT_KIND');
+    expect(refused.rejections[0]?.path).toBe('effects[0]');
+
+    const oneCreature = {
+      kind: 'cantBeBlockedThisTurn',
+      target: { kind: 'targetCreature' },
+    } as unknown as Effect;
+    expect(transpileEffect(oneCreature, 'tst-one-unblockable', 'effects[0]').ok).toBe(true);
+  });
+});
+
 describe('the sweep over the players', () => {
   /**
    * `Defined$ Player` is every seat at the table, which is why it replaces the

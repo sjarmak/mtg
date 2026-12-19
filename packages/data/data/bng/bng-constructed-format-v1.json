@@ -98,6 +98,73 @@
       ]
     },
     {
+      "id": "black-red-minotaurs",
+      "name": "Black-Red Minotaurs",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "bng-printed-v1:0153:1eb6eda2-e3df-440a-8900-8310f11db6e9",
+          "name": "Ragemonger",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0195:78791fc6-054f-45eb-b8b0-28f2512d72b6",
+          "name": "Kragma Warcaller",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0117:b29fc64e-297e-4e10-8f4e-289dc1c3ebfd",
+          "name": "Deathbellow Raider",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0130:6854c913-d4bd-42f7-901c-f3c25be5c4b2",
+          "name": "Minotaur Skullcleaver",
+          "count": 4
+        },
+        {
+          "physicalId": "bng-printed-v1:0100:56d1dcab-7e46-4ff1-91f6-77352ef0cd90",
+          "name": "Kragma Butcher",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0121:581eaadb-442b-40c9-b8f9-9e19d5eba824",
+          "name": "Fanatic of Mogis",
+          "count": 4
+        },
+        {
+          "physicalId": "bng-printed-v1:0070:4a829bb0-6a84-46de-9c2d-14176cf542e6",
+          "name": "Felhide Brawler",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0127:bbb03f2e-2b92-4aa1-afae-301ed5d151d3",
+          "name": "Lightning Strike",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0128:8b0686b0-27a2-46bc-bc04-717f368d9a78",
+          "name": "Magma Jet",
+          "count": 4
+        },
+        {
+          "physicalId": "bng-printed-v1:0164:52f50818-aede-4667-883a-e0339d86d870",
+          "name": "Temple of Malice",
+          "count": 4
+        },
+        {
+          "physicalId": "ths-printed-v1:0238:8b153bb8-f9d9-44dc-ae19-d0eb2ea26ba1",
+          "name": "Swamp",
+          "count": 10
+        },
+        {
+          "physicalId": "ths-printed-v1:0242:e78801a7-af8c-4f1d-b29e-7a36676b6818",
+          "name": "Mountain",
+          "count": 10
+        }
+      ]
+    },
+    {
       "id": "red-green-tribute",
       "name": "Red-Green Tribute",
       "commanders": [],
@@ -232,5 +299,5 @@
       ]
     }
   ],
-  "contentSha256": "da03bfe80e6bf3ca08e0710933a0fa9b03bcf2a61990fa0b15faf8e45eb91215"
+  "contentSha256": "a80abae021cab6fee8378680d6910433297dfbd4ded33780aeaed42d36a809f8"
 }

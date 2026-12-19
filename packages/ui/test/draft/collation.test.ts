@@ -31,7 +31,7 @@ import {
   resumeDraft,
   writeDraftSession,
 } from '../../src/routes/draft/draft-session';
-import { DRAFT_RESUME_LABEL, DRAFT_RESUME_STALE } from '../../src/routes/draft/DraftChooser';
+import { DRAFT_RESUME_LABEL } from '../../src/routes/draft/DraftChooser';
 
 afterEach(() => {
   cleanup();
@@ -156,7 +156,7 @@ describe('the Draft tab and the staged collation', () => {
       }),
     );
 
-    expect(screen.getByText(DRAFT_RESUME_STALE)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/another set/i)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
   });
 });

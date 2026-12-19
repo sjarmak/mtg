@@ -25,11 +25,18 @@
  * and it stops being true the moment the combat ends. So the filter is answered
  * in two pieces against two sources, and this module is where the seam is.
  */
-import type { Card, Color, TargetFilter, TargetSlotFilter } from '@mtg/dsl';
+import type {
+  Card,
+  Color,
+  KeywordAbilityFilter,
+  SpellFilter,
+  TargetFilter,
+  TargetSlotFilter,
+} from '@mtg/dsl';
 import { assertNever, cardManaValue } from '@mtg/dsl';
-import { targetObjectFilter } from './continuous';
+import { counterCount, targetObjectFilter } from './continuous';
 import { matchesFilter, printedCardCharacteristics } from './characteristics';
-import type { ObjectId } from './ids';
+import type { ObjectId, PlayerId } from './ids';
 import { characteristicsOf, copiableValuesOf } from './layers';
 import type { GameState } from './state';
 import { spellCard } from './stack-spell';
@@ -69,13 +76,17 @@ import { lookupObject } from './object-table';
 export { targetObjectFilter };
 
 function satisfiesManaValueBound(card: Card, filter: TargetSlotFilter): boolean {
+  if (filter.exactManaValue !== undefined) return cardManaValue(card) === filter.exactManaValue;
   if (filter.minManaValue !== undefined) return cardManaValue(card) >= filter.minManaValue;
   return filter.maxManaValue === undefined || cardManaValue(card) <= filter.maxManaValue;
 }
 
 /** Ultimate Price: exactly one current color, excluding colorless and multicolored objects. */
 function satisfiesColorShape(colors: readonly Color[], filter: TargetFilter): boolean {
-  return filter.monocolored !== true || colors.length === 1;
+  return (
+    (filter.monocolored !== true || colors.length === 1) &&
+    (filter.multicolored !== true || colors.length >= 2)
+  );
 }
 
 /** CR 506.4: is this permanent an attacking creature right now? */
@@ -86,6 +97,11 @@ export function isAttacking(state: GameState, oid: ObjectId): boolean {
 /** CR 509.1: is this permanent blocking an attacker right now? */
 export function isBlocking(state: GameState, oid: ObjectId): boolean {
   return state.combat.blocks.some((block) => block.blockers.includes(oid));
+}
+
+/** CR 509.1h: is this attacking creature blocked right now (even if all blockers left)? */
+export function isBlocked(state: GameState, oid: ObjectId): boolean {
+  return state.combat.blocks.some((block) => block.attacker === oid);
 }
 
 /**
@@ -104,23 +120,108 @@ export function satisfiesTargetFilter(
   oid: ObjectId,
   filter: TargetSlotFilter,
   source?: ObjectId,
+  chosenX?: number | null,
 ): boolean {
   const object = lookupObject(state.objects, oid);
   if (filter.orSelf && oid === source && object?.zone === 'battlefield') return true;
   const current = object === undefined ? null : characteristicsOf(state, oid);
+  if (object === undefined || current === null) return false;
+  const matchesBaseFilter =
+    filter.subtypeOrCardType === true && filter.subtypes !== undefined && filter.cardTypes !== undefined
+      ? (filter.subtypes.some((subtype) => current.subtypes.includes(subtype)) ||
+          filter.cardTypes.some((kind) => current.cardTypes.includes(kind))) &&
+        matchesFilter(
+          {
+            ...targetObjectFilter({ ...filter, subtypes: undefined, cardTypes: undefined }),
+            keywordAbilities: filter.keywordAbilities ?? null,
+          },
+          oid,
+          current,
+          object.token,
+        )
+      : matchesFilter(
+          { ...targetObjectFilter(filter), keywordAbilities: filter.keywordAbilities ?? null },
+          oid,
+          current,
+          object.token,
+        );
   if (
-    object === undefined ||
-    current === null ||
-    !matchesFilter(targetObjectFilter(filter), oid, current, object.token) ||
+    filter.excludeSubtypes?.some((subtype) => current.subtypes.includes(subtype)) === true ||
+    !matchesBaseFilter ||
     !satisfiesColorShape(current.colors, filter)
   ) {
     return false;
   }
+  if (filter.tapped === true && !object.tapped) return false;
+  if (
+    filter.historic === true &&
+    !current.cardTypes.includes('artifact') &&
+    !current.supertypes.includes('legendary') &&
+    !current.subtypes.includes('Saga')
+  ) {
+    return false;
+  }
+  if (filter.manaValueEqualsChosenX === true) {
+    if (
+      chosenX === undefined ||
+      chosenX === null ||
+      cardManaValue(copiableValuesOf(state, oid)) !== chosenX
+    ) {
+      return false;
+    }
+  }
+  if (filter.putIntoGraveyardFromBattlefieldThisTurn === true) {
+    const obj = lookupObject(state.objects, oid);
+    if (
+      obj === undefined ||
+      !state.turn.battlefieldToGraveyardThisTurn.some(
+        (entry) => entry.oid === oid && entry.incarnation === (obj.incarnation ?? 0),
+      )
+    ) {
+      return false;
+    }
+  }
+  if (filter.powerAtMostChosenX === true) {
+    if (chosenX === undefined || chosenX === null || current.power === null || current.power > chosenX) {
+      return false;
+    }
+  }
+  if (filter.faceDown === true && object.faceDown !== true) return false;
+  if (filter.colorless === true && current.colors.length !== 0) return false;
+  if (filter.plusOneCounter === true && (object.counters.plusOnePlusOne ?? 0) <= 0) return false;
+  if (filter.tapped === true && object.tapped !== true) return false;
   if (!satisfiesManaValueBound(copiableValuesOf(state, oid), filter)) return false;
+  if (filter.levelUp === true) {
+    const printed = copiableValuesOf(state, oid);
+    if (printed.kind !== 'creature' || printed.levelUp === undefined) return false;
+  }
   if (
     filter.dealtDamageThisTurn === true &&
     !(state.turn.damageSourcesThisTurn ?? []).some(
       (source) => source.oid === oid && source.incarnation === (object.incarnation ?? 0),
+    )
+  ) {
+    return false;
+  }
+  if (filter.dealtDamageToYouThisTurn === true) {
+    const you = source === undefined ? undefined : lookupObject(state.objects, source)?.controller;
+    if (
+      you === undefined ||
+      !(state.turn.damageSourcesToPlayersThisTurn ?? []).some(
+        (entry) =>
+          entry.oid === oid && entry.incarnation === (object.incarnation ?? 0) && entry.player === you,
+      )
+    ) {
+      return false;
+    }
+  }
+  if (filter.hasCounter !== undefined && counterCount(object.counters, filter.hasCounter as never) < 1) {
+    return false;
+  }
+  if (
+    filter.wasDealtDamageThisTurn === true &&
+    !(state.turn.damagedThisTurn ?? []).some(
+      (damaged) => damaged.oid === oid && damaged.incarnation === (object.incarnation ?? 0),
     )
   ) {
     return false;
@@ -132,6 +233,8 @@ export function satisfiesTargetFilter(
       return isAttacking(state, oid);
     case 'blocking':
       return isBlocking(state, oid);
+    case 'blocked':
+      return isBlocked(state, oid);
     case 'attackingOrBlocking':
       return isAttacking(state, oid) || isBlocking(state, oid);
     default:
@@ -140,16 +243,46 @@ export function satisfiesTargetFilter(
 }
 
 /** Does a card in a non-battlefield public zone satisfy its printed filter? */
-export function graveyardCardSatisfiesFilter(state: GameState, oid: ObjectId, filter: TargetFilter): boolean {
+export function publicZoneCardSatisfiesFilter(
+  state: GameState,
+  oid: ObjectId,
+  filter: TargetSlotFilter,
+  zone: 'graveyard' | 'exile',
+): boolean {
   const object = lookupObject(state.objects, oid);
-  if (object?.zone !== 'graveyard' || filter.combat !== undefined || filter.dealtDamageThisTurn !== undefined)
+  if (
+    object?.zone !== zone ||
+    filter.combat !== undefined ||
+    filter.tapped !== undefined ||
+    filter.dealtDamageThisTurn !== undefined ||
+    filter.dealtDamageToYouThisTurn !== undefined ||
+    filter.wasDealtDamageThisTurn !== undefined ||
+    filter.levelUp !== undefined
+  )
     return false;
+  if (filter.hasFlashback === true && !('flashback' in object.card && object.card.flashback !== undefined)) {
+    return false;
+  }
   const current = printedCardCharacteristics(object.card, object.owner);
   return (
-    matchesFilter(targetObjectFilter(filter), oid, current, object.token) &&
+    matchesFilter(
+      { ...targetObjectFilter(filter), keywordAbilities: filter.keywordAbilities ?? null },
+      oid,
+      current,
+      object.token,
+    ) &&
     satisfiesColorShape(current.colors, filter) &&
     satisfiesManaValueBound(object.card, filter)
   );
+}
+
+/** Does a card in a graveyard satisfy its printed filter? */
+export function graveyardCardSatisfiesFilter(
+  state: GameState,
+  oid: ObjectId,
+  filter: TargetSlotFilter,
+): boolean {
+  return publicZoneCardSatisfiesFilter(state, oid, filter, 'graveyard');
 }
 
 /**
@@ -170,21 +303,135 @@ export function graveyardCardSatisfiesFilter(state: GameState, oid: ObjectId, fi
  * so "with flying" would mean something narrower here than it means in the one
  * place the field is admitted, and one field must not have two meanings.
  */
-export function spellSatisfiesFilter(state: GameState, oid: ObjectId, filter: TargetFilter): boolean {
-  if (filter.dealtDamageThisTurn !== undefined) return false;
+export function spellSatisfiesFilter(
+  state: GameState,
+  oid: ObjectId,
+  filter: SpellFilter & KeywordAbilityFilter,
+  chooser?: PlayerId,
+): boolean {
+  if (
+    filter.tapped !== undefined ||
+    filter.dealtDamageThisTurn !== undefined ||
+    filter.dealtDamageToYouThisTurn !== undefined ||
+    filter.wasDealtDamageThisTurn !== undefined ||
+    filter.levelUp !== undefined
+  )
+    return false;
   const entry = state.stack.find((candidate) => candidate.oid === oid && candidate.ability === null);
   if (entry === undefined) return false;
   const card = spellCard(state, entry);
   if (card === null) return false;
-  const current = printedCardCharacteristics(card, entry.controller);
-  return (
-    matchesFilter(
-      targetObjectFilter(filter),
-      oid,
-      current,
-      lookupObject(state.objects, oid)?.token ?? false,
-    ) &&
-    satisfiesColorShape(current.colors, filter) &&
-    satisfiesManaValueBound(card, filter)
+  const printed = printedCardCharacteristics(card, entry.controller);
+  const extraTypes: string[] = [];
+  if (printed.cardTypes.includes('creature')) {
+    for (const bfOid of state.battlefield) {
+      const bfObj = lookupObject(state.objects, bfOid);
+      if (bfObj === undefined || bfObj.chosenCreatureType === undefined) continue;
+      if (bfObj.controller !== entry.controller) continue;
+      const bfCard = bfObj.faceCard ?? bfObj.copiableCard ?? bfObj.card;
+      if (
+        bfCard.abilities.some(
+          (ab) =>
+            ab.kind === 'static' &&
+            ab.modification.kind === 'addChosenCreatureType' &&
+            ab.modification.allZones === true,
+        )
+      ) {
+        if (
+          !printed.subtypes.includes(bfObj.chosenCreatureType) &&
+          !extraTypes.includes(bfObj.chosenCreatureType)
+        ) {
+          extraTypes.push(bfObj.chosenCreatureType);
+        }
+      }
+    }
+  }
+  const current =
+    extraTypes.length === 0 ? printed : { ...printed, subtypes: [...printed.subtypes, ...extraTypes] };
+  const matchesBaseSpellFilter =
+    filter.subtypeOrCardType === true && filter.subtypes !== undefined && filter.cardTypes !== undefined
+      ? (filter.subtypes.some((subtype) => current.subtypes.includes(subtype)) ||
+          filter.cardTypes.some((kind) => current.cardTypes.includes(kind))) &&
+        matchesFilter(
+          targetObjectFilter({ ...filter, subtypes: undefined, cardTypes: undefined }),
+          oid,
+          current,
+          lookupObject(state.objects, oid)?.token ?? false,
+        )
+      : filter.supertypeOrCardType === true &&
+          filter.supertypes !== undefined &&
+          filter.cardTypes !== undefined
+        ? (filter.supertypes.some((sup) => current.supertypes.includes(sup)) ||
+            filter.cardTypes.some((kind) => current.cardTypes.includes(kind))) &&
+          matchesFilter(
+            targetObjectFilter({ ...filter, supertypes: undefined, cardTypes: undefined }),
+            oid,
+            current,
+            lookupObject(state.objects, oid)?.token ?? false,
+          )
+        : matchesFilter(
+            targetObjectFilter(filter),
+            oid,
+            current,
+            lookupObject(state.objects, oid)?.token ?? false,
+          );
+  const allEntryTargets = [...entry.targets, ...Object.values(entry.multiTargets ?? {}).flat()].filter(
+    (t): t is NonNullable<typeof t> => t !== null,
   );
+  const matchesTargetSubject =
+    filter.targetSubject === undefined ||
+    allEntryTargets.some((t) => {
+      if (filter.targetSubject === 'youOrPermanentYouControl') {
+        if (chooser === undefined) return false;
+        if (t.kind === 'player') return t.player === chooser;
+        return t.kind === 'permanent' && characteristicsOf(state, t.oid).controller === chooser;
+      }
+      if (t.kind !== 'permanent') return false;
+      const chars = characteristicsOf(state, t.oid);
+      switch (filter.targetSubject) {
+        case 'creature':
+          return chars.cardTypes.includes('creature');
+        case 'creatureYouControl':
+          return (
+            chooser !== undefined && chars.controller === chooser && chars.cardTypes.includes('creature')
+          );
+        case 'enchantment':
+          return chars.cardTypes.includes('enchantment');
+        case 'permanentYouControl':
+          return chooser !== undefined && chars.controller === chooser;
+        case 'landYouControl':
+          return chooser !== undefined && chars.controller === chooser && chars.cardTypes.includes('land');
+        default:
+          return false;
+      }
+    });
+  const stackObj = lookupObject(state.objects, oid);
+  return (
+    filter.excludeSubtypes?.some((subtype) => current.subtypes.includes(subtype)) !== true &&
+    matchesBaseSpellFilter &&
+    matchesTargetSubject &&
+    satisfiesColorShape(current.colors, filter) &&
+    satisfiesSpellManaValue(spellManaValue(card, entry.x), filter) &&
+    (filter.hasXInManaCost !== true || ('manaCost' in card && card.manaCost.hasX)) &&
+    (filter.castFromGraveyard !== true || stackObj?.castFromGraveyard === true) &&
+    (filter.wasKicked !== true || (entry.kicked ?? 0) > 0) &&
+    (filter.noManaSpent !== true || stackObj?.noManaSpentToCast === true) &&
+    (filter.targetsPlayer !== true ||
+      entry.targets.some((target) => target !== null && target.kind === 'player')) &&
+    (filter.nthSpellCastThisTurn === undefined || entry.castOrderThisTurn === filter.nthSpellCastThisTurn) &&
+    (filter.targetsYou !== true ||
+      (chooser !== undefined && allEntryTargets.some((t) => t.kind === 'player' && t.player === chooser)))
+  );
+}
+
+/** CR 202.3e: on the stack each `{X}` in the cost counts as the chosen X, so `{X}{X}` adds twice X. */
+function spellManaValue(card: Card, x: number | null): number {
+  const symbols = 'manaCost' in card && card.manaCost.hasX ? (card.manaCost.xSymbols ?? 1) : 0;
+  return cardManaValue(card) + (x === null ? 0 : x * symbols);
+}
+
+function satisfiesSpellManaValue(value: number, filter: SpellFilter): boolean {
+  if (filter.manaValue !== undefined) return value === filter.manaValue;
+  if (filter.minManaValue !== undefined) return value >= filter.minManaValue;
+  return filter.maxManaValue === undefined || value <= filter.maxManaValue;
 }

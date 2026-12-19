@@ -33,14 +33,23 @@ import { seatPossessiveLeading, seatVerb } from '../../seat';
 import type { AskSlot } from './ask-flyout';
 import { attackPlan, attackTargeting, describeDefender } from './attack-targets';
 import type { AttackDefender } from './attack-targets';
-import { backendBoardPosition, movesBySeat, unpresentedNames, visibleObjects } from './backend-position';
+import {
+  backendBoardPosition,
+  catalogIndex,
+  movesBySeat,
+  unpresentedNames,
+  visibleObjects,
+  zoneCard,
+} from './backend-position';
 import { withoutBridgeIdentifiers } from './choice-text';
 import { attackControls, NO_STAGING } from './combat';
 import type { AttackStaging } from './combat';
 import { findInspected } from './inspect';
 import { automaticBackendPass } from './backend-auto-pass';
 import { automaticBackendMove } from './backend-auto-move';
+import { useBackendBlocks } from './backend-blocks';
 import { BackendEventLog } from './BackendEventLog';
+import { BackendOpening } from './BackendOpening';
 import {
   describeBackendOpenFailure,
   GATEWAY_STARTING_RETRY_MS,
@@ -50,16 +59,18 @@ import { onPageLeft } from './page-leave';
 import { usePassKey } from './pass-key';
 import { useCoarsePointer } from './pointer';
 import { beatOnBoard } from './beat-motion';
+import { inlineCastControls } from './cast-panel';
 import { CombatDamageMove } from './CombatDamageMove';
 import type { PlayChoice, PlayPrompt } from './prompt';
 import { choicesByObject } from './prompt';
 import { priorityFoot, priorityHolderText } from './priority';
-import { LEGAL_MOVES_LABEL, presentedBeatPanel, promptPanel } from './rail';
+import { LEGAL_MOVES_LABEL, promptPanel } from './rail';
+import { orderBackendChoices } from './choice-order';
 import { PlayContextRail } from './PlayRail';
 import { PlaySurface } from './PlaySurface';
 import { useEnumeratedSelection } from './selection';
 import { useShardPrintings } from './shard-printings';
-import type { TableSelection } from './selection';
+import type { TableSelection, TargetControl } from './selection';
 import {
   createPlaySessionController,
   type PlaySessionController,
@@ -67,8 +78,8 @@ import {
   type SessionFeed,
 } from './session-controller';
 import { stepBar } from './toolbar';
-import { usePace } from './pace-preference';
 import { useStackHold } from './stack-hold';
+import { useReadPace } from './read-pace';
 
 export const OPENING_SESSION_LABEL = 'Opening game…';
 export const SUBMITTING_MOVE_LABEL = 'Submitting move…';
@@ -173,6 +184,8 @@ function backendPrompt(
   play: PlayInteraction | undefined,
   explain: string,
   objectOids: readonly string[],
+  view?: TableView,
+  viewer?: number,
 ): PlayPrompt {
   const isStartingChoice = play?.automatic?.reason === 'local-starts';
   const playFirst = play?.automatic?.move;
@@ -238,15 +251,20 @@ function backendPrompt(
       aimedAt: option?.targets.map((target) => target.oid) ?? [],
     };
   });
+  const ordered =
+    !isStartingChoice && view !== undefined && viewer !== undefined
+      ? orderBackendChoices(choices, view, viewer)
+      : { choices, searchable: null };
   return {
     headline: isStartingChoice
-      ? 'You won the die roll'
+      ? 'Choose who plays first'
       : play?.promptRole === 'opening-hand'
         ? 'Opening hand'
         : 'Choose an action',
-    explain: isStartingChoice ? 'Choose whether to play first or second.' : explain,
-    choices,
+    explain: isStartingChoice ? '' : explain,
+    choices: ordered.choices,
     textInput: null,
+    ...(ordered.searchable === null ? {} : { searchable: ordered.searchable }),
     truncated: !decision.complete,
     truncationWarning: 'The backend capped this enumeration, so some legal moves are not listed.',
   };
@@ -331,18 +349,9 @@ function resultPanel(
   );
 }
 
-/**
- * Who won the opening roll, said from what this shell saw rather than from a
- * backend sentence, because Forge logs no coin toss and its adapter is frozen
- * under the printed admissions. The bridge asks the roll's winner who plays
- * first, so a local seat that sat through the pregame without being asked lost
- * the roll; a seat that was asked saw the answer in its own prompt.
- */
-function openingRollText(names: readonly [string, string], viewer: SeatId, active: SeatId): string {
-  const winner = names[viewer === 0 ? 1 : 0];
-  return active === viewer
-    ? `${winner} won the die roll and let you play first.`
-    : `${winner} won the die roll and ${seatVerb(winner, 'plays', 'play')} first.`;
+function openingRollText(names: readonly [string, string], active: SeatId): string {
+  const first = names[active === 0 ? 0 : 1];
+  return `${first} ${seatVerb(first, 'plays', 'play')} first`;
 }
 
 function phaseStatus(state: PlaySessionControllerState, quietMove: string | null = null): ReactNode {
@@ -428,8 +437,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
   const [opening] = useState(() => ({ backend: props.backend, table: props.table, feed: props.feed }));
   const [controller, setController] = useState<PlaySessionController | null>(null);
   const [autoPass, setAutoPass] = useState(DEFAULT_AUTO_PASS);
-  const [beats, setBeats] = useState<BeatSet>(DEFAULT_BEATS);
-  const pace = usePace();
+  const beats = DEFAULT_BEATS;
   // Every beat already shown, by key. A set rather than the last one, because a
   // stack object can be shown, covered by another and uncovered again, and it
   // was already read the first time.
@@ -446,11 +454,9 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     readonly projectionVersion: number;
     readonly text: string;
   } | null>(null);
-  // Pregame as this shell saw it: nothing yet, the opening hand without a
-  // starting choice, or the starting choice itself. Only the middle state can
-  // say the other seat won the roll; a session joined at turn one says nothing.
   const [pregame, setPregame] = useState<'unseen' | 'seen' | 'chosen'>('unseen');
   const [openingRoll, setOpeningRoll] = useState<string | null>(null);
+  const [openingDone, setOpeningDone] = useState(false);
   const coarse = useCoarsePointer();
 
   // React development StrictMode runs a setup/cleanup/setup cycle in one
@@ -507,23 +513,24 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       setPregame((seen) => (seen === 'unseen' ? 'seen' : seen));
       return;
     }
-    // Two players roll for the first turn. A pod's order is not a roll one of
-    // them lost, so there is no sentence to say about it.
     if (
-      pregame === 'seen' &&
+      pregame !== 'unseen' &&
       openingRoll === null &&
       session.view.turn.number === 1 &&
       session.view.seats.length === 2
     ) {
       setOpeningRoll(
-        openingRollText(
-          [session.view.seats[0].name, session.view.seats[1].name],
-          viewer,
-          session.view.turn.active,
-        ),
+        openingRollText([session.view.seats[0].name, session.view.seats[1].name], session.view.turn.active),
       );
     }
   }, [openingRoll, pregame, session, viewer]);
+  const openingPending =
+    !openingDone &&
+    pregame !== 'unseen' &&
+    session?.play !== undefined &&
+    session.play.turnStep !== null &&
+    session.view.turn.number === 1 &&
+    session.view.seats.length === 2;
   const routineAutomatic = session === null ? null : automaticBackendMove(session, viewer);
   const passAutomatic =
     session === null || routineAutomatic !== null ? null : automaticBackendPass(session, viewer, autoPass);
@@ -533,7 +540,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       : (observedStackBeat(session.view, viewer, beats) ??
         observedCombatBeat(session.view, session.play, beats));
   const shownBeat = proposedBeat === null || acknowledgedBeats.has(proposedBeat.key) ? null : proposedBeat;
-  const automatic = routineAutomatic ?? (shownBeat === null ? passAutomatic : null);
+  const automatic = openingPending ? null : (routineAutomatic ?? (shownBeat === null ? passAutomatic : null));
   const hiddenAutomatic = routineAutomatic ?? passAutomatic;
   // A routine adapter/controller move is not a human choice. Keep its old
   // decision hidden while the exact submission is in flight as well as during
@@ -553,12 +560,17 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     if (passId !== null) void controller?.submit(passId);
   }, [controller, passId]);
   const onContinue = useCallback((): void => {
-    if (shownBeat === null || passAutomatic === null) return;
+    if (openingPending || shownBeat === null || passAutomatic === null) return;
     const key = shownBeat.key;
     setAcknowledgedBeats((seen) => new Set([...seen, key]));
     void controller?.submit(passAutomatic);
-  }, [shownBeat, controller, passAutomatic]);
-  useStackHold(shownBeat?.kind === 'stack' ? shownBeat.key : null, pace.pace, onContinue);
+  }, [openingPending, shownBeat, controller, passAutomatic]);
+  const readPace = useReadPace();
+  useStackHold(
+    !openingPending && shownBeat?.kind === 'stack' ? shownBeat.key : null,
+    readPace.pace,
+    onContinue,
+  );
   const declaredUndo = session?.play?.undo ?? null;
   const undoId =
     state.phase === 'awaiting' &&
@@ -582,7 +594,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     });
   }, [automatic, controller, session, state.phase, undoId]);
   const passKeyNote = usePassKey({
-    pass: shownBeat === null ? (passId === null ? null : onPass) : onContinue,
+    pass: openingPending ? null : shownBeat === null ? (passId === null ? null : onPass) : onContinue,
     decisions: session?.submitted ?? 0,
   });
   const labels =
@@ -604,6 +616,8 @@ export function BackendGame(props: BackendGameProps): ReactElement {
           session.play,
           declaredPriority ? priorityHolderText(session.view.priority, names!) : interactiveDecision.prompt,
           visibleObjects(session.view).map((object) => object.oid),
+          session.view,
+          viewer,
         );
   const offered = new Set(interactiveDecision?.options.map((option) => option.id) ?? []);
   const attackerRole = session?.play?.attackers ?? null;
@@ -707,9 +721,85 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       }),
     ]),
   );
+  const targetSets =
+    interactiveDecision?.options.map((option) => option.targets.map((target) => target.oid)) ?? [];
+  const distinctTargetSets = new Set(targetSets.map((keys) => JSON.stringify([...keys].sort())));
+  const contextualTargets = new Set(
+    targetSets.length < 2
+      ? []
+      : targetSets[0]?.filter((key) => targetSets.every((keys) => keys.includes(key))),
+  );
+  const blocks = useBackendBlocks(
+    asksOutsidePriority ? interactiveDecision : null,
+    session?.play,
+    session?.submitted ?? 0,
+    (move) => {
+      void controller?.submit(move);
+    },
+  );
+  const objectActions = session?.play?.objectActions ?? [];
+  const selectingCombatant =
+    objectActions.length > 0 &&
+    objectActions.every((action) => action.category === 'combat') &&
+    targetSets.every((keys) => keys.length === 1) &&
+    distinctTargetSets.size === targetSets.length;
+  const cardDecision =
+    asksOutsidePriority &&
+    blocks === null &&
+    attackerRole === null &&
+    (objectActions.length === 0 || selectingCombatant) &&
+    (targetSets.length === 1 || distinctTargetSets.size > 1) &&
+    interactiveDecision?.options.some((option) => option.targets.length > 0) === true;
+  const [cardPick, setCardPick] = useState<{
+    readonly at: number;
+    readonly keys: readonly string[];
+    readonly choice: number | null;
+  } | null>(null);
+  const pickedCards = cardPick?.at === session?.submitted ? (cardPick?.keys ?? []) : [];
+  const selectionChoices = (prompt?.choices ?? []).map((choice) => ({
+    ...choice,
+    aimedAt: choice.aimedAt?.filter((key) => !contextualTargets.has(key)) ?? [],
+  }));
+  const cardOptions = selectionChoices.filter(
+    (choice) =>
+      (choice.aimedAt?.length ?? 0) > 0 && pickedCards.every((key) => choice.aimedAt?.includes(key)),
+  );
+  const completeCardOptions = cardOptions.filter((choice) =>
+    choice.aimedAt?.every((key) => pickedCards.includes(key)),
+  );
+  const pickedChoice =
+    (cardPick?.at === session?.submitted
+      ? selectionChoices.find((choice) => choice.index === cardPick?.choice)
+      : undefined) ?? (completeCardOptions.length === 1 ? completeCardOptions[0] : undefined);
+  function pickCard(key: string): void {
+    if (session === null) return;
+    const keys = pickedCards.includes(key) ? pickedCards.filter((one) => one !== key) : [...pickedCards, key];
+    if (!selectionChoices.some((choice) => keys.every((one) => choice.aimedAt.includes(one)))) return;
+    setCardPick({ at: session.submitted, keys, choice: null });
+  }
   const selection = useEnumeratedSelection({
     decisions: session?.submitted ?? 0,
     byObject,
+    staged: {
+      has: (key): boolean => byObject.get(key)?.length === 1 && byObject.get(key)?.[0]?.kind === 'castSpell',
+      reset: (): void => {},
+      render: (key, dismiss, cardName): ReactNode => {
+        const choice = byObject.get(key)?.[0];
+        const id = choice === undefined ? undefined : labels[choice.index]?.id;
+        if (id === undefined) return null;
+        return inlineCastControls(
+          cardName,
+          () => {
+            dismiss();
+            void controller?.submit(id);
+          },
+          dismiss,
+          null,
+          undefined,
+          key,
+        );
+      },
+    },
     onChoose: (index): void => {
       const id = labels[index]?.id;
       if (id !== undefined) void controller?.submit(id);
@@ -719,17 +809,14 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     state.phase === 'error' && state.session !== null && FATAL_SUBMIT_ERRORS.has(state.error.kind)
       ? GAME_STOPPED_TEXT
       : null;
-  const stackBeat = shownBeat?.kind === 'stack' ? shownBeat : null;
   const slot: AskSlot =
-    stackBeat !== null
+    shownBeat !== null
       ? { kind: 'board' }
-      : shownBeat !== null
-        ? { kind: 'halt' }
-        : interactiveDecision === null
-          ? state.phase === 'finished' || stopped !== null
-            ? { kind: 'report' }
-            : { kind: 'idle' }
-          : { kind: 'decision', count: labels.length };
+      : interactiveDecision === null
+        ? state.phase === 'finished' || stopped !== null
+          ? { kind: 'report' }
+          : { kind: 'idle' }
+        : { kind: 'decision', count: labels.length };
   useEffect((): void => {
     if (state.phase !== 'error' || state.session !== null) return;
     if (isGatewayStarting(state.error)) return;
@@ -778,76 +865,111 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     void controller?.close();
     props.onClose?.();
   };
+  const choosingStart =
+    session.play?.automatic?.reason === 'local-starts' && decision !== null && decision.seat === viewer;
+  if (stopped === null && result === null && (choosingStart || openingPending)) {
+    const startingLabels = choosingStart ? labelDecision(decision, session.view) : [];
+    return createElement(BackendOpening, {
+      names: session.view.seats.map((seat) => seat.name),
+      viewer,
+      selected: choosingStart ? viewer : session.view.turn.active,
+      headline: choosingStart
+        ? `${viewerName} ${seatVerb(viewerName, 'chooses', 'choose')} who plays first`
+        : openingRollText([session.view.seats[0].name, session.view.seats[1].name], session.view.turn.active),
+      choices: choosingStart ? backendPrompt(decision, startingLabels, session.play, '', []).choices : [],
+      busy: state.phase === 'submitting',
+      error: state.error?.message ?? null,
+      onChoose: (index): void => {
+        const id = startingLabels[index]?.id;
+        if (id !== undefined) void controller?.submit(id);
+      },
+      onBegin: (): void => setOpeningDone(true),
+      onClose: close,
+    });
+  }
   const combatDamage = session.play?.combatDamage ?? null;
+  const graveyardKeys = new Set((session.view.seats[viewer]?.graveyard ?? []).map((object) => object.oid));
   const decisionContent =
-    stackBeat !== null
+    shownBeat !== null
       ? null
-      : shownBeat !== null
-        ? presentedBeatPanel(shownBeat.kind, shownBeat.sentence, onContinue)
-        : interactiveDecision === null
-          ? stopped !== null
-            ? resultPanel(stopped, props.onNewGame, { onClose: close })
-            : result === null
-              ? null
-              : resultPanel(result, props.onNewGame)
-          : interactiveDecision.input === undefined
-            ? promptPanel(
-                prompt!,
-                (choice) => {
-                  if (typeof choice !== 'number') return;
-                  const id = labels[choice]?.id;
-                  if (id !== undefined) void controller?.submit(id);
-                },
-                session.submitted,
-              )
-            : createElement(
-                'section',
-                {
-                  className:
-                    combatDamage === null
-                      ? 'mtg-panel mtg-prompt'
-                      : 'mtg-panel mtg-prompt mtg-prompt--damage',
-                },
+      : interactiveDecision === null
+        ? stopped !== null
+          ? resultPanel(stopped, props.onNewGame, { onClose: close })
+          : result === null
+            ? null
+            : resultPanel(result, props.onNewGame)
+        : interactiveDecision.input === undefined
+          ? promptPanel(
+              cardDecision
+                ? {
+                    ...prompt!,
+                    choices: prompt!.choices.filter((choice) => (choice.aimedAt?.length ?? 0) > 0),
+                  }
+                : {
+                    ...prompt!,
+                    choices: prompt!.choices.filter(
+                      (choice) =>
+                        choice.kind !== 'concede' &&
+                        !(
+                          (choice.kind === 'activateAbility' || choice.kind === 'castSpell') &&
+                          choice.oids.length > 0 &&
+                          graveyardKeys.has(choice.oids[0]!)
+                        ),
+                    ),
+                  },
+              (choice) => {
+                if (typeof choice !== 'number') return;
+                const id = labels[choice]?.id;
+                if (id !== undefined) void controller?.submit(id);
+              },
+              session.submitted,
+            )
+          : createElement(
+              'section',
+              {
+                className:
+                  combatDamage === null ? 'mtg-panel mtg-prompt' : 'mtg-panel mtg-prompt mtg-prompt--damage',
+              },
+              createElement(
+                'div',
+                { className: 'mtg-panel__head' },
                 createElement(
-                  'div',
-                  { className: 'mtg-panel__head' },
-                  createElement(
-                    'span',
-                    { className: 'mtg-panel__title' },
-                    combatDamage === null ? 'Supply an answer' : 'Assign combat damage',
-                  ),
-                  createElement(
-                    'span',
-                    { className: 'mtg-panel__note' },
-                    combatDamage === null ? 'Free text' : `${String(combatDamage.total)} total`,
-                  ),
+                  'span',
+                  { className: 'mtg-panel__title' },
+                  combatDamage === null ? 'Supply an answer' : 'Assign combat damage',
                 ),
                 createElement(
-                  'div',
-                  { key: `decision-${String(session.submitted)}`, className: 'mtg-panel__body' },
-                  createElement(
-                    'p',
-                    { className: 'mtg-prompt__explain' },
-                    ...symbolizeLine(interactiveDecision.prompt),
-                  ),
-                  combatDamage === null
-                    ? createElement(TextMove, {
-                        input: interactiveDecision.input,
-                        submitting: state.phase === 'submitting',
-                        submit: (id): void => {
-                          void controller?.submit(id);
-                        },
-                      })
-                    : createElement(CombatDamageMove, {
-                        assignment: combatDamage,
-                        input: interactiveDecision.input,
-                        submitting: state.phase === 'submitting',
-                        submit: (id): void => {
-                          void controller?.submit(id);
-                        },
-                      }),
+                  'span',
+                  { className: 'mtg-panel__note' },
+                  combatDamage === null ? 'Free text' : `${String(combatDamage.total)} total`,
                 ),
-              );
+              ),
+              createElement(
+                'div',
+                { key: `decision-${String(session.submitted)}`, className: 'mtg-panel__body' },
+                createElement(
+                  'p',
+                  { className: 'mtg-prompt__explain' },
+                  ...symbolizeLine(interactiveDecision.prompt),
+                ),
+                combatDamage === null
+                  ? createElement(TextMove, {
+                      input: interactiveDecision.input,
+                      submitting: state.phase === 'submitting',
+                      submit: (id): void => {
+                        void controller?.submit(id);
+                      },
+                    })
+                  : createElement(CombatDamageMove, {
+                      assignment: combatDamage,
+                      input: interactiveDecision.input,
+                      submitting: state.phase === 'submitting',
+                      submit: (id): void => {
+                        void controller?.submit(id);
+                      },
+                    }),
+              ),
+            );
   const stepText = `${session.view.turn.phase} · ${session.view.turn.step}`;
   const fixedPriority = (askCollapsed: boolean): ReactElement =>
     priorityFoot({
@@ -859,6 +981,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       stepText,
       passAt: passId === null ? null : 0,
       onPass,
+      onContinue: shownBeat === null ? undefined : onContinue,
       keyNote: passKeyNote,
       ...(session.status === 'awaiting' && session.play !== undefined
         ? { canUndo: undoId !== null, onUndo }
@@ -881,9 +1004,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
           onAutoPass: setAutoPass,
           canYield: false,
           beats,
-          onBeats: setBeats,
-          pace: pace.pace,
-          onPace: pace.setPace,
+          readPace,
         });
   const position = backendBoardPosition(
     session.view,
@@ -891,11 +1012,125 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     [...eagerPrintings, ...shardPrintings.cards],
     session.play,
   );
+  const castSource = position.you.hand?.cards.find(
+    ({ key }) =>
+      key === selection.openKey &&
+      byObject.get(key)?.length === 1 &&
+      byObject.get(key)?.[0]?.kind === 'castSpell',
+  );
+  const cardTargeting: TargetControl | null = !cardDecision
+    ? null
+    : {
+        oid: 'card-choice',
+        stage: {
+          candidates: [
+            ...interactiveDecision!.options
+              .filter((option) => cardOptions.some((choice) => labels[choice.index]?.id === option.id))
+              .flatMap((option) =>
+                option.targets
+                  .filter((target) => !contextualTargets.has(target.oid))
+                  .map((target) => ({
+                    target: position.stack.entries.some((entry) => entry.key === target.oid)
+                      ? { kind: 'spell' as const, oid: target.oid }
+                      : { kind: 'card' as const, oid: target.oid },
+                    label: target.name,
+                  })),
+              ),
+            ...([0, 1] as const).flatMap((player) =>
+              byPlayer.has(player)
+                ? [
+                    {
+                      target: { kind: 'player' as const, player },
+                      label: session.view.seats[player]!.name,
+                    },
+                  ]
+                : [],
+            ),
+          ],
+        },
+        selected: new Set(pickedCards),
+        aim: pickCard,
+        aimSpell: pickCard,
+        aimPlayer: (player): void => {
+          const choices = byPlayer.get(player);
+          if (choices?.length === 1)
+            setCardPick({ at: session.submitted, keys: [], choice: choices[0]!.index });
+        },
+      };
+  const cardControls = !cardDecision
+    ? null
+    : createElement(
+        'div',
+        {
+          className: 'mtg-cast',
+          role: 'group',
+          'aria-label': 'Card selection',
+        },
+        createElement('p', { className: 'mtg-cast__ask', role: 'status' }, interactiveDecision!.prompt),
+        ...(completeCardOptions.length > 1 ? completeCardOptions : []).map((choice) =>
+          createElement(
+            'button',
+            {
+              key: `mode-${String(choice.index)}`,
+              type: 'button',
+              className: 'mtg-btn',
+              'aria-pressed': pickedChoice?.index === choice.index,
+              onClick: (): void =>
+                setCardPick({ at: session.submitted, keys: pickedCards, choice: choice.index }),
+            },
+            choice.label,
+          ),
+        ),
+        createElement(
+          'button',
+          {
+            key: 'confirm',
+            type: 'button',
+            className: 'mtg-btn',
+            disabled: pickedChoice === undefined,
+            onClick: (): void => {
+              if (pickedChoice !== undefined) selection.choose(pickedChoice.index);
+            },
+          },
+          'Confirm',
+        ),
+        createElement(
+          'button',
+          {
+            key: 'cancel',
+            type: 'button',
+            className: 'mtg-btn',
+            disabled: pickedCards.length === 0 && pickedChoice === undefined,
+            onClick: (): void => setCardPick(null),
+          },
+          'Clear',
+        ),
+        ...selectionChoices
+          .filter((choice) => (choice.aimedAt?.length ?? 0) === 0)
+          .map((choice) =>
+            createElement(
+              'button',
+              {
+                key: choice.index,
+                type: 'button',
+                className: 'mtg-btn',
+                'aria-pressed': pickedChoice?.index === choice.index,
+                onClick: (): void => setCardPick({ at: session.submitted, keys: [], choice: choice.index }),
+              },
+              choice.label,
+            ),
+          ),
+      );
   const tableSelection: TableSelection = {
     ...selection,
+    pickerFor: castSource === undefined ? selection.pickerFor : () => null,
+    targetBar:
+      cardControls ??
+      (castSource === undefined ? null : selection.pickerFor(castSource.key, castSource.card.name)),
     declaration: null,
     ordering: null,
-    targeting: null,
+    targeting: cardTargeting,
+    paying: interactiveDecision?.kind === 'mana-payment',
   };
   const currentUndoRefusal =
     undoRefusal?.submitted === session.submitted && undoRefusal.projectionVersion === session.view.version
@@ -915,19 +1150,19 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     { className: 'mtg-live', 'data-session-phase': state.phase },
     createElement(PlaySurface, {
       seatName: viewerName,
-      slot,
-      panel: decisionContent,
+      slot: cardDecision || blocks !== null ? { kind: 'board' } : slot,
+      panel:
+        cardDecision || blocks !== null
+          ? createElement('div', { className: 'mtg-sr-only' }, decisionContent)
+          : decisionContent,
       priority: fixedPriority,
       steps,
       stepText,
       choicesMade: session.submitted,
       decisions: session.submitted,
       events: session.events.length,
-      // A pause under a finger opens itself, as on a kernel table (`./PlayView.ts`):
-      // otherwise a shut column shows only the strip's alert, and a stack hold
-      // can end before anyone presses it to read what was played.
+      openingHand: session.play?.promptRole === 'opening-hand',
       opensItself:
-        (coarse && slot.kind === 'halt') ||
         session.play?.promptRole === 'opening-hand' ||
         session.play?.automatic?.reason === 'local-starts' ||
         asksOutsidePriority,
@@ -940,10 +1175,26 @@ export function BackendGame(props: BackendGameProps): ReactElement {
           ? createElement('p', { className: 'mtg-page-note' }, openingRoll)
           : null),
       projectionVersion: session.view.version,
-      inspect: (key): ReturnType<typeof findInspected> => findInspected(position, key),
+      inspect: (key): ReturnType<typeof findInspected> => {
+        const drawn = findInspected(position, key);
+        if (drawn !== null || key === null) return drawn;
+        const object = interactiveDecision?.options
+          .flatMap((option) => option.targets)
+          .find((target) => target.oid === key)?.object;
+        if (object === undefined) return null;
+        const card = zoneCard(object, catalogIndex([...eagerPrintings, ...shardPrintings.cards]));
+        return { ...card, art: card.art ?? null };
+      },
       contextRail: (inspected, reveal): ReactNode =>
         createElement(PlayContextRail, {
           entries: position.stack.entries,
+          onConcede:
+            session.play?.concede === undefined || session.play.concede === null
+              ? undefined
+              : () => {
+                  const id = session.play?.concede;
+                  if (id !== undefined && id !== null) void controller?.submit(id);
+                },
           history: createElement(BackendEventLog, {
             events: session.events,
             localSeat: viewerName,
@@ -957,15 +1208,17 @@ export function BackendGame(props: BackendGameProps): ReactElement {
         viewer,
         byObject,
         byPlayer,
-        selection: tableSelection,
+        selection: blocks === null ? tableSelection : { ...tableSelection, targeting: blocks.targeting },
         staging,
-        combat: attackControls(staging, (choice): void => {
-          if (typeof choice !== 'number') return;
-          const id = labels[choice]?.id;
-          if (id !== undefined) void controller?.submit(id);
-        }),
+        combat:
+          blocks?.controls ??
+          attackControls(staging, (choice): void => {
+            if (typeof choice !== 'number') return;
+            const id = labels[choice]?.id;
+            if (id !== undefined) void controller?.submit(id);
+          }),
         onResolve: passId === null ? null : onPass,
-        beat: stackBeat === null ? null : beatOnBoard(stackBeat.kind, stackBeat.sentence, onContinue),
+        beat: shownBeat === null ? null : beatOnBoard(shownBeat.kind, shownBeat.sentence, null),
       },
       onEscape: (): boolean => {
         if (selection.openKey === null) return false;

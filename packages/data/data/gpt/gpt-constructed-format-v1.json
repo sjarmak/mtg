@@ -173,7 +173,151 @@
           "count": 7
         }
       ]
+    },
+    {
+      "id": "orzhov-haunt",
+      "name": "Orzhov Haunt",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "gpt-printed-v1:0149:8e2ae5b4-2caf-4992-b2c2-64f00e9e567a",
+          "name": "Orzhov Guildmage",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0104:be1c8995-be36-43f6-9bd7-7b8712894331",
+          "name": "Blind Hunter",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0002:556e4e71-b149-49c8-8a22-83660bef57bb",
+          "name": "Belfry Spirit",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0126:f2b5813b-955b-469a-b287-65325c589b59",
+          "name": "Orzhov Pontiff",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0064:69251d44-3038-4b64-ab78-fc87f0406ba2",
+          "name": "Skeletal Vampire",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0124:3b2c5187-71c7-4801-8a76-339c67322d35",
+          "name": "Mortify",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0127:36964bbd-f068-4a69-8d6b-7e4e97938b98",
+          "name": "Pillory of the Sleepless",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0058:cd84bbb3-8b99-4e6d-b514-b094ec93eaa0",
+          "name": "Plagued Rusalka",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0108:112c47e4-5ff8-4ea0-ac14-956e4b94119a",
+          "name": "Castigate",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0159:be010c2f-06db-47e3-80bd-df3f2a21ca34",
+          "name": "Godless Shrine",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0163:f9154d2a-3fc5-4fd6-9885-a810cb6b542a",
+          "name": "Orzhov Basilica",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0287:3d8d3cd4-0f5f-4424-82ee-d8ba81da47fd",
+          "name": "Plains",
+          "count": 7
+        },
+        {
+          "physicalId": "rav-printed-v1:0295:2755f9f7-95f9-4907-8ec9-21853eb376f4",
+          "name": "Swamp",
+          "count": 9
+        }
+      ]
+    },
+    {
+      "id": "selesnya-convoke",
+      "name": "Selesnya Convoke",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "rav-printed-v1:0252:21061ce3-d098-4057-b341-c5db6ee1b6d4",
+          "name": "Selesnya Guildmage",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0239:95e5828a-3e54-4b9c-9e84-21880930f2d5",
+          "name": "Watchwolf",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0164:7193c00f-0398-485c-974d-346ee59cd4c7",
+          "name": "Fists of Ironwood",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0181:c4415070-4304-482b-b8e5-2bf689af0843",
+          "name": "Scatter the Seeds",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0183:ae199825-563e-4837-a6d2-7b009b93cd4d",
+          "name": "Siege Wurm",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0212:1c293144-df82-481d-8d24-2bdc164a355f",
+          "name": "Guardian of Vitu-Ghazi",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0016:5b8ffba3-44a9-41ce-a5a1-37413346db2f",
+          "name": "Faith's Fetters",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0165:93311f80-0d0e-4005-ba43-5dbfe438d127",
+          "name": "Gather Courage",
+          "count": 4
+        },
+        {
+          "physicalId": "gpt-printed-v1:0006:8b83d750-16d9-41e4-b823-3295c5f6b319",
+          "name": "Ghostway",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0284:794a2b79-8c55-4423-8843-7e6e96f84071",
+          "name": "Temple Garden",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0281:c5e51787-f9c9-4926-9df1-a384a3092676",
+          "name": "Selesnya Sanctuary",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0287:3d8d3cd4-0f5f-4424-82ee-d8ba81da47fd",
+          "name": "Plains",
+          "count": 6
+        },
+        {
+          "physicalId": "rav-printed-v1:0303:706be1bd-720d-4e74-b71f-568081afcab1",
+          "name": "Forest",
+          "count": 10
+        }
+      ]
     }
   ],
-  "contentSha256": "c816adf33c455c81191b017a11809297d892345381a28a6899092db679c932f4"
+  "contentSha256": "78893f80831d245f26c838a4498e211758721268c3fcc2cb9ddad2352c49449f"
 }

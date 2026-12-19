@@ -21,7 +21,7 @@ interface AttackOutcome {
 
 describe('the shared observed-backend attacker gesture in a real browser', () => {
   browserIt(
-    'stages a battlefield card and commits through the combat-band confirmation',
+    'stages a phone battlefield card and commits through the combat-band confirmation',
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mtg-backend-attack-'));
       const chromeDirectory = await mkdtemp(join(tmpdir(), 'mtg-backend-attack-chrome-'));
@@ -41,9 +41,10 @@ describe('the shared observed-backend attacker gesture in a real browser', () =>
         await chrome.client.call('Page.enable', {}, sessionId);
         await chrome.client.call(
           'Emulation.setDeviceMetricsOverride',
-          { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+          { width: 844, height: 390, deviceScaleFactor: 1, mobile: true },
           sessionId,
         );
+        await chrome.client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, sessionId);
         await chrome.client.call('Page.navigate', { url: pathToFileURL(file).href }, sessionId);
         const evaluated = await chrome.client.call(
           'Runtime.evaluate',

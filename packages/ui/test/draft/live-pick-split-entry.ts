@@ -12,9 +12,13 @@ import { parseCard } from '@mtg/dsl';
 import { DRAFTMANCER_SIMPLE_BOT_POLICY } from '@mtg/draft-export';
 import setJson from '../../../setgen/fixtures/sets/tideglass-reach.set.json';
 import { mount } from '../../src/mount';
+import { Shell } from '../../src/app/Shell';
 import { DraftRoute } from '../../src/routes/DraftRoute';
 
 const cards = (setJson as { readonly cards: readonly unknown[] }).cards.map((card) => parseCard(card));
+const withArt = new URLSearchParams(
+  (globalThis as { readonly location?: { readonly search: string } }).location?.search,
+).has('art');
 
 function Host(): ReactElement {
   const [params, setParams] = useState<Readonly<Record<string, string>>>({
@@ -27,8 +31,16 @@ function Host(): ReactElement {
   return h(DraftRoute, {
     set: { status: 'ready', cards },
     params,
+    ...(withArt
+      ? {
+          artFor: () => ({
+            src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="200"%3E%3Crect width="300" height="200" fill="tan"/%3E%3C/svg%3E',
+            alt: 'Geometry fixture',
+          }),
+        }
+      : {}),
     onSetParams: (next) => setParams((current) => ({ ...current, ...next })),
   });
 }
 
-mount('root', h('div', { className: 'mtg-shell' }, h('main', { className: 'mtg-shell__main' }, h(Host))));
+mount('root', h(Shell, { mode: 'play', sub: 'draft', onSelectMode: () => undefined, children: h(Host) }));

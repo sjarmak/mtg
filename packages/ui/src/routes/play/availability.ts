@@ -32,7 +32,7 @@ export const VS_PARAM = 'vs';
 /** `against=<deck id>`: the precon deck across the table. */
 export const AGAINST_PARAM = 'against';
 
-export type SetKind = 'kernel' | 'printed' | 'cube';
+export type SetKind = 'kernel' | 'printed' | 'cube' | 'compiled-momir' | 'battle-box';
 export type PlayFormat = SubOf<'play'>;
 
 export type Availability =
@@ -49,6 +49,8 @@ export const READY: Availability = { status: 'ready' };
 
 export const COMMANDER_UNAVAILABLE_REASON = 'Commander is not dealt yet.';
 export const MOMIR_UNAVAILABLE_REASON = 'Momir Basic is a printed format; a generated set does not deal it.';
+export const BATTLE_BOX_UNAVAILABLE_REASON =
+  'Battle Box is available through the compiled Battle Box presets.';
 export const PRINTED_DRAFT_UNAVAILABLE_REASON = 'Draft is not available for this printed format.';
 export const PRINTED_SEALED_UNAVAILABLE_REASON = 'Sealed is not available for this printed format.';
 export const PRINTED_UNLOADED_REASON = 'This printed format has not been read yet.';
@@ -126,7 +128,16 @@ export function availability(
 ): Availability {
   if (setKind === 'printed') return printedAvailability(format, opponent, facts);
   if (setKind === 'cube') return cubeAvailability(format, opponent, facts);
+  if (setKind === 'compiled-momir')
+    return format === 'momir' && opponent === 'bot'
+      ? READY
+      : unavailable('This Momir pool is only available against the on-device bot.');
+  if (setKind === 'battle-box')
+    return format === 'battle-box' && opponent === 'bot'
+      ? READY
+      : unavailable('Battle Box presets are currently available against the on-device bot.');
   if (format === 'commander') return unavailable(COMMANDER_UNAVAILABLE_REASON);
   if (format === 'momir') return unavailable(MOMIR_UNAVAILABLE_REASON);
+  if (format === 'battle-box') return unavailable(BATTLE_BOX_UNAVAILABLE_REASON);
   return opponent === 'lan' ? facts.lan : READY;
 }

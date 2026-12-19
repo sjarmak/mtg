@@ -348,6 +348,18 @@ function mechanicMatches(mechanic: DesiredMechanic, card: Card): boolean {
  * allocation in hand genuinely cannot say which cause applied. Absent a
  * decline, the vocabulary sentence is the one that is true, because the only
  * other cause records itself.
+ *
+ * # What coverage does not require
+ *
+ * Coverage is met by any one of the words a mechanic is stated in, and
+ * `mechanicMatches` never reads `triggerConditions`. A mechanic stated as
+ * `abilityKinds: ['triggered']` with `triggerConditions: ['selfDies']` is
+ * therefore covered at common by any triggered common, including one on
+ * `selfEnters`: the rule holds at the grain of the ability kind, and a trigger
+ * condition is not required to reach common. Decided 2026-12-17 (#274) to stay
+ * any-one, because tightening could only turn a set red whose ability kind is
+ * already enforced at common, and no set has been caught by the gap. The
+ * every-word reading lives in `checkMechanicsPrinted`.
  */
 export function checkMechanicCoverage(
   entries: readonly Entry[],

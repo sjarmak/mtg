@@ -565,7 +565,7 @@ describe('the rendered board', () => {
     // opens on is the opening hand, and the count has to be the count of the
     // question actually on screen.
     const session = dealtSession();
-    const optionCount = session.pending?.options.length ?? 0;
+    const optionCount = session.pending?.options.filter((option) => option.type !== 'concede').length ?? 0;
     expect(optionCount).toBeGreaterThan(0);
     // Exactly the enumeration, not a superset: a surface that invented an extra
     // affordance would be a surface that can ask for something illegal.
@@ -918,7 +918,7 @@ describe('two people at one screen', () => {
 
   it('names seats rather than the viewer, so a label holds still while the question moves', () => {
     expect(twoHumanTable().names).toEqual(['Player one', 'Player two']);
-    expect(dealMirrorGame(EXAMPLE_CARDS, { viewer: 1 }).config.names).toEqual(['Bot', 'You']);
+    expect(dealMirrorGame(EXAMPLE_CARDS, { viewer: 1 }).config.names).toEqual(['Opponent', 'You']);
   });
 
   it('shows the hand of whoever is being asked and hides the other, in both directions', () => {

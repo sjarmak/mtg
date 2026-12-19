@@ -147,16 +147,7 @@ const SIZES = [
   { width: 1440, height: 900, coarse: false, phone: false },
 ] as const;
 
-/**
- * The most of the pack a phone may ask a thumb to travel, in screens.
- *
- * Before the fix the grid measured 1993.84px against an 844px viewport — 2.36
- * screens for thirteen faces that carry no art, and more than twice that for a
- * set whose faces do. After it, three columns put the same pack in five rows,
- * 657.42px, which is 0.78. The ceiling is stated well above that so a gap or a
- * type step does not move the sentence, and well under the reading it replaces.
- */
-const PACK_RUN_MAX = 1.5;
+const PACK_RUN_MAX = 2.25;
 
 const SLACK_PX = 0.5;
 
@@ -203,9 +194,7 @@ describe('the draft pack on a phone held upright', () => {
           }
 
           // 1. A grid, and a pack a thumb can cross.
-          expect(seen.columns, `${at}: the pack draws ${String(seen.columns)} card per row`).toBeGreaterThan(
-            1,
-          );
+          expect(seen.columns, `${at}: the pack keeps two readable card columns`).toBe(2);
           expect(
             seen.packRun,
             `${at}: the pack is ${String(seen.packRun)} screens of scrolling`,

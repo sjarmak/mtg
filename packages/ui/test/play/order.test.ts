@@ -269,7 +269,7 @@ describe('the ordering model', () => {
     render(h(PlayView, { session: sessionOn(state), viewer: 0, names: SEATS, onChoose: vi.fn() }));
     // Eight rows and no confirm, because nothing is placed yet. Linear in the
     // block where the flat list was factorial in it, which is the whole bead.
-    expect(within(rail()).getAllByRole('button')).toHaveLength(9);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(8);
     expect(within(rail()).queryByRole('note')).not.toBeNull();
     // And they are drawn in the group's own order, which is what makes a row
     // findable on a board where three of them read the same words.
@@ -299,8 +299,8 @@ describe('the ordering model', () => {
     expect(orderPlan(state, SEATS, decision)).toBeNull();
 
     render(h(PlayView, { session: sessionOn(state), viewer: 0, names: SEATS, onChoose: vi.fn() }));
-    expect(within(rail()).getAllByRole('button')).toHaveLength(2);
-    expect(within(rail()).getByRole('button', { name: 'Concede' })).not.toBeNull();
+    expect(within(rail()).getAllByRole('button')).toHaveLength(1);
+    expect(within(rail()).queryByRole('button', { name: 'Concede' })).toBeNull();
   });
 
   it('places a blocker on the first press and takes it back on the second', () => {
@@ -385,7 +385,7 @@ describe('the completeness walk', () => {
     // button is Clear, which arrives with the first placement.
     expect(within(rail()).queryByRole('note')).not.toBeNull();
     expect(rows(group)).toHaveLength(3);
-    expect(within(rail()).getAllByRole('button')).toHaveLength(5);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(4);
     expect(accessibleName(rowFor(group, first.oid))).toBe(`${first.name}, damage 1 of 3`);
     expect(onChoose).not.toHaveBeenCalled();
 

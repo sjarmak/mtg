@@ -116,7 +116,7 @@ function mount(): ElementLike {
 }
 
 function faces(screen: ElementLike): readonly ElementLike[] {
-  const found = screen.querySelectorAll('.mtg-thumbs > .mtg-card');
+  const found = screen.querySelectorAll('.mtg-thumbs--pack .mtg-card');
   return Array.from({ length: found.length }, (_, index) => {
     const face = found[index];
     if (face === undefined) throw new Error('a pack face went missing');

@@ -103,7 +103,7 @@
  * width pressure and the DOM text behind it stays whole, so what a screen reader
  * and a voice control get does not depend on the window's width.
  */
-import { createElement, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { AutoPassSettings, BeatSet, Step, TurnSide } from '@mtg/kernel';
 import { DEFAULT_BEATS, NO_BEATS, PHASE_OF, STEPS, STOPPABLE_STEPS, stepShowsBeat } from '@mtg/kernel';
@@ -329,11 +329,18 @@ function rowMark(row: TurnSide, state: StopState, stoppable: boolean): ReactElem
   );
 }
 
+const COMPACT_STEP_LABELS: Readonly<Partial<Record<Step, string>>> = {
+  beginCombat: 'Begin',
+  firstStrikeDamage: '1st hit',
+  endCombat: 'End cbt',
+};
+
 function node(props: PhaseBarProps, step: Step, announce: (text: string) => void): ReactElement {
   const state = stopStateOf(props.settings, step);
   const stoppable = isStoppable(step);
   const beats = props.beats ?? DEFAULT_BEATS;
   const beating = stepShowsBeat(step, beats);
+  const compact = COMPACT_STEP_LABELS[step];
   const shared = {
     key: step,
     className: 'mtg-phasebar__node',
@@ -363,11 +370,11 @@ function node(props: PhaseBarProps, step: Step, announce: (text: string) => void
           )
         : null,
       createElement('span', { key: 'text', className: 'mtg-phasebar__text' }, stepAbbreviation(step)),
-      step === 'firstStrikeDamage'
+      compact !== undefined
         ? createElement(
             'span',
             { key: 'compact', className: 'mtg-phasebar__text mtg-phasebar__compact' },
-            '1st hit',
+            compact,
           )
         : null,
     ),
@@ -476,19 +483,6 @@ function paceToggle(
   );
 }
 
-interface PhaseBounds {
-  readonly left: number;
-  readonly right: number;
-}
-
-interface PhaseScroller {
-  readonly clientWidth: number;
-  readonly scrollWidth: number;
-  scrollLeft: number;
-  getBoundingClientRect(): PhaseBounds;
-  querySelector(selector: string): { getBoundingClientRect(): PhaseBounds } | null;
-}
-
 export function PhaseBar(props: PhaseBarProps): ReactElement {
   /*
    * What the last press did, for a screen reader.
@@ -502,71 +496,17 @@ export function PhaseBar(props: PhaseBarProps): ReactElement {
    * sentence standing rather than narrating a press nobody made.
    */
   const [announced, setAnnounced] = useState('');
-  const nodes = useRef<HTMLDivElement>(null);
-  const { onBeats, onPace, tail = null, step: currentStep } = props;
-  useLayoutEffect(() => {
-    const row = nodes.current as PhaseScroller | null;
-    if (row === null || currentStep === null) return;
-    // The wide table wraps. The phone strip scrolls; don't scroll the table or
-    // move focus when the active phase moves out of the strip's viewport.
-    const reveal = (): void => {
-      if (row.clientWidth === 0 || row.scrollWidth <= row.clientWidth) return;
-      const active = row.querySelector('[aria-current="step"]')?.getBoundingClientRect();
-      if (active === undefined) return;
-      const visible = row.getBoundingClientRect();
-      if (active.left < visible.left) row.scrollLeft += Math.floor(active.left - visible.left);
-      else if (active.right > visible.right) row.scrollLeft += Math.ceil(active.right - visible.right);
-    };
-    reveal();
-    // Opening Game details narrows the strip without advancing the game.
-    const { ResizeObserver: Observer } = globalThis as {
-      readonly ResizeObserver?: new (callback: () => void) => {
-        observe(target: PhaseScroller): void;
-        disconnect(): void;
-      };
-    };
-    if (Observer === undefined) return;
-    let width = row.clientWidth;
-    const observer = new Observer(() => {
-      if (row.clientWidth === width) return;
-      width = row.clientWidth;
-      reveal();
-    });
-    observer.observe(row);
-    return () => {
-      observer.disconnect();
-    };
-  }, [currentStep]);
+  const { onBeats, onPace, tail = null } = props;
   return createElement(
     'div',
     { className: 'mtg-phasebar', role: 'group', 'aria-label': PHASE_BAR_LABEL },
-    // The turn, at the left-hand end, where Magic Online writes it. It is
-    // `flex: none` in the sheet for the reason the toggle at the other end is:
-    // the thirteen steps are the part that gives under width pressure, and a
-    // turn label clipped to an ellipsis would be a fact nobody can read.
     props.head ?? null,
-    // The steps are their own element rather than direct children of the group,
-    // because they are the part that has to give under width pressure: thirteen
-    // columns that keep their words and wrap when the row runs out.
-    //
-    // The bar's own two controls are *inside* that element, which is `mtg-t9n7`
-    // and is the whole of it. Beside it they were `flex: none` siblings of a
-    // `flex: 1 1 0` row, so they took their width off the steps before the steps
-    // wrapped, and the shortfall then landed on every wrapped line rather than
-    // on one: 105.8px of bar at 1024x768 against 69.9 before the pace control
-    // existed, which is 32px of table, which is where four browser gates went
-    // red (a mana tile clipped by 15.1px, a type line 2.2px under its floor, a
-    // combat face 1.7px under its ceiling). Inside the row they wrap with it and
-    // cost a short third line instead of a slice of all three.
-    //
-    // On a short table only the nodes scroll; the controls keep their own
-    // space rather than covering the rightmost readable phase label.
     createElement(
       'div',
       { className: 'mtg-phasebar__steps' },
       createElement(
         'div',
-        { className: 'mtg-phasebar__nodes', ref: nodes },
+        { className: 'mtg-phasebar__nodes' },
         ...STEPS.map((step) => node(props, step, setAnnounced)),
       ),
       onBeats === undefined && onPace === undefined && tail === null

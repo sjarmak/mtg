@@ -43,6 +43,32 @@ there against `b0c21d81...` here.
 | token printings file        | `2d37ac8adbaf3088f48d114bbde5f2c227327b8436f244efbfc56235d185e9fa` |
 | display metadata file       | `99726bd1e7e2ebb55b6438d382a5e38d18bd821d58cb7b2c3861eb20c5758ee4` |
 
+## Constructed pilot decks
+
+`gtc-constructed-format-v1.json` ships four decks: the unchanged Boros Battalion,
+Orzhov Extort and Simic Evolve lists plus Gruul Bloodrush. The addition was built
+through decklab's handoff provider using the approved ChatGPT
+`openai/gpt-6.1-sol` subscription with no API spend. All four lists have 60 cards,
+exactly 24 lands, pass the calibrated conditional color-source floors and contain
+only installed Forge-admitted printings. Gruul has 15 red sources against a floor
+of 13 and 17 green sources against a floor of 15.
+
+Fresh serial Forge games completed on the installed admission for candidate
+`f101f33185e27e6e4ace0fc732ccac7cd5dd6be07dba2edc0df3c33fd8d30aa8`.
+Finalization with that receipt reproduced the candidate byte-for-byte. Requests,
+answers, artifacts, candidate and receipts are retained under
+`out/constructed-variety/gtc/` on ds-5090. No admission, bridge or adapter changed
+in this addition. Earlier Gruul and Orzhov runs hit the mana-payment failure fixed
+before this proof; neither failed in the final run. Dimir Cipher was not built
+and is not shipped.
+
+| Archetype | Forge proof |
+| --- | --- |
+| Boros Battalion | Completed, 113 decisions |
+| Gruul Bloodrush | Completed, 220 decisions |
+| Orzhov Extort | Completed, 166 decisions |
+| Simic Evolve | Completed, 237 decisions |
+
 ## Rebuilding
 
 The source pin is `data/cache/gtc-rtr-20260919-source-pin/` (the MTGJSON and

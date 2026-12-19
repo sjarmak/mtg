@@ -64,6 +64,11 @@ describe('the take-back on the play surface', () => {
 
     const control = screen.getByRole('button', { name: UNDO_LABEL });
     expect(attr(control, 'data-available')).toBe('true');
+    expect(attr(control, 'title')).toBe(UNDO_LABEL);
+    const icon = (
+      control as unknown as { querySelector(s: string): { textContent: string | null } | null }
+    ).querySelector('.mtg-undo__icon');
+    expect(icon?.textContent).toBe('↶');
 
     fireEvent.click(control);
 

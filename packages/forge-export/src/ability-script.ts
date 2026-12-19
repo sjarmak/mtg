@@ -37,6 +37,7 @@ import type {
 import {
   abilityLineReminder,
   assertNever,
+  canonicalJson,
   counterPhrase,
   effectUsesRevealedCardManaValue,
   effectUsesPaidDiscardManaValue,
@@ -64,8 +65,10 @@ import {
   isEnchantedLandBecomesTappedMillAbility,
   isLayeredStaticModification,
   isOptionalDrawThenDiscardAbility,
+  isExtortAbility,
   isOptionalDiscardThenDrawAbility,
   isOpponentCreatureDiesReturnAbility,
+  isReturnOwnedCreatureUnlessOpponentPaysLifeAbility,
   isPluralSourceLinkedReturnAbility,
   isRegenerationAbility,
   isSelfTransformAbility,
@@ -138,6 +141,68 @@ function staticPlayerRuleScript(
   path: string,
 ): AbilityScriptResult {
   switch (ability.rule) {
+    case 'winInsteadOfEmptyLibraryDraw':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ Draw | ActiveZones$ Battlefield | ValidPlayer$ You | IsPresent$ Card.YouOwn | PresentZone$ Library | PresentCompare$ EQ0 | ReplaceWith$ Win | Description$ ${description}`,
+            'SVar:Win:DB$ WinsGame | Defined$ You',
+          ],
+          tokens: [],
+        },
+      };
+    case 'doubleCreatedTokens': {
+      const variable = `DoubleTokens${path.replace(/[^A-Za-z0-9]/g, '_')}`;
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ CreateToken | ActiveZones$ Battlefield | ValidToken$ Card.YouCtrl | ReplaceWith$ ${variable} | Description$ ${description}`,
+            `SVar:${variable}:DB$ ReplaceToken | Type$ Amount`,
+          ],
+          tokens: [],
+        },
+      };
+    }
+    case 'castSpellsOnlyAsSorcery':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ CantBeCast | ValidCard$ Card | Caster$ Opponent | OnlySorcerySpeed$ True | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'cantDrawMoreThanOneCardEachTurn':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ CantDraw | ValidPlayer$ ${ability.players === 'eachPlayer' ? 'Player' : 'Opponent'} | DrawLimit$ 1 | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'cantCastMoreThanOneSpellEachTurn':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ CantBeCast | ValidCard$ Card | Caster$ Player | NumLimitEachTurn$ 1 | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'cantPlayLands':
+      return {
+        ok: true,
+        value: {
+          lines: [`S:Mode$ CantPlayLand | ValidCard$ Land | ValidPlayer$ You | Description$ ${description}`],
+          tokens: [],
+        },
+      };
     case 'cantAttackWithCreaturesIfCastSpellThisTurn':
       return {
         ok: true,
@@ -222,6 +287,17 @@ function staticPlayerRuleScript(
           tokens: [],
         },
       };
+    case 'creatureCardsToGraveyardAreExiled':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ Moved | ActiveZones$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Creature+!token+OppOwn | ReplaceWith$ Exile | Description$ ${description}`,
+            'SVar:Exile:DB$ ChangeZone | Hidden$ True | Origin$ All | Destination$ Exile | Defined$ ReplacedCard',
+          ],
+          tokens: [],
+        },
+      };
     case 'cardsOrTokensToGraveyardAreExiled':
       return {
         ok: true,
@@ -264,6 +340,105 @@ function staticPlayerRuleScript(
           tokens: [],
         },
       };
+    case 'playWithHandRevealed':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Player.Opponent | Revealed$ Hand | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'nonartifactSpellsHaveImprovise':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Card.nonArtifact+YouOwn | AffectedZone$ Hand,Stack,Graveyard,Exile,Library | AddKeyword$ Improvise | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'creaturesEnterTapped':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ Moved | ValidCard$ Creature.OppCtrl | Destination$ Battlefield | ReplaceWith$ ETBTapped | Description$ ${description}`,
+            'SVar:ETBTapped:DB$ Tap | Defined$ ReplacedCard | ETB$ True',
+          ],
+          tokens: [],
+        },
+      };
+    case 'playLandsFromGraveyard':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Land.YouOwn | AffectedZone$ Graveyard | MayPlay$ True | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'artifactOrCreatureEtbTriggersAdditionalTime':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Panharmonicon | ValidCause$ Artifact,Creature | ValidMode$ ChangesZone | Origin$ Any | Destination$ Battlefield | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'spellsCostMoreOnOpponentsTurn':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ RaiseCost | ValidCard$ Card | Type$ Spell | Activator$ Player.NonActive | Amount$ 3 | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'creaturesPowerThreeOrMoreDontUntap':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Creature.powerGE3 | AddHiddenKeyword$ CARDNAME doesn't untap during your untap step. | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'creaturesPowerGreaterThanHandCantAttack':
+      return {
+        ok: true,
+        value: {
+          lines: [`S:Mode$ CantAttack | ValidCard$ Creature.powerGTX | Description$ ${description}`],
+          tokens: [],
+        },
+      };
+    case 'untapAtMostTwoPermanentsWhileUntapped':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Player | UntapLimit$ 2 | CheckSVar$ Untapped | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
+    case 'exileToAvoidLosingSetStartingLife':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ GameLoss | ValidPlayer$ You | ActiveZones$ Battlefield | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
     case 'attackControllerOrPlaneswalkersTaxedByControlledEnchantments':
       return {
         ok: true,
@@ -275,13 +450,157 @@ function staticPlayerRuleScript(
           tokens: [],
         },
       };
+    case 'playAdditionalLand':
+    case 'playLandsFromTopOfLibrary':
+    case 'playLandsAndCastSpellsFromLinkedExile':
+    case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
+    case 'preventAllDamageDuringYourTurn':
+    case 'opponentsCantCastSameNameAsLinkedExile':
+    case 'spellsCantBeCountered':
+    case 'artifactsAndCreaturesEnterTapped':
+    case 'attackControllerOrPlaneswalkersTaxedByOne':
+    case 'lookAtTopOfLibrary':
+    case 'castInstantOrSorcerySpellsFromTopOfLibrary':
+    case 'planeswalkersYouControlHaveHexproof':
+    case 'controllerCantLose':
+    case 'castSpellsWithWubrgAlternativeCost':
+    case 'activatePlaneswalkerLoyaltyAbilitiesTwiceEachTurn':
+    case 'spellsCostMorePerOtherSpellCastThisTurn':
+    case 'multiManaLandsProduceColorless':
+    case 'doubleControlledSubtypeEntryTriggers':
+    case 'playOneOfEachPermanentTypeFromGraveyardEachTurn':
+    case 'lookAtTopLibraryAndOpponentsFaceDown':
+    case 'extraPlusOneCounterOnCreatures':
+    case 'untapPlusOneCreaturesDuringEachOtherPlayersUntapStep':
+    case 'exileSelfAndTakeExtraTurnInsteadOfGraveyard':
+    case 'cantCastOrActivateFromGraveyards':
+    case 'assignCombatDamageEqualToToughness':
+    case 'mustAttackWithAtLeastOneCreature':
+    case 'opponentsSpellsTargetingSubtypeCostMore':
+    case 'opponentsAbilitiesTargetingSubtypeCostMore':
+    case 'opponentArtifactsEnterTapped':
+    case 'preventOneDamageFromOpponentSourcesToYou':
+    case 'preventOneDamageToControlledPlaneswalkers':
+    case 'graveyardCreatureAbilitiesCostOneLess':
+    case 'spendManaOfAnyTypeForCreatureSpells':
+    case 'cyclingCostsZeroWithSevenInHand':
+    case 'playersCantGetCounters':
+    case 'permanentsCantHaveCountersPutOnThem':
+    case 'minusOneCountersOnYourCreaturesMinusOne':
+    case 'noncombatDamageToOpponentCreaturesAsMinusOneCounters':
+    case 'flyingCreaturesCantAttackYou':
+    case 'worship':
+    case 'islandsDontUntap':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_CAST_PERMISSION_FILTER',
+            cardId,
+            `${path}.rule`,
+            'additional land plays and playing lands from the library have no source-proven Forge spelling',
+          ),
+        ],
+      };
+    case 'untapCreaturesAndLandsDuringEachOtherPlayersUntapStep':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.rule`,
+            "untapping during other players' untap steps has no source-proven Forge spelling",
+          ),
+        ],
+      };
+    case 'castCreatureSpellsFromTopOfLibrary':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_CAST_PERMISSION_FILTER',
+            cardId,
+            `${path}.rule`,
+            'casting from the top of the library has no source-proven Forge spelling',
+          ),
+        ],
+      };
+    case 'spellsCostMoreToCast':
+    case 'untapArtifactsDuringEachOtherPlayersUntapStep':
+    case 'cantGetPoisonCounters':
+    case 'creaturesYouControlCantHaveMinusOneMinusOneCounters':
+    case 'cantLoseForZeroOrLessLife':
+    case 'damageToYouAsThoughInfectWhenLifeZeroOrLess':
+    case 'creaturesOpponentsControlEnterTapped':
+    case 'artifactsCreaturesAndLandsOpponentsControlEnterTapped':
+    case 'onceEachTurnFreeCastUpToSourceTimeCounters':
+    case 'onceEachTurnFreeCastFromExile':
+    case 'onceEachTurnPayLifeInsteadOfManaCost':
+    case 'triggeredAbilitiesTriggerAdditionalTime':
+    case 'playersCantActivatePlaneswalkerLoyaltyAbilities':
+    case 'playersHaveNoMaximumHandSize':
+    case 'creaturesYouControlUntapEachOtherUntapStep':
+    case 'nonlandPermanentsAndSpellsAreEnchantments':
+    case 'noncombatDamageToOpponentPlusTwo':
+    case 'creaturesYouControlBasePtEqualCreatureCount':
+    case 'creatureSpellsYouControlHaveConvoke':
+    case 'attackControllerOrPlaneswalkersTaxedPhyrexianWhite':
+    case 'cantCastSpellsWithNameAsLinkedExile':
+    case 'equipmentYouControlHaveEquipZero':
+    case 'instantAndSorcerySpellsHaveRebound':
+    case 'opponentsCantCauseYouToSacrifice':
+    case 'opponentsCantActivateCreatureAbilities':
+    case 'opponentsCantCastSpellsOfChosenColor':
+    case 'lookAtTopCardOfLibraryAnyTime':
+    case 'replaceDrawWithTutor':
+    case 'creatureCardsCantEnterFromGraveyardsOrLibraries':
+    case 'cantCastSpellsFromGraveyardsOrLibraries':
+    case 'nonHumanWerewolvesCantTransform':
+    case 'chosenNameSpellsCantBeCast':
+    case 'mayPayZeroForFilteredSpells':
+    case 'doubleExtraDraws':
+    case 'opponentsCantCastChosenName':
+    case 'attackControllerOrPlaneswalkersTaxed':
+    case 'blockTaxed':
+    case 'creaturesEnteringDontCauseTriggers':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_CAST_PERMISSION_FILTER',
+            cardId,
+            `${path}.rule`,
+            `static player rule "${ability.rule}" has no source-proven Forge spelling`,
+          ),
+        ],
+      };
+    case 'opponentsSpellsAndAbilitiesCantCauseSacrifice':
+    case 'lifeTotalCantChange':
+    case 'cantSearchLibraries':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_CAST_PERMISSION_FILTER',
+            cardId,
+            `${path}.rule`,
+            `${ability.rule} has no source-proven Forge spelling`,
+          ),
+        ],
+      };
     default:
       return assertNever(ability.rule, 'staticPlayerRuleScript');
   }
 }
 
 /** Forge master uses two event replacements for Platinum Angel's one line. */
-function staticGameRuleScript(ability: StaticGameRuleAbility, description: string): AbilityScriptResult {
+function staticGameRuleScript(
+  ability: StaticGameRuleAbility,
+  description: string,
+  cardId: string,
+  path: string,
+): AbilityScriptResult {
   switch (ability.rule) {
     case 'controllerCantLoseAndOpponentsCantWin':
       return {
@@ -294,11 +613,30 @@ function staticGameRuleScript(ability: StaticGameRuleAbility, description: strin
           tokens: [],
         },
       };
+    case 'controllerCantWinAndOpponentsCantLose':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `R:Event$ GameWin | ActiveZones$ Battlefield | ValidPlayer$ You | Layer$ CantHappen | Description$ ${description}`,
+            `R:Event$ GameLoss | ActiveZones$ Battlefield | ValidPlayer$ Opponent | Layer$ CantHappen | Secondary$ True | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
     case 'playersCantGainLife':
       return {
         ok: true,
         value: {
           lines: [`S:Mode$ CantGainLife | ValidPlayer$ Player | Description$ ${description}`],
+          tokens: [],
+        },
+      };
+    case 'opponentsCantGainLife':
+      return {
+        ok: true,
+        value: {
+          lines: [`S:Mode$ CantGainLife | ValidPlayer$ Opponent | Description$ ${description}`],
           tokens: [],
         },
       };
@@ -321,6 +659,91 @@ function staticGameRuleScript(ability: StaticGameRuleAbility, description: strin
           tokens: [],
         },
       };
+    case 'creaturesEnteringDontTrigger':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ DisableTriggers | ValidCause$ Creature | ValidMode$ ChangesZone | Origin$ Any | Destination$ Battlefield | Description$ ${description}`,
+            'SVar:NonStackingEffect:True',
+          ],
+          tokens: [],
+        },
+      };
+    case 'graveyardCreatureCardsHaveScavenge':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.rule`,
+            'granting scavenge to graveyard cards has no exported Forge spelling',
+          ),
+        ],
+      };
+    case 'aurasOnControlledPermanentsHaveUmbraArmor':
+    case 'opponentLifeGainBecomesLifeLoss':
+    case 'opponentsHexproofCreaturesCanBeTargeted':
+    case 'mayLookAtLinkedExiledCards':
+    case 'skipExtraTurns':
+    case 'assignCombatDamageByToughness':
+    case 'noncreatureSpellsMv4OrMoreCantBeCast':
+    case 'noncreatureSpellsWithXCantBeCast':
+    case 'activateCreatureAbilitiesAsThoughHaste':
+    case 'greatestManaValueCreaturesHaveProtectionFromEachColor':
+    case 'counteredSpellsExiledAndPlayableFree':
+    case 'preventDamageToOtherControlledCreaturesPutCounters':
+    case 'preventSpellDamageToOpponentCreateElementalTokens':
+    case 'preventNoncombatDamageToYouAndGainLife':
+    case 'skipYourDrawStep':
+    case 'controllerMaxOneSpellPerTurn':
+    case 'playCardsExiledWithSource':
+    case 'oddEvenParityHaste':
+    case 'oddEvenParityEnterTapped':
+    case 'graveyardCreatureKeywordsOnSelf':
+    case 'preventCombatDamageToAttackingCreaturesYouControl':
+    case 'playersCantDrawCards':
+    case 'creaturesEnteringDontCauseTriggers':
+    case 'noncreatureNonEquipmentArtifactsAreEquipment':
+    case 'opponentsMaxHandSizeReducedBySeven':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.rule`,
+            `static game rule "${ability.rule}" has no exported Forge spelling`,
+          ),
+        ],
+      };
+    case 'playersCantPayLifeOrSacrificeCreaturesForCosts':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_CAST_PERMISSION_FILTER',
+            cardId,
+            `${path}.rule`,
+            'playersCantPayLifeOrSacrificeCreaturesForCosts has no source-proven Forge spelling',
+          ),
+        ],
+      };
+    case 'creaturesAssignCombatDamageByToughness':
+    case 'castSpellsExiledWithSource':
+    case 'redInstantSorcerySpellsHaveLifelink':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.rule`,
+            `${ability.rule} has no exported Forge spelling`,
+          ),
+        ],
+      };
     default:
       return assertNever(ability.rule, 'staticGameRuleScript');
   }
@@ -338,22 +761,112 @@ type ParamResult =
     }
   | { readonly ok: false; readonly rejections: readonly TranspileRejection[] };
 
-type EquipCombatKind = Exclude<AttachModification['kind'], LayeredStaticModification['kind']>;
+type EquipCombatKind = Exclude<
+  AttachModification['kind'],
+  | LayeredStaticModification['kind']
+  | 'grantSacrificeDamageAbility'
+  | 'grantSacrificeSourceDamageAbility'
+  | 'grantUpkeepDrawAbility'
+  | 'loseKeyword'
+  | 'preventAllNoncombatDamage'
+  | 'doesNotUntap'
+  | 'grantTapDamageAbility'
+  | 'grantBecomesTargetOfSpellDamageAbility'
+  | 'setColorAndAddSubtype'
+  | 'statBonusPerSameNameAsLinkedExile'
+  | 'canAttackAsThoughNoDefender'
+  | 'grantScryAbility'
+  | 'cantBeBlockedExceptBySubtype'
+  | 'equippedSubtypeStatBonus'
+  | 'grantTapDamageAbilities'
+  | 'preventDamageToEquipped'
+  | 'asLongAsEquippedCreatureIsSubtype'
+  | 'doubleEquippedCombatDamage'
+  | 'copyEquippedNonManaActivatedAbility'
+  | 'cantBeBlockedByFilter'
+  | 'grantPowerTeamPumpAbility'
+  | 'allCreatureTypes'
+  | 'grantDefender'
+  | 'addCreatureType'
+  | 'yourTurnStatBonus'
+  | 'asLongAsEquippedHost'
+  | 'redirectControllerDamageToEquipped'
+  | 'statBonusPerSelfCounter'
+  | 'statBonusPerControlledColors'
+  | 'opponentsCantCastDuringYourTurnWhileAttached'
+>;
 type EquipCombatModification = Extract<AttachModification, { kind: EquipCombatKind }>;
 
-const FORGE_EQUIP_COMBAT_MODE: Readonly<Record<EquipCombatKind, string>> = {
-  cantBeBlocked: 'CantBlockBy',
+const FORGE_EQUIP_COMBAT_RULE: Readonly<
+  Record<
+    EquipCombatKind,
+    { readonly mode: string; readonly scopeParam: string; readonly extra?: readonly [string, string][] }
+  >
+> = {
+  cantBlock: { mode: 'CantBlock', scopeParam: 'ValidCard' },
+  cantBeBlocked: { mode: 'CantBlockBy', scopeParam: 'ValidAttacker' },
+  canBlockAdditionalCreature: {
+    mode: 'Continuous',
+    scopeParam: 'Affected',
+    extra: [['CanBlockAmount', '1']],
+  },
+  attacksEachCombatIfAble: {
+    mode: 'MustAttack',
+    scopeParam: 'ValidCreature',
+  },
+  grantKeywordIfHostHasSubtype: {
+    mode: 'Continuous',
+    scopeParam: 'Affected',
+  },
+  nonbasicLandwalk: {
+    mode: 'Continuous',
+    scopeParam: 'Affected',
+    extra: [['AddKeyword', 'Landwalk:Nonbasic']],
+  },
+  cantBeBlockedBySubtypes: {
+    mode: 'CantBlockBy',
+    scopeParam: 'ValidAttacker',
+  },
 };
 
 function isEquipCombatModification(
   modification: AttachModification,
 ): modification is EquipCombatModification {
-  return !isLayeredStaticModification(modification);
+  return (
+    modification.kind !== 'grantSacrificeDamageAbility' &&
+    modification.kind !== 'grantSacrificeSourceDamageAbility' &&
+    modification.kind !== 'grantUpkeepDrawAbility' &&
+    modification.kind !== 'loseKeyword' &&
+    modification.kind !== 'preventAllNoncombatDamage' &&
+    modification.kind !== 'canAttackAsThoughNoDefender' &&
+    modification.kind !== 'grantScryAbility' &&
+    modification.kind !== 'cantBeBlockedExceptBySubtype' &&
+    modification.kind !== 'equippedSubtypeStatBonus' &&
+    modification.kind !== 'grantTapDamageAbilities' &&
+    modification.kind !== 'grantTapDamageAbility' &&
+    modification.kind !== 'preventDamageToEquipped' &&
+    modification.kind !== 'asLongAsEquippedCreatureIsSubtype' &&
+    modification.kind !== 'doubleEquippedCombatDamage' &&
+    modification.kind !== 'copyEquippedNonManaActivatedAbility' &&
+    modification.kind !== 'cantBeBlockedByFilter' &&
+    modification.kind !== 'grantPowerTeamPumpAbility' &&
+    modification.kind !== 'allCreatureTypes' &&
+    modification.kind !== 'grantDefender' &&
+    modification.kind !== 'addCreatureType' &&
+    modification.kind !== 'yourTurnStatBonus' &&
+    modification.kind !== 'asLongAsEquippedHost' &&
+    modification.kind !== 'redirectControllerDamageToEquipped' &&
+    modification.kind !== 'statBonusPerSelfCounter' &&
+    modification.kind !== 'statBonusPerControlledColors' &&
+    modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached' &&
+    !isLayeredStaticModification(modification)
+  );
 }
 
 function equipCombatLine(modification: EquipCombatModification, description: readonly ForgeParam[]): string {
-  return `S:${renderModeAbility(FORGE_EQUIP_COMBAT_MODE[modification.kind], [
-    ...params(['ValidAttacker', FORGE_EQUIPPED_AFFECTED]),
+  const rule = FORGE_EQUIP_COMBAT_RULE[modification.kind];
+  return `S:${renderModeAbility(rule.mode, [
+    ...params([rule.scopeParam, FORGE_EQUIPPED_AFFECTED], ...(rule.extra ?? [])),
     ...description,
   ])}`;
 }
@@ -380,21 +893,36 @@ function statDelta(delta: number): string {
 }
 
 function affectedFor(ability: StaticAbility): string {
+  if (ability.scope === 'pairedCreatures') {
+    throw new Error('staticParams refuses a soulbond pair before an Affected selector is asked for');
+  }
+  if (ability.scope === 'creaturesOpponentsControl') {
+    throw new Error(
+      'staticParams refuses an opponents-creatures static before an Affected selector is asked for',
+    );
+  }
   const base =
-    ability.scope === 'allLands'
-      ? 'Land'
-      : ability.scope === 'allCreatures'
-        ? 'Creature'
-        : ability.scope === 'landsYouControl'
-          ? 'Land.YouCtrl'
-          : FORGE_STATIC_AFFECTED[ability.scope];
-  if (ability.filter === undefined) return ability.subtype === null ? base : `${base}+${ability.subtype}`;
+    ability.scope === 'allPermanents'
+      ? 'Permanent'
+      : ability.scope === 'allLands'
+        ? 'Land'
+        : ability.scope === 'allCreatures'
+          ? 'Creature'
+          : ability.scope === 'landsYouControl'
+            ? 'Land.YouCtrl'
+            : ability.scope === 'permanentsYouControl'
+              ? 'Permanent.YouCtrl'
+              : ability.scope === 'otherPermanentsYouControl'
+                ? 'Permanent.Other+YouCtrl'
+                : FORGE_STATIC_AFFECTED[ability.scope];
+  if (ability.filter === undefined)
+    return ability.subtype === null ? base : `${base}${base.includes('.') ? '+' : '.'}${ability.subtype}`;
   const filtered = forgeFilteredTargets('Creature', ability.filter, 'qualifier');
   if (filtered === null) throw new Error('StaticScopeFilterSchema admitted an unmapped Forge filter');
   const scopeQualifiers =
-    ability.scope === 'creaturesYouControl'
+    ability.scope === 'creaturesYouControl' || ability.scope === 'permanentsYouControl'
       ? ['YouCtrl']
-      : ability.scope === 'otherCreaturesYouControl'
+      : ability.scope === 'otherCreaturesYouControl' || ability.scope === 'otherPermanentsYouControl'
         ? ['Other', 'YouCtrl']
         : [];
   const qualifiers = [...(ability.subtype === null ? [] : [ability.subtype]), ...scopeQualifiers];
@@ -402,10 +930,14 @@ function affectedFor(ability: StaticAbility): string {
     ability.filter.tapped === true
       ? filtered.map((member) => (member.includes('.') ? `${member}+tapped` : `${member}.tapped`))
       : filtered;
+  const attackingFiltered =
+    ability.filter.attacking === true
+      ? tappedFiltered.map((member) => (member.includes('.') ? `${member}+attacking` : `${member}.attacking`))
+      : tappedFiltered;
   const tokenFiltered =
     ability.filter.token === true
-      ? tappedFiltered.map((member) => (member.includes('.') ? `${member}+token` : `${member}.token`))
-      : tappedFiltered;
+      ? attackingFiltered.map((member) => (member.includes('.') ? `${member}+token` : `${member}.token`))
+      : attackingFiltered;
   return [
     ...(ability.filter.orSelf ? ['Card.Self'] : []),
     ...tokenFiltered.map((member) =>
@@ -463,15 +995,40 @@ function modificationParams(
     case 'grantKeywordAbilities': {
       const grants = modification.grants.map((grant) => {
         if (grant.kind === 'landwalk') return `Landwalk:${grant.landType}`;
+        if (grant.kind === 'defender') return 'Defender';
+        if (grant.kind === 'ward') return `Ward:${forgeManaCost(grant.mana)}`;
         if (grant.kind === 'protection') {
+          const q = grant.quality;
           const quality =
-            grant.quality.kind === 'color' ? FORGE_COLOR_WORDS[grant.quality.color] : grant.quality.subtype;
+            q.kind === 'color'
+              ? FORGE_COLOR_WORDS[q.color]
+              : q.kind === 'subtype'
+                ? q.subtype
+                : q.kind === 'chosenCreatureType'
+                  ? 'ChosenType'
+                  : q.kind === 'cardType'
+                    ? `${q.cardType.charAt(0).toUpperCase()}${q.cardType.slice(1)}`
+                    : q.kind === 'multicolored'
+                      ? 'multicolored'
+                      : 'colored spells';
           return `Protection from ${quality}`;
         }
         return FORGE_GRANTABLE_KEYWORDS[grant.keyword];
       });
       return { ok: true, params: params(['AddKeyword', grants.join(' & ')]) };
     }
+    case 'grantActivatedAbility':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.ability`,
+            'a layer-6 activated-ability grant to a soulbond pair has no source-proven Forge script',
+          ),
+        ],
+      };
     case 'grantTriggeredAbility':
       return {
         ok: false,
@@ -484,6 +1041,7 @@ function modificationParams(
           ),
         ],
       };
+    case 'grantManaAbility':
     case 'grantAnyColorManaAbility':
       return {
         ok: false,
@@ -498,6 +1056,47 @@ function modificationParams(
       };
     case 'addSubtype':
       return { ok: true, params: params(['AddType', modification.subtype]) };
+    case 'becomesArtifactCreature':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.kind`,
+            'a conditional self-animation of an artifact has no exported Forge spelling',
+          ),
+        ],
+      };
+    case 'notACreature':
+    case 'addChosenCreatureType':
+    case 'statBonusPerSharedCreatureType':
+    case 'addChosenBasicLandType':
+    case 'grantKeywordToCombatPartners':
+    case 'loseAndCantHaveKeyword':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.kind`,
+            'a conditional noncreature type removal has no exported Forge spelling',
+          ),
+        ],
+      };
+    case 'gainActivatedAbilitiesOfOtherCreaturesWithCounter':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.kind`,
+            'dynamic activated-ability copying has no exported Forge spelling yet',
+          ),
+        ],
+      };
     case 'definePt':
       return {
         ok: false,
@@ -522,10 +1121,18 @@ function modificationParams(
     case 'doubleDamage':
     case 'doubleLifeGain':
     case 'doublePlusOnePlusOneCountersOnCreaturesYouControl':
+    case 'addCountersOnControlledPermanents':
+    case 'addCountersOnYou':
     case 'damageCannotReduceControllerLifeBelow':
     case 'discardedByOpponentEntersBattlefield':
+    case 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard':
+    case 'otherCreaturesYouControlEnterWithCountersEqualToPower':
     case 'preventDamageToSelfAndRemoveCounters':
+    case 'preventDamageToYouFromOpponentSources':
+    case 'shuffleIntoLibraryInsteadOfGraveyard':
+    case 'exileInsteadOfDying':
     case 'preventCombatDamage':
+    case 'cantTransform':
       return {
         ok: false,
         rejections: [
@@ -539,6 +1146,10 @@ function modificationParams(
       };
     case 'canBlockAnyNumber':
       return { ok: true, params: params(['CanBlockAny', 'True']) };
+    case 'assignCombatDamageAsThoughUnblocked':
+      return { ok: true, params: params(['AssignCombatDamageAsUnblocked', 'True']) };
+    case 'canBlockAdditionalCreature':
+      return { ok: true, params: params(['CanBlockAmount', String(modification.count ?? 1)]) };
     // Forge writes a combat restriction as its own `S:Mode$` line, so it can
     // never be a param on the shared `Mode$ Continuous` line this function
     // builds for. Every one a DSL-valid card can print is written before this:
@@ -574,12 +1185,18 @@ function modificationParams(
     case 'attacksEachCombatIfAble':
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
+    case 'cantBeBlockedExceptBySubtype':
     case 'cantBeBlockedByFilter':
     case 'cantBeBlockedByLowerPowerThanSource':
+    case 'cantBeBlockedByMoreThanOne':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
+    case 'cantAttackUnlessDefendingPlayerControlsLandType':
     case 'canAttackAsThoughNoDefender':
+    case 'cantBeBlockedExceptByMinBlockers':
+    case 'cantAttackUnlessDefendingControls':
+    case 'cantAttackDuringExtraTurns':
       return {
         ok: false,
         rejections: [
@@ -617,6 +1234,89 @@ function modificationParams(
         ok: true,
         params: params(['AddPower', 'AffectedX']),
         supportingLines: ['SVar:AffectedX:Count$CardNumColors'],
+      };
+    case 'addCardType':
+      return {
+        ok: true,
+        params: params(['AddType', 'Artifact']),
+        supportingLines: [],
+      };
+    case 'cantHaveCounters':
+      return {
+        ok: true,
+        params: params(['CantPutCounter', 'All']),
+        supportingLines: [],
+      };
+    case 'becomesBasicLandType':
+      return {
+        ok: true,
+        params: params(['SetType', modification.landType]),
+        supportingLines: [],
+      };
+    case 'preventDamagePutMinusOneCounters':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            'preventDamagePutMinusOneCounters has no exact Forge export yet',
+          ),
+        ],
+      };
+    case 'hasActivatedAbilitiesOfLinkedExile':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            'hasActivatedAbilitiesOfLinkedExile has no exact Forge export yet',
+          ),
+        ],
+      };
+    case 'addColorsAndCreatureType':
+    case 'cantBlockSubtype':
+    case 'cantBeBlockedByKeyword':
+    case 'selfDamageCantBePrevented':
+    case 'doubleDamageToOpponentsAndPreventHalfToYou':
+    case 'preventCombatDamageToSelfAndExileTopLibrary':
+    case 'hasActivatedAbilitiesOfExiledCreatureCards':
+    case 'mayChooseNotToUntap':
+    case 'gainsActivatedAbilitiesFromAllGraveyardCreatures':
+    case 'landsWithCounterAreCreatures':
+    case 'removeKeywordAbility':
+    case 'statBonusFromLinkedExile':
+    case 'statBonusOfChosenColor':
+    case 'cantBeBlockedExceptByCount':
+    case 'doesNotUntap':
+    case 'reduceActivatedAbilityCost':
+    case 'preventDamageToYouAndCreaturesYouControl':
+    case 'opponentsCreaturesEnterTapped':
+    case 'addDamageFromControlledSources':
+    case 'cantBlockWithPowerAtMost':
+    case 'grantSacrificeSourceDamageAbility':
+    case 'nonbasicLandwalk':
+    case 'cantBeBlockedBySubtypes':
+    case 'ifSelfWouldDiePutOnBottomOfLibrary':
+    case 'creaturesYouControlEnterAsCopyOfSelf':
+    case 'subtypeCombatDamageToPlayerMillsInstead':
+    case 'doesNotUntapDuringUntapStep':
+    case 'preventDamageToYouFromCreatures':
+    case 'animateOtherNonAuraEnchantments':
+    case 'cantBeBlockedExceptByAtLeast':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.modification`,
+            `static modification "${modification.kind}" has no Forge mapping yet`,
+          ),
+        ],
       };
     default:
       return assertNever(modification, 'modificationParams');
@@ -746,6 +1446,63 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
           ['PresentCompare', `GE${condition.atLeast}`],
         ),
       };
+    case 'controlsAnotherNontokenSubtype':
+      return {
+        ok: true,
+        params: params(
+          ['IsPresent', `${condition.subtype}.Other+YouCtrl+nonToken`],
+          ['PresentCompare', 'GE1'],
+        ),
+      };
+    case 'controlsCreatureWithCounters': {
+      const counterTypes = FORGE_COUNTER_TYPES[condition.counter];
+      if (counterTypes === null || counterTypes.length !== 1) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              cardId,
+              `${path}.counter`,
+              'this counter condition has no single exact Forge counter type',
+            ),
+          ],
+        };
+      }
+      return {
+        ok: true,
+        params: params(
+          ['IsPresent', `Creature.YouCtrl+counters_GE${String(condition.atLeast)}_${counterTypes[0]}`],
+          ['PresentCompare', 'GE1'],
+        ),
+      };
+    }
+    case 'devotionLessThan':
+    case 'anyGraveyardAtLeast':
+    case 'lessLifeThanOpponent':
+    case 'fewerCreaturesThanOpponent':
+    case 'selfIsEnchanted':
+    case 'controlsNamedPermanents':
+    case 'castHistoricSpellThisTurn':
+    case 'selfBlockedByAtLeast':
+    case 'sourceNotKicked':
+    case 'sourceHasSubtype':
+    case 'controlsOrGraveyardHasSubtype':
+    case 'controllerGainedLifeThisTurn':
+    case 'noCreatureDiedUnderYourControlThisTurn':
+    case 'castNoncreatureSpellThisTurn':
+    case 'yourTurnBeforeAttackers':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.kind`,
+            'a devotion threshold static condition has no exported Forge spelling',
+          ),
+        ],
+      };
     case 'anyCreatureHasCounter': {
       const counterTypes = FORGE_COUNTER_TYPES[condition.counter];
       if (counterTypes === null || counterTypes.length !== 1) {
@@ -787,6 +1544,35 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
         params: params(['CheckSVar', 'X'], ['SVarCompare', `GE${String(condition.atLeast)}`]),
         supportingLines: ['SVar:X:PlayerCountOpponents$HighestCardsInGraveyard'],
       };
+    case 'landEnteredThisTurn':
+    case 'controlledCreatureEnteredLastTurn':
+    case 'duringYourTurn':
+    case 'duringOtherPlayersTurns':
+    case 'castFromGraveyard':
+    case 'controllerLifeAtLeastStartingPlus':
+    case 'selfAttacking':
+    case 'lostLifeLastTurn':
+    case 'controllerCastSpellThisTurn':
+    case 'opponentOwnsCardInExile':
+    case 'controllerLifeBelowStarting':
+    case 'controlsAllGreatestPowerCreatures':
+    case 'didntActivateLoyaltyAbilityThisTurn':
+    case 'defendingPlayerControlsNoneOfSubtypes':
+    case 'triggeringPermanentIsCreature':
+    case 'targetHasCounter':
+    case 'isMonarch':
+    case 'opponentIsMonarch':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            `${path}.kind`,
+            'this turn-history condition has no exact Forge mapping yet',
+          ),
+        ],
+      };
     case 'opponentUndamagedThisTurn':
       return {
         ok: true,
@@ -810,6 +1596,22 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     // Before this, Elderscale Wurm exported two definitions of `X` and Forge
     // enforced whichever it read last, which is the collision
     // `appendAbilityLines` now refuses outright (`mtg-9111`).
+    case 'sourceKicked':
+    case 'tributeNotPaid':
+    case 'controllerAttackedThisTurn':
+    case 'creatureDiedThisTurn':
+    case 'controllerPermanentLeftThisTurn':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            'this turn-history condition has no exact Forge export',
+          ),
+        ],
+      };
     case 'controllerLifeAtLeast':
       return {
         ok: true,
@@ -821,6 +1623,24 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
         ok: true,
         params: params(['CheckSVar', 'YourLife'], ['SVarCompare', `LT${String(condition.fewerThan)}`]),
         supportingLines: ['SVar:YourLife:Count$YourLifeTotal'],
+      };
+    case 'controllerLifeAtMost':
+      return {
+        ok: true,
+        params: params(['CheckSVar', 'YourLife'], ['SVarCompare', `LE${String(condition.atMost)}`]),
+        supportingLines: ['SVar:YourLife:Count$YourLifeTotal'],
+      };
+    case 'opponentLifeAtMost':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            'opponent life threshold condition has no exact Forge export yet',
+          ),
+        ],
       };
     case 'controllerLibraryAtLeast':
       return {
@@ -905,12 +1725,37 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
       };
     }
     case 'controlsNoneOfSubtypes':
+      if (condition.another === true) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              cardId,
+              path,
+              'a control check that excludes the source has no single source-proven Forge IsPresent spelling',
+            ),
+          ],
+        };
+      }
       return {
         ok: true,
         params: params(
           ['IsPresent', condition.subtypes.map((subtype) => `${subtype}.YouCtrl`).join(',')],
           ['PresentCompare', 'EQ0'],
         ),
+      };
+    case 'selfNotPairedWithSoulbond':
+      return {
+        ok: false,
+        rejections: [
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            cardId,
+            path,
+            'a soulbond pair condition has no source-proven Forge selector',
+          ),
+        ],
       };
     case 'selfCounterCountBelow': {
       const counterTypes = FORGE_COUNTER_TYPES[condition.counter];
@@ -958,6 +1803,95 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
         supportingLines: [`SVar:X:Count$CardCounters.${counterTypes[0]}`],
       };
     }
+    case 'selfUntapped':
+      return { ok: true, params: params(['IsPresent', 'Card.Self+untapped']) };
+    case 'selfDidntAttackThisTurn':
+      return { ok: true, params: params(['IsPresent', 'Card.Self+!attackedThisTurn']) };
+    case 'enchantedCreaturePowerAtLeast':
+    case 'enchantedCreatureUntapped':
+    case 'controlsCreatureWithCounter':
+    case 'selfIsMonstrous':
+    case 'selfIsRenowned':
+    case 'selfIsEquipped':
+    case 'manaColorSpent':
+    case 'selfNotEquipped':
+    case 'defendingPlayerIsPoisoned':
+    case 'opponentPoisoned':
+    case 'opponentNotPoisoned':
+    case 'selfPowerAtLeast':
+    case 'controlsAnyLandSubtype':
+    case 'controlsCreaturePowerAtLeast':
+    case 'handSizeEquals':
+    case 'controlsLegendaryCreature':
+    case 'selfTapped':
+    case 'controlsDifferentNamedLandsAtLeast':
+    case 'hasCitysBlessing':
+    case 'selfIsCreature':
+    case 'defendingPlayerIsYou':
+    case 'selfEnteredThisTurnOrControlsBasicLand':
+    case 'selfDevouredCreature':
+    case 'wasForetold':
+    case 'castFromExile':
+    case 'controlsCommander':
+    case 'descendedThisTurn':
+    case 'opponentDiscardedThisTurn':
+    case 'noCreatureDiedThisTurn':
+    case 'noCreatureAttackedThisTurn':
+    case 'sourceWasCast':
+    case 'castOrActivatedFromGraveyardThisTurn':
+    case 'triggeringPlayerHandAtLeast':
+    case 'twoOrMorePlayersLost':
+    case 'notYourTurn':
+    case 'moreLifeThanOpponent':
+    case 'controllerLifeEquals':
+    case 'secondCreatureSpellThisTurn':
+    case 'controlsMoreCreaturesThanSpellController':
+    case 'topLibraryCardType':
+    case 'controllerDidntLoseLifeThisTurn':
+    case 'controllerDrewCardsThisTurnAtLeast':
+    case 'opponentLostLifeThisTurnAtLeast':
+    case 'castFromHand':
+    case 'controlsAnotherSubtype':
+    case 'controlsAnotherSubtypeOrSubtype':
+    case 'controllerGraveyardAtLeast':
+    case 'controlsPlaneswalkerSubtype':
+    case 'eachPlayerHasNoCardsInHand':
+    case 'controlledCreaturesTotalPowerAtLeast':
+    case 'anyLibraryAtMost':
+    case 'opponentDealtDamageThisTurnAtLeast':
+    case 'attackedWithCreaturesThisTurnAtLeast':
+    case 'sourceExiledCardsAtLeast':
+    case 'wonLastClash':
+      return {
+        ok: false,
+        rejections: [
+          rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'this condition has no exact Forge export'),
+        ],
+      };
+    case 'controlsCreatureWithGreatestPower':
+    case 'sourcePowerAtLeast':
+    case 'enchantedPermanentTapped':
+    case 'opponentHadAnotherLandEnterThisTurn':
+    case 'defendingPlayerControlsArtifact':
+    case 'controllerLifeGainedThisTurnAtLeast':
+    case 'controllerLifeAtLeastStartingLife':
+    case 'selfHasKeywordAbility':
+    case 'controlsCreatureNamed':
+    case 'controlsNoCreatureNamed':
+    case 'enchantedEquipmentAttachedToCreature':
+    case 'spellMastery':
+    case 'opponentControlsMoreLands':
+    case 'controlsAnotherNamedPermanent':
+    case 'selfEnteredThisTurn':
+    case 'selfDealtDamageAtLeastThisTurn':
+    case 'lastTurnSpellsAtLeastByOnePlayer':
+    case 'sourceAndOthersAttackedThisCombat':
+      return {
+        ok: false,
+        rejections: [
+          rejection('UNMAPPED_EFFECT_KIND', cardId, path, `${condition.kind} has no exact Forge export yet`),
+        ],
+      };
     default:
       return assertNever(condition, 'conditionParams');
   }
@@ -1071,6 +2005,14 @@ function combatRestriction(ability: StaticAbility): {
         mode: 'CantBlockBy',
         params: params(['ValidAttacker', affected()], ['ValidBlocker', `Creature.${modification.subtype}`]),
       };
+    case 'cantBeBlockedExceptBySubtype':
+      return {
+        mode: 'CantBlockBy',
+        params: params(
+          ['ValidAttacker', affected()],
+          ['ValidBlocker', `Creature.non${modification.subtype}`],
+        ),
+      };
     case 'cantBeBlockedByFilter': {
       const blockers = forgeFilteredTargets('Creature', modification.blocker, 'qualifier');
       if (blockers === null) return null;
@@ -1090,12 +2032,59 @@ function combatRestriction(ability: StaticAbility): {
         supportingLines: ['SVar:X:Count$CardPower'],
       };
     }
+    case 'cantBeBlockedByMoreThanOne':
+      return {
+        mode: 'Continuous',
+        params: params(['Affected', affected()], ['AddKeyword', 'CantBeBlockedByAmount GT1']),
+      };
     default:
       return null;
   }
 }
 
 function staticParams(ability: StaticAbility, index: number, cardId: string, path: string): ParamResult {
+  if (ability.scope === 'pairedCreatures') {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_TARGET_RESTRICTION',
+          cardId,
+          `${path}.scope`,
+          'a soulbond pair has no source-proven Forge Affected selector',
+        ),
+      ],
+    };
+  }
+  if (ability.scope === 'creaturesOpponentsControl') {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_TARGET_RESTRICTION',
+          cardId,
+          `${path}.scope`,
+          'an opponents-creatures static scope has no Forge script form here',
+        ),
+      ],
+    };
+  }
+  if (
+    ability.filter !== undefined &&
+    forgeFilteredTargets('Creature', ability.filter, 'qualifier') === null
+  ) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_TARGET_RESTRICTION',
+          cardId,
+          `${path}.filter`,
+          'this static scope filter has no source-proven Forge Affected selector',
+        ),
+      ],
+    };
+  }
   let body: ParamResult;
   const combat = combatRestriction(ability);
   if (combat !== null) {
@@ -1295,6 +2284,67 @@ function triggerEffectChain(
   return { rejections, tokens, supportingLines, bodies, spellings, cleansRemembered };
 }
 
+export interface ChapterScriptBody {
+  readonly executeName: string;
+  readonly lines: readonly string[];
+  readonly tokens: readonly TokenSpec[];
+}
+
+export type ChapterScriptResult =
+  | { readonly ok: true; readonly value: ChapterScriptBody }
+  | { readonly ok: false; readonly rejections: readonly TranspileRejection[] };
+
+/**
+ * CR 714.2: transpiles one Saga chapter ability into the named `DB$` SVar
+ * chain referenced by `K:Chapter:<N>:<SVar1>,<SVar2>,...`.
+ */
+export function transpileChapterAbility(
+  ability: TriggeredAbility,
+  index: number,
+  cardId: string,
+  path: string,
+  cardName: string,
+  sourceKind?: Parameters<typeof renderEffectList>[2],
+): ChapterScriptResult {
+  const firstPass = triggerEffectChain(
+    ability,
+    index,
+    cardId,
+    path,
+    false,
+    undefined,
+    `DBChapter${index + 1}`,
+  );
+  const counted = readsResolutionCount(firstPass.spellings);
+  const built = counted
+    ? triggerEffectChain(ability, index, cardId, path, true, undefined, `DBChapter${index + 1}`)
+    : firstPass;
+  if (built.rejections.length > 0) return { ok: false, rejections: built.rejections };
+  const first = built.bodies[0];
+  if (first === undefined) {
+    return {
+      ok: false,
+      rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'a chapter ability carries no effect')],
+    };
+  }
+  const description = renderEffectList(ability.effects, cardName, sourceKind).join(' ');
+  const firstWithDescription = first.rendered.includes('SpellDescription$')
+    ? first
+    : { ...first, rendered: `${first.rendered} | SpellDescription$ ${description}` };
+  const bodies = [
+    firstWithDescription,
+    ...built.bodies.slice(1),
+    ...(built.cleansRemembered
+      ? [{ name: `DBChapter${index + 1}Cleanup`, rendered: renderSubAbility(RESOLUTION_COUNT_CLEANUP) }]
+      : []),
+  ];
+  const lines = [...renderNamedSubAbilityChain(bodies), ...built.supportingLines];
+  return {
+    ok: true,
+    value: { executeName: first.name, lines, tokens: built.tokens },
+  };
+}
+
 /** Forge's source-attested `Mode$ Always` grammar for a typed state trigger. */
 function stateTriggerScript(
   ability: StateTriggeredAbility,
@@ -1312,6 +2362,19 @@ function stateTriggerScript(
     return {
       ok: false,
       rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'a state trigger carries no effect')],
+    };
+  }
+  if (ability.condition.kind === 'selfLoyaltyAtMost') {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.condition`,
+          'selfLoyaltyAtMost state trigger has no Forge mapping',
+        ),
+      ],
     };
   }
   const counterTypes = FORGE_COUNTER_TYPES[ability.condition.counter];
@@ -1389,6 +2452,56 @@ function triggerScript(
   cardId: string,
   path: string,
 ): AbilityScriptResult {
+  if (ability.tappedLandIsNonbasic === true)
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'a nonbasic-land mana trigger has no source-proven Forge ValidCard selector',
+        ),
+      ],
+    };
+  if (ability.condition === 'selfDealsCombatDamageToPlayer' && ability.triggeringPlayerIsOpponent === true)
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'a damage-to-an-opponent trigger has no source-proven Forge ValidTarget selector',
+        ),
+      ],
+    };
+  if (
+    (ability.condition === 'youCastThisSpell' || ability.spellIsColorless === true) &&
+    canonicalJson(ability) !==
+      canonicalJson({
+        kind: 'triggered',
+        condition: ability.condition,
+        ...(ability.condition === 'youCastSpell' ? { spellIsColorless: true } : {}),
+        effects: [
+          {
+            kind: 'exileTarget',
+            target: { kind: 'targetPermanent', count: 1, filter: { colors: ['W', 'U', 'B', 'R', 'G'] } },
+          },
+        ],
+      })
+  )
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'self-cast and colorless-cast export require the exact optional colored permanent exile trigger',
+        ),
+      ],
+    };
   if (isGuildFeudAbility(ability)) {
     return {
       ok: true,
@@ -1509,6 +2622,19 @@ function triggerScript(
         ],
         tokens: [],
       },
+    };
+  }
+  if (isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(ability)) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          path,
+          'an owned-creature death return unless target opponent pays life has no exported Forge spelling',
+        ),
+      ],
     };
   }
   if (isOpponentCreatureDiesReturnAbility(ability)) {
@@ -1784,6 +2910,25 @@ function triggerScript(
       },
     };
   }
+  if (isExtortAbility(ability)) {
+    return {
+      ok: false,
+      rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'Extort has no exact Forge mapping yet')],
+    };
+  }
+  if (ability.declinedEffects !== undefined) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.declinedEffects`,
+          'an "if you don\'t" branch has no exact Forge mapping yet',
+        ),
+      ],
+    };
+  }
   if (ability.optionalControllerPayment !== undefined) {
     const discard = ability.effects[0];
     if (discard?.kind !== 'discardCards') {
@@ -1830,7 +2975,14 @@ function triggerScript(
     }
     const delayedName = `Trig${index + 1}DelayedCounter`;
     const putName = `Trig${index + 1}PutCounter`;
-    const mode = FORGE_TRIGGER_MODES[ability.condition].map(([key, value]) => `${key}$ ${value}`).join(' | ');
+    const delayedModes = FORGE_TRIGGER_MODES[ability.condition];
+    if (!delayedModes) {
+      return {
+        ok: false,
+        rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'No exact Forge mode for this trigger')],
+      };
+    }
+    const mode = delayedModes.map(([key, value]) => `${key}$ ${value}`).join(' | ');
     const optional = ability.optional === true ? ' | OptionalDecider$ You' : '';
     return {
       ok: true,
@@ -1971,43 +3123,85 @@ function triggerScript(
                 ['ValidCard', `${ability.landSubtype}.YouCtrl`],
                 ['TriggerZones', ability.triggerZone === 'graveyard' ? 'Graveyard' : 'Battlefield'],
               ]
-            : ability.condition === 'youCastSpell' && ability.castFromGraveyardByAnyPlayer === true
+            : ability.condition === 'youCastSpell' && ability.spellIsColorless === true
               ? [
                   ['Mode', 'SpellCast'],
-                  ['ValidCard', 'Card.wasCastFromGraveyard'],
+                  ['ValidCard', 'Card.Colorless'],
+                  ['ValidActivatingPlayer', 'You'],
                   ['TriggerZones', 'Battlefield'],
                 ]
-              : ability.condition === 'youCastSpell' && ability.spellSharesChosenColors === true
+              : ability.condition === 'youCastSpell' && ability.castFromGraveyardByAnyPlayer === true
                 ? [
                     ['Mode', 'SpellCast'],
-                    ['ValidCard', 'Card.AnyChosenColor'],
-                    ['ValidActivatingPlayer', 'You'],
+                    ['ValidCard', 'Card.wasCastFromGraveyard'],
+                    ['TriggerZones', 'Battlefield'],
                   ]
-                : ability.condition === 'youCastSpell' && ability.spellColors !== undefined
+                : ability.condition === 'youCastSpell' && ability.castFromGraveyard === true
                   ? [
                       ['Mode', 'SpellCast'],
-                      [
-                        'ValidCard',
-                        ability.spellColors.map((color) => `Card.${FORGE_COLOR_PROPERTIES[color]}`).join(','),
-                      ],
+                      ['ValidCard', 'Card.wasCastFromGraveyard+OwnedBy You'],
                       ['ValidActivatingPlayer', 'You'],
                       ['TriggerZones', 'Battlefield'],
                     ]
-                  : ability.condition === 'youCastSpell' && ability.spellIsMulticolored === true
+                  : ability.condition === 'youCastSpell' && ability.spellSharesChosenColors === true
                     ? [
                         ['Mode', 'SpellCast'],
-                        ['ValidCard', 'Card.MultiColor'],
+                        ['ValidCard', 'Card.AnyChosenColor'],
                         ['ValidActivatingPlayer', 'You'],
-                        ['TriggerZones', 'Battlefield'],
                       ]
-                    : ability.condition === 'selfDealsCombatDamageToPlayer' &&
-                        ability.includesNoncombatDamage === true
-                      ? FORGE_TRIGGER_MODES.selfDealsCombatDamageToPlayer.filter(
-                          ([key]) => key !== 'CombatDamage',
-                        )
-                      : ability.condition === 'structured'
-                        ? ability.event && forgeStructuredTrigger(ability.event)
-                        : FORGE_TRIGGER_MODES[ability.condition];
+                    : ability.condition === 'youCastSpell' && ability.spellColors !== undefined
+                      ? [
+                          ['Mode', 'SpellCast'],
+                          [
+                            'ValidCard',
+                            ability.spellColors
+                              .map((color) => `Card.${FORGE_COLOR_PROPERTIES[color]}`)
+                              .join(','),
+                          ],
+                          ['ValidActivatingPlayer', 'You'],
+                          ['TriggerZones', 'Battlefield'],
+                        ]
+                      : ability.condition === 'youCastSpell' && ability.spellIsHistoric === true
+                        ? [
+                            ['Mode', 'SpellCast'],
+                            ['ValidCard', 'Card.Historic'],
+                            ['ValidActivatingPlayer', 'You'],
+                            [
+                              'TriggerZones',
+                              ability.triggerZone === 'graveyard' ? 'Graveyard' : 'Battlefield',
+                            ],
+                          ]
+                        : ability.condition === 'youCastSpell' && ability.spellWasKicked === true
+                          ? [
+                              ['Mode', 'SpellCast'],
+                              ['ValidCard', 'Card.kicked'],
+                              ['ValidActivatingPlayer', 'You'],
+                              ['TriggerZones', 'Battlefield'],
+                            ]
+                          : ability.condition === 'youCastSpell' && ability.spellIsMulticolored === true
+                            ? [
+                                ['Mode', 'SpellCast'],
+                                ['ValidCard', 'Card.MultiColor'],
+                                ['ValidActivatingPlayer', 'You'],
+                                ['TriggerZones', 'Battlefield'],
+                              ]
+                            : ability.condition === 'selfDealsCombatDamageToPlayer' &&
+                                ability.includesNoncombatDamage === true
+                              ? FORGE_TRIGGER_MODES.selfDealsCombatDamageToPlayer?.filter(
+                                  ([key]) => key !== 'CombatDamage',
+                                )
+                              : ability.condition === 'anotherControlledCreatureSubtypeEnters' &&
+                                  ability.creatureSubtype !== undefined
+                                ? [
+                                    ['Mode', 'ChangesZone'],
+                                    ['Origin', 'Any'],
+                                    ['Destination', 'Battlefield'],
+                                    ['ValidCard', `${ability.creatureSubtype}.Other+YouCtrl`],
+                                    ['TriggerZones', 'Battlefield'],
+                                  ]
+                                : ability.condition === 'structured'
+                                  ? ability.event && forgeStructuredTrigger(ability.event)
+                                  : FORGE_TRIGGER_MODES[ability.condition];
   if (!primaryMode) {
     return {
       ok: false,
@@ -2236,6 +3430,16 @@ function activationCostRejections(
       ),
     );
   }
+  if (cost.exileFromGraveyard !== undefined) {
+    found.push(
+      rejection(
+        'UNMAPPED_ACTIVATION_COST_FILTER',
+        cardId,
+        `${path}.cost.exileFromGraveyard`,
+        'exiling cards from a graveyard as an activation cost has no Forge export mapping',
+      ),
+    );
+  }
   if (cost.removeCounter !== undefined) {
     const counterTypes = FORGE_COUNTER_TYPES[cost.removeCounter.counter];
     if (counterTypes === null || counterTypes.length !== 1) {
@@ -2277,6 +3481,7 @@ function forgeActivationCost(cost: ActivationCost): string {
       ? []
       : [`SubCounter<${cost.removeCounter.count}/${removedCounterTypes[0]}>`]),
     ...(cost.sacrificeSelf ? ['Sac<1/CARDNAME>'] : []),
+    ...(cost.discardSelf ? ['Discard<1/CARDNAME>'] : []),
     ...(cost.exileSelf ? ['Exile<1/CARDNAME>'] : []),
     ...(cost.exileControlledInstantOrSorcerySpell === true
       ? ['ExileFromStack<1/Spell.Instant+YouCtrl;Spell.Sorcery+YouCtrl/instant or sorcery spell>']
@@ -2394,11 +3599,26 @@ function activationDescription(
 }
 
 /** Forge parameters for the two reusable activated-ability timing restrictions. */
-function activationRestrictionParams(ability: ActivatedAbility): readonly ForgeParam[] {
+function activationRestrictionParams(ability: ActivatedAbility, index: number): readonly ForgeParam[] {
   return params(
     ['IsPresent', ability.activateOnlyWhileAttacking === true ? 'Card.Self+attacking' : undefined],
+    ['PlayerTurn', ability.activateOnlyDuringYourTurn === true ? 'True' : undefined],
     ['SorcerySpeed', ability.activateOnlyAsSorcery === true ? 'True' : undefined],
     ['ActivationLimit', ability.activateOnlyOnceEachTurn === true ? '1' : undefined],
+    [
+      'CheckSVar',
+      ability.activateOnlyIfHandSizeAtMost !== undefined
+        ? `HandSize${index}`
+        : ability.instantOrSorceryCastThisTurn === true
+          ? `CastInstantOrSorcery${index}`
+          : undefined,
+    ],
+    [
+      'SVarCompare',
+      ability.activateOnlyIfHandSizeAtMost !== undefined
+        ? `LE${String(ability.activateOnlyIfHandSizeAtMost)}`
+        : undefined,
+    ],
   );
 }
 
@@ -2430,6 +3650,58 @@ function activatedScript(
 ): AbilityScriptResult {
   const loyalty = loyaltyClause(ability, printed, cardId, path);
   if (!loyalty.ok) return { ok: false, rejections: loyalty.rejections };
+  if (ability.cost.millSelf !== undefined) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.cost.millSelf`,
+          'activated ability millSelf cost has no exported Forge form',
+        ),
+      ],
+    };
+  }
+  if (ability.cost.payEnergy !== undefined) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.cost.payEnergy`,
+          'activated ability payEnergy cost has no exported Forge form',
+        ),
+      ],
+    };
+  }
+  if (ability.cost.discardHand === true) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.cost.discardHand`,
+          'activated ability discardHand cost has no exported Forge form',
+        ),
+      ],
+    };
+  }
+  if (ability.costReduction !== undefined) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.costReduction`,
+          'activated ability cost reduction has no exported Forge form',
+        ),
+      ],
+    };
+  }
   const ordinaryDescription = loyalty.value === null ? activationDescription(printed, cardId, path) : null;
   if (ordinaryDescription !== null && !ordinaryDescription.ok) {
     return { ok: false, rejections: ordinaryDescription.rejections };
@@ -2552,7 +3824,7 @@ function activatedScript(
         lines: [
           `A:${renderActivatedAbility({
             api: 'Regenerate',
-            params: params(['Cost', cost], ...activationRestrictionParams(ability), [
+            params: params(['Cost', cost], ...activationRestrictionParams(ability, index), [
               'SpellDescription',
               description,
             ]),
@@ -2565,7 +3837,15 @@ function activatedScript(
 
   const rejections: TranspileRejection[] = [];
   const tokens: TokenSpec[] = [];
-  const supportingLines: string[] = [...boardCountSvarLines(ability.effects)];
+  const supportingLines: string[] = [
+    ...boardCountSvarLines(ability.effects),
+    ...(ability.instantOrSorceryCastThisTurn === true
+      ? [`SVar:CastInstantOrSorcery${index}:Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl`]
+      : []),
+    ...(ability.activateOnlyIfHandSizeAtMost !== undefined
+      ? [`SVar:HandSize${index}:Count$ValidHand Card.YouOwn`]
+      : []),
+  ];
   const bodies: ForgeAbility[] = [];
   const spellings = withBoardCounts(
     ability.effects.some(
@@ -2707,10 +3987,12 @@ function activatedScript(
     ...(ability.cost.discardMatching === undefined
       ? []
       : ([['CostDesc', 'Discard two nonland cards with the same name']] as readonly ForgeParam[])),
-    ...activationRestrictionParams(ability),
+    ...activationRestrictionParams(ability, index),
     ...(ability.activationZone === 'graveyard'
       ? ([['ActivationZone', 'Graveyard']] as readonly ForgeParam[])
-      : []),
+      : ability.activationZone === 'hand'
+        ? ([['ActivationZone', 'Hand']] as readonly ForgeParam[])
+        : []),
     ...(loyalty.value === null ? [] : ([['Planeswalker', 'True']] as readonly ForgeParam[])),
     ...(isUltimate ? ([['Ultimate', 'True']] as readonly ForgeParam[]) : []),
     ...(activatedDrawThenDiscard ? ([['SpellDescription', forgeDescription]] as readonly ForgeParam[]) : []),
@@ -2851,7 +4133,7 @@ function modalActivatedScript(
   const rootParams: ForgeParam[] = [
     ['Cost', cost],
     ...primary.target,
-    ...activationRestrictionParams(ability),
+    ...activationRestrictionParams(ability, index),
     ...(ability.loyaltyCost === undefined ? [] : ([['Planeswalker', 'True']] as const)),
     ...(isUltimate ? ([['Ultimate', 'True']] as const) : []),
     ['SubAbility', choiceName],
@@ -2909,6 +4191,34 @@ function modalActivatedScript(
  * vocabulary. It remains the alarm for a clause that would break Forge syntax.
  */
 function equipScript(ability: AttachingAbility, cardId: string, path: string): AbilityScriptResult {
+  if (
+    ability.attach.modifications.some(
+      ({ kind }) =>
+        kind === 'grantSacrificeDamageAbility' ||
+        kind === 'grantUpkeepDrawAbility' ||
+        kind === 'loseKeyword' ||
+        kind === 'preventAllNoncombatDamage' ||
+        kind === 'equippedSubtypeStatBonus' ||
+        kind === 'grantTapDamageAbilities' ||
+        kind === 'grantTapDamageAbility' ||
+        kind === 'preventDamageToEquipped' ||
+        kind === 'copyEquippedNonManaActivatedAbility' ||
+        kind === 'cantBeBlockedByFilter' ||
+        kind === 'grantPowerTeamPumpAbility',
+    )
+  ) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          cardId,
+          `${path}.attach.modifications`,
+          'an equipped creature granted a fixed ability has no exported Forge form',
+        ),
+      ],
+    };
+  }
   const granted = renderEquipModificationClause(ability.attach.modifications);
   if (granted.length > 0 && !isScriptSafe(granted)) {
     return {
@@ -3072,6 +4382,24 @@ export function transpileAbility(
       };
     case 'static': {
       if (
+        ability.modification.kind === 'grantManaAbility' &&
+        ability.filter === undefined &&
+        (ability.enabledWhile ?? null) === null
+      ) {
+        const produces = ability.modification.produces.length === 1 ? 'G' : 'Any';
+        const manaText = produces === 'G' ? '{G}' : 'one mana of any color';
+        return {
+          ok: true,
+          value: {
+            lines: [
+              `S:Mode$ Continuous | Affected$ ${affectedFor(ability)} | AddAbility$ GrantedMana | Description$ ${description}`,
+              `SVar:GrantedMana:AB$ Mana | Cost$ T | Produced$ ${produces} | Amount$ 1 | SpellDescription$ Add ${manaText}.`,
+            ],
+            tokens: [],
+          },
+        };
+      }
+      if (
         ability.modification.kind === 'grantAnyColorManaAbility' &&
         ability.scope === 'landsYouControl' &&
         ability.subtype === null &&
@@ -3223,6 +4551,22 @@ export function transpileAbility(
           },
         };
       }
+      if (
+        ability.modification.kind === 'preventDamageToSelfAndRemoveCounters' &&
+        ability.modification.removeOne === true
+      ) {
+        return {
+          ok: false,
+          rejections: [
+            rejection(
+              'UNMAPPED_EFFECT_KIND',
+              cardId,
+              `${path}.modification.removeOne`,
+              'removing one counter however much damage is prevented is not exported; the many-counter script would remove one per point',
+            ),
+          ],
+        };
+      }
       if (ability.modification.kind === 'preventDamageToSelfAndRemoveCounters') {
         const counterTypes = FORGE_COUNTER_TYPES[ability.modification.counter];
         if (counterTypes === null || counterTypes.length !== 1) {
@@ -3252,6 +4596,7 @@ export function transpileAbility(
       }
       if (
         ability.modification.kind === 'cantAttackOrBlockAlone' &&
+        ability.modification.only === undefined &&
         ability.scope === 'self' &&
         ability.subtype === null &&
         ability.filter === undefined &&
@@ -3304,7 +4649,7 @@ export function transpileAbility(
     case 'staticPlayerRule':
       return staticPlayerRuleScript(ability, description, cardId, path);
     case 'staticGameRule':
-      return staticGameRuleScript(ability, description);
+      return staticGameRuleScript(ability, description, cardId, path);
     case 'triggered':
       return triggerScript(ability, index, description, cardId, path);
     case 'activated':
@@ -3313,6 +4658,13 @@ export function transpileAbility(
       return stateTriggerScript(ability, index, description, cardId, path);
     case 'staticBundle':
       return staticBundleScript(ability, description, cardId, path);
+    case 'exertOnAttack':
+      return {
+        ok: false,
+        rejections: [
+          rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'exertOnAttack has no exact Forge export yet'),
+        ],
+      };
     default:
       return assertNever(ability, 'transpileAbility');
   }

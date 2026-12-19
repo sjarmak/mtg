@@ -56,12 +56,9 @@
  * argument for both is in that file, written the day the stops panel covered
  * the opponent's life total for thirty clicks.
  */
-import { createElement, useRef, useState } from 'react';
+import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { GAME_ID_LABEL } from '../game-details';
-import { useDismissable } from './dismiss';
-import { asContainer, asFocusable } from './focus';
-import type { ContainerNode, FocusableNode } from './focus';
 
 /** The one word left on the strip, and the sheet it opens. */
 export const PRECON_MENU_LABEL = 'Game';
@@ -73,8 +70,6 @@ export const PRECON_RESHUFFLE_LABEL = 'Reshuffle';
 export const PRECON_RESHUFFLE_CONFIRM_LABEL = 'Discard this game and reshuffle';
 export const PRECON_PIN_LABEL = 'Kaelen to this game';
 export const PRECON_PINNED_LABEL = 'Linked';
-
-const SHEET_ID = 'mtg-game-menu';
 
 export interface PreconStripProps {
   /** The seed of the deal on screen, which is the name of this game. */
@@ -103,25 +98,11 @@ function seedFact(seed: string): ReactElement {
 }
 
 export function PreconStrip(props: PreconStripProps): ReactElement {
-  const [open, setOpen] = useState(false);
-  const head = useRef<FocusableNode | null>(null);
-  const root = useRef<ContainerNode | null>(null);
-
-  useDismissable({
-    open,
-    within: (): ContainerNode | null => root.current,
-    onDismiss: (via): void => {
-      setOpen(false);
-      if (via === 'escape') head.current?.focus();
-    },
-  });
-
   const reshuffle = createElement(
     'button',
     {
       type: 'button',
       className: 'mtg-btn',
-      ...(props.armed ? { 'data-variant': 'primary' } : {}),
       // The armed state is said in the name rather than only in the styling,
       // because a screen reader is the reader most likely to press a button
       // twice and it must be told what the second press does.
@@ -133,55 +114,21 @@ export function PreconStrip(props: PreconStripProps): ReactElement {
 
   return createElement(
     'div',
-    {
-      className: 'mtg-gamemenu',
-      'data-open': open,
-      ref: (node: unknown): void => {
-        root.current = asContainer(node);
-      },
-    },
-    createElement(
-      'button',
-      {
-        type: 'button',
-        className: 'mtg-btn mtg-gamemenu__head',
-        'aria-expanded': open,
-        'aria-controls': SHEET_ID,
-        ref: (node: unknown): void => {
-          head.current = asFocusable(node);
-        },
-        onClick: (): void => {
-          setOpen(!open);
-        },
-      },
-      PRECON_MENU_LABEL,
-      createElement('span', { className: 'mtg-gamemenu__caret', 'aria-hidden': true }, '▾'),
-    ),
-    open
-      ? createElement(
-          'div',
+    { className: 'mtg-game-utilities', role: 'group', 'aria-label': PRECON_DETAILS_LABEL },
+    seedFact(props.seed),
+    reshuffle,
+    props.onPin === undefined
+      ? null
+      : createElement(
+          'button',
           {
-            id: SHEET_ID,
-            className: 'mtg-gamemenu__sheet',
-            role: 'group',
-            'aria-label': PRECON_DETAILS_LABEL,
+            type: 'button',
+            className: 'mtg-btn',
+            disabled: props.pinned,
+            'aria-label': props.pinned ? PRECON_PINNED_LABEL : PRECON_PIN_LABEL,
+            onClick: props.onPin,
           },
-          seedFact(props.seed),
-          reshuffle,
-          props.onPin === undefined
-            ? null
-            : createElement(
-                'button',
-                {
-                  type: 'button',
-                  className: 'mtg-btn',
-                  disabled: props.pinned,
-                  'aria-label': props.pinned ? PRECON_PINNED_LABEL : PRECON_PIN_LABEL,
-                  onClick: props.onPin,
-                },
-                props.pinned ? PRECON_PINNED_LABEL : PRECON_PIN_LABEL,
-              ),
-        )
-      : null,
+          props.pinned ? PRECON_PINNED_LABEL : PRECON_PIN_LABEL,
+        ),
   );
 }

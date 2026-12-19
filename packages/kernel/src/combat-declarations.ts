@@ -10,18 +10,21 @@ export {
 import {
   attackCohortRestriction,
   blockCohortRestriction,
+  blockerCapacity,
   canBlock,
-  canBlockAnyNumber,
   eligibleBlockers,
   hasCombatModification,
   hasTurnCombatRule,
   luredDefenders,
   validateBlocks,
 } from './combat';
-import { isAttackDefenderProhibitedByAura } from './combat-state';
+import { hasAttachmentModification, playerHasAuraModification } from './attach';
+import { isAttackDefenderProhibitedByAura, isAttackDefenderProhibitedByStatic } from './combat-state';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
-import { hasKeyword } from './layers';
+import { controllerOf, hasKeyword } from './layers';
+import { lookupObject } from './object-table';
+import { canonicalJson } from '@mtg/dsl';
 import type { CombatDefender, GameState } from './state';
 
 interface AttackRequirement {
@@ -37,10 +40,49 @@ export function attackRequirement(
   oid: ObjectId,
   defenders: readonly CombatDefender[],
 ): AttackRequirement {
-  const allowed = defenders.filter((defender) => !isAttackDefenderProhibitedByAura(state, oid, defender));
-  const lured = luredDefenders(state, oid).filter((player) => allowed.includes(player));
-  const forcedByStatic = hasCombatModification(state, oid, 'attacksEachCombatIfAble');
-  const forcedThisTurn = hasTurnCombatRule(state, oid, 'attacksThisTurnIfAble');
+  const allowed = defenders.filter(
+    (defender) =>
+      !isAttackDefenderProhibitedByAura(state, oid, defender) &&
+      !isAttackDefenderProhibitedByStatic(state, oid, defender),
+  );
+  const lured: CombatDefender[] = luredDefenders(state, oid).filter((player) => allowed.includes(player));
+  for (const imposed of state.nextTurnCombatRules ?? []) {
+    const walker = lookupObject(state.objects, imposed.planeswalker);
+    if (walker?.zone !== 'battlefield' || (walker.incarnation ?? 0) !== imposed.planeswalkerIncarnation) {
+      continue;
+    }
+    if (imposed.rule === 'creaturesAttackPlaneswalkerIfAble') {
+      if (imposed.turn !== state.turn.number || imposed.player !== controllerOf(state, oid)) continue;
+    } else if (
+      imposed.subject !== oid ||
+      (lookupObject(state.objects, oid)?.incarnation ?? 0) !== imposed.subjectIncarnation ||
+      state.turn.number <= imposed.after ||
+      state.turn.active !== controllerOf(state, oid)
+    ) {
+      continue;
+    }
+    const pinned = allowed.find(
+      (defender) =>
+        typeof defender !== 'number' &&
+        defender.kind === 'planeswalker' &&
+        defender.oid === imposed.planeswalker,
+    );
+    if (pinned !== undefined && !lured.some((entry) => canonicalJson(entry) === canonicalJson(pinned))) {
+      lured.push(pinned);
+    }
+  }
+  const forcedByStatic =
+    hasCombatModification(state, oid, 'attacksEachCombatIfAble') ||
+    hasAttachmentModification(state, oid, 'attacksEachCombatIfAble') ||
+    hasAttachmentModification(state, oid, 'goaded') ||
+    playerHasAuraModification(state, controllerOf(state, oid), 'enchantedPlayerCreaturesAttackEachCombat') ||
+    lookupObject(state.objects, oid)?.goadedUntilNextTurnBy !== undefined;
+  const forcedThisTurn =
+    hasTurnCombatRule(state, oid, 'attacksThisTurnIfAble') ||
+    state.turnCombatRules.some(
+      (imposed) =>
+        imposed.rule === 'creaturesAttackThisTurnIfAble' && imposed.player === controllerOf(state, oid),
+    );
   if (lured.length === 0) {
     return {
       mustAttack: allowed.length > 0 && (forcedByStatic || forcedThisTurn),
@@ -53,7 +95,9 @@ export function attackRequirement(
     mustAttack: true,
     lured: true,
     turnScoped: forcedThisTurn,
-    allowed: allowed.filter((defender) => typeof defender === 'number' && lured.includes(defender)),
+    allowed: allowed.filter((defender) =>
+      lured.some((entry) => canonicalJson(entry) === canonicalJson(defender)),
+    ),
   };
 }
 
@@ -131,18 +175,21 @@ function demandFlow(
   const pairEdges = new Map<string, FlowEdge>();
   const pairKey = (blocker: ObjectId, attacker: ObjectId): string => `${blocker}\u0000${attacker}`;
   const occupiedPairs = new Set(occupied.map((block) => pairKey(block.blocker, block.attacker)));
-  const occupiedBlockers = new Set(occupied.map((block) => block.blocker));
+  const occupiedBlockerCounts = new Map<ObjectId, number>();
+  for (const block of occupied) {
+    occupiedBlockerCounts.set(block.blocker, (occupiedBlockerCounts.get(block.blocker) ?? 0) + 1);
+  }
 
   for (const [index, blocker] of blockers.entries()) {
     const reachable = demands.filter(
       (demand) =>
         !occupiedPairs.has(pairKey(blocker, demand.attacker)) && canBlock(state, blocker, demand.attacker),
     );
-    const capacity = canBlockAnyNumber(state, blocker)
-      ? reachable.length
-      : occupiedBlockers.has(blocker)
-        ? 0
-        : Math.min(1, reachable.length);
+    const remaining = Math.max(
+      0,
+      blockerCapacity(state, blocker) - (occupiedBlockerCounts.get(blocker) ?? 0),
+    );
+    const capacity = Math.min(remaining, reachable.length);
     addEdge(source, blockerOffset + index, capacity);
     for (const demand of reachable) {
       const demandIndex = demands.indexOf(demand);
@@ -293,10 +340,8 @@ export function satisfyMustBeBlocked(
     ) {
       continue;
     }
-    if (
-      !canBlockAnyNumber(state, block.blocker) &&
-      repaired.some((requiredBlock) => requiredBlock.blocker === block.blocker)
-    ) {
+    const assignedCount = repaired.filter((requiredBlock) => requiredBlock.blocker === block.blocker).length;
+    if (assignedCount >= blockerCapacity(state, block.blocker)) {
       continue;
     }
     repaired.push(block);

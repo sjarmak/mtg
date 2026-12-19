@@ -162,3 +162,100 @@ for (const fixture of [
     120_000,
   );
 }
+
+forgeIt(
+  "lets Forge's engine attack with Radha's team, then spend and retain the trigger mana for seat 1 (#390)",
+  async () => {
+    const names = ['Grand Warlord Radha', 'Raging Goblin', 'Wall of Blossoms', 'Juggernaut', 'Mountain'];
+    const engineSeat = 1;
+    const attacker = {
+      ...empty,
+      hand: ['Juggernaut'],
+      battlefield: ['Grand Warlord Radha', ...Array<string>(4).fill('Raging Goblin'), 'Wall of Blossoms'],
+    };
+    const backend = await snapshotForgeScenarioBackend(
+      { schemaVersion: 1, active: engineSeat, phase: 'MAIN1', seats: [empty, attacker] },
+      { diagnosticCardNames: names },
+    );
+    if (backend === null) throw new Error('Required installed Forge is absent');
+    const deck = { name: 'radha-engine-trigger', cards: names.map((name) => ({ name, count: 20 })) };
+    let session: ObservedSession | undefined;
+    const trace: string[] = [];
+    const total = (pool: PlayManaPool) => pool.W + pool.U + pool.B + pool.R + pool.G + pool.C;
+    try {
+      const opened = await backend.open({
+        content: { kind: 'printed', format: 'legacy-cube-2021-08' },
+        seats: [
+          { name: 'Seat 0', controller: 'local', deck },
+          { name: 'Seat 1', controller: 'engine', deck },
+        ],
+        seed: 'radha-engine-trigger-1',
+        maximumTurns: 5,
+      });
+      if (!opened.ok) throw new Error(opened.error.message);
+      session = opened.session;
+      const turn = session.view.turn.number;
+      let attackers = 0;
+      let peak = 0;
+      let castAfterCombat = false;
+      let retainedAtEnd = false;
+      let expired = false;
+      for (let steps = 0; steps < 160 && session.status === 'awaiting'; steps += 1) {
+        const decision = session.decision;
+        if (decision === null) throw new Error('Missing Radha decision');
+        trace.push(
+          `${session.view.turn.number}/${session.play?.turnStep} ${decision.seat}/${decision.kind}: ${decision.options.map((option) => option.id).join(',')}`,
+        );
+        expect(decision.seat, 'Forge answers every engine-seat decision itself').toBe(0);
+        const pool = session.play?.manaPools?.[engineSeat];
+        if (pool === undefined) throw new Error('Missing engine mana pool');
+        expect(session.play?.manaPools?.[0]).toEqual(zero);
+        expect({ W: pool.W, U: pool.U, B: pool.B, C: pool.C }).toEqual({ W: 0, U: 0, B: 0, C: 0 });
+        if (session.view.turn.number > turn) {
+          expect(pool).toEqual(zero);
+          expired = true;
+          break;
+        }
+        const battlefield = session.view.seats[engineSeat].battlefield;
+        attackers = Math.max(attackers, battlefield.filter((card) => card.attacking).length);
+        peak = Math.max(peak, total(pool));
+        const step = session.play?.turnStep;
+        if (
+          (step === 'postcombatMain' || step === 'end') &&
+          battlefield.some((card) => card.name === 'Juggernaut')
+        ) {
+          expect(battlefield.filter((card) => card.name === 'Mountain')).toEqual([]);
+          castAfterCombat = true;
+        }
+        if (step === 'end') {
+          expect(castAfterCombat).toBe(true);
+          expect(total(pool)).toBe(attackers - 4);
+          retainedAtEnd = true;
+        }
+        const move = decision.options.find((option) =>
+          ['pregame-start-seat-0', 'pregame-keep', 'pass', 'combat-blockers-commit'].includes(option.id),
+        )?.id;
+        if (move === undefined) throw new Error(`Unhandled ${decision.kind}`);
+        const next = await session.submit(move);
+        if (!next.ok) throw new Error(next.error.message);
+        session = next.session;
+      }
+      expect({ attackers, peak, castAfterCombat, retainedAtEnd, expired }).toEqual({
+        attackers: 5,
+        peak: 5,
+        castAfterCombat: true,
+        retainedAtEnd: true,
+        expired: true,
+      });
+    } catch (cause) {
+      throw new Error(`${String(cause)}\n${trace.join('\n')}`, { cause });
+    } finally {
+      try {
+        await session?.close();
+      } finally {
+        await backend.shutdown?.();
+      }
+    }
+  },
+  120_000,
+);

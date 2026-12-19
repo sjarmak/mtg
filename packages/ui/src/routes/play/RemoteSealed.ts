@@ -56,11 +56,12 @@ import { renderCopy } from '../../copy';
 import { useRoom, useRoomSet, submitBuild } from '../../net/room';
 import { LanInvite } from './LanInvite';
 import type { PositionArt } from './position';
-import { RemoteDraft } from './RemoteDraft';
+import { RemoteDraft, roomDraftSplitKey } from './RemoteDraft';
 import { RemoteGame } from './RemoteGame';
 import { SealedBuilder } from './SealedBuilder';
 import {
   adjustBasics,
+  applySealedSwap,
   clearSelection,
   deckFor,
   resuggest,
@@ -71,6 +72,7 @@ import {
 } from './sealed';
 import type { SealedBuild } from './sealed';
 import { useEditHistory } from '../deck/edit-history';
+import { mainDeckPositions } from '../draft/pick-split';
 
 /** The title over the wait for the room's first answer. */
 export const ROOM_OPENING_TITLE = 'Opening your pool';
@@ -135,7 +137,10 @@ function mismatchNote(missing: readonly string[]): string {
 }
 
 export function RemoteSealed(props: RemoteSealedProps): ReactElement {
-  const { view, error } = useRoom(props.base, props.token);
+  const roomPoll = useRoom(props.base, props.token);
+  const [pendingPick, setPendingPick] = useState<RoomView | null>(null);
+  const { error } = roomPoll;
+  const view = pendingPick ?? roomPoll.view;
   const room = useRoomSet(props.base, props.token);
   const art = props.artFor === undefined ? {} : { artFor: props.artFor };
 
@@ -172,6 +177,7 @@ export function RemoteSealed(props: RemoteSealedProps): ReactElement {
       view,
       pool: drafting.cards.slice(0, view.pool.length),
       pack: pack === null ? null : drafting.cards.slice(view.pool.length),
+      onPending: setPendingPick,
       ...art,
       ...(error === null ? {} : { problem: error }),
     });
@@ -226,7 +232,9 @@ function RoomBuild(props: RoomBuildProps): ReactElement {
   } = useEditHistory<SealedBuild>(
     () => ({
       pool: props.pool,
-      chosen: suggestSelection(props.pool),
+      chosen:
+        (view.rounds > 0 ? mainDeckPositions(roomDraftSplitKey(view), view.pool) : null) ??
+        suggestSelection(props.pool),
       basics: null,
       set: props.set,
       // A room hands over a list of cards. Whatever dealt it did so on the host,
@@ -299,8 +307,9 @@ function RoomBuild(props: RoomBuildProps): ReactElement {
     onToggle: (index: number): void => {
       setBuild((current) => toggle(current, index));
     },
+    onAdd: (indexes): void => setBuild((current) => indexes.reduce(toggle, current)),
     onSuggest: (): void => {
-      setBuild((current) => resuggest(current));
+      setBuild((current) => resuggestBasics(resuggest(current)));
     },
     onClear: (): void => {
       setBuild((current) => clearSelection(current));
@@ -310,6 +319,9 @@ function RoomBuild(props: RoomBuildProps): ReactElement {
     },
     onSuggestBasics: (): void => {
       setBuild((current) => resuggestBasics(current));
+    },
+    onApplySwap: (swap): void => {
+      setBuild((current) => applySealedSwap(current, swap));
     },
     onPlay: send,
     source: view.rounds > 0 ? 'draft' : 'sealed',

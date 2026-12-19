@@ -135,14 +135,10 @@ function passControl(): { readonly getAttribute: (name: string) => string | null
 }
 
 describe('what the table draws about it', () => {
-  it('prints the sentence beside the pass and marks the button', () => {
+  it('announces the unspent drop without repeating it beside the pass', () => {
     table(mainPhase([SWAMP, MOUNTAIN]));
-    // Twice on purpose: the visible line beside the button, and the named live
-    // region that announces it. A reader who cannot see the column gets the
-    // same sentence, which is the half `mtg-re3` would otherwise have missed.
-    const said = screen.getAllByText('Land drop unspent, and 2 lands in hand would take it');
-    expect(said).toHaveLength(2);
-    expect(screen.getByRole('status', { name: LAND_DROP_LABEL })).toBeDefined();
+    const said = screen.getByText('Land drop unspent, and 2 lands in hand would take it');
+    expect(said).toBe(screen.getByRole('status', { name: LAND_DROP_LABEL }));
     expect(passControl().getAttribute('data-land-drop')).toBe('true');
   });
 

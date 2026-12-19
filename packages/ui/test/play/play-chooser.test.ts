@@ -14,7 +14,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
@@ -23,18 +22,18 @@ import { PlayRoute } from '../../src/routes/PlayRoute';
 import type { PlaySetState } from '../../src/routes/PlayRoute';
 import { PLAY_NO_DECKS_NOTE } from '../../src/routes/play/PlayChooser';
 import { PLAY_UNNAMED_SET } from '../../src/routes/play/PlayLanding';
-import {
-  PLAY_GENERATE_LABEL,
-  PLAY_RESUME_STALE,
-  PLAY_SEALED_BLURB,
-  PLAY_SEALED_LABEL,
-  resumeNote,
-} from '../../src/routes/play/SealedChooser';
+import { PLAY_GENERATE_LABEL, PLAY_SEALED_LABEL, resumeNote } from '../../src/routes/play/SealedChooser';
 import { COMMANDER_UNAVAILABLE_REASON, LAN_UNWIRED_REASON } from '../../src/routes/play/availability';
-import { PLAY_LAN_ROOM_LABEL } from '../../src/routes/play/LanSection';
+import {
+  LanSection,
+  PLAY_LAN_COMMAND,
+  PLAY_LAN_COPY_LABEL,
+  PLAY_LAN_LABEL,
+  PLAY_LAN_NATIVE_BLURB,
+  PLAY_LAN_ROOM_LABEL,
+} from '../../src/routes/play/LanSection';
 import { OPPONENT_BOT_LABEL, OPPONENT_LAN_LABEL } from '../../src/routes/play/OpponentChoice';
 import { openSealed, toggle } from '../../src/routes/play/sealed';
-import { uiStyleSheet } from '../../src/styles/index';
 import {
   clearSealedSession,
   readSealedSession,
@@ -101,36 +100,15 @@ function cutFirstCard(): void {
   fireEvent.click(within(bar).getByRole('button', { name: /^Return /u }));
 }
 
-const SHEET = uiStyleSheet();
-
-/** The body of the one rule matching `selector`, or `null` when there is none. */
-function rule(selector: string): string | null {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const found = new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(SHEET);
-  return found === null ? null : (found[1] ?? '');
-}
-
 describe('the sealed offer', () => {
-  /**
-   * Requirement 6 of the interface pass, and the set it is about is Magic 2011:
-   * a set with no preconstructed decks draws this section and nothing else, so
-   * a label, a line and a button loose on a 1440px background were the whole
-   * page and read as one that had not finished loading. The marker is asserted
-   * with the rule that reads it, because either alone is a half that passes
-   * while the page stays wrong.
-   */
-  it('is a card at reading width rather than controls loose on the page', () => {
-    const markup = renderToStaticMarkup(
+  it('offers only a new pool on the first visit', () => {
+    render(
       h(PlayRoute, { sub: 'sealed', set: ready(SET), setName: 'Tideglass Reach', setKind: 'Custom set' }),
     );
-    expect(markup).toContain(`data-boxed="true" aria-label="${PLAY_SEALED_LABEL}"`);
-    const boxed = rule(".mtg-playsection[data-boxed='true']");
-    expect(boxed, 'the sheet carries no rule for the marker the section draws').not.toBeNull();
-    expect(boxed ?? '').toContain('max-inline-size: 40rem');
-    expect(boxed ?? '').toContain('border:');
-    expect(rule('.mtg-playsection__title')).toContain('font-size: var(--mtg-text-base)');
-    expect(rule('.mtg-playsection__blurb')).toContain('font-size: var(--mtg-text-base)');
-    expect(rule('.mtg-playsection__blurb')).toContain('max-inline-size: var(--mtg-measure)');
+    const setup = within(screen.getByRole('region', { name: PLAY_SEALED_LABEL }));
+    expect(setup.getByRole('button', { name: 'New sealed' })).toBeTruthy();
+    expect(setup.queryByRole('combobox')).toBeNull();
+    expect(setup.queryByText(/40-card minimum/)).toBeNull();
   });
 });
 
@@ -171,7 +149,7 @@ describe('the set the chooser says it is showing', () => {
     );
     generateSealed();
     expect(screen.queryByRole('heading', { name: 'Tideglass Reach' })).toBeNull();
-    expect(screen.queryByText(PLAY_SEALED_BLURB)).toBeNull();
+    expect(screen.queryByText(/40-card minimum/)).toBeNull();
   });
 });
 
@@ -179,7 +157,6 @@ describe('the pool you were in the middle of', () => {
   it('offers nothing to resume on a page that has dealt nothing', () => {
     render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
     expect(offersResume()).toBe(false);
-    expect(screen.queryByText(PLAY_RESUME_STALE)).toBeNull();
   });
 
   it('offers the pool back, with the cuts that were made in it', () => {
@@ -237,43 +214,19 @@ describe('the pool you were in the middle of', () => {
 
     cleanup();
     render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: 'a-link-to-another-pool' }));
-    expect(screen.queryByText(PLAY_RESUME_STALE)).toBeNull();
     expect(offersResume()).toBe(true);
     resumeSealed();
     expect(deckSize()).toBe(suggested);
   });
 
-  /**
-   * The refusal, on screen. A stored pool this set can no longer deal draws a
-   * sentence and no button: a Resume control that fails when pressed is the
-   * thing this repository refuses to draw, which is why `useResume` re-opens
-   * the pool at mount rather than at the press.
-   */
-  it('says a pool it cannot reopen cannot be reopened, and offers no button', () => {
+  it('offers no saved-run picker or notice for a different set', () => {
     const elsewhere = openSealed(SET.slice(0, SET.length - 1), SEED);
     writeSealedSession(toggle(elsewhere, 0), SEED, false);
 
-    const { container } = render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
-    expect(screen.getByText(PLAY_RESUME_STALE)).toBeTruthy();
+    render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
+    expect(screen.queryByText(/another set/i)).toBeNull();
     expect(offersResume()).toBe(false);
-
-    // And it says what to do about it, above the control that does it.
-    // `mtg-dcxg.10`: the sweep photographed the sentence alone under a gap at
-    // the foot of the panel, a statement with nothing offered against it. The
-    // one thing a person can do here is open a new pool, so the sentence names
-    // that and the button it names is the next thing down the panel.
-    const root = container as unknown as {
-      readonly querySelectorAll: (selector: string) => ArrayLike<{ readonly textContent: string | null }>;
-    };
-    const parts = [
-      ...Array.from(
-        root.querySelectorAll(
-          '.mtg-playsection[aria-label="Sealed"] p, .mtg-playsection[aria-label="Sealed"] button',
-        ),
-      ),
-    ].map((node) => (node.textContent ?? '').trim());
-    expect(parts.indexOf(PLAY_RESUME_STALE)).toBeGreaterThanOrEqual(0);
-    expect(parts.indexOf(PLAY_RESUME_STALE)).toBeLessThan(parts.indexOf(PLAY_GENERATE_LABEL));
+    expect(screen.getByRole('button', { name: PLAY_GENERATE_LABEL })).toBeTruthy();
   });
 });
 
@@ -352,5 +305,27 @@ describe('one section per game, and the same two columns over each', () => {
     expect(cell(OPPONENT_LAN_LABEL).disabled).toBe(true);
     expect(screen.queryByRole('region', { name: PLAY_SEALED_LABEL })).toBeNull();
     expect(screen.queryByRole('button', { name: PLAY_GENERATE_LABEL })).toBeNull();
+  });
+
+  it('shows standalone native copy without terminal instructions when running inside Tauri', async () => {
+    vi.stubGlobal('__TAURI__', { core: {} });
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('ECONNREFUSED')));
+    const originalClipboard = Object.getOwnPropertyDescriptor(globalThis.navigator, 'clipboard');
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (): Promise<void> => Promise.resolve() },
+    });
+    try {
+      render(h(LanSection, { base: '/api', kind: 'table', onSeat: () => undefined }));
+      const region = (await screen.findByRole('region', { name: PLAY_LAN_LABEL })) as unknown as {
+        readonly textContent: string | null;
+      };
+      expect(region.textContent).toContain(PLAY_LAN_NATIVE_BLURB);
+      expect(region.textContent).not.toContain(PLAY_LAN_COMMAND);
+      expect(screen.queryByRole('button', { name: PLAY_LAN_COPY_LABEL })).toBeNull();
+    } finally {
+      if (originalClipboard === undefined) delete (globalThis.navigator as { clipboard?: unknown }).clipboard;
+      else Object.defineProperty(globalThis.navigator, 'clipboard', originalClipboard);
+    }
   });
 });

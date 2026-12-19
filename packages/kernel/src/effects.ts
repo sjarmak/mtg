@@ -8,15 +8,28 @@
  * than by discipline; it was two `switch`es with `assertNever` defaults, which
  * enforced the same thing at twice the cost of adding one.
  */
+import { addEmblem } from './emblems';
+import { liveStaticConditionHolds } from './live-static';
+import { copySpellOnStack } from './stack-spell-targets';
+import { exileTopWithLinkedSpirit } from './token-linked-exile';
+import {
+  putThreeCountersAndAnimateArtifact,
+  untapArtifactOrCreatureAndCounterIfArtifactCreature,
+} from './loyalty-emblems';
+import { exileColoredPermanentsManaValueChosenX } from './loyalty-spirit-dragon';
+import { createTokenMillRepeat } from './token-mill-repeat';
+import { scheduleTokenDeparture } from './token-departure';
+import { putAttackingTokens } from './token-attacking';
 import type {
   AnyEffectKind,
   Card,
   CounterKind,
   CountFilter,
+  Color,
   Effect,
+  EffectOf,
   EffectScope,
   GraveyardArrivalGrant,
-  PlayerScope,
   PumpAmount,
   TargetedEffect,
   TargetFilter,
@@ -33,41 +46,58 @@ import {
   isReferentTarget,
   isSourceAttachmentTarget,
   isSourceBodyOnlyTarget,
+  STANDARD_CLUE_TOKEN,
+  STANDARD_TREASURE_TOKEN,
   isSpellTargetEffect,
   isOverloadOnlyEffect,
   overloadEffectForMember,
+  isReferentFight,
   isTargetedFight,
   isAuraCard,
   isPermanentCard,
+  printedCardTypes,
+  cardManaValue,
   manaValue,
   type OverloadEffect,
   requiresDistinctTarget,
+  effectChoosesTarget,
+  spellEffectsFor,
   targetFilterOf,
   targetRestrictionOf,
-  ZERO_MANA_COST,
 } from '@mtg/dsl';
-import type { ContinuousEffect, ControlEffect, TypeChangeEffect } from './continuous';
+import { removeObjectFromCombat } from './combat-state';
+import type { ContinuousEffect, ControlEffect, EffectDuration, TypeChangeEffect } from './continuous';
 import { ANY_PERMANENT, counterCount, objectFilter, onlyObject } from './continuous';
-import { placeCounters } from './counters';
-import { filteredCountValue, selectMatching } from './characteristics';
+import { placeCounters, removeAllCounters, removeCounters } from './counters';
+import { givePlayerCounters } from './player-counters';
+import {
+  conditionHolds,
+  filteredCountValue,
+  isCreatureCharacteristics,
+  selectMatching,
+} from './characteristics';
 import type { ObjectId, PlayerId } from './ids';
-import { emblemId } from './ids';
 import { continuousEffectId, opponentOf, preventionEffectId } from './ids';
 import {
+  abilitiesOf,
   characteristicsOf,
   controllerOf,
+  copiableValuesOf,
   derivedCharacteristics,
   hasCardType,
   hasKeyword,
   hasKeywordAbility,
+  hasSubtype,
   isCreatureObject,
   powerOf,
+  toughnessOf,
 } from './layers';
 import { canBeTargetedBy, canPlayerBeTargetedBy, type ProtectionSource } from './keyword-abilities';
 import { canGraveyardCardsBeTargeted, canPlayerLoseGame, canPlayerWinGame } from './game-rules';
 import { satisfiesTargetRestriction } from './target-restrictions';
 import {
   graveyardCardSatisfiesFilter,
+  publicZoneCardSatisfiesFilter,
   isAttacking,
   satisfiesTargetFilter,
   spellSatisfiesFilter,
@@ -80,36 +110,65 @@ import type {
   Target,
 } from './state';
 import { apnapOrder, NOTHING_TALLIED } from './state';
+import { playersInSweep } from './player-sweep';
+import { transformMatchingPermanents } from './transform';
+import { familyEffectExecution } from './families';
+import {
+  exileTopCardsMayPlayThisTurn,
+  grantExileCastsIndefinitely,
+  grantExileCastsThisTurn,
+} from './exile-casting';
+import { partnerOf } from './pairing';
+import { sacrificeIfAllowed } from './families/wave18h-resolution-choices';
+import { wave18iEffectExecution } from './wave18i-zen-effects';
 import type { Trace } from './trace';
-import { emit, withState } from './trace';
-import { counterStackEntry } from './counter';
+import { emit, updatePlayer, withState } from './trace';
+import { canCounterStackEntry, counterStackEntry } from './counter';
 import type { DamageInstance } from './damage';
 import { applyDamage, gainLife } from './damage';
 import { loseLife, setLife } from './life';
 import { rollForLootBox } from './loot-box';
 import { nextBelow } from './rng';
 import type { ReplacementEffect } from './replacement-effects';
-import { addManaToPool } from './mana';
-import { devotionAmount, sourcePowerAmount } from './amount-evaluation';
-import { countZoneCards, graveyardMembers, printedFilter, selectPrinted } from './zone-filter';
-import { isLegalAuraEntryHost } from './attach';
+import { addManaToPool, executePayment, planPayment, resolveManaProduces } from './mana';
+import { devotionAmount, sourceCounterAmount, sourcePowerAmount } from './amount-evaluation';
+import {
+  cardMatchesCardFilter,
+  countZoneCards,
+  graveyardMembers,
+  printedFilter,
+  selectPrinted,
+  selectPrintedByCardFilter,
+} from './zone-filter';
+import { attachAuraTo, attachEquipmentByEffect, isLegalAuraEntryHost, isLegalAuraHost } from './attach';
+import { EMPTY_COMBAT } from './state';
+import { cleanupTurnEffects } from './turn';
+import { stackedAbilityAt, stackEntryTargetingController } from './abilities';
+import { spellCard } from './stack-spell';
+import { changeStackEntryTargetsOnStack } from './stack-spell-targets';
 import { bindEntryBatchEventsToFinalState } from './battlefield-entry';
-import { createRegenerationShield, destroyPermanent, sacrificePermanent } from './destruction';
+import {
+  createRegenerationShield,
+  destroyPermanent,
+  destroyPermanents,
+  sacrificePermanent,
+} from './destruction';
 import { endGameWith } from './sba';
 import { moveExactSourceFromZone } from './exact-source-move';
 import { linkExileToSource, moveLinkedExile } from './source-linked-exile';
 import { targetIsCurrentIncarnation } from './target-incarnations';
 import { targetSlotEffect } from './target-choices';
 import { detainPermanent } from './detention';
+import { pruneExpiredControlledSourceUntapHolds } from './untap-holds';
 import {
   createCopiedToken,
   createToken,
   departTogether,
   drawCards,
   exileGraveyard,
-  exileHandsAndGraveyards,
   getObject,
   holdTapped,
+  holdTappedWhileSourceControlled,
   isOnBattlefield,
   millCards,
   moveObject,
@@ -129,21 +188,11 @@ import {
   untapObject,
   updateObject,
 } from './zones';
-import { lookupObject } from './object-table';
+import { lookupObject, withObjects } from './object-table';
 
-const CLUE_TOKEN: TokenSpec = {
-  name: 'Clue',
-  colors: [],
-  subtypes: ['Clue'],
-  keywords: [],
-  abilities: [
-    {
-      kind: 'activated',
-      cost: { mana: { ...ZERO_MANA_COST, generic: 2 }, sacrificeSelf: true, tapSelf: false },
-      effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
-    },
-  ],
-};
+export { playersInSweep };
+
+const CLUE_TOKEN: TokenSpec = STANDARD_CLUE_TOKEN;
 
 /** Structural equality of two chosen targets. */
 /**
@@ -235,6 +284,10 @@ function matchesTargetKind(
       lookupObject(state.objects, target.oid)?.zone === 'graveyard'
     );
   }
+  if (wanted === 'targetExiledCardYouOwn') {
+    const obj = target?.kind === 'card' ? lookupObject(state.objects, target.oid) : undefined;
+    return obj !== undefined && obj.zone === 'exile' && obj.owner === chooser && obj.faceDown !== true;
+  }
   if (target === null || target.kind === 'spell') return false;
   const legalCreature =
     target.kind === 'permanent' && isOnBattlefield(state, target.oid) && isCreatureObject(state, target.oid);
@@ -267,16 +320,14 @@ function matchesTargetKind(
     return legalCreature && target.kind === 'permanent' && controllerOf(state, target.oid) !== chooser;
   }
   if (wanted === 'targetCreatureOpponentControls') {
-    return (
-      legalCreature && target.kind === 'permanent' && controllerOf(state, target.oid) === opponentOf(chooser)
-    );
+    return legalCreature && target.kind === 'permanent' && controllerOf(state, target.oid) !== chooser;
   }
   if (wanted === 'targetNonlandPermanentOpponentControls' || wanted === 'targetPermanentOpponentControls') {
     return (
       target.kind === 'permanent' &&
       isOnBattlefield(state, target.oid) &&
       (wanted === 'targetPermanentOpponentControls' || !hasCardType(state, target.oid, 'land')) &&
-      controllerOf(state, target.oid) === opponentOf(chooser)
+      controllerOf(state, target.oid) !== chooser
     );
   }
   if (wanted === 'targetNonlandPermanentYouDontControl') {
@@ -285,6 +336,13 @@ function matchesTargetKind(
       isOnBattlefield(state, target.oid) &&
       !hasCardType(state, target.oid, 'land') &&
       controllerOf(state, target.oid) !== chooser
+    );
+  }
+  if (wanted === 'targetPermanentYouOwn') {
+    return (
+      target.kind === 'permanent' &&
+      isOnBattlefield(state, target.oid) &&
+      tryObject(state, target.oid)?.owner === chooser
     );
   }
   if (wanted === 'targetPermanentYouNeitherOwnNorControl') {
@@ -309,12 +367,12 @@ function matchesTargetKind(
       (hasCardType(state, target.oid, 'artifact') || hasCardType(state, target.oid, 'enchantment'))
     );
   }
-  if (wanted === 'targetArtifactYouDontControl') {
+  if (wanted === 'targetArtifactYouControl' || wanted === 'targetArtifactYouDontControl') {
     return (
       target.kind === 'permanent' &&
       isOnBattlefield(state, target.oid) &&
       hasCardType(state, target.oid, 'artifact') &&
-      controllerOf(state, target.oid) !== chooser
+      (controllerOf(state, target.oid) === chooser) === (wanted === 'targetArtifactYouControl')
     );
   }
   const legalPlaneswalker =
@@ -334,6 +392,27 @@ function matchesTargetKind(
     // what lets the filter recheck read one function that the enumeration also
     // reads.
     return target.kind === 'permanent' && isOnBattlefield(state, target.oid);
+  }
+  if (wanted === 'targetPermanentYouControl') {
+    return (
+      target.kind === 'permanent' &&
+      isOnBattlefield(state, target.oid) &&
+      controllerOf(state, target.oid) === chooser
+    );
+  }
+  if (wanted === 'targetPermanentYouDontControl') {
+    return (
+      target.kind === 'permanent' &&
+      isOnBattlefield(state, target.oid) &&
+      controllerOf(state, target.oid) !== chooser
+    );
+  }
+  if (wanted === 'targetPermanentTriggeringPlayerControls') {
+    return (
+      target.kind === 'permanent' &&
+      isOnBattlefield(state, target.oid) &&
+      controllerOf(state, target.oid) !== chooser
+    );
   }
   if (wanted === 'targetPlayerOrPlaneswalker') {
     // Lava Axe's space (CR 115.1: "target player or planeswalker"). Written as
@@ -377,6 +456,7 @@ export function isTargetStillLegal(
   chooser: PlayerId,
   source?: ProtectionSource,
   targetIncarnation?: number | null,
+  chosenX?: number | null,
 ): boolean {
   const effect = targetSlotEffect(printed);
   const target = targets[index] ?? null;
@@ -388,7 +468,9 @@ export function isTargetStillLegal(
   ) {
     return false;
   }
-  const recheck: TargetRecheck = EFFECT_EXECUTION[effect.kind].recheck;
+  const recheck: TargetRecheck = (
+    effectExecution() as Readonly<Record<AnyEffectKind, { readonly recheck: TargetRecheck }>>
+  )[effect.kind].recheck;
   switch (recheck) {
     case 'untargeted':
       return true;
@@ -409,7 +491,8 @@ export function isTargetStillLegal(
       // having stopped being a spell — which the lines above already caught.
       // It is written anyway because the day a vocabulary member does change a
       // spell's type, the recheck that was never written is the bug.
-      const spellFilter = isSpellTargetEffect(effect) ? effect.spellFilter : undefined;
+      const spellFilter =
+        isSpellTargetEffect(effect) && 'spellFilter' in effect ? effect.spellFilter : undefined;
       const targetEntry = state.stack.find((entry) => entry.oid === target.oid);
       if (
         (effect.kind === 'counterSpell' &&
@@ -422,7 +505,12 @@ export function isTargetStillLegal(
       ) {
         return false;
       }
-      return spellFilter === undefined || spellSatisfiesFilter(state, target.oid, spellFilter);
+      return spellFilter === undefined || spellSatisfiesFilter(state, target.oid, spellFilter, chooser);
+    }
+    case 'stackObject': {
+      return (
+        target !== null && target.kind === 'spell' && state.stack.some((entry) => entry.oid === target.oid)
+      );
     }
     case 'printedMode': {
       // Unreachable: `EffectExecution.recheck` only admits `printedMode` for a
@@ -430,7 +518,7 @@ export function isTargetStillLegal(
       // succeeds. It is written rather than asserted because the type that
       // proves it is on the declaration and the narrowing is needed here.
       if (!hasTarget(effect)) return true;
-      if (!isLegalSingleObject(state, effect, target, chooser, source)) return false;
+      if (!isLegalSingleObject(state, effect, target, chooser, source, chosenX)) return false;
       if (target === null || !requiresDistinctTarget(effect.target)) return true;
       return isFreshTarget(targets, index, target);
     }
@@ -459,6 +547,7 @@ function isLegalSingleObject(
   target: Target | null,
   chooser: PlayerId,
   source?: ProtectionSource,
+  chosenX?: number | null,
 ): boolean {
   if (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard === true) {
     if (target?.kind === 'permanent') {
@@ -478,6 +567,13 @@ function isLegalSingleObject(
   if (effect.kind === 'dealDamage' && effect.opponentPlayerOrPlaneswalkerOnly === true) {
     if (target?.kind === 'player' && target.player !== opponentOf(chooser)) return false;
   }
+  if (effect.kind === 'moveAura') {
+    if (target?.kind !== 'permanent') return false;
+    const aura = tryObject(state, target.oid);
+    const hostOid = aura?.attachedTo;
+    const host = hostOid === undefined ? undefined : tryObject(state, hostOid);
+    if (aura?.zone !== 'battlefield' || host?.zone !== 'battlefield') return false;
+  }
   if (
     effect.kind === 'exileTarget' &&
     effect.sameNameCohort !== undefined &&
@@ -486,7 +582,7 @@ function isLegalSingleObject(
   ) {
     return false;
   }
-  return isLegalTargetSpec(state, effect.target, target, chooser, source);
+  return isLegalTargetSpec(state, effect.target, target, chooser, source, chosenX);
 }
 
 /** One printed target selector, shared by ordinary and ordered-pair slots. */
@@ -496,6 +592,7 @@ function isLegalTargetSpec(
   target: Target | null,
   chooser: PlayerId,
   source?: ProtectionSource,
+  chosenX?: number | null,
 ): boolean {
   if (!matchesTargetKind(state, spec.kind, target, chooser)) return false;
   if (target?.kind === 'card' && !canGraveyardCardsBeTargeted(state)) return false;
@@ -507,7 +604,8 @@ function isLegalTargetSpec(
   ) {
     return false;
   }
-  if (target?.kind === 'player' && !canPlayerBeTargetedBy(state, target.player, chooser)) return false;
+  if (target?.kind === 'player' && !canPlayerBeTargetedBy(state, target.player, chooser, source))
+    return false;
   if (
     source !== undefined &&
     target?.kind === 'permanent' &&
@@ -521,8 +619,10 @@ function isLegalTargetSpec(
   const restriction = targetRestrictionOf(spec);
   if (
     restriction !== null &&
-    ((target?.kind === 'permanent' && !satisfiesTargetRestriction(state, target.oid, restriction)) ||
-      (target?.kind === 'player' && !satisfiesTargetRestriction(state, target.player, restriction)))
+    ((target?.kind === 'permanent' &&
+      !satisfiesTargetRestriction(state, target.oid, restriction, source, chooser)) ||
+      (target?.kind === 'player' &&
+        !satisfiesTargetRestriction(state, target.player, restriction, source, chooser)))
   ) {
     return false;
   }
@@ -536,10 +636,22 @@ function isLegalTargetSpec(
   if (filter !== null) {
     if (
       target?.kind === 'permanent' &&
-      !satisfiesTargetFilter(state, target.oid, filter, typeof source === 'string' ? source : undefined)
+      !satisfiesTargetFilter(
+        state,
+        target.oid,
+        filter,
+        typeof source === 'string' ? source : undefined,
+        chosenX,
+      )
     )
       return false;
-    if (target?.kind === 'card' && !graveyardCardSatisfiesFilter(state, target.oid, filter)) return false;
+    if (
+      target?.kind === 'card' &&
+      !(spec.kind === 'targetExiledCardYouOwn'
+        ? publicZoneCardSatisfiesFilter(state, target.oid, filter, 'exile')
+        : graveyardCardSatisfiesFilter(state, target.oid, filter))
+    )
+      return false;
   }
   return true;
 }
@@ -570,10 +682,70 @@ export function survivingMultipleTargets(
   source?: ProtectionSource,
   incarnations?: readonly (number | null)[],
 ): readonly Target[] {
+  if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') {
+    const first = members[0];
+    if (first === undefined || first.kind !== 'player') return [];
+    const targetPlayer = first.player;
+    return members.filter((target, index) => {
+      if (index === 0) {
+        return isLegalTargetSpec(state, effect.target, target, chooser, source);
+      }
+      if (target.kind !== 'card' || !canGraveyardCardsBeTargeted(state)) return false;
+      const object = lookupObject(state.objects, target.oid);
+      if (object === undefined || object.zone !== 'graveyard' || object.owner !== targetPlayer) return false;
+      if (incarnations === undefined) return true;
+      const chosen = incarnations[index];
+      return chosen !== null && chosen !== undefined && (object.incarnation ?? 0) === chosen;
+    });
+  }
+  if (effect.kind === 'dealDamageToTargetAndControlledCreature') {
+    const first = members[0];
+    if (first === undefined) return [];
+    const firstIncarnation = incarnations?.[0];
+    const firstLegal =
+      isLegalTargetSpec(state, effect.target, first, chooser, source) &&
+      (effect.opponentPlayerOrPlaneswalkerOnly !== true ||
+        first.kind !== 'player' ||
+        first.player === opponentOf(chooser)) &&
+      (first.kind !== 'permanent' ||
+        incarnations === undefined ||
+        (firstIncarnation !== null &&
+          firstIncarnation !== undefined &&
+          (lookupObject(state.objects, first.oid)?.incarnation ?? 0) === firstIncarnation));
+    const expectedController =
+      first.kind === 'player'
+        ? first.player
+        : first.kind === 'permanent' && isOnBattlefield(state, first.oid)
+          ? controllerOf(state, first.oid)
+          : first.kind === 'permanent'
+            ? (lookupObject(state.objects, first.oid)?.owner ?? undefined)
+            : undefined;
+    return members.filter((target, index) => {
+      if (index === 0) return firstLegal;
+      if (expectedController === undefined || target.kind !== 'permanent') return false;
+      if (
+        !isOnBattlefield(state, target.oid) ||
+        !hasCardType(state, target.oid, 'creature') ||
+        controllerOf(state, target.oid) !== expectedController
+      ) {
+        return false;
+      }
+      if (source !== undefined && !canBeTargetedBy(state, target.oid, source, chooser)) return false;
+      if (incarnations === undefined) return true;
+      const chosen = incarnations[index];
+      return (
+        chosen !== null &&
+        chosen !== undefined &&
+        (lookupObject(state.objects, target.oid)?.incarnation ?? 0) === chosen
+      );
+    });
+  }
   return members.filter((target, index) => {
     const legal = isTargetedFight(effect)
       ? isLegalTargetSpec(state, index === 0 ? effect.fighter : effect.target, target, chooser, source)
-      : isLegalSingleObject(state, effect, target, chooser, source);
+      : effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController'
+        ? isLegalTargetSpec(state, effect.target, target, chooser, source)
+        : isLegalSingleObject(state, effect, target, chooser, source);
     if (!legal) return false;
     if (target.kind !== 'permanent' || incarnations === undefined) return true;
     const chosen = incarnations[index];
@@ -599,6 +771,19 @@ export function honoursDistinctSlots(
 
 function playerTarget(target: Target | null, fallback: PlayerId): PlayerId {
   return target !== null && target.kind === 'player' ? target.player : fallback;
+}
+
+function wasDealtDamageSinceResolutionBegan(trace: Trace, oid: ObjectId): boolean {
+  const began = trace.events.findLastIndex((event) => event.type === 'resolutionBegan');
+  return trace.events
+    .slice(began + 1)
+    .some(
+      (event) =>
+        event.type === 'damageDealt' &&
+        event.amount > 0 &&
+        event.target.kind === 'permanent' &&
+        event.target.oid === oid,
+    );
 }
 
 function permanentTarget(target: Target | null): ObjectId | null {
@@ -737,11 +922,35 @@ export function objectsInEffectScope(
         ([0, 1] as const).flatMap((owner) => graveyardMembers(state, owner)),
         printedFilter({ cardTypes: ['creature'] }),
       );
+    case 'artifactAndEnchantmentCardsInAllGraveyards':
+      return selectPrinted(
+        state,
+        ([0, 1] as const).flatMap((owner) => graveyardMembers(state, owner)),
+        printedFilter({ cardTypes: ['artifact', 'enchantment'] }),
+      );
     case 'targetAndPermanentsItsPlayerControls':
+    case 'permanentsThatPlayerControls':
       return selectMatching(state, state.battlefield, derivedCharacteristics(state), {
         ...ANY_PERMANENT,
         controller: player,
       }).filter((oid) => filter === undefined || satisfiesTargetFilter(state, oid, filter));
+    case 'targetAndCreaturesSharingColor':
+    case 'targetAndCreaturesSharingName':
+    case 'targetAndPermanentsSharingName':
+    case 'yourGraveyardInstantOrSorcery':
+      return [];
+    case 'creaturesDefendingPlayerControls': {
+      const def = opponentOf(player);
+      return selectMatching(state, state.battlefield, derivedCharacteristics(state), {
+        ...ANY_PERMANENT,
+        cardTypes: ['creature'],
+        controller: def,
+      }).filter((oid) => filter === undefined || satisfiesTargetFilter(state, oid, filter));
+    }
+    case 'attackingCreatures':
+      return state.combat.attacks
+        .map((attack) => attack.oid)
+        .filter((oid) => filter === undefined || satisfiesTargetFilter(state, oid, filter));
     case 'allPermanents':
     case 'permanentsYouControl':
     case 'permanentsOpponentsControl':
@@ -804,6 +1013,45 @@ function effectScopeSubject(
  * resolution proceeds, so callers that then move or destroy members work down
  * this list rather than re-reading the board between steps.
  */
+function creatureAndColorMates(state: GameState, target: Target | null): readonly ObjectId[] {
+  if (target === null || target.kind !== 'permanent') return [];
+  const characteristics = derivedCharacteristics(state);
+  const chosen = characteristics.get(target.oid);
+  if (chosen === undefined || !chosen.cardTypes.includes('creature')) return [];
+  return state.battlefield.filter((oid) => {
+    if (oid === target.oid) return true;
+    const current = characteristics.get(oid);
+    return (
+      current !== undefined &&
+      current.cardTypes.includes('creature') &&
+      current.colors.some((color) => chosen.colors.includes(color))
+    );
+  });
+}
+
+/**
+ * The targeted creature (or permanent) and every other creature (or permanent) on
+ * the battlefield with its name, read as the spell resolves (CR 609.2). CR 201.2a: an object with no name
+ * shares a name with nothing, so a nameless target is the whole group. The
+ * others are not targeted, so hexproof and protection do not matter.
+ */
+function nameMates(state: GameState, target: Target | null, creaturesOnly: boolean): readonly ObjectId[] {
+  if (target === null || target.kind !== 'permanent') return [];
+  const characteristics = derivedCharacteristics(state);
+  const chosen = characteristics.get(target.oid);
+  if (chosen === undefined || (creaturesOnly && !chosen.cardTypes.includes('creature'))) return [];
+  return state.battlefield.filter((oid) => {
+    if (oid === target.oid) return true;
+    const current = characteristics.get(oid);
+    return (
+      chosen.name !== '' &&
+      current !== undefined &&
+      (!creaturesOnly || current.cardTypes.includes('creature')) &&
+      current.name === chosen.name
+    );
+  });
+}
+
 export function scopedGroup(
   state: GameState,
   scope: EffectScope,
@@ -811,6 +1059,9 @@ export function scopedGroup(
   target: Target | null,
   controller: PlayerId,
 ): readonly ObjectId[] {
+  if (scope === 'targetAndCreaturesSharingColor') return creatureAndColorMates(state, target);
+  if (scope === 'targetAndCreaturesSharingName') return nameMates(state, target, true);
+  if (scope === 'targetAndPermanentsSharingName') return nameMates(state, target, false);
   const subject = effectScopeSubject(state, scope, target, controller);
   return subject === null ? [] : objectsInEffectScope(state, scope, subject, filter);
 }
@@ -844,6 +1095,58 @@ export function tapRetainedDamageCohort(trace: Trace, cohort: readonly RetainedD
       ? tapObject(current, member.oid)
       : current;
   }, trace);
+}
+
+interface ExileReturnContext {
+  readonly sourceOid: ObjectId;
+  readonly sourceCard?: Card | undefined;
+  readonly delayedSourceCard?: Card | undefined;
+  readonly sourceAbilityIndex?: number | undefined;
+  readonly controller: PlayerId;
+}
+
+function scheduleExileReturn(
+  moved: Trace,
+  ctx: ExileReturnContext,
+  oid: ObjectId,
+  incarnation: number,
+  tapped: boolean,
+  under: 'owner' | 'controller' = 'owner',
+): Trace {
+  const sourceCard = ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(moved.state, ctx.sourceOid)?.card;
+  if (sourceCard === undefined) return moved;
+  const id = moved.state.nextId;
+  const dueTurn =
+    moved.state.turn.step === 'end' || moved.state.turn.step === 'cleanup'
+      ? moved.state.turn.number + 1
+      : moved.state.turn.number;
+  const delayed = {
+    id,
+    sourceOid: ctx.sourceOid,
+    sourceCard,
+    sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
+    controller: ctx.controller,
+    targetOid: oid,
+    targetIncarnation: incarnation,
+    dueTurn,
+    from: 'exile' as const,
+    destination: 'battlefield' as const,
+    tapped,
+    under,
+  };
+  const scheduled = withState(moved, {
+    ...moved.state,
+    nextId: id + 1,
+    delayedZoneChanges: [...(moved.state.delayedZoneChanges ?? []), delayed],
+  });
+  return emit(scheduled, {
+    type: 'delayedZoneChangeScheduled',
+    id,
+    source: ctx.sourceOid,
+    target: oid,
+    targetIncarnation: incarnation,
+    dueTurn,
+  });
 }
 
 /**
@@ -912,52 +1215,34 @@ function continuousEffectGroup(
   ctx: {
     readonly trace: Trace;
     readonly target: Target | null;
+    readonly multiTarget?: readonly Target[];
     readonly controller: PlayerId;
     readonly referentOid?: ObjectId;
+    readonly sourceOid?: ObjectId;
+    readonly sourceIncarnationAtStackCreation?: number;
+    readonly sourceBattlefieldIncarnation?: number;
   },
 ): readonly ObjectId[] {
   if (effect.scope === undefined) {
+    if (ctx.multiTarget !== undefined) {
+      return ctx.multiTarget.flatMap((target) => (target.kind === 'permanent' ? [target.oid] : []));
+    }
     const oid = permanentTarget(ctx.target);
     return oid === null ? [] : [oid];
   }
   const group = scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
-  if (effect.kind !== 'pumpUntilEndOfTurn' || effect.excludeReferent !== true) return group;
-  return ctx.referentOid === undefined ? group : group.filter((oid) => oid !== ctx.referentOid);
-}
-
-/**
- * The seats a player sweep names, in the order they act.
- *
- * A `switch` over the vocabulary rather than a direct call, for the reason
- * every other table in this file is total: `PLAYER_SCOPES` grew its second
- * member the day a card said "each opponent" (Liliana's Specter, M11 104), and
- * this stopped compiling then rather than silently dealing that card every
- * player's cards.
- *
- * Both arms walk APNAP (CR 101.4) rather than seat order, and `eachOpponent`
- * filters that order rather than calling `opponentOf`: the two agree at two
- * seats and only one of them keeps agreeing at three, and the order is what a
- * replay depends on — two players drawing off their own libraries is two draws
- * against one RNG stream.
- *
- * Exported because the two discards are performed by the interruptible
- * resolution runner rather than by `EFFECT_EXECUTION.apply` (`scry.ts`), and a
- * second derivation of "which seats" there would be a second chance for the
- * printed line and the performed one to disagree.
- */
-export function playersInSweep(
-  state: GameState,
-  scope: PlayerScope,
-  controller: PlayerId,
-): readonly PlayerId[] {
-  switch (scope) {
-    case 'eachPlayer':
-      return apnapOrder(state);
-    case 'eachOpponent':
-      return apnapOrder(state).filter((player) => player !== controller);
-    default:
-      return assertNever(scope, 'playersInSweep');
-  }
+  if (effect.kind !== 'pumpUntilEndOfTurn') return group;
+  const sourceOid = ctx.sourceOid;
+  const expected = ctx.sourceIncarnationAtStackCreation ?? ctx.sourceBattlefieldIncarnation;
+  const sourceIsStillThatObject =
+    sourceOid !== undefined &&
+    (expected === undefined || (tryObject(ctx.trace.state, sourceOid)?.incarnation ?? 0) === expected);
+  const withoutSource =
+    effect.excludeSource === true && sourceIsStillThatObject
+      ? group.filter((oid) => oid !== sourceOid)
+      : group;
+  if (effect.excludeReferent !== true || ctx.referentOid === undefined) return withoutSource;
+  return withoutSource.filter((oid) => oid !== ctx.referentOid);
 }
 
 function damageInstance(
@@ -971,6 +1256,7 @@ function damageInstance(
   sourceCharacteristics?: SourceCharacteristics,
   sourceIncarnation?: number,
   exileDamagedCreatureIfItWouldDieThisTurn?: true,
+  damagedCreaturesAttackThisTurnIfAble?: true,
 ): DamageInstance | null {
   const capturedSourceIncarnation =
     sourceIncarnation ?? lookupObject(state.objects, sourceOid)?.incarnation ?? 0;
@@ -979,7 +1265,18 @@ function damageInstance(
     sourceCard?.keywords.includes(keyword) ??
     (isOnBattlefield(state, sourceOid) && hasKeyword(state, sourceOid, keyword));
   const deathtouch = sourceHas('deathtouch');
-  const lifelink = sourceHas('lifelink');
+  const redSpellLifelink =
+    sourceCard !== undefined &&
+    (sourceCard.kind === 'instant' || sourceCard.kind === 'sorcery') &&
+    sourceCard.colors.includes('R') &&
+    state.battlefield.some(
+      (bfOid) =>
+        controllerOf(state, bfOid) === controller &&
+        abilitiesOf(state, bfOid).some(
+          (ab) => ab.kind === 'staticGameRule' && ab.rule === 'redInstantSorcerySpellsHaveLifelink',
+        ),
+    );
+  const lifelink = sourceHas('lifelink') || redSpellLifelink;
   if (target.kind === 'player') {
     return {
       sourceOid,
@@ -1012,6 +1309,7 @@ function damageInstance(
     ...(exileDamagedCreatureIfItWouldDieThisTurn === undefined
       ? {}
       : { exileDamagedCreatureIfItWouldDieThisTurn }),
+    ...(damagedCreaturesAttackThisTurnIfAble === undefined ? {} : { damagedCreaturesAttackThisTurnIfAble }),
   };
 }
 
@@ -1263,27 +1561,24 @@ function lifeLostSince(trace: Trace, since: ResolutionMark): number {
   return total;
 }
 
-/** The card a linked top-card reveal moved to this controller's hand. */
 function revealedCardSince(trace: Trace, since: ResolutionMark, controller: PlayerId): Card | null {
-  const events = trace.events.slice(since);
-  for (const [index, event] of events.entries()) {
+  for (const event of trace.events.slice(since)) {
     if (event.type !== 'libraryTopRevealed' || event.player !== controller || event.oids.length !== 1) {
       continue;
     }
     const oid = event.oids[0];
-    if (oid === undefined) continue;
-    const moved = events
-      .slice(index + 1)
-      .some(
-        (candidate) =>
-          candidate.type === 'zoneChanged' &&
-          candidate.oid === oid &&
-          candidate.from === 'library' &&
-          candidate.to === 'hand' &&
-          candidate.owner === controller,
-      );
-    if (!moved) continue;
-    return lookupObject(trace.state.objects, oid)?.card ?? null;
+    if (oid !== undefined) return lookupObject(trace.state.objects, oid)?.card ?? null;
+  }
+  return null;
+}
+
+function milledCardSince(trace: Trace, since: ResolutionMark): Card | null {
+  for (const event of trace.events.slice(since)) {
+    if (event.type !== 'cardsMilled' || event.oids.length !== 1) {
+      continue;
+    }
+    const oid = event.oids[0];
+    if (oid !== undefined) return lookupObject(trace.state.objects, oid)?.card ?? null;
   }
   return null;
 }
@@ -1308,6 +1603,11 @@ export function tallyThrough(trace: Trace, since: ResolutionMark, before: Resolu
     ...(before.sacrificedPermanentPower === undefined
       ? {}
       : { sacrificedPermanentPower: before.sacrificedPermanentPower }),
+    ...(before.sacrificedPermanentToughness === undefined
+      ? {}
+      : { sacrificedPermanentToughness: before.sacrificedPermanentToughness }),
+    ...(before.exiledCardsCast === undefined ? {} : { exiledCardsCast: before.exiledCardsCast }),
+    ...(before.discardedCreatureCard === true ? { discardedCreatureCard: true as const } : {}),
   };
 }
 
@@ -1398,8 +1698,8 @@ export function evaluateAmount(
     }
     case 'controllerLifeTotal':
       return trace.state.players[controller].life;
-    case 'countMatching':
-      return countMatching(
+    case 'countMatching': {
+      const raw = countMatching(
         trace.state,
         amount.filter,
         amount.whose === 'each' ? null : controller,
@@ -1407,6 +1707,8 @@ export function evaluateAmount(
         sourceOid,
         amount.combat,
       );
+      return amount.roundedDownDivisor === 2 ? Math.floor(raw / 2) : raw;
+    }
     case 'countWithCounter':
       return countWithCounter(trace.state, amount.filter, amount.counters, controller);
     case 'countMatchingOpponent':
@@ -1426,6 +1728,14 @@ export function evaluateAmount(
       throw new Error(
         'that-creature-toughness amount resolved outside effect application; use ApplyContext.number',
       );
+    case 'thatCreaturePower':
+      throw new Error(
+        'that-creature-power amount resolved outside effect application; use ApplyContext.number',
+      );
+    case 'thatPermanentManaValue':
+      throw new Error(
+        'that-permanent-mana-value amount resolved outside effect application; use ApplyContext.number',
+      );
     case 'triggeringCreaturePower':
       throw new Error(
         'triggering-creature-power amount resolved outside effect application; use ApplyContext.number',
@@ -1436,6 +1746,8 @@ export function evaluateAmount(
       );
     case 'triggeringDamageAmount':
       throw new Error('triggering-damage amount resolved outside trigger resolution planning');
+    case 'triggeringCounterCount':
+      throw new Error('triggering-counter count resolved outside trigger resolution planning');
     case 'paidSacrificePower':
       throw new Error(
         'paid-sacrifice-power amount resolved outside effect application; use ApplyContext.number',
@@ -1448,17 +1760,41 @@ export function evaluateAmount(
       throw new Error(
         'paid-discard-mana-value amount resolved outside effect application; use ApplyContext.number',
       );
+    case 'paidRevealManaValue':
+      throw new Error(
+        'paid-reveal-mana-value amount resolved outside effect application; use ApplyContext.number',
+      );
     case 'sacrificedPermanentPowerThisResolution':
       return Math.max(0, before.sacrificedPermanentPower ?? 0);
+    case 'sacrificedPermanentToughnessThisResolution':
+      return Math.max(0, before.sacrificedPermanentToughness ?? 0);
     case 'halfTargetLibraryRoundedDown':
       if (target === undefined || target === null || target.kind !== 'player') {
         throw new Error('half-target-library amount resolved without a player target');
       }
       return Math.floor(trace.state.players[target.player].library.length / 2);
+    case 'halfTargetLibraryRoundedUp':
+      if (target === undefined || target === null || target.kind !== 'player') {
+        throw new Error('half-target-library amount resolved without a player target');
+      }
+      return Math.ceil(trace.state.players[target.player].library.length / 2);
+    case 'thirdOfLifeRoundedUp': {
+      const seat = target?.kind === 'player' ? target.player : controller;
+      return Math.ceil(Math.max(0, trace.state.players[seat].life) / 3);
+    }
+    case 'triggeringPlayerHandSize':
+      if (target === undefined || target === null || target.kind !== 'player') {
+        throw new Error('triggering-player-hand-size amount resolved without a player target');
+      }
+      return trace.state.players[target.player].hand.length;
     case 'revealedCardManaValueThisResolution': {
       const card = revealedCardSince(trace, since, controller);
       if (card === null || card.kind === 'land') return 0;
       return manaValue(card.manaCost);
+    }
+    case 'milledCardManaValueThisResolution': {
+      const card = milledCardSince(trace, since);
+      return card === null ? 0 : cardManaValue(card);
     }
     case 'ratePer':
       // CR 609.2 in one multiplication. The count is read here, once, at the
@@ -1470,6 +1806,8 @@ export function evaluateAmount(
       // recomputes on every pass.
       return amount.rate * evaluateAmount(trace, amount.each, since, controller, before, sourceOid, target);
     case 'chosenX':
+    case 'chosenXPlus':
+    case 'twiceChosenX':
       // The chosen X is a fact about the spell that is resolving, not about the
       // board `evaluateAmount` sees — it lives on the (already-popped)
       // `StackEntry` and is surfaced through `ApplyContext.number`, which
@@ -1481,6 +1819,106 @@ export function evaluateAmount(
       throw new Error('chosen-color count resolved outside trigger planning');
     case 'sourcePower':
       throw new Error('source power resolved outside effect application; use ApplyContext.number');
+    case 'sourceToughness':
+      throw new Error('source toughness resolved outside effect application; use ApplyContext.number');
+    case 'timesKicked': {
+      const src = sourceOid === undefined ? undefined : tryObject(trace.state, sourceOid);
+      const kicked =
+        src?.zone === 'battlefield' || src?.zone === 'stack'
+          ? (src.kicked ?? 0)
+          : (src?.lastKnownKicked ?? 0);
+      return kicked * (amount.multiplier ?? 1);
+    }
+    case 'targetPower':
+      return target?.kind === 'permanent' ? powerOf(trace.state, target.oid) : 0;
+    case 'targetPlayerCardsInHand':
+      return target?.kind === 'player' ? trace.state.players[target.player].hand.length : 0;
+    case 'sourceCounterCount':
+      throw new Error('source counter count resolved outside effect application; use ApplyContext.number');
+    case 'triggeringLifeLossAmount':
+      throw new Error(
+        'triggering life loss amount resolved outside effect application; use ApplyContext.number',
+      );
+    case 'paidTapCountMultiplied':
+      throw new Error('paid tap count resolved outside effect application; use ApplyContext.number');
+    case 'targetPlayersHandSize':
+      return target?.kind === 'player' ? trace.state.players[target.player].hand.length : 0;
+    case 'tappedCreaturesTargetPlayerControls':
+      return target?.kind === 'player'
+        ? trace.state.battlefield.filter(
+            (oid) =>
+              controllerOf(trace.state, oid) === target.player &&
+              isCreatureObject(trace.state, oid) &&
+              lookupObject(trace.state.objects, oid)?.tapped === true,
+          ).length
+        : 0;
+    case 'paidExilePower':
+      throw new Error('paid-exile power resolved outside effect application; use ApplyContext.number');
+    case 'destroyedThisResolution':
+      return trace.events.slice(since).filter((event) => event.type === 'permanentDestroyed').length;
+    case 'poisonCounters':
+      if (amount.whose === 'you') return trace.state.players[controller].poison ?? 0;
+      if (amount.whose === 'opponent') return trace.state.players[opponentOf(controller)].poison ?? 0;
+      return (trace.state.players[0].poison ?? 0) + (trace.state.players[1].poison ?? 0);
+    case 'triggeringPlayerPoisonCounters':
+    case 'triggeringLifeLostAmount':
+    case 'triggeringSpellManaValue':
+      throw new Error(`${amount.kind} resolved outside trigger planning`);
+    case 'creaturesDiedThisTurn': {
+      const deaths = trace.state.turn.creaturesPutIntoGraveyardThisTurn ?? [];
+      return amount.whose === 'you' ? deaths.filter((owner) => owner === controller).length : deaths.length;
+    }
+    case 'sumBattlefieldCounts': {
+      const countFilter = (filter: typeof amount.first): number =>
+        trace.state.battlefield.filter((oid) => {
+          const traits = characteristicsOf(trace.state, oid);
+          if (amount.whose === 'you' && traits.controller !== controller) return false;
+          if (filter.cardTypes !== undefined && !filter.cardTypes.some((t) => traits.cardTypes.includes(t))) {
+            return false;
+          }
+          if (filter.subtypes !== undefined && !filter.subtypes.some((s) => traits.subtypes.includes(s))) {
+            return false;
+          }
+          return true;
+        }).length;
+      return countFilter(amount.first) + countFilter(amount.second);
+    }
+    case 'targetOpponentHandSize':
+      return trace.state.players[opponentOf(controller)].hand.length;
+    case 'targetPlayerGraveyardSize':
+      return target?.kind === 'player' ? trace.state.players[target.player].graveyard.length : 0;
+    case 'attackingCreatureCount':
+      return trace.state.combat.attacks.length;
+    case 'greatestManaValueControlled': {
+      let max = 0;
+      for (const oid of trace.state.battlefield) {
+        if (controllerOf(trace.state, oid) !== controller) continue;
+        const mv = cardManaValue(copiableValuesOf(trace.state, oid));
+        if (mv > max) max = mv;
+      }
+      return max;
+    }
+    case 'targetManaValue': {
+      if (target?.kind !== 'permanent') return 0;
+      const obj = tryObject(trace.state, target.oid);
+      if (obj === undefined) return 0;
+      return cardManaValue(copiableValuesOf(trace.state, target.oid));
+    }
+    case 'targetColorCount': {
+      if (target?.kind !== 'permanent') return 0;
+      const colors = characteristicsOf(trace.state, target.oid).colors.length;
+      return colors * (amount.multiplier ?? 1);
+    }
+    case 'controllerLifeGainedThisTurn': {
+      const gained = trace.state.turn.lifeGainedThisTurn?.[controller] ?? 0;
+      return 'negative' in amount ? -gained : gained;
+    }
+    case 'minusTargetControllerHandSize': {
+      if (target?.kind !== 'permanent') return 0;
+      const targetCtrl = controllerOf(trace.state, target.oid);
+      const val = Math.max(0, amount.base - trace.state.players[targetCtrl].hand.length);
+      return 'negative' in amount ? -val : val;
+    }
     default:
       return assertNever(amount, 'evaluateAmount');
   }
@@ -1500,11 +1938,10 @@ type TargetRecheck =
   | 'printedMode'
   /** Still on the stack and still a spell (CR 608.2b for a counter). */
   | 'spellOnStack'
+  /** Still on the stack as either a spell or an ability (CR 115.7d). */
+  | 'stackObject'
   /** Nothing is targeted, so nothing can have become illegal. */
   | 'untargeted';
-
-/** The one effect the union carries for a given kind. */
-type EffectOf<K extends AnyEffectKind> = Extract<Effect, { readonly kind: K }>;
 
 /** Everything one resolution needs that is not the effect itself. */
 interface ApplyContext {
@@ -1535,10 +1972,14 @@ interface ApplyContext {
   readonly number: (amount: PumpAmount) => number;
   /** Layer-derived LKI retained while the resolution plan still had the target. */
   readonly referentToughness?: number;
+  readonly referentPower?: number;
+  readonly referentManaValue?: number;
   /** Earlier legal player target whose hand is read live by a linked amount. */
   readonly referentPlayer?: PlayerId;
   /** Earlier creature target retained when a later scoped cohort excludes it. */
   readonly referentOid?: ObjectId;
+  readonly triggeringCreature?: ObjectId;
+  readonly triggeringPlayer?: PlayerId;
   /**
    * Surviving members of a plural target slot. `undefined` for every ordinary
    * single-target or targetless effect; `target` stays `null` for a plural
@@ -1547,6 +1988,7 @@ interface ApplyContext {
    * target. Only effect kinds admitted by the DSL cardinality tables read it.
    */
   readonly multiTarget?: readonly Target[];
+  readonly exiledCardsCast?: number;
   /** Shares paired by index with `multiTarget` for divided-as-chosen damage. */
   readonly damageAllocation?: readonly number[];
   /** Source-linked exile retained by the trigger that is resolving. */
@@ -1555,6 +1997,43 @@ interface ApplyContext {
   readonly sourceBattlefieldIncarnation?: number;
   /** The source incarnation fixed when the resolving ability entered the stack. */
   readonly sourceIncarnationAtStackCreation?: number;
+  /** Exact graveyard incarnation of the sole permanent sacrificed as a spell cost. */
+  readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
+  readonly triggeringLifeLossAmount?: number;
+  readonly paidTapCount?: number;
+  /** Copiable card retained from a creature card exiled as an activation cost (Back from the Brink). */
+  readonly paidExileCard?: Card;
+  /** Final post-replacement damage retained from the triggering combat damage event (Balefire Dragon). */
+  readonly triggeringDamageAmount?: number;
+  /** Number of counters removed while paying the activation cost (for storage-counter mana abilities). */
+  readonly removedCounterCount?: number;
+  /** Exact graveyard incarnation of the enchanted permanent that died to trigger this ability. */
+  readonly enchantedGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
+  /** Layer-derived subtypes of the permanent sacrificed as a cost. */
+  readonly paidSacrificeSubtypes?: readonly string[];
+  /** Permanent chosen as the source entered the battlefield (LKI). */
+  readonly sourceChosenPermanentOid?: ObjectId;
+  readonly sourceChosenPermanentIncarnation?: number;
+}
+
+/** Resolves a token's creation-time power/toughness size (chosen X, last destroyed count, or greatest toughness). */
+function resolveCreationPowerToughness(
+  ctx: ApplyContext,
+  spec: NonNullable<EffectOf<'createToken'>['token']['creationPowerToughness']>,
+): number {
+  if (spec.kind === 'lastDestroyedCount') return ctx.trace.state.lastDestroyedCount ?? 0;
+  if (spec.kind === 'greatestToughnessYouControl') {
+    return ctx.trace.state.battlefield.reduce((best, candidate) => {
+      if (
+        controllerOf(ctx.trace.state, candidate) !== ctx.controller ||
+        !hasCardType(ctx.trace.state, candidate, 'creature')
+      ) {
+        return best;
+      }
+      return Math.max(best, toughnessOf(ctx.trace.state, candidate) ?? 0);
+    }, 0);
+  }
+  return ctx.number(spec);
 }
 
 /**
@@ -1573,8 +2052,8 @@ interface ApplyContext {
  * say, so `counterSpell` cannot claim the mode that would read a field it does
  * not have.
  */
-interface EffectExecution<K extends AnyEffectKind = AnyEffectKind> {
-  readonly recheck: K extends 'exileGraveyard'
+export interface EffectExecution<K extends AnyEffectKind = AnyEffectKind> {
+  readonly recheck: K extends 'exileGraveyard' | 'selectFromTopLibrary'
     ? TargetRecheck
     : Extract<EffectOf<K>, { readonly target: TargetSpec }> extends never
       ? Exclude<TargetRecheck, 'printedMode'>
@@ -1582,13 +2061,14 @@ interface EffectExecution<K extends AnyEffectKind = AnyEffectKind> {
   readonly apply: (effect: EffectOf<K>, ctx: ApplyContext) => Trace;
 }
 
-/** One layer-6 until-end-of-turn grant over a group fixed at resolution. */
-function grantKeywordToGroupUntilEndOfTurn(
+export function grantKeywordToGroupUntilEndOfTurn(
   trace: Trace,
   sourceOid: ObjectId,
   group: readonly ObjectId[],
   keyword: EffectOf<'grantKeywordUntilEndOfTurn'>['keyword'],
   removedKeywordAbility: EffectOf<'grantKeywordUntilEndOfTurn'>['removeKeywordAbility'],
+  duration: EffectDuration = 'endOfTurn',
+  requiresSourceControlledBy?: PlayerId,
 ): Trace {
   if (group.length === 0) return trace;
   const id = continuousEffectId(trace.state.nextId);
@@ -1609,10 +2089,11 @@ function grantKeywordToGroupUntilEndOfTurn(
     addAbilities: [],
     prohibitActivation: false,
     removeAll: false,
-    duration: 'endOfTurn',
+    duration,
     timestamp: trace.state.nextId,
     sourceOid,
     enabledWhile: null,
+    ...(requiresSourceControlledBy !== undefined ? { requiresSourceControlledBy } : {}),
   };
   const state: GameState = {
     ...trace.state,
@@ -1643,6 +2124,71 @@ function grantKeywordToGroupUntilEndOfTurn(
 }
 
 /**
+ * CR 702.16 and CR 613.1f: protection from one color as a layer-6 grant until end of turn.
+ *
+ * Registered as the same `{ kind: 'protection', quality }` record a printed keyword produces, so
+ * damage, blocking, targeting and attachment rules read it with no second path. The color was
+ * chosen by the controller as the effect resolved (CR 608.2d), so it is fixed here.
+ */
+export function grantProtectionUntilEndOfTurn(
+  trace: Trace,
+  sourceOid: ObjectId,
+  oid: ObjectId,
+  color: Color,
+): Trace {
+  const id = continuousEffectId(trace.state.nextId);
+  const continuousEffect: ContinuousEffect = {
+    id,
+    kind: 'abilityChange',
+    layer: '6',
+    affects: objectFilter({ oids: [oid] }),
+    addKeywords: [],
+    addKeywordAbilities: [{ kind: 'protection', quality: { kind: 'color', color } }],
+    removeKeywords: [],
+    removeKeywordAbilities: [],
+    addAbilities: [],
+    prohibitActivation: false,
+    removeAll: false,
+    duration: 'endOfTurn',
+    timestamp: trace.state.nextId,
+    sourceOid,
+    enabledWhile: null,
+  };
+  const state: GameState = {
+    ...trace.state,
+    nextId: trace.state.nextId + 1,
+    continuous: [...trace.state.continuous, continuousEffect],
+  };
+  return emit(withState(trace, state), {
+    type: 'protectionGranted',
+    id,
+    targetOid: oid,
+    color,
+    layer: '6',
+  });
+}
+
+/**
+ * CR 702.16j: protection from one color on a player until end of turn. Recorded as a turn player
+ * rule, which cleanup clears, because a player has no layer-6 abilities; targeting and damage read it.
+ */
+export function grantPlayerProtectionUntilEndOfTurn(
+  trace: Trace,
+  sourceOid: ObjectId,
+  player: PlayerId,
+  color: Color,
+): Trace {
+  const state: GameState = {
+    ...trace.state,
+    turnPlayerRules: [
+      ...trace.state.turnPlayerRules,
+      { rule: 'playerProtectionFromColor', sourceOid, player, color },
+    ],
+  };
+  return emit(withState(trace, state), { type: 'playerProtectionGranted', player, color });
+}
+
+/**
  * Every primitive the kernel runs. Mapped over the whole union, so a primitive
  * added to `@mtg/dsl` that the kernel cannot run is a compile error here — the
  * co-design invariant, enforced by the type system exactly as the `assertNever`
@@ -1660,7 +2206,22 @@ type EffectExecutionRow = EffectExecutionTable[AnyEffectKind];
 type DamageReplacementTrigger = Extract<ReplacementEffect['trigger'], { readonly kind: 'damage' }>;
 
 /** Registers one nondepleting CR 615 shield through the shared replacement pipeline. */
-function addTurnLongDamagePrevention(ctx: ApplyContext, trigger: DamageReplacementTrigger): Trace {
+const NEXT_DAMAGE_TRIGGER: DamageReplacementTrigger = {
+  kind: 'damage',
+  toPlayer: null,
+  toPermanent: null,
+  toController: null,
+  toPermanentCardType: null,
+  fromSource: null,
+  fromSpellSource: null,
+  combatOnly: false,
+};
+
+function addTurnLongDamagePrevention(
+  ctx: ApplyContext,
+  trigger: DamageReplacementTrigger,
+  amount: number | 'all' = 'all',
+): Trace {
   const state = ctx.trace.state;
   const shield: ReplacementEffect = {
     id: preventionEffectId(state.nextId),
@@ -1670,7 +2231,7 @@ function addTurnLongDamagePrevention(ctx: ApplyContext, trigger: DamageReplaceme
     duration: 'endOfTurn',
     selfReplacement: false,
     trigger,
-    modification: { kind: 'preventDamage', amount: 'all' },
+    modification: { kind: 'preventDamage', amount },
   };
   return withState(ctx.trace, {
     ...state,
@@ -1684,7 +2245,8 @@ function addControlEffect(
   ctx: ApplyContext,
   targetOid: ObjectId,
   controller: PlayerId,
-  duration: 'endOfTurn' | 'whileSubjectRemains',
+  duration: 'endOfTurn' | 'whileSubjectRemains' | 'whileSourceAndSubjectRemain',
+  requiresSourceControlledBy?: PlayerId,
 ): Trace {
   const id = continuousEffectId(ctx.trace.state.nextId);
   const continuousEffect: ControlEffect = {
@@ -1697,12 +2259,18 @@ function addControlEffect(
     timestamp: ctx.trace.state.nextId,
     sourceOid: ctx.sourceOid,
     enabledWhile: null,
+    ...(requiresSourceControlledBy !== undefined ? { requiresSourceControlledBy } : {}),
   };
-  const state: GameState = {
+  const added: GameState = {
     ...ctx.trace.state,
     nextId: ctx.trace.state.nextId + 1,
     continuous: [...ctx.trace.state.continuous, continuousEffect],
   };
+  const state = pruneExpiredControlledSourceUntapHolds(
+    controllerOf(added, targetOid) === controllerOf(ctx.trace.state, targetOid)
+      ? added
+      : removeObjectFromCombat(added, targetOid),
+  );
   return emit(withState(ctx.trace, state), {
     type: 'controlEffectAdded',
     id,
@@ -1778,7 +2346,7 @@ export function fightCreatures(trace: Trace, first: ObjectId, second: ObjectId):
   return instances.length === 0 ? trace : applyDamage(trace, instances);
 }
 
-export const EFFECT_EXECUTION: EffectExecutionTable = {
+const BASE_EFFECT_EXECUTION: Omit<EffectExecutionTable, keyof ReturnType<typeof familyEffectExecution>> = {
   dealDamage: {
     recheck: 'printedMode',
     // `scope` and `players` turn the same primitive into a sweeper, and this is
@@ -1789,20 +2357,68 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // protection per recipient. Looping one group or one instance at a time
     // would split one event into several and change the card.
     apply: (effect, ctx) => {
+      if (effect.onlyIfExiledCardNotCast === true && (ctx.exiledCardsCast ?? 0) > 0) return ctx.trace;
+      if (effect.onlyIfPriorTargetHasKeyword !== undefined) {
+        const prior = ctx.referentOid;
+        if (prior === undefined) return ctx.trace;
+        const kw = effect.onlyIfPriorTargetHasKeyword;
+        const hasKw =
+          kw === 'indestructible' ||
+          kw === 'doubleStrike' ||
+          kw === 'shroud' ||
+          kw === 'hexproof' ||
+          kw === 'intimidate' ||
+          kw === 'infect' ||
+          kw === 'undying' ||
+          kw === 'fear' ||
+          kw === 'shadow' ||
+          kw === 'skulk' ||
+          kw === 'horsemanship'
+            ? hasKeywordAbility(ctx.trace.state, prior, kw)
+            : hasKeyword(ctx.trace.state, prior, kw);
+        if (!hasKw) return ctx.trace;
+      }
       const amount = ctx.number(effect.amount);
+      const creature = effect.source === 'thatCreature' ? ctx.referentOid : undefined;
+      if (
+        effect.source === 'thatCreature' &&
+        tryObject(ctx.trace.state, creature ?? '')?.zone !== 'battlefield'
+      ) {
+        return ctx.trace;
+      }
+      // CR 120.3: "it deals damage" names the creature that caused the trigger as the source.
+      const triggeringSource = effect.sourceIsTriggeringCreature === true ? ctx.referentOid : undefined;
+      const retainedSource = creature ?? triggeringSource;
       const instance = (target: Target, targetAmount = amount): DamageInstance | null =>
-        damageInstance(
-          ctx.trace.state,
-          ctx.sourceOid,
-          ctx.controller,
-          target,
-          targetAmount,
-          effect.preventable !== false,
-          ctx.sourceCard,
-          ctx.sourceCharacteristics,
-          ctx.sourceIncarnationAtStackCreation,
-          effect.exileDamagedCreatureIfItWouldDieThisTurn,
-        );
+        retainedSource === undefined
+          ? damageInstance(
+              ctx.trace.state,
+              ctx.sourceOid,
+              ctx.controller,
+              target,
+              targetAmount,
+              effect.preventable !== false,
+              ctx.sourceCard,
+              ctx.sourceCharacteristics,
+              ctx.sourceIncarnationAtStackCreation,
+              effect.exileDamagedCreatureIfItWouldDieThisTurn,
+              effect.damagedCreaturesAttackThisTurnIfAble,
+            )
+          : damageInstance(
+              ctx.trace.state,
+              retainedSource,
+              creature === undefined ? ctx.controller : controllerOf(ctx.trace.state, creature),
+              target,
+              targetAmount,
+              effect.preventable !== false,
+              undefined,
+              undefined,
+              creature === undefined
+                ? undefined
+                : (lookupObject(ctx.trace.state.objects, creature)?.incarnation ?? 0),
+              undefined,
+              effect.damagedCreaturesAttackThisTurnIfAble,
+            );
       if (effect.eachScopedPermanentDealsToItsController === true) {
         if (effect.scope === undefined) return ctx.trace;
         const sources = scopedDamageGroup(
@@ -1834,6 +2450,13 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         return instances.length === 0 ? ctx.trace : applyDamage(ctx.trace, instances);
       }
       if (effect.scope !== undefined || effect.players !== undefined) {
+        const sourceObj = tryObject(ctx.trace.state, ctx.sourceOid);
+        const excludeSourceOid =
+          effect.excludeSource === true &&
+          (ctx.sourceIncarnationAtStackCreation === undefined ||
+            (sourceObj?.incarnation ?? 0) === ctx.sourceIncarnationAtStackCreation)
+            ? ctx.sourceOid
+            : undefined;
         const permanentOids =
           effect.scope === undefined
             ? []
@@ -1844,7 +2467,14 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
                 effect.additionalScopeFilter,
                 ctx.target,
                 ctx.controller,
-              );
+              ).filter((oid) => {
+                if (oid === excludeSourceOid) return false;
+                if (effect.excludeSubtypes !== undefined) {
+                  const subtypes = characteristicsOf(ctx.trace.state, oid).subtypes;
+                  if (effect.excludeSubtypes.some((subtype) => subtypes.includes(subtype))) return false;
+                }
+                return true;
+              });
         const retained =
           effect.tapScopeGroup === true
             ? permanentOids.map((oid) => ({
@@ -1896,13 +2526,109 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
             return instance(target, targetAmount);
           })
           .filter((made): made is DamageInstance => made !== null);
-        return instances.length === 0 ? ctx.trace : applyDamage(ctx.trace, instances);
+        const beforeDamage = ctx.trace.events.length;
+        const damaged = instances.length === 0 ? ctx.trace : applyDamage(ctx.trace, instances);
+        let afterDamage = damaged;
+        if (effect.cantBlockThisTurn === true) {
+          const pending = afterDamage.state.pendingDamagePrevention;
+          if (pending !== undefined) {
+            afterDamage = withState(afterDamage, {
+              ...afterDamage.state,
+              pendingDamagePrevention: { ...pending, postDamageCantBlockSource: ctx.sourceOid },
+            });
+          } else {
+            const hitOids = [
+              ...new Set(
+                afterDamage.events
+                  .slice(beforeDamage)
+                  .flatMap((event) =>
+                    event.type === 'damageDealt' && event.target.kind === 'permanent' && event.amount > 0
+                      ? [event.target.oid]
+                      : [],
+                  ),
+              ),
+            ];
+            if (hitOids.length > 0) {
+              afterDamage = withState(afterDamage, {
+                ...afterDamage.state,
+                turnCombatRules: [
+                  ...afterDamage.state.turnCombatRules,
+                  ...hitOids.map((subject) => ({
+                    rule: 'cantBlockThisTurn' as const,
+                    sourceOid: ctx.sourceOid,
+                    subject,
+                  })),
+                ],
+              });
+            }
+          }
+        }
+        if (effect.eachTargetDealsPowerToSource !== true) return afterDamage;
+        const sourceObj = lookupObject(afterDamage.state.objects, ctx.sourceOid);
+        const sourceStillThere =
+          sourceObj?.zone === 'battlefield' &&
+          (ctx.sourceIncarnationAtStackCreation === undefined ||
+            (sourceObj.incarnation ?? 0) === ctx.sourceIncarnationAtStackCreation);
+        if (!sourceStillThere) return afterDamage;
+        const retaliations = ctx.multiTarget
+          .map((target) => {
+            if (target.kind !== 'permanent') return null;
+            const attacker = lookupObject(afterDamage.state.objects, target.oid);
+            if (attacker?.zone !== 'battlefield') return null;
+            return damageInstance(
+              afterDamage.state,
+              target.oid,
+              controllerOf(afterDamage.state, target.oid),
+              { kind: 'permanent', oid: ctx.sourceOid },
+              powerOf(afterDamage.state, target.oid),
+              true,
+              undefined,
+              undefined,
+              attacker.incarnation ?? 0,
+            );
+          })
+          .filter((made): made is DamageInstance => made !== null);
+        return retaliations.length === 0 ? afterDamage : applyDamage(afterDamage, retaliations);
       }
       const target: Target | null =
         ctx.target ?? (effect.target.kind === 'noTarget' ? { kind: 'player', player: ctx.controller } : null);
       if (target === null) return ctx.trace;
+      let prepared = ctx.trace;
+      if (
+        effect.exileTargetCreatureIfItWouldDieThisTurn === true &&
+        target.kind === 'permanent' &&
+        isCreatureObject(prepared.state, target.oid)
+      ) {
+        const oid = target.oid;
+        const incarnation = lookupObject(prepared.state.objects, oid)?.incarnation ?? 0;
+        const sourceIncarnation =
+          ctx.sourceIncarnationAtStackCreation ??
+          lookupObject(prepared.state.objects, ctx.sourceOid)?.incarnation ??
+          0;
+        const marked = prepared.state.turn.damageLinkedDeathExileThisTurn ?? [];
+        if (!marked.some((entry) => entry.oid === oid && entry.incarnation === incarnation)) {
+          prepared = withState(prepared, {
+            ...prepared.state,
+            nextId: prepared.state.nextId + 1,
+            turn: {
+              ...prepared.state.turn,
+              damageLinkedDeathExileThisTurn: [
+                ...marked,
+                {
+                  oid,
+                  incarnation,
+                  sourceOid: ctx.sourceOid,
+                  sourceIncarnation,
+                  controller: ctx.controller,
+                  timestamp: prepared.state.nextId,
+                },
+              ],
+            },
+          });
+        }
+      }
       const single = instance(target);
-      return single === null ? ctx.trace : applyDamage(ctx.trace, [single]);
+      return single === null ? prepared : applyDamage(prepared, [single]);
     },
   },
   fight: {
@@ -1929,7 +2655,13 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // either being special-cased. A 0-power fighter deals no damage rather than
     // an instance of zero: `applyDamage` skips a non-positive amount.
     apply: (effect, ctx) => {
-      const pair = isTargetedFight(effect) ? ctx.multiTarget : undefined;
+      if (effect.fighter?.kind === 'triggeringCreature') {
+        const fighterOid = ctx.triggeringCreature ?? null;
+        const targetOid = permanentTarget(ctx.target);
+        if (fighterOid === null || targetOid === null) return ctx.trace;
+        return fightCreatures(ctx.trace, fighterOid, targetOid);
+      }
+      const pair = isTargetedFight(effect) || isReferentFight(effect) ? ctx.multiTarget : undefined;
       const sourceOid = pair === undefined ? ctx.sourceOid : permanentTarget(pair[0] ?? null);
       const oid = pair === undefined ? permanentTarget(ctx.target) : permanentTarget(pair[1] ?? null);
       if (sourceOid === null || oid === null || (pair !== undefined && pair.length !== 2)) return ctx.trace;
@@ -1947,22 +2679,82 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // one choice recorded for the whole sweep is which player it read.
     apply: (effect, ctx) => {
       if (effect.scope !== undefined) {
-        return overEffectScope(
-          ctx.trace,
+        const group = scopedGroup(
+          ctx.trace.state,
           effect.scope,
           effect.scopeFilter,
           ctx.target,
           ctx.controller,
-          (current, oid) => destroyPermanent(current, oid, 'destroyEffect'),
+        ).filter((oid) => {
+          if (effect.excludeSource === true && oid === ctx.sourceOid) return false;
+          if (effect.excludeSubtypes !== undefined) {
+            const subtypes = characteristicsOf(ctx.trace.state, oid).subtypes;
+            if (effect.excludeSubtypes.some((subtype) => subtypes.includes(subtype))) return false;
+          }
+          return true;
+        });
+        const beforeEvents = ctx.trace.events.length;
+        const destroyed = destroyPermanents(
+          ctx.trace,
+          group.map((oid) => ({
+            oid,
+            reason: 'destroyEffect' as const,
+            ...(effect.noRegenerate === true ? { noRegenerate: true as const } : {}),
+          })),
+        );
+        const destroyedCount = destroyed.events
+          .slice(beforeEvents)
+          .filter((event) => event.type === 'permanentDestroyed').length;
+        return withState(destroyed, { ...destroyed.state, lastDestroyedCount: destroyedCount });
+      }
+      if (ctx.multiTarget !== undefined) {
+        const oids = ctx.multiTarget.flatMap((t) => (t.kind === 'permanent' ? [t.oid] : []));
+        return destroyPermanents(
+          ctx.trace,
+          oids.map((targetOid) => ({
+            oid: targetOid,
+            reason: 'destroyEffect' as const,
+            ...(effect.noRegenerate === true ? { noRegenerate: true as const } : {}),
+          })),
         );
       }
       const oid = permanentTarget(ctx.target);
       if (oid === null) return ctx.trace;
+      if (
+        effect.ifManaValueAtMost !== undefined &&
+        cardManaValue(getObject(ctx.trace.state, oid).card) > effect.ifManaValueAtMost
+      ) {
+        return ctx.trace;
+      }
       if (effect.controllerLibraryFollowup === 'revealUntilLandToGraveyard') {
         const player = controllerOf(ctx.trace.state, oid);
         return revealUntilLandToGraveyard(destroyPermanent(ctx.trace, oid, 'destroyEffect'), player);
       }
-      return destroyPermanent(ctx.trace, oid, 'destroyEffect');
+      if (effect.controllerLibraryFollowup === 'revealUntilCreatureToBattlefield') {
+        const player = controllerOf(ctx.trace.state, oid);
+        return revealUntilCreatureCards(
+          destroyPermanent(ctx.trace, oid, 'destroyEffect', effect.noRegenerate),
+          player,
+          1,
+        );
+      }
+      const destroyedController = controllerOf(ctx.trace.state, oid);
+      const afterDestroy = destroyPermanent(ctx.trace, oid, 'destroyEffect', effect.noRegenerate);
+      if (effect.dealDamageToController !== undefined) {
+        return applyDamage(afterDestroy, [
+          {
+            sourceOid: ctx.sourceOid,
+            controller: ctx.controller,
+            recipient: { kind: 'player', player: destroyedController },
+            amount: effect.dealDamageToController,
+            deathtouch: false,
+            lifelink: false,
+            combat: false,
+            preventable: true,
+          },
+        ]);
+      }
+      return afterDestroy;
     },
   },
   destroyAttachedPermanents: {
@@ -1974,8 +2766,9 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         const object = tryObject(ctx.trace.state, oid);
         return object?.attachedTo === host && satisfiesTargetFilter(ctx.trace.state, oid, effect.filter);
       });
-      return departTogether(ctx.trace, (start) =>
-        attached.reduce((current, oid) => destroyPermanent(current, oid, 'destroyEffect'), start),
+      return destroyPermanents(
+        ctx.trace,
+        attached.map((oid) => ({ oid, reason: 'destroyEffect' as const })),
       );
     },
   },
@@ -2007,7 +2800,20 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
           effect.scopeFilter,
           ctx.target,
           ctx.controller,
-          (current, oid) => moveObject(current, oid, 'exile'),
+          (current, oid) => {
+            const before = tryObject(current.state, oid);
+            const exiledNow = moveObject(current, oid, 'exile');
+            if (effect.returnEachAtNextEndStep !== true || before === undefined || before.token)
+              return exiledNow;
+            const exiled = tryObject(exiledNow.state, oid);
+            if (
+              exiled === undefined ||
+              exiled.zone !== 'exile' ||
+              (exiled.incarnation ?? 0) !== (before.incarnation ?? 0) + 1
+            )
+              return exiledNow;
+            return scheduleExileReturn(exiledNow, ctx, oid, exiled.incarnation ?? 0, false);
+          },
         );
       }
       if (effect.creatureBattlefieldOrGraveyard === true && ctx.multiTarget !== undefined) {
@@ -2020,9 +2826,31 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         );
         return linkExileToSource(movedToExile, ctx.sourceOid, ctx.sourceBattlefieldIncarnation, oids);
       }
+      if (ctx.multiTarget !== undefined) {
+        return ctx.multiTarget.reduce((current, target) => {
+          const candidate = permanentTarget(target) ?? graveyardCardTarget(target);
+          return candidate === null || tryObject(current.state, candidate) === undefined
+            ? current
+            : moveObject(current, candidate, 'exile');
+        }, ctx.trace);
+      }
       const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
       const before = oid === null ? undefined : tryObject(ctx.trace.state, oid);
       if (oid === null || before === undefined) return ctx.trace;
+      if (
+        effect.onlyIfTargetHasSubtype !== undefined &&
+        !hasSubtype(ctx.trace.state, oid, effect.onlyIfTargetHasSubtype)
+      ) {
+        return ctx.trace;
+      }
+      if (
+        (effect.target.kind === 'selfCreature' || effect.target.kind === 'selfPermanent') &&
+        (before.zone !== 'battlefield' ||
+          (ctx.sourceBattlefieldIncarnation !== undefined &&
+            (before.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation))
+      ) {
+        return ctx.trace;
+      }
       if (effect.returnWhenSourceLeaves === true) {
         const source = tryObject(ctx.trace.state, ctx.sourceOid);
         // CR 610.3a: an already-ended duration never moves the target.
@@ -2038,10 +2866,31 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         if (exile?.zone !== 'exile' || exile.incarnation !== incarnation || exile.token) return moved;
         return withState(
           moved,
-          updateObject(moved.state, source.oid, (current) => ({
-            ...current,
-            returnFromExileOnDeparture: [...(current.returnFromExileOnDeparture ?? []), { oid, incarnation }],
-          })),
+          updateObject(
+            effect.mayCastWhileExiledWithAnyMana === true
+              ? updateObject(moved.state, exile.oid, (current) => ({
+                  ...current,
+                  exilePlayPermission: {
+                    player: ctx.controller,
+                    turn: moved.state.turn.number,
+                    castOnly: true,
+                    indefiniteUntilSourceLeaves: {
+                      oid: source.oid,
+                      incarnation: source.incarnation ?? 0,
+                    },
+                    anyManaType: true,
+                  },
+                }))
+              : moved.state,
+            source.oid,
+            (current) => ({
+              ...current,
+              returnFromExileOnDeparture: [
+                ...(current.returnFromExileOnDeparture ?? []),
+                { oid, incarnation },
+              ],
+            }),
+          ),
         );
       }
       const cohort =
@@ -2061,50 +2910,64 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         effect.linkToSource === true
           ? linkExileToSource(movedToExile, ctx.sourceOid, ctx.sourceBattlefieldIncarnation, cohort)
           : movedToExile;
+      if (effect.ifExiledCardType !== undefined) {
+        const exiled = tryObject(moved.state, oid);
+        if (
+          exiled === undefined ||
+          exiled.zone !== 'exile' ||
+          (exiled.incarnation ?? 0) !== (before.incarnation ?? 0) + 1
+        ) {
+          return moved;
+        }
+        if (printedCardTypes(before.card).includes('creature')) {
+          return gainLife(moved, ctx.controller, effect.ifExiledCardType.creatureGainLife, false);
+        }
+        const source = tryObject(moved.state, ctx.sourceOid);
+        if (
+          source?.zone !== 'battlefield' ||
+          (ctx.sourceIncarnationAtStackCreation !== undefined &&
+            (source.incarnation ?? 0) !== ctx.sourceIncarnationAtStackCreation)
+        ) {
+          return moved;
+        }
+        const { power, toughness } = effect.ifExiledCardType.noncreatureSelfPump;
+        const timestamp = moved.state.nextId;
+        return withState(moved, {
+          ...moved.state,
+          nextId: timestamp + 1,
+          continuous: [
+            ...moved.state.continuous,
+            {
+              id: continuousEffectId(timestamp),
+              sourceOid: ctx.sourceOid,
+              timestamp,
+              duration: 'endOfTurn',
+              affects: onlyObject(ctx.sourceOid),
+              enabledWhile: null,
+              kind: 'ptMod',
+              layer: '7c',
+              power,
+              toughness,
+            },
+          ],
+        });
+      }
       if (effect.returnAtNextEndStep === undefined) return moved;
       const exiled = tryObject(moved.state, oid);
       if (
         exiled === undefined ||
         exiled.zone !== 'exile' ||
         (exiled.incarnation ?? 0) !== (before.incarnation ?? 0) + 1
-      ) {
+      )
         return moved;
-      }
-      const sourceCard =
-        ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(moved.state, ctx.sourceOid)?.card;
-      if (sourceCard === undefined) return moved;
-      const id = moved.state.nextId;
-      const dueTurn =
-        moved.state.turn.step === 'end' || moved.state.turn.step === 'cleanup'
-          ? moved.state.turn.number + 1
-          : moved.state.turn.number;
-      const delayed = {
-        id,
-        sourceOid: ctx.sourceOid,
-        sourceCard,
-        sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
-        controller: ctx.controller,
-        targetOid: oid,
-        targetIncarnation: exiled.incarnation ?? 0,
-        dueTurn,
-        from: 'exile' as const,
-        destination: 'battlefield' as const,
-        tapped: true as const,
-        under: 'owner' as const,
-      };
-      const scheduled = withState(moved, {
-        ...moved.state,
-        nextId: id + 1,
-        delayedZoneChanges: [...(moved.state.delayedZoneChanges ?? []), delayed],
-      });
-      return emit(scheduled, {
-        type: 'delayedZoneChangeScheduled',
-        id,
-        source: ctx.sourceOid,
-        target: oid,
-        targetIncarnation: delayed.targetIncarnation,
-        dueTurn,
-      });
+      return scheduleExileReturn(
+        moved,
+        ctx,
+        oid,
+        exiled.incarnation ?? 0,
+        'tapped' in effect.returnAtNextEndStep && effect.returnAtNextEndStep.tapped === true,
+        effect.returnAtNextEndStep.under,
+      );
     },
   },
   pumpUntilEndOfTurn: {
@@ -2127,7 +2990,18 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // replay log's schema. They share the effect's id, which is the truth: one
     // effect, several bodies.
     apply: (effect, ctx) => {
-      const group = continuousEffectGroup(effect, ctx);
+      const baseGroup = continuousEffectGroup(effect, ctx);
+      const group =
+        effect.alsoPumpPairedCreature === true
+          ? [
+              ...new Set(
+                baseGroup.flatMap((oid) => {
+                  const partner = partnerOf(ctx.trace.state, oid);
+                  return partner === undefined ? [oid] : [oid, partner];
+                }),
+              ),
+            ]
+          : baseGroup;
       if (group.length === 0) return ctx.trace;
       const id = continuousEffectId(ctx.trace.state.nextId);
       // CR 613.4c, layer 7c: modifies P/T without setting it. This is the one
@@ -2141,7 +3015,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         affects: objectFilter({ oids: [...group] }),
         power: ctx.number(effect.power),
         toughness: ctx.number(effect.toughness),
-        duration: 'endOfTurn',
+        duration: effect.duration === 'untilYourNextTurn' ? { untilNextTurnOf: ctx.controller } : 'endOfTurn',
         timestamp: ctx.trace.state.nextId,
         sourceOid: ctx.sourceOid,
         // CR 611.2c: no DSL effect can print a condition on a pump; that is a
@@ -2180,39 +3054,121 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       // arm does not restate that rule, because a kernel restating a
       // vocabulary rule is a second place for it to be wrong.
       const keyword = effect.keyword;
-      if (keyword === undefined) return pumped;
-      const keywordId = continuousEffectId(pumped.state.nextId);
+      const withTypeRemoval =
+        effect.losesAllCreatureTypes === true
+          ? (() => {
+              const typeId = continuousEffectId(pumped.state.nextId);
+              const strip: ContinuousEffect = {
+                id: typeId,
+                kind: 'typeChange',
+                layer: '4',
+                affects: objectFilter({ oids: [...group] }),
+                addTypes: [],
+                removeTypes: [],
+                addSubtypes: [],
+                removeAllSubtypes: false,
+                removeAllCreatureTypes: true,
+                duration:
+                  effect.duration === 'untilYourNextTurn' ? { untilNextTurnOf: ctx.controller } : 'endOfTurn',
+                timestamp: pumped.state.nextId,
+                sourceOid: ctx.sourceOid,
+                enabledWhile: null,
+              };
+              return withState(pumped, {
+                ...pumped.state,
+                nextId: pumped.state.nextId + 1,
+                continuous: [...pumped.state.continuous, strip],
+              });
+            })()
+          : pumped;
+      const withBlockAny =
+        effect.canBlockAnyNumberThisTurn === true
+          ? withState(withTypeRemoval, {
+              ...withTypeRemoval.state,
+              turnCombatRules: [
+                ...withTypeRemoval.state.turnCombatRules,
+                ...group.map((subject) => ({
+                  rule: 'canBlockAnyNumberThisTurn' as const,
+                  sourceOid: ctx.sourceOid,
+                  subject,
+                })),
+              ],
+            })
+          : withTypeRemoval;
+      const withColor =
+        effect.becomesColor !== undefined
+          ? (() => {
+              const colorId = continuousEffectId(withBlockAny.state.nextId);
+              const colorEff: ContinuousEffect = {
+                id: colorId,
+                kind: 'colorChange',
+                layer: '5',
+                affects: objectFilter({ oids: [...group] }),
+                setColors: [effect.becomesColor],
+                addColors: [],
+                duration:
+                  effect.duration === 'untilYourNextTurn' ? { untilNextTurnOf: ctx.controller } : 'endOfTurn',
+                timestamp: withBlockAny.state.nextId,
+                sourceOid: ctx.sourceOid,
+                enabledWhile: null,
+              };
+              return withState(withBlockAny, {
+                ...withBlockAny.state,
+                nextId: withBlockAny.state.nextId + 1,
+                continuous: [...withBlockAny.state.continuous, colorEff],
+              });
+            })()
+          : withBlockAny;
+      if (keyword === undefined) return withColor;
+      const keywordId = continuousEffectId(withColor.state.nextId);
+      const granting = [keyword, ...(effect.additionalKeywords ?? [])];
+      const addKeywords: Extract<ContinuousEffect, { kind: 'abilityChange' }>['addKeywords'][number][] = [];
+      const addKeywordAbilities: Extract<
+        ContinuousEffect,
+        { kind: 'abilityChange' }
+      >['addKeywordAbilities'][number][] = [];
+      for (const kw of granting) {
+        if (isGrantableKeywordAbilityKind(kw)) {
+          addKeywordAbilities.push({ kind: kw });
+        } else {
+          addKeywords.push(kw);
+        }
+      }
       const granted: ContinuousEffect = {
         id: keywordId,
         kind: 'abilityChange',
         layer: '6',
         affects: objectFilter({ oids: [...group] }),
-        addKeywords: [keyword],
-        addKeywordAbilities: [],
+        addKeywords,
+        addKeywordAbilities,
         removeKeywords: [],
         removeKeywordAbilities: [],
         addAbilities: [],
         prohibitActivation: false,
         removeAll: false,
         duration: 'endOfTurn',
-        timestamp: pumped.state.nextId,
+        timestamp: withColor.state.nextId,
         sourceOid: ctx.sourceOid,
         enabledWhile: null,
       };
-      const withKeyword = withState(pumped, {
-        ...pumped.state,
-        nextId: pumped.state.nextId + 1,
-        continuous: [...pumped.state.continuous, granted],
+      const withKeyword = withState(withColor, {
+        ...withColor.state,
+        nextId: withColor.state.nextId + 1,
+        continuous: [...withColor.state.continuous, granted],
       });
       return group.reduce(
         (current, oid) =>
-          emit(current, {
-            type: 'keywordGranted',
-            id: keywordId,
-            targetOid: oid,
-            keyword,
-            layer: '6',
-          }),
+          granting.reduce(
+            (inner, kw) =>
+              emit(inner, {
+                type: 'keywordGranted',
+                id: keywordId,
+                targetOid: oid,
+                keyword: kw,
+                layer: '6',
+              }),
+            current,
+          ),
         withKeyword,
       );
     },
@@ -2247,12 +3203,28 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   gainLife: {
     recheck: 'printedMode',
     apply: (effect, ctx) => {
+      if (
+        effect.onlyIfCounterRemovedThisResolution === true &&
+        !ctx.trace.events.slice(ctx.since).some((event) => event.type === 'counterRemoved' && event.count > 0)
+      ) {
+        return ctx.trace;
+      }
       let amount: number;
       if (effect.amountFrom === 'thatPlayersHandSize') {
         if (ctx.referentPlayer === undefined) {
           throw new Error('that-player-hand-size gain resolved without a retained player');
         }
         amount = ctx.trace.state.players[ctx.referentPlayer].hand.length;
+      } else if (effect.amountFrom === 'twiceControlledArtifacts') {
+        amount =
+          2 *
+          ctx.trace.state.battlefield.filter(
+            (oid) =>
+              controllerOf(ctx.trace.state, oid) === ctx.controller &&
+              hasCardType(ctx.trace.state, oid, 'artifact'),
+          ).length;
+      } else if (effect.amountFrom === 'attackingCreatureCount') {
+        amount = ctx.trace.state.combat.attacks.length;
       } else {
         amount = ctx.number(effect.amount);
       }
@@ -2319,6 +3291,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('scry must be applied through the interruptible resolution runner');
     },
   },
+  explore: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('explore must be applied through the interruptible resolution runner');
+    },
+  },
   surveil: {
     recheck: 'untargeted',
     apply: () => {
@@ -2336,27 +3314,110 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     apply: (effect, ctx) => {
       const { target, trace } = ctx;
       if (target === null || target.kind !== 'spell') return trace;
-      if (effect.dealDamageToControllerEqualToSpellPower !== true) {
-        return counterStackEntry(
-          trace,
-          target.oid,
-          ctx.sourceOid,
-          ctx.sourceCard ?? ctx.sourceOid,
-          effect.destination ?? 'graveyard',
-        );
-      }
       const entry = trace.state.stack.find((candidate) => candidate.oid === target.oid);
       if (entry === undefined || entry.ability !== null) return trace;
-      const power = characteristicsOf(trace.state, target.oid).power ?? 0;
+      if (
+        effect.onlyIfControllerPoisoned === true &&
+        (trace.state.players[entry.controller].poison ?? 0) <= 0
+      ) {
+        return trace;
+      }
+      if (effect.maxManaValueFromCount !== undefined) {
+        const cap = evaluateAmount(
+          trace,
+          effect.maxManaValueFromCount,
+          0,
+          ctx.controller,
+          NOTHING_TALLIED,
+          ctx.sourceOid,
+        );
+        const card = spellCard(trace.state, entry);
+        const mv = card === null ? 0 : cardManaValue(card);
+        if (mv > cap) return trace;
+      }
+      const power =
+        effect.dealDamageToControllerEqualToSpellPower === true
+          ? (characteristicsOf(trace.state, target.oid).power ?? 0)
+          : 0;
+      const copyBeforeCounter =
+        effect.mayCopyCounteredIfCondition !== undefined &&
+        (() => {
+          const cond = effect.mayCopyCounteredIfCondition.condition;
+          if (cond.kind !== 'spellMastery') return false;
+          return (
+            trace.state.players[ctx.controller].graveyard.filter((gid) => {
+              const gc = lookupObject(trace.state.objects, gid)?.card;
+              return gc !== undefined && (gc.kind === 'instant' || gc.kind === 'sorcery');
+            }).length >= 2
+          );
+        })() &&
+        canCounterStackEntry(trace.state, target.oid, ctx.sourceCard ?? ctx.sourceOid);
+      const preCopied = copyBeforeCounter
+        ? copySpellOnStack(trace, target.oid, {
+            controller: ctx.controller,
+            targets: entry.targets.map((t) =>
+              t?.kind === 'player' && t.player === ctx.controller
+                ? ({ kind: 'player', player: opponentOf(ctx.controller) } as const)
+                : t,
+            ),
+          })
+        : trace;
+      const spellMv =
+        effect.createTreasuresEqualToManaValue === true
+          ? (() => {
+              const c = spellCard(trace.state, entry);
+              if (c === null) return 0;
+              const xCount =
+                c.kind !== 'land' && c.manaCost.hasX ? (c.manaCost.xSymbols ?? 1) * (entry.x ?? 0) : 0;
+              return cardManaValue(c) + xCount;
+            })()
+          : 0;
       const countered = counterStackEntry(
-        trace,
+        preCopied,
         target.oid,
         ctx.sourceOid,
         ctx.sourceCard ?? ctx.sourceOid,
-        effect.destination ?? 'graveyard',
+        effect.destination === 'ownerHand' ? 'hand' : (effect.destination ?? 'graveyard'),
       );
+      const withExileCast =
+        effect.destination === 'exile' &&
+        effect.castExiledWithoutPayingManaCost === true &&
+        tryObject(countered.state, target.oid)?.zone === 'exile'
+          ? grantExileCastsIndefinitely(countered, ctx.controller, [target.oid])
+          : countered;
+      if (effect.dealXDamageToController === true) {
+        const xDamage = ctx.x ?? 0;
+        const instance = damageInstance(
+          withExileCast.state,
+          ctx.sourceOid,
+          ctx.controller,
+          { kind: 'player', player: entry.controller },
+          xDamage,
+          true,
+          ctx.sourceCard,
+          ctx.sourceCharacteristics,
+          ctx.sourceIncarnationAtStackCreation,
+        );
+        return instance === null ? withExileCast : applyDamage(withExileCast, [instance]);
+      }
+      if (effect.createTreasuresEqualToManaValue === true) {
+        let withTreasures = withExileCast;
+        for (let i = 0; i < spellMv; i += 1) {
+          withTreasures = createToken(withTreasures, ctx.controller, STANDARD_TREASURE_TOKEN);
+        }
+        return withTreasures;
+      }
+      if (effect.controllerMills !== undefined) {
+        return millCards(withExileCast, entry.controller, effect.controllerMills);
+      }
+      if (effect.controllerLosesLife !== undefined) {
+        return loseLife(withExileCast, entry.controller, effect.controllerLosesLife);
+      }
+      if (effect.dealDamageToControllerEqualToSpellPower !== true) {
+        return withExileCast;
+      }
       const instance = damageInstance(
-        countered.state,
+        withExileCast.state,
         ctx.sourceOid,
         ctx.controller,
         { kind: 'player', player: entry.controller },
@@ -2366,7 +3427,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         ctx.sourceCharacteristics,
         ctx.sourceIncarnationAtStackCreation,
       );
-      return instance === null ? countered : applyDamage(countered, [instance]);
+      return instance === null ? withExileCast : applyDamage(withExileCast, [instance]);
     },
   },
   changeSpellTargets: {
@@ -2375,21 +3436,674 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('changeSpellTargets must be applied through the interruptible resolution runner');
     },
   },
+  changeTargetToSelf: {
+    recheck: 'stackObject',
+    apply: (_effect, ctx) => {
+      const targetOid = ctx.target?.kind === 'spell' ? ctx.target.oid : null;
+      if (targetOid === null) return ctx.trace;
+      const state = ctx.trace.state;
+      const targetEntry = state.stack.find((entry) => entry.oid === targetOid);
+      if (targetEntry === undefined) return ctx.trace;
+      const sourceObj = tryObject(state, ctx.sourceOid);
+      if (
+        sourceObj?.zone !== 'battlefield' ||
+        (ctx.sourceBattlefieldIncarnation !== undefined &&
+          (sourceObj.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation)
+      ) {
+        return ctx.trace;
+      }
+      const selfTarget: Target = { kind: 'permanent', oid: ctx.sourceOid };
+      if (targetEntry.ability === null) {
+        const card = spellCard(state, targetEntry);
+        if (card !== null && isAuraCard(card)) {
+          const current = targetEntry.targets[0] ?? null;
+          if (
+            current !== null &&
+            !(current.kind === 'permanent' && current.oid === ctx.sourceOid) &&
+            isLegalAuraHost(state, card, ctx.sourceOid, targetEntry.controller) &&
+            canBeTargetedBy(state, ctx.sourceOid, targetEntry.oid, targetEntry.controller)
+          ) {
+            return changeStackEntryTargetsOnStack(ctx.trace, ctx.controller, targetEntry.oid, {
+              targets: [selfTarget],
+            });
+          }
+          return ctx.trace;
+        }
+      }
+      if (targetEntry.castingCost === 'overload') return ctx.trace;
+      let effects: readonly Effect[] = [];
+      if (targetEntry.ability === null) {
+        const card = spellCard(state, targetEntry);
+        if (card !== null && !isPermanentCard(card)) {
+          const ordinary = spellEffectsFor(card, targetEntry.mode, 'ordinary', targetEntry.kicked);
+          const kicked =
+            targetEntry.kicked !== undefined &&
+            (card.kind === 'instant' || card.kind === 'sorcery') &&
+            card.kickedEffects !== undefined &&
+            !card.kickedEffects.some((e) => effectChoosesTarget(e))
+              ? card.kickedEffects
+              : [];
+          effects = kicked.length === 0 ? ordinary : [...ordinary, ...kicked];
+        }
+      } else {
+        const printed = stackedAbilityAt(state, targetEntry);
+        if (printed !== undefined && (printed.kind === 'activated' || printed.kind === 'triggered')) {
+          effects =
+            'modes' in printed && printed.modes !== undefined && targetEntry.mode !== null
+              ? (printed.modes[targetEntry.mode]?.effects ?? [])
+              : printed.effects;
+        }
+      }
+      const targetingController = stackEntryTargetingController(state, targetEntry);
+      const entrySource: ProtectionSource =
+        targetEntry.copiedSpell !== undefined
+          ? targetEntry.copiedSpell.card
+          : targetEntry.ability === null
+            ? targetEntry.oid
+            : lookupObject(state.objects, targetEntry.ability.sourceOid)?.zone === 'battlefield'
+              ? targetEntry.ability.sourceOid
+              : (targetEntry.sourceCharacteristics ?? targetEntry.ability.sourceOid);
+      for (const [effectIndex, effect] of effects.entries()) {
+        const current = targetEntry.targets[effectIndex] ?? null;
+        if (current !== null) {
+          if (current.kind === 'permanent' && current.oid === ctx.sourceOid) continue;
+          const candidateTargets = targetEntry.targets.map((existing, slot) =>
+            slot === effectIndex ? selfTarget : existing,
+          );
+          if (
+            !isTargetStillLegal(
+              state,
+              effect,
+              candidateTargets,
+              effectIndex,
+              targetingController,
+              entrySource,
+            )
+          ) {
+            continue;
+          }
+          const collidesLater = effects.some((later, laterIndex) => {
+            if (laterIndex <= effectIndex || !hasTarget(later) || !requiresDistinctTarget(later.target)) {
+              return false;
+            }
+            const laterTarget = candidateTargets[laterIndex];
+            return laterTarget?.kind === 'permanent' && laterTarget.oid === ctx.sourceOid;
+          });
+          if (collidesLater) continue;
+          return changeStackEntryTargetsOnStack(ctx.trace, ctx.controller, targetEntry.oid, {
+            targets: candidateTargets,
+            ...(targetEntry.multiTargets === undefined ? {} : { multiTargets: targetEntry.multiTargets }),
+            ...(targetEntry.damageAllocations === undefined
+              ? {}
+              : { damageAllocations: targetEntry.damageAllocations }),
+          });
+        }
+        const members = targetEntry.multiTargets?.[effectIndex];
+        if (members !== undefined && members.length > 0) {
+          if (members.some((member) => member.kind === 'permanent' && member.oid === ctx.sourceOid)) {
+            continue;
+          }
+          if (
+            !hasTarget(effect) ||
+            !isLegalSingleObject(state, effect, selfTarget, targetingController, entrySource)
+          ) {
+            continue;
+          }
+          const nextMembers = members.map((member, memberIndex) => (memberIndex === 0 ? selfTarget : member));
+          return changeStackEntryTargetsOnStack(ctx.trace, ctx.controller, targetEntry.oid, {
+            targets: targetEntry.targets,
+            multiTargets: { ...targetEntry.multiTargets, [effectIndex]: nextMembers },
+            ...(targetEntry.damageAllocations === undefined
+              ? {}
+              : { damageAllocations: targetEntry.damageAllocations }),
+          });
+        }
+      }
+      return ctx.trace;
+    },
+  },
+  extraLandPlayThisTurn: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const add = effect.count ?? 1;
+      const existing = ctx.trace.state.turn.extraLandPlaysThisTurn ?? [0, 0];
+      const next: readonly [number, number] =
+        ctx.controller === 0 ? [existing[0] + add, existing[1]] : [existing[0], existing[1] + add];
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        turn: { ...ctx.trace.state.turn, extraLandPlaysThisTurn: next },
+      });
+    },
+  },
   copySpell: {
     recheck: 'spellOnStack',
     apply: () => {
       throw new Error('copySpell must be applied through the interruptible resolution runner');
     },
   },
+  grantFlashbackUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error(
+        'grantFlashbackUntilEndOfTurn must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  transformSelf: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('transformSelf must be applied through the interruptible resolution runner');
+    },
+  },
+  transformMatching: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => transformMatchingPermanents(ctx.trace, effect.filter.subtypes),
+  },
+  preventCombatDamageExceptBySubtypes: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) =>
+      addTurnLongDamagePrevention(ctx, {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: null,
+        fromSpellSource: null,
+        fromExcludeSubtypes: effect.excludedSubtypes,
+        combatOnly: true,
+      }),
+  },
+  dealDamageToTargetAndControlledCreature: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const members = ctx.multiTarget ?? [];
+      if (members.length === 0) return ctx.trace;
+      const firstAmount = ctx.number(effect.amount);
+      const creatureAmount = ctx.number(effect.creatureAmount);
+      const instances = members
+        .map((target, index) => {
+          const amount =
+            index === 0 &&
+            (target.kind === 'player' ||
+              (isOnBattlefield(ctx.trace.state, target.oid) &&
+                hasCardType(ctx.trace.state, target.oid, 'planeswalker')))
+              ? firstAmount
+              : creatureAmount;
+          return damageInstance(
+            ctx.trace.state,
+            ctx.sourceOid,
+            ctx.controller,
+            target,
+            amount,
+            true,
+            ctx.sourceCard,
+            ctx.sourceCharacteristics,
+            ctx.sourceIncarnationAtStackCreation,
+          );
+        })
+        .filter((made): made is DamageInstance => made !== null);
+      return instances.length === 0 ? ctx.trace : applyDamage(ctx.trace, instances);
+    },
+  },
+  searchLibraryExileThenOpponentMayReturnOrDraw: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const library = ctx.trace.state.players[ctx.controller].library;
+      const chosen = library[0];
+      if (chosen === undefined) return shuffleLibrary(ctx.trace, ctx.controller);
+      const exiled = moveObject(ctx.trace, chosen, 'exile');
+      const shuffled = shuffleLibrary(exiled, ctx.controller);
+      return drawCards(shuffled, ctx.controller, effect.drawCount);
+    },
+  },
+  lookAtTopPutMatchingToBattlefield: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library.slice(0, effect.count);
+      if (top.length === 0) return ctx.trace;
+      const battlefieldNames = new Set(
+        ctx.trace.state.battlefield.map((oid) => characteristicsOf(ctx.trace.state, oid).name.toLowerCase()),
+      );
+      const match = top.find((oid) => {
+        const obj = tryObject(ctx.trace.state, oid);
+        return obj !== undefined && battlefieldNames.has(obj.card.name.toLowerCase());
+      });
+      let current = ctx.trace;
+      if (match !== undefined) {
+        current = moveObject(current, match, 'battlefield', { controller: ctx.controller });
+      }
+      for (const oid of top) {
+        if (oid !== match) current = putOnLibrary(current, oid, 'bottom');
+      }
+      return current;
+    },
+  },
+  lookAtTopRevealToHandRestBottom: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library.slice(0, effect.count);
+      if (top.length === 0) return ctx.trace;
+      const matching = selectPrintedByCardFilter(ctx.trace.state, top, effect.filter);
+      const taken = effect.take === 'any' ? matching : matching.slice(0, 1);
+      let current =
+        taken.length > 0
+          ? emit(ctx.trace, { type: 'libraryCardsRevealed', player: ctx.controller, oids: taken })
+          : ctx.trace;
+      for (const oid of taken) current = moveObject(current, oid, 'hand');
+      const takenSet = new Set(taken);
+      for (const oid of top) {
+        if (!takenSet.has(oid)) current = putOnLibrary(current, oid, 'bottom');
+      }
+      return current;
+    },
+  },
+  returnAllFromYourGraveyardToHand: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const cards = [...ctx.trace.state.players[ctx.controller].graveyard];
+      return cards.reduce((current, oid) => moveObject(current, oid, 'hand'), ctx.trace);
+    },
+  },
+  grantNoMaximumHandSizeForRestOfGame: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const existing = ctx.trace.state.noMaximumHandSizePlayers ?? [];
+      if (existing.includes(ctx.controller)) return ctx.trace;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        noMaximumHandSizePlayers: [...existing, ctx.controller],
+      });
+    },
+  },
+  lookAtTopMayCastFree: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library[0];
+      if (top === undefined) return ctx.trace;
+      const matches = selectPrintedByCardFilter(ctx.trace.state, [top], effect.filter);
+      if (matches.length === 0) return ctx.trace;
+      return exileTopCardsMayPlayThisTurn(ctx.trace, ctx.controller, 1, true);
+    },
+  },
+  becomeCopyOfTargetExceptSelfAbility: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (target === null || target === ctx.sourceOid || source?.zone !== 'battlefield') return ctx.trace;
+      const sourceAbility = source.card.abilities[ctx.sourceAbilityIndex ?? 0];
+      const timestamp = ctx.trace.state.nextId;
+      const common = {
+        timestamp,
+        sourceOid: ctx.sourceOid,
+        duration: 'permanent' as const,
+        affects: onlyObject(ctx.sourceOid),
+        enabledWhile: null,
+      };
+      const copyEffect: ContinuousEffect = {
+        ...common,
+        id: continuousEffectId(timestamp),
+        kind: 'copy',
+        layer: '1',
+        copyOf: target,
+      };
+      const keepAbilityEffects: ContinuousEffect[] =
+        sourceAbility === undefined
+          ? []
+          : [
+              {
+                ...common,
+                id: continuousEffectId(timestamp + 1),
+                timestamp: timestamp + 1,
+                kind: 'abilityChange',
+                layer: '6',
+                addKeywords: [],
+                addKeywordAbilities: [],
+                removeKeywords: [],
+                removeKeywordAbilities: [],
+                addAbilities: [sourceAbility],
+                prohibitActivation: false,
+                removeAll: false,
+              },
+            ];
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        nextId: timestamp + 1 + keepAbilityEffects.length,
+        continuous: [...ctx.trace.state.continuous, copyEffect, ...keepAbilityEffects],
+      });
+    },
+  },
+  animateTargetArtifact: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      if (target === null || !hasCardType(ctx.trace.state, target, 'artifact')) return ctx.trace;
+      const timestamp = ctx.trace.state.nextId;
+      const common = {
+        timestamp,
+        sourceOid: ctx.sourceOid,
+        duration: 'permanent' as const,
+        affects: onlyObject(target),
+        enabledWhile: null,
+      };
+      const typeEffect: TypeChangeEffect = {
+        ...common,
+        id: continuousEffectId(timestamp),
+        kind: 'typeChange',
+        layer: '4',
+        addTypes: ['artifact', 'creature'],
+        removeTypes: [],
+        addSubtypes: [],
+        removeAllSubtypes: false,
+      };
+      const ptEffect: ContinuousEffect = {
+        ...common,
+        id: continuousEffectId(timestamp + 1),
+        timestamp: timestamp + 1,
+        kind: 'ptSet',
+        layer: '7b',
+        power: effect.power,
+        toughness: effect.toughness,
+      };
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        nextId: timestamp + 2,
+        continuous: [...ctx.trace.state.continuous, typeEffect, ptEffect],
+      });
+    },
+  },
+  createTokenCopyOfTriggeringObject: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const triggeringOid = ctx.referentOid;
+      const triggeringObj =
+        triggeringOid === undefined ? undefined : tryObject(ctx.trace.state, triggeringOid);
+      const copyCard = triggeringObj?.card ?? ctx.delayedSourceCard;
+      if (copyCard === undefined) return ctx.trace;
+      let current = ctx.trace;
+      if (effect.mayPay !== undefined) {
+        const payment = planPayment(current.state, ctx.controller, effect.mayPay);
+        if (payment === null) return current;
+        current = executePayment(current, ctx.controller, effect.mayPay, payment);
+      }
+      return createCopiedToken(current, ctx.controller, copyCard);
+    },
+  },
+  imprintEachPlayerTopCards: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (source?.zone !== 'battlefield') return ctx.trace;
+      let current = ctx.trace;
+      for (const player of apnapOrder(current.state)) {
+        const top = current.state.players[player].library.slice(0, effect.count);
+        for (const oid of top) {
+          current = moveObject(current, oid, 'exile');
+          const moved = tryObject(current.state, oid);
+          if (moved?.zone === 'exile') {
+            current = linkExileToSource(current, ctx.sourceOid, source.incarnation, [oid]);
+          }
+        }
+      }
+      return current;
+    },
+  },
+  exileTriggeringSpellMayCastOtherLinked: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const spellOid = ctx.referentOid;
+      if (spellOid === undefined) return ctx.trace;
+      const spellObj = tryObject(ctx.trace.state, spellOid);
+      if (spellObj?.zone !== 'stack') return ctx.trace;
+      let current = moveObject(ctx.trace, spellOid, 'exile');
+      const exiled = tryObject(current.state, spellOid);
+      if (exiled?.zone === 'exile') {
+        const source = tryObject(current.state, ctx.sourceOid);
+        current = linkExileToSource(current, ctx.sourceOid, source?.incarnation, [spellOid]);
+      }
+      return current;
+    },
+  },
+  attachTargetEquipmentToTargetCreature: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const equipment = ctx.trace.state.battlefield.find(
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === ctx.controller &&
+          hasSubtype(ctx.trace.state, oid, 'Equipment'),
+      );
+      if (equipment === undefined) return ctx.trace;
+      const equipObj = tryObject(ctx.trace.state, equipment);
+      const creature = ctx.trace.state.battlefield.find(
+        (oid) =>
+          oid !== equipObj?.attachedTo &&
+          controllerOf(ctx.trace.state, oid) === ctx.controller &&
+          isCreatureObject(ctx.trace.state, oid),
+      );
+      if (creature === undefined) return ctx.trace;
+      return attachEquipmentByEffect(ctx.trace, equipment, creature);
+    },
+  },
+  sacrificeRandomPermanentRepeatIfNonland: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const player = playerTarget(ctx.target, ctx.controller);
+      let current = ctx.trace;
+      for (;;) {
+        const perms = current.state.battlefield.filter((oid) => controllerOf(current.state, oid) === player);
+        if (perms.length === 0) return current;
+        const [idx, nextRng] = nextBelow(current.state.rng, perms.length);
+        const chosen = perms[idx]!;
+        const isLand = hasCardType(current.state, chosen, 'land');
+        const withRng = withState(current, { ...current.state, rng: nextRng });
+        const afterSac = sacrificeIfAllowed(withRng, chosen, player, ctx.controller);
+        if (afterSac === withRng || isLand) return afterSac;
+        current = afterSac;
+      }
+    },
+  },
+  castSpellsAsThoughFlashThisTurn: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const existing = ctx.trace.state.turn.castSpellsAsThoughFlashThisTurn ?? [];
+      if (existing.includes(ctx.controller)) return ctx.trace;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        turn: {
+          ...ctx.trace.state.turn,
+          castSpellsAsThoughFlashThisTurn: [...existing, ctx.controller],
+        },
+      });
+    },
+  },
+  exileOpponentLibraryUntilNonlandMayCastFree: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const player = playerTarget(ctx.target, ctx.controller);
+      let current = ctx.trace;
+      for (;;) {
+        const top = current.state.players[player].library[0];
+        if (top === undefined) return current;
+        const obj = tryObject(current.state, top);
+        const isLand = obj !== undefined && (obj.faceCard ?? obj.card).kind === 'land';
+        current = moveObject(current, top, 'exile');
+        if (!isLand) {
+          return tryObject(current.state, top)?.zone === 'exile'
+            ? grantExileCastsThisTurn(current, ctx.controller, [top])
+            : current;
+        }
+      }
+    },
+  },
+  preventAllCombatDamageToAndBySourceThisTurn: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const first = addTurnLongDamagePrevention(ctx, {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: ctx.sourceOid,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: null,
+        fromSpellSource: null,
+        combatOnly: true,
+      });
+      return addTurnLongDamagePrevention(
+        { ...ctx, trace: first },
+        {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: null,
+          toController: null,
+          toPermanentCardType: null,
+          fromSource: ctx.sourceOid,
+          fromSpellSource: null,
+          combatOnly: true,
+        },
+      );
+    },
+  },
+  preventAllCombatDamageByOtherCreaturesThisTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      if (oid === null) return ctx.trace;
+      return addTurnLongDamagePrevention(ctx, {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: null,
+        excludeFromSource: oid,
+        fromCreaturesOnly: true,
+        fromSpellSource: null,
+        combatOnly: true,
+      });
+    },
+  },
+  allCreaturesAbleToBlockTargetDoSoThisTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const attacker = permanentTarget(ctx.target);
+      if (attacker === null) return ctx.trace;
+      const added = ctx.trace.state.battlefield
+        .filter((oid) => oid !== attacker && isCreatureObject(ctx.trace.state, oid))
+        .map((subject) => ({
+          rule: 'blocksAttackerThisTurnIfAble' as const,
+          sourceOid: ctx.sourceOid,
+          subject,
+          attacker,
+        }));
+      if (added.length === 0) return ctx.trace;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        turnCombatRules: [...ctx.trace.state.turnCombatRules, ...added],
+      });
+    },
+  },
+  preventNextDamageToYouAndPermanentsAndRetaliate: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const amount = ctx.number(effect.amount);
+      if (amount <= 0) return ctx.trace;
+      const state = ctx.trace.state;
+      const source = tryObject(state, ctx.sourceOid);
+      const chosen = ctx.target;
+      if (chosen === null || chosen.kind === 'spell') return ctx.trace;
+      const target = chosen.kind === 'permanent' ? tryObject(state, chosen.oid) : undefined;
+      if (chosen.kind === 'permanent' && target === undefined) return ctx.trace;
+      const followUp: ReplacementEffect['damageReplacementFollowUp'] =
+        chosen.kind === 'player'
+          ? {
+              kind: 'dealDamage',
+              target: { kind: 'player', player: chosen.player },
+              sourceBattlefieldIncarnation: ctx.sourceIncarnationAtStackCreation ?? source?.incarnation ?? 0,
+              amountFrom: 'preventedDamage',
+            }
+          : {
+              kind: 'dealDamage',
+              target: { kind: 'permanent', oid: chosen.oid },
+              sourceBattlefieldIncarnation: ctx.sourceIncarnationAtStackCreation ?? source?.incarnation ?? 0,
+              amountFrom: 'preventedDamage',
+              targetBattlefieldIncarnation: target?.incarnation ?? 0,
+            };
+      const shield: ReplacementEffect = {
+        id: preventionEffectId(state.nextId),
+        sourceOid: ctx.sourceOid,
+        controller: ctx.controller,
+        timestamp: state.nextId,
+        duration: 'endOfTurn',
+        selfReplacement: false,
+        trigger: {
+          kind: 'damage',
+          toPlayer: null,
+          toPermanent: null,
+          toController: ctx.controller,
+          toPermanentCardType: null,
+          fromSource: null,
+          fromSpellSource: null,
+          combatOnly: false,
+        },
+        modification: { kind: 'preventDamage', amount },
+        damageReplacementFollowUp: followUp,
+      };
+      return withState(ctx.trace, {
+        ...state,
+        replacements: [...state.replacements, shield],
+        nextId: state.nextId + 1,
+      });
+    },
+  },
+  copyEnchantedCreatureOntoOtherNontokenControlledCreatures: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const aura = tryObject(ctx.trace.state, ctx.sourceOid);
+      const hostOid = aura?.attachedTo;
+      if (hostOid === undefined || tryObject(ctx.trace.state, hostOid)?.zone !== 'battlefield') {
+        return ctx.trace;
+      }
+      let current = ctx.trace;
+      for (const oid of current.state.battlefield) {
+        if (oid === hostOid) continue;
+        const obj = tryObject(current.state, oid);
+        if (obj === undefined || obj.token) continue;
+        if (controllerOf(current.state, oid) !== ctx.controller) continue;
+        if (!isCreatureObject(current.state, oid)) continue;
+        const id = continuousEffectId(current.state.nextId);
+        const copyEffect: ContinuousEffect = {
+          id,
+          kind: 'copy',
+          layer: '1',
+          affects: onlyObject(oid),
+          copyOf: hostOid,
+          duration: 'permanent',
+          timestamp: current.state.nextId,
+          sourceOid: ctx.sourceOid,
+          enabledWhile: null,
+        };
+        current = withState(current, {
+          ...current.state,
+          nextId: current.state.nextId + 1,
+          continuous: [...current.state.continuous, copyEffect],
+        });
+      }
+      return current;
+    },
+  },
+  ...wave18iEffectExecution(),
   copyNextInstantOrSorceryThisTurn: {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
-      if (ctx.delayedSourceCard === undefined) return ctx.trace;
+      const sourceCard =
+        ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(ctx.trace.state, ctx.sourceOid)?.card;
+      if (sourceCard === undefined) return ctx.trace;
       const id = ctx.trace.state.nextId;
       const delayed = {
         id,
         sourceOid: ctx.sourceOid,
-        sourceCard: ctx.delayedSourceCard,
+        sourceCard,
         sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
         controller: ctx.controller,
       };
@@ -2424,50 +4138,113 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       const token =
         effect.token.creationPowerToughness === undefined
           ? effect.token
-          : {
-              ...effect.token,
-              power: ctx.number(effect.token.creationPowerToughness),
-              toughness: ctx.number(effect.token.creationPowerToughness),
-            };
+          : (() => {
+              const size = resolveCreationPowerToughness(ctx, effect.token.creationPowerToughness);
+              return { ...effect.token, power: size, toughness: size };
+            })();
       const from = current.events.length;
       // A token prints the set of the card that made it (an ability's source,
       // or the spell itself, which is still an object while it resolves).
       const setCode = tryObject(current.state, ctx.sourceOid)?.card.set.code;
+      const recipient = playerTarget(ctx.target, ctx.controller);
+      const attacking = effect.entersAttacking === true || token.entersTappedAndAttacking === true;
       for (let index = 0; index < count; index += 1) {
-        current = createToken(current, ctx.controller, token, setCode);
+        current = createToken(
+          current,
+          recipient,
+          attacking ? { ...token, entersTapped: true } : token,
+          setCode,
+        );
       }
       // CR 603.6a, 603.10a: one effect's tokens enter together, so every
       // token's enters trigger sees all of its batchmates, as a card batch's do.
       const cohort = current.events
         .slice(from)
         .flatMap((event) => (event.type === 'tokenCreated' ? [event.oid] : []));
-      return bindEntryBatchEventsToFinalState(current, from, cohort);
+      if (attacking) current = putAttackingTokens(current, ctx.sourceOid, recipient, cohort);
+      const bound = bindEntryBatchEventsToFinalState(current, from, cohort);
+      const granted =
+        effect.grantKeywordUntilEndOfTurn === undefined || cohort.length === 0
+          ? bound
+          : grantKeywordToGroupUntilEndOfTurn(
+              bound,
+              ctx.sourceOid,
+              cohort,
+              effect.grantKeywordUntilEndOfTurn,
+              undefined,
+              'endOfTurn',
+            );
+      return effect.delayedDeparture === undefined
+        ? granted
+        : scheduleTokenDeparture(
+            granted,
+            {
+              sourceOid: ctx.sourceOid,
+              sourceCard:
+                ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(granted.state, ctx.sourceOid)?.card,
+              sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
+              controller: ctx.controller,
+            },
+            effect.delayedDeparture,
+            cohort,
+          );
     },
   },
   createTokenCopyOfSelf: {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
-      if (ctx.delayedSourceCard === undefined) {
+      const sourceObj = tryObject(ctx.trace.state, ctx.sourceOid);
+      const sourceCard =
+        sourceObj?.zone === 'battlefield'
+          ? copiableValuesOf(ctx.trace.state, ctx.sourceOid)
+          : (ctx.delayedSourceCard ?? ctx.sourceCard ?? sourceObj?.card);
+      if (sourceCard === undefined) {
         throw new Error('createTokenCopyOfSelf resolved without retained source copiable values');
       }
-      return createCopiedToken(ctx.trace, ctx.controller, ctx.delayedSourceCard);
+      return createCopiedToken(ctx.trace, ctx.controller, sourceCard);
     },
+  },
+  createTokenMillRepeat: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) =>
+      createTokenMillRepeat(
+        ctx.trace,
+        ctx.controller,
+        ctx.sourceOid,
+        ctx.sourceIncarnationAtStackCreation ?? ctx.sourceBattlefieldIncarnation,
+        effect.token.creationPowerToughness === undefined
+          ? effect.token
+          : (() => {
+              const size = resolveCreationPowerToughness(ctx, effect.token.creationPowerToughness);
+              return { ...effect.token, power: size, toughness: size };
+            })(),
+        effect.subtype,
+      ),
   },
   createEmblem: {
     recheck: 'untargeted',
-    apply: (effect, ctx) => {
-      const id = emblemId(ctx.trace.state.nextId);
-      const state: GameState = {
-        ...ctx.trace.state,
-        nextId: ctx.trace.state.nextId + 1,
-        emblems: [...ctx.trace.state.emblems, { id, controller: ctx.controller, spec: effect.emblem }],
-      };
-      return emit(withState(ctx.trace, state), {
-        type: 'emblemCreated',
-        id,
-        player: ctx.controller,
-        name: effect.emblem.name,
-      });
+    apply: (effect, ctx) => addEmblem(ctx.trace, ctx.controller, effect.emblem),
+  },
+  giveEmblem: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => addEmblem(ctx.trace, playerTarget(ctx.target, ctx.controller), effect.emblem),
+  },
+  putThreeCountersAndAnimateArtifact: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      return target === null
+        ? ctx.trace
+        : putThreeCountersAndAnimateArtifact(ctx.trace, ctx.sourceOid, target, ctx.controller);
+    },
+  },
+  untapArtifactOrCreatureAndCounterIfArtifactCreature: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      return target === null
+        ? ctx.trace
+        : untapArtifactOrCreatureAndCounterIfArtifactCreature(ctx.trace, target, ctx.controller);
     },
   },
   tapPermanent: {
@@ -2482,7 +4259,72 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // pass over the same scope would have to re-derive the group. `holdTapped`
     // is `tapObject` with that one difference and it says so.
     apply: (effect, ctx) => {
-      const tap = effect.doesNotUntap === true ? holdTapped : tapObject;
+      const boundPlayer =
+        effect.printedStasisController === 'thatPlayer' && ctx.target?.kind === 'player'
+          ? ctx.target.player
+          : undefined;
+      if (effect.insteadIfGainControl !== undefined) {
+        const st = ctx.trace.state;
+        const holds = conditionHolds(
+          { state: st, battlefield: st.battlefield, map: derivedCharacteristics(st) },
+          effect.insteadIfGainControl,
+          ctx.sourceOid,
+          ctx.controller,
+        );
+        if (holds) {
+          const target = permanentTarget(ctx.target);
+          return target === null
+            ? ctx.trace
+            : addControlEffect(ctx, target, ctx.controller, 'whileSubjectRemains');
+        }
+      }
+      const stasisState = ctx.trace.state;
+      const stasisHolds =
+        effect.doesNotUntapOnlyIf === undefined ||
+        conditionHolds(
+          {
+            state: stasisState,
+            battlefield: stasisState.battlefield,
+            map: derivedCharacteristics(stasisState),
+          },
+          effect.doesNotUntapOnlyIf.condition,
+          ctx.sourceOid,
+          ctx.controller,
+        );
+      const source =
+        effect.doesNotUntap === true && effect.stasisDuration === 'whileYouControlSource'
+          ? tryObject(ctx.trace.state, ctx.sourceOid)
+          : undefined;
+      const sourceControlHold =
+        effect.doesNotUntap === true &&
+        effect.stasisDuration === 'whileYouControlSource' &&
+        ctx.sourceBattlefieldIncarnation !== undefined &&
+        source?.zone === 'battlefield' &&
+        (source.incarnation ?? 0) === ctx.sourceBattlefieldIncarnation &&
+        controllerOf(ctx.trace.state, ctx.sourceOid) === ctx.controller
+          ? {
+              sourceOid: ctx.sourceOid,
+              sourceIncarnation: ctx.sourceBattlefieldIncarnation,
+              controller: ctx.controller,
+            }
+          : undefined;
+      const tap =
+        effect.doesNotUntap !== true || !stasisHolds
+          ? tapObject
+          : effect.stasisDuration === 'whileYouControlSource'
+            ? sourceControlHold === undefined
+              ? tapObject
+              : (trace: Trace, oid: ObjectId) =>
+                  holdTappedWhileSourceControlled(
+                    trace,
+                    oid,
+                    sourceControlHold.sourceOid,
+                    sourceControlHold.sourceIncarnation,
+                    sourceControlHold.controller,
+                  )
+            : boundPlayer === undefined
+              ? holdTapped
+              : (trace: Trace, oid: ObjectId) => holdTapped(trace, oid, boundPlayer);
       if (effect.scope !== undefined) {
         return overEffectScope(ctx.trace, effect.scope, effect.scopeFilter, ctx.target, ctx.controller, tap);
       }
@@ -2526,13 +4368,40 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       if (multiTarget !== undefined) {
         return departTogether(ctx.trace, (start) =>
           multiTarget.reduce((current, target) => {
-            const oid = permanentTarget(target);
-            return oid === null ? current : moveObject(current, oid, 'hand');
+            const oid = permanentTarget(target) ?? graveyardCardTarget(target);
+            return oid === null || tryObject(current.state, oid) === undefined
+              ? current
+              : moveObject(current, oid, 'hand');
           }, start),
+        );
+      }
+      if (effect.count !== undefined && effect.target.kind === 'noTarget') {
+        const lands = ctx.trace.state.battlefield.filter(
+          (candidate) =>
+            controllerOf(ctx.trace.state, candidate) === ctx.controller &&
+            hasCardType(ctx.trace.state, candidate, 'land'),
+        );
+        const returning = lands.slice(0, effect.count);
+        return departTogether(ctx.trace, (start) =>
+          returning.reduce((current, member) => moveObject(current, member, 'hand'), start),
         );
       }
       const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
       if (oid === null || tryObject(ctx.trace.state, oid) === undefined) return ctx.trace;
+      if (effect.includeControlledAttachedAuras === true) {
+        const { state } = ctx.trace;
+        const auras = state.battlefield.filter((candidate) => {
+          const object = tryObject(state, candidate);
+          return (
+            object?.attachedTo === oid &&
+            controllerOf(state, candidate) === ctx.controller &&
+            satisfiesTargetFilter(state, candidate, { subtypes: ['Aura'] })
+          );
+        });
+        return departTogether(ctx.trace, (start) =>
+          [oid, ...auras].reduce((current, member) => moveObject(current, member, 'hand'), start),
+        );
+      }
       return moveObject(ctx.trace, oid, 'hand');
     },
   },
@@ -2540,10 +4409,47 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     recheck: 'untargeted',
     apply: (effect, ctx) => moveLinkedExile(ctx.trace, ctx.sourceLinkedExile ?? [], effect.destination),
   },
+  exileTopWithLinkedSpirit: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const card = ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(ctx.trace.state, ctx.sourceOid)?.card;
+      if (card === undefined) throw new Error('linked Spirit creation requires its resolving source card');
+      return exileTopWithLinkedSpirit(
+        ctx.trace,
+        ctx.sourceOid,
+        ctx.controller,
+        card,
+        ctx.sourceAbilityIndex ?? 0,
+      );
+    },
+  },
   millCards: {
     recheck: 'printedMode',
-    apply: (effect, ctx) =>
-      millCards(ctx.trace, playerTarget(ctx.target, ctx.controller), ctx.number(effect.count)),
+    apply: (effect, ctx) => {
+      let count = ctx.number(effect.count);
+      if (
+        effect.doubleIf !== undefined &&
+        conditionHolds(
+          {
+            state: ctx.trace.state,
+            battlefield: ctx.trace.state.battlefield,
+            map: derivedCharacteristics(ctx.trace.state),
+          },
+          effect.doubleIf.condition,
+          ctx.sourceOid,
+          ctx.controller,
+        )
+      ) {
+        count *= 2;
+      }
+      if (effect.players !== undefined) {
+        return playersInSweep(ctx.trace.state, effect.players, ctx.controller).reduce(
+          (current, player) => millCards(current, player, count),
+          ctx.trace,
+        );
+      }
+      return millCards(ctx.trace, playerTarget(ctx.target, ctx.controller), count);
+    },
   },
   putCounters: {
     recheck: 'printedMode',
@@ -2618,22 +4524,85 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       }
       const group =
         effect.scope === undefined
-          ? targetOid === null
-            ? []
-            : [targetOid]
+          ? ctx.multiTarget !== undefined
+            ? ctx.multiTarget.flatMap((member) => (member.kind === 'permanent' ? [member.oid] : []))
+            : targetOid === null
+              ? []
+              : [targetOid]
           : scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
       const recipientColor = effect.recipientCondition?.color;
+      const sourceStays =
+        effect.excludeSource === true &&
+        (ctx.sourceIncarnationAtStackCreation === undefined ||
+          (tryObject(ctx.trace.state, ctx.sourceOid)?.incarnation ?? 0) ===
+            ctx.sourceIncarnationAtStackCreation);
+      const withoutSource = sourceStays ? group.filter((oid) => oid !== ctx.sourceOid) : group;
+      const withRequiredCounter =
+        effect.withCounter === undefined
+          ? withoutSource
+          : withoutSource.filter((oid) => {
+              const targetObject = tryObject(ctx.trace.state, oid);
+              return (
+                targetObject !== undefined && counterCount(targetObject.counters, effect.withCounter!) > 0
+              );
+            });
       const eligible =
         recipientColor === undefined
-          ? group
-          : group.filter((oid) => characteristicsOf(ctx.trace.state, oid).colors.includes(recipientColor));
-      const withCounters = eligible.reduce(
-        (current, oid) => placeCounters(current, oid, effect.counter, count),
-        ctx.trace,
-      );
+          ? withRequiredCounter
+          : withRequiredCounter.filter((oid) =>
+              characteristicsOf(ctx.trace.state, oid).colors.includes(recipientColor),
+            );
+      const incarnations = eligible.map((oid) => tryObject(ctx.trace.state, oid)?.incarnation ?? 0);
+      const allocatedCounts =
+        effect.division?.kind === 'asYouChoose' && ctx.multiTarget !== undefined
+          ? new Map(
+              ctx.multiTarget.flatMap((member, index) =>
+                member.kind === 'permanent'
+                  ? [[member.oid, ctx.damageAllocation?.[index] ?? 0] as const]
+                  : [],
+              ),
+            )
+          : undefined;
+      const subtypeOverride = effect.insteadIfRecipientHasSubtype;
+      const withCounters = eligible.reduce((current, oid) => {
+        const baseCount = allocatedCounts === undefined ? count : (allocatedCounts.get(oid) ?? 0);
+        const placed =
+          subtypeOverride !== undefined && hasSubtype(current.state, oid, subtypeOverride.subtype)
+            ? subtypeOverride.count
+            : baseCount;
+        return placeCounters(current, oid, effect.counter, placed, ctx.controller);
+      }, ctx.trace);
+      if (effect.grantFlyingUntilYourNextTurn === true) {
+        const surviving = eligible.filter((oid, index) => {
+          const object = tryObject(withCounters.state, oid);
+          return object?.zone === 'battlefield' && (object.incarnation ?? 0) === incarnations[index];
+        });
+        return grantKeywordToGroupUntilEndOfTurn(
+          withCounters,
+          ctx.sourceOid,
+          surviving,
+          'flying',
+          undefined,
+          { untilNextTurnOf: ctx.controller },
+        );
+      }
       return effect.keyword === undefined
         ? withCounters
         : grantKeywordToGroupUntilEndOfTurn(withCounters, ctx.sourceOid, eligible, effect.keyword, undefined);
+    },
+  },
+  removeAllCounters: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const targetOid = permanentTarget(ctx.target);
+      if (targetOid === null) return ctx.trace;
+      if (effect.counter === undefined) return removeAllCounters(ctx.trace, targetOid);
+      const target = tryObject(ctx.trace.state, targetOid);
+      if (target === undefined || target.zone !== 'battlefield') return ctx.trace;
+      const available = counterCount(target.counters, effect.counter);
+      return available > 0
+        ? removeCounters(ctx.trace, targetOid, effect.counter, available).trace
+        : ctx.trace;
     },
   },
   petrifyCreature: {
@@ -2641,7 +4610,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     apply: (_effect, ctx) => {
       const oid = permanentTarget(ctx.target);
       if (oid === null) return ctx.trace;
-      const marked = placeCounters(ctx.trace, oid, 'petrification', 1);
+      const marked = placeCounters(ctx.trace, oid, 'petrification', 1, ctx.controller);
       const object = tryObject(marked.state, oid);
       if (object?.zone !== 'battlefield') return marked;
       const timestamp = marked.state.nextId;
@@ -2692,6 +4661,68 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  returnSourceAuraToOwnerHand: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      const expected = ctx.sourceIncarnationAtStackCreation;
+      if (
+        source === undefined ||
+        source.zone !== 'graveyard' ||
+        expected === undefined ||
+        (source.incarnation ?? 0) !== expected + 1
+      ) {
+        return ctx.trace;
+      }
+      return moveObject(ctx.trace, source.oid, 'hand');
+    },
+  },
+  attachSource: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const host = permanentTarget(ctx.target);
+      if (host === null) return ctx.trace;
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      const expected = ctx.sourceIncarnationAtStackCreation;
+      if (
+        source?.zone !== 'battlefield' ||
+        expected === undefined ||
+        (source.incarnation ?? 0) !== expected
+      ) {
+        return ctx.trace;
+      }
+      return attachEquipmentByEffect(ctx.trace, ctx.sourceOid, host);
+    },
+  },
+  // CR 701.31: only the current incarnation of the source can become monstrous, and a permanent that is
+  // already monstrous does nothing (CR 701.31b). The counters are an ordinary placement, so a replacement
+  // that changes them applies; monstrous status is set when the permanent would, even if none land.
+  monstrosity: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      const expectedIncarnation = ctx.sourceIncarnationAtStackCreation;
+      if (
+        expectedIncarnation === undefined ||
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== expectedIncarnation ||
+        source.monstrous === true
+      ) {
+        return ctx.trace;
+      }
+      const count = ctx.number(effect.count);
+      const placed = placeCounters(ctx.trace, ctx.sourceOid, 'plusOnePlusOne', count, ctx.controller);
+      const after = tryObject(placed.state, ctx.sourceOid);
+      if (after === undefined) return placed;
+      return emit(
+        withState(placed, {
+          ...placed.state,
+          objects: withObjects(placed.state.objects, { [ctx.sourceOid]: { ...after, monstrous: true } }),
+        }),
+        { type: 'becameMonstrous', oid: ctx.sourceOid, count },
+      );
+    },
+  },
   doubleSourceCounters: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
@@ -2709,6 +4740,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         ctx.sourceOid,
         effect.counter,
         counterCount(source.counters, effect.counter),
+        ctx.controller,
       );
     },
   },
@@ -2727,6 +4759,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       }
       const oid = permanentTarget(ctx.target);
       if (oid === null) return ctx.trace;
+      if (
+        effect.onlyIfTargetToughnessAtLeast !== undefined &&
+        toughnessOf(ctx.trace.state, oid) < effect.onlyIfTargetToughnessAtLeast
+      ) {
+        return ctx.trace;
+      }
       return createRegenerationShield(ctx.trace, oid, controllerOf(ctx.trace.state, oid));
     },
   },
@@ -2754,6 +4792,47 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // arrives in a hand is a new object there too, and every consequence the
     // battlefield arm spells out is `moveObject`'s rather than this row's.
     apply: (effect, ctx) => {
+      if (effect.withSacrificedAtNextUpkeep === true) {
+        const oid = graveyardCardTarget(ctx.target);
+        const targetObj = oid === null ? undefined : tryObject(ctx.trace.state, oid);
+        if (oid === null || targetObj === undefined || targetObj.token || targetObj.zone !== 'graveyard') {
+          return ctx.trace;
+        }
+        const sourceCard =
+          ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(ctx.trace.state, ctx.sourceOid)?.card;
+        if (sourceCard === undefined) return ctx.trace;
+        const extraTargets =
+          ctx.paidSacrificeGraveyardCard === undefined ? [] : [ctx.paidSacrificeGraveyardCard];
+        const delayed = {
+          id: ctx.trace.state.nextId,
+          sourceOid: ctx.sourceOid,
+          sourceCard,
+          sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
+          controller: ctx.controller,
+          targetOid: oid,
+          targetIncarnation: targetObj.incarnation ?? 0,
+          dueTurn: ctx.trace.state.turn.number + 1,
+          from: 'graveyard' as const,
+          destination: 'battlefield' as const,
+          tapped: false as const,
+          under: 'controller' as const,
+          when: 'nextControllerUpkeep' as const,
+          ...(extraTargets.length === 0 ? {} : { extraTargets }),
+        };
+        const scheduled = withState(ctx.trace, {
+          ...ctx.trace.state,
+          nextId: ctx.trace.state.nextId + 1,
+          delayedZoneChanges: [...(ctx.trace.state.delayedZoneChanges ?? []), delayed],
+        });
+        return emit(scheduled, {
+          type: 'delayedZoneChangeScheduled',
+          id: delayed.id,
+          source: delayed.sourceOid,
+          target: delayed.targetOid,
+          targetIncarnation: delayed.targetIncarnation,
+          dueTurn: delayed.dueTurn,
+        });
+      }
       if (effect.fromBattlefieldThisTurn === true) {
         const cohort = ctx.trace.state.turn.battlefieldToGraveyardThisTurn.filter((entry) => {
           const object = tryObject(ctx.trace.state, entry.oid);
@@ -2770,24 +4849,230 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
           cohort.map((entry) => ({ oid: entry.oid })),
         );
       }
-      if (effect.scope === undefined) {
-        const oid = graveyardCardTarget(ctx.target);
-        if (oid === null) return ctx.trace;
-        const moved = moveObject(
+      if (effect.players !== undefined && effect.scope !== undefined) {
+        const scope = effect.scope;
+        const dest = effect.destination === 'hand' ? 'hand' : 'battlefield';
+        return playersInSweep(ctx.trace.state, effect.players, ctx.controller).reduce(
+          (current, player) =>
+            overEffectScope(
+              current,
+              scope,
+              undefined,
+              { kind: 'player', player },
+              ctx.controller,
+              (moving, oid) => {
+                const card = getObject(moving.state, oid).card;
+                if (
+                  effect.subtypeFilter !== undefined &&
+                  !('subtypes' in card && card.subtypes.includes(effect.subtypeFilter))
+                ) {
+                  return moving;
+                }
+                return moveObject(
+                  moving,
+                  oid,
+                  dest,
+                  dest === 'battlefield' && effect.control === 'you' ? { controller: ctx.controller } : {},
+                );
+              },
+            ),
           ctx.trace,
-          oid,
-          effect.destination === 'hand' ? 'hand' : 'battlefield',
-          effect.control === 'you' ? { controller: ctx.controller } : {},
         );
-        return grantOnGraveyardArrival(moved, oid, effect.alsoBecomes, ctx.sourceOid);
       }
-      return overEffectScope(ctx.trace, effect.scope, undefined, ctx.target, ctx.controller, (current, oid) =>
-        moveObject(
-          current,
-          oid,
-          effect.destination === 'hand' ? 'hand' : 'battlefield',
-          effect.control === 'you' ? { controller: ctx.controller } : {},
-        ),
+      if (effect.scope === undefined) {
+        if (effect.destination === 'libraryTop') {
+          const targets =
+            ctx.multiTarget !== undefined
+              ? ctx.multiTarget.flatMap((member) => (member.kind === 'permanent' ? [member.oid] : []))
+              : (() => {
+                  const single = graveyardCardTarget(ctx.target);
+                  return single === null ? [] : [single];
+                })();
+          return targets.reduce((current, oid) => putOnLibrary(current, oid, 'top'), ctx.trace);
+        }
+        if (ctx.multiTarget !== undefined) {
+          let current = ctx.trace;
+          const dest = effect.destination === 'hand' ? 'hand' : 'battlefield';
+          for (const member of ctx.multiTarget) {
+            if (member.kind !== 'card') continue;
+            const targetObj = tryObject(current.state, member.oid);
+            if (targetObj === undefined || targetObj.zone !== 'graveyard') continue;
+            current = moveObject(
+              current,
+              member.oid,
+              dest,
+              effect.control === 'you' ? { controller: ctx.controller } : {},
+            );
+            current = grantOnGraveyardArrival(current, member.oid, effect.alsoBecomes, ctx.sourceOid);
+          }
+          return current;
+        }
+        const oid =
+          effect.target.kind === 'triggeringCreature'
+            ? (ctx.referentOid ?? null)
+            : graveyardCardTarget(ctx.target);
+        if (oid === null) return ctx.trace;
+        const card = getObject(ctx.trace.state, oid).card;
+        if (
+          effect.subtypeFilter !== undefined &&
+          !('subtypes' in card && card.subtypes.includes(effect.subtypeFilter))
+        ) {
+          return ctx.trace;
+        }
+        if (effect.ifManaValueAtMost !== undefined) {
+          const cap = ctx.number(effect.ifManaValueAtMost);
+          if (cardManaValue(card) > cap) return ctx.trace;
+        }
+        let extraCounters:
+          | { readonly counter: 'plusOnePlusOne' | 'minusOneMinusOne' | 'charge'; readonly count: number }
+          | undefined;
+        if (effect.destination !== 'hand' && effect.entersWithCountersIf !== undefined) {
+          const state = ctx.trace.state;
+          const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+          if (conditionHolds(context, effect.entersWithCountersIf.condition, ctx.sourceOid, ctx.controller)) {
+            const c = effect.entersWithCountersIf.counter;
+            if (c === 'plusOnePlusOne' || c === 'minusOneMinusOne' || c === 'charge') {
+              extraCounters = { counter: c, count: effect.entersWithCountersIf.count };
+            }
+          }
+        }
+        const moved = moveObject(ctx.trace, oid, effect.destination === 'hand' ? 'hand' : 'battlefield', {
+          ...(effect.control === 'you' ? { controller: ctx.controller } : {}),
+          ...(extraCounters === undefined ? {} : { extraCounters }),
+        });
+        const withCounters =
+          effect.destination !== 'hand' &&
+          effect.ifSubtypePutCounters !== undefined &&
+          hasSubtype(moved.state, oid, effect.ifSubtypePutCounters.subtype)
+            ? placeCounters(
+                moved,
+                oid,
+                effect.ifSubtypePutCounters.counter,
+                effect.ifSubtypePutCounters.count,
+                ctx.controller,
+              )
+            : moved;
+        let result = grantOnGraveyardArrival(withCounters, oid, effect.alsoBecomes, ctx.sourceOid);
+        if (
+          effect.entryCountersIfCondition !== undefined &&
+          effect.destination !== 'hand' &&
+          tryObject(result.state, oid)?.zone === 'battlefield'
+        ) {
+          const cond = effect.entryCountersIfCondition.condition;
+          const holds =
+            cond.kind === 'spellMastery'
+              ? result.state.players[ctx.controller].graveyard.filter((gid) => {
+                  const gc = lookupObject(result.state.objects, gid)?.card;
+                  return gc !== undefined && (gc.kind === 'instant' || gc.kind === 'sorcery');
+                }).length >= 2
+              : false;
+          if (holds) {
+            result = placeCounters(
+              result,
+              oid,
+              effect.entryCountersIfCondition.counter,
+              effect.entryCountersIfCondition.count,
+            );
+          }
+        }
+        const arrived = tryObject(result.state, oid);
+        if (arrived?.zone === 'battlefield') {
+          if (effect.grantHaste === true) {
+            result = grantKeywordToGroupUntilEndOfTurn(
+              result,
+              ctx.sourceOid,
+              [oid],
+              'haste',
+              undefined,
+              'endOfTurn',
+            );
+          }
+          if (effect.exileIfLeavesBattlefield === true) {
+            result = withState(result, {
+              ...result.state,
+              exileIfLeavesBattlefield: [
+                ...(result.state.exileIfLeavesBattlefield ?? []),
+                { oid, incarnation: arrived.incarnation ?? 0 },
+              ],
+            });
+          }
+          if (effect.exileAtNextEndStep === true) {
+            const sourceCard =
+              ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(result.state, ctx.sourceOid)?.card;
+            if (sourceCard !== undefined) {
+              const delayed = {
+                id: result.state.nextId,
+                sourceOid: ctx.sourceOid,
+                sourceCard,
+                sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
+                controller: ctx.controller,
+                targetOid: oid,
+                targetIncarnation: arrived.incarnation ?? 0,
+                dueTurn: result.state.turn.number,
+                from: 'battlefield' as const,
+                destination: 'exile' as const,
+                tapped: false as const,
+                under: 'owner' as const,
+                when: 'nextEndStep' as const,
+              };
+              result = withState(result, {
+                ...result.state,
+                nextId: result.state.nextId + 1,
+                delayedZoneChanges: [...(result.state.delayedZoneChanges ?? []), delayed],
+              });
+            }
+          }
+        }
+        return result;
+      }
+      if (effect.scope === 'artifactAndEnchantmentCardsInAllGraveyards') {
+        const cohort = objectsInEffectScope(ctx.trace.state, effect.scope, ctx.controller, undefined).filter(
+          (oid) => {
+            const object = tryObject(ctx.trace.state, oid);
+            if (object === undefined || object.token) return false;
+            if (!isAuraCard(object.card)) return true;
+            return ctx.trace.state.battlefield.some((host) =>
+              isLegalAuraHost(ctx.trace.state, object.card, host, object.owner),
+            );
+          },
+        );
+        return cohort.reduce((current, oid) => {
+          const owner = tryObject(current.state, oid)?.owner;
+          return moveObject(current, oid, 'battlefield', owner === undefined ? {} : { controller: owner });
+        }, ctx.trace);
+      }
+      return overEffectScope(
+        ctx.trace,
+        effect.scope,
+        undefined,
+        effect.target.kind === 'noTarget' ? { kind: 'player', player: ctx.controller } : ctx.target,
+        ctx.controller,
+        (current, oid) => {
+          const card = getObject(current.state, oid).card;
+          if (
+            effect.subtypeFilter !== undefined &&
+            !('subtypes' in card && card.subtypes.includes(effect.subtypeFilter))
+          ) {
+            return current;
+          }
+          const moved = moveObject(
+            current,
+            oid,
+            effect.destination === 'hand' ? 'hand' : 'battlefield',
+            effect.control === 'you' ? { controller: ctx.controller } : {},
+          );
+          return effect.destination !== 'hand' &&
+            effect.ifSubtypePutCounters !== undefined &&
+            hasSubtype(moved.state, oid, effect.ifSubtypePutCounters.subtype)
+            ? placeCounters(
+                moved,
+                oid,
+                effect.ifSubtypePutCounters.counter,
+                effect.ifSubtypePutCounters.count,
+                ctx.controller,
+              )
+            : moved;
+        },
       );
     },
   },
@@ -2806,17 +5091,119 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // source was tapped as its cost was paid; `addManaToPool` is the half of
     // `produceMana` that is only the mana, split out for exactly this.
     apply: (effect, ctx) => {
+      if (effect.onlyIf !== undefined) {
+        const cond = effect.onlyIf.condition;
+        const holds =
+          cond.kind === 'spellMastery'
+            ? ctx.trace.state.players[ctx.controller].graveyard.filter((gid) => {
+                const gc = lookupObject(ctx.trace.state.objects, gid)?.card;
+                return gc !== undefined && (gc.kind === 'instant' || gc.kind === 'sorcery');
+              }).length >= 2
+            : tryObject(ctx.trace.state, ctx.sourceOid)?.zone === 'battlefield'
+              ? liveStaticConditionHolds(ctx.trace.state, cond, ctx.sourceOid)
+              : false;
+        if (!holds) return ctx.trace;
+      }
+      const produces = resolveManaProduces(
+        ctx.trace.state,
+        ctx.controller,
+        effect.produces,
+        new Set(),
+        ctx.sourceOid,
+      );
       if (effect.distribution === 'fixed') {
-        return effect.produces.reduce(
+        return produces.reduce(
           (trace, color) => addManaToPool(trace, ctx.controller, ctx.sourceOid, color, 1),
           ctx.trace,
         );
       }
-      const color = effect.produces[0];
+      const color = produces[0];
       if (color === undefined) return ctx.trace;
       const amount = ctx.number(effect.amount);
       if (amount <= 0) return ctx.trace;
-      return addManaToPool(ctx.trace, ctx.controller, ctx.sourceOid, color, amount);
+      const restriction = effect.spendRestriction;
+      const restrictedCreatureType =
+        restriction === 'creatureSpellOfChosenType'
+          ? (tryObject(ctx.trace.state, ctx.sourceOid)?.chosenCreatureType ?? '')
+          : typeof effect.spendRestriction === 'object' &&
+              effect.spendRestriction.kind === 'onlyForSubtypeCreatureSpell'
+            ? effect.spendRestriction.subtype
+            : undefined;
+      const chosenType =
+        restriction === 'creatureSpellsOfChosenType'
+          ? lookupObject(ctx.trace.state.objects, ctx.sourceOid)?.chosenCreatureType
+          : undefined;
+      const restrictedEntry =
+        restriction === 'creatureSpells' || restriction === 'creatureSpellsOfChosenType'
+          ? {
+              color,
+              amount,
+              restriction,
+              ...(chosenType === undefined ? {} : { chosenType }),
+              ...(effect.cannotBeCounteredIfSpent === true ? { cannotBeCountered: true as const } : {}),
+            }
+          : undefined;
+      const restrictedSubtype =
+        effect.spendRestriction === 'onlyForInstantOrSorcerySpells'
+          ? '__instantOrSorcery__'
+          : effect.spendRestriction === 'onlyForKickedSpells'
+            ? '__kicked__'
+            : typeof effect.spendRestriction === 'object' &&
+                effect.spendRestriction.kind === 'onlyForSubtypeSpellsOrAbilities'
+              ? effect.spendRestriction.subtype
+              : undefined;
+      let added = addManaToPool(
+        ctx.trace,
+        ctx.controller,
+        ctx.sourceOid,
+        color,
+        amount,
+        restriction === 'notForNonartifactSpells',
+        effect.spentRider?.kind === 'creatureSpellGainsHaste',
+        restrictedCreatureType,
+        restrictedSubtype,
+        restrictedEntry,
+      );
+      if (effect.spentRider?.kind === 'copySpellMatching') {
+        const rider = effect.spentRider;
+        const pool = added.state.players[ctx.controller].pool;
+        const extras = Array.from({ length: amount }, () => ({
+          color,
+          spellColor: rider.color,
+          cardTypes: rider.cardTypes,
+          sourceOid: ctx.sourceOid,
+        }));
+        added = withState(
+          added,
+          updatePlayer(added.state, ctx.controller, (seat) => ({
+            ...seat,
+            pool: {
+              ...pool,
+              copySpellMana: [...(pool.copySpellMana ?? []), ...extras],
+            },
+          })),
+        );
+      }
+      if (effect.spentRider?.kind === 'scryIfCommanderSharesCreatureType') {
+        const rider = effect.spentRider;
+        const pool = added.state.players[ctx.controller].pool;
+        const extras = Array.from({ length: amount }, () => ({
+          color,
+          count: rider.count,
+          sourceOid: ctx.sourceOid,
+        }));
+        added = withState(
+          added,
+          updatePlayer(added.state, ctx.controller, (seat) => ({
+            ...seat,
+            pool: {
+              ...pool,
+              commanderTypeScryMana: [...(pool.commanderTypeScryMana ?? []), ...extras],
+            },
+          })),
+        );
+      }
+      return added;
     },
   },
   shuffleLibrary: {
@@ -2834,9 +5221,137 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // from, the same place `shuffleLibrary` above reads it.
     apply: (effect, ctx) => revealTopCards(ctx.trace, ctx.controller, effect.count),
   },
+  // Interruptible: the free cast is a decision, so scry.ts's resolution runner owns it.
+  revealTopCardMayCastSharingType: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error(
+        'revealTopCardMayCastSharingType must be applied through the interruptible resolution runner',
+      );
+    },
+  },
   revealTopCardToHand: {
     recheck: 'untargeted',
     apply: (_effect, ctx) => revealTopCardToHand(ctx.trace, ctx.controller),
+  },
+  revealTopCardLandToBattlefieldOrHand: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library[0];
+      if (top === undefined) return ctx.trace;
+      const revealed = revealTopCards(ctx.trace, ctx.controller, 1);
+      const card = lookupObject(revealed.state.objects, top)?.card;
+      return moveObject(revealed, top, card?.kind === 'land' ? 'battlefield' : 'hand', {
+        controller: ctx.controller,
+      });
+    },
+  },
+  moveCounter: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      if (effect.destination === 'selfCreature') {
+        const from = permanentTarget(ctx.target);
+        const source = tryObject(ctx.trace.state, ctx.sourceOid);
+        const fromObj = from === null ? undefined : tryObject(ctx.trace.state, from);
+        if (
+          from === null ||
+          fromObj?.zone !== 'battlefield' ||
+          source?.zone !== 'battlefield' ||
+          (ctx.sourceBattlefieldIncarnation !== undefined &&
+            (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation) ||
+          from === source.oid ||
+          counterCount(fromObj.counters, effect.counter) <= 0
+        ) {
+          return ctx.trace;
+        }
+        const removed = removeCounters(ctx.trace, from, effect.counter, 1).trace;
+        return placeCounters(removed, source.oid, effect.counter, 1, ctx.controller);
+      }
+      const from = permanentTarget(ctx.multiTarget?.[0] ?? null);
+      const to = permanentTarget(ctx.multiTarget?.[1] ?? null);
+      const fromObj = from === null ? undefined : tryObject(ctx.trace.state, from);
+      const toObj = to === null ? undefined : tryObject(ctx.trace.state, to);
+      if (
+        from === null ||
+        to === null ||
+        from === to ||
+        fromObj?.zone !== 'battlefield' ||
+        toObj?.zone !== 'battlefield' ||
+        controllerOf(ctx.trace.state, from) !== controllerOf(ctx.trace.state, to) ||
+        counterCount(fromObj.counters, effect.counter) <= 0
+      ) {
+        return ctx.trace;
+      }
+      const removed = removeCounters(ctx.trace, from, effect.counter, 1).trace;
+      return placeCounters(removed, to, effect.counter, 1, ctx.controller);
+    },
+  },
+  moveAura: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error('moveAura must be applied through the interruptible resolution runner');
+    },
+  },
+  exileTopLibrary: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const targetPlayer = playerTarget(ctx.target, ctx.controller);
+      const top = ctx.trace.state.players[targetPlayer].library.slice(0, effect.count);
+      if (top.length === 0) return ctx.trace;
+      const moved = top.reduce((current, oid) => moveObject(current, oid, 'exile'), ctx.trace);
+      return effect.linkToSource === true
+        ? linkExileToSource(moved, ctx.sourceOid, ctx.sourceBattlefieldIncarnation, top)
+        : moved;
+    },
+  },
+  exileTopCardsMayPlay: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      if (effect.duration === 'duringResolution') {
+        throw new Error('a during-resolution exile permission reached synchronous effect execution');
+      }
+      return exileTopCardsMayPlayThisTurn(
+        ctx.trace,
+        ctx.controller,
+        effect.count,
+        effect.permission === 'cast',
+        effect.withoutPayingManaCost === true,
+        effect.filter,
+      );
+    },
+  },
+  exileTopCardsPutOntoBattlefield: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error(
+        'exileTopCardsPutOntoBattlefield must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  revealTopCardsToHandMatching: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      if (effect.rest === 'bottom') {
+        throw new Error('a bottom-ordered revealTopCardsToHandMatching reached synchronous effect execution');
+      }
+      const revealed = ctx.trace.state.players[ctx.controller].library.slice(0, effect.count);
+      const taken = new Set(selectPrintedByCardFilter(ctx.trace.state, revealed, effect.filter));
+      const shown = revealTopCards(ctx.trace, ctx.controller, effect.count);
+      return revealed.reduce(
+        (current, oid) => moveObject(current, oid, taken.has(oid) ? 'hand' : 'graveyard'),
+        shown,
+      );
+    },
+  },
+  revealTopCardToHandIfMatching: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library[0];
+      if (top === undefined) return ctx.trace;
+      const shown = revealTopCards(ctx.trace, ctx.controller, 1);
+      const matched = selectPrintedByCardFilter(shown.state, [top], effect.filter);
+      return matched.length === 1 ? moveObject(shown, top, 'hand') : shown;
+    },
   },
   revealUntilCreatureCards: {
     recheck: 'untargeted',
@@ -2845,9 +5360,28 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   putOnLibrary: {
     recheck: 'printedMode',
     apply: (effect, ctx) => {
+      if (effect.scope !== undefined) {
+        return overEffectScope(
+          ctx.trace,
+          effect.scope,
+          effect.scopeFilter,
+          ctx.target,
+          ctx.controller,
+          (current, oid) => putOnLibrary(current, oid, effect.position),
+        );
+      }
+      if (ctx.multiTarget !== undefined) {
+        return ctx.multiTarget.reduce((current, target) => {
+          const oid = permanentTarget(target) ?? graveyardCardTarget(target);
+          return oid === null || tryObject(current.state, oid) === undefined
+            ? current
+            : putOnLibrary(current, oid, effect.position);
+        }, ctx.trace);
+      }
       const oid = permanentTarget(ctx.target) ?? graveyardCardTarget(ctx.target);
       if (oid === null || tryObject(ctx.trace.state, oid) === undefined) return ctx.trace;
-      return putOnLibrary(ctx.trace, oid, effect.position);
+      const moved = putOnLibrary(ctx.trace, oid, effect.position);
+      return effect.shuffle === true ? shuffleLibrary(moved, getObject(moved.state, oid).owner) : moved;
     },
   },
   putSourceAndTargetOnOwnersLibrariesThenShuffle: {
@@ -2883,20 +5417,34 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   shuffleGraveyardIntoLibrary: {
     recheck: 'untargeted',
-    // The source is looked up rather than assumed to still be on the
-    // battlefield: an ability whose cost sacrificed its own permanent resolves
-    // with the object already in a graveyard, and Elixir's does not, so the one
-    // thing this may not do is decide where the source is. `tryObject` returns
-    // undefined for an object that has stopped existing at all — a token that
-    // paid a cost and left as a state-based action — and the effect then does
-    // the graveyard half alone rather than throwing on a card that printed a
-    // legal sentence.
     apply: (effect, ctx) => {
       const extra =
         effect.includeSelf === true && tryObject(ctx.trace.state, ctx.sourceOid) !== undefined
           ? ctx.sourceOid
           : null;
-      return shuffleGraveyardIntoLibrary(ctx.trace, ctx.controller, extra);
+      const target =
+        effect.target?.kind === 'targetPlayer' ? playerTarget(ctx.target, ctx.controller) : ctx.controller;
+      return shuffleGraveyardIntoLibrary(ctx.trace, target, extra);
+    },
+  },
+  shuffleTargetCardsFromGraveyardIntoLibrary: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const targets = ctx.multiTarget ?? [];
+      const playerTarget = targets.find(
+        (target): target is Extract<Target, { kind: 'player' }> => target.kind === 'player',
+      );
+      if (playerTarget === undefined) return ctx.trace;
+      let current = ctx.trace;
+      for (const target of targets) {
+        if (target.kind !== 'card') continue;
+        const object = tryObject(current.state, target.oid);
+        if (object === undefined || object.zone !== 'graveyard' || object.owner !== playerTarget.player) {
+          continue;
+        }
+        current = moveObject(current, target.oid, 'library');
+      }
+      return shuffleLibrary(current, playerTarget.player);
     },
   },
   // CR 701.19 is applied by the interruptible resolution runner for `scry`'s
@@ -2934,6 +5482,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('named opponent-zone exile reached synchronous effect execution');
     },
   },
+  searchLibraryThenOwnerNamesCard: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('search-then-name reached synchronous effect execution');
+    },
+  },
   // CR 701.8's two discards are applied by the interruptible resolution runner
   // for the reason the two rows above give, with one addition: the choice is
   // owed by a seat that is not always the resolution's controller.
@@ -2957,12 +5511,6 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('chooseDiscard must be applied through the interruptible resolution runner');
     },
   },
-  chooseFromRevealedHand: {
-    recheck: 'printedMode',
-    apply: () => {
-      throw new Error('chooseFromRevealedHand must be applied through the interruptible resolution runner');
-    },
-  },
   chooseFromHand: {
     recheck: 'untargeted',
     apply: () => {
@@ -2984,6 +5532,24 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('sacrificePermanent must be applied through the interruptible resolution runner');
     },
   },
+  sacrificeCreatureForReflexiveDestroy: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('optional sacrifice requires the interruptible resolution runner');
+    },
+  },
+  separateIntoPilesSacrifice: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error('separateIntoPilesSacrifice requires the interruptible resolution runner');
+    },
+  },
+  keepPermanentOfEachTypeThenSacrificeRest: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('keepPermanentOfEachTypeThenSacrificeRest requires interruptible resolution');
+    },
+  },
   // Life loss, and the reason it is not `dealDamage` with a smaller table row:
   // damage is prevented, redirected, doubled, marked until cleanup and stopped
   // by protection, and a drain is none of those (CR 119.3). `life.ts` says the
@@ -3003,8 +5569,38 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         const amount =
           effect.amountFrom === 'triggeringPlayerLifeHalfRoundedUp'
             ? Math.ceil(ctx.trace.state.players[player].life / 2)
-            : ctx.number(effect.amount);
-        return loseLife(ctx.trace, player, amount);
+            : effect.amountFrom === 'twiceControlledArtifacts'
+              ? 2 *
+                ctx.trace.state.battlefield.filter(
+                  (oid) =>
+                    controllerOf(ctx.trace.state, oid) === ctx.controller &&
+                    hasCardType(ctx.trace.state, oid, 'artifact'),
+                ).length
+              : !isLiteralAmount(effect.amount) && effect.amount.kind === 'thirdOfLifeRoundedUp'
+                ? Math.ceil(Math.max(0, ctx.trace.state.players[player].life) / 3)
+                : ctx.number(effect.amount);
+        const afterLose = loseLife(ctx.trace, player, amount);
+        if (
+          effect.ifYouDoPutCountersSelf !== undefined &&
+          amount > 0 &&
+          tryObject(afterLose.state, ctx.sourceOid)?.zone === 'battlefield'
+        ) {
+          return placeCounters(
+            afterLose,
+            ctx.sourceOid,
+            'plusOnePlusOne',
+            effect.ifYouDoPutCountersSelf,
+            ctx.controller,
+          );
+        }
+        return afterLose;
+      }
+      if (!isLiteralAmount(effect.amount) && effect.amount.kind === 'thirdOfLifeRoundedUp') {
+        return playersInSweep(ctx.trace.state, effect.players, ctx.controller).reduce(
+          (current, player) =>
+            loseLife(current, player, Math.ceil(Math.max(0, current.state.players[player].life) / 3)),
+          ctx.trace,
+        );
       }
       const amount = ctx.number(effect.amount);
       return playersInSweep(ctx.trace.state, effect.players, ctx.controller).reduce(
@@ -3017,13 +5613,51 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   setLife: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
-      const amount = ctx.number(effect.amount);
+      const amount =
+        effect.startingLife === true ? ctx.trace.state.config.startingLife : ctx.number(effect.amount);
       if (effect.players === undefined) return setLife(ctx.trace, ctx.controller, amount);
       return playersInSweep(ctx.trace.state, effect.players, ctx.controller).reduce(
         (current, player) => setLife(current, player, amount),
         ctx.trace,
       );
     },
+  },
+  givePoisonCounters: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const player = playerTarget(ctx.target, ctx.controller);
+      return givePlayerCounters(ctx.trace, player, 'poison', effect.count, ctx.sourceOid);
+    },
+  },
+  takeExtraTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const player = playerTarget(ctx.target, ctx.controller);
+      const prior = ctx.trace.state.extraTurnSequence;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        extraTurnSequence: {
+          queue: [player, ...(prior?.queue ?? [])],
+          resume: prior?.resume ?? opponentOf(ctx.trace.state.turn.active),
+        },
+      });
+    },
+  },
+  additionalCombatPhase: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) =>
+      withState(ctx.trace, {
+        ...ctx.trace.state,
+        turn: {
+          ...ctx.trace.state.turn,
+          additionalCombatPhases: (ctx.trace.state.turn.additionalCombatPhases ?? 0) + 1,
+        },
+      }),
+  },
+  setPlayerLifeTotal: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) =>
+      setLife(ctx.trace, playerTarget(ctx.target, ctx.controller), ctx.number(effect.amount)),
   },
   loseGame: {
     recheck: 'printedMode',
@@ -3036,10 +5670,21 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   winGame: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) =>
+    apply: (effect, ctx) =>
+      (effect.onlyIfLibraryEmpty !== true || ctx.trace.state.players[ctx.controller].library.length === 0) &&
       canPlayerWinGame(ctx.trace.state, ctx.controller)
         ? endGameWith(ctx.trace, ctx.controller, opponentOf(ctx.controller), 'spellOrAbility')
         : ctx.trace,
+  },
+  exileColoredPermanentsManaValueChosenX: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => exileColoredPermanentsManaValueChosenX(ctx.trace, ctx.x),
+  },
+  chooseUpToSevenPermanentsFromHand: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('seven-permanent hand placement needs the interruptible resolution runner');
+    },
   },
   // Fog (CR 615.1), and the whole of it is one registered replacement effect.
   //
@@ -3056,7 +5701,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   // step and the second one too.
   preventCombatDamage: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) =>
+    apply: (effect, ctx) =>
       addTurnLongDamagePrevention(ctx, {
         kind: 'damage',
         toPlayer: null,
@@ -3065,6 +5710,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         toPermanentCardType: null,
         fromSource: null,
         fromSpellSource: null,
+        ...(effect.fromExcludeColors === undefined ? {} : { fromExcludeColors: effect.fromExcludeColors }),
         combatOnly: true,
       }),
   },
@@ -3086,6 +5732,87 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         fromSpellSource: null,
         combatOnly: true,
       }),
+  },
+  // CR 613.1d/e/f/7b: lose all abilities and become a creature with given colors, subtypes, and base P/T until EOT.
+  transformCreatureUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const group: ObjectId[] = [];
+      if (effect.scope !== undefined) {
+        overEffectScope(ctx.trace, effect.scope, undefined, ctx.target, ctx.controller, (current, oid) => {
+          group.push(oid);
+          return current;
+        });
+      } else {
+        const oid = permanentTarget(ctx.target);
+        if (oid !== null) group.push(oid);
+      }
+      if (group.length === 0) return ctx.trace;
+      const affects = objectFilter({ oids: group });
+      const baseId = ctx.trace.state.nextId;
+      const added: ContinuousEffect[] = [
+        {
+          id: continuousEffectId(baseId),
+          layer: '4',
+          kind: 'typeChange',
+          affects,
+          addTypes: ['creature'],
+          removeTypes: [],
+          addSubtypes: effect.subtypes,
+          removeAllSubtypes: true,
+          duration: 'endOfTurn',
+          timestamp: baseId,
+          sourceOid: ctx.sourceOid,
+          enabledWhile: null,
+        },
+        {
+          id: continuousEffectId(baseId + 1),
+          layer: '5',
+          kind: 'colorChange',
+          affects,
+          setColors: effect.colors,
+          addColors: [],
+          duration: 'endOfTurn',
+          timestamp: baseId + 1,
+          sourceOid: ctx.sourceOid,
+          enabledWhile: null,
+        },
+        {
+          id: continuousEffectId(baseId + 2),
+          layer: '6',
+          kind: 'abilityChange',
+          affects,
+          removeAll: true,
+          addKeywords: [],
+          removeKeywords: [],
+          addKeywordAbilities: [],
+          removeKeywordAbilities: [],
+          addAbilities: [],
+          prohibitActivation: false,
+          duration: 'endOfTurn',
+          timestamp: baseId + 2,
+          sourceOid: ctx.sourceOid,
+          enabledWhile: null,
+        },
+        {
+          id: continuousEffectId(baseId + 3),
+          layer: '7b',
+          kind: 'ptSet',
+          affects,
+          power: effect.power,
+          toughness: effect.toughness,
+          duration: 'endOfTurn',
+          timestamp: baseId + 3,
+          sourceOid: ctx.sourceOid,
+          enabledWhile: null,
+        },
+      ];
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        nextId: baseId + added.length,
+        continuous: [...ctx.trace.state.continuous, ...added],
+      });
+    },
   },
   detainPermanent: {
     recheck: 'printedMode',
@@ -3145,17 +5872,55 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   // continuous prevention effect says it should.
   preventAllDamageToYouAndCreaturesYouControl: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) =>
+    apply: (effect, ctx) =>
       addTurnLongDamagePrevention(ctx, {
         kind: 'damage',
         toPlayer: null,
         toPermanent: null,
-        toController: ctx.controller,
+        toController: effect.allCreaturesOnly === true ? null : ctx.controller,
         toPermanentCardType: 'creature',
         fromSource: null,
         fromSpellSource: null,
         combatOnly: false,
       }),
+  },
+  preventNextDamage: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const target = effect.target;
+      let trigger: DamageReplacementTrigger;
+      if (effect.scope !== undefined) {
+        return scopedGroup(
+          ctx.trace.state,
+          effect.scope,
+          effect.scopeFilter,
+          ctx.target,
+          ctx.controller,
+        ).reduce(
+          (current, oid) =>
+            addTurnLongDamagePrevention(
+              { ...ctx, trace: current },
+              { ...NEXT_DAMAGE_TRIGGER, toPermanent: oid },
+              effect.amount,
+            ),
+          ctx.trace,
+        );
+      }
+      if (target.kind === 'noTarget') {
+        trigger = { ...NEXT_DAMAGE_TRIGGER, toPlayer: ctx.controller };
+      } else if (target.kind === 'selfCreature') {
+        trigger = { ...NEXT_DAMAGE_TRIGGER, toPermanent: ctx.sourceOid };
+      } else if (ctx.target === null || ctx.target.kind === 'spell') {
+        return ctx.trace;
+      } else if (ctx.target.kind === 'player') {
+        trigger = { ...NEXT_DAMAGE_TRIGGER, toPlayer: ctx.target.player };
+      } else if (ctx.target.kind === 'permanent') {
+        trigger = { ...NEXT_DAMAGE_TRIGGER, toPermanent: ctx.target.oid };
+      } else {
+        return ctx.trace;
+      }
+      return addTurnLongDamagePrevention(ctx, trigger, effect.amount);
+    },
   },
   // Vengeful Archon's numeric CR 615 shield. The target is rechecked while
   // the activation resolves and then retained on the replacement record; the
@@ -3242,6 +6007,16 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       return bindEntryBatchEventsToFinalState(created, from, cohort);
     },
   },
+  castSorceriesAsThoughFlashUntilYourNextTurn: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) =>
+      withState(ctx.trace, {
+        ...ctx.trace.state,
+        sorceryFlashUntilNextTurn: [
+          ...new Set([...(ctx.trace.state.sorceryFlashUntilNextTurn ?? []), ctx.controller]),
+        ],
+      }),
+  },
   cantCastSpellsThisTurn: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
@@ -3311,6 +6086,65 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       throw new Error('chooseFromBattlefield must be applied through the interruptible resolution runner');
     },
   },
+  blinkPermanent: {
+    recheck: 'printedMode',
+    // CR 400.7: the object that comes back is new, so the exile and the return
+    // are two moves of one card and nothing in between can name it. A token
+    // does not come back (CR 111.7): it ceases to exist in exile, which the
+    // kernel models as staying there. Entering "under your control" is the
+    // resolving ability's controller, not the permanent's old one.
+    apply: (effect, ctx) => {
+      if (ctx.multiTarget !== undefined) {
+        const oids = ctx.multiTarget
+          .map(permanentTarget)
+          .filter(
+            (oid): oid is ObjectId => oid !== null && tryObject(ctx.trace.state, oid)?.zone === 'battlefield',
+          );
+        if (oids.length === 0) return ctx.trace;
+        const returning: ObjectId[] = [];
+        const exiled = departTogether(ctx.trace, (start) =>
+          oids.reduce((current, oid) => {
+            const before = tryObject(current.state, oid);
+            if (before?.zone !== 'battlefield') return current;
+            const next = moveObject(current, oid, 'exile');
+            if (!before.token && tryObject(next.state, oid)?.zone === 'exile') returning.push(oid);
+            return next;
+          }, start),
+        );
+        if (returning.length === 0) return exiled;
+        return moveObjectsToBattlefieldSimultaneously(
+          exiled,
+          returning.map((oid) => ({
+            oid,
+            entry: {
+              controller:
+                effect.returnController === 'owner'
+                  ? (tryObject(exiled.state, oid)?.owner ?? ctx.controller)
+                  : ctx.controller,
+            },
+          })),
+        );
+      }
+      const oid = permanentTarget(ctx.target);
+      const before = oid === null ? undefined : tryObject(ctx.trace.state, oid);
+      if (oid === null || before?.zone !== 'battlefield') return ctx.trace;
+      const exiled = moveObject(ctx.trace, oid, 'exile');
+      if (before.token || tryObject(exiled.state, oid)?.zone !== 'exile') return exiled;
+      const returned = moveObject(exiled, oid, 'battlefield', {
+        controller: effect.returnController === 'owner' ? before.owner : ctx.controller,
+      });
+      if (effect.withPlusOneCounter === true && tryObject(returned.state, oid)?.zone === 'battlefield') {
+        return placeCounters(returned, oid, 'plusOnePlusOne', 1);
+      }
+      return returned;
+    },
+  },
+  pairCreatures: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error('pairCreatures must be applied through the interruptible resolution runner');
+    },
+  },
   populate: {
     recheck: 'untargeted',
     apply: () => {
@@ -3330,7 +6164,13 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         ctx.sourceIncarnationAtStackCreation,
         'graveyard',
         effect.destination === 'hand' ? 'hand' : 'battlefield',
-        effect.destination === 'hand' ? {} : { tapped: true, controller: source.owner },
+        effect.destination === 'hand'
+          ? {}
+          : {
+              tapped: effect.destination === 'battlefieldTapped',
+              controller: effect.destination === 'battlefieldFaceDown' ? ctx.controller : source.owner,
+              ...(effect.destination === 'battlefieldFaceDown' ? { faceDown: true as const } : {}),
+            },
       );
     },
   },
@@ -3362,10 +6202,19 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   shuffleSourceIntoOwnerLibrary: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
       const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (source === undefined) return ctx.trace;
+      if (effect.fromBattlefield === true) {
+        const stillOnBattlefield =
+          source.zone === 'battlefield' &&
+          (ctx.sourceIncarnationAtStackCreation === undefined ||
+            (source.incarnation ?? 0) === ctx.sourceIncarnationAtStackCreation);
+        const moved = stillOnBattlefield ? moveObject(ctx.trace, ctx.sourceOid, 'library') : ctx.trace;
+        // CR 701.20c: even if the permanent left the battlefield before resolution, its owner still shuffles.
+        return shuffleLibrary(moved, source.owner);
+      }
       if (
-        source === undefined ||
         source.zone !== 'graveyard' ||
         ctx.sourceIncarnationAtStackCreation === undefined ||
         (source.incarnation ?? 0) !== ctx.sourceIncarnationAtStackCreation
@@ -3397,7 +6246,7 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         (source.incarnation ?? 0) !== expected + 1 ||
         sourceCard === undefined ||
         !isAuraCard(sourceCard) ||
-        !isLegalAuraEntryHost(ctx.trace.state, sourceCard, target)
+        !isLegalAuraEntryHost(ctx.trace.state, sourceCard, target, ctx.controller)
       ) {
         return ctx.trace;
       }
@@ -3447,15 +6296,46 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  canAttackThisTurnAsThoughNoDefender: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      if (oid === null) return ctx.trace;
+      const state = ctx.trace.state;
+      return withState(ctx.trace, {
+        ...state,
+        turnCombatRules: [
+          ...state.turnCombatRules,
+          { rule: 'canAttackAsThoughNoDefender', sourceOid: ctx.sourceOid, subject: oid },
+        ],
+      });
+    },
+  },
   cantBlockThisTurn: {
     recheck: 'printedMode',
     apply: (effect, ctx) => {
+      if (
+        effect.onlyIf !== undefined &&
+        !conditionHolds(
+          {
+            state: ctx.trace.state,
+            battlefield: ctx.trace.state.battlefield,
+            map: derivedCharacteristics(ctx.trace.state),
+          },
+          effect.onlyIf.condition,
+          ctx.sourceOid,
+        )
+      ) {
+        return ctx.trace;
+      }
       const target = permanentTarget(ctx.target);
       const subjects =
         effect.scope === undefined
-          ? target === null
-            ? []
-            : [target]
+          ? ctx.multiTarget !== undefined
+            ? ctx.multiTarget.flatMap((member) => (member.kind === 'permanent' ? [member.oid] : []))
+            : target === null
+              ? []
+              : [target]
           : scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
       if (subjects.length === 0) return ctx.trace;
       const state = ctx.trace.state;
@@ -3463,11 +6343,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         ...state,
         turnCombatRules: [
           ...state.turnCombatRules,
-          ...subjects.map((subject) => ({
-            rule: 'cantBlockThisTurn' as const,
-            sourceOid: ctx.sourceOid,
-            subject,
-          })),
+          ...subjects.flatMap((subject) => [
+            ...(effect.alsoCantAttack === true
+              ? [{ rule: 'cantAttackThisTurn' as const, sourceOid: ctx.sourceOid, subject }]
+              : []),
+            { rule: 'cantBlockThisTurn' as const, sourceOid: ctx.sourceOid, subject },
+          ]),
         ],
       });
     },
@@ -3497,6 +6378,121 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  blocksSourceThisTurnIfAble: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const subject = permanentTarget(ctx.target);
+      if (subject === null) return ctx.trace;
+      const state = ctx.trace.state;
+      return withState(ctx.trace, {
+        ...state,
+        turnCombatRules: [
+          ...state.turnCombatRules,
+          {
+            rule: 'blocksAttackerThisTurnIfAble',
+            sourceOid: ctx.sourceOid,
+            subject,
+            attacker: ctx.sourceOid,
+          },
+        ],
+      });
+    },
+  },
+  cantBlockSourceThisTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const subject = permanentTarget(ctx.target);
+      if (subject === null) return ctx.trace;
+      const state = ctx.trace.state;
+      return withState(ctx.trace, {
+        ...state,
+        turnCombatRules: [
+          ...state.turnCombatRules,
+          {
+            rule: 'cantBlockAttackerThisTurn',
+            sourceOid: ctx.sourceOid,
+            subject,
+            attacker: ctx.sourceOid,
+          },
+        ],
+      });
+    },
+  },
+  canBlockAdditionalCreatureThisTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const subject = permanentTarget(ctx.target);
+      if (subject === null) return ctx.trace;
+      const state = ctx.trace.state;
+      return withState(ctx.trace, {
+        ...state,
+        turnCombatRules: [
+          ...state.turnCombatRules,
+          {
+            rule: 'canBlockAdditionalCreatureThisTurn',
+            sourceOid: ctx.sourceOid,
+            subject,
+          },
+        ],
+      });
+    },
+  },
+  mustBeBlockedThisTurnIfAble: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      const subjects =
+        effect.scope === undefined
+          ? target === null
+            ? []
+            : [target]
+          : scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
+      if (subjects.length === 0) return ctx.trace;
+      const state = ctx.trace.state;
+      return withState(ctx.trace, {
+        ...state,
+        turnCombatRules: [
+          ...state.turnCombatRules,
+          ...subjects.map((subject) => ({
+            rule: 'mustBeBlockedThisTurnIfAble' as const,
+            sourceOid: ctx.sourceOid,
+            subject,
+          })),
+        ],
+      });
+    },
+  },
+  watchCreatureDiesThisTurn: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const watchedOid = permanentTarget(ctx.target);
+      if (watchedOid === null) return ctx.trace;
+      const watched = tryObject(ctx.trace.state, watchedOid);
+      if (watched === undefined || watched.zone !== 'battlefield') return ctx.trace;
+      const sourceCard =
+        ctx.delayedSourceCard ?? ctx.sourceCard ?? tryObject(ctx.trace.state, ctx.sourceOid)?.card;
+      if (sourceCard === undefined) return ctx.trace;
+      const id = ctx.trace.state.nextId;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        nextId: id + 1,
+        delayedCreatureDeaths: [
+          ...(ctx.trace.state.delayedCreatureDeaths ?? []),
+          {
+            id,
+            sourceOid: ctx.sourceOid,
+            sourceCard,
+            sourceAbilityIndex: ctx.sourceAbilityIndex ?? 0,
+            controller: ctx.controller,
+            watchedOid,
+            watchedIncarnation: watched.incarnation ?? 0,
+            delayedEffect: effect.delayedEffect,
+            turn: ctx.trace.state.turn.number,
+          },
+        ],
+      });
+    },
+  },
   shuffleHandsAndGraveyardsIntoLibraries: {
     recheck: 'untargeted',
     apply: (_effect, ctx) =>
@@ -3505,23 +6501,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         ctx.trace,
       ),
   },
-  exileHandsAndGraveyards: {
-    recheck: 'untargeted',
-    apply: (_effect, ctx) =>
-      exileHandsAndGraveyards(ctx.trace, playersInSweep(ctx.trace.state, 'eachPlayer', ctx.controller)),
-  },
   exileThisSpell: {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
       const source = tryObject(ctx.trace.state, ctx.sourceOid);
       return source?.zone === 'stack' ? moveObject(ctx.trace, source.oid, 'exile') : ctx.trace;
     },
-  },
-  castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts: {
-    recheck: 'untargeted',
-    // The interruptible resolution runner owns this instruction because each
-    // copy needs a complete cast declaration before the resolution can resume.
-    apply: (_effect, ctx) => ctx.trace,
   },
   grantKeywordUntilEndOfTurn: {
     recheck: 'printedMode',
@@ -3567,7 +6552,33 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // `hasKeywordAbility` is what `combat.ts` asks at the first-strike step and
     // what the CR 704.5g sweep asks, and neither looks at `keywords`.
     apply: (effect, ctx) => {
-      const group = continuousEffectGroup(effect, ctx);
+      let group = continuousEffectGroup(effect, ctx);
+      if (effect.excludeSource === true) {
+        group = group.filter((oid) => oid !== ctx.sourceOid);
+      }
+      if (effect.onlyIfSubtype !== undefined) {
+        group = group.filter((oid) =>
+          characteristicsOf(ctx.trace.state, oid).subtypes.includes(effect.onlyIfSubtype!),
+        );
+      }
+      if (group.length === 0) return ctx.trace;
+      const source =
+        effect.duration === 'whileYouControlSource' ? tryObject(ctx.trace.state, ctx.sourceOid) : undefined;
+      if (
+        effect.duration === 'whileYouControlSource' &&
+        (ctx.sourceBattlefieldIncarnation === undefined ||
+          source?.zone !== 'battlefield' ||
+          (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation ||
+          controllerOf(ctx.trace.state, ctx.sourceOid) !== ctx.controller)
+      ) {
+        return ctx.trace;
+      }
+      const duration =
+        effect.duration === 'untilYourNextTurn'
+          ? { untilNextTurnOf: ctx.controller }
+          : effect.duration === 'whileYouControlSource'
+            ? 'whileSourceAndSubjectRemain'
+            : 'endOfTurn';
       return [effect.keyword, ...(effect.additionalKeywords ?? [])].reduce(
         (current, keyword) =>
           grantKeywordToGroupUntilEndOfTurn(
@@ -3576,6 +6587,8 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
             group,
             keyword,
             keyword === effect.keyword ? effect.removeKeywordAbility : undefined,
+            duration,
+            effect.duration === 'whileYouControlSource' ? ctx.controller : undefined,
           ),
         ctx.trace,
       );
@@ -3593,17 +6606,70 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   // gives: each has a target, so CR 608.2b has something to find illegal, and a
   // creature that left the battlefield between announcement and resolution
   // should not pick up a rule.
+  cantBeRegeneratedThisTurn: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      const object = oid === null ? undefined : tryObject(ctx.trace.state, oid);
+      if (oid === null || object === undefined || object.zone !== 'battlefield') return ctx.trace;
+      if (effect.onlyIfDealtDamage === true && !wasDealtDamageSinceResolutionBegan(ctx.trace, oid)) {
+        return ctx.trace;
+      }
+      return withState(
+        ctx.trace,
+        updateObject(ctx.trace.state, oid, (current) => ({ ...current, cantRegenerateThisTurn: true })),
+      );
+    },
+  },
   cantBeBlockedThisTurn: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
-      const oid = permanentTarget(ctx.target);
-      if (oid === null) return ctx.trace;
+    apply: (effect, ctx) => {
+      if (effect.allCreatures === true) {
+        const state = ctx.trace.state;
+        return withState(ctx.trace, {
+          ...state,
+          turnCombatRules: [
+            ...state.turnCombatRules,
+            { rule: 'creaturesCantBeBlockedThisTurn' as const, sourceOid: ctx.sourceOid },
+          ],
+        });
+      }
+      const subjects =
+        effect.scope === undefined
+          ? (ctx.multiTarget ?? (ctx.target === null ? [] : [ctx.target])).flatMap((target) =>
+              target.kind === 'permanent' ? [target.oid] : [],
+            )
+          : scopedGroup(ctx.trace.state, effect.scope, effect.scopeFilter, ctx.target, ctx.controller);
+      if (subjects.length === 0) return ctx.trace;
       const state = ctx.trace.state;
+      if (effect.byMaxPower !== undefined) {
+        const maxPower = effect.byMaxPower;
+        return withState(ctx.trace, {
+          ...state,
+          turnCombatRules: [
+            ...state.turnCombatRules,
+            ...subjects.map((subject) => ({
+              rule: 'cantBeBlockedByMaxPowerThisTurn' as const,
+              sourceOid: ctx.sourceOid,
+              subject,
+              maxPower,
+            })),
+          ],
+        });
+      }
+      const rule =
+        effect.by === 'tokens'
+          ? ('cantBeBlockedByTokensThisTurn' as const)
+          : ('cantBeBlockedThisTurn' as const);
       return withState(ctx.trace, {
         ...state,
         turnCombatRules: [
           ...state.turnCombatRules,
-          { rule: 'cantBeBlockedThisTurn', sourceOid: ctx.sourceOid, subject: oid },
+          ...subjects.map((subject) => ({
+            rule,
+            sourceOid: ctx.sourceOid,
+            subject,
+          })),
         ],
       });
     },
@@ -3633,6 +6699,73 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  creatureAttacksSourceNextTurnIfAble: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (
+        ctx.sourceBattlefieldIncarnation === undefined ||
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation
+      ) {
+        return ctx.trace;
+      }
+      const state = ctx.trace.state;
+      const chosen = ctx.multiTarget ?? (ctx.target === null ? [] : [ctx.target]);
+      const rules = chosen.flatMap((target) => {
+        if (target.kind !== 'permanent') return [];
+        const subject = tryObject(state, target.oid);
+        if (subject?.zone !== 'battlefield') return [];
+        return [
+          {
+            rule: 'creatureAttacksPlaneswalkerIfAble' as const,
+            sourceOid: ctx.sourceOid,
+            planeswalker: ctx.sourceOid,
+            planeswalkerIncarnation: ctx.sourceBattlefieldIncarnation!,
+            subject: target.oid,
+            subjectIncarnation: subject.incarnation ?? 0,
+            after: state.turn.number,
+          },
+        ];
+      });
+      if (rules.length === 0) return ctx.trace;
+      return withState(ctx.trace, {
+        ...state,
+        nextTurnCombatRules: [...(state.nextTurnCombatRules ?? []), ...rules],
+      });
+    },
+  },
+  creaturesAttackSourceNextTurnIfAble: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (
+        ctx.target === null ||
+        ctx.target.kind !== 'player' ||
+        ctx.sourceBattlefieldIncarnation === undefined ||
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation
+      ) {
+        return ctx.trace;
+      }
+      const state = ctx.trace.state;
+      const player = ctx.target.player;
+      return withState(ctx.trace, {
+        ...state,
+        nextTurnCombatRules: [
+          ...(state.nextTurnCombatRules ?? []),
+          {
+            rule: 'creaturesAttackPlaneswalkerIfAble',
+            sourceOid: ctx.sourceOid,
+            planeswalker: ctx.sourceOid,
+            planeswalkerIncarnation: ctx.sourceBattlefieldIncarnation,
+            player,
+            turn: state.turn.number + (state.turn.active === player ? 2 : 1),
+          },
+        ],
+      });
+    },
+  },
   untapPermanent: {
     recheck: 'printedMode',
     // `untapObject` and nothing else. It no-ops on a permanent that is already
@@ -3641,11 +6774,25 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     // for a turn that never happened -- which is `tapObject`'s arrangement one
     // row down, read the other way.
     //
-    // No sweep arm and no counted arm, because the schema offers neither: this
-    // kind carries no `scope`, and `TARGET_COUNT_EFFECT_KINDS` names the tap
-    // alone. Adding either here would be an arm nothing can reach, and an
-    // unreachable arm is where the two definitions of an effect start to drift.
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
+      if (effect.scope !== undefined) {
+        return overEffectScope(
+          ctx.trace,
+          effect.scope,
+          effect.scopeFilter,
+          ctx.target,
+          ctx.controller,
+          (current, oid) =>
+            effect.excludeSource === true && oid === ctx.sourceOid ? current : untapObject(current, oid),
+        );
+      }
+      if (ctx.multiTarget !== undefined) {
+        let current = ctx.trace;
+        for (const target of ctx.multiTarget) {
+          if (target.kind === 'permanent') current = untapObject(current, target.oid);
+        }
+        return current;
+      }
       const oid = permanentTarget(ctx.target);
       return oid === null ? ctx.trace : untapObject(ctx.trace, oid);
     },
@@ -3654,6 +6801,45 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     recheck: 'untargeted',
     apply: () => {
       throw new Error('untapPermanents must be applied through the interruptible resolution runner');
+    },
+  },
+  // The Ordeal cycle's second sentence. The retained attacker is the effect's target, so the count
+  // is read off the creature that attacked even if this Aura has since been moved (CR 608.2c).
+  sacrificeSelfIfEnchantedCreatureHasCounters: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      const host = oid === null ? undefined : lookupObject(ctx.trace.state.objects, oid);
+      if (host === undefined || counterCount(host.counters, effect.counter) < effect.atLeast)
+        return ctx.trace;
+      const source = lookupObject(ctx.trace.state.objects, ctx.sourceOid);
+      if (source === undefined || source.zone !== 'battlefield') return ctx.trace;
+      if (controllerOf(ctx.trace.state, ctx.sourceOid) !== ctx.controller) return ctx.trace;
+      return sacrificePermanent(ctx.trace, ctx.sourceOid, ctx.controller);
+    },
+  },
+  grantProtectionFromChosenColorUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error(
+        'grantProtectionFromChosenColorUntilEndOfTurn must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  grantChosenKeywordUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error(
+        'grantChosenKeywordUntilEndOfTurn must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  redirectNextDamageFromChosenSource: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error(
+        'redirectNextDamageFromChosenSource must be applied through the interruptible resolution runner',
+      );
     },
   },
   proliferate: {
@@ -3665,6 +6851,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   skipNextUntap: {
     recheck: 'printedMode',
     apply: (_effect, ctx) => {
+      if (ctx.multiTarget !== undefined) {
+        return ctx.multiTarget.reduce(
+          (current, target) => (target.kind === 'permanent' ? skipNextUntap(current, target.oid) : current),
+          ctx.trace,
+        );
+      }
       const oid = permanentTarget(ctx.target);
       return oid === null ? ctx.trace : skipNextUntap(ctx.trace, oid);
     },
@@ -3681,17 +6873,12 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   // when the source has already left the battlefield -- so the `null` arm is
   // the ordinary CR 608.2b case of a subject that is no longer there, not a
   // card aimed somewhere unexpected.
-  //
-  // The sacrificing player is the permanent's controller, which CR 701.17a
-  // fixes: no other player may sacrifice it. Read off the object rather than
-  // taken from `ctx.controller` so a permanent that changed hands after its
-  // ability triggered is still sacrificed by whoever holds it now.
   sacrificeSelf: {
     recheck: 'printedMode',
     apply: (_effect, ctx) => {
       const oid = permanentTarget(ctx.target);
-      if (oid === null) return ctx.trace;
-      return sacrificePermanent(ctx.trace, oid, controllerOf(ctx.trace.state, oid));
+      if (oid === null || controllerOf(ctx.trace.state, oid) !== ctx.controller) return ctx.trace;
+      return sacrificePermanent(ctx.trace, oid, ctx.controller);
     },
   },
   // Diminish (M11 52), and the arm is `pumpUntilEndOfTurn`'s with one field
@@ -3844,51 +7031,73 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
         affects: onlyObject(target),
         enabledWhile: null,
       };
-      const effects: readonly ContinuousEffect[] = [
+      const effects: ContinuousEffect[] = [
         {
           ...common,
           id: continuousEffectId(timestamp),
           kind: 'typeChange',
           layer: '4',
-          addTypes: ['creature'],
-          removeTypes: [],
+          addTypes:
+            effect.becomesArtifact === true || effect.artifact === true
+              ? ['artifact', 'creature']
+              : ['creature'],
+          removeTypes: effect.stopsBeingPlaneswalker === true ? ['planeswalker'] : [],
           addSubtypes: [...effect.subtypes],
-          removeAllSubtypes: effect.sourceLand !== true,
+          ...(effect.allCreatureTypes === true ? { addAllCreatureTypes: true as const } : {}),
+          removeAllSubtypes: effect.sourceLand !== true && effect.sourcePlaneswalker !== true,
         },
-        {
+      ];
+      if (effect.colors.length > 0) {
+        effects.push({
           ...common,
-          id: continuousEffectId(timestamp + 1),
+          id: continuousEffectId(timestamp + effects.length),
           kind: 'colorChange',
           layer: '5',
           setColors: [...effect.colors],
           addColors: [],
-        },
+        });
+      }
+      effects.push(
         {
           ...common,
-          id: continuousEffectId(timestamp + 2),
+          id: continuousEffectId(timestamp + effects.length),
           kind: 'abilityChange',
           layer: '6',
           addKeywords: [...effect.keywords],
           removeKeywords: [],
-          addKeywordAbilities: [],
+          addKeywordAbilities: [
+            ...(effect.indestructible === true ? [{ kind: 'indestructible' as const }] : []),
+            ...(effect.keywordAbilities ?? []).map((kind) => ({ kind })),
+          ],
           removeKeywordAbilities: [],
-          addAbilities: [],
+          addAbilities: [
+            ...(effect.grantedTriggeredAbility === undefined ? [] : [effect.grantedTriggeredAbility]),
+            ...(effect.grantedActivatedAbility === undefined ? [] : [effect.grantedActivatedAbility]),
+          ],
           prohibitActivation: false,
           removeAll: false,
         },
         {
           ...common,
-          id: continuousEffectId(timestamp + 3),
+          id: continuousEffectId(timestamp + effects.length + 1),
           kind: 'ptSet',
           layer: '7b',
           power: effect.power,
           toughness: effect.toughness,
         },
-      ];
+      );
       const installed = withState(ctx.trace, {
         ...state,
         nextId: timestamp + effects.length,
         continuous: [...state.continuous, ...effects],
+        ...(effect.cantBeBlockedThisTurn === true
+          ? {
+              turnCombatRules: [
+                ...state.turnCombatRules,
+                { rule: 'cantBeBlockedThisTurn' as const, sourceOid: ctx.sourceOid, subject: target },
+              ],
+            }
+          : {}),
       });
       return emit(installed, {
         type: 'permanentAnimated',
@@ -3902,13 +7111,124 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
       });
     },
   },
+  animateTargetLands: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const targets = ctx.multiTarget ?? (ctx.target === null ? [] : [ctx.target]);
+      const dynamicPt =
+        effect.powerToughnessFrom === undefined ? undefined : ctx.number(effect.powerToughnessFrom);
+      const basePower = dynamicPt ?? effect.power;
+      const baseToughness = dynamicPt ?? effect.toughness;
+      let current = ctx.trace;
+      for (const chosen of targets) {
+        const oid = permanentTarget(chosen);
+        if (oid === null || tryObject(current.state, oid)?.zone !== 'battlefield') continue;
+        if (effect.untap === true) current = untapObject(current, oid);
+        const state = current.state;
+        const timestamp = state.nextId;
+        const common = {
+          timestamp,
+          sourceOid: ctx.sourceOid,
+          duration:
+            effect.duration === 'endOfTurn'
+              ? ('endOfTurn' as const)
+              : effect.duration === 'untilYourNextTurn'
+                ? { untilNextTurnOf: ctx.controller }
+                : ('whileSubjectRemains' as const),
+          affects: onlyObject(oid),
+          enabledWhile: null,
+        };
+        const records: readonly ContinuousEffect[] = [
+          {
+            ...common,
+            id: continuousEffectId(timestamp),
+            kind: 'typeChange',
+            layer: '4',
+            addTypes: ['creature'],
+            removeTypes: [],
+            addSubtypes: [...effect.subtypes],
+            removeAllSubtypes: false,
+          },
+          ...(effect.colors === undefined
+            ? []
+            : [
+                {
+                  ...common,
+                  id: continuousEffectId(timestamp + 1),
+                  kind: 'colorChange' as const,
+                  layer: '5' as const,
+                  setColors: [...effect.colors],
+                  addColors: [],
+                },
+              ]),
+          {
+            ...common,
+            id: continuousEffectId(timestamp + 2),
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [...effect.keywords],
+            removeKeywords: [],
+            addKeywordAbilities: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          },
+          {
+            ...common,
+            id: continuousEffectId(timestamp + 3),
+            kind: 'ptSet',
+            layer: '7b',
+            power: basePower,
+            toughness: baseToughness,
+          },
+        ];
+        const installed = withState(current, {
+          ...state,
+          nextId: timestamp + 4,
+          continuous: [...state.continuous, ...records],
+        });
+        current = emit(installed, {
+          type: 'permanentAnimated',
+          effectIds: records.map((record) => record.id),
+          sourceOid: ctx.sourceOid,
+          targetOid: oid,
+          power: basePower,
+          toughness: baseToughness,
+          colors: effect.colors ?? [],
+          subtypes: effect.subtypes,
+        });
+      }
+      return current;
+    },
+  },
   gainControlUntilEndOfTurn: {
     recheck: 'printedMode',
     // CR 613.1b: control-changing effects live in layer 2. The record is the
     // same one an attached control Aura writes; only its lifetime differs.
     // Keeping the primitive this small lets cards compose control, untap, and
     // haste without a card-shaped execution branch.
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
+      if (effect.scope !== undefined) {
+        return overEffectScope(
+          ctx.trace,
+          effect.scope,
+          undefined,
+          ctx.target,
+          ctx.controller,
+          (current, oid) => addControlEffect({ ...ctx, trace: current }, oid, ctx.controller, 'endOfTurn'),
+        );
+      }
+      if (ctx.multiTarget !== undefined) {
+        let current = ctx.trace;
+        for (const member of ctx.multiTarget) {
+          const oid = permanentTarget(member);
+          if (oid !== null) {
+            current = addControlEffect({ ...ctx, trace: current }, oid, ctx.controller, 'endOfTurn');
+          }
+        }
+        return current;
+      }
       const oid = permanentTarget(ctx.target);
       if (oid === null) return ctx.trace;
       return addControlEffect(ctx, oid, ctx.controller, 'endOfTurn');
@@ -3916,7 +7236,41 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
   },
   gainControl: {
     recheck: 'printedMode',
-    apply: (_effect, ctx) => {
+    apply: (effect, ctx) => {
+      if (effect.duration === 'whileYouControlSource' || effect.duration === 'whileSourceRemains') {
+        const source = tryObject(ctx.trace.state, ctx.sourceOid);
+        const target = permanentTarget(ctx.target);
+        if (
+          target === null ||
+          ctx.sourceBattlefieldIncarnation === undefined ||
+          source?.zone !== 'battlefield' ||
+          (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation ||
+          (effect.duration === 'whileYouControlSource' &&
+            controllerOf(ctx.trace.state, ctx.sourceOid) !== ctx.controller)
+        ) {
+          return ctx.trace;
+        }
+        return addControlEffect(
+          ctx,
+          target,
+          ctx.controller,
+          'whileSourceAndSubjectRemain',
+          effect.duration === 'whileYouControlSource' ? ctx.controller : undefined,
+        );
+      }
+      if (ctx.multiTarget !== undefined) {
+        let current = ctx.trace;
+        for (const target of ctx.multiTarget) {
+          if (target.kind === 'permanent')
+            current = addControlEffect(
+              { ...ctx, trace: current },
+              target.oid,
+              ctx.controller,
+              'whileSubjectRemains',
+            );
+        }
+        return current;
+      }
       const oid = permanentTarget(ctx.target);
       if (oid === null) return ctx.trace;
       return addControlEffect(ctx, oid, ctx.controller, 'whileSubjectRemains');
@@ -3973,9 +7327,685 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
     },
   },
   reorderTopLibrary: { recheck: 'untargeted', apply: (_effect, ctx) => ctx.trace },
-  selectFromTopLibrary: { recheck: 'untargeted', apply: (_effect, ctx) => ctx.trace },
+  selectFromTopLibrary: { recheck: 'printedMode', apply: (_effect, ctx) => ctx.trace },
   separateTopLibraryIntoPiles: { recheck: 'untargeted', apply: (_effect, ctx) => ctx.trace },
+  revealTopCardMayPlayOrExile: {
+    recheck: 'untargeted',
+    apply: () => {
+      throw new Error(
+        'revealTopCardMayPlayOrExile must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  revealTopCardBranchByType: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library[0];
+      if (top === undefined) return ctx.trace;
+      const revealed = emit(ctx.trace, { type: 'libraryCardsRevealed', player: ctx.controller, oids: [top] });
+      const card = getObject(revealed.state, top).card;
+      const types = printedCardTypes(card);
+      if (types.includes('creature')) {
+        return createToken(revealed, ctx.controller, effect.creatureToken);
+      }
+      if (types.includes('land')) {
+        return moveObject(revealed, top, 'battlefield', { controller: ctx.controller });
+      }
+      return gainLife(revealed, ctx.controller, effect.otherGainLife, false);
+    },
+  },
+  eachPlayerDiscardsHandDrawsGreatest: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      let current = ctx.trace;
+      const order = [ctx.controller, opponentOf(ctx.controller)] as const;
+      let maxDiscarded = 0;
+      for (const player of order) {
+        const hand = [...current.state.players[player].hand];
+        if (hand.length > maxDiscarded) maxDiscarded = hand.length;
+        for (const oid of hand) {
+          current = moveObject(current, oid, 'graveyard');
+        }
+        if (hand.length > 0) {
+          current = emit(current, { type: 'cardsDiscarded', player, oids: hand });
+        }
+      }
+      if (maxDiscarded > 0) {
+        for (const player of order) {
+          current = drawCards(current, player, maxDiscarded);
+        }
+      }
+      return current;
+    },
+  },
+  chooseCardInHandDiscardRest: {
+    recheck: 'printedMode',
+    apply: () => {
+      throw new Error(
+        'chooseCardInHandDiscardRest must be applied through the interruptible resolution runner',
+      );
+    },
+  },
+  setCreatureCharacteristicsUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      if (target === null) return ctx.trace;
+      const state = ctx.trace.state;
+      const timestamp = state.nextId;
+      const common = {
+        timestamp,
+        sourceOid: ctx.sourceOid,
+        duration: 'endOfTurn' as const,
+        affects: onlyObject(target),
+        enabledWhile: null,
+      };
+      const effects: ContinuousEffect[] = [];
+      let offset = 0;
+      if (effect.subtypes !== undefined) {
+        effects.push({
+          ...common,
+          id: continuousEffectId(timestamp + offset++),
+          kind: 'typeChange',
+          layer: '4',
+          addTypes: [],
+          removeTypes: [],
+          addSubtypes: [...effect.subtypes],
+          removeAllSubtypes: true,
+        });
+      }
+      if (effect.colors !== undefined) {
+        effects.push({
+          ...common,
+          id: continuousEffectId(timestamp + offset++),
+          kind: 'colorChange',
+          layer: '5',
+          setColors: [...effect.colors],
+          addColors: [],
+        });
+      }
+      if (
+        effect.loseAllAbilities === true ||
+        (effect.grantKeywords !== undefined && effect.grantKeywords.length > 0)
+      ) {
+        effects.push({
+          ...common,
+          id: continuousEffectId(timestamp + offset++),
+          kind: 'abilityChange',
+          layer: '6',
+          addKeywords: effect.grantKeywords === undefined ? [] : [...effect.grantKeywords],
+          addKeywordAbilities: [],
+          removeKeywords: [],
+          removeKeywordAbilities: [],
+          addAbilities: [],
+          prohibitActivation: false,
+          removeAll: effect.loseAllAbilities === true,
+        });
+      }
+      if (effect.power !== undefined && effect.toughness !== undefined) {
+        effects.push({
+          ...common,
+          id: continuousEffectId(timestamp + offset++),
+          kind: 'ptSet',
+          layer: '7b',
+          power: effect.power,
+          toughness: effect.toughness,
+        });
+      }
+      return withState(ctx.trace, {
+        ...state,
+        nextId: timestamp + offset,
+        continuous: [...state.continuous, ...effects],
+      });
+    },
+  },
+  sacrificeSelfAtEndOfCombat: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (
+        ctx.sourceBattlefieldIncarnation === undefined ||
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== ctx.sourceBattlefieldIncarnation
+      ) {
+        return ctx.trace;
+      }
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        delayedEndOfCombatSacrifices: [
+          ...(ctx.trace.state.delayedEndOfCombatSacrifices ?? []),
+          { oid: ctx.sourceOid, incarnation: ctx.sourceBattlefieldIncarnation },
+        ],
+      });
+    },
+  },
+  skipNextCombatPhase: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      if (ctx.target?.kind !== 'player') return ctx.trace;
+      const targetPlayer = ctx.target.player;
+      const currentSkips = ctx.trace.state.skipNextCombatPhases ?? {};
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        skipNextCombatPhases: {
+          ...currentSkips,
+          [targetPlayer]: (currentSkips[targetPlayer] ?? 0) + 1,
+        },
+      });
+    },
+  },
+  endTheTurn: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      if (effect.onlyIf !== undefined) {
+        const cond = effect.onlyIf.condition;
+        const holds =
+          cond.kind === 'duringYourTurn'
+            ? ctx.trace.state.turn.active === ctx.controller
+            : tryObject(ctx.trace.state, ctx.sourceOid)?.zone === 'battlefield'
+              ? liveStaticConditionHolds(ctx.trace.state, cond, ctx.sourceOid)
+              : false;
+        if (!holds) return ctx.trace;
+      }
+      let current = ctx.trace;
+      const entries = [...current.state.stack];
+      current = withState(current, {
+        ...current.state,
+        stack: [],
+        combat: EMPTY_COMBAT,
+      });
+      for (const entry of entries) {
+        if (entry.ability === null && tryObject(current.state, entry.oid)?.zone === 'stack') {
+          current = moveObject(current, entry.oid, 'exile');
+        }
+      }
+      const cleaned = cleanupTurnEffects(current);
+      return withState(cleaned, {
+        ...cleaned.state,
+        turn: {
+          ...cleaned.state.turn,
+          step: 'cleanup',
+          priority: null,
+          passes: 0,
+          awaiting: null,
+          awaitingPlayer: null,
+        },
+      });
+    },
+  },
+  drawCardsWhenCreatureDealsCombatDamageThisTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      if (target === null) return ctx.trace;
+      const object = tryObject(ctx.trace.state, target);
+      if (object?.zone !== 'battlefield') return ctx.trace;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        delayedCombatDamageDrawWatches: [
+          ...(ctx.trace.state.delayedCombatDamageDrawWatches ?? []),
+          { oid: target, incarnation: object.incarnation ?? 0, controller: ctx.controller },
+        ],
+      });
+    },
+  },
+  controlPlayerNextTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      if (ctx.target?.kind !== 'player') return ctx.trace;
+      return withState(ctx.trace, {
+        ...ctx.trace.state,
+        pendingTurnControls: [
+          ...(ctx.trace.state.pendingTurnControls ?? []),
+          { target: ctx.target.player, controller: ctx.controller },
+        ],
+      });
+    },
+  },
+  searchZonesForCardAndAttach: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const host = permanentTarget(ctx.target);
+      if (host === null) return ctx.trace;
+      let current = ctx.trace;
+      const player = ctx.controller;
+      let chosen: ObjectId | undefined;
+      let searchedLibrary = false;
+      if (effect.zones.includes('graveyard')) {
+        chosen = selectPrintedByCardFilter(
+          current.state,
+          current.state.players[player].graveyard,
+          effect.filter,
+        )[0];
+      }
+      if (chosen === undefined && effect.zones.includes('library')) {
+        searchedLibrary = true;
+        chosen = selectPrintedByCardFilter(
+          current.state,
+          current.state.players[player].library,
+          effect.filter,
+        )[0];
+      }
+      if (chosen !== undefined) {
+        current = moveObject(current, chosen, 'battlefield', { controller: player });
+        if (
+          tryObject(current.state, chosen)?.zone === 'battlefield' &&
+          tryObject(current.state, host)?.zone === 'battlefield'
+        ) {
+          current = attachAuraTo(current, chosen, host);
+        }
+      }
+      if (searchedLibrary) {
+        current = shuffleLibrary(current, player);
+      }
+      return current;
+    },
+  },
+  searchLibraryForCopiesOfControlledCreatures: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      let current = ctx.trace;
+      const player = ctx.controller;
+      const nameCounts = new Map<string, number>();
+      for (const oid of current.state.battlefield) {
+        if (controllerOf(current.state, oid) === player && isCreatureObject(current.state, oid)) {
+          const name = characteristicsOf(current.state, oid).name;
+          nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+        }
+      }
+      const found: ObjectId[] = [];
+      for (const [name, count] of nameCounts) {
+        const matches = selectPrintedByCardFilter(current.state, current.state.players[player].library, {
+          cardTypes: ['creature'],
+          names: [name],
+        }).slice(0, count);
+        found.push(...matches);
+      }
+      if (found.length > 0) {
+        current = moveObjectsToBattlefieldSimultaneously(
+          current,
+          found.map((oid) => ({ oid, entry: { controller: player } })),
+        );
+      }
+      return shuffleLibrary(current, player);
+    },
+  },
+  scrambleControl: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      let current = ctx.trace;
+      const matching = current.state.battlefield.filter((oid) =>
+        satisfiesTargetFilter(current.state, oid, effect.filter),
+      );
+      let rng = current.state.rng;
+      const choices: { readonly oid: ObjectId; readonly newController: PlayerId }[] = [];
+      for (const oid of matching) {
+        const [pick, nextRng] = nextBelow(rng, 2);
+        rng = nextRng;
+        choices.push({ oid, newController: pick as PlayerId });
+      }
+      current = withState(current, { ...current.state, rng });
+      for (const { oid, newController } of choices) {
+        current = addControlEffect({ ...ctx, trace: current }, oid, newController, 'whileSubjectRemains');
+      }
+      if (effect.untap === true) {
+        for (const { oid } of choices) {
+          current = untapObject(current, oid);
+        }
+      }
+      return current;
+    },
+  },
+  putSourceCardOnTopOfLibrary: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const source = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (source?.zone !== 'graveyard') return ctx.trace;
+      return putOnLibrary(ctx.trace, ctx.sourceOid, 'top');
+    },
+  },
+  switchPowerAndToughnessUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      if (oid === null) return ctx.trace;
+      const current = characteristicsOf(ctx.trace.state, oid);
+      if (!isCreatureCharacteristics(current)) return ctx.trace;
+      const state = ctx.trace.state;
+      const timestamp = state.nextId;
+      return withState(ctx.trace, {
+        ...state,
+        nextId: timestamp + 1,
+        continuous: [
+          ...state.continuous,
+          {
+            id: continuousEffectId(timestamp),
+            sourceOid: ctx.sourceOid,
+            timestamp,
+            duration: 'endOfTurn',
+            affects: objectFilter({ oids: [oid] }),
+            enabledWhile: null,
+            kind: 'ptSwitch',
+            layer: '7e',
+          },
+        ],
+      });
+    },
+  },
+  becomeCopyUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => {
+      const copyOid = permanentTarget(ctx.target);
+      const selfObj = tryObject(ctx.trace.state, ctx.sourceOid);
+      if (copyOid === null || selfObj?.zone !== 'battlefield') return ctx.trace;
+      const state = ctx.trace.state;
+      const timestamp = state.nextId;
+      return withState(ctx.trace, {
+        ...state,
+        nextId: timestamp + 1,
+        continuous: [
+          ...state.continuous,
+          {
+            id: continuousEffectId(timestamp),
+            sourceOid: ctx.sourceOid,
+            timestamp,
+            duration: 'endOfTurn',
+            affects: objectFilter({ oids: [ctx.sourceOid] }),
+            enabledWhile: null,
+            kind: 'copy',
+            layer: '1',
+            copyOf: copyOid,
+          },
+        ],
+      });
+    },
+  },
+  attachAuraToCreature: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => ctx.trace,
+  },
+  sacrificeAllMatching: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      let current = ctx.trace;
+      const players =
+        effect.players === 'eachPlayer'
+          ? ([ctx.controller, opponentOf(ctx.controller)] as const)
+          : ([ctx.controller] as const);
+      let sacrificed = 0;
+      for (const player of players) {
+        const toSacrifice = current.state.battlefield.filter((oid) => {
+          if (effect.excludeSource === true && oid === ctx.sourceOid) return false;
+          if (controllerOf(current.state, oid) !== player) return false;
+          return satisfiesTargetFilter(current.state, oid, effect.filter);
+        });
+        for (const oid of toSacrifice) {
+          current = moveObject(current, oid, 'graveyard');
+          sacrificed += 1;
+        }
+        if (effect.alsoDiscardHand === true && player === ctx.controller) {
+          const hand = [...current.state.players[player].hand];
+          for (const oid of hand) current = moveObject(current, oid, 'graveyard');
+        }
+      }
+      if (effect.tokenPerSacrificed !== undefined && sacrificed > 0) {
+        for (let i = 0; i < sacrificed; i += 1) {
+          current = createToken(current, ctx.controller, effect.tokenPerSacrificed);
+        }
+      }
+      return current;
+    },
+  },
+  returnTriggeringCardToBattlefieldUnderYourControl: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const target = permanentTarget(ctx.target);
+      if (target === null) return ctx.trace;
+      const obj = tryObject(ctx.trace.state, target);
+      if (obj?.zone !== 'graveyard') return ctx.trace;
+      return moveObject(ctx.trace, target, 'battlefield', { controller: ctx.controller });
+    },
+  },
+  tapAnyNumberOfCreaturesGainLifePer: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => ctx.trace,
+  },
+  exileTopMayCastFree: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      let current = ctx.trace;
+      for (let i = 0; i < effect.count; i += 1) {
+        const top = current.state.players[ctx.controller].library[0];
+        if (top === undefined) break;
+        current = moveObject(current, top, 'exile');
+      }
+      return current;
+    },
+  },
+  castFromOutsideGame: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => ctx.trace,
+  },
+  lookAtTopLibrary: {
+    recheck: 'printedMode',
+    apply: (_effect, ctx) => ctx.trace,
+  },
+  revealTopCardManaValuePayoff: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const top = ctx.trace.state.players[ctx.controller].library[0];
+      if (top === undefined) return ctx.trace;
+      let current = emit(ctx.trace, { type: 'libraryCardsRevealed', player: ctx.controller, oids: [top] });
+      const mv = cardManaValue(getObject(current.state, top).card);
+      if (effect.destination === 'hand') {
+        current = moveObject(current, top, 'hand');
+      }
+      if (effect.payoff === 'opponentsLoseLife') {
+        return loseLife(current, opponentOf(ctx.controller), mv);
+      }
+      const selfDmg = damageInstance(
+        current.state,
+        ctx.sourceOid,
+        ctx.controller,
+        { kind: 'permanent', oid: ctx.sourceOid },
+        mv,
+        true,
+        ctx.sourceCard,
+        ctx.sourceCharacteristics,
+      );
+      return selfDmg === null ? current : applyDamage(current, [selfDmg]);
+    },
+  },
+  revealUntilNonlandDealDamageAndPutInHand: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      let current = ctx.trace;
+      const revealed: ObjectId[] = [];
+      let hit: ObjectId | undefined;
+      while (current.state.players[ctx.controller].library.length > 0) {
+        const top = current.state.players[ctx.controller].library[0]!;
+        revealed.push(top);
+        const card = getObject(current.state, top).card;
+        if (!printedCardTypes(card).includes('land')) {
+          hit = top;
+          break;
+        }
+        current = putOnLibrary(current, top, 'bottom');
+      }
+      if (revealed.length > 0) {
+        current = emit(current, { type: 'libraryCardsRevealed', player: ctx.controller, oids: revealed });
+      }
+      if (hit !== undefined) {
+        const mv = cardManaValue(getObject(current.state, hit).card);
+        current = moveObject(current, hit, 'hand');
+        const target = ctx.target;
+        if (target !== null) {
+          const hitDmg = damageInstance(
+            current.state,
+            ctx.sourceOid,
+            ctx.controller,
+            target,
+            mv,
+            true,
+            ctx.sourceCard,
+            ctx.sourceCharacteristics,
+          );
+          if (hitDmg !== null) current = applyDamage(current, [hitDmg]);
+        }
+      }
+      return current;
+    },
+  },
+  returnCardAtRandomFromGraveyard: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const candidates = ctx.trace.state.players[ctx.controller].graveyard.filter((oid) => {
+        const obj = tryObject(ctx.trace.state, oid);
+        return obj !== undefined && cardMatchesCardFilter(obj.card, ctx.controller, effect.filter);
+      });
+      if (candidates.length === 0) return ctx.trace;
+      const [pick, nextRng] = nextBelow(ctx.trace.state.rng, candidates.length);
+      const chosen = candidates[pick]!;
+      return moveObject(withState(ctx.trace, { ...ctx.trace.state, rng: nextRng }), chosen, 'hand');
+    },
+  },
+  searchLibraryOpponentSplitsToGraveyardAndHand: {
+    recheck: 'untargeted',
+    apply: (effect, ctx) => {
+      const matches = ctx.trace.state.players[ctx.controller].library.filter((oid) => {
+        const obj = tryObject(ctx.trace.state, oid);
+        return obj !== undefined && cardMatchesCardFilter(obj.card, ctx.controller, effect.filter);
+      });
+      const picked: ObjectId[] = [];
+      const seenNames = new Set<string>();
+      for (const oid of matches) {
+        if (picked.length >= effect.upTo) break;
+        const name = getObject(ctx.trace.state, oid).card.name;
+        if (effect.differentNames === true && seenNames.has(name)) continue;
+        seenNames.add(name);
+        picked.push(oid);
+      }
+      let current = ctx.trace;
+      for (let i = 0; i < picked.length; i += 1) {
+        current = moveObject(current, picked[i]!, i < effect.opponentChooses ? 'graveyard' : 'hand');
+      }
+      return shuffleLibrary(current, ctx.controller);
+    },
+  },
+  shuffleCardFromHandIntoLibrary: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const cardOid = ctx.trace.state.players[ctx.controller].hand[0];
+      if (cardOid === undefined) return ctx.trace;
+      return shuffleLibrary(putOnLibrary(ctx.trace, cardOid, 'top'), ctx.controller);
+    },
+  },
+  targetOpponentRevealsHandChooseToLibrary: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const opp = opponentOf(ctx.controller);
+      const cardOid = ctx.trace.state.players[opp].hand[0];
+      if (cardOid === undefined) return ctx.trace;
+      return shuffleLibrary(putOnLibrary(ctx.trace, cardOid, 'top'), opp);
+    },
+  },
+  equalizeLifeToLowest: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const p0 = ctx.trace.state.players[0].life;
+      const p1 = ctx.trace.state.players[1].life;
+      const lowest = Math.min(p0, p1);
+      let current = ctx.trace;
+      if (p0 > lowest) current = loseLife(current, 0, p0 - lowest);
+      if (p1 > lowest) current = loseLife(current, 1, p1 - lowest);
+      return current;
+    },
+  },
+  exileXCardsFromGraveyardDrain: {
+    recheck: 'untargeted',
+    apply: (_effect, ctx) => {
+      const opp = opponentOf(ctx.controller);
+      const x = ctx.x ?? 0;
+      let current = ctx.trace;
+      const toExile = current.state.players[opp].graveyard.slice(0, x);
+      for (const oid of toExile) current = moveObject(current, oid, 'exile');
+      if (toExile.length > 0) {
+        current = loseLife(current, opp, toExile.length);
+        current = gainLife(current, ctx.controller, toExile.length, false);
+      }
+      return current;
+    },
+  },
+  removeKeywordUntilEndOfTurn: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const oid = permanentTarget(ctx.target);
+      if (oid === null) return ctx.trace;
+      const state = ctx.trace.state;
+      const timestamp = state.nextId;
+      return withState(ctx.trace, {
+        ...state,
+        nextId: timestamp + 1,
+        continuous: [
+          ...state.continuous,
+          {
+            id: continuousEffectId(timestamp),
+            sourceOid: ctx.sourceOid,
+            timestamp,
+            duration: 'endOfTurn',
+            affects: objectFilter({ oids: [oid] }),
+            enabledWhile: null,
+            kind: 'abilityChange',
+            layer: '6',
+            addKeywords: [],
+            removeKeywords: [effect.keyword],
+            addKeywordAbilities: [],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          },
+        ],
+      });
+    },
+  },
+  eachControlledSubtypeDealsPowerDamage: {
+    recheck: 'printedMode',
+    apply: (effect, ctx) => {
+      const target = ctx.target;
+      if (target === null) return ctx.trace;
+      let current = ctx.trace;
+      const attackers = current.state.battlefield.filter(
+        (oid) =>
+          controllerOf(current.state, oid) === ctx.controller &&
+          hasCardType(current.state, oid, 'creature') &&
+          hasSubtype(current.state, oid, effect.subtype),
+      );
+      for (const oid of attackers) {
+        const power = powerOf(current.state, oid);
+        if (power > 0) {
+          const strike = damageInstance(current.state, oid, ctx.controller, target, power, true);
+          if (strike !== null) current = applyDamage(current, [strike]);
+        }
+      }
+      return current;
+    },
+  },
 };
+
+/**
+ * The rows written above plus the rows each family in `./families` declares.
+ * Still total over `AnyEffectKind`: a kind with a row in neither is a compile error.
+ *
+ * Built on first use rather than at module load: `./families` imports modules
+ * that import this one, so a process whose first import is one of them reaches
+ * this line before the family rows are initialized.
+ */
+let effectExecutionTable: EffectExecutionTable | undefined;
+export function effectExecution(): EffectExecutionTable {
+  effectExecutionTable ??= { ...BASE_EFFECT_EXECUTION, ...familyEffectExecution() };
+  return effectExecutionTable;
+}
 
 /**
  * Puts `count` counters of one kind on one object, and reports the move.
@@ -3985,6 +8015,46 @@ export const EFFECT_EXECUTION: EffectExecutionTable = {
  * and a counter on a card in a graveyard is a fact CR 611.2c gives no meaning
  * to.
  */
+function withInsteadApplied(
+  trace: Trace,
+  sourceOid: ObjectId,
+  controller: PlayerId,
+  effect: Effect,
+  target: Target | null,
+): Effect {
+  if (
+    effect.kind !== 'dealDamage' &&
+    effect.kind !== 'gainLife' &&
+    effect.kind !== 'pumpUntilEndOfTurn' &&
+    effect.kind !== 'putCounters' &&
+    effect.kind !== 'drawCards' &&
+    effect.kind !== 'createToken' &&
+    effect.kind !== 'destroyPermanent'
+  ) {
+    return effect;
+  }
+  const instead = effect.insteadIf;
+  if (instead === undefined) return effect;
+  const state = trace.state;
+  const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+  const { insteadIf: _consumed, ...rest } = effect;
+  const holds =
+    instead.condition.kind === 'targetHasCounter'
+      ? target?.kind === 'permanent' &&
+        (tryObject(state, target.oid)?.counters[instead.condition.counter] ?? 0) > 0
+      : conditionHolds(context, instead.condition, sourceOid, controller);
+  if (!holds) return rest as Effect;
+  if ('ifManaValueAtMost' in instead)
+    return { ...rest, ifManaValueAtMost: instead.ifManaValueAtMost } as Effect;
+  if ('power' in instead) return { ...rest, power: instead.power, toughness: instead.toughness } as Effect;
+  if ('count' in instead) return { ...rest, count: instead.count } as Effect;
+  return {
+    ...rest,
+    amount: instead.amount,
+    ...(instead.preventable === false ? { preventable: false as const } : {}),
+  } as Effect;
+}
+
 /**
  * Applies one resolved effect. Targets have already been rechecked.
  *
@@ -4027,7 +8097,46 @@ export function applyEffect(
   referentOid?: ObjectId,
   referentPlayer?: PlayerId,
   sourcePowerAtDeparture?: number,
+  referentPower?: number,
+  referentManaValue?: number,
+  paidRevealManaValue?: number,
+  paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number },
+  triggeringLifeLossAmount?: number,
+  paidTapCount?: number,
+  paidExilePower?: number,
+  paidExileCard?: Card,
+  triggeringDamageAmount?: number,
+  triggeringCreature?: ObjectId,
+  triggeringPlayer?: PlayerId,
+  enchantedGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number },
+  paidSacrificeSubtypes?: readonly string[],
+  sourceChosenPermanentOid?: ObjectId,
+  sourceChosenPermanentIncarnation?: number,
 ): Trace {
+  effect = withInsteadApplied(trace, sourceOid, controller, effect, target);
+  if (
+    (effect.kind === 'gainLife' ||
+      effect.kind === 'loseLife' ||
+      effect.kind === 'drawCards' ||
+      effect.kind === 'createToken' ||
+      effect.kind === 'pumpUntilEndOfTurn' ||
+      effect.kind === 'untapPermanent' ||
+      effect.kind === 'dealDamage' ||
+      effect.kind === 'grantKeywordUntilEndOfTurn' ||
+      effect.kind === 'cantBlockThisTurn' ||
+      effect.kind === 'copyNextInstantOrSorceryThisTurn' ||
+      effect.kind === 'exileAndReturnSelfTransformed') &&
+    effect.onlyIf !== undefined
+  ) {
+    const state = trace.state;
+    const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+    if (!conditionHolds(context, effect.onlyIf.condition, sourceOid, controller)) return trace;
+  }
+  if (effect.kind === 'loseLife' && effect.unless !== undefined) {
+    const state = trace.state;
+    const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+    if (conditionHolds(context, effect.unless.condition, sourceOid, controller)) return trace;
+  }
   const ctx: ApplyContext = {
     trace,
     sourceOid,
@@ -4041,36 +8150,95 @@ export function applyEffect(
     // file already uses for optional context fields.
     ...(multiTarget !== undefined ? { multiTarget } : {}),
     ...(damageAllocation !== undefined ? { damageAllocation } : {}),
+    ...(before.exiledCardsCast === undefined ? {} : { exiledCardsCast: before.exiledCardsCast }),
     ...(referentToughness !== undefined ? { referentToughness } : {}),
+    ...(referentPower !== undefined ? { referentPower } : {}),
+    ...(referentManaValue !== undefined ? { referentManaValue } : {}),
     ...(referentPlayer !== undefined ? { referentPlayer } : {}),
     ...(referentOid !== undefined ? { referentOid } : {}),
+    ...(triggeringCreature !== undefined ? { triggeringCreature } : {}),
+    ...(triggeringPlayer !== undefined ? { triggeringPlayer } : {}),
     ...(sourceLinkedExile !== undefined ? { sourceLinkedExile } : {}),
     ...(sourceBattlefieldIncarnation !== undefined ? { sourceBattlefieldIncarnation } : {}),
     ...(sourceCard !== undefined ? { sourceCard } : {}),
     ...(sourceCharacteristics !== undefined ? { sourceCharacteristics } : {}),
     ...(sourceIncarnationAtStackCreation !== undefined ? { sourceIncarnationAtStackCreation } : {}),
+    ...(paidSacrificeGraveyardCard !== undefined ? { paidSacrificeGraveyardCard } : {}),
+    ...(paidExileCard !== undefined ? { paidExileCard } : {}),
+    ...(triggeringDamageAmount !== undefined ? { triggeringDamageAmount } : {}),
+    ...(before.removedCounterCount !== undefined ? { removedCounterCount: before.removedCounterCount } : {}),
+    ...(enchantedGraveyardCard !== undefined ? { enchantedGraveyardCard } : {}),
+    ...(paidSacrificeSubtypes !== undefined ? { paidSacrificeSubtypes } : {}),
+    ...(sourceChosenPermanentOid !== undefined ? { sourceChosenPermanentOid } : {}),
+    ...(sourceChosenPermanentIncarnation !== undefined ? { sourceChosenPermanentIncarnation } : {}),
     ...(sourceAbilityIndex !== undefined ? { sourceAbilityIndex } : {}),
     ...(delayedSourceCard !== undefined ? { delayedSourceCard } : {}),
     number: (amount) => {
       if (!isLiteralAmount(amount) && amount.kind === 'chosenX') {
         if (x === null) throw new Error('chosen-X amount resolved without an X spell value');
-        return x;
+        return 'negative' in amount ? -x : x;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'chosenXPlus') {
+        if (x === null) throw new Error('chosen-X-plus amount resolved without an X spell value');
+        return x + amount.bonus;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'twiceChosenX') {
+        if (x === null) throw new Error('twice-chosen-X amount resolved without an X spell value');
+        return x * 2;
       }
       if (!isLiteralAmount(amount) && amount.kind === 'sourcePower') {
         if (sourceIncarnationAtStackCreation === undefined)
           throw new Error('source power resolved without a stack source incarnation');
-        return sourcePowerAmount(
+        const val = sourcePowerAmount(
           trace.state,
           sourceOid,
           sourceIncarnationAtStackCreation,
           sourcePowerAtDeparture,
         );
+        return 'negative' in amount ? -val : val;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'sourceToughness') {
+        const src = tryObject(trace.state, sourceOid);
+        const sameSource =
+          src?.zone === 'battlefield' &&
+          (sourceIncarnationAtStackCreation === undefined ||
+            (src.incarnation ?? 0) === sourceIncarnationAtStackCreation);
+        return sameSource
+          ? Math.max(0, toughnessOf(trace.state, sourceOid))
+          : Math.max(
+              0,
+              sourceCharacteristics?.toughness ??
+                src?.lastKnownSourceCharacteristics?.toughness ??
+                (src?.card.kind === 'creature' ? src.card.toughness : 0),
+            );
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'sourceCounterCount') {
+        const val = sourceCounterAmount(
+          trace.state,
+          sourceOid,
+          sourceIncarnationAtStackCreation ?? sourceBattlefieldIncarnation,
+          amount.counter,
+          sourceCharacteristics,
+        );
+        return 'negative' in amount ? -val : val;
       }
       if (!isLiteralAmount(amount) && amount.kind === 'thatCreatureToughness') {
         if (referentToughness === undefined) {
           throw new Error('that-creature-toughness amount resolved without retained LKI');
         }
         return referentToughness;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'thatCreaturePower') {
+        if (referentPower === undefined) {
+          throw new Error('that-creature-power amount resolved without retained LKI');
+        }
+        return referentPower;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'thatPermanentManaValue') {
+        if (referentManaValue === undefined) {
+          throw new Error('that-permanent-mana-value amount resolved without retained LKI');
+        }
+        return referentManaValue;
       }
       if (!isLiteralAmount(amount) && amount.kind === 'triggeringCreaturePower') {
         if (triggeringCreaturePower === undefined) {
@@ -4102,10 +8270,28 @@ export function applyEffect(
         }
         return paidDiscardManaValue;
       }
+      if (!isLiteralAmount(amount) && amount.kind === 'paidRevealManaValue') {
+        if (paidRevealManaValue === undefined) {
+          throw new Error('paid-reveal-mana-value amount resolved without retained cost value');
+        }
+        return 'negative' in amount ? -paidRevealManaValue : paidRevealManaValue;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'triggeringLifeLossAmount') {
+        return triggeringLifeLossAmount ?? 0;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'paidTapCountMultiplied') {
+        return (paidTapCount ?? 0) * amount.factor;
+      }
+      if (!isLiteralAmount(amount) && amount.kind === 'paidExilePower') {
+        if (paidExilePower === undefined) {
+          throw new Error('paid-exile-power amount resolved without retained cost value');
+        }
+        return paidExilePower;
+      }
       return evaluateAmount(trace, amount, since, controller, before, sourceOid, target);
     },
   };
-  const execution: EffectExecutionRow = EFFECT_EXECUTION[effect.kind];
+  const execution: EffectExecutionRow = effectExecution()[effect.kind];
   // The one assertion in this file. `EFFECT_EXECUTION` is keyed by the same
   // discriminant `effect` carries, so `execution` is by construction the row for
   // `effect.kind` and its `apply` takes exactly this effect; TypeScript cannot
@@ -4114,6 +8300,122 @@ export function applyEffect(
   // where a mistake would actually be made.
   const run = execution.apply as (e: Effect, c: ApplyContext) => Trace;
   return run(effect, ctx);
+}
+
+/** Computes the APNAP-ordered `(player, count)` draw calls for a resolving `drawCards` effect. */
+export function resolveDrawCalls(
+  trace: Trace,
+  sourceOid: ObjectId,
+  controller: PlayerId,
+  effect: EffectOf<'drawCards'>,
+  target: Target | null,
+  since: ResolutionMark,
+  x: number | null,
+  before: ResolutionTally = NOTHING_TALLIED,
+  multiTarget?: readonly Target[],
+  referentToughness?: number,
+  sourceBattlefieldIncarnation?: number,
+  paidSacrificePower?: number,
+  paidSacrificeToughness?: number,
+  paidDiscardManaValue?: number,
+  sourceIncarnationAtStackCreation?: number,
+  sourceCharacteristics?: SourceCharacteristics,
+  triggeringCreaturePower?: number,
+  triggeringCreatureToughness?: number,
+  sourcePowerAtDeparture?: number,
+  referentPower?: number,
+  referentManaValue?: number,
+  paidRevealManaValue?: number,
+): readonly { readonly player: PlayerId; readonly count: number }[] {
+  const amount = effect.count;
+  let count: number;
+  if (!isLiteralAmount(amount) && amount.kind === 'chosenX') {
+    if (x === null) throw new Error('chosen-X amount resolved without an X spell value');
+    count = 'negative' in amount ? -x : x;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'chosenXPlus') {
+    if (x === null) throw new Error('chosen-X-plus amount resolved without an X spell value');
+    count = x + amount.bonus;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'sourcePower') {
+    if (sourceIncarnationAtStackCreation === undefined)
+      throw new Error('source power resolved without a stack source incarnation');
+    count = sourcePowerAmount(
+      trace.state,
+      sourceOid,
+      sourceIncarnationAtStackCreation,
+      sourcePowerAtDeparture,
+    );
+  } else if (!isLiteralAmount(amount) && amount.kind === 'sourceToughness') {
+    const src = tryObject(trace.state, sourceOid);
+    const sameSource =
+      src?.zone === 'battlefield' &&
+      (sourceIncarnationAtStackCreation === undefined ||
+        (src.incarnation ?? 0) === sourceIncarnationAtStackCreation);
+    count = sameSource
+      ? Math.max(0, toughnessOf(trace.state, sourceOid))
+      : Math.max(
+          0,
+          sourceCharacteristics?.toughness ??
+            src?.lastKnownSourceCharacteristics?.toughness ??
+            (src?.card.kind === 'creature' ? src.card.toughness : 0),
+        );
+  } else if (!isLiteralAmount(amount) && amount.kind === 'sourceCounterCount') {
+    count = sourceCounterAmount(
+      trace.state,
+      sourceOid,
+      sourceIncarnationAtStackCreation ?? sourceBattlefieldIncarnation,
+      amount.counter,
+      sourceCharacteristics,
+    );
+  } else if (!isLiteralAmount(amount) && amount.kind === 'thatCreatureToughness') {
+    if (referentToughness === undefined)
+      throw new Error('that-creature-toughness amount resolved without LKI');
+    count = referentToughness;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'thatCreaturePower') {
+    if (referentPower === undefined) throw new Error('that-creature-power amount resolved without LKI');
+    count = referentPower;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'thatPermanentManaValue') {
+    if (referentManaValue === undefined)
+      throw new Error('that-permanent-mana-value amount resolved without LKI');
+    count = referentManaValue;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'triggeringCreaturePower') {
+    if (triggeringCreaturePower === undefined)
+      throw new Error('triggering-creature-power amount resolved without LKI');
+    count = triggeringCreaturePower;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'triggeringCreatureToughness') {
+    if (triggeringCreatureToughness === undefined)
+      throw new Error('triggering-creature-toughness amount resolved without LKI');
+    count = triggeringCreatureToughness;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'paidSacrificePower') {
+    if (paidSacrificePower === undefined) throw new Error('paid-sacrifice-power amount resolved without LKI');
+    count = paidSacrificePower;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'paidSacrificeToughness') {
+    if (paidSacrificeToughness === undefined)
+      throw new Error('paid-sacrifice-toughness amount resolved without LKI');
+    count = paidSacrificeToughness;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'paidDiscardManaValue') {
+    if (paidDiscardManaValue === undefined)
+      throw new Error('paid-discard-mana-value amount resolved without retained cost value');
+    count = paidDiscardManaValue;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'paidRevealManaValue') {
+    if (paidRevealManaValue === undefined)
+      throw new Error('paid-reveal-mana-value amount resolved without retained cost value');
+    count = 'negative' in amount ? -paidRevealManaValue : paidRevealManaValue;
+  } else {
+    count = evaluateAmount(trace, amount, since, controller, before, sourceOid, target);
+  }
+  if (count <= 0) return [];
+  if (effect.players === undefined) {
+    if (multiTarget !== undefined) {
+      const selected = new Set(
+        multiTarget.flatMap((member) => (member.kind === 'player' ? [member.player] : [])),
+      );
+      return apnapOrder(trace.state)
+        .filter((player) => selected.has(player))
+        .map((player) => ({ player, count }));
+    }
+    return [{ player: playerTarget(target, controller), count }];
+  }
+  return playersInSweep(trace.state, effect.players, controller).map((player) => ({ player, count }));
 }
 
 /** Resolves an Overload replacement list without widening the ordinary Effect schema. */

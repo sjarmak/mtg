@@ -19,7 +19,7 @@ const DECKS = [FIXTURE_DECK_RW, FIXTURE_DECK_GW, FIXTURE_DECK_UB];
  */
 describe('greedy blocks inside a staged declaration', () => {
   it('finishes the game that the exploring run died on', () => {
-    const index = 241;
+    const index = 2;
     const gameId = `native-action-q/train/outcome-v1:${String(index)}`;
     let staged = 0;
     const seat = (name: string) => {
@@ -42,6 +42,7 @@ describe('greedy blocks inside a staged declaration', () => {
         DECKS[index % DECKS.length]!,
         DECKS[(index + 1 + Math.floor(index / DECKS.length)) % DECKS.length]!,
       ],
+      caps: { priority: 512, declaration: 4 },
       startingPlayer: index % 2 === 0 ? 0 : 1,
       agents: [seat('greedy-left'), seat('greedy-right')],
     });
@@ -63,7 +64,7 @@ describe('greedy blocks inside a staged declaration', () => {
  */
 describe('greedy attacks inside a staged declaration', () => {
   it('finishes a game whose exploring seat departed mid-declaration', () => {
-    const index = 27;
+    const index = 4;
     const gameId = `native-action-q/train/outcome-v1:${String(index)}`;
     let staged = 0;
     const seat = (name: string) => {

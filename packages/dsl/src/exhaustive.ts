@@ -11,10 +11,10 @@ import type { Ability, StaticModification } from './abilities';
 import type { Card } from './card';
 import type { KeywordAbility } from './keyword-ability';
 import type { Effect } from './effects';
+import type { ALL_EFFECT_KINDS } from './effect-kinds';
 import type { ModelTargetKind, TargetSpec } from './targets';
 import type {
   ABILITY_KINDS,
-  ALL_EFFECT_KINDS,
   EFFECT_KINDS,
   KEYWORD_ABILITY_KINDS,
   KEYWORDS,

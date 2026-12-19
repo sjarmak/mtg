@@ -286,8 +286,8 @@ describe('the pair that settles an optional trigger', () => {
     opened();
     expect(playToTrigger()).toBe(true);
     const moves = within(screen.getByRole('group', { name: 'Legal moves' })).queryAllByRole('button');
-    expect(moves).toHaveLength(3);
-    expect(screen.getByText('3 legal')).toBeTruthy();
+    expect(moves).toHaveLength(2);
+    expect(screen.getByText('2 legal')).toBeTruthy();
   });
 
   it('answers the trigger it is pressed at', () => {

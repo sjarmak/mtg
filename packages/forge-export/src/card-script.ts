@@ -20,24 +20,32 @@ import type {
   KeywordAbility,
   Modes,
   TokenSpec,
+  TransformablePermanentCard,
   UnlessPayer,
 } from '@mtg/dsl';
 import {
   AFTERMATH_ORACLE_LINE,
   adventureFaceOf,
+  adventureReminderFor,
   BASIC_LAND_TYPES,
   englishPlural,
   abilityLineReminder,
   describeCostReduction,
+  FUSE_ORACLE_LINE,
   hasAbilityEffects,
+  hasTransformBackFace,
   countComparisonClause,
   counterPhrase,
-  CREATURE_ADVENTURE_REMINDER,
   assertNever,
   characteristicPowerToughnessSentence,
+  chaptersOf,
   isAuraCard,
   isCastable,
+  isSagaCard,
+  sagaFinalChapter,
   isCreatureTokenSpec,
+  isStandardEldraziScionToken,
+  isStandardEldraziSpawnToken,
   isExaltedAbility,
   isEnchantedLandBecomesTappedMillAbility,
   isOptionalDiscardThenDrawAbility,
@@ -45,6 +53,8 @@ import {
   isPutCounterThenWinAtThresholdAbility,
   isSpellCard,
   isVariableLoyaltyCost,
+  isSplitRoom,
+  modalBackFaceOf,
   modalLandFaceOf,
   openingHandActionOf,
   printedCardSurface,
@@ -57,7 +67,6 @@ import {
   renderOracleText,
   renderTokenOracleText,
   referentSourceIndex,
-  sortColors,
   sortKeywords,
   spellEffectsFor,
   splitSpellFaceOf,
@@ -66,7 +75,12 @@ import {
   typeLineParts,
   withUnlessClause,
 } from '@mtg/dsl';
-import { isDamageLinkedMillAbility, transpileAbility } from './ability-script';
+import {
+  grantedActivatedAbilityScript,
+  isDamageLinkedMillAbility,
+  transpileAbility,
+  transpileChapterAbility,
+} from './ability-script';
 import {
   RESOLUTION_COUNT_CLEANUP,
   REVEALED_CARD_MANA_VALUE_SVAR_LINE,
@@ -75,7 +89,12 @@ import {
   resolutionCountSpellings,
 } from './remember';
 import { retainDepartedTargetController } from './retained-controller';
-import { boardCountSvarLines, filteredCountExpression, withBoardCounts } from './board-count';
+import {
+  boardCountSvarLines,
+  filteredCountExpression,
+  withBoardCounts,
+  zoneCountExpression,
+} from './board-count';
 import { auraScript } from './aura-script';
 import type { ForgeAbility } from './script-text';
 import {
@@ -95,6 +114,8 @@ import {
   FORGE_ENTRY_COUNTER_AI_LOGIC,
   FORGE_KEYWORDS,
   FORGE_MANA_PRODUCED,
+  forgeFilteredTargets,
+  forgeRestrictedTarget,
 } from './vocabulary-map';
 import { forgeManaCost, forgeOverloadCost } from './mana-script';
 import { forgeSacrificeMatching } from './sacrifice-script';
@@ -130,6 +151,7 @@ function printsForgeOracleReminder(card: Card, line: string): boolean {
 
 function keywordLines(card: Card, rejections: TranspileRejection[]): string[] {
   const lines: string[] = [];
+  if (card.kind !== 'land' && card.devoid === true) lines.push('K:Devoid');
   const keywordAbilities = card.keywordAbilities ?? [];
   for (const ability of keywordAbilities.filter((candidate) => candidate.kind === 'flash')) {
     lines.push(`K:${forgeKeywordAbility(ability)}`);
@@ -162,6 +184,71 @@ function keywordLines(card: Card, rejections: TranspileRejection[]): string[] {
   }
   if (card.deckConstruction?.kind === 'canBeYourCommander') {
     lines.push('Text:CARDNAME can be your commander.');
+  }
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.flashback !== undefined) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'flashback', 'flashback has no Forge export mapping yet'),
+    );
+  }
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.retrace === true) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'retrace', 'retrace has no Forge export mapping yet'),
+    );
+  }
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.jumpStart === true) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'jumpStart', 'jumpStart has no Forge export mapping yet'),
+    );
+  }
+  if (isCastable(card) && card.buyback !== undefined) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'buyback', 'buyback has no Forge export mapping yet'),
+    );
+  }
+  if (isCastable(card) && card.escape !== undefined) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'escape', 'escape has no Forge export mapping yet'),
+    );
+  }
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.replicate !== undefined) {
+    rejections.push(
+      rejection('UNMAPPED_EFFECT_KIND', card.id, 'replicate', 'replicate has no Forge export mapping yet'),
+    );
+  }
+  if (card.kind === 'creature' && card.grantReplicate !== undefined) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'grantReplicate',
+        'grantReplicate has no Forge export mapping yet',
+      ),
+    );
+  }
+  if (
+    isCastable(card) &&
+    card.kind !== 'instant' &&
+    card.kind !== 'sorcery' &&
+    card.additionalCost !== undefined
+  ) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost',
+        'permanent spell additional costs have no Forge export mapping yet',
+      ),
+    );
+  }
+  if (isCastable(card) && card.castFromGraveyard !== undefined) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'castFromGraveyard',
+        'casting from graveyard permission has no Forge export mapping yet',
+      ),
+    );
   }
   if ((card.kind === 'instant' || card.kind === 'sorcery') && card.overload !== undefined) {
     lines.push(`K:Overload:${forgeOverloadCost(card.overload)}`);
@@ -229,6 +316,8 @@ function openingHandActionLines(card: Card): readonly string[] {
         'K:MayEffectFromOpeningHand:FromHand',
         'SVar:FromHand:DB$ ChangeZone | Defined$ Self | Origin$ Hand | Destination$ Battlefield | SpellDescription$ If CARDNAME is in your opening hand, you may begin the game with it on the battlefield.',
       ];
+    case 'revealForOpeningEffect':
+      return [];
   }
 }
 
@@ -244,8 +333,22 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Hexproof';
     case 'indestructible':
       return 'Indestructible';
-    case 'protection':
-      return `Protection from ${ability.quality.kind === 'color' ? FORGE_COLOR_WORDS[ability.quality.color] : ability.quality.subtype}`;
+    case 'protection': {
+      const q = ability.quality;
+      const phrase =
+        q.kind === 'color'
+          ? FORGE_COLOR_WORDS[q.color]
+          : q.kind === 'subtype'
+            ? q.subtype
+            : q.kind === 'chosenCreatureType'
+              ? 'ChosenType'
+              : q.kind === 'cardType'
+                ? `${q.cardType}s`
+                : q.kind === 'multicolored'
+                  ? 'multicolored'
+                  : 'colored spells';
+      return `Protection from ${phrase}`;
+    }
     case 'doubleStrike':
       return 'Double Strike';
     case 'shroud':
@@ -254,6 +357,8 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Flash';
     case 'intimidate':
       return 'Intimidate';
+    case 'fear':
+      return 'Fear';
     case 'unleash':
       return 'Unleash';
     case 'infect':
@@ -264,6 +369,118 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Cascade';
     case 'artifactAffinity':
       return 'Affinity:Artifact';
+    case 'livingWeapon':
+      return 'Living Weapon';
+    case 'persist':
+      return 'Persist';
+    case 'undying':
+      return 'Undying';
+    case 'evoke':
+      return `Evoke:${forgeManaCost(ability.cost)}`;
+    case 'suspend':
+      return `Suspend:${String(ability.time)}:${forgeManaCost(ability.cost)}`;
+    case 'evolve':
+      return 'Evolve';
+    case 'renown':
+      return `Renown:${String(ability.count)}`;
+    case 'annihilator':
+      return `Annihilator:${String(ability.count)}`;
+    case 'dredge':
+      return `Dredge:${String(ability.count)}`;
+    case 'tribute':
+      return `Tribute:${String(ability.count)}`;
+    case 'haunt':
+      return 'Haunt';
+    case 'afflict':
+      return `Afflict:${String(ability.count)}`;
+    case 'crew':
+      return `Crew:${String(ability.power)}`;
+    case 'morph':
+      return `Morph:${ability.cost.generic}:${ability.cost.W}:${ability.cost.U}:${ability.cost.B}:${ability.cost.R}:${ability.cost.G}`;
+    case 'graft':
+      return `Graft:${String(ability.count)}`;
+    case 'hexproofFrom':
+      return ability.color === 'eachColor'
+        ? 'Hexproof:Card.Colored:each color'
+        : `Hexproof:${FORGE_COLOR_WORDS[ability.color]}`;
+    case 'wither':
+      return 'Wither';
+    case 'echo':
+      return `Echo:${forgeManaCost(ability.cost)}`;
+    case 'vanishing':
+      return `Vanishing:${String(ability.count)}`;
+    case 'ninjutsu':
+      return `Ninjutsu:${forgeManaCost(ability.cost)}`;
+    case 'ward': {
+      const parts: string[] = [];
+      if (ability.mana !== undefined) parts.push(forgeManaCost(ability.mana));
+      if (ability.payLife !== undefined) parts.push(`PayLife<${String(ability.payLife)}>`);
+      if (ability.discardCards !== undefined) parts.push(`Discard<${String(ability.discardCards)}/Card>`);
+      if (ability.sacrificePermanent !== undefined) {
+        parts.push(`Sac<${String(ability.sacrificePermanent.count)}/${ability.sacrificePermanent.kind}>`);
+      }
+      return `Ward:${parts.join(' ')}`;
+    }
+    case 'champion':
+      return `Champion:${ability.filter}`;
+    case 'hideaway':
+      return `Hideaway:${String(ability.count)}`;
+    case 'bushido':
+      return `Bushido:${String(ability.count)}`;
+    case 'toxic':
+      return `Toxic:${String(ability.count)}`;
+    case 'soulshift':
+      return `Soulshift:${String(ability.count)}`;
+    case 'flanking':
+      return 'Flanking';
+    case 'shadow':
+      return 'Shadow';
+    case 'horsemanship':
+      return 'Horsemanship';
+    case 'skulk':
+      return 'Skulk';
+    case 'mentor':
+      return 'Mentor';
+    case 'training':
+      return 'Training';
+    case 'splitSecond':
+      return 'Split second';
+    case 'forMirrodin':
+      return 'For Mirrodin!';
+    case 'jobSelect':
+      return 'Job select';
+    case 'daybound':
+      return 'Daybound';
+    case 'nightbound':
+      return 'Nightbound';
+    case 'ascend':
+      return 'Ascend';
+    case 'afterlife':
+      return `Afterlife:${String(ability.count)}`;
+    case 'myriad':
+      return 'Myriad';
+    case 'mobilize':
+      return `Mobilize:${String(ability.count)}`;
+    case 'offspring':
+      return `Offspring:${forgeManaCost(ability.cost)}`;
+    case 'squad':
+      return `Squad:${forgeManaCost(ability.cost)}`;
+    case 'partner':
+      return ability.partnerWith !== undefined
+        ? `Partner:${ability.partnerWith}`
+        : ability.variant !== undefined
+          ? `Partner:${ability.variant}`
+          : 'Partner';
+    case 'cumulativeUpkeep':
+      return ability.cost !== undefined
+        ? `Cumulative upkeep:${forgeManaCost(ability.cost)}`
+        : 'Cumulative upkeep';
+    case 'devour':
+      return `Devour:${String(ability.count)}`;
+    case 'exploit':
+      return 'Exploit';
+    case 'foretell':
+      return `Foretell:${forgeManaCost(ability.cost)}`;
   }
 }
 
@@ -351,6 +568,46 @@ function ultimateAbilityIndex(card: Card): number | null {
  * them. Emitting what the effect table implies is the standing policy, so the
  * narrowing was the exception and it is gone.
  */
+function sagaChapterLines(
+  card: Card,
+  tokens: TokenSpec[],
+  deckHas: string[],
+  rejections: TranspileRejection[],
+): readonly string[] {
+  if (!isSagaCard(card)) return [];
+  const finalChapter = sagaFinalChapter(card.abilities);
+  if (finalChapter === null) return [];
+  const slots: string[] = Array.from({ length: finalChapter }, () => '');
+  const svarLines: string[] = [];
+  for (const [index, ability] of card.abilities.entries()) {
+    const chapters = chaptersOf(ability);
+    if (chapters === null || ability.kind !== 'triggered') continue;
+    const result = transpileChapterAbility(
+      ability,
+      index,
+      card.id,
+      `abilities[${index}]`,
+      'CARDNAME',
+      card.kind,
+    );
+    if (!result.ok) {
+      rejections.push(...result.rejections);
+      continue;
+    }
+    for (const chapter of chapters) {
+      slots[chapter - 1] = result.value.executeName;
+    }
+    rejections.push(...appendAbilityLines(svarLines, result.value.lines, card.id, `abilities[${index}]`));
+    tokens.push(...result.value.tokens);
+    for (const effect of ability.effects) {
+      const hint = FORGE_EFFECTS[effect.kind]?.deckHas;
+      if (hint !== undefined && hint !== null && !deckHas.includes(hint)) deckHas.push(hint);
+    }
+  }
+  if (slots.some((slot) => slot === '')) return [];
+  return [`K:Chapter:${String(finalChapter)}:${slots.join(',')}`, ...svarLines];
+}
+
 function abilityLines(
   card: Card,
   tokens: TokenSpec[],
@@ -507,6 +764,100 @@ function additionalCostParams(
       ['CostDesc', 'As an additional cost to cast this spell, discard a card.'],
     ];
   }
+  if ('revealMatching' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.revealMatching',
+        'revealing a matching card from hand as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('exileCardsFromGraveyard' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.exileCardsFromGraveyard',
+        'exiling X cards from your graveyard as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('exileFromGraveyard' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.exileFromGraveyard',
+        'exiling cards from your graveyard as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('tapAnyNumberOfMatching' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.tapAnyNumberOfMatching',
+        'tapping any number of matching permanents as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('discardMatching' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.discardMatching',
+        'discarding a filtered card as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if (
+    'revealMatchingOrPay' in card.additionalCost ||
+    'returnPermanentToHand' in card.additionalCost ||
+    'sacrificeXMatching' in card.additionalCost ||
+    'returnMatchingToHand' in card.additionalCost ||
+    'tapMatching' in card.additionalCost
+  ) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost',
+        'this additional spell cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('revealMatchingOrPayMana' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.revealMatchingOrPayMana',
+        'revealing a matching card or paying extra mana as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('optionalSacrificeAnyNumberForManaReduction' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.optionalSacrificeAnyNumberForManaReduction',
+        'optional sacrifice any number for mana reduction has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
   const sacrifice = card.additionalCost.sacrificeMatching;
   const matching = forgeSacrificeMatching(sacrifice);
   if (matching === null) {
@@ -527,6 +878,22 @@ function additionalCostParams(
 function alternativeCostLines(card: Card, rejections: TranspileRejection[]): readonly string[] {
   if (!isCastable(card) || card.alternativeCost === undefined) return [];
   const cost = card.alternativeCost;
+  if (
+    cost.kind === 'conditionalMana' ||
+    cost.kind === 'exileFromHand' ||
+    cost.kind === 'manaAndTapMatching' ||
+    cost.payLife === undefined
+  ) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ALTERNATIVE_COST_FILTER',
+        card.id,
+        'alternativeCost',
+        'Forge export has no source-attested mapping for this alternative cost',
+      ),
+    );
+    return [];
+  }
   const matching = forgeSacrificeMatching(cost.sacrificeMatching);
   if (matching === null) {
     rejections.push(
@@ -548,6 +915,17 @@ function alternativeCostLines(card: Card, rejections: TranspileRejection[]): rea
 function castingRestrictionLines(card: Card, rejections: TranspileRejection[]): readonly string[] {
   if (!isCastable(card) || card.castingRestriction === undefined) return [];
   const restriction = card.castingRestriction;
+  if (restriction.kind !== 'prohibitedPlayerTurns') {
+    rejections.push(
+      rejection(
+        'UNMAPPED_CASTING_RESTRICTION',
+        card.id,
+        'castingRestriction',
+        'Forge export has no source-attested mapping for a legendary-control casting restriction',
+      ),
+    );
+    return [];
+  }
   const contiguous = restriction.turns.every((turn, index) => turn === index + 1);
   if (!contiguous) {
     rejections.push(
@@ -578,6 +956,17 @@ function targetCostIncreaseLines(
 } {
   const increase = card.kind === 'instant' || card.kind === 'sorcery' ? card.targetCostIncrease : undefined;
   if (increase === undefined) return { staticLines: [], supportingLines: [] };
+  if (!('genericPerTargetBeyondFirst' in increase)) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_TARGET_COST_INCREASE',
+        card.id,
+        'targetCostIncrease.manaPerTargetBeyondFirst',
+        "Strive's colored per-target surcharge has no source-proven Forge arithmetic syntax",
+      ),
+    );
+    return { staticLines: [], supportingLines: [] };
+  }
   if (increase.genericPerTargetBeyondFirst !== 1) {
     rejections.push(
       rejection(
@@ -1042,6 +1431,7 @@ function modalBlock(card: Card, modes: Modes, rejections: TranspileRejection[]):
       : ([
           ['MinCharmNum', String(card.modeRange.min)],
           ['CharmNum', String(card.modeRange.max)],
+          ...(card.modeRange.allowRepeat === true ? ([['CanRepeatModes', 'True']] as const) : []),
         ] as const)),
     ...unlessParams(card),
   ];
@@ -1068,18 +1458,32 @@ function nameRejections(card: Card): TranspileRejection[] {
 
 /** Builds the script body for one card, or the reasons it cannot be built. */
 export function transpileCardScript(card: Card): CardScriptResult {
+  if (isSplitRoom(card)) {
+    return {
+      ok: false,
+      rejections: [
+        rejection(
+          'UNMAPPED_EFFECT_KIND',
+          card.id,
+          'splitRoom',
+          'Room split enchantments have no exact Forge mapping',
+        ),
+      ],
+    };
+  }
   if (isSpellCard(card) && card.splitSpell !== undefined) {
     return transpileAlternate(
       splitSpellFaceOf(card, 0)!,
       splitSpellFaceOf(card, 1)!,
       'Split',
       card.splitSpell.aftermath === true,
+      card.splitSpell.fuse === true,
     );
   }
-  if (card.kind === 'creature' && card.adventure !== undefined) {
+  if ('adventure' in card && card.adventure !== undefined) {
     const { adventure, ...front } = card;
     return transpileAlternate(
-      front,
+      front as Card,
       adventureFaceOf(card)!,
       'Adventure',
       adventure.printedAdventureReminder === true,
@@ -1087,9 +1491,13 @@ export function transpileCardScript(card: Card): CardScriptResult {
   }
   if ('modalLand' in card && card.modalLand !== undefined) {
     const { modalLand: _face, ...front } = card;
-    return transpileAlternate(front, modalLandFaceOf(card)!, 'Modal');
+    return transpileAlternate(front as Card, modalLandFaceOf(card)!, 'Modal');
   }
-  if (card.kind === 'creature' && card.backFace !== undefined) return transpileTransformingCreature(card);
+  if ('modalBackFace' in card && card.modalBackFace !== undefined) {
+    const { modalBackFace: _face, ...front } = card;
+    return transpileAlternate(front as Card, modalBackFaceOf(card)!, 'Modal', false, false, 'modalBackFace');
+  }
+  if (hasTransformBackFace(card)) return transpileTransformingCreature(card);
   const rejections: TranspileRejection[] = [...nameRejections(card)];
   if (card.may !== undefined) {
     rejections.push(
@@ -1106,6 +1514,7 @@ export function transpileCardScript(card: Card): CardScriptResult {
     card.basicLandType === undefined &&
     printedEntryReplacement(card) !== undefined &&
     printedEntryReplacement(card)?.kind !== 'payLifeOrEntersTapped' &&
+    printedEntryReplacement(card)?.kind !== 'sacrificeTwoUntappedLandsOrGraveyard' &&
     printedEntryReplacement(card)?.kind !== 'entersTappedUnless' &&
     printedEntryReplacement(card)?.kind !== 'entersTapped'
   ) {
@@ -1143,6 +1552,28 @@ export function transpileCardScript(card: Card): CardScriptResult {
   // characteristic. Forge reads it from `Loyalty:` and puts the counters on the
   // permanent as it enters.
   if (card.kind === 'planeswalker') lines.push(`Loyalty:${card.startingLoyalty}`);
+  if (card.kind === 'planeswalker' && card.offBattlefieldCreature !== undefined) {
+    const body = card.offBattlefieldCreature;
+    if (
+      body.power === 1 &&
+      body.toughness === 1 &&
+      body.subtypes.length === 1 &&
+      body.subtypes[0] === 'Insect'
+    ) {
+      lines.push(
+        "S:Mode$ Continuous | Affected$ Card.Self | ExcludeZone$ Battlefield | SetPower$ 1 | SetToughness$ 1 | AddType$ Creature & Insect | CharacteristicDefining$ True | Description$ As long as CARDNAME isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.",
+      );
+    } else {
+      rejections.push(
+        rejection(
+          'UNMAPPED_CHARACTERISTIC_VALUE',
+          card.id,
+          'offBattlefieldCreature',
+          'Forge export supports only the exact off-battlefield 1/1 Insect creature characteristic',
+        ),
+      );
+    }
+  }
   if (card.kind === 'battle') lines.push(`Defense:${card.defense}`);
   if (card.kind === 'creature') {
     const definition = card.characteristicPowerToughness;
@@ -1211,6 +1642,12 @@ export function transpileCardScript(card: Card): CardScriptResult {
     );
   }
   if (isCastable(card) && card.convoke === true) lines.push('K:Convoke');
+  if (isCastable(card) && card.delve === true) lines.push('K:Delve');
+  if (card.kind === 'enchantment' && card.sagaChapters !== undefined) {
+    const finalChapter = Math.max(...card.sagaChapters.flatMap((chapter) => chapter.chapters));
+    lines.push(`K:Chapter:${String(finalChapter)}`);
+  }
+  if (isCastable(card) && card.improvise === true) lines.push('K:Improvise');
   lines.push(...keywordLines(card, rejections));
   if (card.kind === 'creature' && card.levelUp !== undefined) {
     lines.push(...levelUpLines(card, card.levelUp, abilityTokens, rejections));
@@ -1222,7 +1659,31 @@ export function transpileCardScript(card: Card): CardScriptResult {
       'SVar:X:Count$LifeOppsLostThisTurn',
     );
   }
-  if (card.costReduction !== null) {
+  if (
+    card.costReduction !== null &&
+    (('subtypes' in card.costReduction && card.costReduction.subtypes !== undefined) ||
+      ('colors' in card.costReduction && card.costReduction.colors !== undefined) ||
+      ('whose' in card.costReduction && card.costReduction.whose === 'each') ||
+      ('reducesColored' in card.costReduction && card.costReduction.reducesColored !== undefined))
+  ) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'costReduction',
+        'a listed-filter or all-players cost reduction has no exact Forge mapping yet',
+      ),
+    );
+  } else if (card.costReduction !== null && 'sharesCardTypeWithLinkedExile' in card.costReduction) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'costReduction',
+        'linked-exile shared card-type cost reduction has no exact Forge mapping yet',
+      ),
+    );
+  } else if (card.costReduction !== null) {
     const cardTypes =
       'cardTypes' in card.costReduction
         ? card.costReduction.cardTypes
@@ -1230,7 +1691,18 @@ export function transpileCardScript(card: Card): CardScriptResult {
           ? null
           : [card.costReduction.cardType];
     const keyword = card.costReduction.withKeyword;
-    const condition = keyword === undefined ? '' : `.with${FORGE_KEYWORDS[keyword]}`;
+    const condition =
+      'historic' in card.costReduction && card.costReduction.historic === true
+        ? '.Historic'
+        : 'colorless' in card.costReduction && card.costReduction.colorless === true
+          ? '.Colorless'
+          : 'subtype' in card.costReduction && card.costReduction.subtype !== undefined
+            ? `.${card.costReduction.subtype}`
+            : 'color' in card.costReduction && card.costReduction.color !== undefined
+              ? `.${{ W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' }[card.costReduction.color]}`
+              : keyword === undefined
+                ? ''
+                : `.with${FORGE_KEYWORDS[keyword]}`;
     const validCard = (cardTypes === null ? ['Card'] : cardTypes.map((kind) => FORGE_CARD_TYPES[kind]))
       .map((kind) => `${kind}${condition}`)
       .join(',');
@@ -1243,6 +1715,26 @@ export function transpileCardScript(card: Card): CardScriptResult {
   lines.push(...openingHandActionLines(card));
   lines.push(...castingRestrictionLines(card, rejections));
   lines.push(...alternativeCostLines(card, rejections));
+  if (isCastable(card) && card.selfCostReduction !== undefined) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'selfCostReduction',
+        'a conditional or per-count self cost reduction has no exact Forge mapping yet',
+      ),
+    );
+  }
+  if (isCastable(card) && card.conditionalFlash !== undefined) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_EFFECT_KIND',
+        card.id,
+        'conditionalFlash',
+        'a conditional flash casting permission has no exact Forge mapping yet',
+      ),
+    );
+  }
   const targetIncrease = targetCostIncreaseLines(card, rejections);
   lines.push(...targetIncrease.staticLines);
   for (const restriction of card.targetingRestrictions ?? []) {
@@ -1255,12 +1747,22 @@ export function transpileCardScript(card: Card): CardScriptResult {
         );
         break;
       }
+      case 'sourceMatchesColorsAndOpponentController':
+        break;
+      case 'opponentsAbilities':
+        lines.push(
+          "S:Mode$ CantTarget | ValidTarget$ Card.Self | ValidSA$ Activated,Triggered | Activator$ Opponent | Description$ CARDNAME can't be the target of abilities your opponents control.",
+        );
+        break;
       default:
-        assertNever(restriction.kind, 'targeting restriction Forge export');
+        assertNever(restriction, 'targeting restriction Forge export');
     }
   }
   const entryReplacement = printedEntryReplacement(card);
-  if (entryReplacement?.kind === 'entersTapped') {
+  if (
+    entryReplacement?.kind === 'entersTapped' ||
+    (entryReplacement?.kind === 'entersWithCounters' && entryReplacement.alsoEntersTapped === true)
+  ) {
     lines.push(
       'R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBTapped | Description$ CARDNAME enters tapped.',
     );
@@ -1286,11 +1788,91 @@ export function transpileCardScript(card: Card): CardScriptResult {
       `SVar:DBTap:DB$ Tap | ETB$ True | Defined$ Self | UnlessCost$ PayLife<${String(entryReplacement.life)}> | UnlessPayer$ You | StackDescription$ enters tapped.`,
     );
   }
-  if (entryReplacement?.kind === 'entersAsCopyOfCreature') {
-    lines.push('K:ETBReplacement:Copy:DBCopy:Optional');
+  if (entryReplacement?.kind === 'sacrificeTwoUntappedLandsOrGraveyard') {
     lines.push(
-      'SVar:DBCopy:DB$ Clone | Choices$ Creature.Other | SpellDescription$ You may have CARDNAME enter as a copy of any creature on the battlefield.',
+      "R:Event$ Moved | Destination$ Battlefield | ValidCard$ Card.Self | ReplaceWith$ PayBeforeETB | Description$ If CARDNAME would enter, sacrifice two untapped lands instead. If you do, put CARDNAME onto the battlefield. If you don't, put it into its owner's graveyard.",
+      'SVar:PayBeforeETB:DB$ Sacrifice | SacValid$ Land.untapped | Defined$ You | RememberSacrificed$ True | Amount$ 2 | StrictAmount$ True | SubAbility$ MoveToGraveyard',
+      'SVar:MoveToGraveyard:DB$ ChangeZone | Origin$ All | Destination$ Graveyard | Defined$ ReplacedCard | ConditionCheckSVar$ X | ConditionSVarCompare$ LT2 | SubAbility$ MoveToBattlefield',
+      'SVar:MoveToBattlefield:DB$ ChangeZone | Origin$ All | Destination$ Battlefield | Defined$ ReplacedCard | ConditionCheckSVar$ X | ConditionSVarCompare$ GE2 | SubAbility$ DBCleanup',
+      'SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True',
+      'SVar:X:Remembered$Amount',
     );
+  }
+  if (entryReplacement?.kind === 'entersTappedDoesNotUntap') {
+    rejections.push(
+      rejection(
+        'UNMAPPED_ENTRY_REPLACEMENT',
+        card.id,
+        'entryReplacement',
+        'enters tapped and never untaps in its controller untap step is not exported; a plain enters-tapped script would drop the hold',
+      ),
+    );
+  }
+  if (entryReplacement?.kind === 'entersAsCopyOfCreature') {
+    const filteredChoices =
+      entryReplacement.filter === undefined
+        ? ['Creature']
+        : forgeFilteredTargets('Creature', entryReplacement.filter, 'base');
+    if (filteredChoices === null) {
+      rejections.push(
+        rejection(
+          'UNMAPPED_ENTRY_REPLACEMENT',
+          card.id,
+          'entryReplacement.filter',
+          'copy-as-entry filter has no exact Forge Choices selector',
+        ),
+      );
+    } else if (
+      entryReplacement.except?.addSubtypes !== undefined ||
+      entryReplacement.except?.addTriggeredAbilities !== undefined
+    ) {
+      rejections.push(
+        rejection(
+          'UNMAPPED_ENTRY_REPLACEMENT',
+          card.id,
+          'entryReplacement.except',
+          'a copy-as-entry exception is not exported; the plain copy script would drop it',
+        ),
+      );
+    } else {
+      const choices = forgeRestrictedTarget(filteredChoices.join(','), 'Other');
+      const granted = entryReplacement.except?.addActivatedAbilities ?? [];
+      const abilityNames: string[] = [];
+      const abilitySvars: string[] = [];
+      let failed = false;
+      for (const [index, ability] of granted.entries()) {
+        const prefix = `CopyAbility${String(index + 1)}`;
+        const built = grantedActivatedAbilityScript(
+          ability,
+          prefix,
+          `{ability}: ${renderEffectList(ability.effects, card.name)}`,
+          card.id,
+          `entryReplacement.except.addActivatedAbilities[${String(index)}]`,
+        );
+        if (!built.ok) {
+          rejections.push(...built.rejections);
+          failed = true;
+        } else {
+          abilityNames.push(prefix);
+          abilitySvars.push(...built.value.lines);
+          abilityTokens.push(...built.value.tokens);
+        }
+      }
+      if (!failed) {
+        const spellDescription =
+          renderOracleText(card)
+            .split('\n')
+            .find((line) => line.startsWith('You may have this creature enter as a copy'))
+            ?.replace('this creature', 'CARDNAME') ??
+          'You may have CARDNAME enter as a copy of any creature on the battlefield.';
+        const addAbilities = abilityNames.length === 0 ? '' : ` | AddAbilities$ ${abilityNames.join(',')}`;
+        lines.push('K:ETBReplacement:Copy:DBCopy:Optional');
+        lines.push(
+          `SVar:DBCopy:DB$ Clone | Choices$ ${choices}${addAbilities} | SpellDescription$ ${spellDescription}`,
+          ...abilitySvars,
+        );
+      }
+    }
   }
   if (entryReplacement?.kind === 'choosePlayer') {
     lines.push('K:ETBReplacement:Other:ChooseP');
@@ -1359,9 +1941,31 @@ export function transpileCardScript(card: Card): CardScriptResult {
           'this entry counter has no single source-proven Forge counter type; exporting a partial decomposition would make the permanent enter differently',
         ),
       );
+    } else if (
+      typeof entryReplacement.count !== 'number' &&
+      (entryReplacement.count.kind === 'otherSubtypeControlledAndInGraveyard' ||
+        entryReplacement.count.kind === 'creaturesDiedThisTurn')
+    ) {
+      rejections.push(
+        rejection(
+          'UNMAPPED_ENTRY_REPLACEMENT',
+          card.id,
+          'entryReplacement.count',
+          'a count of other subtype permanents plus graveyard cards is not exported; a plain etbCounter script would drop it',
+        ),
+      );
     } else {
       const count = typeof entryReplacement.count === 'number' ? String(entryReplacement.count) : 'X';
-      if (
+      if (typeof entryReplacement.count !== 'number' && entryReplacement.count.kind === 'timesKicked') {
+        rejections.push(
+          rejection(
+            'UNMAPPED_EFFECT_KIND',
+            card.id,
+            'entryReplacement.count',
+            'counting kicks has no exported Forge counterpart',
+          ),
+        );
+      } else if (
         typeof entryReplacement.count !== 'number' &&
         entryReplacement.count.kind === 'opponentsLifeLostThisTurn'
       ) {
@@ -1371,6 +1975,14 @@ export function transpileCardScript(card: Card): CardScriptResult {
         );
         lines.push('SVar:X:Count$LifeOppsLostThisTurn');
         lines.push('SVar:NeedsToPlayVar:X GE3');
+      } else if (
+        typeof entryReplacement.count !== 'number' &&
+        entryReplacement.count.kind === 'countZoneCards'
+      ) {
+        lines.push(`K:etbCounter:${counterTypes[0]}:X`);
+        lines.push(`SVar:X:${zoneCountExpression(entryReplacement.count)}`);
+      } else if (entryReplacement.onlyIfOpponentDealtDamageThisTurn === true) {
+        lines.push(`K:Bloodthirst:${count}`);
       } else {
         lines.push(`K:etbCounter:${counterTypes[0]}:${count}`);
         if (typeof entryReplacement.count !== 'number') lines.push('SVar:X:Count$xPaid');
@@ -1472,6 +2084,7 @@ export function transpileCardScript(card: Card): CardScriptResult {
     ) {
       return false;
     }
+    if (chaptersOf(ability) !== null) return false;
     if (card.kind === 'land') return ability.kind === 'activated';
     if (card.kind !== 'creature' || card.redirectControllerAndOtherPermanentsDamageToSelf !== true) {
       return true;
@@ -1482,6 +2095,7 @@ export function transpileCardScript(card: Card): CardScriptResult {
       ability.modification.kind === 'preventCombatDamage'
     );
   };
+  lines.push(...sagaChapterLines(card, abilityTokens, abilityDeckHas, rejections));
   lines.push(...abilityLines(card, abilityTokens, abilityDeckHas, rejections, includeAbility));
   lines.push(...characteristicSupportingLines);
 
@@ -1629,12 +2243,16 @@ function transpileAlternate(
   back: Card,
   mode: 'Adventure' | 'Modal' | 'Split',
   reminder = false,
+  fuse = false,
+  backPath?: string,
 ): CardScriptResult {
   const primary = transpileCardScript(front);
   if (!primary.ok) return primary;
   const alternate = transpileCardScript(back);
   if (!alternate.ok) {
-    const path = mode === 'Split' ? 'splitSpell.faces[1]' : mode === 'Adventure' ? 'adventure' : 'modalLand';
+    const path =
+      backPath ??
+      (mode === 'Split' ? 'splitSpell.faces[1]' : mode === 'Adventure' ? 'adventure' : 'modalLand');
     return {
       ok: false,
       rejections: alternate.rejections.map((found) => ({
@@ -1643,8 +2261,14 @@ function transpileAlternate(
       })),
     };
   }
-  const frontLines = [...primary.value.lines];
-  frontLines.splice(frontLines.length - 1, 0, `AlternateMode:${mode}`);
+  const rawFrontLines = [...primary.value.lines];
+  rawFrontLines.splice(rawFrontLines.length - 1, 0, `AlternateMode:${mode}`);
+  const frontLines =
+    mode === 'Split' && fuse
+      ? rawFrontLines.flatMap((line) =>
+          line.startsWith('Oracle:') ? ['K:Fuse', `${line}\\n${FUSE_ORACLE_LINE}`] : [line],
+        )
+      : rawFrontLines;
   const backLines =
     mode === 'Split' && reminder
       ? alternate.value.lines.flatMap((line) =>
@@ -1652,15 +2276,19 @@ function transpileAlternate(
             ? ['K:Aftermath', `Oracle:${AFTERMATH_ORACLE_LINE}\\n${line.slice('Oracle:'.length)}`]
             : [line],
         )
-      : mode === 'Adventure'
+      : mode === 'Split' && fuse
         ? alternate.value.lines.map((line) =>
-            line.startsWith('Types:')
-              ? `${line} Adventure`
-              : reminder && line.startsWith('Oracle:')
-                ? `${line} ${CREATURE_ADVENTURE_REMINDER}`
-                : line,
+            line.startsWith('Oracle:') ? `${line}\\n${FUSE_ORACLE_LINE}` : line,
           )
-        : alternate.value.lines;
+        : mode === 'Adventure'
+          ? alternate.value.lines.map((line) =>
+              line.startsWith('Types:')
+                ? `${line} Adventure`
+                : reminder && line.startsWith('Oracle:')
+                  ? `${line} ${adventureReminderFor(front.kind)}`
+                  : line,
+            )
+          : alternate.value.lines;
   return {
     ok: true,
     value: {
@@ -1675,7 +2303,7 @@ function transpileAlternate(
  * the back face with no mana cost of its own and its color indicator, which
  * is how Forge's own `AlternateMode:DoubleFaced` scripts spell it.
  */
-function transpileTransformingCreature(card: CreatureCard): CardScriptResult {
+function transpileTransformingCreature(card: TransformablePermanentCard): CardScriptResult {
   const { backFace: _back, ...front } = card;
   const primary = transpileCardScript(front);
   if (!primary.ok) return primary;
@@ -1690,8 +2318,9 @@ function transpileTransformingCreature(card: CreatureCard): CardScriptResult {
       })),
     };
   }
-  const [name, _manaCost, ...rest] = exported.value.lines;
+  const [name, second, ...tail] = exported.value.lines;
   if (name === undefined) throw new Error('a transformed face exported without a name');
+  const rest = second === undefined ? tail : second.startsWith('ManaCost:') ? tail : [second, ...tail];
   const colors = back.colors.map((color) => FORGE_COLOR_WORDS[color]);
   const frontLines = [...primary.value.lines];
   frontLines.splice(frontLines.length - 1, 0, 'AlternateMode:DoubleFaced');
@@ -1759,14 +2388,34 @@ function creaturePT(card: CreatureCard): string {
  * token missing half its text.
  */
 export function transpileTokenScript(token: TokenSpec): string {
+  const eldrazi = isStandardEldraziScionToken(token)
+    ? 'Scion'
+    : isStandardEldraziSpawnToken(token)
+      ? 'Spawn'
+      : undefined;
+  if (eldrazi !== undefined) {
+    return [
+      `Name:Eldrazi ${eldrazi} Token`,
+      'ManaCost:no cost',
+      `Types:Creature Eldrazi ${eldrazi}`,
+      `PT:${token.power}/1`,
+      'A:AB$ Mana | Cost$ Sac<1/CARDNAME> | Produced$ C | Amount$ 1 | SpellDescription$ Add {C}.',
+      'Oracle:Sacrifice this creature: Add {C}.',
+      '',
+    ].join('\n');
+  }
   const lines = [`Name:${forgeTokenDisplayName(token)}`, 'ManaCost:no cost'];
-  const colors = sortColors(token.colors);
+  const colors = token.colors;
   if (colors.length > 0) {
     lines.push(`Colors:${colors.map((color) => FORGE_COLOR_WORDS[color]).join(',')}`);
+  } else if (forgeTokenScriptName(token) === 'c_a_powerstone') {
+    lines.push('Colors:colorless');
   }
   const subtypes = token.subtypes.length > 0 ? ` ${token.subtypes.join(' ')}` : '';
   const creature = isCreatureTokenSpec(token);
-  lines.push(`Types:${creature ? 'Creature' : 'Artifact'}${subtypes}`);
+  lines.push(
+    `Types:${creature ? `${token.artifact === true ? 'Artifact ' : ''}${token.enchantment === true ? 'Enchantment ' : ''}Creature` : 'Artifact'}${subtypes}`,
+  );
   if (creature) {
     if (token.creationPowerToughness !== undefined) {
       lines.push('PT:0/0');

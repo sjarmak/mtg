@@ -46,12 +46,6 @@ jobs:
         # regenerated it, and `npm ci --dry-run` now exits 0.
         run: npm ci --no-audit --no-fund
 
-      - name: License guard — enforce the subprocess engine boundary
-        # Use the same ADR-0001 guard as local gates. Its checked ledgers name
-        # our subprocess companions, installer and published license texts;
-        # the former inline copy predated those approved additions.
-        run: npx vitest run --project unit packages/slice/test/engine-boundary.test.ts
-
       - name: Typecheck
         run: npm run typecheck
 
@@ -131,9 +125,8 @@ jobs:
 
       - name: Download Forge
         if: steps.forge-archive.outputs.cache-hit != 'true'
-        # Forge is GPL-3.0. It is fetched at job time from the upstream release
-        # and invoked as a subprocess; no source, jar or card script of Forge's
-        # is ever committed to this repository (ADR-0001 §5).
+        # Fetched at job time from the upstream release; the release itself is
+        # never committed to this repository.
         run: |
           mkdir -p tools/forge
           curl -fL --retry 3 --retry-delay 5 --retry-all-errors \

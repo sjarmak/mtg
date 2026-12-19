@@ -77,9 +77,14 @@
  */
 import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { isLand } from '@mtg/dsl';
 import type { BattlefieldProps, BoardPermanent, PermanentGroup } from './Battlefield';
-import { groupAttachments, groupNode, groupPermanentPiles, permanentPileNode } from './Battlefield';
+import {
+  groupAttachments,
+  groupNode,
+  groupPermanentPiles,
+  isLandTile,
+  permanentPileNode,
+} from './Battlefield';
 import type { BoardSeat, BoardSide } from './Board';
 
 /** What the seam says it is, for a reader who cannot see where a card sits. */
@@ -96,6 +101,8 @@ export interface CombatTable {
   readonly opponent: BoardSide;
   readonly you: BoardSide;
   readonly band: ReactElement;
+  readonly active: boolean;
+  readonly hasEntries: boolean;
 }
 
 /**
@@ -126,21 +133,13 @@ function isProposal(permanent: BoardPermanent): boolean {
   );
 }
 
-/**
- * One seat, split into what its row still draws and what the seam took.
- *
- * The split is on *groups* rather than on permanents, so a creature carrying an
- * Equipment takes the Equipment with it and the tray stays whole. Lands are
- * never in it — a land cannot attack, and the mana base is a band of its own —
- * so they are left out of the grouping entirely and put back afterwards.
- */
 function splitSeat(side: BoardSide): {
   readonly held: BoardSide;
   readonly groups: readonly PermanentGroup[];
 } {
   const field = side.battlefield;
-  const lands = field.permanents.filter((permanent) => isLand(permanent.card));
-  const others = field.permanents.filter((permanent) => !isLand(permanent.card));
+  const lands = field.permanents.filter(isLandTile);
+  const others = field.permanents.filter((permanent) => !isLandTile(permanent));
   const groups = groupAttachments(others);
   const lifted = groups.filter((group) => inCombat(group.host));
   if (lifted.length === 0) return { held: side, groups: [] };
@@ -375,6 +374,7 @@ export function combatTable(props: {
    * seam it always had.
    */
   readonly stack?: ReactNode;
+  readonly hasStack?: boolean;
   /**
    * A pause the board is answering, drawn on the same seam (`mtg-gt4q`).
    *
@@ -445,8 +445,11 @@ export function combatTable(props: {
       ...(open
         ? { 'data-combat': 'true', role: 'group', 'aria-label': COMBAT_ZONE_LABEL }
         : { 'data-combat': 'false' }),
+      ...(props.hasStack === true ? { 'data-has-stack': 'true' } : {}),
+      ...(beat !== null ? { 'data-has-beat': 'true' } : {}),
+      ...(entries.length > 0 ? { 'data-has-entries': 'true' } : {}),
     },
     ...children,
   );
-  return { opponent: far.held, you: near.held, band };
+  return { opponent: far.held, you: near.held, band, active: open, hasEntries: entries.length > 0 };
 }

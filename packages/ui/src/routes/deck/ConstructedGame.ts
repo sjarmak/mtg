@@ -19,7 +19,7 @@ import type { PreconFile } from '@mtg/deckbuild';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from '../play/LiveGame';
 import { dealConstructedGame, dealDeckMatch } from '../play/deal';
-import { readOpponent } from '../play/opponent';
+import { BotChoice, useOpponent } from '../play/opponent';
 import type { MatchDeck } from '../play/deal';
 import type { PositionArt } from '../play/position';
 import type { PlayConfig } from '../play/use-session';
@@ -105,6 +105,7 @@ export interface ConstructedGameProps {
 }
 
 export function ConstructedGame(props: ConstructedGameProps): ReactElement {
+  const opponent = useOpponent();
   const [seed] = useState<string>(() => props.seed ?? newSeed('lab/constructed'));
   // Every change the person makes goes through `edit` and can be undone;
   // `./edit-history.ts` says which changes are not edits and why.
@@ -170,14 +171,14 @@ export function ConstructedGame(props: ConstructedGameProps): ReactElement {
     // which of two decks is better.
     const dealt =
       props.opponentDeck === undefined
-        ? dealConstructedGame(deck.deck, { seed, opponent: readOpponent() })
+        ? dealConstructedGame(deck.deck, { seed, opponent: opponent.kind })
         : dealDeckMatch({ name: props.title ?? 'Your deck', cards: deck.deck }, props.opponentDeck, {
             seed,
-            opponent: readOpponent(),
+            opponent: opponent.kind,
           });
     setPlaying(dealt.config);
     props.onPlayingChange?.(true);
-  }, [deck.deck, props, seed]);
+  }, [deck.deck, props, seed, opponent.kind]);
 
   if (playing !== null) {
     return createElement(LiveGame, {
@@ -187,6 +188,7 @@ export function ConstructedGame(props: ConstructedGameProps): ReactElement {
     });
   }
   return createElement(ConstructedBuilder, {
+    botChoice: createElement(BotChoice, { engine: 'kernel', opponent }),
     build,
     deck,
     onAdd,

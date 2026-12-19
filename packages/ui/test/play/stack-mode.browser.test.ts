@@ -214,7 +214,12 @@ const MEASURE = `(() => {
   const height = document.documentElement.clientHeight;
   const reachable = (element, x, y) => {
     if (x < 0 || y < 0 || x > width || y > height) return false;
+    // An absolute control whose containing block is outside the scroller is
+    // not clipped by that scroller. Keep the real center hit-test below.
+    let containingBlock = getComputedStyle(element).position === 'absolute' ? element.offsetParent : null;
     for (let node = element.parentElement; node !== null; node = node.parentElement) {
+      if (containingBlock !== null && node !== containingBlock) continue;
+      containingBlock = null;
       const style = getComputedStyle(node);
       const b = node.getBoundingClientRect();
       if (style.overflowX !== 'visible' && (x < b.left - 0.5 || x > b.right + 0.5)) return false;
@@ -238,7 +243,11 @@ const MEASURE = `(() => {
   const meta = entry === null ? null : entry.querySelector('.mtg-stack__meta');
   const metaBox = meta === null ? null : meta.getBoundingClientRect();
   const seamBox = seam === null ? null : seam.getBoundingClientRect();
-  const parts = entry === null ? [] : [...entry.querySelectorAll('*')].filter(drawn).map((element) => {
+  // The thumbnail has its own card fitting contract. Measure the strip's
+  // labels and controls here, excluding intentionally screen-reader-only text.
+  const parts = entry === null ? [] : [...entry.querySelectorAll('*')]
+    .filter((element) => !element.closest('.mtg-card, .mtg-sr-only'))
+    .filter(drawn).map((element) => {
     const b = element.getBoundingClientRect();
     return {
       what: named(element),

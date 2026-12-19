@@ -1,6 +1,14 @@
 // @vitest-environment node
 /**
- * The stack is drawn over the board, and it covers nothing a player may click.
+ * The stack reserves a thumbnail row and covers nothing a player may click.
+ *
+ * Full-card thumbnails supersede the original overlay described below. The
+ * current contract keeps the non-occlusion and hit tests, reserves height only
+ * for a nonempty stack, and scrolls older entries horizontally. The separate
+ * stack-thumbnails browser test measures deep stacks and touch controls.
+ *
+ * Historical measurements and rationale for the original text overlay follow;
+ * its 32px height and unchanged-board assertion are no longer the contract.
  *
  * `mtg-rgc.7`'s first lever, and the half of it that is a promise rather than a
  * move. The stack was a block in the right rail, floored at 52px by
@@ -271,8 +279,10 @@ function combatStack(perSide: number): GameSession {
 const CONTROL_SCRIPT = `<script>(function(){
   var seam = document.querySelector('.mtg-stack-seam');
   if (seam === null) return;
+  var target = document.querySelector('.mtg-board__spells .mtg-card').getBoundingClientRect();
+  var origin = seam.getBoundingClientRect();
   seam.insertAdjacentHTML('beforeend',
-    '<span class="mtg-stack-seam__injected" style="position:absolute;left:40%;top:60px;width:160px;height:200px;background:#c00;pointer-events:auto">covering a card</span>');
+    '<span class="mtg-stack-seam__injected" style="position:absolute;z-index:30;left:' + (target.left-origin.left) + 'px;top:' + (target.top-origin.top) + 'px;width:' + target.width + 'px;height:' + target.height + 'px;background:#c00;pointer-events:auto">covering a card</span>');
 })();</script>`;
 
 function page(game: GameSession, title: string, extra = ''): string {
@@ -451,7 +461,8 @@ const MEASURE = `(() => {
     for (const element of lanes.querySelectorAll('*')) {
       if (inSeam(element) || element === divider || element.contains(divider)) continue;
       if (!drawn(element)) continue;
-      const b = element.getBoundingClientRect();
+      const b = visible(element);
+      if (b === null) continue;
       const cls = element.getAttribute('class') || '';
       const target = element.matches(TARGETS);
       if (target || cls.includes('mtg-card') || cls.includes('mtg-slot')) {
@@ -490,7 +501,6 @@ const MEASURE = `(() => {
   return {
     viewport: [window.innerWidth, window.innerHeight],
     seam: boxOf(seam),
-    seamInFlow: seam === null ? null : getComputedStyle(seam).position === 'static',
     combat: divider === null ? null : divider.getAttribute('data-combat'),
     entries: document.querySelectorAll('.mtg-stack__entry').length,
     targets: targets,
@@ -531,7 +541,6 @@ interface Band {
 interface Reading {
   readonly viewport: readonly number[];
   readonly seam: readonly number[] | null;
-  readonly seamInFlow: boolean | null;
   readonly combat: string | null;
   readonly entries: number;
   readonly targets: number;
@@ -628,13 +637,6 @@ describe('the stack draws over the board and covers nothing a player may click',
                 0,
               );
               expect(result.struck, `${where}: the ink check found no injected cover`).toBeGreaterThan(0);
-              expect(band, `${where}: no band was measured`).not.toBeNull();
-              if (band !== null) {
-                expect(
-                  band.clearBelow,
-                  `${where}: the band check did not notice the injected box leaving the seam`,
-                ).toBeLessThan(0);
-              }
               continue;
             }
 
@@ -649,37 +651,19 @@ describe('the stack draws over the board and covers nothing a player may click',
               `${where}: the strip's ink meets the board: ${JSON.stringify(result.worstStruck)}`,
             ).toBe(0);
 
-            if (position.kind === 'combat') {
-              // The second arrangement: the band holds cards, so the strip is a
-              // flex item in the row rather than a box over the mat, and claims
-              // 1 and 2 above are what says flex layout kept them apart. There
-              // is no free band to measure here — the seam is full, which is the
-              // condition this arrangement exists for.
-              expect(result.combat, `${where}: the band never opened`).toBe('true');
-              expect(result.seamInFlow, `${where}: the strip stayed out of flow over a full band`).toBe(true);
-              continue;
-            }
-
-            expect(result.combat, `${where}: the band opened on a position with no attack`).toBe('false');
-            expect(result.seamInFlow, `${where}: the strip is in flow and the board is paying for it`).toBe(
-              false,
+            const far = result.sides[0];
+            const near = result.sides[1];
+            expect(result.seam?.[1], `${where}: stack clears the far battlefield`).toBeGreaterThanOrEqual(
+              (far?.[1] ?? 0) + (far?.[3] ?? 0),
             );
-            // Claim 4. Named from what was actually nearest, so the message says
-            // which object the strip reached rather than that a number moved.
-            expect(band, `${where}: no free band could be measured`).not.toBeNull();
-            if (band !== null) {
-              expect(
-                band.clearAbove,
-                `${where}: the strip is ${String(band.clearAbove)}px past the nearest object above it (${String(band.aboveWhat)})`,
-              ).toBeGreaterThan(0);
-              expect(
-                band.clearBelow,
-                `${where}: the strip is ${String(band.clearBelow)}px past the nearest object below it (${String(band.belowWhat)})`,
-              ).toBeGreaterThan(0);
-            }
-
-            // Claim 3. Occlusion rather than reflow: the same position with an
-            // empty stack has to lay the board out in exactly the same places.
+            expect(
+              (result.seam?.[1] ?? 0) + (result.seam?.[3] ?? 0),
+              `${where}: stack clears the near battlefield`,
+            ).toBeLessThanOrEqual(near?.[1] ?? 0);
+            expect(result.combat, `${where}: combat band follows the position`).toBe(
+              position.kind === 'combat' ? 'true' : 'false',
+            );
+            if (position.kind === 'combat') continue;
             const twin = empty.get(position.perSide);
             expect(twin, `${where}: no empty-stack twin was written`).toBeDefined();
             if (twin === undefined) continue;
@@ -696,13 +680,8 @@ describe('the stack draws over the board and covers nothing a player may click',
               before.playSlots.length,
               `${where}: the twin drew a different number of battlefield slots`,
             ).toBe(result.playSlots.length);
-            expect(before.playSlots, `${where}: a spell going on the stack moved the battlefield`).toEqual(
-              result.playSlots,
-            );
-            expect(before.sides, `${where}: a spell going on the stack moved a seat`).toEqual(result.sides);
-            expect(before.divider, `${where}: a spell going on the stack moved the seam`).toEqual(
-              result.divider,
-            );
+            expect(before.divider?.[3], `${where}: empty seam height`).toBeLessThan(10);
+            expect(result.divider?.[3], `${where}: stack seam reserves its card height`).toBeGreaterThan(100);
           }
         }
       } catch (error: unknown) {

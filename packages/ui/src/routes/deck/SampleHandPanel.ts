@@ -17,9 +17,11 @@
  * how a card is drawn and how a hand of them is read; a host with no reading
  * (`readHand` absent) gets the hand without the sentence rather than a guess.
  */
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { plural } from '../../copy';
+import { useDismissable } from '../play/dismiss';
+import type { ContainerNode } from '../play/focus';
 import { HAND_SIZE, castingLine, dealSample, firstHandSeed, nextHandSeed } from './sample-hand';
 import type { CastabilityReading } from './sample-hand';
 
@@ -47,6 +49,12 @@ export interface SampleHandCardOptions {
   readonly selected: boolean;
 }
 
+export interface SampleHandOpenRequest {
+  readonly seed: string;
+  readonly onThePlay: boolean;
+  readonly nonce: number;
+}
+
 export interface SampleHandPanelProps<CardType> {
   /** The whole build, basics included, in any stable order. */
   readonly cards: readonly CardType[];
@@ -55,6 +63,8 @@ export interface SampleHandPanelProps<CardType> {
   readonly nameOf: (card: CardType) => string;
   readonly renderCard: (card: CardType, options: SampleHandCardOptions) => ReactNode;
   readonly readHand?: (cards: readonly CardType[]) => CastabilityReading;
+  /** Opens the panel on a quoted matched seed (e.g. from the swap comparator). */
+  readonly openRequest?: SampleHandOpenRequest | null;
 }
 
 interface HandState {
@@ -83,6 +93,22 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
   }));
   const [onThePlay, setOnThePlay] = useState(true);
   const [open, setOpen] = useState(false);
+  const lastRequestNonce = useRef<number | null>(null);
+  const openRequest = props.openRequest;
+  useEffect(() => {
+    if (openRequest === null || openRequest === undefined) return;
+    if (lastRequestNonce.current === openRequest.nonce) return;
+    lastRequestNonce.current = openRequest.nonce;
+    setOpen(true);
+    setOnThePlay(openRequest.onThePlay);
+    setState({ seed: openRequest.seed, mulligans: 0, bottom: [], build });
+  }, [openRequest, build]);
+  const rootRef = useRef<ContainerNode | null>(null);
+  useDismissable({
+    open,
+    within: (): ContainerNode | null => rootRef.current,
+    onDismiss: (): void => setOpen(false),
+  });
   const toggle = createElement(
     'button',
     {
@@ -93,7 +119,7 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
     },
     SAMPLE_HAND_LABEL,
   );
-  if (!open) return createElement('div', { className: 'mtg-sample' }, toggle);
+  if (!open) return createElement('div', { ref: rootRef, className: 'mtg-sample' }, toggle);
   // A pick made against another build names a different card now, so it lapses.
   const bottom = state.build === build ? state.bottom : [];
   const deal = (next: Pick<HandState, 'seed' | 'mulligans'>): void =>
@@ -153,6 +179,16 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
       },
       NEW_HAND_LABEL,
     ),
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'mtg-btn mtg-sample__close',
+        'aria-label': 'Close sample hand',
+        onClick: (): void => setOpen(false),
+      },
+      'Done',
+    ),
   );
   const body = short
     ? createElement('p', { className: 'mtg-prompt__explain' }, SHORT_DECK_HAND_NOTE)
@@ -208,5 +244,11 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
               props.renderCard(cardAt(draw), { key: `draw-${String(draw)}`, selected: false }),
             ),
       );
-  return createElement('div', { className: 'mtg-sample', 'data-open': true }, toggle, controls, body);
+  return createElement(
+    'div',
+    { ref: rootRef, className: 'mtg-sample', 'data-open': true },
+    toggle,
+    controls,
+    body,
+  );
 }

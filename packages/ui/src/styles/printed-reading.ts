@@ -1,6 +1,10 @@
+import { CARD_TRIM_MM } from '@mtg/card-geometry';
+import { cssNumber } from './number';
+import { PACK_FIT_QUERY, SCREEN_MAX_REM } from './panel';
+
 /** Full printed cards get a reading-sized face; compact and game cards stay unchanged. */
 const CONTEXT =
-  ':is(.mtg-gallery, .mtg-builder-screen .mtg-deck__pane-scroll, .mtg-draft .mtg-work__scroll > .mtg-thumbs:has(> [data-presentation="printed-card"][data-size="full"]))';
+  ':is(.mtg-gallery, .mtg-builder-screen .mtg-deck__pane-scroll, .mtg-draft .mtg-work__scroll > .mtg-thumbs:has([data-presentation="printed-card"][data-size="full"]))';
 const NESTED_FACE = `${CONTEXT} .mtg-card[data-presentation='printed-card'][data-size='full']`;
 const FIT = [1, 1, 1, 0.96, 0.9, 0.84, 0.78, 0.74, 0.74, 0.74] as const;
 
@@ -9,20 +13,25 @@ export const PRINTED_READING_CSS = `
   .mtg-gallery .mtg-card[data-presentation='printed-card'][data-size='full'] {
     --card-w: 18rem;
   }
-  /* 17.5rem, down from the gallery's 18rem: a printed pack is looked through
-     rather than read one face at a time, and at 18rem a 1440px window showed
-     three faces to a row with the fourth cut in half below the fold. Not
-     smaller, and the geometry census in
-     test/card/printed-card-face.browser.test.ts is the reason twice over: the
-     container ladder below opens at a 16rem *content* box and the face carries
-     about 13px of its own padding, so a face drawn 16rem or 16.5rem wide
-     stopped short of the rung and every planeswalker and large-art card lost
-     its title bar's padding; and at 17rem one Legacy Cube position overflowed
-     its rules box by a pixel at the floor rung. 17.5rem is the largest step
-     down that every official position still fits. */
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs:has(> [data-presentation='printed-card']) {
+}
+@media (min-width: 40.001rem) and (height > ${String(SCREEN_MAX_REM)}rem) {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs:has([data-presentation='printed-card']) {
     --thumb-w: 17.5rem;
     --thumb-max: 17.5rem;
+  }
+}
+/* Growing the pool must not cut through the first row of printed cards.
+   Reserve one complete face, not the old 214px square thumbnail floor. The
+   pool keeps its own scrollport when the remaining height is short. Use the
+   largest desktop face so crossing the dense-grid threshold cannot trim it. */
+@media ${PACK_FIT_QUERY} {
+  .mtg-draft .mtg-work__main:has(> .mtg-draft__pool) > .mtg-work__scroll:has(> .mtg-thumbs [data-presentation='printed-card']) {
+    flex-basis: var(--split-a, 60%);
+    min-block-size: calc(17.5rem * ${cssNumber(CARD_TRIM_MM.height / CARD_TRIM_MM.width)} + 2 * var(--mtg-space-2) + 2px);
+  }
+  .mtg-draft .mtg-work__main:has(> .mtg-work__scroll [data-presentation='printed-card']) > .mtg-draft__pool,
+  .mtg-draft .mtg-work__main:has(> .mtg-work__scroll [data-presentation='printed-card']) > .mtg-draft__pool > .mtg-draft__poolbox {
+    min-block-size: 0;
   }
 }
 /* The builder's pool keeps no printed override at all (\`mtg-84703\`).
@@ -64,18 +73,18 @@ export const PRINTED_READING_CSS = `
   }
   ${FIT.map((scale, step) => `${NESTED_FACE} .mtg-card__text[data-fit='${String(step)}'] { font-size: calc(5.65cqi * ${String(scale)}); }`).join('\n')}
   ${NESTED_FACE} .mtg-card__text {
-    --face-space-1: 0.1em;
-    --face-space-2: 0.25em;
-    line-height: 1.1;
+    --face-space-1: var(--printed-paragraph-space, 0.1em);
+    --face-space-2: var(--printed-text-inset, 0.25em);
+    line-height: var(--printed-leading, 1.1);
   }
   ${NESTED_FACE}[data-loyalty-frame='true'] .mtg-card__text {
-    --face-space-1: 0.08em;
-    --face-space-2: 0.12em;
+    --face-space-1: var(--printed-paragraph-space, 0.08em);
+    --face-space-2: var(--printed-text-inset, 0.12em);
     margin-block-end: 0;
   }
   ${NESTED_FACE}[data-loyalty-frame='true'] .mtg-card__line[data-loyalty] {
     column-gap: 1.5%;
-    line-height: 1.1;
+    line-height: var(--printed-leading, 1.1);
   }
   ${NESTED_FACE} .mtg-card__stats:has(.mtg-card__shield) {
     inset-block-end: calc(var(--pad) - var(--frame-band) + 6px);

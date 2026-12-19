@@ -59,8 +59,8 @@ export const STATUS_CSS = `
 .mtg-status__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mtg-status__tags { display: flex; gap: var(--mtg-space-1); }
 .mtg-status__life {
-  font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xl); font-weight: 600;
-  font-variant-numeric: tabular-nums; line-height: 1;
+  font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xl); font-weight: 700;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1;
 }
 .mtg-status__life[data-low='true'] { color: var(--mtg-negative); }
 .mtg-status__counts { display: flex; gap: var(--mtg-space-4); margin-left: auto; }
@@ -83,10 +83,11 @@ export const STATUS_CSS = `
   padding: var(--mtg-space-2) var(--mtg-space-1);
   background: var(--mtg-surface-raised);
   border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-lg);
+  box-shadow: var(--mtg-shadow-raised);
   text-align: center;
   font: inherit; color: inherit;
 }
-.mtg-pod[data-active='true'] { border-color: var(--mtg-accent); }
+.mtg-pod[data-active='true'] { border-color: var(--mtg-ready); }
 /* One line rather than two stacked rows, and the separator is drawn rather than
    written: a middle dot in the markup would be a character a screen reader reads
    out between two counts it has already announced as two chips. The row wraps
@@ -119,8 +120,8 @@ export const STATUS_CSS = `
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mtg-pod__life {
-  font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xl); font-weight: 600;
-  font-variant-numeric: tabular-nums; line-height: 1;
+  font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xl); font-weight: 700;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1;
 }
 .mtg-pod__life[data-low='true'] { color: var(--mtg-negative); }
 .mtg-pod__name {

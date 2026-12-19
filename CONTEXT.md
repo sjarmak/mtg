@@ -11,7 +11,7 @@ does not use for it, and no implementation detail.
 ### What runs a game
 
 **Kernel**:
-This project's own rules engine, which runs the cards we write.
+This project's rules engine, which runs generated cards and validated translations of printed cards.
 _Avoid_: our engine, the rules engine, the core
 
 **Bridge**:
@@ -53,8 +53,7 @@ _Avoid_: the playtest gate, the admission gate (ambiguous: admission outlived
 the gate)
 
 **The add-set approach**:
-The current route: admit the decision families a set's cards need, each with its
-own evidence, so sets land one at a time.
+The bridge approach admits the decision families a set's cards need, each with its own evidence.
 _Avoid_: the new gate, incremental admission
 
 **Generated set**:
@@ -69,8 +68,7 @@ involved.
 _Avoid_: subset, trimmed set, cut-down set
 
 **Printed set**:
-A real Magic set. Its cards reach play only through the engine bridge, and only
-once admitted.
+A Magic set released in print. Depending on the activity, its cards may run on the kernel after translation or through the bridge after admission.
 _Avoid_: real set, official set, paper set
 
 ### Playing

@@ -314,7 +314,7 @@ function measureExpression(root: string): string {
       var slots = fresh.matches('.mtg-slot') ? [fresh] : fresh.querySelectorAll('.mtg-slot');
       for (var k = 0; k < slots.length; k += 1) {
         var card = slots[k].querySelector('.mtg-card');
-        var row = slots[k].querySelector('.mtg-slot__marks');
+        var row = slots[k].querySelector('.mtg-slot__status') || slots[k].querySelector('.mtg-slot__marks');
         if (card === null || row === null) continue;
         var name = card.querySelector('.mtg-card__name');
         if (name === null) continue;
@@ -323,7 +323,7 @@ function measureExpression(root: string): string {
         var cardBox = card.getBoundingClientRect();
         var rowBox = row.getBoundingClientRect();
         var drawn = [];
-        var badges = row.querySelectorAll('.mtg-mark');
+        var badges = slots[k].querySelectorAll(':scope > :is(.mtg-slot__status, .mtg-slot__marks) > .mtg-mark');
         for (var b = 0; b < badges.length; b += 1) {
           if (badges[b].getAttribute('data-silent') === 'true') continue;
           var badgeBox = badges[b].getBoundingClientRect();

@@ -219,13 +219,12 @@ describe('the deck editor on a phone held sideways', () => {
   );
 
   browserIt(
-    'gives the sealed screen the same two panes',
+    'gives the sealed pool the landscape workspace by default',
     async () => {
       const seen = await read(844, 390, sealedPage());
-      const { deck, pool } = panes(seen);
       expect(seen.pageOverflowX, 'the page scrolls sideways').toBeLessThanOrEqual(SLACK_PX);
-      expect(deck.right, 'the deck pane runs into the pool pane').toBeLessThanOrEqual(pool.left + SLACK_PX);
-      expect(deck.top, 'the two panes are on different rows').toBeCloseTo(pool.top, 0);
+      expect(seen.pool, 'the sealed pool is not visible').not.toBeNull();
+      expect(seen.deck, 'the deck takes space from the sealed pool').toBeNull();
     },
     120_000,
   );

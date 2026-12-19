@@ -6,13 +6,14 @@ import {
   collectTriggers,
   moveObject,
   pendingDecision,
+  placeCounters,
   sacrificePermanent,
   scenario,
   settle,
   lookupObject,
   withObjects,
 } from '@mtg/kernel';
-import { artifact, creature, enchantment, lands, sorcery, SWAMP } from './cards';
+import { artifact, creature, enchantment, instant, lands, sorcery, SWAMP } from './cards';
 import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
 const DEATHS_PRESENCE = enchantment("Death's Presence", { generic: 5, G: 1 }, [
@@ -317,5 +318,99 @@ describe('a creature that prints "a creature you control dies" (CR 603.10a)', ()
     const secondDied = settle(moveObject(beginTrace(firstDied.state), second, 'graveyard'));
     // The first death is seen by both copies, the second only by itself.
     expect(captainTriggers([...firstDied.events, ...secondDied.events])).toBe(3);
+  });
+});
+
+describe('controlled creature deaths retain last-known toughness', () => {
+  const watcher = enchantment('Departing Toughness Watcher', {}, [
+    {
+      kind: 'triggered',
+      condition: 'controlledCreatureDies',
+      effects: [
+        {
+          kind: 'gainLife',
+          amount: { kind: 'triggeringCreatureToughness' },
+          target: { kind: 'noTarget' },
+        },
+      ],
+    },
+  ]);
+  const removal = instant(
+    'Departure Removal',
+    [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
+    {},
+  );
+
+  function destroyed(seat: 0 | 1, toughness: number, counters: number, controller: 0 | 1): ReduceResult {
+    const victim = creature('Departing Toughness Subject', 1, toughness);
+    const start = scenario({
+      active: seat,
+      life: [19, 27],
+      battlefield: [
+        { card: watcher, controller: seat },
+        { card: victim, controller },
+      ],
+      hands: seat === 0 ? [[removal], []] : [[], [removal]],
+    });
+    const oid = oidOf(start.state, victim.name);
+    const grown = placeCounters(beginTrace(start.state), oid, 'plusOnePlusOne', counters);
+    const cast = apply(
+      { state: grown.state, events: [...start.events, ...grown.events] },
+      {
+        type: 'castSpell',
+        player: seat,
+        oid: handOidOf(start.state, seat, removal.name),
+        targets: [{ kind: 'permanent', oid }],
+      },
+    );
+    const done = passUntilQuiet(cast);
+    expect(lookupObject(done.state.objects, oid)?.zone).toBe('graveyard');
+    expect(done.state.stack).toHaveLength(0);
+    return done;
+  }
+
+  it.each([0, 1] as const)(
+    'gains the dying creature’s toughness after a real destroy spell from seat %s',
+    (seat) => {
+      const done = destroyed(seat, 3, 2, seat);
+      expect(done.state.players[seat].life).toBe((seat === 0 ? 19 : 27) + 5);
+      expect(done.state.players[1 - seat]?.life).toBe(seat === 0 ? 27 : 19);
+      expect(done.events.filter((event) => event.type === 'abilityTriggered')).toHaveLength(1);
+    },
+  );
+
+  it('bounded exhaustive: life gain is printed toughness plus counters only for the watcher’s controlled deaths', () => {
+    for (const seat of [0, 1] as const)
+      for (const controller of [0, 1] as const)
+        for (const toughness of [1, 2, 4, 7])
+          for (const counters of [0, 1, 3]) {
+            const done = destroyed(seat, toughness, counters, controller);
+            const gain = seat === controller ? toughness + counters : 0;
+            expect(done.state.players[seat].life).toBe((seat === 0 ? 19 : 27) + gain);
+            expect(done.state.players[1 - seat]?.life).toBe(seat === 0 ? 27 : 19);
+          }
+  }, 120_000);
+
+  it('retains the layered toughness after sacrificing the creature and losing the toughness bonus source', () => {
+    const bonus = enchantment('Departing Toughness Field', {}, [
+      {
+        kind: 'static',
+        scope: 'creaturesYouControl',
+        subtype: null,
+        modification: { kind: 'statBonus', power: 0, toughness: 4 },
+      },
+    ]);
+    const start = scenario({
+      battlefield: [
+        { card: watcher, controller: 0 },
+        { card: bonus, controller: 0 },
+        { card: VICTIM, controller: 0 },
+      ],
+    });
+    const died = settle(sacrificePermanent(beginTrace(start.state), oidOf(start.state, VICTIM.name), 0));
+    const fieldGone = moveObject(beginTrace(died.state), oidOf(died.state, bonus.name), 'graveyard');
+    const done = passUntilQuiet({ state: fieldGone.state, events: [...died.events, ...fieldGone.events] });
+    expect(done.state.players[0].life).toBe(27);
+    expect(done.state.players[1].life).toBe(20);
   });
 });

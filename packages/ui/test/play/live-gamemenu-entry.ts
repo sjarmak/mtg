@@ -19,6 +19,7 @@ import { PlayView } from '../../src/routes/play/PlayView';
 import { PreconStrip } from '../../src/routes/play/precon-strip';
 import { newSeed } from '../../src/routes/play/seed';
 import { mount } from '../../src/mount';
+import { Shell } from '../../src/app/Shell';
 
 const MOUNTAIN = exampleCard('slc-mountain');
 const RAIDER = exampleCard('slc-emberflow-raider');
@@ -53,20 +54,28 @@ const session: GameSession = {
 const seed = newSeed('lab/precon');
 (globalThis as unknown as { mtgGameSeed: string }).mtgGameSeed = seed;
 
+const play = h(PlayView, {
+  session,
+  viewer: 0,
+  names: ['You', 'Bot'],
+  onChoose: (): void => undefined,
+  beat: { kind: 'attackers' },
+  onContinue: (): void => undefined,
+  onUndo: (): void => undefined,
+  gameUtilities: h(PreconStrip, {
+    seed,
+    armed: false,
+    onArm: (): void => undefined,
+    onReshuffle: (): void => undefined,
+    onPin: (): void => undefined,
+    pinned: false,
+  }),
+});
 mount(
   'root',
-  h(PlayView, {
-    session,
-    viewer: 0,
-    names: ['You', 'Bot'],
-    onChoose: (): void => undefined,
-    toolbar: h(PreconStrip, {
-      seed,
-      armed: false,
-      onArm: (): void => undefined,
-      onReshuffle: (): void => undefined,
-      onPin: (): void => undefined,
-      pinned: false,
-    }),
+  h(Shell, {
+    mode: 'play',
+    onSelectMode: () => undefined,
+    children: h('div', { className: 'mtg-play-route' }, play),
   }),
 );

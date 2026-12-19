@@ -10,6 +10,7 @@
 import type { Card, Effect, ManaCost, OverloadEffect, PumpAmount } from '@mtg/dsl';
 import {
   assertNever,
+  cardManaValue,
   counterStatBonus,
   EFFECT_CAPABILITIES,
   effectsFor,
@@ -18,13 +19,15 @@ import {
   manaValue,
   overloadEffectForMember,
   printedEffects,
-  resolveX,
   spellEffectsFor,
 } from '@mtg/dsl';
 import type { Action } from './actions';
 import type { AgentView, PlayerAgent } from './agent';
 import { scoringAgent } from './agent';
-import { effectiveManaCost, selectedCastingManaCost } from './cost';
+import { costAfterConvoke } from './convoke';
+import { effectiveActivationManaCost, effectiveManaCost, selectedCastingManaCost } from './cost';
+import { costAfterDelve } from './delve';
+import { costAfterImprovise } from './improvise';
 import { canCounterStackEntry } from './counter';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
@@ -152,8 +155,15 @@ function discardValue(
   state: GameState,
   action: Extract<Action, { type: 'discard' | 'chooseDiscards' }>,
 ): number {
-  // Pitch the most expensive cards first.
-  let total = 0;
+  const pending = action.type === 'chooseDiscards' ? state.pendingHandDiscard : undefined;
+  const ownUnlessSingle =
+    pending !== undefined &&
+    pending.player === pending.owner &&
+    pending.unlessSingleOids !== undefined &&
+    action.oids.length === 1 &&
+    pending.unlessSingleOids.includes(action.oids[0]!);
+  // Pitching 1 matching card instead of 2+ cards saves card advantage.
+  let total = ownUnlessSingle ? 5 : 0;
   for (const oid of action.oids) {
     const card = getObject(state, oid).card;
     if (card.kind === 'land') total -= 2;
@@ -204,11 +214,16 @@ function isHarmful(effect: Effect): boolean {
     case 'beneficial':
       return false;
     case 'counterDelta': {
-      if (effect.kind !== 'putCounters') {
-        throw new Error(`counterDelta harmfulness cannot classify ${effect.kind}`);
+      if (effect.kind === 'putCounters') {
+        const bonus = counterStatBonus(effect.counter);
+        return bonus.power + bonus.toughness < 0;
       }
-      const bonus = counterStatBonus(effect.counter);
-      return bonus.power + bonus.toughness < 0;
+      if (effect.kind === 'removeCounters') {
+        if (effect.counter === undefined) return true;
+        const bonus = counterStatBonus(effect.counter);
+        return bonus.power + bonus.toughness >= 0;
+      }
+      throw new Error(`counterDelta harmfulness cannot classify ${effect.kind}`);
     }
     case 'pumpDelta':
       if (effect.kind !== 'pumpUntilEndOfTurn') {
@@ -507,14 +522,33 @@ function castBreaksHold(
   // The life and permanent price may still make it a poor cast, but it cannot
   // spend the mana this predicate alone exists to reserve.
   if (action.castingCost === 'alternative' || action.castingCost === 'withoutMana') return false;
-  const plan = planPayment(
+  const baseCost = selectedCastingManaCost(
     state,
     me,
-    selectedCastingManaCost(state, me, card, action.x, action.castingCost ?? 'mana'),
+    card,
+    action.x,
+    action.castingCost ?? 'mana',
+    0,
     action.oid,
+    action.kicked ?? 0,
+    action.lifePaid ?? [],
   );
+  const convoke = action.convoke ?? [];
+  const tappedForConvoke = convoke.map(({ oid }) => oid);
+  const afterConvoke = convoke.length === 0 ? baseCost : costAfterConvoke(state, me, baseCost, convoke);
+  if (afterConvoke === null) return false;
+  const delve = action.delve ?? [];
+  const afterDelve =
+    delve.length === 0 ? afterConvoke : costAfterDelve(state, me, action.oid, afterConvoke, delve);
+  if (afterDelve === null) return false;
+  const improvise = action.improvise ?? [];
+  const remaining =
+    improvise.length === 0 ? afterDelve : costAfterImprovise(state, me, afterDelve, improvise);
+  if (remaining === null) return false;
+  const tappedForAssist = [...tappedForConvoke, ...improvise];
+  const plan = planPayment(state, me, remaining, action.oid, tappedForAssist, card);
   if (plan === null) return false;
-  return breaksHold(state, me, action.oid, plan.taps);
+  return breaksHold(state, me, action.oid, [...tappedForAssist, ...plan.taps]);
 }
 
 /**
@@ -543,10 +577,13 @@ function activationBreaksHold(
 ): boolean {
   const ability = currentActivatedAbilityAt(state, action.oid, action.abilityIndex);
   if (ability === undefined) return false;
-  const plan = planPayment(state, me, resolveX(ability.cost.mana, action.x ?? 0), undefined, [
-    ...(ability.cost.tapSelf ? [action.oid] : []),
-    ...(action.taps ?? []),
-  ]);
+  const plan = planPayment(
+    state,
+    me,
+    effectiveActivationManaCost(state, me, action.oid, ability, action.x ?? 0, action.targets),
+    undefined,
+    [...(ability.cost.tapSelf ? [action.oid] : []), ...(action.taps ?? [])],
+  );
   if (plan === null) return false;
   return breaksHold(state, me, null, [...(action.taps ?? []), ...plan.taps]);
 }
@@ -571,6 +608,33 @@ export function simpleAgent(name: string): PlayerAgent {
         return 0;
       case 'playLand':
         return 100;
+      case 'suspendCard':
+        return castValue(getObject(state, action.oid).card) / 2;
+      case 'foretellCard':
+        return castValue(getObject(state, action.oid).card) / 2;
+      case 'castMorph':
+        return 35;
+      case 'turnFaceUp':
+        return 50;
+      case 'unlockDoor':
+        return 52;
+      case 'activateNinjutsu':
+        return 55;
+      case 'answerEntryRevealSubtype':
+        return action.reveal ? 10 : 0;
+      case 'activateMomir': {
+        const hand = state.players[view.player].hand.length;
+        // Keep making land drops early. Once established, spend surplus cards on the largest roll.
+        if (action.x < 2 || (hand < 2 && action.x < 5)) return -1;
+        return state.momir?.pool.some((card) => cardManaValue(card) === action.x) === true
+          ? action.x + 10
+          : -1;
+      }
+      case 'activateJhoira': {
+        const hand = state.players[view.player].hand.length;
+        if (hand < 2 && state.momir?.lastActivationTurn !== state.turn.number) return -1;
+        return 11;
+      }
       case 'castSpell':
         // `effectsFor` rather than `card.effects`: a modal spell (CR 700.2)
         // prints nothing in its flat list, so reading that list scored every
@@ -607,7 +671,7 @@ export function simpleAgent(name: string): PlayerAgent {
               : effectTargetBonus(
                   state,
                   view.player,
-                  spellEffectsFor(card, action.mode ?? null, 'ordinary'),
+                  spellEffectsFor(card, action.mode ?? null, 'ordinary', action.kicked),
                   action.targets,
                   action.x ?? 0,
                 );
@@ -633,7 +697,29 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'activateManaAbility':
         return -10;
       case 'chooseManaColor':
+      case 'chooseProtectionColor':
+      case 'chooseBasicLandType':
+      case 'chooseGrantKeyword':
+      case 'chooseDamageSource':
+      case 'chooseTapOrUntap':
+      case 'chooseLinkedExileCreature':
+      case 'answerResolutionChoice':
         return 0;
+      case 'adjustCounterKind': {
+        const own = controllerOf(state, action.oid) === view.player;
+        const bonus = counterStatBonus(action.counter);
+        const goodCounter = bonus.power + bonus.toughness >= 0;
+        const wantAdd = own === goodCounter;
+        return action.direction === (wantAdd ? 'add' : 'remove') ? 10 : -10;
+      }
+      case 'payEnergy':
+        return action.amount > 0 ? 5 + action.amount : 0;
+      case 'payXReveal':
+        return action.x > 0 ? action.x : 0;
+      case 'crewVehicle':
+        return 1;
+      case 'chooseDredge':
+        return action.oid === null ? 1 : 0;
       case 'activateAbility': {
         // Below every cast and above passing: this agent spends leftover mana
         // on an ability rather than holding it, and never at the price of a
@@ -728,6 +814,15 @@ export function simpleAgent(name: string): PlayerAgent {
         // `@mtg/sim`'s tier-1 bots, the same place `keepLegend` sends its own.
         const pending = stackAwaitingUnless(state);
         if (pending === null) return 0;
+        if (pending.kind === 'ward') {
+          const life = state.players[pending.payer].life;
+          const cost =
+            manaValue(pending.cost) +
+            pending.lifeCost * 0.5 +
+            pending.discardCards * 2 +
+            (pending.lifeCost > 0 && life <= pending.lifeCost + 2 ? 10 : 0);
+          return action.pay ? 3 - cost : 0;
+        }
         if (action.pay) return -manaValue(pending.cost);
         if (pending.kind !== 'spell') return 0;
         return -effectTargetBonus(
@@ -737,16 +832,38 @@ export function simpleAgent(name: string): PlayerAgent {
           pending.entry.targets,
         );
       }
+      case 'answerMiracleReveal':
+        // Revealing risks only information, and a revealed miracle is cast when
+        // the cast is worth anything: `declineFreeCast` scores 0 below it.
+        return action.reveal ? 1 : 0;
       case 'declineFreeCast':
         return 0;
       case 'chooseCommanderReturn':
         return action.returnToCommand ? 1 : 0;
+      case 'chooseExert':
+        return action.exert ? 1 : 0;
       case 'keepLegend':
         // CR 704.5j, and the second arm where scoring the act would be
         // meaningless: every option keeps a legend, and they differ only in
         // which one survives. Body and counters, less what has already been
         // marked on it, which is the whole of what this agent can read about a
         // permanent — a real policy belongs to `@mtg/sim`'s tier-1 bots.
+        return (
+          powerOf(state, action.oid) +
+          toughnessOf(state, action.oid) -
+          (getObject(state, action.oid).damage > 0 ? 1 : 0)
+        );
+      case 'assignPermanentToPile':
+        return 0;
+      case 'chooseSacrificePile': {
+        const pending = state.pendingPermanentPiles;
+        if (pending === undefined) return 0;
+        return -(action.pile === 0 ? pending.pileA : pending.pileB).reduce(
+          (sum, oid) => sum + powerOf(state, oid) + toughnessOf(state, oid),
+          0,
+        );
+      }
+      case 'choosePermanentToKeep':
         return (
           powerOf(state, action.oid) +
           toughnessOf(state, action.oid) -
@@ -760,6 +877,9 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'chooseEntryCounterPermanent':
       case 'chooseEntryAuraHost':
       case 'chooseEntryTimestampNext':
+      case 'chooseEntryCreatureType':
+      case 'chooseEntryBasicLandType':
+      case 'chooseTriggerNext':
       case 'chooseEntryPlayer':
       case 'chooseEntryColors':
         return 0;
@@ -775,6 +895,10 @@ export function simpleAgent(name: string): PlayerAgent {
       }
       case 'chooseEntryOptionalCounter':
         return action.accept ? 2 : 0;
+      case 'chooseEntryLandSacrifice':
+        return action.sacrifices === null ? 0 : 1;
+      case 'chooseOptionalSacrifice':
+        return action.oid === null ? 0 : -1;
       case 'chooseEntryPayLife':
         return action.pay
           ? playerOf(state, view.player).life > action.life &&
@@ -815,7 +939,7 @@ export function simpleAgent(name: string): PlayerAgent {
         // no card-quality policy, so retaining it is the honest default.
         return 0;
       case 'selectFromTopLibrary':
-        return action.chosen === null ? 0 : 1;
+        return action.chosen === null ? 0 : 1 + (action.alsoChosen?.length ?? 0);
       case 'chooseFromGraveyard':
         // `searchLibrary` below, one zone over and with the same caveat: this
         // agent has no card-quality policy, so every match ties and the tie
@@ -829,6 +953,12 @@ export function simpleAgent(name: string): PlayerAgent {
         // Mandatory self-bounce: prefer the smallest creature so the simple
         // policy does not return its best threat when several choices exist.
         return -(powerOf(state, action.chosen) + toughnessOf(state, action.chosen));
+      case 'chooseSoulbondPair':
+        // Every soulbond card is a bonus for a pair and a cost to nobody, so
+        // pairing beats declining, and the larger body is the better partner.
+        return action.partner === null
+          ? 0
+          : 1 + powerOf(state, action.partner) + toughnessOf(state, action.partner);
       case 'choosePopulateToken':
         return powerOf(state, action.token) + toughnessOf(state, action.token);
       case 'searchLibrary':

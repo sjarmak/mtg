@@ -297,3 +297,94 @@ for (const fixture of [
     180_000,
   );
 }
+
+function gtcTable(seed: string): SessionSpec {
+  const deck = { name: 'mana-trigger-regression', cards: [{ name: 'Plains', count: 60 }] };
+  return {
+    content: { kind: 'printed', format: 'gtc' },
+    seats: [
+      { name: 'Local', controller: 'local', deck },
+      { name: 'Opponent', controller: 'local', deck },
+    ],
+    seed,
+    maximumTurns: 2,
+  };
+}
+
+for (const fixture of [
+  {
+    label: 'Crypt Ghast in the library',
+    spell: 'Syndic of Tithes',
+    battlefield: ['Swamp', 'Orzhov Guildgate', 'Plains'],
+    library: ['Crypt Ghast', 'Plains', 'Plains'],
+  },
+  {
+    label: 'Crypt Ghast on the battlefield',
+    spell: 'Syndic of Tithes',
+    battlefield: ['Crypt Ghast', 'Swamp', 'Orzhov Guildgate', 'Plains', 'Plains'],
+    library: ['Plains', 'Plains', 'Plains'],
+  },
+  {
+    label: 'Forsaken Monument doubling every colorless tap',
+    spell: 'Duplicant',
+    battlefield: ['Forsaken Monument', 'Wastes', 'Wastes', 'Wastes'],
+    library: ['Plains', 'Plains', 'Plains'],
+  },
+] as const) {
+  forgeIt(
+    `pays ${fixture.spell} without a click with ${fixture.label}`,
+    async () => {
+      const backend = await snapshotForgeScenarioBackend(
+        {
+          schemaVersion: 1,
+          active: 0,
+          phase: 'MAIN1',
+          seats: [
+            {
+              ...emptySeat,
+              hand: [fixture.spell],
+              battlefield: [...fixture.battlefield],
+              library: [...fixture.library],
+            },
+            emptySeat,
+          ],
+        },
+        { timeoutMs: 180_000 },
+      );
+      if (backend === null) throw new Error('Required installed Forge is absent');
+      let session: ObservedSession | undefined;
+      try {
+        const opened = await backend.open(gtcTable(`mana-trigger-${fixture.label}`));
+        if (!opened.ok) throw new Error(opened.error.message);
+        const reached = await reachCast(opened.session, fixture.spell);
+        session = reached.session;
+        const started = await session.submit(reached.move);
+        if (!started.ok) throw new Error(started.error.message);
+        session = started.session;
+        expect(session.decision?.kind).toBe('mana-payment');
+
+        const paidWith: string[] = [];
+        for (let paid = 0; paid < 8 && session.decision?.kind === 'mana-payment'; paid++) {
+          const automatic = session.play?.automatic;
+          if (automatic === undefined || automatic === null) {
+            throw new Error(`No automatic payment after ${paidWith.join(', ')}`);
+          }
+          expect(automatic.reason).toBe('mana-payment');
+          paidWith.push(optionSource(session, automatic.move) ?? automatic.move);
+          const advanced = await session.submit(automatic.move);
+          if (!advanced.ok) throw new Error(advanced.error.message);
+          session = advanced.session;
+        }
+        expect(session.decision?.kind).not.toBe('mana-payment');
+        expect(session.view.stack).toContainEqual(expect.objectContaining({ name: fixture.spell }));
+      } finally {
+        try {
+          await session?.close();
+        } finally {
+          await backend.shutdown?.();
+        }
+      }
+    },
+    180_000,
+  );
+}

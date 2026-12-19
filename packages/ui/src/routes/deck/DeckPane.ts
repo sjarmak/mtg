@@ -80,6 +80,8 @@ export interface DeckPaneProps {
   readonly note: string;
   /** Its density and its grouping, from `usePaneControls`. */
   readonly controls: PaneControls;
+  readonly controlsDisclosure?: boolean;
+  readonly controlContent?: ReactNode;
   /** Optional actions that apply to the pane as a whole. */
   readonly actions?: ReactNode;
   /**
@@ -185,6 +187,20 @@ export function usePaneControls(
 }
 
 export function DeckPane(props: DeckPaneProps): ReactElement {
+  const controls = props.controlContent ?? [
+    createElement(DeckViewControl, {
+      key: 'view',
+      pane: props.label,
+      state: props.controls.view,
+      offered: props.controls.views,
+    }),
+    createElement(GroupingControl, {
+      key: 'grouping',
+      pane: props.label,
+      offered: props.controls.offered,
+      state: props.controls.grouping,
+    }),
+  ];
   return createElement(
     'section',
     { className: 'mtg-deck__pane', 'data-pane': props.kind, 'aria-label': props.label },
@@ -193,16 +209,14 @@ export function DeckPane(props: DeckPaneProps): ReactElement {
       { className: 'mtg-deck__pane-head' },
       createElement('h2', { className: 'mtg-deck__pane-title' }, props.title ?? props.label),
       props.note === '' ? null : createElement('span', { className: 'mtg-deck__pane-note' }, props.note),
-      createElement(DeckViewControl, {
-        pane: props.label,
-        state: props.controls.view,
-        offered: props.controls.views,
-      }),
-      createElement(GroupingControl, {
-        pane: props.label,
-        offered: props.controls.offered,
-        state: props.controls.grouping,
-      }),
+      props.controlsDisclosure === true
+        ? createElement(
+            'details',
+            { className: 'mtg-pane-controls' },
+            createElement('summary', null, 'Display'),
+            createElement('div', { className: 'mtg-toolbar' }, controls),
+          )
+        : controls,
       props.tools ?? null,
       props.actions ?? null,
     ),

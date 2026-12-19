@@ -109,7 +109,7 @@ function root(): ElementLike {
 
 /** The pack's faces, in the order the pack deals them. */
 function packFaces(): readonly ElementLike[] {
-  const found = root().querySelectorAll('.mtg-thumbs > .mtg-card');
+  const found = root().querySelectorAll('.mtg-thumbs--pack .mtg-card');
   return Array.from({ length: found.length }, (_, index) => {
     const face = found[index];
     if (face === undefined) throw new Error('a pack face went missing');
@@ -151,7 +151,7 @@ describe('the draft preview follows the pointer until something is chosen', () =
   it('fills the panel from a face the pointer rests on, and empties it on the way out', () => {
     mount();
     expect(previewed()).toBeNull();
-    expect(emptyLine() ?? '').toContain('Point at a card in the pack');
+    expect(emptyLine() ?? '').toBe('Select a card.');
 
     fireEvent.pointerEnter(faceAt(1) as unknown as Element);
     expect(previewed() ?? '').toContain(nameOf(1));
@@ -163,7 +163,7 @@ describe('the draft preview follows the pointer until something is chosen', () =
 
     fireEvent.pointerLeave(faceAt(1) as unknown as Element);
     expect(previewed()).toBeNull();
-    expect(emptyLine() ?? '').toContain('Point at a card in the pack');
+    expect(emptyLine() ?? '').toBe('Select a card.');
   });
 
   it('gives the keyboard the same panel through focus and blur', () => {

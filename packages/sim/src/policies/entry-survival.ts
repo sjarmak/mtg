@@ -70,15 +70,30 @@ function entryPlacesCounter(state: GameState, player: PlayerId, card: Card, coun
         )
       );
     case 'entersTapped':
+    case 'entersTappedDoesNotUntap':
     case 'entersTappedUnless':
     case 'entersTappedUnlessControlsLandSubtype':
+    case 'entersTappedUnlessRevealFromHand':
+    case 'entersTappedUnlessCondition':
+    case 'entersTappedChooseColor':
     case 'entersAsCopyOfCreature':
     case 'entersAsCharacteristicChoice':
     case 'choosePlayer':
     case 'payLifeOrEntersTapped':
+    case 'sacrificeTwoUntappedLandsOrGraveyard':
+    case 'chooseColor':
     case 'chooseTwoColors':
     case 'chooseCardName':
+    case 'chooseCreatureType':
+    case 'revealOpponentHandChooseNonlandName':
+    case 'chooseBasicLandType':
+    case 'chooseParity':
+    case 'chooseAColor':
+    case 'exileAnyNumberFromGraveyard':
+    case 'chooseAnotherCreatureYouControl':
       return false;
+    case 'entersWithCountersEqualToGreatestOtherCreaturePower':
+      return true;
     default:
       return assertNever(replacement, 'entryPlacesCounter');
   }
@@ -97,6 +112,7 @@ export function diesOnArrival(state: GameState, player: PlayerId, card: Card): b
   return card.abilities.some((ability) => {
     if (ability.kind !== 'stateTriggered') return false;
     if (!ability.effects.some((effect) => effect.kind === 'sacrificeSelf')) return false;
+    if (ability.condition.kind !== 'controllerControlsNoPermanentWithCounter') return false;
     const counter = ability.condition.counter;
     return !controlsCounter(state, player, counter) && !entryPlacesCounter(state, player, card, counter);
   });

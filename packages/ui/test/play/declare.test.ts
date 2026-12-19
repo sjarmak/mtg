@@ -245,7 +245,7 @@ describe('the declaration model', () => {
     render(h(PlayView, { session: sessionOn(state, space), viewer: 1, names: SEATS, onChoose: vi.fn() }));
     // The confirm and the eight rows. Linear in the board where the flat list
     // was exponential in it, which is the whole of the bead.
-    expect(within(rail()).getAllByRole('button')).toHaveLength(10);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(9);
   });
 
   it('leaves every other decision listing one button per option', () => {
@@ -569,8 +569,8 @@ describe('the attack declaration', () => {
     const onChoose = vi.fn();
     render(h(PlayView, { session: sessionOn(state), viewer: 0, names: SEATS, onChoose }));
     // The confirm, and one row per creature.
-    expect(within(rail()).getAllByRole('button')).toHaveLength(4);
-    expect(within(rail()).getByRole('button', { name: 'Concede' })).not.toBeNull();
+    expect(within(rail()).getAllByRole('button')).toHaveLength(3);
+    expect(within(rail()).queryByRole('button', { name: 'Concede' })).toBeNull();
     // The empty declaration is what the confirm submits before anything is
     // pressed, and it is first: `declare-panel.ts` argues that order, and
     // `play.test.ts` drives a whole game by pressing the first button.
@@ -695,7 +695,7 @@ describe('a board bigger than the enumeration cap', () => {
     render(h(PlayView, { session: sessionOn(state), viewer: 1, names: SEATS, onChoose: vi.fn() }));
     // The confirm and eight rows, on a board whose flat list was 512 buttons
     // and whose whole space is 65,536.
-    expect(within(rail()).getAllByRole('button')).toHaveLength(10);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(9);
   });
 
   it('submits a block the enumeration never listed, as the declaration itself', () => {

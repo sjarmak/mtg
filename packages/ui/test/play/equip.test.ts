@@ -212,14 +212,26 @@ describe('the table while the equip is on the stack', () => {
     // for the permanent it was printed on. Dropping it left a player who had
     // just paid two mana looking at an empty stack.
     expect(textOfNode(stack)).toContain('Moonblade');
-    expect(within(stack).queryAllByText('ability')).toHaveLength(1);
+    expect(within(stack).queryAllByText('Player one · ability')).toHaveLength(1);
     expect(within(stack).queryAllByText("→ Player one's Merfolk Sentry")).toHaveLength(1);
   });
 
   it('does not print the source card cost as though it were the activation cost', () => {
     show(activated());
     const stack = screen.getByRole('group', { name: 'Stack' });
-    expect(within(stack).queryAllByText('{2}')).toHaveLength(0);
+    // The full source face retains its printed cost. Only the activation's
+    // metadata must omit it: the card cost is not the cost of this stack object.
+    const source = within(stack).getByRole('button', { name: 'View full card for Moonblade' });
+    expect(within(source).getByRole('img', { name: 'Mana cost {2}' })).toBeTruthy();
+    expect(within(stack).getAllByRole('img', { name: /^Mana cost / })).toHaveLength(1);
+    const meta = (
+      stack as unknown as {
+        querySelector(selector: string): { readonly textContent: string | null } | null;
+      }
+    ).querySelector('.mtg-stack__meta');
+    expect(meta).not.toBeNull();
+    expect(meta?.textContent).toContain('ability');
+    expect(meta?.textContent).not.toContain('{2}');
   });
 });
 

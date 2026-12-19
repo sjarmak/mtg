@@ -80,6 +80,7 @@ const BaseRecordSchema = z.object({
 const ReviewRecordSchema = z.object({
   identity: z.object({
     tree: z.string().min(1),
+    scopeDigest: z.string().min(1).optional(),
     suite: z.string().min(1),
     bar: z.union([z.literal('full'), z.literal('scoped')]),
     changedFiles: z.array(z.string()),

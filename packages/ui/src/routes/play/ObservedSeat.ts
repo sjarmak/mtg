@@ -22,7 +22,7 @@
  * table that way, with a named placeholder where the other deck would be, and
  * nothing here asks for more.
  */
-import { createElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, createElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactElement } from 'react';
 import type { DeckRef, MatchRules, SeatId } from '@mtg/engine';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
@@ -173,16 +173,27 @@ export function ObservedSeat(props: ObservedSeatProps): ReactElement {
     });
   }
   return createElement(
-    'div',
-    { className: 'mtg-play-route' },
-    createElement(BackendGame, {
-      key: props.token,
-      backend: client.backend,
-      table: observedTableOf(frame, phase, props.rules),
-      printedCards: props.printedCards,
-      presentationSource: props.presentationSource,
-      feed: client.feed,
-      onClose: leave,
-    }),
+    Fragment,
+    null,
+    state.problem === null
+      ? null
+      : createElement(
+          'div',
+          { className: 'mtg-observed-reconnect' },
+          notice('Reconnecting to the table', state.problem, button(OBSERVED_LEAVE_LABEL, leave)),
+        ),
+    createElement(
+      'div',
+      { className: 'mtg-play-route', inert: state.problem !== null },
+      createElement(BackendGame, {
+        key: props.token,
+        backend: client.backend,
+        table: observedTableOf(frame, phase, props.rules),
+        printedCards: props.printedCards,
+        presentationSource: props.presentationSource,
+        feed: client.feed,
+        onClose: leave,
+      }),
+    ),
   );
 }

@@ -13,6 +13,7 @@
  * holding only the matching spell passes on a kernel that ignored the filter.
  */
 import { describe, expect, it } from 'vitest';
+import type { SpellFilter } from '@mtg/dsl';
 import type { GameState } from '@mtg/kernel';
 import { playerOf, reduce, scenario, targetChoicesFor, validateAction, lookupObject } from '@mtg/kernel';
 import { FOREST, ISLAND, MOUNTAIN, PLAINS, creature, instant } from './cards';
@@ -140,5 +141,111 @@ describe('the unfiltered counter', () => {
     const forest = oidOf(state, 'Forest');
     const slots = targetChoicesFor(state, ESSENCE_SCATTER, 1);
     expect(slots[0]?.some((target) => target?.kind === 'permanent' && target.oid === forest)).toBe(false);
+  });
+});
+
+const spellWith = (spellFilter: SpellFilter) =>
+  instant('Mana Value Counter', [{ kind: 'counterSpell', spellFilter }], { U: 2 });
+
+describe('a counter that names a mana value', () => {
+  it('offers only the spell whose mana value is exactly the one printed', () => {
+    const snare = spellWith({ manaValue: 2 });
+    const state = stacked(snare);
+    expect(targetChoicesFor(state, snare, 1)).toEqual([[spellNamed(state, 'Runeclaw Bear')]]);
+    const one = spellWith({ manaValue: 1 });
+    expect(targetChoicesFor(stacked(one), one, 1)).toEqual([[spellNamed(stacked(one), 'Lightning Bolt')]]);
+  });
+
+  it('offers spells at or above a floor and none when the floor is above every spell', () => {
+    const stroke = spellWith({ minManaValue: 2 });
+    const state = stacked(stroke);
+    expect(targetChoicesFor(state, stroke, 1)).toEqual([[spellNamed(state, 'Runeclaw Bear')]]);
+    const high = spellWith({ minManaValue: 3 });
+    expect(targetChoicesFor(stacked(high), high, 1)).toEqual([[]]);
+  });
+
+  it('refuses at validation the spell outside the bound', () => {
+    const snare = spellWith({ manaValue: 2 });
+    const state = stacked(snare);
+    expect(validateAction(state, counterAt(state, 'Lightning Bolt'))).toBe('illegal target for effect 0');
+    expect(validateAction(state, counterAt(state, 'Runeclaw Bear'))).toBeNull();
+  });
+});
+
+describe('a mana-value bound on a spell with {X}', () => {
+  const XBURST = instant('X Burst', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+    hasX: true,
+    R: 1,
+  });
+
+  function stackedWithX(counter: typeof CANCEL, x: number): GameState {
+    const start = scenario({
+      battlefield: [
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+        { card: ISLAND, controller: 1 },
+        { card: ISLAND, controller: 1 },
+      ],
+      hands: [[XBURST], [counter]],
+    });
+    const cast = reduce(start.state, {
+      type: 'castSpell',
+      player: 0,
+      oid: playerOf(start.state, 0).hand[0] ?? '',
+      targets: [{ kind: 'player', player: 1 }],
+      x,
+    });
+    return reduce(cast.state, { type: 'passPriority', player: 0 }).state;
+  }
+
+  it('counts X toward the spell mana value on the stack', () => {
+    const exactThree = spellWith({ manaValue: 3 });
+    const withTwo = stackedWithX(exactThree, 2);
+    expect(targetChoicesFor(withTwo, exactThree, 1)).toEqual([[spellNamed(withTwo, 'X Burst')]]);
+    const withOne = stackedWithX(exactThree, 1);
+    expect(targetChoicesFor(withOne, exactThree, 1)).toEqual([[]]);
+  });
+});
+
+describe('a mana-value bound on a spell with {X}{X}', () => {
+  const TWIN_BURST = instant(
+    'Twin Burst',
+    [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
+    {
+      hasX: true,
+      xSymbols: 2,
+      R: 1,
+    },
+  );
+
+  function stackedWithTwinX(counter: typeof CANCEL, x: number): GameState {
+    const start = scenario({
+      battlefield: [
+        ...Array.from({ length: 7 }, () => ({ card: MOUNTAIN, controller: 0 as const })),
+        { card: ISLAND, controller: 1 },
+        { card: ISLAND, controller: 1 },
+      ],
+      hands: [[TWIN_BURST], [counter]],
+    });
+    const cast = reduce(start.state, {
+      type: 'castSpell',
+      player: 0,
+      oid: playerOf(start.state, 0).hand[0] ?? '',
+      targets: [{ kind: 'player', player: 1 }],
+      x,
+    });
+    return reduce(cast.state, { type: 'passPriority', player: 0 }).state;
+  }
+
+  /** CR 202.3e: each {X} counts as the chosen X, so {X}{X}{R} with X = 2 is mana value 5, not 3. */
+  it('counts each {X} toward the spell mana value on the stack', () => {
+    const exactFive = spellWith({ manaValue: 5 });
+    const withTwo = stackedWithTwinX(exactFive, 2);
+    expect(targetChoicesFor(withTwo, exactFive, 1)).toEqual([[spellNamed(withTwo, 'Twin Burst')]]);
+    const exactThree = spellWith({ manaValue: 3 });
+    expect(targetChoicesFor(withTwo, exactThree, 1)).toEqual([[]]);
+    const withOne = stackedWithTwinX(exactThree, 1);
+    expect(targetChoicesFor(withOne, exactThree, 1)).toEqual([[spellNamed(withOne, 'Twin Burst')]]);
   });
 });

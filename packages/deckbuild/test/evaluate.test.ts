@@ -25,6 +25,7 @@ import {
   bodyEffectValue,
   bodyValue,
   cardColors,
+  deckContextOf,
   DEFAULT_DECK_BUILD_CONFIG,
   DEFAULT_MANA_BASE_CONFIG,
   DEFAULT_SCORE_WEIGHTS,
@@ -676,12 +677,22 @@ describe('static abilities', () => {
         subtypes: { subtypes: ['Goblin'] },
         colors: { colors: ['U'] },
         excludeColors: { excludeColors: ['B'] },
+        colorless: { colorless: true },
         monocolored: { monocolored: true },
         keywords: { keywords: ['flying'] },
         excludeKeywords: { excludeKeywords: ['flying'] },
         combat: { combat: 'attacking' },
+        tapped: { tapped: true },
+        faceDown: { faceDown: true },
+        plusOneCounter: { plusOneCounter: true },
         dealtDamageThisTurn: { dealtDamageThisTurn: true },
+        wasDealtDamageThisTurn: { wasDealtDamageThisTurn: true },
+        levelUp: { levelUp: true },
         maxManaValue: { maxManaValue: 3 },
+        maxPower: { maxPower: 2 },
+        maxToughness: { maxToughness: 2 },
+        minPower: { minPower: 3 },
+        minToughness: { minToughness: 3 },
       };
       const fields = Object.keys(TargetFilterSchema.shape);
 
@@ -1129,7 +1140,9 @@ describe('an activated ability', () => {
    * a half times a card that fires once. Both `sacrificeSelf` abilities in The
    * flagship set were scored that way. The count is one because the permanent
    * is gone after the cost is paid (CR 602.2a), which is arithmetic rather than
-   * an assumption, so it is not a weight.
+   * an assumption. It is a weight anyway, `sacrificeSelfUseCap`, defaulting to
+   * that one, so an attribution sweep can neutralize the clamp (mtg-lab issue
+   * 272).
    */
   describe('an activation that moves its own source away', () => {
     const FUSE: Ability = {
@@ -1180,6 +1193,19 @@ describe('an activated ability', () => {
     it('ignores a tap clause it is paid alongside', () => {
       const tapping: Ability = { ...FUSE, cost: { ...FUSE.cost, tapSelf: true } } as Ability;
       expect(abilityValue(tapping, WEIGHTS)).toBeCloseTo(abilityValue(FUSE, WEIGHTS), 10);
+    });
+
+    it('reads its ceiling from sacrificeSelfUseCap, whose default is the one use', () => {
+      expect(WEIGHTS.sacrificeSelfUseCap).toBe(1);
+      expect(abilityValue(FUSE, resolveConfig({}).weights)).toBeCloseTo(abilityValue(FUSE, WEIGHTS), 10);
+      // A cap below the measured count binds, which is the only way an
+      // attribution sweep can see the clamp move a score.
+      const capped = resolveConfig({ weights: { sacrificeSelfUseCap: 0.3 } }).weights;
+      const effects = spellEffectValueOf(FUSE.effects);
+      expect(abilityValue(FUSE, capped)).toBeCloseTo(0.3 * (effects - WEIGHTS.activationCostPerMana * 1), 10);
+      // A tap clause is still ignored under a moved cap.
+      const tapping: Ability = { ...FUSE, cost: { ...FUSE.cost, tapSelf: true } } as Ability;
+      expect(abilityValue(tapping, capped)).toBeCloseTo(abilityValue(FUSE, capped), 10);
     });
 
     /** The cap is a ceiling, not a floor: a config expecting no activations still gets none. */
@@ -1875,5 +1901,233 @@ describe('evaluatePool', () => {
     const evaluated = evaluatePool(pool, WEIGHTS);
     expect(evaluated.map((entry) => entry.poolIndex)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(evaluated.map((entry) => entry.card.id)).toEqual(pool.map((card) => card.id));
+  });
+});
+
+describe('evaluator blindspot regressions', () => {
+  it('scores unreachable winGame triggers with library-size gate >= 60 at zero (Battle of Wits)', () => {
+    const battleOfWits = parseCard({
+      kind: 'enchantment',
+      id: 'm13-battle-of-wits',
+      name: 'Battle of Wits',
+      rarity: 'rare',
+      set: { code: 'M13', collectorNumber: 44 },
+      manaCost: mana({ generic: 3, U: 2 }),
+      colors: ['U'],
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'beginningOfYourUpkeep',
+          effects: [{ kind: 'winGame' }],
+          interveningIf: { kind: 'controllerLibraryAtLeast', atLeast: 200 },
+        },
+      ],
+    });
+    const result = evaluateCard(battleOfWits, WEIGHTS);
+    expect(result.components.find((c) => c.name === 'abilities')).toBeUndefined();
+    expect(result.score).toBeLessThan(0);
+  });
+
+  it('discounts narrow sideboard hate (Naturalize, Smelt, Erase, Plummet) below real removal', () => {
+    const naturalize = parseCard({
+      kind: 'instant',
+      id: 'm13-naturalize',
+      name: 'Naturalize',
+      rarity: 'common',
+      set: { code: 'M13', collectorNumber: 179 },
+      manaCost: mana({ generic: 1, G: 1 }),
+      colors: ['G'],
+      effects: [{ kind: 'destroyPermanent', target: { kind: 'targetArtifactOrEnchantment' } }],
+    });
+    const erase = parseCard({
+      kind: 'instant',
+      id: 'm13-erase',
+      name: 'Erase',
+      rarity: 'common',
+      set: { code: 'M13', collectorNumber: 9 },
+      manaCost: mana({ W: 1 }),
+      colors: ['W'],
+      effects: [
+        {
+          kind: 'exileTarget',
+          target: { kind: 'targetPermanent', filter: { cardTypes: ['enchantment'] } },
+        },
+      ],
+    });
+    const plummet = parseCard({
+      kind: 'instant',
+      id: 'm13-plummet',
+      name: 'Plummet',
+      rarity: 'common',
+      set: { code: 'M13', collectorNumber: 181 },
+      manaCost: mana({ generic: 1, G: 1 }),
+      colors: ['G'],
+      effects: [
+        {
+          kind: 'destroyPermanent',
+          target: { kind: 'targetCreature', restriction: { kind: 'withKeyword', keyword: 'flying' } },
+        },
+      ],
+    });
+    const murder = parseCard({
+      kind: 'instant',
+      id: 'm13-murder',
+      name: 'Murder',
+      rarity: 'common',
+      set: { code: 'M13', collectorNumber: 101 },
+      manaCost: mana({ generic: 1, B: 2 }),
+      colors: ['B'],
+      effects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
+    });
+
+    const natScore = evaluateCard(naturalize, WEIGHTS).score;
+    const eraseScore = evaluateCard(erase, WEIGHTS).score;
+    const plummetEval = evaluateCard(plummet, WEIGHTS);
+    const murderEval = evaluateCard(murder, WEIGHTS);
+
+    expect(natScore).toBeLessThan(0.5);
+    expect(eraseScore).toBeLessThan(1.0);
+    expect(plummetEval.components.find((c) => c.name === 'removalPremium')?.value).toBeCloseTo(
+      WEIGHTS.removalPremium * 0.35,
+      10,
+    );
+    expect(plummetEval.score).toBeLessThan(murderEval.score - 1.5);
+  });
+
+  it('does not charge a bogus 0/0 statSurplus penalty on */* creatures with definePt (Crusader of Odric)', () => {
+    const crusader = CardSchema.parse({
+      kind: 'creature',
+      id: 'm13-crusader-of-odric',
+      name: 'Crusader of Odric',
+      rarity: 'uncommon',
+      set: { code: 'M13', collectorNumber: 10 },
+      manaCost: mana({ generic: 2, W: 1 }),
+      colors: ['W'],
+      power: 0,
+      toughness: 0,
+      abilities: [
+        {
+          kind: 'static',
+          scope: 'self',
+          modification: {
+            kind: 'definePt',
+            powerOffset: 0,
+            toughnessOffset: 0,
+            countOf: 'graveyardCardTypesEach',
+          },
+        },
+      ],
+    });
+    const result = evaluateCard(crusader, WEIGHTS);
+    expect(result.score).toBeGreaterThan(0);
+    expect(result.components.find((c) => c.name === 'statSurplus')).toBeUndefined();
+  });
+
+  it('prices Jace, Architect of Thought loyalty profiles positively instead of 0.00', () => {
+    const jace = parseCard({
+      kind: 'planeswalker',
+      id: 'rtr-jace-architect-of-thought',
+      name: 'Jace, Architect of Thought',
+      rarity: 'mythic',
+      set: { code: 'RTR', collectorNumber: 44 },
+      manaCost: mana({ generic: 2, U: 2 }),
+      colors: ['U'],
+      supertypes: ['legendary'],
+      subtypes: ['Jace'],
+      startingLoyalty: 4,
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: mana({}), tapSelf: false, sacrificeSelf: false },
+          effects: [],
+          loyaltyCost: 1,
+          jaceArchitectProfile: 'attackDebuff',
+        },
+        {
+          kind: 'activated',
+          cost: { mana: mana({}), tapSelf: false, sacrificeSelf: false },
+          effects: [],
+          loyaltyCost: -2,
+          jaceArchitectProfile: 'piles',
+        },
+        {
+          kind: 'activated',
+          cost: { mana: mana({}), tapSelf: false, sacrificeSelf: false },
+          effects: [],
+          loyaltyCost: -8,
+          jaceArchitectProfile: 'searchAndCast',
+        },
+      ],
+    });
+    const result = evaluateCard(jace, WEIGHTS);
+    const abilities = result.components.find((c) => c.name === 'abilities')?.value ?? 0;
+    expect(abilities).toBeGreaterThan(2.5);
+    expect(result.score).toBeGreaterThan(3.0);
+  });
+
+  it('uses scopeAmount for Chandra’s Fury instead of multiplying primary damage across all creatures', () => {
+    const chandrasFury = parseCard({
+      kind: 'instant',
+      id: 'm13-chandras-fury',
+      name: "Chandra's Fury",
+      rarity: 'common',
+      set: { code: 'M13', collectorNumber: 124 },
+      manaCost: mana({ generic: 4, R: 1 }),
+      colors: ['R'],
+      effects: [
+        {
+          kind: 'dealDamage',
+          amount: 4,
+          target: { kind: 'targetPlayerOrPlaneswalker' },
+          scope: 'targetAndPermanentsItsPlayerControls',
+          scopeFilter: { cardTypes: ['creature'] },
+          scopeAmount: 1,
+        },
+      ],
+    });
+    const effect = chandrasFury.effects[0];
+    if (effect === undefined) throw new Error('missing effect');
+    const expectedMagnitude =
+      4 + Math.max(0, WEIGHTS.effectScopeReach.targetAndPermanentsItsPlayerControls - 1) * 1;
+    expect(effectMagnitude(effect, WEIGHTS)).toBeCloseTo(expectedMagnitude, 10);
+    expect(evaluateCard(chandrasFury, WEIGHTS).score).toBeLessThan(2.0);
+  });
+
+  it('measures Ethereal Armor enchantment tally from deck context instead of assuming 3 with 0 other enchantments', () => {
+    const etherealArmor = parseCard({
+      kind: 'enchantment',
+      id: 'rtr-ethereal-armor',
+      name: 'Ethereal Armor',
+      rarity: 'common',
+      set: { code: 'RTR', collectorNumber: 9 },
+      manaCost: mana({ W: 1 }),
+      colors: ['W'],
+      subtypes: ['Aura'],
+      aura: {
+        enchant: 'creature',
+        modifications: [
+          {
+            kind: 'statBonusPer',
+            power: 1,
+            toughness: 1,
+            each: {
+              kind: 'countMatching',
+              filter: { cardTypes: ['enchantment'] },
+              whose: 'you',
+            },
+          },
+          { kind: 'grantKeyword', keyword: 'firstStrike' },
+        ],
+      },
+    });
+    const contextFree = evaluateCard(etherealArmor, WEIGHTS);
+    const emptyDeck = deckContextOf(
+      Array.from({ length: 22 }, (_, i) =>
+        creature({ id: `c-${i}`, name: `Bear ${i}`, power: 2, toughness: 2 }),
+      ),
+      DEFAULT_DECK_BUILD_CONFIG,
+    );
+    const withZeroEnchantments = evaluateCard(etherealArmor, WEIGHTS, emptyDeck);
+    expect(withZeroEnchantments.score).toBeLessThan(contextFree.score - 2.0);
   });
 });

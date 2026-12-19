@@ -93,19 +93,33 @@ function evaluatePair(
 }
 
 /**
- * Ranks every pair best-first. Ties fall back to raw depth and then to the
+ * Ranks every pair best-first. Pairs with enough playables to fill `spellCount`
+ * always rank ahead of shallow pairs so a short pair cannot win merely by
+ * omitting negative-scored tail cards. Among shallow pairs, deeper pairs rank
+ * first to minimize off-pair fallback. Ties fall back to raw depth and then to
  * canonical WUBRG pair order, so the winner is a pure function of the pool.
  */
 export function rankColorPairs(
   evaluations: readonly PoolCard[],
   spellCount: number,
 ): readonly ColorPairEvaluation[] {
-  return COLOR_PAIRS.map((pair) => evaluatePair(evaluations, pair, spellCount)).sort(
-    (a, b) =>
+  return COLOR_PAIRS.map((pair) => evaluatePair(evaluations, pair, spellCount)).sort((a, b) => {
+    const aLegal = a.playableCount >= spellCount;
+    const bLegal = b.playableCount >= spellCount;
+    if (aLegal !== bLegal) return aLegal ? -1 : 1;
+    if (!aLegal) {
+      return (
+        b.playableCount - a.playableCount ||
+        b.topScore - a.topScore ||
+        (PAIR_RANK.get(a.key) ?? 0) - (PAIR_RANK.get(b.key) ?? 0)
+      );
+    }
+    return (
       b.topScore - a.topScore ||
       b.playableCount - a.playableCount ||
-      (PAIR_RANK.get(a.key) ?? 0) - (PAIR_RANK.get(b.key) ?? 0),
-  );
+      (PAIR_RANK.get(a.key) ?? 0) - (PAIR_RANK.get(b.key) ?? 0)
+    );
+  });
 }
 
 /**

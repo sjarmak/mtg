@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const STOP_GRACE_MS = 5_000;
 export function runProbeProcess(
   command: string,
   args: readonly string[],
@@ -26,14 +27,20 @@ export function runProbeProcess(
     let stdout = '';
     let stderr = '';
     let error: string | null = null;
-    const stop = (): void => {
+    const signalGroup = (signal: NodeJS.Signals): void => {
       if (child.pid === undefined) return;
       try {
-        process.kill(-child.pid, 'SIGKILL');
+        process.kill(-child.pid, signal);
       } catch (cause) {
         if ((cause as NodeJS.ErrnoException).code !== 'ESRCH')
           error = `Probe cleanup failed: ${String(cause)}`;
       }
+    };
+    let grace: NodeJS.Timeout | undefined;
+    const stop = (): void => {
+      if (grace !== undefined) return;
+      signalGroup('SIGTERM');
+      grace = setTimeout(() => signalGroup('SIGKILL'), STOP_GRACE_MS);
     };
     const timer = setTimeout(() => {
       error = `Probe process exceeded ${String(options.timeoutMs)}ms`;
@@ -54,6 +61,8 @@ export function runProbeProcess(
     child.on('exit', stop);
     child.on('close', (code) => {
       clearTimeout(timer);
+      clearTimeout(grace);
+      signalGroup('SIGKILL');
       resolveResult({ code, stdout, stderr, error });
     });
   });

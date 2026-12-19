@@ -26,19 +26,8 @@ import type {
   StaticScope,
   TriggerCondition,
 } from '@mtg/dsl';
-import {
-  ALL_EFFECT_KINDS,
-  CARD_KINDS,
-  EFFECT_SCOPES,
-  KEYWORD_ABILITY_KINDS,
-  KEYWORDS,
-  STATIC_SCOPES,
-  TriggerConditionSchema,
-} from '@mtg/dsl';
 import { DEFAULT_EFFECT_VALUE, DEFAULT_REMOVAL_SATURATION, DEFAULT_TOP_END_REACHABILITY } from './evaluate';
 import type { CurveBucket, CurveHistogram } from './curve-bucket';
-import { CURVE_BUCKETS, curveTotal } from './curve-bucket';
-import { checkUnknownConfigKeys } from './config-unknown-keys';
 
 /**
  * What one spell-effect primitive is worth: a flat part and a rate.
@@ -549,6 +538,18 @@ export interface CardScoreWeights {
    */
   readonly activationTapFactor: number;
   /**
+   * The most uses an ability whose cost sacrifices or exiles its own permanent
+   * can be credited with. CR 602.2a pays that cost on activation and moves the
+   * permanent, so the ability happens at most once; `activationRate` caps
+   * `activationUseCount` at this rather than replacing it.
+   *
+   * 1 is the rule, not a measurement. It is a weight only so an attribution
+   * sweep can neutralize the clamp the way it neutralizes every other
+   * activation term (mtg-lab issue 272); a config that is not running such a
+   * sweep has no reason to state it.
+   */
+  readonly sacrificeSelfUseCap: number;
+  /**
    * Score subtracted per point of mana in the activation cost, per use. The
    * mana is real and it is spent on the turn the ability is used, so a cheap
    * repeatable ability and an expensive one are not the same card.
@@ -1038,6 +1039,55 @@ export const DEFAULT_KEYWORD_ABILITY_VALUE: Readonly<Record<KeywordAbility['kind
   cascade: { flat: 0, perPower: 0, bodyShare: 0 },
   // Affinity changes the casting cost, not the value of the permanent in play.
   artifactAffinity: { flat: 0, perPower: 0, bodyShare: 0 },
+  livingWeapon: { flat: 0, perPower: 0, bodyShare: 0 },
+  persist: { flat: 0, perPower: 0, bodyShare: 0 },
+  undying: { flat: 0, perPower: 0, bodyShare: 0 },
+  suspend: { flat: 0, perPower: 0, bodyShare: 0 },
+  fear: { flat: 0.72, perPower: 0.09, bodyShare: 0 },
+  evoke: { flat: 0, perPower: 0, bodyShare: 0 },
+  renown: { flat: 0, perPower: 0, bodyShare: 0 },
+  evolve: { flat: 0, perPower: 0, bodyShare: 0 },
+  graft: { flat: 0, perPower: 0, bodyShare: 0 },
+  wither: { flat: 0.25, perPower: 0.05, bodyShare: 0 },
+  echo: { flat: 0, perPower: 0, bodyShare: 0 },
+  vanishing: { flat: 0, perPower: 0, bodyShare: 0 },
+  ninjutsu: { flat: 0.3, perPower: 0, bodyShare: 0 },
+  champion: { flat: 0, perPower: 0, bodyShare: 0 },
+  hideaway: { flat: 0.5, perPower: 0, bodyShare: 0 },
+  bushido: { flat: 0.35, perPower: 0, bodyShare: 0.1 },
+  toxic: { flat: 0.3, perPower: 0, bodyShare: 0 },
+  soulshift: { flat: 0.25, perPower: 0, bodyShare: 0 },
+  flanking: { flat: 0.25, perPower: 0, bodyShare: 0 },
+  shadow: { flat: 0.4, perPower: 0.1, bodyShare: 0 },
+  horsemanship: { flat: 0.55, perPower: 0.15, bodyShare: 0 },
+  skulk: { flat: 0.25, perPower: 0, bodyShare: 0 },
+  mentor: { flat: 0.35, perPower: 0.05, bodyShare: 0 },
+  training: { flat: 0.3, perPower: 0, bodyShare: 0 },
+  splitSecond: { flat: 0.2, perPower: 0, bodyShare: 0 },
+  forMirrodin: { flat: 1.5, perPower: 0, bodyShare: 0 },
+  jobSelect: { flat: 1.0, perPower: 0, bodyShare: 0 },
+  daybound: { flat: 0.15, perPower: 0, bodyShare: 0 },
+  nightbound: { flat: 0.15, perPower: 0, bodyShare: 0 },
+  ascend: { flat: 0.25, perPower: 0, bodyShare: 0 },
+  afterlife: { flat: 0.45, perPower: 0, bodyShare: 0 },
+  myriad: { flat: 0.35, perPower: 0.05, bodyShare: 0 },
+  mobilize: { flat: 0.45, perPower: 0, bodyShare: 0 },
+  offspring: { flat: 0.4, perPower: 0, bodyShare: 0 },
+  squad: { flat: 0.4, perPower: 0, bodyShare: 0 },
+  partner: { flat: 0.1, perPower: 0, bodyShare: 0 },
+  cumulativeUpkeep: { flat: -0.3, perPower: 0, bodyShare: 0 },
+  devour: { flat: 0.35, perPower: 0, bodyShare: 0 },
+  exploit: { flat: 0.25, perPower: 0, bodyShare: 0 },
+  foretell: { flat: 0.3, perPower: 0, bodyShare: 0 },
+  annihilator: { flat: 0, perPower: 0, bodyShare: 0 },
+  dredge: { flat: 0, perPower: 0, bodyShare: 0 },
+  tribute: { flat: 0, perPower: 0, bodyShare: 0 },
+  haunt: { flat: 0, perPower: 0, bodyShare: 0 },
+  afflict: { flat: 0, perPower: 0, bodyShare: 0 },
+  crew: { flat: 0, perPower: 0, bodyShare: 0 },
+  morph: { flat: 0, perPower: 0, bodyShare: 0 },
+  hexproofFrom: { flat: 0.4, perPower: 0.1, bodyShare: 0.1 },
+  ward: { flat: 0, perPower: 0, bodyShare: 0 },
 };
 
 /**
@@ -1051,6 +1101,7 @@ export const DEFAULT_KEYWORD_ABILITY_VALUE: Readonly<Record<KeywordAbility['kind
  */
 export const DEFAULT_EFFECT_SCOPE_REACH: Readonly<Record<EffectScope, number>> = {
   creaturesThatPlayerControls: 3,
+  permanentsThatPlayerControls: 4,
   // Lower, and for a reason that is not board width: a hand mid-game holds a
   // few cards and only some of them are creatures. Two is the creature share of
   // a Limited hand at the turn a seven-mana sorcery is cast, which is the same
@@ -1064,9 +1115,14 @@ export const DEFAULT_EFFECT_SCOPE_REACH: Readonly<Record<EffectScope, number>> =
   // the sum of the two one-graveyard estimates; the hand-authored scope never
   // enters a generated role, but the evaluator's scope table remains total.
   creatureCardsInAllGraveyards: 4,
+  artifactAndEnchantmentCardsInAllGraveyards: 4,
   // The chosen player or planeswalker is one body, followed by the same
   // assumed three-creature board as the targeted-player scope above.
   targetAndPermanentsItsPlayerControls: 4,
+  targetAndCreaturesSharingColor: 3,
+  targetAndCreaturesSharingName: 2,
+  targetAndPermanentsSharingName: 2,
+  yourGraveyardInstantOrSorcery: 2,
   // Three again for all three board sweeps, and the equal figure is the claim
   // worth stating. A symmetric wrath reaches both boards, so counting six would
   // price Day of Judgment as twice Plague Wind — backwards, because half of
@@ -1077,6 +1133,8 @@ export const DEFAULT_EFFECT_SCOPE_REACH: Readonly<Record<EffectScope, number>> =
   allPermanents: 3,
   permanentsYouControl: 3,
   permanentsOpponentsControl: 3,
+  creaturesDefendingPlayerControls: 3,
+  attackingCreatures: 2,
 };
 
 export const DEFAULT_STATIC_SCOPE_REACH: Readonly<Record<StaticScope, number>> = {
@@ -1188,6 +1246,9 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // to die, so the measured ordinary death rate is the least speculative
   // baseline until a reference corpus provides its own denominator.
   enchantedCreatureDies: 0.463,
+  enchantedPermanentLeavesBattlefield: 0.463,
+  selfPutIntoGraveyardFromLibrary: 0.2,
+  oneOrMoreControlledCreaturesAttack: 1.2,
   // Unmeasured. It additionally needs the enchanted land to be used.
   enchantedLandBecomesTapped: 1.0,
   // Unmeasured: a source is aimed at less often than it attacks, but spells and
@@ -1199,9 +1260,12 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   controlledCreatureAttacksAlone: 0.802, // pass 1, n=2494
   selfAttacksAlone: 0.802,
   selfAndThreeOthersAttack: 0.25,
+  selfAndTwoOthersAttack: 0.25,
+  selfBecomesUntapped: 0.25,
   selfDealsCombatDamageToCreature: 0.274, // pass 1, n=1321
   beginningOfYourUpkeep: 2.511, // probe, n=2671
   beginningOfEachPlayersUpkeep: 5.022, // derived = 2 x beginningOfYourUpkeep
+  beginningOfEachPlayersDrawStep: 0,
   beginningOfYourEndStep: 2.708, // probe, n=5349
   // Twice the row above, derived rather than probed: an end step happens on
   // every turn and this member fires on all of them, where "your end step"
@@ -1209,6 +1273,9 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // one, and it is marked as such — no card in the flagship prints this
   // condition either, so no pass has a denominator for it.
   beginningOfEndStep: 5.416, // derived = 2 x beginningOfYourEndStep
+  selfBecomesMonstrous: 1,
+  selfBecomesRenowned: 1,
+  controlledCreatureBecomesRenowned: 1,
   // The only guess left. No card in the flagship prints it, so no pass has a
   // denominator for it; it stays where `mtg-suy7` put it, above
   // `anotherControlledCreatureEnters` because a land drop counts for this one
@@ -1228,6 +1295,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   anotherCreatureEnters: 2.78,
   controlledCreatureDies: 0.463,
   youCastSpell: 1.662, // probe, n=1683
+  youCastThisSpell: 1,
   // Unmeasured heuristic for this authored-only condition.
   youCastSpellTargetingSelf: 0.5,
   youCastInstantOrSorcery: 0.251, // probe, n=13673
@@ -1241,12 +1309,66 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // card carrying it is an Aura, so the source itself is not the attacker or
   // blocker counted by the neighboring rows.
   enchantedCreatureAttacksOrBlocks: 1.602, // derived = selfAttacks + selfBlocks
+  // Unmeasured: the attack half of the neighboring derived row, and a sacrifice is rarer than a death.
+  enchantedCreatureAttacks: 0.9,
+  enchantedCreatureBlocks: 0.7,
+  enchantedCreatureIsDealtDamage: 0.8,
+  enchantedPlayerUpkeep: 1.5,
+  enchantedPlayerCastsInstantOrSorcery: 1.0,
+  selfTransformsInto: 0.7,
+  selfEntersOrTransformsInto: 1.3,
+  aPlayerLosesTheGame: 0.1,
+  subtypeCreatureDealsDamageToYou: 0.3,
+  creatureEntersFromYourGraveyard: 0.5,
+  selfSacrificed: 0.1,
+  selfIsCycled: 0.6,
+  youExertACreature: 0.6,
+  enchantedPermanentBecomesTapped: 0.8,
+  combatDamageDealtToYouOrPlaneswalkerYouControl: 0.6,
+  opponentDealtDamageBySpellOrPlaneswalkerYouControl: 0.6,
+  permanentDealsDamageToYou: 0.6,
+  opponentCastsSpell: 0.7,
+  youSacrificeAnotherPermanent: 0.45,
+  artifactPutIntoOpponentGraveyardFromBattlefield: 0.35,
+  nontokenCreatureDies: 0.6,
+  nontokenCreaturePutIntoYourGraveyardFromBattlefield: 0.45,
+  opponentLandEnters: 0.7,
+  equippedCreatureBecomesBlocked: 0.45,
+  equipmentBecomesUnattached: 0.1,
+  aPlayerCastsInstantOrSorceryTargetingSingleSubtype: 0.25,
+  opponentDealtDamageByControlledSource: 0.3,
+  opponentShufflesLibrary: 0.3,
+  controlledSpellOrAbilityCountersSpell: 0.25,
+  cardPutIntoYourGraveyardFromAnywhere: 0.8,
+  cardPutIntoOpponentsGraveyardFromAnywhere: 0.8,
+  controlledSourceDealsDamageToOpponent: 0.6,
+  selfDealsDamageToOpponent: 0.45,
+  controlledCreatureDealsCombatDamageToCreature: 0.5,
+  beginningOfEachOpponentsEndStep: 0.5,
+  beginningOfEachPlayersEndStep: 1.0,
+  enchantedCreatureDealsCombatDamageToPlayer: 0.45,
+  controlledInstantOrSorcerySameNameInGraveyard: 0.2,
+  equippedCreatureDealsCombatDamageToPlayer: 0.46,
+  equippedCreatureIsDealtDamage: 0.46,
+  equippedCreatureDies: 0.46,
+  equippedCreatureAttacksAlone: 0.45,
   // Unmeasured. Ordinary creatures block one attacker, so the pair-shaped
   // wording and the unqualified wording share a first estimate; unlimited
   // blocks make this one fire more often and the first reference sweep that
   // exercises them should replace the estimate.
   selfBlocksCreature: 0.381,
   selfBlocksOrIsBlockedByGreaterPower: 0.091, // pass 1, n=10839
+  selfEntersFromGraveyard: 0.1,
+  selfBecomesBlockedByCreature: 0.25,
+  selfAttacksOrBlocks: 0.45,
+  controlledCreatureAttacks: 0.6,
+  opponentLosesLife: 0.45,
+  controlledCreatureBecomesTargetOfInstantOrSorcerySpell: 0.2,
+  equippedCreatureAttacks: 0.4,
+  enchantedCreatureBecomesTargetOfSpell: 0.15,
+  // Unmeasured. Wider than the greater-power pairing it generalizes, so it is
+  // priced above it until a sweep replaces the estimate.
+  selfBlocksOrIsBlockedByCreature: 0.12,
   youGainLife: 0.112, // probe, n=4411
   // Unmeasured. A draw engine can make this repeat, but an isolated card scorer
   // cannot assume one; keep it near the measured life-gain trigger until the
@@ -1259,6 +1381,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // flagship prints it, so no pass has a denominator for it; the first sweep
   // that runs a Titan replaces this line with a measurement.
   selfEntersOrAttacks: 2.221,
+  youCreatureCardsPutIntoGraveyardFromLibrary: 0.5,
   // The M11 artifact cycle. Unmeasured: no card in the flagship prints any of
   // the five, so no pass has a denominator. Placed above `youCastSpell`'s 1.662
   // because this one counts both seats' spells rather than one, and a color
@@ -1277,12 +1400,31 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // 1.39, which is this event with the power clause dropped. Halved, because
   // roughly half the creatures a built deck plays are under power 3.
   anotherControlledCreatureWithPowerThreeOrGreaterEnters: 0.7,
+  controlledCreatureWithPowerFourOrGreaterEnters: 0.7,
+  anotherControlledCreatureSubtypeEnters: 0.4,
   // Unmeasured. An opposing discard is less controllable than the source
   // controller's own draw, but one batch may fire it more than once.
   opponentDiscardsCard: 0.15,
+  aPlayerTapsLandForMana: 0,
   selfPlusOnePlusOneCounterRemoved: 0,
   creatureAttacksYouOrPlaneswalkerYouControl: 0,
   selfIsDealtDamage: 0,
+  selfDiesDuringCombat: 0,
+  enchantedPermanentPutIntoGraveyard: 0,
+  beginningOfEnchantedPermanentsControllersUpkeep: 0,
+  landWithLinkedExileNameEntersUnderOpponent: 0,
+  youTapLandForMana: 0,
+  opponentTapsLandForMana: 0,
+  landAbilityAddsChosenColorMana: 0,
+  youCastPhyrexianSpell: 0,
+  youAreDealtDamage: 0,
+  youBecomeTargetOfSpell: 0,
+  opponentSacrificesNontokenPermanent: 0,
+  playerSacrificesCreature: 0,
+  playerCastsSpellOfChosenColor: 0,
+  creatureWithFlyingAttacks: 0,
+  oneOrMoreCreaturesAttack: 0,
+  controlledCreatureWithPowerAtMostAttacks: 0,
 };
 
 export const DEFAULT_SCORE_WEIGHTS: CardScoreWeights = {
@@ -1316,6 +1458,7 @@ export const DEFAULT_SCORE_WEIGHTS: CardScoreWeights = {
   triggerFireCount: DEFAULT_TRIGGER_FIRE_COUNT,
   activationUseCount: 0.655, // pass 1, n=23406 plain paid arrivals (outlets excluded, mtg-vm54)
   activationTapFactor: 0.397, // pass 1, n=2199
+  sacrificeSelfUseCap: 1, // CR 602.2a: the cost moves the permanent, so one use
   activationCostPerMana: 0.35,
   equipHostCount: 0.684, // pass 1, n=27884
   auraCombatDenialShare: 0.5,
@@ -1359,214 +1502,7 @@ export const DEFAULT_DECK_BUILD_CONFIG: DeckBuildConfig = {
   set: null,
 };
 
-function mergeNumberRecord<K extends string>(
-  base: Readonly<Record<K, number>>,
-  keys: readonly K[],
-  override: Partial<Record<K, number>> | undefined,
-): Readonly<Record<K, number>> {
-  if (override === undefined) return base;
-  const merged = {} as Record<K, number>;
-  for (const key of keys) {
-    const value = override[key];
-    merged[key] = value ?? base[key];
-  }
-  return merged;
-}
-
-/**
- * An override replaces a primitive's whole price rather than half of it.
- *
- * `mergeNumberRecord`'s per-key merge is wrong here for the reason
- * `exileTarget` states in the table above: a base and a rate are two halves of
- * one decision, and a caller who moves one without the other has silently
- * repriced the card. Stating both is the cost of overriding either.
- */
-function mergeEffectValue(
-  base: Readonly<Record<AnyEffectKind, EffectWeight>>,
-  override: Partial<Record<AnyEffectKind, EffectWeight>> | undefined,
-): Readonly<Record<AnyEffectKind, EffectWeight>> {
-  if (override === undefined) return base;
-  const merged = {} as Record<AnyEffectKind, EffectWeight>;
-  for (const kind of ALL_EFFECT_KINDS) {
-    merged[kind] = override[kind] ?? base[kind];
-  }
-  return merged;
-}
-
-/**
- * A keyword ability's override replaces its whole price, for
- * `mergeEffectValue`'s reason and one more of its own.
- *
- * `KeywordAbilityWeight`'s three parts are three halves of one decision the way
- * `EffectWeight`'s two are, and a per-key merge would let a caller move
- * `doubleStrike`'s `perPower` while `flat` kept paying `firstStrike`'s base.
- * The extra reason is that the parts are not independent even in principle: a
- * row that states `bodyShare` states `perPower: 0` *because* the ability scales
- * on survival rather than on combat, and a merge that carried a stale
- * `perPower` through would price it on both at once.
- */
-function mergeKeywordAbilityValue(
-  base: Readonly<Record<KeywordAbility['kind'], KeywordAbilityWeight>>,
-  override: Partial<Record<KeywordAbility['kind'], KeywordAbilityWeight>> | undefined,
-): Readonly<Record<KeywordAbility['kind'], KeywordAbilityWeight>> {
-  if (override === undefined) return base;
-  const merged = {} as Record<KeywordAbility['kind'], KeywordAbilityWeight>;
-  for (const kind of KEYWORD_ABILITY_KINDS) {
-    merged[kind] = override[kind] ?? base[kind];
-  }
-  return merged;
-}
-
-function mergeCurve(base: CurveHistogram, override: Partial<CurveHistogram> | undefined): CurveHistogram {
-  if (override === undefined) return base;
-  const merged = {} as Record<CurveBucket, number>;
-  for (const bucket of CURVE_BUCKETS) {
-    merged[bucket] = override[bucket] ?? base[bucket];
-  }
-  return merged;
-}
-
-function mergeWeights(overrides: CardScoreWeightsInput | undefined): CardScoreWeights {
-  const base = DEFAULT_SCORE_WEIGHTS;
-  if (overrides === undefined) return base;
-  return {
-    creaturePremium: overrides.creaturePremium ?? base.creaturePremium,
-    creatureStatBaselinePerMana: overrides.creatureStatBaselinePerMana ?? base.creatureStatBaselinePerMana,
-    creaturePowerWeight: overrides.creaturePowerWeight ?? base.creaturePowerWeight,
-    creatureToughnessWeight: overrides.creatureToughnessWeight ?? base.creatureToughnessWeight,
-    keywordBase: mergeNumberRecord(base.keywordBase, KEYWORDS, overrides.keywordBase),
-    keywordPowerScale: mergeNumberRecord(base.keywordPowerScale, KEYWORDS, overrides.keywordPowerScale),
-    keywordAbilityValue: mergeKeywordAbilityValue(base.keywordAbilityValue, overrides.keywordAbilityValue),
-    effectValue: mergeEffectValue(base.effectValue, overrides.effectValue),
-    removalPremium: overrides.removalPremium ?? base.removalPremium,
-    removalPremiumActivatedScale: overrides.removalPremiumActivatedScale ?? base.removalPremiumActivatedScale,
-    removalDamageFloor: overrides.removalDamageFloor ?? base.removalDamageFloor,
-    spellManaPenaltyPerMana: overrides.spellManaPenaltyPerMana ?? base.spellManaPenaltyPerMana,
-    instantSpeedPremium: overrides.instantSpeedPremium ?? base.instantSpeedPremium,
-    vanillaArtifactBaseline: overrides.vanillaArtifactBaseline ?? base.vanillaArtifactBaseline,
-    staticScopeReach: mergeNumberRecord(base.staticScopeReach, STATIC_SCOPES, overrides.staticScopeReach),
-    effectScopeReach: mergeNumberRecord(base.effectScopeReach, EFFECT_SCOPES, overrides.effectScopeReach),
-    computedAmountAssumption: overrides.computedAmountAssumption ?? base.computedAmountAssumption,
-    staticSubtypeReachFactor: overrides.staticSubtypeReachFactor ?? base.staticSubtypeReachFactor,
-    protectionLiveBodyShare: overrides.protectionLiveBodyShare ?? base.protectionLiveBodyShare,
-    enabledWhileFactor: overrides.enabledWhileFactor ?? base.enabledWhileFactor,
-    battleBackFaceFactor: overrides.battleBackFaceFactor ?? base.battleBackFaceFactor,
-    costReductionCastShare: mergeNumberRecord(
-      base.costReductionCastShare,
-      CARD_KINDS,
-      overrides.costReductionCastShare,
-    ),
-    restrictedTargetFactor: overrides.restrictedTargetFactor ?? base.restrictedTargetFactor,
-    tolledSpellFactor: overrides.tolledSpellFactor ?? base.tolledSpellFactor,
-    heldTapFactor: overrides.heldTapFactor ?? base.heldTapFactor,
-    triggerFireCount: mergeNumberRecord(
-      base.triggerFireCount,
-      TriggerConditionSchema.options,
-      overrides.triggerFireCount,
-    ),
-    activationUseCount: overrides.activationUseCount ?? base.activationUseCount,
-    activationTapFactor: overrides.activationTapFactor ?? base.activationTapFactor,
-    activationCostPerMana: overrides.activationCostPerMana ?? base.activationCostPerMana,
-    equipHostCount: overrides.equipHostCount ?? base.equipHostCount,
-    auraCombatDenialShare: overrides.auraCombatDenialShare ?? base.auraCombatDenialShare,
-    combatDenialReferencePower: overrides.combatDenialReferencePower ?? base.combatDenialReferencePower,
-    auraControlMultiple: overrides.auraControlMultiple ?? base.auraControlMultiple,
-    planeswalkerActivations: overrides.planeswalkerActivations ?? base.planeswalkerActivations,
-    formatMedianRounds: overrides.formatMedianRounds ?? base.formatMedianRounds,
-    topEndReachability: overrides.topEndReachability ?? base.topEndReachability,
-    removalSaturation: overrides.removalSaturation ?? base.removalSaturation,
-  };
-}
-
-function mergeManaBase(overrides: Partial<ManaBaseConfig> | undefined): ManaBaseConfig {
-  const base = DEFAULT_MANA_BASE_CONFIG;
-  if (overrides === undefined) return base;
-  return {
-    pipWeightByManaValue: overrides.pipWeightByManaValue ?? base.pipWeightByManaValue,
-    minSourcesPerColor: overrides.minSourcesPerColor ?? base.minSourcesPerColor,
-    colorFloorShareThreshold: overrides.colorFloorShareThreshold ?? base.colorFloorShareThreshold,
-    castabilityTarget: overrides.castabilityTarget ?? base.castabilityTarget,
-    openingHandSize: overrides.openingHandSize ?? base.openingHandSize,
-    onThePlay: overrides.onThePlay ?? base.onThePlay,
-  };
-}
-
 /** Spells the deck must find: total size minus the land count. */
 export function spellCount(config: DeckBuildConfig): number {
   return config.deckSize - config.landCount;
-}
-
-/**
- * Merges overrides onto the defaults and validates the result.
- *
- * Config is a boundary: a target curve that does not sum to the spell count, or
- * a priority list that skips a bucket, would silently produce a mis-shaped deck,
- * so both fail loudly here instead. The key set is part of that boundary and
- * used not to be — an override this function does not read was simply never
- * read, which is the one failure that returns the answer a null result looks
- * like. `checkUnknownConfigKeys` refuses it by name, and names the real path
- * when the key belongs somewhere else in the config.
- */
-export function resolveConfig(input: DeckBuildConfigInput = {}): DeckBuildConfig {
-  checkUnknownConfigKeys(input);
-  const config: DeckBuildConfig = {
-    deckSize: input.deckSize ?? DEFAULT_DECK_BUILD_CONFIG.deckSize,
-    landCount: input.landCount ?? DEFAULT_DECK_BUILD_CONFIG.landCount,
-    minCreatures: input.minCreatures ?? DEFAULT_DECK_BUILD_CONFIG.minCreatures,
-    copyLimit: input.copyLimit ?? DEFAULT_DECK_BUILD_CONFIG.copyLimit,
-    targetCurve: mergeCurve(DEFAULT_TARGET_CURVE, input.targetCurve),
-    curvePriority: input.curvePriority ?? DEFAULT_CURVE_PRIORITY,
-    weights: mergeWeights(input.weights),
-    manaBase: mergeManaBase(input.manaBase),
-    set: input.set ?? null,
-  };
-
-  if (!Number.isInteger(config.deckSize) || config.deckSize <= 0) {
-    throw new Error(`deckBuild config: deckSize must be a positive integer, got ${config.deckSize}`);
-  }
-  if (!Number.isInteger(config.landCount) || config.landCount < 0) {
-    throw new Error(`deckBuild config: landCount must be a non-negative integer, got ${config.landCount}`);
-  }
-  const spells = spellCount(config);
-  if (spells <= 0) {
-    throw new Error(
-      `deckBuild config: landCount ${config.landCount} leaves no room for spells in a ${config.deckSize}-card deck`,
-    );
-  }
-  const curveSum = curveTotal(config.targetCurve);
-  if (curveSum !== spells) {
-    throw new Error(
-      `deckBuild config: targetCurve sums to ${curveSum} but the deck needs ${spells} spells; supply a matching targetCurve`,
-    );
-  }
-  if (!Number.isInteger(config.minCreatures) || config.minCreatures < 0 || config.minCreatures > spells) {
-    throw new Error(
-      `deckBuild config: minCreatures must be an integer in [0, ${spells}], got ${config.minCreatures}`,
-    );
-  }
-  if (config.copyLimit !== null && (!Number.isInteger(config.copyLimit) || config.copyLimit < 1)) {
-    throw new Error(
-      `deckBuild config: copyLimit must be null or a positive integer, got ${String(config.copyLimit)}`,
-    );
-  }
-  const missingBuckets = CURVE_BUCKETS.filter((bucket) => !config.curvePriority.includes(bucket));
-  if (missingBuckets.length > 0) {
-    throw new Error(
-      `deckBuild config: curvePriority must list every bucket; missing ${missingBuckets.join(', ')}`,
-    );
-  }
-  if (config.manaBase.pipWeightByManaValue.length === 0) {
-    throw new Error('deckBuild config: pipWeightByManaValue must have at least one entry');
-  }
-  if (config.manaBase.castabilityTarget <= 0 || config.manaBase.castabilityTarget > 1) {
-    throw new Error(
-      `deckBuild config: castabilityTarget must be in (0, 1], got ${config.manaBase.castabilityTarget}`,
-    );
-  }
-  if (!Number.isInteger(config.manaBase.openingHandSize) || config.manaBase.openingHandSize < 0) {
-    throw new Error(
-      `deckBuild config: openingHandSize must be a non-negative integer, got ${config.manaBase.openingHandSize}`,
-    );
-  }
-  return config;
 }

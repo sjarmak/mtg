@@ -16,16 +16,30 @@ import {
   conditionHolds,
   derivedCharacteristics,
   getObject,
+  hasLandStation,
   hasSubtype,
   landsControlledBy,
   producibleColors,
 } from '@mtg/kernel';
 import type { LandPolicyConfig } from '../config';
+import { controlledColorCounts, momirLandPlayScore, momirTargetLands, shouldClimbPastTarget } from './momir';
 
 type PlayLandAction = Extract<Action, { type: 'playLand' }>;
 type LandCard = Extract<Card, { kind: 'land' }>;
 
-/** Colored pips in hand that the lands already in play cannot produce. */
+/** The player's commander when it is sitting in the command zone, plus its current tax. */
+function commandZoneCommander(
+  state: GameState,
+  player: PlayerId,
+): { readonly card: Card; readonly tax: number } | null {
+  const commander = state.commander;
+  if (commander === undefined) return null;
+  const obj = getObject(state, commander.cards[player]);
+  if (obj.zone !== 'command') return null;
+  return { card: obj.card, tax: 2 * commander.casts[player] };
+}
+
+/** Colored pips in hand (and command zone) that the lands already in play cannot produce. */
 function missingPips(state: GameState, player: PlayerId): Readonly<Record<Color, number>> {
   const producible = new Set<Color>();
   for (const land of landsControlledBy(state, player)) {
@@ -35,22 +49,30 @@ function missingPips(state: GameState, player: PlayerId): Readonly<Record<Color,
     }
   }
   const missing: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const oid of state.players[player].hand) {
-    const card = getObject(state, oid).card;
-    if (card.kind === 'land') continue;
+  const addCardPips = (card: Card): void => {
+    if (card.kind === 'land') return;
     for (const color of COLORS) {
       if (card.manaCost[color] > 0 && !producible.has(color)) missing[color] += card.manaCost[color];
     }
+  };
+  for (const oid of state.players[player].hand) {
+    addCardPips(getObject(state, oid).card);
   }
+  const cmd = commandZoneCommander(state, player);
+  if (cmd !== null) addCardPips(cmd.card);
   return missing;
 }
 
-/** True when something in hand still costs more than the lands we control. */
+/** True when something in hand (or the command zone) still costs more than the lands we control. */
 function hasUncastableCard(state: GameState, player: PlayerId, lands: number): boolean {
   for (const oid of state.players[player].hand) {
     const card = getObject(state, oid).card;
     if (card.kind === 'land') continue;
     if (cardManaValue(card) > lands) return true;
+  }
+  const cmd = commandZoneCommander(state, player);
+  if (cmd !== null && cmd.card.kind !== 'land' && cardManaValue(cmd.card) + cmd.tax > lands) {
+    return true;
   }
   return false;
 }
@@ -77,6 +99,19 @@ function entersTappedNow(
       player,
     );
   }
+  if (entry.kind === 'entersTappedUnlessCondition') {
+    const cond = entry.condition;
+    if (cond.kind === 'opponentsAtLeast') return state.players.length - 1 < cond.count;
+    if (cond.kind === 'anyPlayerLifeAtMost') return !state.players.some((seat) => seat.life <= cond.life);
+    if (cond.kind === 'controlsPlaneswalker') {
+      return !state.battlefield.some(
+        (candidate) =>
+          getObject(state, candidate).controller === player &&
+          getObject(state, candidate).card.kind === 'planeswalker',
+      );
+    }
+    return false;
+  }
   if (entry.kind !== 'entersTappedUnlessControlsLandSubtype') return false;
   return !landsControlledBy(state, player).some((controlled) =>
     entry.landTypes.some((type) => hasSubtype(state, controlled.oid, type)),
@@ -93,17 +128,22 @@ function entersTappedNow(
  */
 function spendableMana(state: GameState, player: PlayerId, mana: number, colors: ReadonlySet<Color>): number {
   const reachable = Array.from({ length: mana + 1 }, (_, spend) => spend === 0);
-  for (const oid of state.players[player].hand) {
-    const card = getObject(state, oid).card;
-    if (card.kind === 'land') continue;
-    if (COLORS.some((color) => card.manaCost[color] > 0 && !colors.has(color))) continue;
-    const cost = manaValue(card.manaCost);
-    if (cost > mana) continue;
-    if (card.manaCost.hasX) return mana;
+  const addSpell = (card: Card, extraCost: number): boolean => {
+    if (card.kind === 'land') return false;
+    if (COLORS.some((color) => card.manaCost[color] > 0 && !colors.has(color))) return false;
+    const cost = manaValue(card.manaCost) + extraCost;
+    if (cost > mana) return false;
+    if (card.manaCost.hasX) return true;
     for (let spend = mana; spend >= cost; spend -= 1) {
       if (reachable[spend - cost]) reachable[spend] = true;
     }
+    return false;
+  };
+  for (const oid of state.players[player].hand) {
+    if (addSpell(getObject(state, oid).card, 0)) return mana;
   }
+  const cmd = commandZoneCommander(state, player);
+  if (cmd !== null && addSpell(cmd.card, cmd.tax)) return mana;
   return reachable.lastIndexOf(true);
 }
 
@@ -116,6 +156,146 @@ function extraManaSpends(state: GameState, player: PlayerId, land: LandCard): bo
     if (color !== 'C') colors.add(color);
   }
   return spendableMana(state, player, mana + 1, colors) > without;
+}
+
+/**
+ * Maximum mana the hand can spend this turn given `mana` total mana and exact
+ * per-color source counts (`sourceCounts`), so multi-pip spells like `{1}{B}{B}`
+ * are only counted when at least two black sources are available.
+ */
+function spendableManaWithCounts(
+  state: GameState,
+  player: PlayerId,
+  mana: number,
+  sourceCounts: Readonly<Record<Color, number>>,
+): number {
+  const reachable = Array.from({ length: mana + 1 }, (_, spend) => spend === 0);
+  const addSpell = (card: Card, extraCost: number): boolean => {
+    if (card.kind === 'land') return false;
+    if (COLORS.some((color) => card.manaCost[color] > sourceCounts[color])) return false;
+    const cost = manaValue(card.manaCost) + extraCost;
+    if (cost > mana) return false;
+    if (card.manaCost.hasX) return true;
+    for (let spend = mana; spend >= cost; spend -= 1) {
+      if (reachable[spend - cost]) reachable[spend] = true;
+    }
+    return false;
+  };
+  for (const oid of state.players[player].hand) {
+    if (addSpell(getObject(state, oid).card, 0)) return mana;
+  }
+  const cmd = commandZoneCommander(state, player);
+  if (cmd !== null && addSpell(cmd.card, cmd.tax)) return mana;
+  return reachable.lastIndexOf(true);
+}
+
+/**
+ * Battle Box / land-station land drop selector.
+ *
+ * Playing from the outside-the-game land station costs no card from hand, so we
+ * always take a land drop while any land remains in the station. Selection
+ * balances three Battle Box priorities:
+ *   1. Fixing stranded colored pips in hand (including multi-pip costs like {W}{W}
+ *      that exceed current controlled sources, weighted higher for nearer-curve spells).
+ *   2. Tempo: playing an untapped basic when +1 untapped mana lets the hand spend
+ *      more mana this turn, versus banking a tapped allied dual when tempo is free.
+ *   3. Broad 5-color coverage so future topdecks from the shared box stay castable.
+ */
+function chooseLandStationDrop(
+  state: GameState,
+  player: PlayerId,
+  options: readonly PlayLandAction[],
+  config: LandPolicyConfig,
+): PlayLandAction {
+  const lands = landsControlledBy(state, player);
+  const landCount = lands.length;
+  const sourceCounts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const untappedCounts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const land of lands) {
+    if (land.card.kind !== 'land') continue;
+    for (const color of land.card.producesMana) {
+      if (color === 'C') continue;
+      sourceCounts[color] += 1;
+      if (!land.tapped) untappedCounts[color] += 1;
+    }
+  }
+  const currentMana = availableMana(state, player);
+  const baselineSpend = spendableManaWithCounts(state, player, currentMana, untappedCounts);
+
+  // Stranded pip need per color: both 0-source colors and multi-pip deficits
+  // (e.g. needing {B}{B} while controlling only one black source), weighted by
+  // how soon the spell can be cast.
+  const strandedNeed: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const totalHandPips: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const addCardNeed = (card: Card): void => {
+    if (card.kind === 'land') return;
+    const mv = cardManaValue(card);
+    const urgency = mv <= landCount + 1 ? 2.5 : mv <= landCount + 2 ? 1.6 : 1.0;
+    for (const color of COLORS) {
+      const pips = card.manaCost[color];
+      if (pips <= 0) continue;
+      totalHandPips[color] += pips;
+      const deficit = pips - sourceCounts[color];
+      if (deficit > 0) {
+        const firstSourceBoost = sourceCounts[color] === 0 ? 1.5 : 1.0;
+        strandedNeed[color] += deficit * urgency * firstSourceBoost;
+      }
+    }
+  };
+  for (const oid of state.players[player].hand) {
+    addCardNeed(getObject(state, oid).card);
+  }
+  const cmd = commandZoneCommander(state, player);
+  if (cmd !== null) addCardNeed(cmd.card);
+
+  const weight = Math.max(1, config.colorNeedWeight);
+  let best = options[0]!;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const option of options) {
+    const obj = getObject(state, option.oid);
+    if (obj.card.kind !== 'land') continue;
+    const land = obj.card;
+    const tapped = entersTappedNow(state, player, land, option.oid);
+    let spendsNow = false;
+    if (!tapped) {
+      const nextCounts = { ...untappedCounts };
+      for (const color of land.producesMana) {
+        if (color !== 'C') nextCounts[color] += 1;
+      }
+      spendsNow = spendableManaWithCounts(state, player, currentMana + 1, nextCounts) > baselineSpend;
+    }
+
+    let colorScore = 0;
+    let newColors = 0;
+    for (const color of land.producesMana) {
+      if (color === 'C') continue;
+      colorScore += strandedNeed[color] * weight;
+      colorScore += totalHandPips[color] * 0.25;
+      if (sourceCounts[color] === 0) {
+        newColors += 1;
+        colorScore += 1.25;
+      } else {
+        colorScore += 0.35 / (sourceCounts[color] + 1);
+      }
+    }
+
+    // Tempo vs dual-sequencing:
+    // - If an untapped land lets us spend more mana RIGHT NOW, reward it strongly.
+    // - Otherwise, prefer spending a tapped dual now so untapped basics stay banked
+    //   for turns where the extra mana unlocks a cast.
+    const tempoScore = spendsNow
+      ? 4.0 * weight
+      : tapped
+        ? (1.2 + (newColors >= 2 ? 0.6 : 0)) * (weight / 2)
+        : 0;
+    const stationBonus = obj.zone === 'landStation' ? 0.05 : 0;
+    const score = colorScore + tempoScore + stationBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      best = option;
+    }
+  }
+  return best;
 }
 
 /**
@@ -135,9 +315,42 @@ export function chooseLandDrop(
   if (first === undefined) return null;
 
   const lands = landsControlledBy(state, player).length;
-  const below = lands < config.saturationLands;
+  const handSize = state.players[player].hand.length;
+  const overflowing = handSize > state.config.maximumHandSize;
+
+  if (state.momir !== undefined) {
+    const target = momirTargetLands(state.momir.pool);
+    const jhoiraTarget = state.momir.jhoiraPool === undefined ? target : Math.min(9, target + 3);
+    const shouldPlay =
+      lands < target ||
+      overflowing ||
+      (handSize >= 2 && (lands < jhoiraTarget || shouldClimbPastTarget(state.momir.pool, lands)));
+    if (!shouldPlay) return null;
+
+    const colorCounts = controlledColorCounts(state, player);
+    let best = first;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (const option of options) {
+      const card = getObject(state, option.oid).card;
+      if (card.kind !== 'land') continue;
+      const score = momirLandPlayScore(colorCounts, card);
+      if (score > bestScore) {
+        bestScore = score;
+        best = option;
+      }
+    }
+    return best;
+  }
+
+  if (hasLandStation(state)) {
+    const hasStationOption = options.some((option) => getObject(state, option.oid).zone === 'landStation');
+    if (hasStationOption) return chooseLandStationDrop(state, player, options, config);
+  }
+
+  const saturationLands =
+    state.commander !== undefined ? Math.max(config.saturationLands, 8) : config.saturationLands;
+  const below = lands < saturationLands;
   const climbing = config.keepDroppingForUncastables && hasUncastableCard(state, player, lands);
-  const overflowing = state.players[player].hand.length > state.config.maximumHandSize;
   if (!below && !climbing && !overflowing) return null;
 
   const missing = missingPips(state, player);

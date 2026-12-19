@@ -24,7 +24,14 @@
  */
 import { effectsFor, manaValue } from '@mtg/dsl';
 import type { Action, AgentView, Decision, ObjectId, Target } from '@mtg/kernel';
-import { spellAwaitingMay, stackAwaitingUnless, triggerOnStack } from '@mtg/kernel';
+import {
+  controllerOf,
+  spellAwaitingMay,
+  stackAwaitingUnless,
+  toughnessOf,
+  triggerOnStack,
+  tryObject,
+} from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
 import { scoreEffectTargets } from './target';
 
@@ -48,6 +55,17 @@ function targetValue(
 ): number {
   const pending = triggerOnStack(view.state, oid);
   if (pending === null) return 0;
+  if (pending.entry.haunt !== undefined) {
+    const target = targets[0];
+    if (target?.kind !== 'permanent') return 0;
+    const object = tryObject(view.state, target.oid);
+    if (object === undefined) return 0;
+    const remainingToughness = Math.max(1, toughnessOf(view.state, target.oid) - object.damage);
+    const own = controllerOf(view.state, target.oid) === view.player;
+    // Haunt pays off when the haunted creature dies: prefer fragile creatures (low remaining
+    // toughness) and slightly prefer our own small/token creatures we can chump or sacrifice.
+    return 10 - remainingToughness + (own && object.token ? 1 : 0) + (own ? 0.25 : 0);
+  }
   // The trigger's own source, which is what a fight on an enters trigger
   // fights with; every other primitive ignores it. `pending.source` and not
   // `oid`: `oid` identifies the *stack entry*, which is not a game object and
@@ -58,7 +76,7 @@ function targetValue(
   return scoreEffectTargets(
     view.state,
     view.player,
-    pending.ability.effects,
+    pending.effects,
     targets,
     config.cast,
     config.target,
@@ -212,6 +230,63 @@ export function answerUnless(
   decision: UnlessDecision,
 ): AnswerUnlessAction {
   const pending = stackAwaitingUnless(view.state);
+  if (pending !== null && pending.entry.oid === decision.oid && pending.kind === 'ward') {
+    const life = view.state.players[view.player].life;
+    if (decision.lifeCost !== undefined && life <= decision.lifeCost + 2) {
+      return { type: 'answerUnless', player: view.player, oid: decision.oid, pay: false };
+    }
+    const cost =
+      manaValue(decision.cost) * config.target.tollManaWeight +
+      (decision.lifeCost ?? 0) * 0.6 +
+      (decision.discardCards ?? 0) * 2.2;
+    let spellValue = 2.5;
+    if (pending.triggeringEntry.ability === null) {
+      const spellObj = tryObject(view.state, pending.triggeringEntry.oid);
+      const card = pending.triggeringEntry.copiedSpell?.card ?? spellObj?.card;
+      if (card !== undefined) {
+        const effects = effectsFor(card, pending.triggeringEntry.mode);
+        const stateWithoutTriggering = {
+          ...view.state,
+          stack: view.state.stack.filter((entry) => entry.oid !== pending.triggeringEntry.oid),
+        };
+        const scored =
+          effects.length > 0
+            ? scoreEffectTargets(
+                stateWithoutTriggering,
+                view.player,
+                effects,
+                pending.triggeringEntry.targets,
+                config.cast,
+                config.target,
+                config.race,
+                0,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                false,
+              )
+            : 0;
+        const baseFloor = card.kind === 'land' ? 2 : manaValue(card.manaCost) + 1.5;
+        spellValue = Math.max(scored, baseFloor) + config.target.cardDrawValue;
+      }
+    }
+    return {
+      type: 'answerUnless',
+      player: view.player,
+      oid: decision.oid,
+      pay: spellValue > cost,
+    };
+  }
+  if (decision.lifeCost !== undefined) {
+    const life = view.state.players[view.player].life;
+    return {
+      type: 'answerUnless',
+      player: view.player,
+      oid: decision.oid,
+      pay: life > decision.lifeCost + 4,
+    };
+  }
   const denied =
     pending === null || pending.entry.oid !== decision.oid || pending.kind !== 'spell'
       ? 0

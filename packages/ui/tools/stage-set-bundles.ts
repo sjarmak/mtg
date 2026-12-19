@@ -65,6 +65,8 @@ import type { CachedSetArt, StagedSetArt } from './stage-set-art';
 import { DEFAULT_WEB_RASTER_CACHE_DIR } from './web-raster';
 import { printedCardIdsOf, surfaceIdsOf } from './set-surfaces';
 import { choosePreconFile, PRECON_FILENAME, preconCandidatesFor } from './stage-precons';
+import { stageNativeLimited } from './stage-native-limited';
+import { stageNativeConstructed } from './stage-native-constructed';
 import {
   isPrintedReferenceDocument,
   loadReferencePrintingCorpus,
@@ -440,6 +442,7 @@ export async function stageSetBundles(
 
   const taken = new Set<string>();
   const bundles: StagedBundle[] = [];
+  const refused = [...library.refused];
   let selected: string | null = null;
   let referenceCorpus: ReturnType<typeof loadReferencePrintingCorpus> | null = null;
 
@@ -479,6 +482,11 @@ export async function stageSetBundles(
     if (precons.chosen !== null) writeFileSync(join(dir, PRECON_FILENAME), precons.chosen.json, 'utf8');
 
     const identity = identityOf(entry.set.json);
+    const qualification =
+      identity.origin === 'official' ? stageNativeLimited(entry.set) : { modes: [], refused: [] };
+    refused.push(...qualification.refused);
+    const constructed = await stageNativeConstructed(entry.set, identity.code, repoRoot, dir);
+    if (constructed.refusal !== undefined) refused.push(constructed.refusal);
     bundles.push({
       art,
       row: {
@@ -489,6 +497,10 @@ export async function stageSetBundles(
         cardCount: entry.set.cardCount,
         reduced: identity.reduced,
         origin: identity.origin,
+        ...(qualification.modes.length === 0 ? {} : { nativeLimitedModes: [...qualification.modes] }),
+        ...(constructed.filename === undefined
+          ? {}
+          : { nativeConstructedInventoryUrl: `${url}/${constructed.filename}` }),
         setUrl: `${url}/set.json`,
         ...(art.status === 'staged' || art.status === 'reference'
           ? { artUrl: `${url}/${ART_MANIFEST_FILENAME}` }
@@ -507,7 +519,7 @@ export async function stageSetBundles(
     sets: bundles.map((bundle) => bundle.row),
   };
   writeFileSync(join(root, 'index.json'), `${JSON.stringify(index, null, 2)}\n`, 'utf8');
-  return { index, bundles, refused: library.refused };
+  return { index, bundles, refused };
 }
 
 /**

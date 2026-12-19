@@ -79,24 +79,22 @@ export const PLAY_LAN_START_BLURB =
 export const PLAY_LAN_DRAFT_LABEL = 'Draft against each other';
 export const PLAY_LAN_DRAFT_OPENING_LABEL = 'Dealing the packs';
 
-/** What the second button does instead, said as the difference it makes. */
-export const PLAY_LAN_ROOM_BLURB =
-  'Or open a sealed pool each: you both build a deck from your own pool, and the game ' +
-  'starts once you have both sent one.';
-
-/** What the third button does, said as the difference from the second. */
-export const PLAY_LAN_DRAFT_BLURB =
-  'Or draft for it: you both pick a card at a time out of the same packs, and build out ' +
-  'of what you took when the packs run out.';
-
 /** What to run, when nothing on this origin is a lab that can deal one. */
 export const PLAY_LAN_BLURB =
   'This page is not being served by a lab that can deal a table. Run `npm run play` in ' +
   'this folder and open the page it starts.';
 
+/** What the standalone native app says when no lab server can deal a LAN table. */
+export const PLAY_LAN_NATIVE_BLURB =
+  "Local network play isn't available in this standalone build yet. Switch to Against a bot to play on this device.";
+
 /** What a page says when a table was already dealt from a terminal. */
 export const PLAY_LAN_RUNNING =
   'A table is already running on this machine. Open the seat link `npm run netplay` printed.';
+
+function isNativeApp(): boolean {
+  return typeof (globalThis as { readonly __TAURI__?: unknown }).__TAURI__ !== 'undefined';
+}
 
 function CopyCommand(): ReactElement {
   const [copied, setCopied] = useState(false);
@@ -146,23 +144,19 @@ function StartButton(props: StartButtonProps): ReactElement {
 interface Press {
   readonly label: string;
   readonly busyLabel: string;
-  readonly blurb: string | null;
   readonly start: (base: string) => Promise<TableStart>;
 }
 
-/** The one press each kind of section draws, and what it says under it. */
 const PRESSES: Readonly<Record<LanKind, Press>> = {
-  table: { label: PLAY_LAN_START_LABEL, busyLabel: PLAY_LAN_DEALING_LABEL, blurb: null, start: startTable },
+  table: { label: PLAY_LAN_START_LABEL, busyLabel: PLAY_LAN_DEALING_LABEL, start: startTable },
   room: {
     label: PLAY_LAN_ROOM_LABEL,
     busyLabel: PLAY_LAN_ROOM_OPENING_LABEL,
-    blurb: PLAY_LAN_ROOM_BLURB,
     start: startRoom,
   },
   draft: {
     label: PLAY_LAN_DRAFT_LABEL,
     busyLabel: PLAY_LAN_DRAFT_OPENING_LABEL,
-    blurb: PLAY_LAN_DRAFT_BLURB,
     start: startDraft,
   },
 };
@@ -203,9 +197,6 @@ function StartTable(props: StartTableProps): ReactElement {
       { className: 'mtg-toolbar' },
       createElement(StartButton, { label: press.label, busyLabel: press.busyLabel, busy, onPress }),
     ),
-    press.blurb === null
-      ? null
-      : createElement('p', { className: 'mtg-playsection__blurb' }, renderCopy(press.blurb)),
     problem === null ? null : createElement('p', { className: 'mtg-page-note', role: 'status' }, problem),
   );
 }
@@ -224,9 +215,10 @@ export interface LanSectionProps {
 }
 
 /** What the section says above its controls, for each thing the probe found. */
-function lanBlurb(running: 'none' | 'seated' | 'dealing'): string {
+function lanBlurb(running: 'none' | 'seated' | 'dealing', native: boolean): string {
   if (running === 'dealing') return PLAY_LAN_START_BLURB;
-  return running === 'seated' ? PLAY_LAN_RUNNING : PLAY_LAN_BLURB;
+  if (running === 'seated') return PLAY_LAN_RUNNING;
+  return native ? PLAY_LAN_NATIVE_BLURB : PLAY_LAN_BLURB;
 }
 
 /** What a lab that deals tables but is too old for this section's game is told. */
@@ -250,17 +242,24 @@ export function LanSection(props: LanSectionProps): ReactElement | null {
   const server = useTableServer(props.base);
   const running = server.running;
   if (running === 'asking') return null;
+  if (running === 'dealing' && props.kind !== 'table' && offered(props.kind, server))
+    return createElement(
+      'section',
+      { 'aria-label': PLAY_LAN_LABEL },
+      createElement(StartTable, { base: props.base, kind: props.kind, onSeat: props.onSeat }),
+    );
+  const native = isNativeApp();
   return createElement(
     'section',
     { className: 'mtg-playsection', 'data-boxed': 'true', 'aria-label': PLAY_LAN_LABEL },
     createElement('h2', { className: 'mtg-playsection__title' }, PLAY_LAN_LABEL),
-    createElement('p', { className: 'mtg-playsection__blurb' }, renderCopy(lanBlurb(running))),
+    createElement('p', { className: 'mtg-playsection__blurb' }, renderCopy(lanBlurb(running, native))),
     running !== 'dealing'
       ? null
       : offered(props.kind, server)
         ? createElement(StartTable, { base: props.base, kind: props.kind, onSeat: props.onSeat })
         : createElement('p', { className: 'mtg-page-note', role: 'status' }, lanNotOffered(props.kind)),
-    running === 'none' && canCopy()
+    running === 'none' && !native && canCopy()
       ? createElement('div', { className: 'mtg-toolbar' }, createElement(CopyCommand, null))
       : null,
   );

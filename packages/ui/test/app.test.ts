@@ -12,9 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { App } from '../src/app/App';
+import { readStored, writeStored } from '../src/routes/deck/local-store';
 import type { UiViews } from '../src/app/App';
 import { Shell } from '../src/app/Shell';
 import { LabApp } from '../src/dev/LabApp';
+import { RunSummaryPanels } from '../src/routes/AnalysisRoute';
 import {
   DEFAULT_MODE,
   DEFAULT_SUBS,
@@ -32,6 +34,15 @@ import { uiStyleSheet } from '../src/styles/index';
 import { routeScope, subScope } from '../src/styles/tokens';
 
 afterEach(cleanup);
+
+it('does not mount retired feedback or game-bot switches even with feedback enabled in storage', () => {
+  writeStored('mtg.feedback.enabled', 'true');
+  render(h(App, { views: VIEWS, withStyles: false }));
+  expect(screen.queryByRole('button', { name: /^feedback$/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Report a UI/UX issue' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Strong bot' })).toBeNull();
+  expect(readStored('mtg.feedback.enabled')).toBe('true');
+});
 
 function setHash(hash: string): void {
   const source = hashSource();
@@ -482,14 +493,14 @@ describe('LabApp names the shell after the lab, not the staged set', () => {
       }),
     );
     const mark = await waitFor(() =>
-      within(screen.getByRole('banner')).getByRole('link', { name: 'MTG Lab, Play' }),
+      within(screen.getByRole('banner')).getByRole('link', { name: 'The Taproom, Play' }),
     );
     expect((mark as unknown as { getAttribute(name: string): string | null }).getAttribute('href')).toBe(
       '#/play',
     );
   });
 
-  it('falls back to "MTG Lab" when the staged set has no name', async () => {
+  it('falls back to "The Taproom" when the staged set has no name', async () => {
     stubSetFetch(null);
     render(
       h(LabApp, {
@@ -499,17 +510,112 @@ describe('LabApp names the shell after the lab, not the staged set', () => {
       }),
     );
     await waitFor(() => {
-      expect(screen.getByText('MTG Lab')).toBeTruthy();
+      expect(screen.getByText('The Taproom')).toBeTruthy();
     });
   });
 
-  it('falls back to "MTG Lab" when nothing is staged at all', async () => {
+  it('falls back to "The Taproom" when nothing is staged at all', async () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') }),
     );
     render(h(LabApp, { replayUrl: 'missing.jsonl', cards: EXAMPLE_CARDS }));
     await waitFor(() => {
-      expect(screen.getByText('MTG Lab')).toBeTruthy();
+      expect(screen.getByText('The Taproom')).toBeTruthy();
     });
+  });
+});
+
+describe('native app hygiene on Analysis and top shell bar', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows a consumer-friendly Analysis empty state without CLI commands or report section pills on native Tauri', async () => {
+    vi.stubGlobal('__TAURI__', { core: {} });
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') }),
+    );
+    setHash('#/analysis');
+    render(
+      h(LabApp, {
+        analysisUrl: 'analysis.json',
+        calibrationUrl: 'calibration.json',
+        evidenceUrl: 'analysis-evidence.json',
+        replayUrl: 'replay.slice.jsonl',
+        cards: EXAMPLE_CARDS,
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('No set report bundled yet')).toBeTruthy();
+    });
+    expect(screen.getByText(/Play matches in The Taproom/)).toBeTruthy();
+    expect(screen.queryByText(/npm run/)).toBeNull();
+    expect(findRendered('.mtg-subnav')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reference calibration' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Is it fair' })).toBeNull();
+  });
+
+  it('shows a consumer-friendly Replay empty state without CLI commands on native Tauri', async () => {
+    vi.stubGlobal('__TAURI__', { core: {} });
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') }),
+    );
+    setHash('#/analysis/replay');
+    render(
+      h(LabApp, {
+        eventLogUrl: 'replay.events.jsonl',
+        cards: EXAMPLE_CARDS,
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText('No replay recorded yet')).toBeTruthy();
+    });
+    expect(screen.getByText(/Play matches in The Taproom/)).toBeTruthy();
+    expect(screen.queryByText(/npm run/)).toBeNull();
+  });
+
+  it('omits npm CLI commands from RunSummaryPanels on native Tauri', () => {
+    vi.stubGlobal('__TAURI__', { core: {} });
+    render(h(RunSummaryPanels, { state: { status: 'absent' } }));
+    expect(screen.getByText(/Play matches in The Taproom/)).toBeTruthy();
+    expect(screen.queryByText(/npm run/)).toBeNull();
+    cleanup();
+    render(
+      h(RunSummaryPanels, {
+        state: { status: 'elsewhere', belongsTo: 'the flagship set', showing: 'Tideglass Reach' },
+      }),
+    );
+    expect(screen.getByText(/The bundled match log measured the flagship set/)).toBeTruthy();
+    expect(screen.queryByText(/npm run/)).toBeNull();
+  });
+
+  it('tightens the top shell bar and set picker on landscape phones', () => {
+    const css = uiStyleSheet();
+    expect(css).toContain('@media (max-height: 30rem) and (pointer: coarse)');
+    expect(css).toContain('.mtg-shell__bar > .mtg-setpick');
+  });
+
+  it('defaults Customize to Decks on native Tauri while keeping Sets reachable', async () => {
+    vi.stubGlobal('__TAURI__', { core: {} });
+    expect(parseHash('#/customize')).toEqual(routeAt('customize', 'decks'));
+    expect(parseHash('#customize')).toEqual(routeAt('customize', 'decks'));
+    expect(parseHash('#/customize/sets')).toEqual(routeAt('customize', 'sets'));
+
+    setHash('#/play');
+    render(h(App, { views: VIEWS }));
+    fireEvent.click(screen.getByRole('link', { name: 'Customize' }));
+    await waitFor(() => {
+      expect(screen.getByText('customize:decks')).toBeTruthy();
+    });
+    const subNav = screen.getByRole('navigation', { name: 'Customize sections' });
+    expect(within(subNav).getByRole('link', { current: 'page', name: 'Decks' })).toBeTruthy();
+    const setsLink = within(subNav).getByRole('link', { name: 'Sets' });
+    expect(setsLink).toBeTruthy();
+
+    setHash('#/customize/sets');
+    await waitFor(() => {
+      expect(screen.getByText('customize:sets')).toBeTruthy();
+    });
+    expect(within(subNav).getByRole('link', { current: 'page', name: 'Sets' })).toBeTruthy();
   });
 });

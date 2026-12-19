@@ -32,8 +32,11 @@
  */
 
 interface Store {
+  readonly length?: number;
+  key?(index: number): string | null;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 function store(): Store | null {
@@ -43,6 +46,20 @@ function store(): Store | null {
   const partial = found as Partial<Store>;
   if (typeof partial.getItem !== 'function' || typeof partial.setItem !== 'function') return null;
   return found as Store;
+}
+
+/** True when this page has no usable store at all, as opposed to one that throws. */
+export function storeAbsent(): boolean {
+  return store() === null;
+}
+
+/** Undefined means the store could not be read; null means the key is absent. */
+export function inspectStored(key: string): string | null | undefined {
+  try {
+    return store()?.getItem(key);
+  } catch {
+    return undefined;
+  }
 }
 
 /** What is stored under a key, or null when there is nothing or no store at all. */
@@ -58,12 +75,39 @@ export function readStored(key: string): string | null {
 
 /** Writes a key. False means the value is not kept and will not survive a reload. */
 export function writeStored(key: string, value: string): boolean {
-  const kept = store();
-  if (kept === null) return false;
   try {
+    const kept = store();
+    if (kept === null) return false;
     kept.setItem(key, value);
     return true;
   } catch {
     return false;
   }
+}
+
+/** Removes a key if present. Safe when storage is unavailable or restricted. */
+export function removeStored(key: string): void {
+  const kept = store();
+  if (kept === null || typeof kept.removeItem !== 'function') return;
+  try {
+    kept.removeItem(key);
+  } catch {
+    // Ignore storage removal errors in restricted environments.
+  }
+}
+
+/** Lists keys starting with `prefix`, or empty when storage cannot be enumerated. */
+export function listStoredKeys(prefix: string): readonly string[] {
+  const kept = store();
+  if (kept === null || typeof kept.key !== 'function' || typeof kept.length !== 'number') return [];
+  const matches: string[] = [];
+  try {
+    for (let index = 0; index < kept.length; index += 1) {
+      const name = kept.key(index);
+      if (name !== null && name.startsWith(prefix)) matches.push(name);
+    }
+  } catch {
+    return matches;
+  }
+  return matches;
 }

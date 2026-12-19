@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from '../../src/dev/LabApp';
 import { CARDS_LOADING_TITLE, CARDS_UNREADABLE_TITLE } from '../../src/routes/CardsRoute';
@@ -91,6 +91,37 @@ function page(): ReturnType<typeof within> {
 }
 
 describe('the Cards tab names the set it is drawing', () => {
+  it.each([false, true])('retains official origin in the gallery and viewer with art=%s', async (loaded) => {
+    const card = EXAMPLE_CARDS[0]!;
+    stubFetch({
+      'set.json': { set: { name: 'Official fixture', origin: 'official' }, cards: [card] },
+      ...(loaded
+        ? {
+            'art.json': {
+              formatVersion: 2,
+              art: { [card.id]: [{ href: 'fixture.png', alt: 'Fixture art' }] },
+            },
+          }
+        : {}),
+    });
+    setHash('#/cards');
+    const view = render(h(LabApp, { setUrl: 'set.json', artUrl: 'art.json', cards: EXAMPLE_CARDS }));
+    await screen.findByText(card.name);
+    const root = view.container as unknown as { querySelector(selector: string): unknown };
+    const galleryCard = root.querySelector('.mtg-gallery .mtg-card') as {
+      getAttribute(name: string): string | null;
+    };
+    await waitFor(() => expect(galleryCard.getAttribute('data-origin')).toBe('official'));
+    if (loaded) await screen.findByRole('img', { name: 'Fixture art' });
+    fireEvent.click(galleryCard as unknown as HTMLElement);
+    await waitFor(() => {
+      const viewerCard = root.querySelector('.mtg-cardpeek .mtg-card') as {
+        getAttribute(name: string): string | null;
+      } | null;
+      expect(viewerCard?.getAttribute('data-origin')).toBe('official');
+    });
+  });
+
   it('shows no gallery on the first render, then the staged set by name', async () => {
     stubFetch({ 'set.json': SET_DOCUMENT });
     openCards();

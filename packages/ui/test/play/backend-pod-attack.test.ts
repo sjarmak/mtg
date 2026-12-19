@@ -380,6 +380,11 @@ describe('the live table at a pod', () => {
       expect(screen.queryByRole('button', { name: new RegExp(`^${name}\\.`) })).toBeNull();
     }
     fireEvent.click(own);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Casting Emmara, Soul of the Accord' })).getByRole('button', {
+        name: 'Cast Emmara, Soul of the Accord',
+      }),
+    );
     await waitFor(() => expect(cast).toHaveBeenCalledWith('cast-emmara'));
   });
 

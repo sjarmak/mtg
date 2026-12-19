@@ -8,9 +8,9 @@
  * have reached itself.
  */
 import type { Card } from '@mtg/dsl';
-import { BASIC_LANDS } from '@mtg/dsl';
+import { BASIC_LANDS, cardColorIdentity } from '@mtg/dsl';
 import { registerStatics } from './abilities';
-import { NO_COUNTERS, setCounterCount } from './continuous';
+import { NO_COUNTERS, setCounterCount, type Counters } from './continuous';
 import { registerCostModifiers } from './cost';
 import { registerStaticReplacements } from './static-replacements';
 import type { GameEvent } from './events';
@@ -49,6 +49,8 @@ export interface ScenarioPermanent {
   readonly defense?: number | undefined;
   /** Current Battle protector; defaults to the controller for a non-Siege. */
   readonly protector?: PlayerId | undefined;
+  readonly charge?: number | undefined;
+  readonly lore?: number | undefined;
 }
 
 export interface ScenarioSpec {
@@ -58,6 +60,8 @@ export interface ScenarioSpec {
   readonly hands?: readonly [readonly Card[], readonly Card[]] | undefined;
   readonly libraries?: readonly [readonly Card[], readonly Card[]] | undefined;
   readonly graveyards?: readonly [readonly Card[], readonly Card[]] | undefined;
+  readonly landStations?: readonly [readonly Card[], readonly Card[]] | undefined;
+  readonly commanders?: readonly [Card, Card] | undefined;
   readonly active?: PlayerId | undefined;
   readonly turn?: number | undefined;
   /** Per-seat turn history; defaults to alternating turns ending at `active`. */
@@ -66,6 +70,15 @@ export interface ScenarioSpec {
   readonly step?: Step | undefined;
   readonly maximumTurns?: number | undefined;
   readonly maximumHandSize?: number | undefined;
+  readonly triggerOrderStops?: readonly [boolean, boolean] | undefined;
+}
+
+function withCharge(counters: Counters, charge: number | undefined): Counters {
+  return charge === undefined ? counters : setCounterCount(counters, 'charge', charge);
+}
+
+function withLore(counters: Counters, lore: number | undefined): Counters {
+  return lore === undefined ? counters : setCounterCount(counters, 'lore', lore);
 }
 
 function defaultLibrary(): readonly Card[] {
@@ -168,6 +181,7 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
     maximumTurns: spec.maximumTurns ?? DEFAULT_CONFIG.maximumTurns,
     startingPlayer: active,
     startingPlayerSkipsFirstDraw: DEFAULT_CONFIG.startingPlayerSkipsFirstDraw,
+    ...(spec.triggerOrderStops === undefined ? {} : { triggerOrderStops: spec.triggerOrderStops }),
   };
 
   const builder: Builder = { objects: {}, counter: 0 };
@@ -179,17 +193,22 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
         summoningSick: permanent.summoningSick ?? false,
         damage: permanent.damage ?? 0,
         token: permanent.token ?? false,
-        counters:
-          permanent.card.kind === 'battle'
-            ? setCounterCount(NO_COUNTERS, 'defense', permanent.defense ?? permanent.card.defense)
-            : permanent.loyalty === undefined && permanent.card.kind !== 'planeswalker'
-              ? NO_COUNTERS
-              : setCounterCount(
-                  NO_COUNTERS,
-                  'loyalty',
-                  permanent.loyalty ??
-                    (permanent.card.kind === 'planeswalker' ? permanent.card.startingLoyalty : 0),
-                ),
+        counters: withLore(
+          withCharge(
+            permanent.card.kind === 'battle'
+              ? setCounterCount(NO_COUNTERS, 'defense', permanent.defense ?? permanent.card.defense)
+              : permanent.loyalty === undefined && permanent.card.kind !== 'planeswalker'
+                ? NO_COUNTERS
+                : setCounterCount(
+                    NO_COUNTERS,
+                    'loyalty',
+                    permanent.loyalty ??
+                      (permanent.card.kind === 'planeswalker' ? permanent.card.startingLoyalty : 0),
+                  ),
+            permanent.charge,
+          ),
+          permanent.lore,
+        ),
         ...(permanent.card.kind === 'battle'
           ? { protector: permanent.protector ?? battleProtector(permanent.card, permanent.controller) }
           : {}),
@@ -206,6 +225,10 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
     const graveyard = (spec.graveyards?.[player] ?? []).map((card) =>
       addObject(builder, card, player, player, 'graveyard'),
     );
+    const landStation =
+      spec.landStations === undefined
+        ? undefined
+        : spec.landStations[player].map((card) => addObject(builder, card, player, player, 'landStation'));
     seats.push({
       id: player,
       turnsBegun: turnsBegun[player],
@@ -213,6 +236,7 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
       library,
       hand,
       graveyard,
+      ...(landStation === undefined ? {} : { landStation }),
       pool: EMPTY_MANA_POOL,
       lost: false,
       attemptedDrawFromEmptyLibrary: false,
@@ -229,8 +253,29 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
   const seatOne = seats[1];
   if (seatZero === undefined || seatOne === undefined) throw new Error('scenario: seats were not built');
 
+  const commander =
+    spec.commanders === undefined
+      ? undefined
+      : {
+          cards: [
+            addObject(builder, spec.commanders[0], 0, 0, 'command'),
+            addObject(builder, spec.commanders[1], 1, 1, 'command'),
+          ] as const,
+          casts: [0, 0] as const,
+          damage: [
+            [0, 0],
+            [0, 0],
+          ] as const,
+          returns: [],
+          colorIdentities: [
+            cardColorIdentity(spec.commanders[0]),
+            cardColorIdentity(spec.commanders[1]),
+          ] as const,
+        };
+
   const base: GameState = {
     objects: objectTable(builder.objects),
+    ...(commander === undefined ? {} : { commander }),
     players: [seatZero, seatOne],
     battlefield,
     exile: [],

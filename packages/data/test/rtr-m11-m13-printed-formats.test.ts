@@ -33,7 +33,7 @@ const formats = [
     cards: 249,
     scripts: 234,
     tokens: 6,
-    constructedDecks: 1,
+    constructedDecks: 4,
     refusedCards: ['Captivating Vampire', "Demon of Death's Gate"],
     refusedDecks: [],
     admissionDirectory: 'play-admission',

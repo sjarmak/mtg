@@ -24,7 +24,9 @@ export function deckValue(
   }, 0);
   const creatures = spells.filter((c) => c.type === 'creature').length;
   const interaction = spells.filter((c) => c.roles.includes('interaction')).length;
-  const early = spells.filter((c) => c.manaValue <= 3 && c.type === 'creature').length;
+  const early = spells.filter(
+    (c) => c.manaValue <= 3 && c.type === 'creature' && !c.tags.includes('defender'),
+  ).length;
   const landUtility = lands.reduce((sum, land) => sum + (land.landValue ?? 0), 0);
   return (
     quality +

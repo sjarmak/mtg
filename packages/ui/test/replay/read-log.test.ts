@@ -404,6 +404,34 @@ describe('readEventLog', () => {
     expect(readEventLog(text).games).toHaveLength(2);
   });
 
+  it.each([{ sacrifices: null }, { sacrifices: ['o1', 'o2'] }])(
+    'reads pre-entry land payment $sacrifices in both the chosen action and decision',
+    ({ sacrifices }) => {
+      const action = { type: 'chooseEntryLandSacrifice', player: 0, oid: 'o0', sacrifices };
+      const text = rebuild((rows) => {
+        let inserted = false;
+        rewriteJsonRows(rows, (record) => {
+          if (inserted || record.record !== 'step') return;
+          record.action = action;
+          record.decision = {
+            kind: 'entryLandSacrifice',
+            player: 0,
+            optionCount: 1,
+            truncated: false,
+            complete: true,
+            options: [action],
+            chosen: 0,
+          };
+          inserted = true;
+        });
+      });
+      const first = readEventLog(text).games[0]?.steps[0];
+      expect(first?.action).toEqual(action);
+      expect(first?.decision?.kind).toBe('entryLandSacrifice');
+      expect(first?.decision?.options).toEqual([action]);
+    },
+  );
+
   it('rejects pay-life entry actions and decisions under the released /8 grammar', () => {
     for (const variant of ['action', 'decision'] as const) {
       const text = rebuild((rows) => {
@@ -427,6 +455,33 @@ describe('readEventLog', () => {
       expect(() => readEventLog(text)).toThrow(/event-log\/8.*\/9 entry-payment evidence/);
     }
   });
+
+  it.each(['action', 'decision', 'option'] as const)(
+    'does not admit new pre-entry sacrifices as old /9 %s evidence',
+    (variant) => {
+      const text = rebuild((rows) => {
+        rows[0] = rows[0]!.replace('event-log/10', 'event-log/9');
+        let inserted = false;
+        rewriteJsonRows(rows, (record) => {
+          if (inserted || record.record !== 'step') return;
+          const action = { type: 'chooseEntryLandSacrifice', player: 0, oid: 'o0', sacrifices: null };
+          if (variant === 'action') record.action = action;
+          else
+            record.decision = {
+              kind: variant === 'decision' ? 'entryLandSacrifice' : 'priority',
+              player: 0,
+              optionCount: 1,
+              truncated: false,
+              complete: true,
+              options: variant === 'option' ? [action] : [],
+              chosen: null,
+            };
+          inserted = true;
+        });
+      });
+      expect(() => readEventLog(text)).toThrow(/event-log\/9.*\/10 pre-entry land-payment evidence/);
+    },
+  );
 
   it('preserves the /6 trigger context and adds only null source characteristics', () => {
     const text = rebuild((rows) => {

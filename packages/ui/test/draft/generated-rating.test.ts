@@ -126,7 +126,7 @@ function readRatingLine(card: Card, cards: readonly Card[] | undefined): string 
     }),
   );
   const root = container as unknown as ElementLike;
-  const faces = root.querySelectorAll('.mtg-thumbs > .mtg-card');
+  const faces = root.querySelectorAll('.mtg-thumbs--pack .mtg-card');
   const face = Array.from({ length: faces.length }, (_, index) => faces[index]).find((candidate) =>
     (candidate?.getAttribute('aria-label') ?? '').includes(card.name),
   );
@@ -179,7 +179,7 @@ describe('the generated-set draft rail rates a card on the absolute scale', () =
       }),
     );
     const root = container as unknown as ElementLike;
-    const faces = root.querySelectorAll('.mtg-thumbs > .mtg-card');
+    const faces = root.querySelectorAll('.mtg-thumbs--pack .mtg-card');
     const face = Array.from({ length: faces.length }, (_, index) => faces[index]).find((candidate) =>
       (candidate?.getAttribute('aria-label') ?? '').includes(PACK_HIGH.name),
     );

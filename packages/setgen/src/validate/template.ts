@@ -101,7 +101,7 @@
  * `checkSlotFillability` (`fillable.ts`) refuses a bodiless slot the static never
  * reached before a single card is asked for.
  */
-import type { Ability, Card, Effect, StaticModification } from '@mtg/dsl';
+import type { Ability, AttachModification, Card, Effect, StaticModification } from '@mtg/dsl';
 import { hasAbilityEffects, hasTarget, isCreatureTokenSpec, staticModificationIdentity } from '@mtg/dsl';
 import type { SliceRarityRules } from '@mtg/design-data';
 import type { Entry } from './composition';
@@ -109,9 +109,57 @@ import type { SetFinding } from './findings';
 import { finding } from './findings';
 import { rarityPolicy } from '../rarity';
 
-function modificationIdentity(modification: StaticModification): string {
+function modificationIdentity(modification: StaticModification | AttachModification): string {
+  if (modification.kind === 'grantSacrificeDamageAbility')
+    return `grantSacrificeDamageAbility:${String(modification.amount)}`;
+  if (modification.kind === 'grantPowerTeamPumpAbility')
+    return `grantPowerTeamPumpAbility:${modification.keyword}`;
+  if (modification.kind === 'grantUpkeepDrawAbility') return modification.kind;
+  if (modification.kind === 'loseKeyword') return `loseKeyword:${modification.keyword}`;
+  if (modification.kind === 'preventAllNoncombatDamage') return modification.kind;
+  if (
+    modification.kind === 'doesNotUntap' ||
+    modification.kind === 'grantTapDamageAbility' ||
+    modification.kind === 'grantBecomesTargetOfSpellDamageAbility' ||
+    modification.kind === 'setColorAndAddSubtype' ||
+    modification.kind === 'statBonusPerSameNameAsLinkedExile'
+  ) {
+    return modification.kind;
+  }
+  if (modification.kind === 'grantScryAbility') return `grantScryAbility:${String(modification.count)}`;
+  if (modification.kind === 'cantBeBlockedExceptBySubtype') {
+    return `cantBeBlockedExceptBySubtype:${modification.subtype}`;
+  }
+  if (modification.kind === 'equippedSubtypeStatBonus') {
+    return `equippedSubtypeStatBonus:${modification.subtype}:${String(modification.power)}/${String(modification.toughness)}`;
+  }
+  if (modification.kind === 'grantTapDamageAbilities') return modification.kind;
+  if (modification.kind === 'preventDamageToEquipped')
+    return `preventDamageToEquipped:${String(modification.amount)}`;
+  if (modification.kind === 'asLongAsEquippedCreatureIsSubtype')
+    return `asLongAsEquippedCreatureIsSubtype:${modification.subtype}:${modification.modification.kind}`;
+  if (modification.kind === 'cantBeBlockedBySubtypes')
+    return `cantBeBlockedBySubtypes:${modification.subtypes.join(',')}`;
+  if (modification.kind === 'doubleEquippedCombatDamage') return modification.kind;
+  if (modification.kind === 'copyEquippedNonManaActivatedAbility') return modification.kind;
+  if (modification.kind === 'allCreatureTypes') return modification.kind;
+  if (
+    modification.kind === 'grantDefender' ||
+    modification.kind === 'addCreatureType' ||
+    modification.kind === 'yourTurnStatBonus' ||
+    modification.kind === 'asLongAsEquippedHost' ||
+    modification.kind === 'redirectControllerDamageToEquipped' ||
+    modification.kind === 'statBonusPerSelfCounter' ||
+    modification.kind === 'statBonusPerControlledColors' ||
+    modification.kind === 'opponentsCantCastDuringYourTurnWhileAttached'
+  ) {
+    return modification.kind;
+  }
   // `designTemplate` is public, so retain its existing object-key spelling for
   // this structured suffix while sharing every exhaustive kind decision.
+  if (modification.kind === 'grantKeywordIfHostHasSubtype') {
+    return `grantKeywordIfHostHasSubtype:${modification.keyword}:${modification.subtypes.join(',')}`;
+  }
   return modification.kind === 'cantAttackWithoutAnyOf'
     ? `cantAttackWithoutAnyOf:${JSON.stringify(modification.anyOf)}`
     : staticModificationIdentity(modification);
@@ -141,7 +189,7 @@ function abilityIdentity(ability: Ability): string {
     case 'triggered':
       return `triggered:${ability.condition}:${effects}`;
     case 'stateTriggered':
-      return `stateTriggered:${ability.condition.kind}:${ability.condition.counter}:${effects}`;
+      return `stateTriggered:${ability.condition.kind}:${ability.condition.kind === 'selfLoyaltyAtMost' ? String(ability.condition.count) : ability.condition.counter}:${effects}`;
     case 'activated': {
       const attach =
         ability.attach === undefined
@@ -159,6 +207,8 @@ function abilityIdentity(ability: Ability): string {
         .join(',')}`;
     case 'staticActivationRule':
       return `staticActivationRule:${ability.rule}`;
+    case 'exertOnAttack':
+      return `exertOnAttack:${ability.effects.map((e) => e.kind).join(',')}`;
   }
 }
 

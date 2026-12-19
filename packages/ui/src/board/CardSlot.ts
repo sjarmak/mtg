@@ -61,13 +61,15 @@
  * (`../card/Card.ts`, `faceDetailText`) is the copy a screen reader hears
  * everywhere, whatever the pointer is.
  */
-import { createElement } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import { Card } from '../card/Card';
 import type { FaceStats } from '../card/Card';
 import { ZoomPanel } from '../card/ZoomPanel';
 import type { CardArt } from '../card/ArtSlot';
+
+export const CardSlotPhonePlay = createContext(false);
 
 /** Which kind of place this is. A hand slot never taps; a play slot may. */
 export type SlotKind = 'play' | 'hand';
@@ -86,6 +88,7 @@ export type SlotFace = 'board' | 'art';
 
 export interface CardSlotProps {
   readonly kind: SlotKind;
+  readonly stableFace?: boolean;
   /** Which face the card is drawn as; absent is the board thumbnail. */
   readonly face?: SlotFace;
   readonly card: DslCard;
@@ -131,43 +134,319 @@ export interface CardSlotProps {
   readonly pointed?: boolean;
   /** Counters, damage and combat flags, drawn over the slot's own corner. */
   readonly marks?: ReactNode;
+  /** Visible status facts beside the face; targeting and silent marks stay anchored. */
+  readonly status?: ReactNode;
   /** A control covering the resting face, used by a permanent pile opener. */
   readonly cover?: ReactNode;
 }
 
+interface StatusStrip {
+  readonly getBoundingClientRect: () => { readonly width: number };
+  readonly parentElement: {
+    readonly getBoundingClientRect: () => { readonly right: number };
+    readonly firstElementChild: {
+      readonly querySelectorAll: (selector: string) => Iterable<{
+        readonly getBoundingClientRect: () => { readonly right: number };
+      }>;
+    };
+    readonly style: {
+      readonly setProperty: (name: string, value: string) => void;
+      readonly removeProperty: (name: string) => void;
+    };
+  };
+}
+
+interface StatusHost {
+  readonly requestAnimationFrame?: (callback: () => void) => number;
+  readonly cancelAnimationFrame?: (id: number) => void;
+  readonly ResizeObserver?: new (callback: () => void) => {
+    readonly observe: (target: unknown) => void;
+    readonly disconnect: () => void;
+  };
+}
+
+interface MarkBounds {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+interface MarkBox {
+  readonly getBoundingClientRect: () => MarkBounds;
+}
+
+interface MarkStrip extends MarkBox {
+  readonly dataset: { targetGutter?: string };
+  readonly querySelectorAll: (selector: string) => Iterable<MarkBox>;
+  readonly parentElement: {
+    readonly querySelector: (selector: string) => MarkBox | null;
+    readonly querySelectorAll: (selector: string) => Iterable<MarkBox>;
+  };
+  readonly clientHeight: number;
+  readonly scrollHeight: number;
+  scrollTop: number;
+  tabIndex: number;
+  readonly removeAttribute: (name: string) => void;
+}
+
+function observeTargetMarks(element: unknown): (() => void) | undefined {
+  if (element === null) return undefined;
+  const strip = element as MarkStrip;
+  const marks = [...strip.querySelectorAll('[data-mark^="targeted-"]')];
+  const art = strip.parentElement.querySelector(':scope > .mtg-card > .mtg-art');
+  if (marks.length < 2 || art === null) {
+    delete strip.dataset.targetGutter;
+    strip.removeAttribute('tabindex');
+    return undefined;
+  }
+  const ink = [
+    ...strip.parentElement.querySelectorAll(
+      ':scope > .mtg-card :is(.mtg-card__name, .mtg-card__corner, .mtg-card__stats)',
+    ),
+  ];
+  const host = globalThis as StatusHost & {
+    readonly getComputedStyle?: (element: unknown) => { readonly getPropertyValue: (name: string) => string };
+  };
+  let measureFrame: number | undefined;
+  const measure = (): void => {
+    const scrollTop = strip.scrollTop;
+    delete strip.dataset.targetGutter;
+    if (host.getComputedStyle?.(strip).getPropertyValue('--target-fit') === '1') {
+      const { left, right, top, bottom } = art.getBoundingClientRect();
+      const printed = ink.map((box) => box.getBoundingClientRect());
+      const spills = marks.some((mark) => {
+        const r = mark.getBoundingClientRect();
+        return (
+          r.left < left - 0.5 ||
+          r.right > right + 0.5 ||
+          r.top < top - 0.5 ||
+          r.bottom > bottom + 0.5 ||
+          printed.some(
+            (p) =>
+              Math.min(r.right, p.right) - Math.max(r.left, p.left) > 0.5 &&
+              Math.min(r.bottom, p.bottom) - Math.max(r.top, p.top) > 0.5,
+          )
+        );
+      });
+      if (spills) strip.dataset.targetGutter = '';
+    }
+    if (scrollTop !== 0 && strip.dataset.targetGutter === '') strip.scrollTop = scrollTop;
+  };
+  measure();
+  const Construct = host.ResizeObserver;
+  const observer =
+    Construct === undefined
+      ? undefined
+      : new Construct(() => {
+          if (measureFrame !== undefined) host.cancelAnimationFrame?.(measureFrame);
+          measureFrame = host.requestAnimationFrame?.(measure);
+        });
+  observer?.observe(art);
+  for (const box of [...ink, ...marks]) observer?.observe(box);
+  const focus =
+    Construct === undefined
+      ? undefined
+      : new Construct(() => {
+          if (strip.dataset.targetGutter === '' && strip.scrollHeight > strip.clientHeight)
+            strip.tabIndex = 0;
+          else strip.removeAttribute('tabindex');
+        });
+  focus?.observe(strip);
+  return () => {
+    observer?.disconnect();
+    focus?.disconnect();
+    if (measureFrame !== undefined) host.cancelAnimationFrame?.(measureFrame);
+  };
+}
+
+interface StatusObserver {
+  readonly observe: (target: unknown) => void;
+  readonly unobserve: (target: unknown) => void;
+  readonly disconnect: () => void;
+}
+
+interface StatusBatchHost {
+  readonly requestAnimationFrame?: (callback: () => void) => number;
+  readonly cancelAnimationFrame?: (id: number) => void;
+  readonly ResizeObserver?: new (
+    callback: (entries: readonly { readonly target: unknown }[]) => void,
+  ) => StatusObserver;
+}
+
+interface StatusRecord {
+  readonly strip: StatusStrip;
+  readonly observed: readonly unknown[];
+  lastWidth: string | null;
+  lastOverhang: string | null;
+}
+
+const statusRecords = new Map<StatusStrip, StatusRecord>();
+const statusByTarget = new WeakMap<object, StatusStrip>();
+const dirtyStatuses = new Set<StatusStrip>();
+let statusFrame: number | undefined;
+let sharedStatusObserver: StatusObserver | null | undefined;
+
+function flushStatusMeasures(): void {
+  statusFrame = undefined;
+  if (dirtyStatuses.size === 0) return;
+  const batch = [...dirtyStatuses];
+  dirtyStatuses.clear();
+  // Read all geometry before writing any CSS custom property so multiple status
+  // cards on a crowded board never interleave layout reads and writes.
+  const writes: (() => void)[] = [];
+  for (const strip of batch) {
+    const record = statusRecords.get(strip);
+    if (record === undefined) continue;
+    const width = `${String(strip.getBoundingClientRect().width)}px`;
+    const edge = strip.parentElement.getBoundingClientRect().right;
+    const printed = strip.parentElement.firstElementChild.querySelectorAll(
+      '.mtg-card__name,.mtg-card__type,.mtg-card__corner,.mtg-card__pt',
+    );
+    const overhang = `${String(
+      Math.max(0, ...Array.from(printed, (node) => node.getBoundingClientRect().right - edge)),
+    )}px`;
+    if (record.lastWidth !== width || record.lastOverhang !== overhang) {
+      record.lastWidth = width;
+      record.lastOverhang = overhang;
+      writes.push(() => {
+        strip.parentElement.style.setProperty('--status-width', width);
+        strip.parentElement.style.setProperty('--status-overhang', overhang);
+      });
+    }
+  }
+  for (const write of writes) write();
+}
+
+function scheduleStatusMeasure(strip: StatusStrip): void {
+  dirtyStatuses.add(strip);
+  const host = globalThis as StatusBatchHost;
+  if (host.requestAnimationFrame === undefined) {
+    flushStatusMeasures();
+    return;
+  }
+  if (statusFrame === undefined) {
+    statusFrame = host.requestAnimationFrame(flushStatusMeasures);
+  }
+}
+
+function statusObserver(): StatusObserver | null {
+  if (sharedStatusObserver !== undefined) return sharedStatusObserver;
+  const Construct = (globalThis as StatusBatchHost).ResizeObserver;
+  if (Construct === undefined) {
+    sharedStatusObserver = null;
+    return null;
+  }
+  sharedStatusObserver = new Construct((entries) => {
+    for (const entry of entries) {
+      if (entry.target !== null && typeof entry.target === 'object') {
+        const strip = statusByTarget.get(entry.target);
+        if (strip !== undefined) scheduleStatusMeasure(strip);
+      }
+    }
+  });
+  return sharedStatusObserver;
+}
+
+function marksSignature(marks: ReactNode): string {
+  if (marks === undefined || marks === null || typeof marks === 'boolean') return '';
+  if (Array.isArray(marks)) {
+    return marks
+      .map((item, index) => {
+        if (item !== null && typeof item === 'object' && 'key' in item) {
+          return String((item as { readonly key?: unknown }).key ?? index);
+        }
+        return String(index);
+      })
+      .join('|');
+  }
+  if (typeof marks === 'object' && 'key' in marks) {
+    return String((marks as { readonly key?: unknown }).key ?? '1');
+  }
+  return '1';
+}
+
 export function CardSlot(props: CardSlotProps): ReactElement {
+  const marksNodeRef = useRef<unknown>(null);
+  const marksRef = useCallback((element: unknown): void => {
+    marksNodeRef.current = element;
+  }, []);
+  const marksKey = marksSignature(props.marks);
+  useEffect(() => {
+    const element = marksNodeRef.current;
+    if (element === null || marksKey === '') return undefined;
+    return observeTargetMarks(element);
+  }, [marksKey]);
+
+  const statusRef = useCallback((element: unknown) => {
+    if (element === null) return undefined;
+    const strip = element as StatusStrip;
+    const observed: unknown[] = [
+      strip,
+      strip.parentElement,
+      ...strip.parentElement.firstElementChild.querySelectorAll(
+        '.mtg-card__name,.mtg-card__type,.mtg-card__corner,.mtg-card__pt',
+      ),
+    ];
+    const record: StatusRecord = { strip, observed, lastWidth: null, lastOverhang: null };
+    statusRecords.set(strip, record);
+    const observer = statusObserver();
+    for (const target of observed) {
+      if (target !== null && typeof target === 'object') {
+        statusByTarget.set(target, strip);
+      }
+      observer?.observe(target);
+    }
+    scheduleStatusMeasure(strip);
+    return () => {
+      statusRecords.delete(strip);
+      dirtyStatuses.delete(strip);
+      for (const target of observed) {
+        observer?.unobserve(target);
+        if (target !== null && typeof target === 'object') {
+          statusByTarget.delete(target);
+        }
+      }
+      strip.parentElement.style.removeProperty('--status-width');
+      strip.parentElement.style.removeProperty('--status-overhang');
+    };
+  }, []);
   const art = props.art ?? null;
   const onSelect = props.onSelect;
+  const phonePlay = useContext(CardSlotPhonePlay);
+  const inspectable = phonePlay && props.permanentKey !== undefined;
+  const onActivate = inspectable ? undefined : props.onActivate;
+  const onMenu = inspectable ? undefined : props.onMenu;
+  const handlersRef = useRef({ onSelect, onActivate, onMenu });
+  handlersRef.current = { onSelect, onActivate, onMenu };
+  const stableSelect = useCallback((): void => {
+    handlersRef.current.onSelect?.();
+  }, []);
+  const stableActivate = useCallback((): void => {
+    handlersRef.current.onActivate?.();
+  }, []);
+  const stableMenu = useCallback((): void => {
+    handlersRef.current.onMenu?.();
+  }, []);
   const base = {
     card: props.card,
     size: props.face ?? ('board' as const),
     art,
+    ...(phonePlay ? { phoneSlot: props.kind } : {}),
+    inspectable,
+    ...(props.stableFace === true ? { disabled: onSelect === undefined && !inspectable } : {}),
     selected: props.selected === true || props.picked === true,
     ...(props.footnote === undefined ? {} : { footnote: props.footnote }),
     ...(props.stats === undefined ? {} : { stats: props.stats }),
   };
-  const onActivate = props.onActivate;
-  const onMenu = props.onMenu;
   const face =
     onSelect === undefined
       ? base
       : {
           ...base,
-          onSelect,
-          ...(onActivate === undefined
-            ? {}
-            : {
-                onActivate: (): void => {
-                  onActivate();
-                },
-              }),
-          ...(onMenu === undefined
-            ? {}
-            : {
-                onMenu: (): void => {
-                  onMenu();
-                },
-              }),
+          onSelect: stableSelect,
+          ...(onActivate === undefined ? {} : { onActivate: stableActivate }),
+          ...(onMenu === undefined ? {} : { onMenu: stableMenu }),
         };
   return createElement(
     'div',
@@ -197,7 +476,12 @@ export function CardSlot(props: CardSlotProps): ReactElement {
     // `position-anchor` declaration is dropped and the badges stay in the
     // slot's corner. It reads better too — a screen reader now hears the card
     // and then what has happened to it, rather than the other way round.
-    props.marks ?? null,
+    props.marks === undefined
+      ? null
+      : createElement('span', { className: 'mtg-slot__marks', ref: marksRef }, props.marks),
+    props.status === undefined
+      ? null
+      : createElement('span', { className: 'mtg-slot__status', ref: statusRef }, props.status),
     createElement(ZoomPanel, {
       card: props.card,
       art,

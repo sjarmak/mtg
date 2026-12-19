@@ -254,13 +254,7 @@ describe('Battlefield', () => {
     );
   });
 
-  it('gives a board face height to its art window and none of it to the bars', () => {
-    // The face on the table is art-dominant, and this is the mechanism: the
-    // window is the one region that grows, the text bars take exactly the height
-    // their text needs, and the text sizes are a share of the face's own width
-    // rather than fixed. Without that last part every bar keeps its intrinsic
-    // height whatever the card does and the picture is the residual — which is
-    // how `ui/board-face` reached a 41.34 x 8.55px art window mid-game.
+  it('keeps pending board art fixed and gives rules the remaining height', () => {
     render(
       h(
         'div',
@@ -270,14 +264,20 @@ describe('Battlefield', () => {
       ),
     );
     const art = styleOf(".mtg-card[data-size='board'] > [data-region='art']");
-    expect(art.getPropertyValue('flex-grow'), 'the window takes the surplus').toBe('1');
-    // Every region but the window, and but the footer: a board face draws no
+    expect(art.getPropertyValue('flex-grow'), 'the pending window never grows').toBe('0');
+    expect(art.getPropertyValue('flex-shrink'), 'the pending window never shrinks').toBe('0');
+    expect(art.getPropertyValue('aspect-ratio')).toBe('578 / 380');
+    expect(art.getPropertyValue('min-height')).toBe('0px');
+    const rules = styleOf(".mtg-card[data-size='board'] > [data-region='rules']");
+    expect(rules.getPropertyValue('flex-grow'), 'pending rules take remaining space').toBe('1');
+    expect(rules.getPropertyValue('flex-shrink'), 'pending rules fit remaining space').toBe('1');
+    // Every region but the window and footer: a board face draws no
     // foot row for a creature at all now, because the P/T moved to the card's
     // own corner and out of the column (`../src/card/anatomy.ts`,
     // `BOARD_REGIONS`). The row is still laid out for a caller's footnote, which
     // the attachment tests below drive; there is nothing to read a computed
     // style off here.
-    for (const region of BOARD_REGIONS.filter((entry) => entry !== 'art' && entry !== 'footer')) {
+    for (const region of BOARD_REGIONS.filter((entry) => !['art', 'footer', 'rules'].includes(entry))) {
       const style = styleOf(`.mtg-card[data-size='board'] > [data-region='${region}']`);
       expect(style.getPropertyValue('flex-grow'), `${region} takes no share of the height`).toBe('0');
       expect(style.getPropertyValue('flex-shrink'), `${region} gives none of it back`).toBe('0');
@@ -371,6 +371,21 @@ describe('Battlefield', () => {
     expect(markup).toContain('class="mtg-zone__count">2<');
   });
 
+  it.each([false, true])('opts only Play into art-only stable land faces: %s', (playTable) => {
+    const view = render(
+      h(Battlefield, {
+        label: 'Battlefield',
+        permanents: [{ key: 'p2', card: land() }],
+        ...(playTable ? { playTable: true } : {}),
+      }),
+    );
+    const face = asElement(view.container).querySelector('.mtg-lands > .mtg-slot > .mtg-card');
+    if (face === null) throw new Error('no land face');
+    expect(face.getAttribute('data-size')).toBe(playTable ? 'art' : 'board');
+    expect(face.getAttribute('role')).toBe(playTable ? null : 'group');
+    expect(face.getAttribute('aria-disabled')).toBe(playTable ? 'true' : null);
+  });
+
   it('reports a land the same way it reports a permanent', () => {
     const picked: string[] = [];
     render(
@@ -388,6 +403,33 @@ describe('Battlefield', () => {
 });
 
 describe('CardSlot', () => {
+  it('keeps a played land and its art mounted when its available move changes', () => {
+    const card = BASIC_LANDS[0];
+    if (card === undefined) throw new Error('the fixture needs a basic land');
+    let selections = 0;
+    const onSelect = (): void => {
+      selections += 1;
+    };
+    const view = render(h(CardSlot, { kind: 'play', stableFace: true, card, onSelect }));
+    const face = asElement(view.container).querySelector('.mtg-slot > .mtg-card');
+    if (face === null) throw new Error('no played face');
+    const art = face.querySelector('.mtg-art');
+    fireEvent.click(face as unknown as Element);
+    expect(selections).toBe(1);
+    view.rerender(h(CardSlot, { kind: 'play', stableFace: true, card }));
+    const inactive = asElement(view.container).querySelector('.mtg-slot > .mtg-card');
+    expect(inactive).toBe(face);
+    expect(inactive?.getAttribute('data-interactive')).toBe('false');
+    expect(inactive?.getAttribute('tabindex')).toBe('-1');
+    fireEvent.click(face as unknown as Element);
+    expect(selections).toBe(1);
+    view.rerender(h(CardSlot, { kind: 'play', stableFace: true, card, onSelect }));
+    expect(asElement(view.container).querySelector('.mtg-slot > .mtg-card')).toBe(face);
+    expect(face.querySelector('.mtg-art')).toBe(art);
+    fireEvent.click(face as unknown as Element);
+    expect(selections).toBe(2);
+  });
+
   // What the board face gives up is the rules box, and this is where it went.
   // jsdom shows no tooltip, fires no `:hover`, and lays nothing out, so the four
   // properties split: two are structure and are checked on the rendered tree,
@@ -462,11 +504,6 @@ describe('CardSlot', () => {
     expect(sheet).toContain('@media (pointer: coarse) {');
     expect(sheet).toContain('.mtg-slot:hover:not(:focus-within) > .mtg-zoom { display: none; }');
     expect(sheet).toContain('.mtg-slot:focus-within > .mtg-zoom { display: block; }');
-    // A fixed box is clipped only by an ancestor that is a containing block for
-    // it: a transform, a filter, or explicit layout or paint containment. The
-    // `contain` property never appears in this sheet and this is the rule that
-    // keeps it that way.
-    //
     // It used to ban `container-type: size` by name, on the reasoning that the
     // spec applies layout containment to a size container. Measured in
     // chrome-headless-shell 151 on 2026-08-16 that is not what happens: with
@@ -479,7 +516,7 @@ describe('CardSlot', () => {
     // bans is a criterion about the wrong thing, so the live version of this
     // claim is in `play/table-allocation.browser.test.ts`, where the two boxes
     // are compared in a browser rather than argued from the sheet.
-    expect(sheet).not.toMatch(/[^-]contain: (layout|paint|strict|content|size)/);
+    expect(sheet).not.toMatch(/[^-]contain: (layout|paint|strict|content)/);
     expect(sheet).not.toMatch(/\.mtg-slot(\[[^\]]*\])? \{[^}]*(transform|translate|filter):/);
   });
 });

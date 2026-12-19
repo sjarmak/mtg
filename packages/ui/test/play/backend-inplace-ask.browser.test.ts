@@ -37,9 +37,19 @@ interface Outcome {
   readonly moves: readonly string[];
   readonly ask: string | null;
   readonly drawn: readonly string[];
+  readonly passClear: boolean;
+  readonly before?: readonly number[];
+  readonly after: readonly number[];
+  readonly targetReachable: boolean;
+  readonly submissions: readonly string[];
 }
 
 const SCENARIOS = [
+  {
+    scenario: 'inspection',
+    first: null,
+    options: ['Cast Thragtusk', 'Cast Thragtusk with an alternative payment', 'Cancel', 'Inspect'],
+  },
   {
     scenario: 'shockland',
     first: 'ability-121-0',
@@ -56,20 +66,35 @@ const SCENARIOS = [
       'Cancel mana payment',
     ],
   },
+  { scenario: 'target', first: 'ability-121-0', options: ['Confirm', 'Clear', 'Cancel'] },
 ] as const;
 
 const VIEWPORTS: readonly (readonly [string, number, number, EmulatedDevice])[] = [
   ['desktop', 1440, 900, {}],
   ['landscape phone', 844, 390, { mobile: true, pointer: 'coarse' }],
   ['portrait phone', 390, 844, { mobile: true, pointer: 'coarse' }],
+  ['landscape tablet', 1180, 820, { mobile: true, pointer: 'coarse' }],
 ];
 
-const MEASURE = `(() => {
-  const box = document.querySelector('.mtg-ask-flyout')?.getBoundingClientRect() ?? null;
-  return {
-    moves: globalThis.mtgInplace?.moves ?? [],
+const MEASURE = `(async () => {
+  const inspection = window.mtgScenario === 'inspection';
+  const targeting = window.mtgScenario === 'target';
+  const root = document.querySelector(inspection ? '.mtg-picker' : targeting ? '.mtg-target-bar' : '.mtg-ask-flyout');
+  const box = root?.getBoundingClientRect() ?? null;
+  const pass = document.querySelector('.mtg-priority button');
+  const passBox = pass?.getBoundingClientRect();
+  const candidate = document.querySelector('[data-permanent-key="browser:forest:126"] .mtg-card');
+  const candidateBox = candidate?.getBoundingClientRect();
+  const result = {
+    moves: [...(globalThis.mtgInplace?.moves ?? [])],
+    before: globalThis.mtgInplace?.before,
+    after: [...document.querySelectorAll('.mtg-zone[data-tone="sunken"]')].map((zone) => zone.getBoundingClientRect().height),
+    targetReachable: !!candidateBox && candidate.contains(document.elementFromPoint(candidateBox.x + candidateBox.width / 2, candidateBox.y + candidateBox.height / 2)),
     ask: document.querySelector('.mtg-board')?.getAttribute('data-ask') ?? null,
-    drawn: Array.from(document.querySelectorAll('.mtg-ask-flyout button'))
+    passClear: !inspection || (passBox !== undefined &&
+      pass.contains(document.elementFromPoint(passBox.left + passBox.width / 2, passBox.top + passBox.height / 2)) &&
+      (box.right <= passBox.left || box.left >= passBox.right || box.bottom <= passBox.top || box.top >= passBox.bottom)),
+    drawn: Array.from(root?.querySelectorAll('button') ?? [])
       .filter((button) => {
         const r = button.getBoundingClientRect();
         const inside = (outer) =>
@@ -81,6 +106,18 @@ const MEASURE = `(() => {
       })
       .map((button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').trim()),
   };
+  if (document.querySelector('.mtg-play[data-phone-play]') && (targeting || window.mtgScenario === 'payment')) {
+    candidate.click();
+    await new Promise(requestAnimationFrame);
+    if (targeting) {
+      if (globalThis.mtgInplace.moves.length !== result.moves.length) throw new Error('target tap submitted before confirmation');
+      const confirm = [...root.querySelectorAll('button')].find((button) => button.textContent === 'Confirm');
+      if (confirm.disabled) throw new Error('target tap did not stage the Forest');
+      confirm.click();
+      await new Promise(requestAnimationFrame);
+    }
+  }
+  return { ...result, submissions: globalThis.mtgInplace?.moves ?? [] };
 })()`;
 
 function page(html: string, scenario: string): string {
@@ -118,9 +155,30 @@ describe('a Forge question after a hand click, with the ask column shut', () => 
               device,
             )) as unknown as Outcome;
             expect(outcome.ask, `${label}: the column is shut`).toBe('shut');
-            expect(outcome.moves, `${label}: only the click was submitted`).toEqual([first]);
+            expect(outcome.moves, `${label}: only an explicit game action was submitted`).toEqual(
+              first === null ? [] : [first],
+            );
+            expect(outcome.passClear, `${label}: Pass stays clear`).toBe(true);
             for (const option of options) {
               expect(outcome.drawn, `${label}: ${option} is drawn`).toContain(option);
+            }
+            if (scenario === 'target' && name.endsWith('phone')) {
+              expect(outcome.before).toHaveLength(2);
+              expect(outcome.after).toHaveLength(2);
+              for (const [index, height] of outcome.after.entries()) {
+                expect(
+                  height,
+                  `${label}: targeting does not shrink battlefield row ${String(index)}`,
+                ).toBeGreaterThanOrEqual(outcome.before![index]!);
+              }
+              expect(outcome.targetReachable, `${label}: a target stays touchable`).toBe(true);
+              expect(outcome.submissions).toEqual([first, 'choose-forest']);
+            }
+            if (scenario === 'payment' && name.endsWith('phone')) {
+              expect(outcome.submissions, `${label}: a payment source can be tapped directly`).toEqual([
+                first,
+                'mana-source-126-0-G',
+              ]);
             }
           }
         }

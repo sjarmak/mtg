@@ -46,8 +46,12 @@ import type { SeatId } from '@mtg/engine';
 import { Board } from '../../board/Board';
 import type { BoardProps, BoardSide } from '../../board/Board';
 import type { BattlefieldProps, BoardPermanent } from '../../board/Battlefield';
+import { isLandTile } from '../../board/Battlefield';
 import type { SeatRailEntry } from '../../board/SeatRail';
 import type { HandCard } from '../../board/Hand';
+import type { BrowserCardAction } from '../../board/ZoneBrowser';
+import type { GraveyardProps } from '../../board/Graveyard';
+import type { ExileProps } from '../../board/Exile';
 import type { CommanderCard } from '../../board/CommandZone';
 import { defenderKey } from './attack-targets';
 import type { AttackStaging } from './combat';
@@ -103,6 +107,7 @@ export interface TableInput {
    * the table decides nothing about it and `../../board/Board.ts` places it.
    */
   readonly askFlyout?: ReactNode;
+  readonly handCast?: ReactNode;
   /**
    * A paused game's one control, drawn over the combat seam while the motion it
    * is about plays (`beat-motion.ts`, `mtg-gt4q`). A pass-through, like
@@ -164,7 +169,10 @@ export interface TableInput {
    * board's slots it lands in.
    */
   readonly railHead: ReactNode;
+  readonly podControls?: ReactNode;
   readonly railCollapsed: boolean;
+  readonly commandCollapsed?: boolean;
+  readonly onToggleCommand?: () => void;
   /**
    * Takes the pass that lets the top of the stack resolve, or null.
    *
@@ -313,6 +321,14 @@ export function playTable(input: TableInput): ReactElement {
    * the same order, and a duel calls this once.
    */
   function wireOpponent(row: BattlefieldProps): BattlefieldProps {
+    row = {
+      ...row,
+      playTable: true,
+      collapsibleLands: true,
+      revealLands:
+        aiming &&
+        row.permanents.some((permanent) => isLandTile(permanent) && target.answers.has(permanent.key)),
+    };
     /**
      * The opponent's row, with the attackers that answer an open question wired to
      * answer it.
@@ -466,6 +482,7 @@ export function playTable(input: TableInput): ReactElement {
       ? undefined
       : {
           ...hand,
+          ...(selection.openKey === null ? {} : { selectedKey: selection.openKey }),
           cards: hand.cards.map((card) => ({
             ...card,
             picked: aim?.selected?.has(card.key) === true,
@@ -495,6 +512,7 @@ export function playTable(input: TableInput): ReactElement {
               }
             : {}),
           pickerFor: selection.pickerFor,
+          ...(aiming || selection.avatarDrop === undefined ? {} : { avatarDrop: selection.avatarDrop }),
         };
   // The commander answers to the same three gestures as a held card, and for
   // the same reason: a cast from the command zone is a cast (`CR 903.8`), and
@@ -508,20 +526,19 @@ export function playTable(input: TableInput): ReactElement {
           ...command,
           commanders: command.commanders.map((card) => ({
             ...card,
-            playable: aim === null ? byObject.has(card.key) : card.key === aim.oid,
+            picked: aim?.selected?.has(card.key) === true,
+            playable: aim === null ? byObject.has(card.key) : target.answers.has(card.key),
           })),
           onSelect: (card: CommanderCard): void => {
-            if (aiming && card.key !== aim?.oid) return;
-            selection.select(card.key);
+            if (aim !== null) aim.aim(card.key);
+            else selection.select(card.key);
           },
-          onActivate: (card: CommanderCard): void => {
-            if (aiming) return;
-            selection.activate(card.key);
-          },
-          onMenu: (card: CommanderCard): void => {
-            if (aiming) return;
-            selection.openMenu(card.key);
-          },
+          ...(aiming
+            ? {}
+            : {
+                onActivate: (card: CommanderCard): void => selection.activate(card.key),
+                onMenu: (card: CommanderCard): void => selection.openMenu(card.key),
+              }),
           pickerFor: selection.pickerFor,
         };
   const avatars = you.avatars;
@@ -532,20 +549,19 @@ export function playTable(input: TableInput): ReactElement {
           ...avatars,
           cards: avatars.cards.map((card) => ({
             ...card,
-            playable: aim === null ? byObject.has(card.key) : card.key === aim.oid,
+            picked: aim?.selected?.has(card.key) === true,
+            playable: aim === null ? byObject.has(card.key) : target.answers.has(card.key),
           })),
           onSelect: (card: HandCard): void => {
-            if (aiming && card.key !== aim?.oid) return;
-            selection.select(card.key);
+            if (aim !== null) aim.aim(card.key);
+            else selection.select(card.key);
           },
-          onActivate: (card: HandCard): void => {
-            if (aiming) return;
-            selection.activate(card.key);
-          },
-          onMenu: (card: HandCard): void => {
-            if (aiming) return;
-            selection.openMenu(card.key);
-          },
+          ...(aiming
+            ? {}
+            : {
+                onActivate: (card: HandCard): void => selection.activate(card.key),
+                onMenu: (card: HandCard): void => selection.openMenu(card.key),
+              }),
           pickerFor: selection.pickerFor,
         };
   // And so does a public top card of the library (Oracle of Mul Daya): the
@@ -559,20 +575,43 @@ export function playTable(input: TableInput): ReactElement {
           ...revealedTop,
           cards: revealedTop.cards.map((card) => ({
             ...card,
-            playable: aim === null ? byObject.has(card.key) : card.key === aim.oid,
+            picked: aim?.selected?.has(card.key) === true,
+            playable: aim === null ? byObject.has(card.key) : target.answers.has(card.key),
           })),
           onSelect: (card: HandCard): void => {
-            if (aiming && card.key !== aim?.oid) return;
-            selection.select(card.key);
+            if (aim !== null) aim.aim(card.key);
+            else selection.select(card.key);
           },
-          onActivate: (card: HandCard): void => {
-            if (aiming) return;
-            selection.activate(card.key);
+          ...(aiming
+            ? {}
+            : {
+                onActivate: (card: HandCard): void => selection.activate(card.key),
+                onMenu: (card: HandCard): void => selection.openMenu(card.key),
+              }),
+          pickerFor: selection.pickerFor,
+        };
+  const station = you.landStation;
+  const litLandStation =
+    station === undefined
+      ? undefined
+      : {
+          ...station,
+          ...(selection.openKey === null ? {} : { selectedKey: selection.openKey }),
+          cards: station.cards.map((card) => ({
+            ...card,
+            picked: aim?.selected?.has(card.key) === true,
+            playable: aim === null ? byObject.has(card.key) : target.answers.has(card.key),
+          })),
+          onSelect: (card: HandCard): void => {
+            if (aim !== null) aim.aim(card.key);
+            else selection.select(card.key);
           },
-          onMenu: (card: HandCard): void => {
-            if (aiming) return;
-            selection.openMenu(card.key);
-          },
+          ...(aiming
+            ? {}
+            : {
+                onActivate: (card: HandCard): void => selection.activate(card.key),
+                onMenu: (card: HandCard): void => selection.openMenu(card.key),
+              }),
           pickerFor: selection.pickerFor,
         };
   // A key with no entry in the map is a permanent with nothing to do — except
@@ -580,6 +619,13 @@ export function playTable(input: TableInput): ReactElement {
   // attack is clickable whether or not it also has a picker's worth of moves.
   const litField = {
     ...you.battlefield,
+    playTable: true,
+    collapsibleLands: true,
+    revealLands:
+      aiming &&
+      you.battlefield.permanents.some(
+        (permanent) => isLandTile(permanent) && target.answers.has(permanent.key),
+      ),
     permanents: you.battlefield.permanents.map((permanent) => {
       const assigned = block.assigned.get(permanent.key);
       return {
@@ -654,14 +700,14 @@ export function playTable(input: TableInput): ReactElement {
     // being answered.
     // During a set selection, even a quick repeat tap must reach onSelect.
     // A no-op onActivate would still consume it in the card's gesture handler.
-    ...(aim?.selected === undefined
+    ...(aim?.selected === undefined && staging.eligible.size === 0
       ? {
           onActivate: (permanent: BoardPermanent): void => {
-            if (aiming || blocking || staging.eligible.has(permanent.key)) return;
+            if (aiming || blocking) return;
             selection.activate(permanent.key);
           },
           onMenu: (permanent: BoardPermanent): void => {
-            if (aiming || blocking || staging.eligible.has(permanent.key)) return;
+            if (aiming || blocking) return;
             selection.openMenu(permanent.key);
           },
         }
@@ -697,9 +743,65 @@ export function playTable(input: TableInput): ReactElement {
     enumeratedStack.size > 0 ||
     opponentRows.some((row) => row.permanents.some((permanent) => byObject.has(permanent.key))) ||
     (input.byPlayer?.size ?? 0) > 0;
+  function wireZoneBrowser<T extends GraveyardProps | ExileProps>(zone: T): T {
+    const playableKeys = new Set<string>();
+    for (const card of zone.cards) {
+      if (aim !== null ? target.answers.has(card.key) : byObject.has(card.key)) {
+        playableKeys.add(card.key);
+      }
+    }
+    if (playableKeys.size === 0) return zone;
+    const actionsFor = (key: string): readonly BrowserCardAction[] => {
+      if (aim !== null) {
+        return target.answers.has(key)
+          ? [{ label: 'Choose target', onChoose: (): void => aim.aim(key) }]
+          : [];
+      }
+      const choices = byObject.get(key) ?? [];
+      if (choices.length === 0) return [];
+      if (choices.length === 1) {
+        const only = choices[0]!;
+        return [
+          {
+            label: only.label,
+            detail: only.detail,
+            onChoose: (): void => {
+              if (selection.choose !== undefined) selection.choose(only.index);
+              else selection.select(key);
+            },
+          },
+        ];
+      }
+      if (choices.every((choice) => (choice.aimedAt?.length ?? 0) > 0)) {
+        const first = choices[0]!;
+        return [
+          {
+            label: first.kind === 'castSpell' ? 'Cast' : 'Activate',
+            detail: 'Choose target on table',
+            onChoose: (): void => selection.select(key),
+          },
+        ];
+      }
+      return choices.map((choice) => ({
+        label: choice.label,
+        detail: choice.detail,
+        onChoose: (): void => {
+          if (selection.choose !== undefined) selection.choose(choice.index);
+          else selection.select(key);
+        },
+      }));
+    };
+    return { ...zone, playableKeys, actionsFor };
+  }
+  const litGraveyard = you.graveyard === undefined ? undefined : wireZoneBrowser(you.graveyard);
+  const litExile = you.exile === undefined ? undefined : wireZoneBrowser(you.exile);
   const opponent = {
     ...position.opponent,
     battlefield: { ...wireOpponent(position.opponent.battlefield), ...pointing },
+    ...(position.opponent.graveyard === undefined
+      ? {}
+      : { graveyard: wireZoneBrowser(position.opponent.graveyard) }),
+    ...(position.opponent.exile === undefined ? {} : { exile: wireZoneBrowser(position.opponent.exile) }),
   };
   const pod = position.pod;
   return createElement(Board, {
@@ -727,6 +829,9 @@ export function playTable(input: TableInput): ReactElement {
         ...(litCommand === undefined ? {} : { commandZone: { ...litCommand, ...pointing } }),
         ...(litAvatars === undefined ? {} : { avatars: { ...litAvatars, ...pointing } }),
         ...(litTop === undefined ? {} : { libraryTop: { ...litTop, ...pointing } }),
+        ...(litLandStation === undefined ? {} : { landStation: { ...litLandStation, ...pointing } }),
+        ...(litGraveyard === undefined ? {} : { graveyard: litGraveyard }),
+        ...(litExile === undefined ? {} : { exile: litExile }),
       },
       input.viewer,
     ),
@@ -735,6 +840,7 @@ export function playTable(input: TableInput): ReactElement {
     ...(input.askHead === undefined ? {} : { askHead: input.askHead }),
     ...(input.askCollapsed === undefined ? {} : { askCollapsed: input.askCollapsed }),
     ...(input.askFlyout === undefined ? {} : { askFlyout: input.askFlyout }),
+    ...(input.handCast === undefined ? {} : { handCast: input.handCast }),
     ...(input.beat === undefined ? {} : { beat: input.beat }),
     steps,
     ...(input.seam === undefined ? {} : { seam: input.seam }),
@@ -742,7 +848,10 @@ export function playTable(input: TableInput): ReactElement {
     rail,
     combat,
     railHead: input.railHead,
+    podControls: input.podControls,
     railCollapsed: input.railCollapsed,
+    ...(input.commandCollapsed === undefined ? {} : { commandCollapsed: input.commandCollapsed }),
+    ...(input.onToggleCommand === undefined ? {} : { onToggleCommand: input.onToggleCommand }),
     stack: {
       ...position.stack,
       ...(input.onResolve === null ? {} : { onResolve: input.onResolve }),
@@ -764,6 +873,7 @@ export function playTable(input: TableInput): ReactElement {
           : {
               aim: {
                 answers: target.spells,
+                selected: aim.selected,
                 onAim: (key: string): void => {
                   aim.aimSpell(key);
                 },

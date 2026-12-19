@@ -21,6 +21,7 @@ import {
   writeRecord,
   writeReviewRecord,
 } from '../tools/gate/store';
+import { GATE_USAGE, main, unknownGateArgument } from '../tools/gate/cli';
 import config from '../../../vitest.config';
 import {
   MERGE_ONLY_PROJECTS,
@@ -482,6 +483,26 @@ describe('stageFrom', () => {
 
   it('calls a worktree with commits of its own review', () => {
     expect(stageFrom(3).stage).toBe('review');
+  });
+});
+
+describe('the command line (mtg-lab issue 78)', () => {
+  it('prints usage for --help and -h and runs nothing', async () => {
+    // main returns before it reads the tree, the store or a claim, so a red
+    // here would be a measuring run started by a request for help.
+    expect(await main(['--help'])).toBe(0);
+    expect(await main(['-h', '--refresh'])).toBe(0);
+    expect(GATE_USAGE).toContain('--show --tree <rev>');
+  });
+
+  it('refuses an argument it would not read, naming it', async () => {
+    expect(unknownGateArgument(['--stage', 'review', '--refresh'])).toBeUndefined();
+    expect(unknownGateArgument(['--base', 'origin/main', '--hlep'])).toBe('--hlep');
+    expect(unknownGateArgument(['--refersh'])).toBe('--refersh');
+    // A value is not mistaken for a flag, and a stray positional is refused.
+    expect(unknownGateArgument(['--tree', '--weird-rev-name'])).toBeUndefined();
+    expect(unknownGateArgument(['review'])).toBe('review');
+    expect(await main(['--bogus'])).toBe(2);
   });
 });
 

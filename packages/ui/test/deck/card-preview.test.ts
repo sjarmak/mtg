@@ -137,6 +137,7 @@ function builderWith(build: ConstructedBuild): void {
       onPlay: () => undefined,
     }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Decklist' }));
   host = view.container as unknown as Host;
 }
 

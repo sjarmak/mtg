@@ -186,15 +186,36 @@ export const TARGET_FILTER_FIELD_COVERAGE = {
   excludeCardTypes: true,
   supertypes: true,
   excludeSupertypes: true,
+  historic: true,
   subtypes: true,
+  excludeSubtypes: true,
   colors: true,
   excludeColors: true,
+  colorless: true,
   monocolored: true,
+  multicolored: true,
   keywords: true,
   excludeKeywords: true,
   combat: true,
+  tapped: true,
+  faceDown: true,
+  plusOneCounter: true,
   dealtDamageThisTurn: true,
+  dealtDamageToYouThisTurn: true,
+  wasDealtDamageThisTurn: true,
+  levelUp: true,
   maxManaValue: true,
+  minManaValue: true,
+  minPower: true,
+  maxPower: true,
+  minToughness: true,
+  maxToughness: true,
+  maxPowerOrToughness: true,
+  minPowerOrToughness: true,
+  token: true,
+  nontoken: true,
+  exactManaValue: true,
+  hasCycling: true,
 } as const satisfies Readonly<Record<Exclude<keyof TargetFilter, 'orSelf'>, true>>;
 
 /**
@@ -656,6 +677,7 @@ function permanentMatches(filter: TargetFilter, permanent: PermanentSupply): boo
     anyOf(filter.colors, permanent.colors) &&
     noneOf(filter.excludeColors, permanent.colors) &&
     (filter.monocolored !== true || permanent.colors.length === 1) &&
+    (filter.multicolored !== true || permanent.colors.length >= 2) &&
     allOf(filter.keywords, permanent.keywords) &&
     noneOf(filter.excludeKeywords, permanent.keywords) &&
     (filter.maxManaValue === undefined || permanent.manaValue <= filter.maxManaValue)
@@ -675,7 +697,13 @@ export function matchingPermanentSupply(
   filter: TargetFilter,
   atLeast: number,
 ): number | null {
-  if (filter.combat !== undefined || filter.dealtDamageThisTurn !== undefined) return null;
+  if (
+    filter.combat !== undefined ||
+    filter.dealtDamageThisTurn !== undefined ||
+    filter.wasDealtDamageThisTurn !== undefined ||
+    filter.levelUp !== undefined
+  )
+    return null;
   return permanentSupplyFor(context, (permanent) => permanentMatches(filter, permanent), atLeast);
 }
 
@@ -684,7 +712,13 @@ export function matchingPermanentBodies(
   context: DeckContext,
   filter: TargetFilter,
 ): readonly (SubtypeBody | null)[] | null {
-  if (filter.combat !== undefined || filter.dealtDamageThisTurn !== undefined) return null;
+  if (
+    filter.combat !== undefined ||
+    filter.dealtDamageThisTurn !== undefined ||
+    filter.wasDealtDamageThisTurn !== undefined ||
+    filter.levelUp !== undefined
+  )
+    return null;
   return context.permanentSources.flatMap((permanents) =>
     permanents.filter((permanent) => permanentMatches(filter, permanent)).map((permanent) => permanent.body),
   );
@@ -887,10 +921,62 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
     case 'anyCreatureHasCounter':
       return counterSupply(context, condition.counter);
     case 'opponentGraveyardAtLeast':
+    case 'anyGraveyardAtLeast':
+    case 'lessLifeThanOpponent':
+    case 'fewerCreaturesThanOpponent':
+    case 'selfIsEnchanted':
+    case 'controlsNamedPermanents':
+    case 'controlsCreatureWithCounters':
+    case 'controlsAnotherNontokenSubtype':
+    case 'devotionLessThan':
+    case 'controlsOrGraveyardHasSubtype':
+    case 'controllerGainedLifeThisTurn':
+    case 'noCreatureDiedUnderYourControlThisTurn':
+    case 'castNoncreatureSpellThisTurn':
+    case 'yourTurnBeforeAttackers':
+    case 'opponentPoisoned':
+    case 'opponentNotPoisoned':
+    case 'selfPowerAtLeast':
+    case 'controlsAnyLandSubtype':
+    case 'controlsCreaturePowerAtLeast':
+    case 'handSizeEquals':
+    case 'controlsLegendaryCreature':
+    case 'selfTapped':
+    case 'controlsDifferentNamedLandsAtLeast':
+    case 'hasCitysBlessing':
+    case 'selfIsCreature':
+    case 'defendingPlayerIsYou':
+    case 'selfEnteredThisTurnOrControlsBasicLand':
+    case 'selfDevouredCreature':
+    case 'wasForetold':
+    case 'castFromExile':
+    case 'controlsCommander':
+    case 'descendedThisTurn':
+    case 'opponentDiscardedThisTurn':
+    case 'noCreatureDiedThisTurn':
+    case 'noCreatureAttackedThisTurn':
+    case 'sourceWasCast':
+    case 'castOrActivatedFromGraveyardThisTurn':
+    case 'triggeringPlayerHandAtLeast':
+    case 'twoOrMorePlayersLost':
       return null;
     case 'opponentUndamagedThisTurn':
+    case 'isMonarch':
+    case 'opponentIsMonarch':
+    case 'sourceKicked':
+    case 'sourceNotKicked':
+    case 'sourceHasSubtype':
+    case 'castHistoricSpellThisTurn':
+    case 'selfBlockedByAtLeast':
+    case 'tributeNotPaid':
+    case 'manaColorSpent':
+    case 'controllerAttackedThisTurn':
+    case 'creatureDiedThisTurn':
+    case 'controllerPermanentLeftThisTurn':
     case 'controllerLifeAtLeast':
     case 'controllerLifeBelow':
+    case 'controllerLifeAtMost':
+    case 'opponentLifeAtMost':
     case 'controllerLibraryAtLeast':
     case 'controllerTopLibraryHasColor':
     case 'battlefieldCountBelow':
@@ -900,8 +986,74 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
       const matching = matchingPermanentSupply(context, { subtypes: condition.subtypes }, 1);
       return matching === null ? null : 1 - matching;
     }
+    case 'selfNotPairedWithSoulbond':
     case 'selfCounterCountBelow':
     case 'selfCounterCountAtLeast':
+    case 'landEnteredThisTurn':
+    case 'controlledCreatureEnteredLastTurn':
+    case 'duringYourTurn':
+    case 'duringOtherPlayersTurns':
+    case 'castFromGraveyard':
+    case 'controllerLifeAtLeastStartingPlus':
+    case 'selfAttacking':
+    case 'enchantedCreaturePowerAtLeast':
+    case 'enchantedCreatureUntapped':
+    case 'controlsCreatureWithCounter':
+    case 'selfIsMonstrous':
+    case 'selfIsRenowned':
+    case 'selfIsEquipped':
+    case 'selfUntapped':
+    case 'selfDidntAttackThisTurn':
+    case 'selfNotEquipped':
+    case 'defendingPlayerIsPoisoned':
+    case 'lostLifeLastTurn':
+    case 'controllerCastSpellThisTurn':
+    case 'opponentOwnsCardInExile':
+    case 'controllerLifeBelowStarting':
+    case 'controlsAllGreatestPowerCreatures':
+    case 'didntActivateLoyaltyAbilityThisTurn':
+    case 'defendingPlayerControlsNoneOfSubtypes':
+    case 'controlsCreatureWithGreatestPower':
+    case 'sourcePowerAtLeast':
+    case 'enchantedPermanentTapped':
+    case 'opponentHadAnotherLandEnterThisTurn':
+    case 'defendingPlayerControlsArtifact':
+    case 'notYourTurn':
+    case 'moreLifeThanOpponent':
+    case 'controllerLifeEquals':
+    case 'secondCreatureSpellThisTurn':
+    case 'controlsMoreCreaturesThanSpellController':
+    case 'topLibraryCardType':
+    case 'controllerLifeGainedThisTurnAtLeast':
+    case 'controllerLifeAtLeastStartingLife':
+    case 'selfHasKeywordAbility':
+    case 'controlsCreatureNamed':
+    case 'controlsNoCreatureNamed':
+    case 'enchantedEquipmentAttachedToCreature':
+    case 'controllerDidntLoseLifeThisTurn':
+    case 'controllerDrewCardsThisTurnAtLeast':
+    case 'opponentLostLifeThisTurnAtLeast':
+    case 'spellMastery':
+    case 'opponentControlsMoreLands':
+    case 'controlsAnotherNamedPermanent':
+    case 'selfEnteredThisTurn':
+    case 'selfDealtDamageAtLeastThisTurn':
+    case 'lastTurnSpellsAtLeastByOnePlayer':
+    case 'sourceAndOthersAttackedThisCombat':
+    case 'triggeringPermanentIsCreature':
+    case 'targetHasCounter':
+    case 'castFromHand':
+    case 'controlsAnotherSubtype':
+    case 'controlsAnotherSubtypeOrSubtype':
+    case 'controllerGraveyardAtLeast':
+    case 'controlsPlaneswalkerSubtype':
+    case 'eachPlayerHasNoCardsInHand':
+    case 'controlledCreaturesTotalPowerAtLeast':
+    case 'anyLibraryAtMost':
+    case 'opponentDealtDamageThisTurnAtLeast':
+    case 'attackedWithCreaturesThisTurnAtLeast':
+    case 'sourceExiledCardsAtLeast':
+    case 'wonLastClash':
       return null;
     default:
       return assertNever(condition, 'conditionSupply');

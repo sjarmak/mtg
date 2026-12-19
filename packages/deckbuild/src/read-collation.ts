@@ -60,6 +60,8 @@
 import type { Card } from '@mtg/dsl';
 import { openCollatedPool, withoutBasicLands } from './collation';
 import type { BasicLandRemoval, CollationBooster, CollationSheet, PackCollation } from './collation';
+import { enrichCollationWithOfficialPrintRuns } from './official-print-runs';
+import type { CollationPrintRuns, PrintRunLayout, PrintRunSlice } from './print-run-sheet';
 import { SealedPoolError } from './sealed';
 
 /**
@@ -116,13 +118,108 @@ function asWeights(value: unknown): Record<string, number> | null {
  * provenance as unknown, which is the difference `provenance.ts` argues for: a
  * bundle staged before the flag was carried through never measured it.
  */
+function readPrintRunSlice(value: unknown): PrintRunSlice | null {
+  const record = asObject(value);
+  const run = record?.['run'];
+  const count = asPositive(record?.['count']);
+  if (typeof run !== 'string' || run.length === 0 || count === null) return null;
+  return { run, count };
+}
+
+function readPrintRunLayout(value: unknown): PrintRunLayout | null {
+  const record = asObject(value);
+  const weight = asPositive(record?.['weight']);
+  const sliceRows = record?.['slices'];
+  if (weight === null || !Array.isArray(sliceRows) || sliceRows.length === 0) return null;
+  const slices: PrintRunSlice[] = [];
+  for (const row of sliceRows) {
+    const slice = readPrintRunSlice(row);
+    if (slice === null) return null;
+    slices.push(slice);
+  }
+  return { weight, slices };
+}
+
+function readPrintRuns(value: unknown): CollationPrintRuns | null {
+  const record = asObject(value);
+  if (record === null) return null;
+  const rawRuns = asObject(record['runs']);
+  const rawLayouts = record['layouts'];
+  if (rawRuns === null || !Array.isArray(rawLayouts) || rawLayouts.length === 0) return null;
+  const runs: Record<string, readonly string[]> = {};
+  for (const [name, row] of Object.entries(rawRuns)) {
+    if (name.length === 0 || !Array.isArray(row) || row.length === 0) return null;
+    if (!row.every((entry): entry is string => typeof entry === 'string' && entry.length > 0)) return null;
+    runs[name] = row;
+  }
+  if (Object.keys(runs).length === 0) return null;
+  const layouts: PrintRunLayout[] = [];
+  for (const row of rawLayouts) {
+    const layout = readPrintRunLayout(row);
+    if (layout === null) return null;
+    layouts.push(layout);
+  }
+  const source = record['source'];
+  if (source !== undefined && typeof source !== 'string') return null;
+  return {
+    runs,
+    layouts,
+    ...(source === undefined ? {} : { source }),
+  };
+}
+
 function readSheet(value: unknown): CollationSheet | null {
   const record = asObject(value);
   const name = record?.['name'];
   const weights = asWeights(record?.['weights']);
   if (typeof name !== 'string' || name.length === 0 || weights === null) return null;
   const foil = record?.['foil'];
-  return { name, weights, ...(typeof foil === 'boolean' ? { foil } : {}) };
+  const balanceColors = record?.['balanceColors'];
+  if (balanceColors !== undefined && typeof balanceColors !== 'boolean') return null;
+  const rawPrintRuns = record?.['printRuns'];
+  let printRuns: CollationPrintRuns | undefined;
+  if (rawPrintRuns !== undefined) {
+    const parsed = readPrintRuns(rawPrintRuns);
+    if (parsed === null) return null;
+    printRuns = parsed;
+  }
+  return {
+    name,
+    weights,
+    ...(typeof foil === 'boolean' ? { foil } : {}),
+    ...(balanceColors === undefined ? {} : { balanceColors }),
+    ...(printRuns === undefined ? {} : { printRuns }),
+  };
+}
+
+function inferSetCode(raw: unknown, cards: readonly Card[]): string | null {
+  const setCode = asObject(asObject(raw)?.['set'])?.['code'];
+  if (typeof setCode === 'string' && setCode.trim().length > 0) return setCode.trim().toUpperCase();
+  const sourceCode = asObject(asObject(asObject(raw)?.['reduction'])?.['source'])?.['code'];
+  if (typeof sourceCode === 'string' && sourceCode.trim().length > 0) return sourceCode.trim().toUpperCase();
+  const cardCodes = new Set(
+    cards
+      .map((card) => card.set?.code)
+      .filter((code): code is string => typeof code === 'string' && code.trim().length > 0)
+      .map((code) => code.trim().toUpperCase()),
+  );
+  return cardCodes.size === 1 ? ([...cardCodes][0] ?? null) : null;
+}
+
+function collectorNumberMap(cards: readonly Card[], setCode: string): ReadonlyMap<number, string> {
+  const byNumber = new Map<number, string>();
+  const prefix = `${setCode.toLowerCase()}-`;
+  for (const card of cards) {
+    if (card.set !== undefined && card.set.code.toUpperCase() === setCode) {
+      byNumber.set(card.set.collectorNumber, card.id);
+      continue;
+    }
+    if (card.id.toLowerCase().startsWith(prefix)) {
+      const parsed = Number(card.id.slice(prefix.length));
+      if (Number.isSafeInteger(parsed) && parsed > 0) byNumber.set(parsed, card.id);
+    }
+  }
+  return byNumber;
 }
 
 function readBooster(value: unknown): CollationBooster | null {
@@ -185,13 +282,25 @@ export function readStagedCollation(raw: unknown, cards: readonly Card[]): Stage
           `holds, so none of them can be dealt. ${REEMIT}.`,
     };
   }
+  const setCode = inferSetCode(raw, cards);
+  const enriched =
+    setCode === null
+      ? dealable
+      : enrichCollationWithOfficialPrintRuns(dealable, setCode, collectorNumberMap(cards, setCode), {
+          cards,
+          colorsOf: (card) => card.colors,
+        });
   try {
-    openCollatedPool(cards, dealable, { seed: 'collation/probe', boosters: 1 });
+    openCollatedPool(cards, enriched, {
+      seed: 'collation/probe',
+      boosters: 1,
+      colorsOf: (card) => card.colors,
+    });
   } catch (cause: unknown) {
     if (cause instanceof SealedPoolError) return { kind: 'unusable', message: `${cause.message}.` };
     throw cause;
   }
-  return { kind: 'ready', collation: dealable, basicLands };
+  return { kind: 'ready', collation: enriched, basicLands };
 }
 
 /**

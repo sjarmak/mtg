@@ -11,14 +11,11 @@
 import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { GlobalStyles } from '../styles/index';
-import { FeedbackOverlay } from '../feedback/FeedbackOverlay';
-import { FeedbackToggle } from '../feedback/FeedbackToggle';
-import { useFeedbackToggle } from '../feedback/toggle';
-import { OpponentToggle, useOpponent } from '../routes/play/opponent';
+import { useGamepadNavigation } from './gamepad';
 import { RenderBoundary } from './RenderBoundary';
 import { Shell } from './Shell';
 import { modeParams, useHashRoute } from './router';
-import type { RouteAt, UiMode, UiRouter } from './router';
+import type { RouteAt, UiMode, UiRouter, UiSub } from './router';
 
 export type UiView = (router: UiRouter) => ReactNode;
 export type UiViews = Readonly<Record<UiMode, UiView>>;
@@ -26,6 +23,7 @@ export type UiViews = Readonly<Record<UiMode, UiView>>;
 export interface AppProps {
   readonly views: UiViews;
   readonly title?: string;
+  readonly hiddenSubs?: readonly UiSub[];
   /** Which set the page is showing; drawn in the bar on every route including play. */
   readonly setPicker?: ReactNode;
   /**
@@ -51,12 +49,6 @@ export interface AppProps {
   readonly seated?: boolean;
   /** Mount the token sheet. Off when the host page already has it. Default on. */
   readonly withStyles?: boolean;
-  /**
-   * Draw the feedback helper's switch and, when it is on, its floating Report
-   * button over every route (`../feedback/`). Default on; a host page that has
-   * nowhere to file a report (the fixtures app) turns it off.
-   */
-  readonly withFeedback?: boolean;
 }
 
 /** Whether the route is a table rather than a page, and takes no standing notice. */
@@ -65,13 +57,11 @@ function playing(at: RouteAt, seated: boolean): boolean {
 }
 
 export function App(props: AppProps): ReactElement {
+  useGamepadNavigation();
   const router = useHashRoute();
   const view = props.views[router.route.mode];
   const notice = playing(router.route, props.seated === true) ? undefined : props.notice;
   const at: RouteAt = router.route;
-  const feedback = useFeedbackToggle();
-  const opponent = useOpponent();
-  const withFeedback = props.withFeedback !== false;
   const shell = createElement(Shell, {
     ...at,
     modeParams: modeParams(router.route),
@@ -81,21 +71,10 @@ export function App(props: AppProps): ReactElement {
     // Keyed by route so another screen starts fresh after one failed to draw.
     children: createElement(RenderBoundary, { key: `${at.mode}/${at.sub}`, children: view(router) }),
     ...(props.title === undefined ? {} : { title: props.title }),
+    ...(props.hiddenSubs === undefined ? {} : { hiddenSubs: props.hiddenSubs }),
     ...(props.setPicker === undefined ? {} : { setPicker: props.setPicker }),
     ...(notice === undefined ? {} : { notice }),
-    tools: createElement(
-      Fragment,
-      null,
-      createElement(OpponentToggle, { kind: opponent.kind, onChange: opponent.setKind }),
-      withFeedback
-        ? createElement(FeedbackToggle, { enabled: feedback.enabled, onChange: feedback.setEnabled })
-        : null,
-    ),
   });
-  // The helper is the third child rather than something inside the shell's
-  // main region, because it is fixed to the viewport and drawn over whichever
-  // route is up; off, it is nothing at all.
-  const overlay = withFeedback && feedback.enabled ? createElement(FeedbackOverlay) : null;
-  if (props.withStyles === false) return createElement(Fragment, null, shell, overlay);
-  return createElement(Fragment, null, createElement(GlobalStyles), shell, overlay);
+  if (props.withStyles === false) return shell;
+  return createElement(Fragment, null, createElement(GlobalStyles), shell);
 }

@@ -216,11 +216,6 @@ function faceOf(container: unknown, oid: ObjectId): NodeLike {
   return nodeOf(slotOf(container, oid).querySelector('button.mtg-card'));
 }
 
-/** Every selector in the shipped board sheet that keys on the picking mark. */
-function pickingRules(): readonly string[] {
-  return [...BOARD_CSS.matchAll(/([^{}]*\[data-picking[^{}]*)\{/g)].map((match) => (match[1] ?? '').trim());
-}
-
 function promptOf(session: GameSession): PlayPrompt {
   const decision = session.pending;
   if (decision === null) throw new Error('expected a pending decision');
@@ -305,15 +300,7 @@ function clickHand(state: GameState, prompt: PlayPrompt, oid: ObjectId): void {
  * short.
  */
 function clickHandCard(oid: ObjectId): void {
-  const face = within(zone('your hand'))
-    .queryAllByRole('button', { pressed: false })
-    .find(
-      (button) =>
-        (button as unknown as { closest(s: string): unknown }).closest(`[data-permanent-key="${oid}"]`) !==
-        null,
-    );
-  if (face === undefined) throw new Error(`no pressable face in hand for ${oid}`);
-  fireEvent.click(face);
+  fireEvent.click(faceOf(zone('your hand'), oid));
 }
 
 function clickField(state: GameState, prompt: PlayPrompt, oid: ObjectId): void {
@@ -389,7 +376,9 @@ function clickRail(prompt: PlayPrompt, choice: PlayChoice): void {
 }
 
 function pickerOptions(cardName: string): readonly Found[] {
-  return within(screen.getByRole('group', { name: pickerLabel(cardName) })).getAllByRole('button');
+  return within(screen.getByRole('group', { name: pickerLabel(cardName) }))
+    .getAllByRole('button')
+    .filter((button) => !['Cancel', 'Inspect'].includes(textOfNode(button)));
 }
 
 /**
@@ -405,7 +394,7 @@ function castGroup(cardName: string): Found | null {
 function castActions(cardName: string): readonly Found[] {
   const group = castGroup(cardName);
   if (group === null) throw new Error(`no staged cast is open on ${cardName}`);
-  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName)]);
+  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName), 'Inspect']);
   return within(group)
     .getAllByRole('button')
     .filter((button) => !controls.has(textOfNode(button)));
@@ -807,7 +796,7 @@ describe('the panel on a card as a menu', () => {
     expect(activeNode()).toBe(face);
   });
 
-  it('marks the slot it hangs on, and the shipped sheet draws that mark', () => {
+  it('keeps the source card selected while its action strip is open', () => {
     const session = seated(skirmish());
     const prompt = promptOf(session);
     const lash = handOid(session.state, 'Lightning Lash');
@@ -816,16 +805,12 @@ describe('the panel on a card as a menu', () => {
     const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose: vi.fn() }));
     clickHand(session.state, prompt, lash);
 
-    expect(slotOf(view.container, lash).matches("[data-picking='true']")).toBe(true);
-    expect(slotOf(view.container, raider).matches("[data-picking='true']")).toBe(false);
-
-    // The mark is only a mark if something draws it. An attribute no rule keys
-    // on can be deleted with every test still green, which is how it got here.
-    const rules = pickingRules();
-    expect(rules).not.toHaveLength(0);
-    for (const selector of rules) {
-      expect(nodeOf(view.container).querySelectorAll(selector).length).toBe(1);
-    }
+    expect(faceOf(view.container, lash).matches("[data-selected='true']")).toBe(true);
+    expect(
+      nodeOf(slotOf(view.container, raider).querySelector('.mtg-card')).matches("[data-selected='true']"),
+    ).toBe(false);
+    fireEvent.click(faceOf(view.container, lash));
+    expect(faceOf(view.container, lash).matches("[data-selected='true']")).toBe(false);
   });
 
   it('closes on Escape, which is the key everyone tries, and hands the ring back', () => {
@@ -866,20 +851,12 @@ describe('the panel on a card as a menu', () => {
     fireEvent.click(face);
     expect(activeNode()).toBe(castActions('Lightning Lash')[0]);
 
-    // Shift+Tab is the way out the panel had before Escape was wired, and it
-    // lands on this card's own face: the slot draws the face first and the
-    // picker last (`board/CardSlot.ts`), and the board sets no tabindex
-    // anywhere, so the option's previous tab stop is the face. That ordering is
-    // asserted below. jsdom moves no focus of its own, so the ring is put where
-    // chromium puts it and the key is pressed from there; chromium at 1440x900,
-    // 1280x800 and 1024x768 all landed on this slot's `button.mtg-card`, and the
-    // numbers are in the commit message.
     const slot = slotOf(view.container, lash);
     const inSlot = [...slot.querySelectorAll('button')];
     const panel = castGroup('Lightning Lash');
     if (panel === null) throw new Error('the panel did not open');
-    expect(inSlot[0]).toBe(face);
-    expect(inSlot.slice(1)).toEqual([...within(panel).getAllByRole('button')]);
+    expect(inSlot).toEqual([face]);
+    expect(nodeOf(view.container).querySelector('.mtg-target-bar .mtg-cast')).toBe(panel);
     face.focus();
     expect(activeNode()).toBe(face);
 

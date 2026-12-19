@@ -129,12 +129,13 @@
  * change is silent, and `aria-live="polite"` is stated on it redundantly, which is
  * MDN's advice for VoiceOver on `role="status"`.
  */
-import { createElement, useId, useMemo, useState } from 'react';
+import { createElement, memo, useId, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { GameEvent, PlayerId } from '@mtg/kernel';
-import { buildLog, summarizeLog } from './group';
-import type { LogDensity, LogLine, LogStep, LogSummary, LogTurn } from './group';
+import { buildLog, logRoles, summarizeLog } from './group';
+import type { LogDensity, LogLine, LogStep, LogTurn } from './group';
 import type { LogNames } from './narrate';
+import { symbolizeLine } from '../card/SymbolText';
 
 /** Nothing to draw, and the same reference every time, so the memo holds. */
 const EMPTY_LOG: readonly LogTurn[] = [];
@@ -283,9 +284,9 @@ function lineNode(line: LogLine, pointing: Pointing | null): ReactElement {
               pointing.press(line);
             },
           },
-          line.text,
+          ...symbolizeLine(line.text),
         )
-      : createElement('span', { className: 'mtg-log__text' }, line.text),
+      : createElement('span', { className: 'mtg-log__text' }, ...symbolizeLine(line.text)),
   );
 }
 
@@ -328,7 +329,7 @@ interface Latch {
   readonly objects: readonly string[];
 }
 
-export function GameLog(props: GameLogProps): ReactElement {
+function GameLogView(props: GameLogProps): ReactElement {
   const { open, toggle } = props.disclosure;
   const [density, setDensity] = useState<LogDensity>('story');
   const [latched, setLatched] = useState<Latch | null>(null);
@@ -374,30 +375,25 @@ export function GameLog(props: GameLogProps): ReactElement {
           },
         };
 
-  // The shut strip's two facts, on every render, without narrating the stream:
-  // `group.ts` carries what the tree cost when it was built here unconditionally.
-  const summary = useMemo(
-    (): LogSummary => summarizeLog({ events, names, viewer, density }),
-    [events, names, viewer, density],
-  );
-  const turns = useMemo(
-    (): readonly LogTurn[] => (open ? buildLog({ events, names, viewer, density }) : EMPTY_LOG),
-    [open, events, names, viewer, density],
-  );
-  // The whole stream's size, so the button that reveals the bookkeeping can say
-  // how much of it is currently out of the list rather than being a toggle whose
-  // effect a reader has to discover by pressing it. Only while it is on screen.
-  const everything = useMemo(
-    (): number =>
-      !open || density === 'everything'
-        ? summary.count
-        : summarizeLog({ events, names, viewer, density: 'everything' }).count,
-    [open, density, summary.count, events, names, viewer],
-  );
-
-  const shown = summary.count;
-  const newest = summary.newest;
-  const hidden = everything - shown;
+  const { turns, shown, newest, hidden } = useMemo(() => {
+    const input = { events, names, viewer, density };
+    if (!open) {
+      const { count, newest } = summarizeLog(input);
+      return { turns: EMPTY_LOG, shown: count, newest, hidden: 0 };
+    }
+    const roles = logRoles(events);
+    const turns = buildLog(input, roles);
+    let shown = 0;
+    let newest: LogLine | null = null;
+    for (const turn of turns) {
+      for (const step of turn.steps) {
+        shown += step.lines.length;
+        newest = step.lines.at(-1) ?? newest;
+      }
+    }
+    const hidden = density === 'everything' ? 0 : roles.filter((role) => role !== 'heading').length - shown;
+    return { turns, shown, newest, hidden };
+  }, [open, events, names, viewer, density]);
 
   const head: ReactNode = createElement(
     'button',
@@ -493,3 +489,5 @@ export function GameLog(props: GameLogProps): ReactElement {
     ),
   );
 }
+
+export const GameLog = memo(GameLogView);

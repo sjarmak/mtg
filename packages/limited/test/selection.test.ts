@@ -157,4 +157,53 @@ describe('versioned Limited selection policies', () => {
       }),
     ).toThrowError(expect.objectContaining({ code: 'invalid-selection-policy' }));
   });
+
+  it('uses soft deficit penalty so high-score planeswalkers are not dropped for low-score creatures', () => {
+    const pool: PhysicalPoolCard<Fixture>[] = [
+      card('jace', 70, { colors: ['U'], manaValue: 4, type: 'noncreature-spell' }),
+      card('counterspell', 65, {
+        colors: ['U'],
+        manaValue: 2,
+        type: 'noncreature-spell',
+        roles: ['interaction'],
+      }),
+      card('bolt', 60, { colors: ['R'], manaValue: 1, type: 'noncreature-spell', roles: ['interaction'] }),
+      card('dack', 58, { colors: ['U', 'R'], manaValue: 3, type: 'noncreature-spell' }),
+      card('snapcaster', 55, { colors: ['U'], manaValue: 2, type: 'creature' }),
+      card('pyromancer', 50, { colors: ['R'], manaValue: 2, type: 'creature' }),
+      card('emrakul', 8, { colors: [], manaValue: 15, type: 'creature' }),
+    ];
+    const prepared = prepareLimitedDeck(pool, factsFor, OPTIONS);
+    const result = suggestLimitedDeckWithReport(prepared, {
+      policy: 'deck-conditioned/v1',
+      colors: ['U', 'R'],
+      targets: { creatures: 3, interaction: 2, earlyPlays: 3 },
+    });
+
+    expect(result.deck.selectedPhysicalIds).toContain('jace');
+    expect(result.deck.selectedPhysicalIds).not.toContain('emrakul');
+  });
+
+  it('deducts retained on-color nonbasic lands from basic lands so total deck size stays exact', () => {
+    const pool: PhysicalPoolCard<Fixture>[] = [
+      ...Array.from({ length: 12 }, (_, i) =>
+        card(`u-${String(i)}`, 20 - i, { colors: ['U'], manaValue: 2, type: 'creature' }),
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        card(`r-${String(i)}`, 20 - i, { colors: ['R'], manaValue: 2, type: 'creature' }),
+      ),
+      card('steam-vents', 30, { colors: [], manaValue: 0, type: 'nonbasic-land', sources: ['U', 'R'] }),
+      card('scalding-tarn', 29, { colors: [], manaValue: 0, type: 'nonbasic-land', sources: ['U', 'R'] }),
+      card('sulfur-falls', 28, { colors: [], manaValue: 0, type: 'nonbasic-land', sources: ['U', 'R'] }),
+    ];
+    const prepared = prepareLimitedDeck(pool, factsFor, { minimumDeckSize: 40, suggestedBasicLands: 17 });
+    const result = suggestLimitedDeckWithReport(prepared, {
+      policy: 'deck-conditioned/v1',
+      colors: ['U', 'R'],
+    });
+    const report = validateLimitedDeck(result.deck);
+    expect(report.cards).toBe(40);
+    expect(report.nonbasicLands).toBe(3);
+    expect(report.basicLands).toBe(14);
+  });
 });

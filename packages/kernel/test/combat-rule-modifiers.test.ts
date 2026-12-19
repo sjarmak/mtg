@@ -25,6 +25,7 @@ import {
   canBlock,
   eligibleAttackers,
   eligibleBlockers,
+  legalActions,
   pendingDecision,
   reduce,
   satisfyMustBeBlocked,
@@ -34,6 +35,7 @@ import {
   type GameState,
   type ObjectId,
 } from '@mtg/kernel';
+import { blockRequirements } from '../src/block-requirements';
 import { creature } from './cards';
 import { withCounters } from './continuous-helpers';
 import { oidOf, playCombat } from './helpers';
@@ -119,15 +121,27 @@ const ZEALOT = creature('Reckless Zealot', 2, 2, {
   ],
 });
 
+/**
+ * The singular print ("... must be blocked if able"): one block suffices, so
+ * the boards below pin the at-least-one joint maximum. The Lure sentence
+ * ("All creatures able to block ... do so", the bare kind) is the all-able
+ * rule with one requirement per eligible pair, covered by the
+ * all-able describe block further down.
+ */
+const MUST_BE_BLOCKED_ONCE = {
+  kind: 'mustBeBlockedIfAble',
+  printedSentence: 'mustBeBlocked',
+} as const;
+
 const GROUND_MAGNET = creature('Ground Magnet', 2, 2, {
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    { kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } },
   ],
 });
 
 const OTHER_MAGNET = creature('Second Magnet', 2, 2, {
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    { kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } },
   ],
 });
 
@@ -184,15 +198,29 @@ const STALKER = creature('Test Stalker', 3, 3, { keywords: ['menace'] });
 const MENACE_MAGNET = creature('Menacing Magnet', 3, 3, {
   keywords: ['menace'],
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { ...MUST_BE_BLOCKED_ONCE },
+    },
   ],
 });
 
 const SKY_MAGNET = creature('Sky Magnet', 2, 2, {
   keywords: ['flying'],
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { ...MUST_BE_BLOCKED_ONCE },
+    },
   ],
+});
+
+const MANY_BLOCKER = creature('Test Many Blocker', 2, 4, {
+  abilities: [{ kind: 'static', scope: 'self', subtype: null, modification: { kind: 'canBlockAnyNumber' } }],
 });
 
 function swingWith(...attackers: readonly ObjectId[]): Action {
@@ -733,6 +761,255 @@ describe('mustBeBlockedIfAble (CR 509.1c)', () => {
         blocks: [{ blocker: bear, attacker: ground }],
       }),
     ).not.toBeNull();
+  });
+});
+
+/**
+ * The bare `mustBeBlockedIfAble` (the Lure sentence: "All creatures able to
+ * block this creature do so.", mtg-lab #453): every eligible blocker able to
+ * take the attacker must do so, so each eligible pair is its own requirement
+ * in the joint maximum. The singular print (`printedSentence: 'mustBeBlocked'`)
+ * stays one requirement per attacker; these boards pin the all-able half.
+ */
+describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
+  const LURE = creature('Alluring Beast', 2, 2, {
+    abilities: [
+      { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    ],
+  });
+  const SECOND_LURE = creature('Second Alluring Beast', 2, 2, {
+    abilities: [
+      { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    ],
+  });
+  const SKY_LURE = creature('Alluring Drake', 2, 2, {
+    keywords: ['flying'],
+    abilities: [
+      { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    ],
+  });
+  const MAW_LURE = creature('Alluring Maw', 3, 3, {
+    keywords: ['menace'],
+    abilities: [
+      { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble' } },
+    ],
+  });
+
+  function blockCounts(state: GameState): readonly number[] {
+    return legalActions(state)
+      .flatMap((action) => (action.type === 'declareBlockers' ? [action.blocks] : []))
+      .map((blocks) => blocks.length)
+      .sort();
+  }
+
+  it('requires every able blocker, not just one', () => {
+    const start = scenario({
+      battlefield: [
+        { card: LURE, controller: 0 },
+        { card: BEAR, controller: 1 },
+        { card: DUELIST, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const lure = oidOf(start.state, LURE.name);
+    const bear = oidOf(start.state, BEAR.name);
+    const duelist = oidOf(start.state, DUELIST.name);
+    const blocking = toDeclareBlockers(start.state, swingWith(lure));
+
+    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(
+      2,
+    );
+    expect(blockCounts(blocking)).toEqual([2]);
+    for (const lone of [bear, duelist]) {
+      expect(
+        validateAction(blocking, {
+          type: 'declareBlockers',
+          player: 1,
+          blocks: [{ blocker: lone, attacker: lure }],
+        }),
+      ).not.toBeNull();
+    }
+    expect(
+      validateAction(blocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [
+          { blocker: bear, attacker: lure },
+          { blocker: duelist, attacker: lure },
+        ],
+      }),
+    ).toBeNull();
+    const repaired = satisfyMustBeBlocked(blocking, []);
+    expect(repaired).toHaveLength(2);
+    expect(
+      validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [...repaired] }),
+    ).toBeNull();
+  });
+
+  it('leaves blockers that cannot take it at home', () => {
+    const start = scenario({
+      battlefield: [
+        { card: SKY_LURE, controller: 0 },
+        { card: BEAR, controller: 1 },
+        { card: DRAKE, controller: 1 },
+        { card: DUELIST, controller: 1, tapped: true },
+      ],
+      step: 'declareAttackers',
+    });
+    const lure = oidOf(start.state, SKY_LURE.name);
+    const drake = oidOf(start.state, DRAKE.name);
+    const blocking = toDeclareBlockers(start.state, swingWith(lure));
+
+    // The ground blocker cannot reach a flyer and the tapped one is not
+    // eligible, so neither is able and neither earns a requirement.
+    expect(blockRequirements(blocking)).toHaveLength(1);
+    expect(blockCounts(blocking)).toEqual([1]);
+    expect(
+      validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] }),
+    ).not.toBeNull();
+    expect(
+      validateAction(blocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [{ blocker: drake, attacker: lure }],
+      }),
+    ).toBeNull();
+  });
+
+  it('shares one flexible blocker across two competing lures at the joint maximum', () => {
+    const start = scenario({
+      battlefield: [
+        { card: LURE, controller: 0 },
+        { card: SKY_LURE, controller: 0 },
+        { card: BEAR, controller: 1 },
+        { card: DRAKE, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const groundLure = oidOf(start.state, LURE.name);
+    const skyLure = oidOf(start.state, SKY_LURE.name);
+    const bear = oidOf(start.state, BEAR.name);
+    const drake = oidOf(start.state, DRAKE.name);
+    const blocking = toDeclareBlockers(start.state, swingWith(groundLure, skyLure));
+
+    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(
+      3,
+    );
+    expect(blockCounts(blocking)).toEqual([2, 2]);
+    // One pair is one short of the two this board jointly allows.
+    for (const short of [
+      [{ blocker: bear, attacker: groundLure }],
+      [{ blocker: drake, attacker: groundLure }],
+      [{ blocker: drake, attacker: skyLure }],
+    ]) {
+      expect(
+        validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: short }),
+      ).not.toBeNull();
+    }
+    // Both shapes of a two-pair declaration are legal: the flexible blocker
+    // doubles up while the ground one holds its only attacker, or each lure
+    // takes the blocker the other could not have spared.
+    for (const full of [
+      [
+        { blocker: bear, attacker: groundLure },
+        { blocker: drake, attacker: groundLure },
+      ],
+      [
+        { blocker: bear, attacker: groundLure },
+        { blocker: drake, attacker: skyLure },
+      ],
+    ]) {
+      expect(validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: full })).toBeNull();
+    }
+  });
+
+  it('compels both blockers onto a menace lure, and declines one it cannot take', () => {
+    const both = scenario({
+      battlefield: [
+        { card: MAW_LURE, controller: 0 },
+        { card: BEAR, controller: 1 },
+        { card: DUELIST, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const maw = oidOf(both.state, MAW_LURE.name);
+    const bear = oidOf(both.state, BEAR.name);
+    const duelist = oidOf(both.state, DUELIST.name);
+    const blocking = toDeclareBlockers(both.state, swingWith(maw));
+
+    expect(blockCounts(blocking)).toEqual([2]);
+    expect(
+      validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] }),
+    ).not.toBeNull();
+    expect(
+      validateAction(blocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [{ blocker: bear, attacker: maw }],
+      }),
+    ).not.toBeNull();
+    expect(
+      validateAction(blocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [
+          { blocker: bear, attacker: maw },
+          { blocker: duelist, attacker: maw },
+        ],
+      }),
+    ).toBeNull();
+
+    const lone = scenario({
+      battlefield: [
+        { card: MAW_LURE, controller: 0 },
+        { card: BEAR, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const loneMaw = oidOf(lone.state, MAW_LURE.name);
+    const loneBear = oidOf(lone.state, BEAR.name);
+    const loneBlocking = toDeclareBlockers(lone.state, swingWith(loneMaw));
+
+    expect(
+      validateAction(loneBlocking, { type: 'declareBlockers', player: 1, blocks: [] }),
+    ).toBeNull();
+    expect(
+      validateAction(loneBlocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [{ blocker: loneBear, attacker: loneMaw }],
+      }),
+    ).not.toBeNull();
+  });
+
+  it('uses one unlimited blocker to cover two all-able attackers', () => {
+    const start = scenario({
+      battlefield: [
+        { card: LURE, controller: 0 },
+        { card: SECOND_LURE, controller: 0 },
+        { card: MANY_BLOCKER, controller: 1 },
+      ],
+      step: 'declareAttackers',
+    });
+    const first = oidOf(start.state, LURE.name);
+    const second = oidOf(start.state, SECOND_LURE.name);
+    const palace = oidOf(start.state, MANY_BLOCKER.name);
+    const blocking = toDeclareBlockers(start.state, swingWith(first, second));
+
+    expect(blockCounts(blocking)).toEqual([2]);
+    expect(
+      validateAction(blocking, {
+        type: 'declareBlockers',
+        player: 1,
+        blocks: [{ blocker: palace, attacker: first }],
+      }),
+    ).not.toBeNull();
+    const both = [
+      { blocker: palace, attacker: first },
+      { blocker: palace, attacker: second },
+    ];
+    expect(validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: both })).toBeNull();
+    expect(satisfyMustBeBlocked(blocking, [])).toEqual(both);
   });
 });
 

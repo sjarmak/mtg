@@ -62,6 +62,7 @@ import type { ContainerNode } from './focus';
 import { YIELDS } from './yields';
 import type { PassStopLabel } from './pass-stop';
 import type { YieldBoundary } from '@mtg/kernel';
+import { triggerHaptic } from '../../haptics';
 
 /**
  * What the fixed pass button says, whatever the stack holds.
@@ -82,6 +83,7 @@ export interface PassProps {
   /** `passIndex`'s answer over the pending decision, or null. */
   readonly at: number | null;
   readonly onPass: () => void;
+  readonly onContinue?: (() => void) | undefined;
   /**
    * Whether a yield can be taken at all, which is the badge's own rule: a yield
    * spends the windows this seat would otherwise be asked in, so it needs a pass
@@ -124,12 +126,12 @@ export interface PassProps {
 }
 
 export function PassControl(props: PassProps): ReactElement {
-  const { at, onPass, onYield } = props;
+  const { at, onPass, onYield, onContinue } = props;
   const canYield = props.canYield ?? false;
-  const stop = props.stop ?? null;
+  const stop = onContinue === undefined ? (props.stop ?? null) : null;
   const [open, setOpen] = useState(false);
   const root = useRef<ContainerNode | null>(null);
-  const offersYield = onYield !== undefined && canYield;
+  const offersYield = onContinue === undefined && onYield !== undefined && canYield;
 
   const close = useCallback((): void => {
     setOpen(false);
@@ -158,7 +160,8 @@ export function PassControl(props: PassProps): ReactElement {
       type: 'button',
       className: 'mtg-btn mtg-play__pass',
       'data-variant': 'primary',
-      disabled: at === null,
+      ...(onContinue === undefined ? {} : { 'data-continue': true }),
+      disabled: at === null && onContinue === undefined,
       // An attribute rather than a second class, so `../../styles/board/status.ts`
       // marks it and nothing has to remember to take a class back off.
       ...(props.landDrop === true ? { 'data-land-drop': true } : {}),
@@ -174,7 +177,8 @@ export function PassControl(props: PassProps): ReactElement {
         // to the pass. `../../card/Card.ts` spends the same claim for the same
         // reason.
         if (press.consumeClick()) return;
-        onPass();
+        triggerHaptic('light');
+        (onContinue ?? onPass)();
       },
       ...(offersYield
         ? {
@@ -191,20 +195,7 @@ export function PassControl(props: PassProps): ReactElement {
           }
         : {}),
     },
-    PASS_LABEL,
-    stop === null
-      ? null
-      : createElement(
-          'span',
-          { className: 'mtg-play__pass-stop' },
-          stop.where.startsWith('Go to ')
-            ? createElement('span', { className: 'mtg-play__pass-prefix' }, 'Go to ')
-            : null,
-          stop.where.replace(/^Go to /u, ''),
-        ),
-    stop === null || stop.skips === null
-      ? null
-      : createElement('span', { className: 'mtg-play__pass-stop mtg-play__pass-skips' }, stop.skips),
+    onContinue === undefined ? PASS_LABEL : 'Continue',
   );
 
   if (!offersYield) return button;

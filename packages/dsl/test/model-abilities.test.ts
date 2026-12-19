@@ -40,6 +40,7 @@ describe('ModelAbilitySchema', () => {
       'stateTriggered',
       'staticBundle',
       'staticActivationRule',
+      'exertOnAttack',
     ]);
   });
 

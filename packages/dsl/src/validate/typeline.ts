@@ -11,19 +11,26 @@
  * now by keyword ability rather than by card type, and the three questions it
  * asks are in `keywordAbilityPlacement` below.
  */
+import { CREATURE_TYPES } from '../creature-types';
 import type { Card } from '../card';
+import { isAttachingAbility } from '../abilities';
 import type { KeywordAbility } from '../keyword-ability';
 import { isPermanentCard } from '../card';
 import { canonicalJson } from '../canonical-json';
+import { manaValue } from '../mana';
 import { withArticle } from '../text-util';
 import type { Violation } from '../violations';
 import { violation } from '../violations';
 import { PRINTED_SUBTYPE_PATTERN } from '../vocabulary';
 
 const MIN_POWER = 0;
-const MAX_POWER = 20;
+/**
+ * Printed creature stats run well past the old 20 ceiling (a 30-toughness wall, 99/99 Eldrazi-scale
+ * bodies); two digits is the widest a printed frame holds.
+ */
+const MAX_POWER = 99;
 const MIN_TOUGHNESS = 1;
-const MAX_TOUGHNESS = 20;
+const MAX_TOUGHNESS = 99;
 
 function duplicatesOf(values: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -44,7 +51,13 @@ export function checkSupertypes(card: Card): Violation[] {
   }
   const hasBasic = card.supertypes.includes('basic');
   if (card.kind === 'land') {
-    if (hasBasic !== (card.basicLandType !== undefined)) {
+    const isWastesBasic =
+      hasBasic &&
+      card.basicLandType === undefined &&
+      card.subtypes.length === 0 &&
+      card.producesMana.length === 1 &&
+      card.producesMana[0] === 'C';
+    if (hasBasic !== (card.basicLandType !== undefined) && !isWastesBasic) {
       found.push(
         violation(
           'LAND_BASIC_TYPE_MISMATCH',
@@ -72,34 +85,36 @@ export function checkSupertypes(card: Card): Violation[] {
       ),
     );
   }
-  if (card.supertypes.includes('legendary') && (card.kind === 'instant' || card.kind === 'sorcery')) {
+  if (card.supertypes.includes('legendary') && card.kind === 'instant') {
     found.push(
       violation(
         'SUPERTYPE_ILLEGAL_ON_CARD_TYPE',
         'supertypes',
-        `"legendary" is legal only on permanents, not on ${card.kind}s`,
+        '"legendary" is legal on permanents and sorceries, not on instants',
       ),
     );
   }
   return found;
 }
 
-export function checkSubtypes(card: Card): Violation[] {
+export function checkSubtypes(card: Card, adventureFace = false): Violation[] {
   const found: Violation[] = [];
   if (
-    card.subtypes.length > 0 &&
-    card.kind !== 'creature' &&
-    card.kind !== 'artifact' &&
-    card.kind !== 'land' &&
-    card.kind !== 'enchantment' &&
-    card.kind !== 'planeswalker' &&
-    card.kind !== 'battle'
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.subtypes.some(
+      (subtype) =>
+        adventureFace ||
+        (subtype !== 'Arcane' &&
+          subtype !== 'Lesson' &&
+          subtype !== 'Trap' &&
+          !(card.kindred === true && CREATURE_TYPES.includes(subtype))),
+    )
   ) {
     found.push(
       violation(
         'SUBTYPE_ILLEGAL_ON_CARD_TYPE',
         'subtypes',
-        `DSL v0 allows subtypes only on permanents, not on ${card.kind}s`,
+        `instants and sorceries take only Arcane, Lesson, Trap, or a creature type on a Kindred card, not these subtypes`,
       ),
     );
   }
@@ -128,8 +143,66 @@ export function checkSubtypes(card: Card): Violation[] {
         ),
       );
     }
-    if (card.aura !== undefined && card.subtypes.length !== 1) {
-      found.push(violation('AURA_INVALID', 'subtypes', 'this Aura subset permits only the Aura subtype'));
+    if (
+      card.aura !== undefined &&
+      card.subtypes.some(
+        (subtype) =>
+          subtype !== 'Aura' &&
+          subtype !== 'Curse' &&
+          subtype !== 'Cartouche' &&
+          subtype !== 'Rune' &&
+          subtype !== 'Role' &&
+          !(card.kindred === true && CREATURE_TYPES.includes(subtype)),
+      )
+    ) {
+      found.push(
+        violation(
+          'AURA_INVALID',
+          'subtypes',
+          'this Aura subset permits only Aura and companion Aura subtypes (Curse, Cartouche, Rune, Role)',
+        ),
+      );
+    }
+    if (card.sagaChapters !== undefined && !card.subtypes.includes('Saga')) {
+      found.push(
+        violation(
+          'SUBTYPE_ILLEGAL_ON_CARD_TYPE',
+          'sagaChapters',
+          'a Saga must carry both the Saga subtype and sagaChapters',
+        ),
+      );
+    }
+    if (card.sagaChapters !== undefined && card.aura !== undefined) {
+      found.push(violation('AURA_INVALID', 'sagaChapters', 'a Saga cannot also be an Aura'));
+    }
+    if (card.classLevels !== undefined && !card.subtypes.includes('Class')) {
+      found.push(
+        violation(
+          'SUBTYPE_ILLEGAL_ON_CARD_TYPE',
+          'classLevels',
+          'a Class must carry both the Class subtype and classLevels',
+        ),
+      );
+    }
+    if (card.classLevels !== undefined && (card.aura !== undefined || card.sagaChapters !== undefined)) {
+      found.push(violation('AURA_INVALID', 'classLevels', 'a Class cannot also be an Aura or Saga'));
+    }
+    if (card.backgroundGrant !== undefined && !card.subtypes.includes('Background')) {
+      found.push(
+        violation(
+          'SUBTYPE_ILLEGAL_ON_CARD_TYPE',
+          'backgroundGrant',
+          'a Background must carry both the Background subtype and backgroundGrant',
+        ),
+      );
+    }
+    if (
+      card.backgroundGrant !== undefined &&
+      (card.aura !== undefined || card.sagaChapters !== undefined || card.classLevels !== undefined)
+    ) {
+      found.push(
+        violation('AURA_INVALID', 'backgroundGrant', 'a Background cannot also be an Aura, Saga, or Class'),
+      );
     }
   }
   return found;
@@ -139,7 +212,7 @@ export function checkCreatureStats(card: Card): Violation[] {
   if (card.kind === 'creature') {
     const found: Violation[] = [];
     const definition = card.characteristicPowerToughness;
-    if (definition?.kind === 'countedStats') {
+    if (definition?.kind === 'countedStats' || definition?.kind === 'sumOfCountedStats') {
       if (
         (definition.axes !== 'toughness' && card.power !== 0) ||
         (definition.axes !== 'power' && card.toughness !== 0)
@@ -166,28 +239,17 @@ export function checkCreatureStats(card: Card): Violation[] {
       }
       return found;
     }
-    // A creature whose entry replacement establishes complete copiable values
-    // may print 0/0 because the choice happens before state-based actions are
-    // checked. Both zeroes are required so this narrow replacement family
-    // cannot turn the general creature floor into a second range.
-    if (
-      (card.entryReplacement?.kind === 'entersAsCopyOfCreature' ||
-        card.entryReplacement?.kind === 'entersAsCharacteristicChoice') &&
-      card.power === 0 &&
-      card.toughness === 0
-    ) {
-      return found;
-    }
-    // A 0/0 creature whose own entry replacement supplies +1/+1 counters is a
-    // legal printed body. X may be zero; state-based actions, not authoring
-    // validation, decide whether that particular cast survives.
-    if (
-      card.entryReplacement?.kind === 'entersWithCounters' &&
-      card.entryReplacement.counter === 'plusOnePlusOne' &&
-      card.power === 0 &&
-      card.toughness === 0
-    ) {
-      return found;
+    const definePt = card.abilities.find(
+      (ability) =>
+        ability.kind === 'static' && ability.scope === 'self' && ability.modification.kind === 'definePt',
+    );
+    if (definePt !== undefined && definePt.kind === 'static' && definePt.modification.kind === 'definePt') {
+      if (
+        card.power === definePt.modification.powerOffset &&
+        card.toughness === definePt.modification.toughnessOffset
+      ) {
+        return found;
+      }
     }
     if (card.power < MIN_POWER || card.power > MAX_POWER) {
       found.push(
@@ -198,18 +260,83 @@ export function checkCreatureStats(card: Card): Violation[] {
         ),
       );
     }
-    if (card.toughness < MIN_TOUGHNESS || card.toughness > MAX_TOUGHNESS) {
+    const hasSelfStatBonusPer = card.abilities.some(
+      (ability) =>
+        ability.kind === 'static' && ability.scope === 'self' && ability.modification.kind === 'statBonusPer',
+    );
+    const hasPositiveToughnessStatic = card.abilities.some(
+      (ability) =>
+        ability.kind === 'static' &&
+        ability.modification.kind === 'statBonus' &&
+        ability.modification.toughness > 0,
+    );
+    const hasCounterEntryKeyword = (card.keywordAbilities ?? []).some(
+      (keyword) => keyword.kind === 'graft' || keyword.kind === 'tribute' || keyword.kind === 'unleash',
+    );
+    const allowsZeroToughness =
+      card.bestow?.alsoModifiesSelf === true ||
+      card.printedZeroToughness === true ||
+      card.entryReplacement?.kind === 'entersAsCopyOfCreature' ||
+      card.entryReplacement?.kind === 'entersAsCharacteristicChoice' ||
+      (card.entryReplacement?.kind === 'entersWithCounters' &&
+        (card.entryReplacement.counter === 'plusOnePlusOne' || hasSelfStatBonusPer)) ||
+      hasCounterEntryKeyword ||
+      hasSelfStatBonusPer ||
+      hasPositiveToughnessStatic;
+    const minToughness = allowsZeroToughness ? 0 : MIN_TOUGHNESS;
+    if (card.toughness < minToughness || card.toughness > MAX_TOUGHNESS) {
       found.push(
         violation(
           'CREATURE_STATS_OUT_OF_RANGE',
           'toughness',
-          `toughness must be between ${MIN_TOUGHNESS} and ${MAX_TOUGHNESS}, got ${card.toughness}`,
+          `toughness must be between ${minToughness} and ${MAX_TOUGHNESS}, got ${card.toughness}`,
         ),
       );
     }
     return found;
   }
   const found: Violation[] = [];
+  if (card.kind === 'artifact' && (card.power !== undefined || card.toughness !== undefined)) {
+    const isVehicle = card.subtypes.includes('Vehicle');
+    if (!isVehicle || card.power === undefined || card.toughness === undefined) {
+      found.push(
+        violation(
+          'CREATURE_STATS_ON_NONCREATURE',
+          'power',
+          'power and toughness on an artifact are legal only together on a Vehicle (CR 301.7b)',
+        ),
+      );
+    } else {
+      if (card.power < MIN_POWER || card.power > MAX_POWER) {
+        found.push(
+          violation(
+            'CREATURE_STATS_OUT_OF_RANGE',
+            'power',
+            `power must be between ${MIN_POWER} and ${MAX_POWER}, got ${card.power}`,
+          ),
+        );
+      }
+      if (card.toughness < MIN_TOUGHNESS || card.toughness > MAX_TOUGHNESS) {
+        found.push(
+          violation(
+            'CREATURE_STATS_OUT_OF_RANGE',
+            'toughness',
+            `toughness must be between ${MIN_TOUGHNESS} and ${MAX_TOUGHNESS}, got ${card.toughness}`,
+          ),
+        );
+      }
+    }
+    if (card.characteristicPowerToughness !== undefined) {
+      found.push(
+        violation(
+          'CREATURE_STATS_ON_NONCREATURE',
+          'characteristicPowerToughness',
+          'characteristic power and toughness are legal only on creature cards; remove them from this artifact',
+        ),
+      );
+    }
+    return found;
+  }
   for (const field of ['power', 'toughness'] as const) {
     if (card[field] !== undefined) {
       found.push(
@@ -237,7 +364,12 @@ export function checkKeywords(card: Card): Violation[] {
   const found: Violation[] = [];
   const keywordAbilities = card.keywordAbilities ?? [];
   const targetingRestrictions = card.targetingRestrictions ?? [];
-  if (card.kind !== 'creature' && card.keywords.length > 0) {
+  if (
+    card.kind !== 'creature' &&
+    card.keywords.length > 0 &&
+    !(card.kind === 'land' && card.keywords.every((keyword) => keyword === 'vigilance')) &&
+    !(card.kind === 'artifact' && card.subtypes.includes('Vehicle'))
+  ) {
     found.push(
       violation(
         'KEYWORD_ILLEGAL_ON_CARD_TYPE',
@@ -254,7 +386,13 @@ export function checkKeywords(card: Card): Violation[] {
     const identity = keywordAbilityIdentity(ability);
     const earlier = seen.get(identity);
     if (earlier === undefined) seen.set(identity, index);
-    else {
+    else if (
+      ability.kind !== 'cascade' &&
+      ability.kind !== 'ward' &&
+      ability.kind !== 'bushido' &&
+      ability.kind !== 'flanking' &&
+      ability.kind !== 'toxic'
+    ) {
       found.push(
         violation(
           'DUPLICATE_KEYWORD',
@@ -335,7 +473,22 @@ const CREATURE_ONLY_KEYWORD_ABILITY_KINDS: readonly KeywordAbility['kind'][] = [
   'protection',
   'doubleStrike',
   'intimidate',
+  'fear',
   'unleash',
+  'tribute',
+  'afflict',
+  'persist',
+  'undying',
+  'bushido',
+  'soulshift',
+  'flanking',
+  'shadow',
+  'horsemanship',
+  'skulk',
+  'mentor',
+  'training',
+  'devour',
+  'exploit',
 ];
 
 /**
@@ -367,6 +520,29 @@ const CREATURE_ONLY_KEYWORD_ABILITY_KINDS: readonly KeywordAbility['kind'][] = [
  * told the author to go looking.
  */
 function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | null {
+  if (ability.kind === 'livingWeapon' || ability.kind === 'forMirrodin' || ability.kind === 'jobSelect') {
+    const label =
+      ability.kind === 'livingWeapon'
+        ? 'living weapon'
+        : ability.kind === 'forMirrodin'
+          ? 'For Mirrodin!'
+          : 'Job select';
+    return card.kind === 'artifact' &&
+      card.subtypes.includes('Equipment') &&
+      card.abilities.some(isAttachingAbility)
+      ? null
+      : `"${label}" belongs to an Equipment that has an equip ability to attach with`;
+  }
+  if (ability.kind === 'splitSecond') {
+    return card.kind === 'land'
+      ? '"split second" applies while a spell is on the stack, and a land is played rather than cast'
+      : null;
+  }
+  if (ability.kind === 'toxic') {
+    return card.kind === 'creature' || (card.kind === 'artifact' && card.subtypes.includes('Vehicle'))
+      ? null
+      : `"toxic" applies to creatures and Vehicles that deal combat damage; ${withArticle(card.kind)} cannot carry it`;
+  }
   if (ability.kind === 'cascade') {
     return card.kind === 'land' ? '"cascade" triggers on cast, and a land is played rather than cast' : null;
   }
@@ -374,10 +550,103 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
     if (card.kind === 'land') return 'Affinity changes a spell cost, and a land is played rather than cast';
     return card.manaCost.hasX ? 'Affinity currently requires a casting cost without X' : null;
   }
+  if (ability.kind === 'evoke') {
+    if (ability.exileColor !== undefined && manaValue(ability.cost) !== 0) {
+      return '"evoke" that exiles a card from hand is the whole cost; its mana cost must be empty';
+    }
+    return card.kind === 'land'
+      ? '"evoke" is an alternative cost to cast a permanent spell, and a land is played rather than cast'
+      : isPermanentCard(card)
+        ? null
+        : '"evoke" sacrifices a permanent as it enters, and an instant or sorcery never enters';
+  }
+  if (ability.kind === 'suspend') {
+    return card.kind === 'land'
+      ? '"suspend" exiles a card that could be cast, and a land is played rather than cast'
+      : null;
+  }
+  if (ability.kind === 'dredge') {
+    return null;
+  }
   if (ability.kind === 'flash') {
     return card.kind === 'land'
       ? '"flash" changes spell timing, and a land is played rather than cast'
       : null;
+  }
+  if (ability.kind === 'haunt') {
+    return card.kind === 'land'
+      ? '"haunt" is legal only on castable permanent, instant, and sorcery cards'
+      : null;
+  }
+  if (ability.kind === 'crew') {
+    return card.kind === 'artifact' && card.subtypes.includes('Vehicle')
+      ? null
+      : '"crew" is legal only on Vehicle artifacts (CR 702.122)';
+  }
+  if (ability.kind === 'ninjutsu') {
+    return card.kind === 'creature' ? null : '"ninjutsu" is legal only on creature cards (CR 702.49)';
+  }
+  if (ability.kind === 'ascend') {
+    return null;
+  }
+  if (
+    ability.kind === 'afterlife' ||
+    ability.kind === 'myriad' ||
+    ability.kind === 'mobilize' ||
+    ability.kind === 'offspring' ||
+    ability.kind === 'squad'
+  ) {
+    return card.kind === 'creature' ? null : `"${ability.kind}" is legal only on creature cards`;
+  }
+  if (ability.kind === 'partner') {
+    return card.kind === 'creature' || card.kind === 'planeswalker'
+      ? null
+      : `"partner" is legal only on creature and planeswalker cards (CR 702.124)`;
+  }
+  if (ability.kind === 'cumulativeUpkeep') {
+    if (!isPermanentCard(card)) {
+      return `"cumulative upkeep" is a triggered ability of a permanent (CR 702.24a), and ${withArticle(card.kind)} never reaches the battlefield`;
+    }
+    const hasCost =
+      ability.cost !== undefined ||
+      ability.eitherMana !== undefined ||
+      ability.payLife !== undefined ||
+      ability.sacrificeCreature === true ||
+      ability.putMinusCounterOnSelf === true ||
+      ability.addMana !== undefined ||
+      ability.drawCard === true ||
+      ability.opponentGainsLife !== undefined ||
+      ability.putPlusCounterOnOpponentCreature === true;
+    return hasCost ? null : '"cumulative upkeep" must declare a cost';
+  }
+  if (ability.kind === 'foretell') {
+    return card.kind === 'land'
+      ? '"foretell" exiles a card to cast on a later turn, and a land is played rather than cast'
+      : null;
+  }
+  if (ability.kind === 'ward') {
+    if (!isPermanentCard(card)) {
+      return `"ward" is a triggered ability of a permanent (CR 702.21a), and ${withArticle(card.kind)} never reaches the battlefield`;
+    }
+    if (ability.mana !== undefined && (ability.mana.hasX || manaValue(ability.mana) === 0)) {
+      return '"ward" mana cost must be a positive fixed mana cost without X';
+    }
+    if (
+      ability.mana === undefined &&
+      ability.payLife === undefined &&
+      ability.discardCards === undefined &&
+      ability.sacrificePermanent === undefined
+    ) {
+      return '"ward" must declare at least one cost (mana, payLife, discardCards, or sacrificePermanent)';
+    }
+    return null;
+  }
+  if (
+    ability.kind === 'changeling' &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.kindred === true
+  ) {
+    return null;
   }
   if (!isPermanentCard(card)) {
     return `"${ability.kind}" is a static ability of a permanent (CR 205.1a), and ${withArticle(card.kind)} never reaches the battlefield`;

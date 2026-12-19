@@ -8,12 +8,7 @@ import type { UiRoute } from '../../src/app/router';
 import { loadPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
 import type { LoadedPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
 import { PLAY_DECKS_LABEL } from '../../src/routes/play/PlayChooser';
-import {
-  OPPONENT_LABEL,
-  PRECON_LABEL,
-  chooseTheirsLabel,
-  chooseYoursLabel,
-} from '../../src/routes/play/PreconPicker';
+import { PRECON_LABEL } from '../../src/routes/play/PreconPicker';
 import { DECK_CARD_KIND_LABELS } from '../../src/routes/deck/DeckCard';
 import {
   CONSTRUCTED_BACK_LABEL,
@@ -185,10 +180,10 @@ describe('printed constructed decks as tiles', () => {
     const { container } = renderPlay(ktk, 'constructed');
     const section = screen.getByRole('region', { name: PLAY_DECKS_LABEL });
     expect(within(section).getByRole('heading', { name: PLAY_DECKS_LABEL })).toBeDefined();
-    const tiles = within(within(section).getByRole('group', { name: PRECON_LABEL })).getAllByRole('button');
+    const tiles = within(within(section).getByRole('group', { name: PRECON_LABEL })).getAllByRole('article');
     expect(tiles.map((tile) => node(tile).getAttribute('aria-label'))).toEqual([
-      chooseYoursLabel('Abzan Outlast'),
-      chooseYoursLabel(MIRROR.name),
+      'Abzan Outlast',
+      MIRROR.name,
     ]);
     const facts = printedPreconFacts(ktk.format.decks[0]!, ktk.printings, ktk.rarities);
     expect(node(tiles[0]).textContent).toContain(DECK_CARD_KIND_LABELS.precon);
@@ -196,32 +191,38 @@ describe('printed constructed decks as tiles', () => {
     expect(facts.spells + facts.lands).toBe(60);
     expect(facts.rares).not.toBeNull();
     expect(within(section).getByRole('button', { name: 'Play Forge match' })).toBeDefined();
-    expect(matchupLine(container)).toBe(`${ktk.format.decks[0]!.name}vs${MIRROR.name}`);
+    expect(matchupLine(container)).toBe('');
+    expect(node(tiles[0]).getAttribute('aria-pressed')).toBeNull();
   });
 
-  it('picks your deck from a tile and theirs from the Opponent row', () => {
-    const { onSetParams } = renderPlay(ktk, 'constructed');
-    fireEvent.click(screen.getByRole('button', { name: chooseYoursLabel(MIRROR.name) }));
+  it('chooses each seat by id and opens details without changing the matchup', () => {
+    const { onSetParams } = renderPlay(ktk, 'constructed', {
+      [PRECON_OPPONENT_PARAM]: 'abzan-outlast',
+    });
+    const mirror = within(screen.getByRole('article', { name: MIRROR.name }));
+    fireEvent.click(mirror.getByRole('button', { name: 'Use this deck' }));
     expect(onSetParams).toHaveBeenLastCalledWith({ [PRECON_DECK_PARAM]: MIRROR.id });
-    const opponents = screen.getByRole('group', { name: OPPONENT_LABEL });
-    fireEvent.click(within(opponents).getByRole('button', { name: chooseTheirsLabel(MIRROR.name) }));
+    fireEvent.click(mirror.getByRole('button', { name: 'vs Opponent' }));
     expect(onSetParams).toHaveBeenLastCalledWith({ [PRECON_OPPONENT_PARAM]: MIRROR.id });
     cleanup();
-    const { container } = renderPlay(ktk, 'constructed', {
+    const { container, onSetParams: selected } = renderPlay(ktk, 'constructed', {
       [PRECON_DECK_PARAM]: MIRROR.id,
       [PRECON_OPPONENT_PARAM]: 'abzan-outlast',
     });
-    expect(
-      node(screen.getByRole('button', { name: chooseYoursLabel(MIRROR.name) })).getAttribute('aria-pressed'),
-    ).toBe('true');
-    const theirs = within(screen.getByRole('group', { name: OPPONENT_LABEL })).getByRole('button', {
-      name: chooseTheirsLabel('Abzan Outlast'),
-    });
-    expect(node(theirs).getAttribute('aria-pressed')).toBe('true');
-    expect(matchupLine(container)).toBe(`${MIRROR.name}vsAbzan Outlast`);
-    fireEvent.click(screen.getByRole('button', { name: `View ${MIRROR.name}` }));
+    const values = () =>
+      ['Your deck', 'Opponent deck'].map(
+        (label) => (screen.getByLabelText(label) as unknown as { value: string }).value,
+      );
+    expect(values()).toEqual([MIRROR.id, 'abzan-outlast']);
+    expect(matchupLine(container)).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'View Abzan Outlast' }));
     expect(screen.getByRole('button', { name: CONSTRUCTED_BACK_LABEL })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Play Forge match' })).toBeDefined();
+    expect(values()).toEqual([MIRROR.id, 'abzan-outlast']);
+    expect(selected).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: CONSTRUCTED_BACK_LABEL }));
+    expect(values()).toEqual([MIRROR.id, 'abzan-outlast']);
+    expect(screen.getByRole('group', { name: PRECON_LABEL })).toBeDefined();
   });
 
   it('draws no plan or centerpiece line for a printed deck that states none', () => {
@@ -245,13 +246,13 @@ describe('printed constructed decks as tiles', () => {
     expect(node(screen.getByRole('status')).textContent).toBe('This format ships no decks.');
   });
 
-  it('leaves the Commander list as it was', () => {
+  it('draws the Commander roster without the Constructed deck tiles', () => {
     renderPlay(scd, 'commander');
     expect(screen.queryByRole('region', { name: PLAY_DECKS_LABEL })).toBeNull();
     expect(screen.queryByRole('group', { name: PRECON_LABEL })).toBeNull();
-    expect(node(screen.getByLabelText('Your deck')).tagName).toBe('SELECT');
-    expect(node(screen.getByLabelText('Across the table')).tagName).toBe('SELECT');
-    expect(screen.getByRole('region', { name: `Your deck: ${scd.format.decks[0]!.name}` })).toBeDefined();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByRole('table', { name: 'Commander decks' })).toBeDefined();
+    expect(screen.getByRole('region', { name: `Inspecting ${scd.format.decks[0]!.name}` })).toBeDefined();
   });
 });
 

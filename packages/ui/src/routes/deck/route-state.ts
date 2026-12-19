@@ -46,16 +46,20 @@ export interface DeckRouteProps {
    */
   readonly set?: DeckSetRef;
   /**
-   * Every staged set, when the lab has an index: the Constructed pool is their
-   * union rather than the one set the header names (`./constructed-pool.ts`).
+   * Explicit multi-set pool for callers that assemble a cross-set Constructed
+   * editor pool directly.
    *
-   * Absent on a page with no index behind it, and then the pool is `cards`, the
-   * one list this route has always been handed. It is separate from `cards`
-   * because the rest of this route is about the header's set — a precon is one
-   * set's precon and a deck is shelved under one set — and only the builder's
-   * pool spans them.
+   * Absent on the standard lab shell (`LabApp`), where the deck editor is
+   * scoped to the currently selected set (`cards` + `set` + `artFor`) rather
+   * than merging every staged set (such as large art-less promotion pools).
    */
   readonly poolSets?: readonly PoolSet[];
+  /**
+   * Full staged set library used only by the `Describe a deck` workbench when
+   * reopening multi-set built variations, without widening the manual deck
+   * editor pool.
+   */
+  readonly workbenchPoolSets?: readonly PoolSet[];
   /**
    * Whether this tab has handed its screen to a game, reported up.
    *

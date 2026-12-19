@@ -505,8 +505,30 @@ function actionFacts(state: GameState, action: Action): string {
   switch (action.type) {
     case 'passPriority':
       return 'passPriority';
+    case 'chooseTriggerNext':
+      return `chooseTriggerNext|${String(action.position)}`;
+    case 'chooseExert':
+      return `chooseExert|${String(action.exert)}`;
+    case 'activateMomir':
+      return `activateMomir|${String(action.x)}|${fact(action.discard)}`;
+    case 'activateJhoira':
+      return `activateJhoira|${action.kind}|${fact(action.discard)}`;
     case 'playLand':
       return `playLand|${fact(action.oid)}`;
+    case 'suspendCard':
+      return `suspendCard|${fact(action.oid)}`;
+    case 'foretellCard':
+      return `foretellCard|${fact(action.oid)}`;
+    case 'castMorph':
+      return `castMorph|${fact(action.oid)}`;
+    case 'turnFaceUp':
+      return `turnFaceUp|${fact(action.oid)}`;
+    case 'unlockDoor':
+      return `unlockDoor|${fact(action.oid)}|${String(action.door)}`;
+    case 'activateNinjutsu':
+      return `activateNinjutsu|${fact(action.oid)}|${fact(action.returnAttacker)}`;
+    case 'answerEntryRevealSubtype':
+      return `answerEntryRevealSubtype|${fact(action.oid)}|${String(action.reveal)}`;
     case 'castSpell':
       return `castSpell|${fact(action.oid)}|mode:${String(action.mode)}|x:${String(action.x)}|cost:${String(action.castingCost)}|${targets(action.targets)}|${plural(action.multiTargets, action.damageAllocations)}|sac:${facts(action.sacrifices ?? [])}`;
     case 'beginCastSpell':
@@ -519,18 +541,46 @@ function actionFacts(state: GameState, action: Action): string {
       return `activateManaAbility|${fact(action.oid)}|${action.color}`;
     case 'chooseManaColor':
       return `chooseManaColor|${action.color}`;
+    case 'chooseProtectionColor':
+      return `chooseProtectionColor|${action.color}`;
+    case 'chooseBasicLandType':
+      return `chooseBasicLandType|${action.landType}`;
+    case 'chooseGrantKeyword':
+      return `chooseGrantKeyword|${action.keyword}`;
+    case 'chooseDredge':
+      return `chooseDredge|${action.oid === null ? 'draw' : fact(action.oid)}`;
+    case 'chooseDamageSource':
+      return `chooseDamageSource|${fact(action.oid)}`;
+    case 'chooseTapOrUntap':
+      return `chooseTapOrUntap|${action.choice}`;
+    case 'adjustCounterKind':
+      return `adjustCounterKind|${fact(action.oid)}|${action.counter}|${action.direction}`;
+    case 'payEnergy':
+      return `payEnergy|${String(action.amount)}`;
+    case 'payXReveal':
+      return `payXReveal|${String(action.x)}`;
+    case 'crewVehicle':
+      return `crewVehicle|${fact(action.oid)}|${facts(action.crewOids)}`;
+    case 'chooseLinkedExileCreature':
+      return `chooseLinkedExileCreature|${fact(action.oid)}`;
+    case 'answerResolutionChoice':
+      return `answerResolutionChoice|${action.option}`;
     case 'activateAbility':
       return `activateAbility|${fact(action.oid)}|ability:${String(action.abilityIndex)}|${targets(action.targets)}|tap:${facts(action.taps ?? [])}|sac:${facts(action.sacrifices)}|discard:${facts(action.discards ?? [])}`;
     case 'chooseTriggerMode':
       return `chooseTriggerMode|${String(action.oid)}|${String(action.mode)}`;
     case 'chooseTriggerTargets':
       return `chooseTriggerTargets|${String(action.oid)}|${targets(action.targets)}|${plural(action.multiTargets, action.damageAllocations)}`;
+    case 'chooseOptionalSacrifice':
+      return `chooseOptionalSacrifice|${action.oid === null ? 'decline' : fact(action.oid)}`;
     case 'answerOptionalTrigger':
       return `answerOptionalTrigger|${String(action.oid)}|${String(action.accept)}`;
     case 'answerMay':
       return `answerMay|${fact(action.oid)}|${String(action.accept)}`;
     case 'answerUnless':
       return `answerUnless|${fact(action.oid)}|${String(action.pay)}`;
+    case 'answerMiracleReveal':
+      return `answerMiracleReveal|${fact(action.oid)}|${String(action.reveal)}`;
     case 'declineFreeCast':
       return `declineFreeCast|${fact(action.oid)}`;
     case 'declareAttackers':
@@ -585,6 +635,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `chooseFromRevealedHand|${action.chosen === null ? 'null' : fact(action.chosen)}`;
     case 'chooseFromBattlefield':
       return `chooseFromBattlefield|${fact(action.chosen)}`;
+    case 'chooseSoulbondPair':
+      return `chooseSoulbondPair|${action.partner === null ? 'null' : fact(action.partner)}`;
     case 'choosePopulateToken':
       return `choosePopulateToken|${fact(action.token)}`;
     case 'chooseCardName':
@@ -607,12 +659,24 @@ function actionFacts(state: GameState, action: Action): string {
       return `chooseEntryOptionalCounter|${fact(action.oid)}|${String(action.accept)}`;
     case 'chooseEntryPayLife':
       return `chooseEntryPayLife|${fact(action.oid)}|${String(action.life)}|${String(action.pay)}`;
+    case 'choosePermanentToKeep':
+      return `choosePermanentToKeep|${fact(action.oid)}`;
+    case 'assignPermanentToPile':
+      return `assignPermanentToPile|${fact(action.oid)}|${String(action.pile)}`;
+    case 'chooseSacrificePile':
+      return `chooseSacrificePile|${String(action.pile)}`;
+    case 'chooseEntryLandSacrifice':
+      return `chooseEntryLandSacrifice|${fact(action.oid)}|${action.sacrifices === null ? 'decline' : facts(action.sacrifices)}`;
+    case 'chooseEntryCreatureType':
+      return `chooseEntryCreatureType|${fact(action.oid)}|${action.creatureType}`;
     case 'chooseEntryPlayer':
       return `chooseEntryPlayer|${fact(action.oid)}|${String(action.chosen)}`;
     case 'chooseEntryColors':
       return `chooseEntryColors|${fact(action.oid)}|${action.colors.join('')}`;
+    case 'chooseEntryBasicLandType':
+      return `chooseEntryBasicLandType|${fact(action.oid)}|${action.basicLandType}`;
     case 'allocateDamagePrevention':
-      return `allocateDamagePrevention|${fact(action.sourceOid)}|${String(action.amount)}`;
+      return `allocateDamagePrevention|${fact(action.sourceOid)}|${action.recipient === undefined ? '' : action.recipient.kind === 'player' ? `p${String(action.recipient.player)}` : fact(action.recipient.oid)}|${String(action.amount)}`;
     case 'mulligan':
       return 'mulligan';
     case 'keepHand':
@@ -904,12 +968,18 @@ describe('a modal spell names the mode it cast, not just where', () => {
       createElement(
         'div',
         null,
-        pickerPanel('Twin Verdict', options, () => undefined),
+        pickerPanel(
+          'Twin Verdict',
+          options,
+          () => undefined,
+          () => undefined,
+        ),
       ),
     );
     const names = within(screen.getByRole('group', { name: pickerLabel('Twin Verdict') }))
       .getAllByRole('button')
-      .map(nameOfButton);
+      .map(nameOfButton)
+      .filter((name) => name.startsWith('Cast '));
     expect(names).toHaveLength(2);
     expect(new Set(names).size).toBe(2);
   });

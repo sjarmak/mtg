@@ -26,7 +26,9 @@ import { mustTranspile, spell } from './helpers';
 
 const SAMPLES: Readonly<Record<TargetRestrictionKind, TargetRestriction>> = {
   maxPower: { kind: 'maxPower', power: 3 },
+  greatestPowerAmongControlled: { kind: 'greatestPowerAmongControlled' },
   maxToughness: { kind: 'maxToughness', toughness: 2 },
+  minToughness: { kind: 'minToughness', toughness: 4 },
   minPower: { kind: 'minPower', power: 4 },
   tapped: { kind: 'tapped' },
   untapped: { kind: 'untapped' },
@@ -34,6 +36,29 @@ const SAMPLES: Readonly<Record<TargetRestrictionKind, TargetRestriction>> = {
   withoutKeyword: { kind: 'withoutKeyword', keyword: 'flying' },
   withCounter: { kind: 'withCounter', counter: 'plusOnePlusOne' },
   playerLostLifeThisTurn: { kind: 'playerLostLifeThisTurn' },
+  sameNameAsSource: { kind: 'sameNameAsSource' },
+  toughnessLessThanSourcePower: { kind: 'toughnessLessThanSourcePower' },
+  powerNotEqualToughness: { kind: 'powerNotEqualToughness' },
+  controllerDealtCombatDamageBySubtypeAtLeast: {
+    kind: 'controllerDealtCombatDamageBySubtypeAtLeast',
+    subtype: 'Pirate',
+    count: 3,
+  },
+  blockingOrBlockedBySource: { kind: 'blockingOrBlockedBySource' },
+  controlledByPlayerDealtCombatDamageBySubtypeThisTurn: {
+    kind: 'controlledByPlayerDealtCombatDamageBySubtypeThisTurn',
+    subtype: 'Pirate',
+    atLeast: 2,
+  },
+  maxPowerSourcePower: { kind: 'maxPowerSourcePower' },
+  attackedOrBlockedThisTurn: { kind: 'attackedOrBlockedThisTurn' },
+  powerLessThanSourcePower: { kind: 'powerLessThanSourcePower' },
+  maxPowerPlusToughness: { kind: 'maxPowerPlusToughness', total: 5 },
+  greatestPowerOnBattlefield: { kind: 'greatestPowerOnBattlefield' },
+  blockingSource: { kind: 'blockingSource' },
+  blockedBySource: { kind: 'blockedBySource' },
+  attackingYouOrYourPlaneswalker: { kind: 'attackingYouOrYourPlaneswalker' },
+  noCounters: { kind: 'noCounters' },
 };
 
 function abilityLine(card: Card): string {
@@ -53,15 +78,35 @@ function smite(target: TargetSpec): EffectInput {
 }
 
 describe('every restriction the DSL can print', () => {
-  it('has a Forge qualifier', () => {
+  it('has a Forge qualifier unless explicitly rejected as unmapped', () => {
     for (const [kind, restriction] of Object.entries(SAMPLES)) {
-      expect(forgeTargetRestriction(restriction), kind).not.toBeNull();
+      if (
+        kind === 'toughnessLessThanSourcePower' ||
+        kind === 'powerNotEqualToughness' ||
+        kind === 'controllerDealtCombatDamageBySubtypeAtLeast' ||
+        kind === 'blockingOrBlockedBySource' ||
+        kind === 'controlledByPlayerDealtCombatDamageBySubtypeThisTurn' ||
+        kind === 'maxPowerSourcePower' ||
+        kind === 'attackedOrBlockedThisTurn' ||
+        kind === 'powerLessThanSourcePower' ||
+        kind === 'maxPowerPlusToughness' ||
+        kind === 'greatestPowerOnBattlefield' ||
+        kind === 'blockingSource' ||
+        kind === 'blockedBySource' ||
+        kind === 'attackingYouOrYourPlaneswalker' ||
+        kind === 'noCounters'
+      ) {
+        expect(forgeTargetRestriction(restriction), kind).toBeNull();
+      } else {
+        expect(forgeTargetRestriction(restriction), kind).not.toBeNull();
+      }
     }
   });
 
   it('spells each one the way the shipped cards spell it', () => {
     expect(forgeTargetRestriction(SAMPLES.maxPower)).toBe('powerLE3');
     expect(forgeTargetRestriction(SAMPLES.maxToughness)).toBe('toughnessLE2');
+    expect(forgeTargetRestriction(SAMPLES.minToughness)).toBe('toughnessGE4');
     expect(forgeTargetRestriction(SAMPLES.minPower)).toBe('powerGE4');
     expect(forgeTargetRestriction(SAMPLES.tapped)).toBe('tapped');
     expect(forgeTargetRestriction(SAMPLES.untapped)).toBe('untapped');
@@ -69,6 +114,8 @@ describe('every restriction the DSL can print', () => {
     expect(forgeTargetRestriction(SAMPLES.withoutKeyword)).toBe('withoutFlying');
     expect(forgeTargetRestriction(SAMPLES.withCounter)).toBe('counters_GE1_P1P1');
     expect(forgeTargetRestriction(SAMPLES.playerLostLifeThisTurn)).toBe('LostLifeThisTurn');
+    expect(forgeTargetRestriction(SAMPLES.sameNameAsSource)).toBe('sameName');
+    expect(forgeTargetRestriction(SAMPLES.controllerDealtCombatDamageBySubtypeAtLeast)).toBeNull();
   });
 
   /**

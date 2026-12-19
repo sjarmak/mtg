@@ -1,6 +1,6 @@
 /** Exact source-incarnation links between a permanent and cards it exiled. */
 import type { ObjectId } from './ids';
-import type { LinkedExileReference } from './state';
+import type { GameState, LinkedExileReference } from './state';
 import type { Trace } from './trace';
 import { putObject, withState } from './trace';
 import { moveObject, tryObject } from './zones';
@@ -49,6 +49,18 @@ export function linkExileToSource(
       linkedExile: [...(currentSource.linkedExile ?? []), ...linked],
     }),
   );
+}
+
+/** Return exile object ids currently still linked to `sourceOid`'s battlefield incarnation. */
+export function linkedExileMembers(state: GameState, sourceOid: ObjectId): readonly ObjectId[] {
+  const source = tryObject(state, sourceOid);
+  if (source?.zone !== 'battlefield') return [];
+  return (source.linkedExile ?? []).flatMap((reference) => {
+    const object = tryObject(state, reference.oid);
+    return object?.zone === 'exile' && object.linkedExileId === reference.linkId && !object.token
+      ? [reference.oid]
+      : [];
+  });
 }
 
 /** Move only exile incarnations named by the exact retained source links. */

@@ -177,13 +177,13 @@ describe('editing a drafted Legacy Cube deck', () => {
     expect(screen.queryByRole('group', { name: /Draft pack/ })).toBeNull();
     const pool = (): string =>
       (
-        screen.getByText(/not in the deck/u, {
+        screen.getByText(/Sideboard/u, {
           selector: '[data-pane="pool"] .mtg-deck__pane-note',
         }) as unknown as ElementLike
       ).textContent ?? '';
     // 45 picks, one of them sideboarded, and no basics yet: not the suggestion.
     expect(status()).toContain('44 of 40 cards');
-    expect(pool()).toContain('1 not in the deck');
+    expect(pool()).toBe('Pool 45 · Sideboard 1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
     expect(status()).toContain('40 of 40 cards');
@@ -320,9 +320,9 @@ describe('editing a drafted Legacy Cube deck', () => {
     fireEvent.doubleClick(within(deck).getAllByRole('button')[0]!);
     const sideboard = screen.getByRole('group', { name: 'Drafted pool' });
     const returned = within(sideboard).getAllByRole('button')[0]!;
-    fireEvent.doubleClick(returned);
-    expect(status()).toContain('39 of 40 cards');
     fireEvent.click(returned);
+    expect(status()).toContain('39 of 40 cards');
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected' }));
     expect(status()).toContain('40 of 40 cards');
     expect(screen.queryByText(LEGACY_CUBE_SHORT_DECK_LABEL(1))).toBeNull();
 
@@ -388,6 +388,8 @@ describe('editing a drafted Legacy Cube deck', () => {
     fireEvent.pointerDown(body);
     expect(preview()).toBeNull();
     fireEvent.click(poolCard);
+    expect(status()).toContain('39 of 40 cards');
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected' }));
     expect(status()).toContain('40 of 40 cards');
     expect(preview()).toBeNull();
   });

@@ -1,12 +1,10 @@
-# MTG Lab
+# MTG Lab (Taproom)
 
-Play Magic: The Gathering against bots in your browser, and design your own sets.
+Play Magic: The Gathering offline against a lookahead AI bot — Draft, Sealed, Constructed, Cube, Momir, and Battle Box — and design your own playable custom sets.
 
-> **Work in progress.** This is a research project published as it develops.
-> Things change often and some parts are rough. "Known gaps" below lists what
-> doesn't work yet.
+> **Work in progress.** Active research & app engineering project published as it develops. This public repository is automatically synced from the private development tree with private fixtures and operator tooling stripped out.
 
-![A Legacy Cube game against the Forge bot](docs/screenshots/cube-game.gif)
+![A Magic 2013 game on mobile](docs/screenshots/gameplay-mobile.png)
 
 ## Quick start
 
@@ -19,131 +17,104 @@ npm ci
 npm run play        # opens http://localhost:5273
 ```
 
-With just that you can:
+With just `npm run play` — **zero external engine install or API key needed** — you can:
 
-- **Play Tideglass Reach**, the example set, against a bot: sealed, draft or a
-  precon game. It runs on this repo's own rules engine. No API key, Forge or
-  network needed.
-- **Browse, draft and build with about 30 printed formats**: Magic 2010
-  through Ixalan, Ravnica, Lorwyn and the MTGO Legacy Cube. Card art loads
-  from Scryfall as you browse.
-- **Design a set** under Customize. Run `npm run design` instead of
-  `npm run play` to get the set designer's checks as you edit.
+- **Play printed Magic formats & Custom Sets natively on our own TypeScript DSL engine**: Core and expansion Limited (Draft/Sealed with print-sheet & color-balanced collation), Constructed, Momir / MoJhoSto, Battle Box, and **Tideglass Reach** (the example custom set).
+- **Build & test decks offline**: London mulligans, seeded sample hands, interactive sealed/draft deck builders, and card gallery browsing.
+- **Design a set** under _Customize_. Run `npm run design` instead of `npm run play` for live set-skeleton and balance diagnostics as you edit.
 
-## Playing real Magic sets against Forge
+## Rules engine & card DSL
 
-Games with printed cards (precons, Commander, draft and sealed decks, the
-Legacy Cube) are played by [Forge](https://github.com/Card-Forge/forge)'s AI,
-which runs as a separate process. You need JDK 21, `unzip`, and on Linux
-`xvfb-run`.
+Instead of scripting cards ad hoc in an external imperative engine, cards compile into a strict typed schema (`@mtg/dsl`) executed by an immutable, event-sourced Comprehensive Rules kernel (`@mtg/kernel`):
+
+- **Full CR 613 layers & CR 613.8 dependency ordering**, replacement effects, state-based actions (including CR 506.4 combat cleanup), stack/priority, and deterministic event logs.
+- **Zero-dependency portability**: the exact same TypeScript rules kernel runs in browser Web/PWA, Node simulations, macOS desktop, iOS, and Android builds without Java or network access.
+
+## How the Strong Bot works
+
+Our default bot (`@mtg/sim`) is a deterministic, observation-only **determinized rollout & search agent**, not a hand-coded single-state script or an opaque LLM:
+
+- **Fair hidden-information determinization (`worlds: 4`)**: samples plausible opponent hands/libraries strictly from publicly observed information (revealed cards, zones, deck counts) without peeking at hidden zones.
+- **Horizon search (`turnHorizon: 1`, `decisionBudget: 6000`, `screenTopK: 2`)**: screens candidate plays across sampled worlds and evaluates surviving branches deeply over immutable `GameState` snapshots.
+- **Neural value evaluation**: leaf states are scored by a compact 38→16 feedforward value network trained over ~190k self-play positions (combining board presence, life/tempo, card advantage, and mana development) paired with tactical combat math (exact multi-block threat assignment and lethal/trade scoring).
+- **Memoized deterministic replay**: shared state transitions and transpositions are cached across worlds for responsive turn times even on mobile hardware.
+
+## Native desktop & mobile apps (Tauri)
+
+Native targets live under `src-tauri/` and bundle the offline Web client with localized card art and platform input support (including touch portrait/landscape layouts and gamepad controller navigation on Android handhelds):
+
+- **macOS Desktop:** `npm run native:mac`
+- **Android APK:** `npm run native:android:apk` (debug/signed local builds; release builds track `sjarmak/mtg-lab`)
+- **iOS:** `npm run native:ios:init && npm run native:ios`
+
+## Optional: Forge cross-check bridge & Scryfall catalog
+
+[Forge](https://github.com/Card-Forge/forge) is **optional** and only used for optional side-by-side comparison on legacy PC setups (JDK 21 required):
 
 ```bash
-npm run forge:install   # downloads Forge 2.0.14 (about 300 MB) and checks it
+npm run forge:install   # optional Forge 2.0.14 sidecar (~300 MB)
 npm run play
 ```
 
-`forge:install` tells you if anything else is missing. In the app, pick a
-format under _Magic printed formats_, or use the Draft or Commander tab, and
-press _Play Forge match_.
-
-Momir Basic also needs a local card database. Build it once, before
-`npm run play`:
+To fetch Scryfall Oracle card metadata for extended local catalogs:
 
 ```bash
-npx tsx packages/data/src/cli.ts ingest --kind oracle_cards   # about 25 MB from Scryfall
+npx tsx packages/data/src/cli.ts ingest --kind oracle_cards   # ~25 MB from Scryfall
 ```
-
-Then open the Momir tab under Play.
 
 ## What it looks like
 
 ![Drafting the MTGO Legacy Cube](docs/screenshots/cube-draft.png)
 
-_Legacy Cube draft: eight seats, bots in the other seven, pick advice on the
-right._
-
-![A Legacy Cube game](docs/screenshots/cube-game.png)
-
-_The deck you drafted, played against Forge._
-
-![A Commander game](docs/screenshots/commander-game.png)
-
-_Commander with the official precons._
+_Legacy Cube draft: eight seats, bots in the other seven, pick advice on the right._
 
 ![A Momir Basic game](docs/screenshots/momir-game.png)
 
-_Momir Basic: your deck is all basic lands. Discard a card and pay X to get a
-random creature with mana value X._
-
-![The set designer checking the Tideglass Reach brief](docs/screenshots/set-design.png)
-
-_The set designer: write a brief (world, mechanics, size) and see the set's
-skeleton before any model is called._
+_Momir Basic: discard a card and pay X to conjure a random creature with mana value X._
 
 ![The Magic 2011 card gallery](docs/screenshots/gallery-m11.png)
 
-_Card gallery for a printed set, filterable by color, type, rarity and mana
-value._
+_Card gallery for a printed set, filterable by color, type, rarity, and mana value._
 
 ![A Magic 2011 sealed pool and suggested build](docs/screenshots/sealed-m11.png)
 
-_Sealed: open a pool, get a suggested 40-card build, then edit it._
+_Sealed: open a pool, inspect the suggested 40-card build, and refine your mana base._
+
+![The set designer checking the Tideglass Reach brief](docs/screenshots/set-design.png)
+
+_The set designer: author a brief (world, mechanics, size) and inspect the set's skeleton before generation._
 
 ## Making your own set
 
-A set starts from a brief, a short JSON file with the world, up to six
-mechanics and the size. The example is
-`packages/setgen/briefs/tideglass-reach.json`.
+A set starts from a brief JSON file specifying the world, mechanics, and size. The bundled neutral example is `packages/setgen/briefs/tideglass-reach.json`.
 
 ```bash
-# Rebuild Tideglass Reach from recorded model answers (no API key, no cost)
+# Rebuild Tideglass Reach from recorded model answers (offline, no API key)
 npx tsx packages/setgen/src/cli.ts \
   --brief packages/setgen/briefs/tideglass-reach.json --out out/set
 ```
 
-The generator writes cards in a typed rules language the engine runs, and
-refuses cards the engine can't represent instead of approximating them. To
-generate a new set with a live model, see `packages/setgen` and
-`packages/llm`.
-
-Tideglass Reach has no card art on purpose. It's an example of a custom set,
-so its cards show an "art pending" frame.
-
-To check a set's balance:
+The generator writes cards directly in `@mtg/dsl` and rejects mechanics the kernel cannot represent cleanly rather than approximating them. Check a custom set's simulated balance with:
 
 ```bash
 npm run slice         # generate, build decks, simulate thousands of games, report
-npm run test:balance  # the seeded 10,035-game balance gate
+npm run test:balance  # seeded balance verification gate
 ```
 
-## Known gaps
+## Repository architecture
 
-- Momir Basic is hidden until you build the card database (see above).
-- With Forge installed, the first launch takes a few minutes while each
-  printed format is checked against it.
-- Forge games are one-on-one, Commander included. There are no four-player
-  pods yet.
-- The Commander deck picker shows no win-rate figures in this repo; those
-  tables aren't published.
-- Only the game table has a phone layout. The other pages are built for
-  desktop.
-- A clone downloads about 60 MB and takes about 420 MB on disk, mostly card
-  catalogs.
-
-## How it's built
-
-TypeScript throughout, no build step in development.
+TypeScript throughout (plus Rust/Tauri shell in `src-tauri/`):
 
 | Package                                  | What it does                                                    |
 | ---------------------------------------- | --------------------------------------------------------------- |
-| `dsl`                                    | The typed rules language cards are written in                   |
-| `kernel`                                 | The rules engine: stack, priority, combat, layers, replacements |
-| `deckbuild`, `sim`, `metrics`            | Deck building, bots, mass simulation and balance checks         |
-| `llm`, `design-data`, `setgen`           | The set generator and its color pie and skeleton                |
-| `data`, `decklab`, `cube`, `image-cache` | Real card data from Scryfall and MTGJSON                        |
-| `forge-export`, `draft-export`           | The Forge bridge, and Draftmancer export                        |
-| `ui`, `card-render`                      | The browser app and card faces                                  |
-| `slice`, `referee`                       | The end-to-end pipeline                                         |
+| `dsl`                                    | Typed Magic rules language cards compile into                   |
+| `kernel`                                 | Immutable event-sourced rules engine (layers, stack, combat)    |
+| `deckbuild`, `limited`, `sim`, `metrics` | Deck building, bots, determinized lookahead, balance gates      |
+| `llm`, `design-data`, `setgen`           | Set generator, color pie, and skeleton diagnostics              |
+| `data`, `decklab`, `cube`, `image-cache` | Card data ingest and offline image caching                      |
+| `forge-export`, `draft-export`           | Optional Forge comparison bridge and Draftmancer export         |
+| `ui`, `card-render`, `render-spec`       | Responsive web & mobile client, card geometry, token/frame spec |
+| `netplay`, `slice`, `referee`            | Local HTTP two-player netplay server and end-to-end pipelines   |
 
 Checks:
 
@@ -154,14 +125,17 @@ npm run lint
 npm run format
 ```
 
-Read `AGENTS.md` for the coding conventions before sending changes.
+Read `AGENTS.md` for coding conventions before sending changes.
+
+## Known gaps
+
+- Commander pods are 1v1 (no four-player multiplayer tables yet).
+- Cloning includes card catalogs and fixtures (~420 MB on disk); offline mobile bundles stage localized art separately.
+- Active compiler coverage expansion and TestFlight/APK release sync continue upstream and land here periodically.
 
 ## License
 
-The code is AGPL-3.0-or-later. The few files derived from Forge stay
-GPL-3.0, and `LICENSE` lists them. Forge itself is downloaded separately and
-runs as its own process. Attribution for card data and other sources is in
-`NOTICE`, and npm dependencies are in `THIRD-PARTY-NOTICES.md`.
+Code is AGPL-3.0-or-later (`LICENSE`). Files derived from Forge remain GPL-3.0 as noted in `LICENSE`; Forge itself is optional and never bundled. Attribution for card data and fonts is in `NOTICE` and `THIRD-PARTY-NOTICES.md`.
 
 Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
 

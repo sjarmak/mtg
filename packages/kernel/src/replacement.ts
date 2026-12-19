@@ -90,6 +90,8 @@ export function affectedPlayerFor(state: GameState, event: ReplaceableEvent): Pl
       return event.player;
     case 'counterPlacement':
       return event.controller;
+    case 'playerCounterPlacement':
+      return event.player;
     case 'destroy':
       return controllerOf(state, event.oid);
     case 'zoneChange':
@@ -140,6 +142,12 @@ function applyDamageModification(
       return { event: { ...event, amount: event.amount + modification.amount }, spent: 0 };
     case 'multiplyDamage':
       return { event: { ...event, amount: event.amount * modification.factor }, spent: 0 };
+    case 'preventHalfRoundedUp': {
+      if (!event.preventable) return { event, spent: 0 };
+      const prevented = Math.ceil(event.amount / 2);
+      const remaining = event.amount - prevented;
+      return { event: remaining <= 0 ? null : { ...event, amount: remaining }, spent: prevented };
+    }
     case 'damageToLifeFloor': {
       if (event.recipient.kind !== 'player') return { event, spent: 0 };
       const amount = Math.max(0, state.players[event.recipient.player].life - modification.minimum);
@@ -160,6 +168,7 @@ function applyModification(
   if (event.kind === 'damage') return applyDamageModification(state, event, modification);
   if (event.kind === 'draw') {
     if (modification.kind === 'skipDraw') return { event: null, spent: 0 };
+    if (modification.kind === 'winInsteadOfDraw') return { event: null, spent: 0 };
     if (modification.kind === 'drawAdditional') {
       return { event: { ...event, count: event.count + modification.extra }, spent: 0 };
     }
@@ -175,10 +184,21 @@ function applyModification(
     if (modification.kind === 'multiplyCounterPlacement') {
       return { event: { ...event, count: event.count * modification.factor }, spent: 0 };
     }
+    if (modification.kind === 'addCounterPlacement') {
+      return { event: { ...event, count: event.count + modification.extra }, spent: 0 };
+    }
+    return { event, spent: 0 };
+  }
+  if (event.kind === 'playerCounterPlacement') {
+    if (modification.kind === 'addCounterPlacement') {
+      return { event: { ...event, count: event.count + modification.extra }, spent: 0 };
+    }
     return { event, spent: 0 };
   }
   if (event.kind === 'destroy') {
-    return modification.kind === 'regenerate' ? { event: null, spent: 0 } : { event, spent: 0 };
+    return modification.kind === 'regenerate' || modification.kind === 'umbraArmor'
+      ? { event: null, spent: 0 }
+      : { event, spent: 0 };
   }
   if (event.kind === 'discard') {
     return modification.kind === 'putDiscardedOntoBattlefield'
@@ -197,8 +217,38 @@ function applyModification(
         ? { plusOnePlusOne: event.plusOnePlusOne + modification.count }
         : modification.counter === 'minusOneMinusOne'
           ? { minusOneMinusOne: event.minusOneMinusOne + modification.count }
-          : { charge: event.charge + modification.count };
+          : modification.counter === 'charge'
+            ? { charge: event.charge + modification.count }
+            : modification.counter === 'wish'
+              ? { wish: event.wish + modification.count }
+              : modification.counter === 'lore'
+                ? { lore: event.lore + modification.count }
+                : modification.counter === 'time'
+                  ? { time: event.time + modification.count }
+                  : modification.counter === 'depletion'
+                    ? { depletion: (event.depletion ?? 0) + modification.count }
+                    : modification.counter === 'mining'
+                      ? { mining: (event.mining ?? 0) + modification.count }
+                      : modification.counter === 'ice'
+                        ? { ice: (event.ice ?? 0) + modification.count }
+                        : modification.counter === 'soul'
+                          ? { soul: (event.soul ?? 0) + modification.count }
+                          : { arrowhead: event.arrowhead + modification.count };
     return { event: { ...event, ...counters }, spent: 0 };
+  }
+  if (modification.kind === 'entersWithCountersAndSubtype') {
+    const delta = Math.max(0, modification.count);
+    const counters =
+      modification.counter === 'plusOnePlusOne'
+        ? { plusOnePlusOne: event.plusOnePlusOne + delta }
+        : modification.counter === 'minusOneMinusOne'
+          ? { minusOneMinusOne: event.minusOneMinusOne + delta }
+          : { charge: event.charge + delta };
+    const existing = event.addSubtypes ?? [];
+    const addSubtypes = existing.includes(modification.subtype)
+      ? existing
+      : [...existing, modification.subtype];
+    return { event: { ...event, ...counters, addSubtypes }, spent: 0 };
   }
   return { event, spent: 0 };
 }
@@ -209,7 +259,7 @@ function applyModification(
  */
 export function consumeReplacementEffect(effect: ReplacementEffect, spent: number): ReplacementEffect | null {
   const modification = effect.modification;
-  if (modification.kind === 'regenerate') return null;
+  if (modification.kind === 'regenerate' || modification.kind === 'umbraArmor') return null;
   if (modification.kind !== 'preventDamage' || modification.amount === 'all' || spent <= 0) {
     return effect;
   }
@@ -274,12 +324,15 @@ export function applyReplacements(
     const candidates = effects
       .filter((effect) => !applied.includes(effect.id))
       .filter((effect) => triggerMatches(state, effect, live))
+      // A redirect shield moves damage by the owner's allocation before the pipeline runs (`damage.ts`).
+      .filter((effect) => effect.modification.kind !== 'redirectDamageUpTo')
       .filter(
         (effect) =>
           live.kind !== 'damage' ||
           live.preventable ||
           effect.modification.kind !== 'preventDamage' ||
-          effect.damageReplacementFollowUp?.amountFrom === 'damageEvent',
+          effect.damageReplacementFollowUp?.amountFrom === 'damageEvent' ||
+          effect.damageReplacementFollowUp?.amountFrom === 'one',
       )
       .sort(byTimestamp);
     if (candidates.length === 0) break;
@@ -300,7 +353,12 @@ export function applyReplacements(
     }
     if (live.kind === 'damage' && chosen.modification.kind === 'preventDamage') {
       const followUp = chosen.damageReplacementFollowUp;
-      const amount = followUp?.amountFrom === 'damageEvent' ? live.amount : result.spent;
+      const amount =
+        followUp?.amountFrom === 'damageEvent'
+          ? live.amount
+          : followUp?.amountFrom === 'one'
+            ? 1
+            : result.spent;
       if (followUp !== undefined && amount > 0) damageFollowUps.push({ effect: chosen, amount });
     }
     const consumed = consumeReplacementEffect(chosen, result.spent);

@@ -26,7 +26,7 @@ export const PILE_CSS = `
 }
 .mtg-permanent-pile__count {
   position: absolute; inset-block-start: var(--mtg-space-1); inset-inline-end: var(--mtg-space-1);
-  display: grid; place-items: center; min-width: 1.35rem; min-height: 1.35rem;
+  display: grid; place-items: center; min-width: 1.35rem; min-height: 0.875rem;
   padding-inline: 0.3rem; border: 1px solid var(--mtg-line-strong);
   border-radius: var(--mtg-radius-pill); color: var(--mtg-ink);
   background: var(--mtg-surface-raised); box-shadow: var(--mtg-shadow-card);
@@ -35,6 +35,16 @@ export const PILE_CSS = `
 .mtg-slot:has(> .mtg-permanent-pile__toggle) > .mtg-card .mtg-card__name,
 .mtg-attach:has(> .mtg-permanent-pile__toggle) > .mtg-slot > .mtg-card .mtg-card__name {
   padding-inline-end: 1.75rem;
+}
+/* The reserved stack row can make a crowded battlefield short enough for its
+   horizontal tapped-name ribbon to meet this badge. Reserve the same corner
+   in that ribbon, and keep the badge above the rotated card's own name bar.
+   Only its ink shrinks; the pile's full-face hit target is unchanged. */
+.mtg-board__spells[data-crowded='true'] .mtg-slot[data-tapped='true']:has(> .mtg-permanent-pile__toggle) > .mtg-slot__fan-name {
+  max-width: calc(100% - 1.75rem);
+}
+.mtg-board__spells[data-crowded='true'] .mtg-slot[data-tapped='true'] > .mtg-permanent-pile__toggle .mtg-permanent-pile__count {
+  inset-block-start: 0; min-height: 1.125rem;
 }
 .mtg-permanent-pile[data-expanded='true'] {
   padding: var(--mtg-space-1); border: 1px solid var(--mtg-line-strong);

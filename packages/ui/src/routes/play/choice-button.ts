@@ -135,7 +135,13 @@ export function submitButton(input: SubmitButton): ReactElement {
       // moment this is set: the rail never asks for it, and a picker's first
       // option mounts exactly when the picker opens.
       ...(input.takeFocus ? { autoFocus: true } : {}),
-      onClick: input.onSubmit,
+      onClick: (event: { readonly currentTarget?: unknown }): void => {
+        // Blur before React commits the decision so removing a focused prompt
+        // bar mid-commit does not force Chromium to run an extra full-document
+        // UpdateStyleAndLayout inside `removeChild`.
+        (event.currentTarget as { readonly blur?: () => void } | null)?.blur?.();
+        input.onSubmit();
+      },
     },
     choiceLabel(input.text),
     input.detail === null

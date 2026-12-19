@@ -93,6 +93,78 @@
       ]
     },
     {
+      "id": "dimir-control",
+      "name": "Dimir Control",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "rav-printed-v1:0199:6f51484b-3bad-4332-87f8-61924e153799",
+          "name": "Consult the Necrosages",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0245:69b822aa-4144-400a-b993-f146cbeed54f",
+          "name": "Dimir Guildmage",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0093:34e035b3-bd83-43a4-8f31-d2393d29cd94",
+          "name": "Last Gasp",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0063:581f3780-c480-48c6-b15c-1618f2feccb9",
+          "name": "Remand",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0101:c7a2e910-5a61-4ca0-8d69-0a6d4ea12ed7",
+          "name": "Ribbons of Night",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0040:20b9c057-b80a-4e4e-a0d7-34b7ff3a69f4",
+          "name": "Compulsive Research",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0201:0f2b0b24-83bf-479b-baa4-3244a114852d",
+          "name": "Dimir Cutpurse",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0092:0866b383-dced-459e-9510-38248a29dd14",
+          "name": "Keening Banshee",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0039:dc95d4a6-ad4b-46c5-8a75-e70102363844",
+          "name": "Cerulean Sphinx",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0286:139b90cd-8272-457a-be32-1298145345be",
+          "name": "Watery Grave",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0276:df3c3d56-8291-407e-87a1-94b7d12811fd",
+          "name": "Dimir Aqueduct",
+          "count": 4
+        },
+        {
+          "physicalId": "rav-printed-v1:0291:db6c8056-f155-434c-a4cb-a532a4707245",
+          "name": "Island",
+          "count": 7
+        },
+        {
+          "physicalId": "rav-printed-v1:0295:2755f9f7-95f9-4907-8ec9-21853eb376f4",
+          "name": "Swamp",
+          "count": 9
+        }
+      ]
+    },
+    {
       "id": "golgari-graveyard",
       "name": "Golgari Graveyard",
       "commanders": [],
@@ -237,5 +309,5 @@
       ]
     }
   ],
-  "contentSha256": "8058ad8fae6449edb9e82051757c6951c649a5f6626e27384bece3333bc464bb"
+  "contentSha256": "b2ab0bc81f74461bd8129f67f7852aeddf2f012254e7c8c942ba6e8ed13a1c4f"
 }

@@ -8,13 +8,6 @@ import type { UiRoute } from '../../src/app/router';
 import { loadPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
 import type { LoadedPrintedConstructedFormat } from '../../src/lab/printed-constructed-format';
 import { PRECON_OPPONENT_PARAM, PrintedPreconRoute } from '../../src/routes/printed/PrintedPreconRoute';
-import {
-  HEAD_TO_HEAD_PANEL_LABEL,
-  HEAD_TO_HEAD_RANKED_LABEL,
-  PAIRING_PANEL_LABEL,
-  RANKED_OPPONENTS_LABEL,
-  TOO_FEW_HEAD_TO_HEAD_GAMES_COPY,
-} from '../../src/routes/printed/pairing-copy';
 
 const WIN_RATES_URL = `formats/scd/deck-win-rates-${'d'.repeat(64)}.json`;
 const HEAD_TO_HEAD_URL = `formats/scd/head-to-head-${'e'.repeat(64)}.json`;
@@ -132,60 +125,51 @@ function page(loaded: LoadedPrintedConstructedFormat, params: Record<string, str
 
 const textOf = (element: unknown): string => (element as { textContent: string | null }).textContent ?? '';
 
-describe('the Commander deck picker with measured win rates', () => {
-  it('ranks the other decks against the one chosen and seats the one pressed', () => {
+describe('the Commander roster', () => {
+  const roster = () => screen.getByRole('table', { name: 'Commander decks' });
+  const deckRow = (name: RegExp) => within(roster()).getByRole('row', { name });
+  const closest = /^Closest$/;
+
+  it('ranks 4P separately and seats the closest measured opponent', () => {
     const onSetParams = page(measured);
-    const region = screen.getByRole('region', { name: PAIRING_PANEL_LABEL });
-    expect(textOf(region)).toContain('Your deck: Chaos Incarnate, 20.0% pod win rate, 100 games');
-    expect(textOf(region)).toContain('Across the table: Draconic Destruction, 28.0%, 8.0 points stronger');
-    const ranked = within(screen.getByRole('group', { name: RANKED_OPPONENTS_LABEL })).getAllByRole('button');
-    expect(ranked.map(textOf)).toEqual([
-      'First Flight, 21.5%, 1.5 points stronger',
-      'Grave Danger, 24.0%, 4.0 points stronger',
-      'Draconic Destruction, 28.0%, 8.0 points stronger',
-      'Token Triumph, no measured win rate',
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Seat the closest match: First Flight' }));
+    fireEvent.click(within(roster()).getByRole('button', { name: '4P' }));
+    const names = within(roster()).getAllByRole('row').slice(1).map(textOf);
+    expect(names[1]).toContain('First Flight');
+    expect(names[4]).toContain('Token Triumph');
+    expect(textOf(deckRow(/First Flight/))).toContain('21.5%');
+    fireEvent.click(screen.getByRole('button', { name: closest }));
     expect(onSetParams).toHaveBeenLastCalledWith({ [PRECON_OPPONENT_PARAM]: 'first-flight' });
   });
 
-  it('follows the opponent the address names', () => {
-    page(measured, { [PRECON_OPPONENT_PARAM]: 'first-flight' });
-    expect(textOf(screen.getByRole('region', { name: PAIRING_PANEL_LABEL }))).toContain(
-      'First Flight is the closest measured match for Chaos Incarnate.',
+  it('keeps unmeasured decks selectable and swaps the seats in one route update', () => {
+    const apply = page(unmeasured);
+    expect(screen.queryByRole('button', { name: closest })).toBeNull();
+    expect(textOf(deckRow(/First Flight/))).toContain('—');
+    fireEvent.click(
+      within(deckRow(/First Flight/)).getByRole('button', { name: 'Seat First Flight as Opp' }),
     );
+    expect(apply).toHaveBeenLastCalledWith({ against: 'first-flight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Swap decks' }));
+    expect(apply).toHaveBeenLastCalledWith({ deck: 'draconic-destruction', against: 'chaos-incarnate' });
   });
 
-  it('draws no pairing panel for a format staged without figures', () => {
-    page(unmeasured);
-    expect(screen.queryByRole('region', { name: PAIRING_PANEL_LABEL })).toBeNull();
-    expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
+  it('filters by commander name and color identity without seating a deck', () => {
+    const apply = page(unmeasured);
+    fireEvent.click(screen.getByRole('button', { name: /^blue$/i }));
+    expect(within(roster()).getAllByRole('row')).toHaveLength(3);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter decks' }), {
+      target: { value: 'isperia' },
+    });
+    expect(within(roster()).getAllByRole('row')).toHaveLength(2);
+    expect(deckRow(/First Flight/)).toBeDefined();
+    expect(apply).not.toHaveBeenCalled();
   });
-});
 
-describe('the Commander deck picker with lab head-to-head results', () => {
-  it('shows the lab figure beside the win rate, closest first, and reads a thin pairing as too few games', () => {
+  it('shows the H2H share from You’s perspective beside 4P and ignores thin matchups', () => {
     page(measuredWithHeadToHead, { [PRECON_OPPONENT_PARAM]: 'first-flight' });
-    const region = screen.getByRole('region', { name: PAIRING_PANEL_LABEL });
-    expect(textOf(region)).toContain(HEAD_TO_HEAD_PANEL_LABEL);
-    expect(textOf(region)).toContain(
-      'Head-to-head so far: First Flight, Chaos Incarnate won 22 of 40 decided games (55.0%)',
-    );
-    const ranked = within(screen.getByRole('group', { name: HEAD_TO_HEAD_RANKED_LABEL })).getAllByRole(
-      'button',
-    );
-    expect(ranked.map(textOf)).toEqual([
-      'First Flight, Chaos Incarnate won 22 of 40 decided games (55.0%)',
-      'Grave Danger, Chaos Incarnate won 30 of 40 decided games (75.0%)',
-      `Draconic Destruction, ${TOO_FEW_HEAD_TO_HEAD_GAMES_COPY}`,
-      `Token Triumph, ${TOO_FEW_HEAD_TO_HEAD_GAMES_COPY}`,
-    ]);
-  });
-
-  it('shows no lab section for a format staged without a head-to-head file', () => {
-    page(measured);
-    const region = screen.getByRole('region', { name: PAIRING_PANEL_LABEL });
-    expect(textOf(region)).not.toContain(HEAD_TO_HEAD_PANEL_LABEL);
-    expect(screen.queryByRole('group', { name: HEAD_TO_HEAD_RANKED_LABEL })).toBeNull();
+    expect(textOf(deckRow(/First Flight/))).toContain('21.5%');
+    expect(textOf(deckRow(/First Flight/))).toContain('55%');
+    expect(textOf(deckRow(/Draconic Destruction/))).toContain('—');
+    expect(screen.getByRole('button', { name: closest })).toHaveProperty('disabled', true);
   });
 });

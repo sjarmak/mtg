@@ -61,7 +61,9 @@ import type {
   SubmitResult,
   SessionSpec,
 } from '@mtg/engine';
-import { matchRulesRefusals, rulesOf, textSubmission, textValueOf } from '@mtg/engine';
+import { createHash } from 'node:crypto';
+import { canonicalJson, type Card } from '@mtg/dsl';
+import { matchRulesRefusals, MOMIR_RULES, rulesOf, textSubmission, textValueOf } from '@mtg/engine';
 import { simpleAgent } from './simple-agent';
 import type { PlayerAgent } from './agent';
 import type { Choice, GameSession, Seat } from './session';
@@ -79,6 +81,11 @@ import {
 } from './backend-projection';
 
 export const KERNEL_BACKEND_ID = 'kernel';
+
+/** The ordered definitions, not just their identities, pin a recorded Momir table. */
+export function momirPoolCode(pool: readonly Card[]): string {
+  return `momir-${createHash('sha256').update(canonicalJson(pool)).digest('hex')}`;
+}
 
 /**
  * How a table's content becomes a kernel setup.
@@ -157,6 +164,17 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
     const rules = rulesOf(table);
     const setup = { ...resolved.setup, startingLife: rules.startingLife };
     try {
+      if (rules.variant === 'momir') {
+        if (
+          setup.momirPool === undefined ||
+          table.content.kind !== 'dsl-set' ||
+          table.content.setCode !== momirPoolCode(setup.momirPool)
+        ) {
+          throw new Error('the Momir creature pool does not match the requested content digest');
+        }
+      } else if (setup.momirPool !== undefined) {
+        throw new Error('the resolved setup includes a Momir pool for a non-Momir table');
+      }
       if (setup.decks.some((deck) => (deck.commander !== undefined) !== (rules.variant === 'commander'))) {
         throw new Error('resolved decks do not match the requested commander configuration');
       }
@@ -187,15 +205,16 @@ export function kernelBackend(options: KernelBackendOptions): RecordedBackend {
     const rules = rulesOf(table);
     const commander = rules.variant === 'commander' && rules.startingLife === 40;
     const standard = rules.variant === 'standard' && rules.startingLife === DEFAULT_CONFIG.startingLife;
-    if (!standard && !commander) {
+    const momir = rules.variant === 'momir' && rules.startingLife === MOMIR_RULES.startingLife;
+    if (!standard && !commander && !momir) {
       reasons.push(
-        `rules "${rules.variant}" at ${String(rules.startingLife)} life: supported rules are standard at 20 and Commander at 40`,
+        `rules "${rules.variant}" at ${String(rules.startingLife)} life: supported rules are standard at 20, Commander at 40, and Momir at 24`,
       );
     }
     if (commander && table.seats.some((seat) => (seat.deck.commanders?.length ?? 0) > 1)) {
       reasons.push('Commander requires one commander per seat');
     }
-    if (commander || standard) reasons.push(...matchRulesRefusals(table));
+    if (commander || standard || momir) reasons.push(...matchRulesRefusals(table));
     return reasons;
   };
 

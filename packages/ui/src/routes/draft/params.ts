@@ -10,6 +10,11 @@ export const MAX_DRAFT_SEED_LENGTH = 128;
 export const MAX_PICK_LOG_LENGTH = 16_384;
 export const MAX_HUMAN_PICKS = DEFAULT_PACKS_PER_SEAT * 20;
 export const MAX_CARD_ID_LENGTH = 128;
+export const MAX_CHAOS_STEM_LENGTH = 64;
+
+export const CHAOS_DRAFT_MODE = 'chaos';
+export const SUPREME_DRAFT_MODE = 'supreme';
+export type DraftMode = 'standard' | typeof CHAOS_DRAFT_MODE | typeof SUPREME_DRAFT_MODE;
 
 export interface DraftRouteParams {
   readonly seed?: string;
@@ -17,6 +22,10 @@ export interface DraftRouteParams {
   readonly bot?: string;
   /** `review` opens a finished draft's review instead of its builder (`./DraftReview.ts`). */
   readonly view?: string;
+  /** Absent or empty is a standard 3-pack pod draft; `chaos` and `supreme` select quick-play modes. */
+  readonly mode?: string;
+  /** Comma-separated set stems for Chaos Draft Pack 1, Pack 2, Pack 3. */
+  readonly packs?: string;
 }
 
 /** The `view` value that opens the review. */
@@ -28,11 +37,43 @@ export type DraftInputs =
       readonly seed: string;
       readonly picks: readonly string[];
       readonly botPolicy: NativeDraftBotPolicy;
+      readonly mode?: typeof CHAOS_DRAFT_MODE | typeof SUPREME_DRAFT_MODE;
+      readonly packs?: readonly [string, string, string];
     }
   | { readonly ok: false; readonly message: string };
 
 export function encodePickLog(picks: readonly string[]): string {
   return JSON.stringify(picks);
+}
+
+export function encodeChaosPacks(packs: readonly [string, string, string]): string {
+  return packs.join(',');
+}
+
+function readMode(value: string | undefined): DraftMode | null {
+  if (value === undefined || value.length === 0) return 'standard';
+  if (value === CHAOS_DRAFT_MODE || value === SUPREME_DRAFT_MODE) return value;
+  return null;
+}
+
+export function readChaosPacks(value: string | undefined): readonly [string, string, string] | string {
+  if (value === undefined || value.length === 0) {
+    return 'Chaos Draft requires three pack set selections.';
+  }
+  const parts = value.split(',').map((part) => part.trim());
+  if (parts.length !== DEFAULT_PACKS_PER_SEAT) {
+    return `Chaos Draft expects ${String(DEFAULT_PACKS_PER_SEAT)} pack sets, got ${String(parts.length)}.`;
+  }
+  const [first, second, third] = parts;
+  if (
+    first === undefined ||
+    second === undefined ||
+    third === undefined ||
+    parts.some((part) => part.length === 0 || part.length > MAX_CHAOS_STEM_LENGTH)
+  ) {
+    return 'Each Chaos Draft pack set must be a valid non-empty set identifier.';
+  }
+  return [first, second, third];
 }
 
 function readSeed(value: string | undefined, fallback: string): string | null {
@@ -86,10 +127,23 @@ export function readDraftInputs(params: DraftRouteParams, fallbackSeed: string):
       message: `The seed must be 1 to ${String(MAX_DRAFT_SEED_LENGTH)} printable characters.`,
     };
   }
+  const mode = readMode(params.mode);
+  if (mode === null) {
+    return { ok: false, message: 'The draft link names an unknown draft mode.' };
+  }
   const botPolicy = readBotPolicy(params.bot);
   if (botPolicy === null) {
     return { ok: false, message: 'The draft link names an unknown bot policy.' };
   }
   const picks = readPicks(params.picks);
-  return typeof picks === 'string' ? { ok: false, message: picks } : { ok: true, seed, picks, botPolicy };
+  if (typeof picks === 'string') return { ok: false, message: picks };
+  if (mode === CHAOS_DRAFT_MODE) {
+    const packs = readChaosPacks(params.packs);
+    if (typeof packs === 'string') return { ok: false, message: packs };
+    return { ok: true, seed, picks, botPolicy, mode, packs };
+  }
+  if (mode === SUPREME_DRAFT_MODE) {
+    return { ok: true, seed, picks, botPolicy, mode };
+  }
+  return { ok: true, seed, picks, botPolicy };
 }

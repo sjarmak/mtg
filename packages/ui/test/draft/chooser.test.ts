@@ -18,12 +18,7 @@ import { parseCard } from '@mtg/dsl';
 import { runHumanDraft } from '@mtg/draft-export';
 import { DraftRoute } from '../../src/routes/DraftRoute';
 import type { DraftRouteParams, DraftSetState } from '../../src/routes/DraftRoute';
-import {
-  DRAFT_NEW_LABEL,
-  DRAFT_RESUME_LABEL,
-  DRAFT_RESUME_STALE,
-  draftResumeNote,
-} from '../../src/routes/draft/DraftChooser';
+import { DRAFT_NEW_LABEL, DRAFT_RESUME_LABEL, draftResumeNote } from '../../src/routes/draft/DraftChooser';
 import { clearDraftSession, readDraftSession, writeDraftSession } from '../../src/routes/draft/draft-session';
 
 afterEach(() => {
@@ -62,7 +57,7 @@ function packIds(seed: string): readonly string[] {
 }
 
 /** The tab as the lab drives it: params live in state and the route writes them. */
-function Tab(props: { readonly setName?: string }): ReturnType<typeof h> {
+function Tab(): ReturnType<typeof h> {
   const [params, setParams] = useState<DraftRouteParams>({});
   return h(DraftRoute, {
     set: READY,
@@ -70,16 +65,15 @@ function Tab(props: { readonly setName?: string }): ReturnType<typeof h> {
     onSetParams: (next: Readonly<Record<string, string>>): void => {
       setParams(next as DraftRouteParams);
     },
-    ...(props.setName === undefined ? {} : { setName: props.setName }),
   });
 }
 
 describe('the Draft tab before a draft', () => {
-  it('offers a new draft rather than dealing one, and names the set it would deal', () => {
-    render(h(Tab, { setName: 'Tideglass Reach' }));
+  it('offers only a new draft on the first visit', () => {
+    render(h(Tab, {}));
     expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
-    expect(screen.getByText('Tideglass Reach')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/8 seats/)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
   });
 
   it('deals pack 1 pick 1 when the new draft is asked for', () => {
@@ -94,7 +88,7 @@ describe('the Draft tab before a draft', () => {
     if (first === undefined) throw new Error('the fixture set cannot fill a pack');
     writeDraftSession(SEED, [first], opened);
     render(h(Tab, {}));
-    expect(screen.getByRole('button', { name: DRAFT_RESUME_LABEL })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeTruthy();
     expect(
       screen.getByText(draftResumeNote(1, opened.length * runHumanDraft(SET, { seed: SEED }).rounds)),
     ).toBeTruthy();
@@ -106,17 +100,18 @@ describe('the Draft tab before a draft', () => {
     if (first === undefined) throw new Error('the fixture set cannot fill a pack');
     writeDraftSession(SEED, [first], opened);
     render(h(Tab, {}));
-    fireEvent.click(screen.getByRole('button', { name: DRAFT_RESUME_LABEL }));
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: DRAFT_RESUME_LABEL }), {
+      target: { value: 'resume' },
+    });
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
     expect(screen.getByRole('group', { name: /Draft pack 1, pick 2/ })).toBeTruthy();
   });
 
-  /** A stale session is a status line, not a button that fails after it is pressed. */
-  it('says a draft from another set cannot be continued here, and offers no control for it', () => {
+  it('offers no saved-run picker or notice for a different set', () => {
     writeDraftSession(SEED, [], ['a card this set does not hold']);
     render(h(Tab, {}));
-    expect(screen.getByText(DRAFT_RESUME_STALE)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/another set/i)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
     expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
   });
 

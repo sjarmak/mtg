@@ -205,18 +205,26 @@ function testStatesOf(modules: readonly TestModule[]): string[] {
   return states;
 }
 
+export function classifyRunEnd(
+  modules: readonly TestModule[],
+  unhandledErrors: readonly { readonly message?: string }[],
+  reason: TestRunEndReason,
+): RpcTimeoutVerdict {
+  return classifyRun({
+    reason,
+    unhandledMessages: unhandledErrors.map((error) => error.message ?? ''),
+    moduleStates: modules.map((module) => module.state()),
+    testStates: testStatesOf(modules),
+  });
+}
+
 export default class RpcTimeoutReporter implements Reporter {
   onTestRunEnd(
     modules: readonly TestModule[],
     unhandledErrors: readonly { readonly message?: string }[],
     reason: TestRunEndReason,
   ): void {
-    const verdict = classifyRun({
-      reason,
-      unhandledMessages: unhandledErrors.map((error) => error.message ?? ''),
-      moduleStates: modules.map((module) => module.state()),
-      testStates: testStatesOf(modules),
-    });
+    const verdict = classifyRunEnd(modules, unhandledErrors, reason);
     if (verdict.kind === 'none') return;
     console.log(describeRpcTimeout(verdict));
     // The only write to the exit code in this workspace, and it only ever

@@ -19,9 +19,8 @@
  *  2. **Both halves move together.** A duration lives in two places at once: in
  *     the plan the runner plays, and in an animation the sheet declares. A pace
  *     that scaled one would leave a 240ms arrival landing under a 400ms travel.
- *  3. **It is reachable from the play route**, which means a control on the
- *     surface a person actually plays on rather than a constant a developer
- *     edits.
+ *  3. **The play route uses normal motion.** An old browser preference does
+ *     not override normal motion, and the presentation controls are gone.
  *  4. **It never reaches `GameState`.** The same rule `@mtg/kernel`'s `beats.ts`
  *     holds for the combat pauses: `stateFingerprint` over a game is identical
  *     whatever this is set to, and the choice list the game records is the same
@@ -36,7 +35,7 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { basicLand, parseCard } from '@mtg/dsl';
 import type { Choice, GameEvent, GameSession, GameState } from '@mtg/kernel';
@@ -48,8 +47,7 @@ import {
   scenario,
   stateFingerprint,
 } from '@mtg/kernel';
-import { PACE_CONTROL_LABEL, PHASE_BAR_STATUS_LABEL } from '../../src/routes/play/PhaseBar';
-import { PACE_STORE_KEY, readPace } from '../../src/routes/play/pace-preference';
+import { PHASE_BAR_LABEL } from '../../src/routes/play/PhaseBar';
 import { PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
 import { motionPlan } from '../../src/motion/plan';
@@ -59,7 +57,6 @@ import {
   nextPace,
   PACE_ATTRIBUTE,
   PACE_VAR,
-  PACE_WORDS,
   PACES,
   paced,
   paceScale,
@@ -78,31 +75,11 @@ beforeEach(() => {
   host.localStorage?.clear?.();
 });
 
-function stored(): string | null {
-  const host = globalThis as {
-    readonly localStorage?: { getItem?: (key: string) => string | null };
-  };
-  return host.localStorage?.getItem?.(PACE_STORE_KEY) ?? null;
-}
-
 function store(value: string): void {
   const host = globalThis as {
     readonly localStorage?: { setItem?: (key: string, value: string) => void };
   };
-  host.localStorage?.setItem?.(PACE_STORE_KEY, value);
-}
-
-/** The rendered text, reached structurally: this workspace's tsconfig has no `lib: dom`. */
-function text(node: unknown): string {
-  return (node as { readonly textContent?: string | null }).textContent ?? '';
-}
-
-/** The drawn setting alone; the compact icon and accessible hint are siblings. */
-function paceWord(node: unknown): string {
-  const word = (node as { querySelector(selector: string): unknown }).querySelector(
-    '.mtg-phasebar__pace-text',
-  );
-  return text(word);
+  host.localStorage?.setItem?.('mtg.play.pace', value);
 }
 
 describe('the scale', () => {
@@ -224,60 +201,14 @@ describe('both halves of a duration', () => {
   });
 });
 
-describe('the control on the play route', () => {
-  it('draws the current setting and cycles it', () => {
-    renderAt(openState());
-    const control = (): HTMLElement => screen.getByRole('button', { name: PACE_CONTROL_LABEL });
-    expect(paceWord(control())).toBe(PACE_WORDS[DEFAULT_PACE]);
-
-    let expected = DEFAULT_PACE;
-    for (let press = 0; press < PACES.length; press += 1) {
-      expected = nextPace(expected);
-      fireEvent.click(control());
-      expect(paceWord(control())).toBe(PACE_WORDS[expected]);
-    }
-    // All the way round, so no setting is a trap a player cannot leave.
-    expect(expected).toBe(DEFAULT_PACE);
-  });
-
-  it("says what the press did, in the bar's own live region", () => {
-    renderAt(openState());
-    fireEvent.click(screen.getByRole('button', { name: PACE_CONTROL_LABEL }));
-
-    const region = screen.getByRole('status', { name: PHASE_BAR_STATUS_LABEL });
-    expect(text(region)).toContain('slow');
-  });
-
-  it('keeps the answer across a remount, under the key it stores it by', () => {
-    renderAt(openState());
-    fireEvent.click(screen.getByRole('button', { name: PACE_CONTROL_LABEL }));
-    expect(stored()).toBe('slow');
-    cleanup();
-
-    renderAt(openState());
-    expect(paceWord(screen.getByRole('button', { name: PACE_CONTROL_LABEL }))).toBe(PACE_WORDS.slow);
-  });
-
-  it('treats a store holding something else as a first visit', () => {
-    store('brisk');
-    expect(readPace()).toBe(DEFAULT_PACE);
-    renderAt(openState());
-    expect(paceWord(screen.getByRole('button', { name: PACE_CONTROL_LABEL }))).toBe(PACE_WORDS[DEFAULT_PACE]);
-  });
-
-  it('writes the setting where the sheets can read it', () => {
+describe('motion on the play route', () => {
+  it('uses normal motion even with an old still preference, without hiding the phase bar', () => {
+    store('still');
     const { container } = renderAt(openState());
-    const root = container as unknown as {
-      querySelectorAll: (selector: string) => ArrayLike<{ getAttribute: (name: string) => string | null }>;
-    };
-    const carrying = Array.from(root.querySelectorAll(`[${PACE_ATTRIBUTE}]`));
-    // One element, because the rules match the attribute alone and inherit down:
-    // a second one would be a second answer competing on specificity.
-    expect(carrying).toHaveLength(1);
-    expect(carrying[0]?.getAttribute(PACE_ATTRIBUTE)).toBe(DEFAULT_PACE);
-
-    fireEvent.click(screen.getByRole('button', { name: PACE_CONTROL_LABEL }));
-    expect(carrying[0]?.getAttribute(PACE_ATTRIBUTE)).toBe('slow');
+    expect(screen.getByRole('group', { name: PHASE_BAR_LABEL })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /table pace|watch combat/i })).toBeNull();
+    const root = container as unknown as { querySelector(selector: string): unknown };
+    expect(root.querySelector(`[${PACE_ATTRIBUTE}="normal"][data-motion="on"]`)).not.toBeNull();
   });
 });
 
@@ -308,19 +239,6 @@ describe('what the game records', () => {
       expect(run.choices).toEqual(first.choices);
       expect(run.decisions).toBe(first.decisions);
     }
-  });
-
-  it('is the same game when the pace is changed in the middle of it', () => {
-    store(DEFAULT_PACE);
-    const untouched = playOut();
-    cleanup();
-
-    store(DEFAULT_PACE);
-    const cycled = playOut(() => {
-      fireEvent.click(screen.getByRole('button', { name: PACE_CONTROL_LABEL }));
-    });
-    expect(cycled.fingerprint).toBe(untouched.fingerprint);
-    expect(cycled.choices).toEqual(untouched.choices);
   });
 });
 
@@ -384,7 +302,7 @@ interface Played {
   readonly decisions: number;
 }
 
-function renderAt(state: GameState): { readonly container: unknown } {
+function renderAt(state: GameState): ReturnType<typeof render> {
   return render(
     h(PlayView, {
       session: sessionAt(state),
@@ -398,17 +316,15 @@ function renderAt(state: GameState): { readonly container: unknown } {
 }
 
 /**
- * A short game, played with the view mounted and rendering at whatever pace the
- * store holds.
+ * A short game, played with the view mounted.
  *
  * Six decisions rather than a whole game: the claim is that a rendering choice
  * cannot reach the state, and six of them through the real component is as much
  * evidence of that as six hundred at a fraction of the wall clock. The choice is
  * the first legal one every time, so the run is a function of the fixture alone
- * and two runs can be compared at all. `between` runs while each position is on
- * screen, which is where the mid-game pace change goes.
+ * and two runs can be compared at all.
  */
-function playOut(between: () => void = () => undefined): Played {
+function playOut(): Played {
   let session = sessionAt(openState());
   for (let step = 0; step < 6; step += 1) {
     cleanup();
@@ -422,7 +338,6 @@ function playOut(between: () => void = () => undefined): Played {
         onAutoPass: () => undefined,
       }),
     );
-    between();
     if (session.pending === null) break;
     session = choose(session, 0);
   }

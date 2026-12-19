@@ -102,6 +102,26 @@ export const HAND_GAP = 'var(--mtg-space-2)';
 const BOARD_FACE_MAX_REM = 10;
 
 /**
+ * The battlefield's ceiling on a desktop table with room (space economy #3).
+ *
+ * The playtester, 2026-11-30: desktop has the room, so it shows more of each full
+ * card rather than copying the phone's thumbnails. On a fine pointer the row
+ * stops dividing itself by the hand's seventh and takes the height it has:
+ * the bounded face below still caps it at the row's own height and the trim's
+ * shape, so a bigger face is never a squashed or cropped one.
+ *
+ * Only with the hand folded (`../../routes/play/hand-collapse.ts`). With the
+ * hand open, a held card keeps its parity with the permanent it is about
+ * (mtg-gohr: 0.85 on a short table, 0.98 to 1.02 on a large one), and the two
+ * rows share one height, so growing either shrinks the other: at 1920x1080 a
+ * 16rem ceiling on both drew a 193px held card over a 164px permanent. Folding
+ * the hand is the player giving the board that height. Measured at three
+ * permanents a side, near seat, hand folded: 157 -> 248px wide at 1440x900.
+ * Crowded rows and combat keep their own sizes.
+ */
+const DESKTOP_BOARD_FACE_MAX_REM = 16;
+
+/**
  * The hand's ceiling, which is the board's ceiling: this is the parity rule as a
  * number.
  *
@@ -535,7 +555,7 @@ const HAND_RULES_CSS = HAND_RULES_LADDER.map(
   ([content, lines]) => `
 @container (min-width: ${cssNumber(content)}rem) {
   ${TABLE} .mtg-slot[data-slot='hand'] .mtg-card[data-size='board'] > [data-region='rules'] {
-    -webkit-line-clamp: ${cssNumber(lines)};
+    --rules-lines: ${cssNumber(lines)};
   }
 }`,
 ).join('');
@@ -553,7 +573,7 @@ const HAND_RULES_CSS = HAND_RULES_LADDER.map(
  * readers negate it (`:not(${COMBAT_BOARD})`) and one reaches a descendant
  * through it, and a selector that carried its own subject could do neither.
  */
-const COMBAT_BOARD = `:has(.mtg-board__divider[data-combat='true'])`;
+const COMBAT_BOARD = `[data-combat='true']`;
 
 /**
  * The two shares of a battlefield row's width that a face is stated in, given
@@ -582,6 +602,10 @@ const BOARD_FACE = `max(
     min(var(--board-one-row-fit), var(--hand-slot), var(--board-face-max))
   )`;
 const BOARD_ROOM = `calc(${cssNumber(BOARD_FACE_MAX_SHARE)}cqh * ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)})`;
+const DESKTOP_BOARD_FACE = `max(
+    ${cssNumber(BOARD_FACE_MIN_REM)}rem,
+    min(var(--board-one-row-fit), var(--board-room), ${cssNumber(DESKTOP_BOARD_FACE_MAX_REM)}rem)
+  )`;
 const BOUNDED_BOARD_FACE = `max(
     ${cssNumber(BOARD_FACE_MIN_REM)}rem,
     min(
@@ -624,7 +648,7 @@ const HAND_FIT_MOST = 12;
 const HAND_FIT_CSS = Array.from({ length: HAND_FIT_MOST - HAND_ACROSS }, (_unused, index) => {
   const held = HAND_ACROSS + 1 + index;
   return `
-${PLAY} .mtg-board__side[data-seat='you']:not([data-seam='true']) > .mtg-zone[data-tone='rail'] > .mtg-zone__body:has(> .mtg-slot[data-slot='hand']:not([data-empty='true']):nth-child(${String(held)})) > .mtg-slot[data-slot='hand']:not([data-empty='true']) {
+${PLAY} .mtg-board__side[data-seat='you']:not([data-seam='true']) > .mtg-zone[data-tone='rail'] > .mtg-zone__body[data-hand-fit='${String(held)}'] > .mtg-slot[data-slot='hand']:not([data-empty='true']) {
   width: min(
     var(--hand-face-cap),
     max(
@@ -697,7 +721,7 @@ ${TABLE} .mtg-board {
    answered it by restating the combat value under the crowded selector; that
    arm is left alone, because a phone's tier wins on order and has no fight to
    settle here. */
-${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']):not(${COMBAT_BOARD}) {
+${TABLE} .mtg-board[data-crowded='true']:not(${COMBAT_BOARD}) {
   --hand-face-cap: ${cssNumber(CROWDED_HAND_FACE_MAX_REM)}rem;
 }
 @media ${SHORT_TABLE_QUERY} {
@@ -705,44 +729,28 @@ ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']):not(${COMBAT_BO
     --hand-face-cap: ${cssNumber(SHORT_TABLE_HAND_FACE_MAX_REM)}rem;
     --board-width-basis-cap: ${cssNumber(SHORT_TABLE_BOARD_WIDTH_BASIS_MAX_REM)}rem;
   }
-  ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']):not(${COMBAT_BOARD}) {
+  ${TABLE} .mtg-board[data-crowded='true']:not(${COMBAT_BOARD}) {
     --hand-face-cap: ${cssNumber(CROWDED_HAND_FACE_MAX_REM)}rem;
   }
 }
 ${TABLE} .mtg-board${COMBAT_BOARD} {
   --hand-face-cap: ${cssNumber(COMBAT_HAND_FACE_MAX_REM)}rem;
 }
-/* A constrained hand is a labeled thumbnail rail, not a failed card row.
-
-   The normal table keeps the head out of the way and preserves hand-to-board
-   parity. Combat and a row with eight directly represented places spend that
-   height on the battlefield instead. The cards stay selectable and retain
-   their full hover/focus detail; the visible note names the deliberate mode.
-
-   The label is a column beside the thumbnails, in flow, and short enough to sit
-   inside the shortest row this mode draws. It used to be 5rem wide, positioned
-   absolutely and centered on the row: there it wrapped to four lines and 60px,
-   an empty hand's row is 38px, and the label rode 11px up out of the row into
-   the step bar above, over the turn badge, on every phone and desktop size
-   measured (mtg-lab issue 364,
-   ../../../test/play/phone-table-fit.browser.test.ts). In flow alone it would
-   have made that row 60px, and the height would have come out of a battlefield
-   row already at its floor (../../../test/play/spells-row-floor.browser.test.ts
-   clipped a creature by 1.8px). So the label spends width instead, which this
-   row has to spare: 8rem holds the name and the count on one line and the note
-   on a second, 26px, with a 2px gap between the two lines. */
-${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head,
-${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
-  display: flex; flex: none;
-  position: static; translate: none; z-index: auto;
-  inline-size: 8rem; max-inline-size: 8rem; row-gap: 2px;
-  padding-inline: var(--mtg-space-1);
-  background: var(--mtg-surface-rail);
-  flex-wrap: wrap; overflow-wrap: anywhere;
-  font-size: var(--mtg-text-xs); line-height: 1;
+/* Keep the zone's accessible name without spending desktop width on a caption. */
+@media (pointer: coarse) {
+  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head,
+  ${TABLE} .mtg-board[data-crowded='true'] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__head {
+    display: flex; flex: none;
+    position: static; translate: none; z-index: auto;
+    inline-size: 8rem; max-inline-size: 8rem; row-gap: 2px;
+    padding-inline: var(--mtg-space-1);
+    background: var(--mtg-surface-rail);
+    flex-wrap: wrap; overflow-wrap: anywhere;
+    font-size: var(--mtg-text-xs); line-height: 1;
+  }
 }
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'],
-${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
+${TABLE} .mtg-board[data-crowded='true'] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] {
   position: relative;
   flex-direction: row; align-items: center; column-gap: var(--mtg-space-1);
   /* A 48/56px thumbnail is the whole rail, not a full card floating inside the
@@ -752,7 +760,7 @@ ${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__sid
   padding-block: 0; padding-inline-start: var(--mtg-space-2);
 }
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body,
-${TABLE} .mtg-board:has(.mtg-board__spells[data-crowded='true']) .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
+${TABLE} .mtg-board[data-crowded='true'] .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail'] > .mtg-zone__body {
   flex: 1 1 auto; min-inline-size: 0; align-self: stretch;
   padding-block: 0;
 }
@@ -1022,6 +1030,7 @@ ${TABLE} .mtg-board__spells {
 ${TABLE} .mtg-board__spells[data-crowded='true'] {
   --board-face-max: ${cssNumber(CROWDED_BOARD_FACE_MAX_REM)}rem;
 }
+
 ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true'] {
   --board-face-max: ${cssNumber(BOARD_FACE_MIN_REM)}rem;
   min-height: calc(
@@ -1034,7 +1043,7 @@ ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true'] {
    needs three lines: six long edges do not fit. Pay for the visible extent of
    its final rotated face only there; wider rows keep the two-line floor above. */
 @media (max-width: 64rem) {
-  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true']:has(> .mtg-attach > .mtg-slot[data-tapped='true']) {
+  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true'][data-has-tapped='true'] {
     min-height: calc(
       3 * ${cssNumber(BOARD_FACE_MIN_REM)}rem * ${cssNumber(CARD_TRIM_MM.height)} / ${cssNumber(CARD_TRIM_MM.width)}
       - 2 * ${cssNumber(CROWDED_ROW_FAN_REM)}rem
@@ -1065,15 +1074,15 @@ ${TABLE} .mtg-board__spells[data-crowded='true'] {
    the lane instead of letting the final face hang below the row. On a phone the
    same population needs a fourth line; the board body remains the scroller, so
    increasing the row's honest content height preserves every exact object. */
-${TABLE} .mtg-board__spells[data-crowded='true']:has(> :nth-child(10)) {
+${TABLE} .mtg-board__spells[data-crowded='true'][data-dense='true'] {
   min-height: calc(
     3 * ${cssNumber(BOARD_FACE_MIN_REM)}rem * ${cssNumber(CARD_TRIM_MM.height)} / ${cssNumber(CARD_TRIM_MM.width)}
     - 2 * ${cssNumber(CROWDED_ROW_FAN_REM)}rem
   );
 }
 @media (max-width: 27rem) {
-  ${TABLE} .mtg-board__spells[data-crowded='true']:has(> :nth-child(10)),
-  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true']:has(> :nth-child(10)) {
+  ${TABLE} .mtg-board__spells[data-crowded='true'][data-dense='true'],
+  ${TABLE} .mtg-board${COMBAT_BOARD} .mtg-board__spells[data-crowded='true'][data-dense='true'] {
     min-height: calc(
       4 * ${cssNumber(BOARD_FACE_MIN_REM)}rem * ${cssNumber(CARD_TRIM_MM.height)} / ${cssNumber(CARD_TRIM_MM.width)}
       - 3 * ${cssNumber(CROWDED_ROW_FAN_REM)}rem
@@ -1206,6 +1215,7 @@ ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells {
    card-sized boxes mtg-ej5 removed. */
 ${playedSlot(`${TABLE} .mtg-board__spells`)}:not([data-empty='true']) {
   --board-face: ${BOARD_FACE};
+  container-type: size;
   flex: 0 0 auto;
   width: var(--board-face);
   height: auto; min-height: 0;
@@ -1330,6 +1340,15 @@ ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells > .mtg-attach:not([d
   --board-room: ${BOARD_ROOM};
   --board-face: ${BOUNDED_BOARD_FACE};
 }
+/* The desktop face (DESKTOP_BOARD_FACE_MAX_REM): with the hand folded, the same
+   bounded face less the hand's width basis, so the row grows its cards up to
+   the height the hand gave it. */
+@media not (pointer: coarse) {
+  ${playedSlot(`${TABLE} .mtg-play[data-hand='shut'] .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells:not([data-crowded='true'])`)}:not([data-empty='true']),
+  ${TABLE} .mtg-play[data-hand='shut'] .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells:not([data-crowded='true']) > .mtg-attach:not([data-holds='false']) {
+    --board-face: ${DESKTOP_BOARD_FACE};
+  }
+}
 /* And the face inside it keeps the trim's shape even where the cap above binds,
    which is the one thing the pair of them could not do on their own. Read in
    order: the slot's width is stated, ./fit.ts's aspect-ratio fills in its height,
@@ -1360,7 +1379,7 @@ ${TABLE} .mtg-board:not(${COMBAT_BOARD}) .mtg-board__spells > .mtg-attach:not([d
    sizes it off the square slot's width, which is a different sentence with the
    same purpose, and this selector would outweigh it. */
 ${playedSlot(`${TABLE} .mtg-board__spells`)}:not([data-empty='true']):not([data-tapped='true']) > .mtg-card {
-  width: auto; height: 100%; max-width: 100%; margin-inline-end: auto;
+  width: auto; height: 100cqh; max-width: 100%; margin-inline-end: auto;
 }
 /* A tapped slot reserves the long side of the same face before rotating it.
    The short-table and crowded-row ceilings above keep that request below the

@@ -25,11 +25,18 @@
  * question by default, and the default is the layer walk, which would then
  * be handed a record it cannot turn into a continuous effect.
  */
-import type { CombatModification, DamagePreventionModification } from './ability-shape';
+import type {
+  AttachModification,
+  CombatModification,
+  DamagePreventionModification,
+  TransformModification,
+  UntapModification,
+} from './ability-shape';
 import type { LayeredStaticModification, StaticModification } from './abilities';
 import { assertNever } from './vocabulary';
 
-export type StaticModificationClass = 'layered' | 'replacement' | 'combat' | 'damagePrevention';
+export type StaticModificationClass =
+  'layered' | 'replacement' | 'combat' | 'damagePrevention' | 'transform' | 'untap';
 
 /**
  * `StaticModification` narrowed to the CR 614 replacement kinds, named so
@@ -41,55 +48,154 @@ export type StaticModificationClass = 'layered' | 'replacement' | 'combat' | 'da
  */
 export type ReplacementStaticModification = Exclude<
   StaticModification,
-  LayeredStaticModification | CombatModification | DamagePreventionModification
+  | LayeredStaticModification
+  | CombatModification
+  | DamagePreventionModification
+  | TransformModification
+  | UntapModification
 >;
 
 export function classifyStaticModification(modification: StaticModification): StaticModificationClass {
   switch (modification.kind) {
     case 'statBonus':
     case 'grantKeyword':
+    case 'loseAndCantHaveKeyword':
     case 'grantKeywordAbilities':
     case 'grantTriggeredAbility':
+    case 'grantActivatedAbility':
     case 'grantAnyColorManaAbility':
+    case 'grantManaAbility':
     case 'definePt':
     case 'statBonusPer':
     case 'statBonusPerColor':
     case 'addSubtype':
+    case 'addChosenCreatureType':
+    case 'addCardType':
+    case 'addChosenBasicLandType':
+    case 'grantKeywordToCombatPartners':
+    case 'removeKeywordAbility':
+    case 'statBonusFromLinkedExile':
+    case 'statBonusOfChosenColor':
+    case 'becomesArtifactCreature':
+    case 'notACreature':
+    case 'statBonusPerSharedCreatureType':
+    case 'gainActivatedAbilitiesOfOtherCreaturesWithCounter':
+    case 'addColorsAndCreatureType':
+    case 'hasActivatedAbilitiesOfExiledCreatureCards':
+    case 'mayChooseNotToUntap':
+    case 'gainsActivatedAbilitiesFromAllGraveyardCreatures':
+    case 'landsWithCounterAreCreatures':
+    case 'becomesBasicLandType':
+    case 'grantSacrificeSourceDamageAbility':
+    case 'animateOtherNonAuraEnchantments':
       return 'layered';
     case 'doubleDamage':
     case 'doubleLifeGain':
     case 'doublePlusOnePlusOneCountersOnCreaturesYouControl':
+    case 'addCountersOnControlledPermanents':
+    case 'addCountersOnYou':
     case 'damageCannotReduceControllerLifeBelow':
     case 'discardedByOpponentEntersBattlefield':
+    case 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard':
+    case 'otherCreaturesYouControlEnterWithCountersEqualToPower':
     case 'preventDamageToSelfAndRemoveCounters':
+    case 'preventDamageToYouFromOpponentSources':
+    case 'preventDamageToYouFromCreatures':
+    case 'addDamageFromControlledSources':
+    case 'shuffleIntoLibraryInsteadOfGraveyard':
+    case 'cantHaveCounters':
+    case 'preventDamagePutMinusOneCounters':
+    case 'selfDamageCantBePrevented':
+    case 'doubleDamageToOpponentsAndPreventHalfToYou':
+    case 'preventCombatDamageToSelfAndExileTopLibrary':
+    case 'exileInsteadOfDying':
+    case 'preventDamageToYouAndCreaturesYouControl':
+    case 'opponentsCreaturesEnterTapped':
+    case 'ifSelfWouldDiePutOnBottomOfLibrary':
+    case 'creaturesYouControlEnterAsCopyOfSelf':
+    case 'subtypeCombatDamageToPlayerMillsInstead':
       return 'replacement';
+    case 'hasActivatedAbilitiesOfLinkedExile':
+      return 'layered';
     case 'cantAttack':
     case 'cantBlock':
     case 'cantBeBlocked':
     case 'attacksEachCombatIfAble':
     case 'mustBeBlockedIfAble':
     case 'canBlockAnyNumber':
+    case 'assignCombatDamageAsThoughUnblocked':
+    case 'canBlockAdditionalCreature':
     case 'canAttackAsThoughNoDefender':
     case 'blockOnlyCreaturesWithKeyword':
     case 'cantBeBlockedBySubtype':
+    case 'cantBeBlockedExceptByMinBlockers':
+    case 'cantAttackUnlessDefendingControls':
+    case 'cantAttackDuringExtraTurns':
+    case 'cantBeBlockedBySubtypes':
+    case 'nonbasicLandwalk':
+    case 'cantBeBlockedExceptBySubtype':
     case 'cantBeBlockedByFilter':
+    case 'cantBeBlockedExceptByAtLeast':
     case 'cantBeBlockedByLowerPowerThanSource':
+    case 'cantBeBlockedByMoreThanOne':
+    case 'cantBeBlockedExceptByCount':
     case 'cantAttackWithoutAnyOf':
     case 'cantAttackOrBlock':
     case 'cantAttackOrBlockAlone':
+    case 'cantAttackUnlessDefendingPlayerControlsLandType':
+    case 'cantBlockSubtype':
+    case 'cantBeBlockedByKeyword':
+    case 'doesNotUntap':
+    case 'reduceActivatedAbilityCost':
+    case 'cantBlockWithPowerAtMost':
+    case 'doesNotUntapDuringUntapStep':
       return 'combat';
     case 'preventCombatDamage':
       return 'damagePrevention';
+    case 'cantTransform':
+      return 'transform';
     default:
       return assertNever(modification, 'classifyStaticModification');
   }
 }
 
 /** `classifyStaticModification` as the narrowing its callers actually want. */
-export function isLayeredStaticModification(
-  modification: StaticModification,
-): modification is LayeredStaticModification {
-  return classifyStaticModification(modification) === 'layered';
+export function isLayeredStaticModification<M extends StaticModification | AttachModification>(
+  modification: M,
+): modification is Extract<M, LayeredStaticModification> {
+  return (
+    modification.kind !== 'grantSacrificeDamageAbility' &&
+    modification.kind !== 'grantSacrificeSourceDamageAbility' &&
+    modification.kind !== 'grantUpkeepDrawAbility' &&
+    modification.kind !== 'loseKeyword' &&
+    modification.kind !== 'preventAllNoncombatDamage' &&
+    modification.kind !== 'grantKeywordIfHostHasSubtype' &&
+    modification.kind !== 'doesNotUntap' &&
+    modification.kind !== 'grantTapDamageAbility' &&
+    modification.kind !== 'grantBecomesTargetOfSpellDamageAbility' &&
+    modification.kind !== 'setColorAndAddSubtype' &&
+    modification.kind !== 'statBonusPerSameNameAsLinkedExile' &&
+    modification.kind !== 'grantScryAbility' &&
+    modification.kind !== 'cantBeBlockedExceptBySubtype' &&
+    modification.kind !== 'equippedSubtypeStatBonus' &&
+    modification.kind !== 'grantTapDamageAbilities' &&
+    modification.kind !== 'preventDamageToEquipped' &&
+    modification.kind !== 'asLongAsEquippedCreatureIsSubtype' &&
+    modification.kind !== 'cantBeBlockedBySubtypes' &&
+    modification.kind !== 'doubleEquippedCombatDamage' &&
+    modification.kind !== 'copyEquippedNonManaActivatedAbility' &&
+    modification.kind !== 'grantPowerTeamPumpAbility' &&
+    modification.kind !== 'allCreatureTypes' &&
+    modification.kind !== 'grantDefender' &&
+    modification.kind !== 'addCreatureType' &&
+    modification.kind !== 'yourTurnStatBonus' &&
+    modification.kind !== 'asLongAsEquippedHost' &&
+    modification.kind !== 'redirectControllerDamageToEquipped' &&
+    modification.kind !== 'statBonusPerSelfCounter' &&
+    modification.kind !== 'statBonusPerControlledColors' &&
+    modification.kind !== 'opponentsCantCastDuringYourTurnWhileAttached' &&
+    classifyStaticModification(modification) === 'layered'
+  );
 }
 
 /** `classifyStaticModification` as the narrowing its callers actually want. */
@@ -104,4 +210,11 @@ export function isDamagePreventionStaticModification(
   modification: StaticModification,
 ): modification is DamagePreventionModification {
   return classifyStaticModification(modification) === 'damagePrevention';
+}
+
+/** Narrows static CR 701.28 transform prohibitions away from combat and CR 613 layers. */
+export function isTransformStaticModification(
+  modification: StaticModification,
+): modification is TransformModification {
+  return classifyStaticModification(modification) === 'transform';
 }

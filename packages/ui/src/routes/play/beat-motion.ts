@@ -124,7 +124,7 @@ export function beatShowsMotion(beat: Beat): boolean {
  * The whole of a beat that plays as motion: one control, and the sentence in a
  * form a reader can reach.
  */
-export function beatOnBoard(kind: BeatKind, sentence: string, onContinue: () => void): ReactElement {
+export function beatOnBoard(kind: BeatKind, sentence: string, onContinue: (() => void) | null): ReactElement {
   return createElement(
     'div',
     // Keyed, because `../../board/CombatZone.ts` puts this in the band's child
@@ -143,15 +143,17 @@ export function beatOnBoard(kind: BeatKind, sentence: string, onContinue: () => 
       },
       sentence,
     ),
-    createElement(
-      'button',
-      {
-        type: 'button',
-        className: 'mtg-btn mtg-beat__continue',
-        'data-variant': 'primary',
-        onClick: onContinue,
-      },
-      CONTINUE_LABEL,
-    ),
+    onContinue === null
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-beat__continue',
+            'data-variant': 'primary',
+            onClick: onContinue,
+          },
+          CONTINUE_LABEL,
+        ),
   );
 }

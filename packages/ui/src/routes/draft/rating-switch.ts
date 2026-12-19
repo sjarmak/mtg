@@ -3,12 +3,11 @@
  *
  * `mtg-1j00i.5`, the playtester's ask: "toggleable on and off ... so I can choose
  * between cards based on general power-level from play data". On is the
- * default here, unlike `../../feedback/toggle.ts`'s off default, because a
+ * default here because a
  * rating already earned its place on screen the moment a presentation staged
  * one (`../draft/DraftPack.ts`'s `ratingOf` contract) — the switch exists to
  * let it be turned away, not to keep it hidden until asked for. The same
- * guarded store (`../deck/local-store.ts`) under a key beside the feedback
- * one; a store that cannot keep it draws on at the next reload rather than
+ * guarded store (`../deck/local-store.ts`); a store that cannot keep it draws on at the next reload rather than
  * failing loud over a preference.
  */
 import { useCallback, useState } from 'react';

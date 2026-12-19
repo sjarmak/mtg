@@ -15,9 +15,11 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# Secrets and local config
+# Secrets, local keystores, and local config
 .env
 .env.local
+*.keystore
+*.jks
 
 # Large local data: Scryfall/MTGJSON bulk downloads and generated stores.
 # Listed without a trailing slash as well: a worktree may symlink data/store at
@@ -59,6 +61,7 @@ out/
 # Staged by `npm run play`; the set being played is a copy, not a source.
 packages/ui/public/set.json
 packages/ui/public/deck.json
+packages/ui/public/compiled-momir.json
 # Read-only copies staged for the Legacy Cube route. Their sources remain under
 # packages/data; the browser-facing copies must never become source artifacts.
 packages/ui/public/legacy-cube-2021-card-catalog-v1.json

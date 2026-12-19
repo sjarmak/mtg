@@ -93,6 +93,32 @@ export {
   runSeatedDraft,
 } from './draft';
 
+export {
+  combineChaosCards,
+  DEFAULT_CHAOS_DRAFT_SEED,
+  pickRandomChaosPacks,
+  runHumanChaosDraft,
+} from './chaos-draft';
+export type { ChaosDraftOptions, ChaosPackSet } from './chaos-draft';
+
+export {
+  DEFAULT_SUPREME_DRAFT_SEED,
+  runHumanSupremeDraft,
+  runSupremeDraftBot,
+  SUPREME_DRAFT_PACKS,
+  SUPREME_DRAFT_PICKS_PER_PACK,
+  SUPREME_DRAFT_TOTAL_PICKS,
+} from './supreme-draft';
+export type {
+  SupremeDraftBotOptions,
+  SupremeDraftChoice,
+  SupremeDraftOptions,
+  SupremeDraftProgress,
+} from './supreme-draft';
+
+export { buildPackWarsDeck, DEFAULT_PACK_WARS_SEED, openPackWarsBooster } from './pack-wars';
+export type { PackWarsDeck, PackWarsOptions } from './pack-wars';
+
 export { completedDraftEvidence, draftDecisionEvidence, draftEvidenceIdentity } from './draft-evidence';
 export type {
   CompletedDraftOutcome,
@@ -189,7 +215,7 @@ export type { AdvisorWeights } from './advisor/weights';
 export { advisorModelIdentityText, readAdvisorCalibration } from './advisor/calibration';
 export type { AdvisorCalibration } from './advisor/calibration';
 
-export { planLimitedPool } from './limited-evaluation/deck';
+export { planLimitedPool, projectedPoolGain } from './limited-evaluation/deck';
 export { allocateMana as allocateLimitedMana } from './limited-evaluation/mana';
 export type { EvaluationCard, CardProfile } from './limited-evaluation/model';
 export {

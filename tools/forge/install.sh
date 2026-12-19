@@ -2,8 +2,8 @@
 # Downloads Forge 2.0.14 into tools/forge/dist, the default place the lab looks
 # for it, and checks the tools a printed-format match needs at run time.
 #
-# Forge is GPL-3.0 and stays a downloaded artifact: this script fetches the
-# upstream release from GitHub and nothing here is committed (see README.md).
+# The release stays a downloaded artifact: this script fetches the upstream
+# release from GitHub and nothing here is committed (see README.md).
 # The checksum pins the exact archive the lab's printed formats were admitted
 # against, so a re-published or truncated download stops here rather than
 # surfacing later as a match that refuses to start.

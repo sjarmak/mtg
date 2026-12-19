@@ -20,7 +20,7 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 
 /** Structural stand-in for a focusable element: it can be given the ring. */
 export interface FocusableNode {
-  focus(): void;
+  focus(options?: { readonly preventScroll?: boolean }): void;
 }
 
 /** Structural stand-in for an element that can be asked what it contains. */
@@ -149,7 +149,7 @@ export function restoreRingTo(keys: readonly string[]): void {
   for (const key of keys) {
     const face = permanentFace(key);
     if (face === null) continue;
-    face.focus();
+    face.focus({ preventScroll: true });
     return;
   }
 }

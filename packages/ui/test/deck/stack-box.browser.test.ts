@@ -164,7 +164,6 @@ function deepColumnPage(): string {
   );
 }
 
-/** The Constructed builder, whose frame is gated and whose token therefore is. */
 function builderPage(cards: readonly Card[]): string {
   compactStore();
   return html(
@@ -339,12 +338,11 @@ describe('the box a strip column is laid out inside', () => {
         fullStackBox(wide).boxHeight,
       );
 
-      // Below the builder's frame gate the pane is sized by its cards, so it
-      // says nothing and the constant stands. This is the runaway guard.
       const phone = await read(builder, 390, 844, 'the builder at 390x844');
-      expect(phone.token, 'an unframed pane offers a height it does not have').not.toBe(STACK_BOX_FROM_PANE);
+      expect(phone.token, 'the framed phone builder pane does not declare its height').toBe(
+        STACK_BOX_FROM_PANE,
+      );
 
-      // Inside the gate the same builder does declare it.
       const framed = await read(builder, 1440, 900, 'the builder at 1440x900');
       expect(framed.token, 'the framed builder pane does not declare its height').toBe(STACK_BOX_FROM_PANE);
 

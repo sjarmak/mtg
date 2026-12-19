@@ -1,35 +1,18 @@
 import { createElement } from 'react';
-import { z } from 'zod';
-import { CardSchema } from '@mtg/dsl';
-import { simpleAgent } from '@mtg/kernel';
+import { strongBot } from '@mtg/sim/strong';
 import { artResolver, readArtManifest } from './lab/art-manifest';
+import { CommanderDecks, seatedCommander } from './lab/commander-table';
 import { mount } from './mount';
 import { LiveGame } from './routes/play/LiveGame';
 import { GlobalStyles } from './styles/index';
 import { ROUTE_SCOPE_ATTRIBUTE, SUB_SCOPE_ATTRIBUTE } from './styles/tokens';
-
-const Deck = z.object({
-  id: z.string(),
-  name: z.string(),
-  commander: CardSchema,
-  alternativeCommanders: z.array(CardSchema),
-  cards: z.array(CardSchema),
-});
-type Deck = z.infer<typeof Deck>;
-
-/** The deck as the kernel seats it: one commander, the chosen one, and its 99. */
-function seated(deck: Deck, commanderId: string | null) {
-  const commander =
-    [deck.commander, ...deck.alternativeCommanders].find((card) => card.id === commanderId) ?? deck.commander;
-  return { name: deck.name, commander, cards: deck.cards };
-}
 
 try {
   const location = (globalThis as { readonly location?: { readonly search: string } }).location;
   const query = new URLSearchParams(location?.search);
   const response = await fetch('/commander-table.json');
   if (!response.ok) throw new Error(`Table request failed (${String(response.status)})`);
-  const [first, second] = z.tuple([Deck, Deck]).parse(await response.json());
+  const [first, second] = CommanderDecks.parse(await response.json());
   const artResponse = await fetch('/commander-art.json');
   const art =
     artResponse.ok && artResponse.headers.get('content-type')?.includes('application/json')
@@ -39,8 +22,8 @@ try {
   const chosen = query.get('deck') ?? first.id;
   if (chosen !== first.id && chosen !== second.id) throw new Error(`Unknown deck: ${chosen}`);
   const [mine, theirs] = chosen === first.id ? [first, second] : [second, first];
-  const you = seated(mine, query.get('commander'));
-  const opponent = seated(theirs, null);
+  const you = seatedCommander(mine, query.get('commander'));
+  const opponent = seatedCommander(theirs, null);
   const links = createElement(
     'nav',
     { className: 'mtg-playhead', 'aria-label': 'Choose your commander' },
@@ -87,10 +70,18 @@ try {
               setup: { seed: query.get('seed') ?? 'local-commander', decks: [you, opponent] },
               seats: [
                 { kind: 'human', name: 'You' },
-                { kind: 'bot', agent: simpleAgent(opponent.name) },
+                {
+                  kind: 'bot',
+                  agent: strongBot(opponent.name, {
+                    ownDeck: [...opponent.cards, opponent.commander],
+                    opponentPool: [...you.cards, you.commander],
+                  }),
+                },
               ],
               names: ['You', opponent.name],
               viewer: 0,
+              botPolicy: 'strong',
+              botThinks: true,
             },
           }),
         ),

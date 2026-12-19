@@ -1,4 +1,4 @@
-import { createElement as h, useLayoutEffect, useMemo, useState } from 'react';
+import { createElement as h, Fragment, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { DeckRef, GameBackend, SessionSpec } from '@mtg/engine';
 import { checkCommanderDeck, checkStandardDeck } from '@mtg/printed-card';
@@ -10,8 +10,7 @@ import { ObservedSeat, OBSERVED_SUBMIT_DECK_LABEL } from '../play/ObservedSeat';
 import type { ObservedSeatLink } from '../play/ObservedSeat';
 import { newSeed } from '../play/seed';
 import { PrintedCardsGallery } from './PrintedCardsGallery';
-import { PrintedCardFace } from '../../card/PrintedCardFace';
-import { PrintedPairingPanel } from './PrintedPairingPanel';
+import { CommanderRoster } from './CommanderRoster';
 import { printedPlayPage } from './page';
 import type { PrintedPage } from './page';
 import { preconDeckRef, preconMatchRules, preparePreconMatch } from './precon-match';
@@ -23,11 +22,35 @@ import type { GatewayReadiness } from '../../net/gateway-readiness';
 import { printedPlayAvailabilityCopy } from './play-availability-copy';
 import { PLAY_DECKS_LABEL } from '../play/PlayChooser';
 import { playSection } from '../play/PlayLanding';
-import { PrintedPreconPicker, printedMatchup } from './PrintedPreconPicker';
+import { PrintedPreconPicker } from './PrintedPreconPicker';
+import { deckSelect } from '../play/DeckMatchSetup';
+import { BotChoice } from '../play/opponent';
 import { printedPreconFacts } from './printed-precon-facts';
 import { momirFormatCopy } from './momir-format-copy';
 import { everyPresentationNote, useEveryPresentation } from './every-presentation';
 import type { PrintedCardPresentation } from '@mtg/printed-card';
+import { PRECON_PLAY_LABEL } from '../play/PreconPicker';
+import type { Card } from '@mtg/dsl';
+import { NATIVE_CONSTRUCTED_FORMATS, validateNativeConstructedDeck } from '../../lab/native-constructed';
+import type { NativeConstructedDeckSelection } from '../../lab/native-constructed';
+import { NativeConstructedEditor } from './NativeConstructedEditor';
+import {
+  NATIVE_MATCH_PARAM,
+  listNativeMatches,
+  readNativeSavedDecks,
+  saveNativeDeck,
+  unreadableShelf,
+} from './native-saved-decks';
+
+export interface NativeConstructedLaunch {
+  readonly formatId: string;
+  readonly parityVerified: boolean;
+  readonly availableDeckIds: readonly string[];
+  readonly cards?: ReadonlyMap<string, Card>;
+  readonly onPlay: (
+    deckIds: readonly [NativeConstructedDeckSelection, NativeConstructedDeckSelection],
+  ) => void;
+}
 
 interface Props {
   readonly loaded: LoadedPrintedConstructedFormat;
@@ -62,6 +85,7 @@ interface Props {
    */
   readonly lanPlay?: PreconLanPlay;
   readonly gatewayReadiness?: GatewayReadiness;
+  readonly nativeConstructed?: NativeConstructedLaunch;
 }
 
 const printedCardsOf = (
@@ -100,56 +124,6 @@ function commanderNames(deck: PrintedConstructedDeck): string {
 }
 
 type DeckVerdict = CommanderDeckVerdict | StandardDeckVerdict;
-
-function commanderCards(
-  deck: PrintedConstructedDeck,
-  cards: ReturnType<typeof printedCardsOf>,
-): ReturnType<typeof printedCardsOf> {
-  return deck.commanders.map((slot) => {
-    const card = cards.find((candidate) => candidate.physicalId === slot.physicalId);
-    if (card === undefined)
-      throw new Error(`${deck.name} commander ${slot.name} is missing from its catalog`);
-    return card;
-  });
-}
-
-function matchupDeck(
-  seat: string,
-  deck: PrintedConstructedDeck,
-  verdict: CommanderDeckVerdict,
-  cards: ReturnType<typeof printedCardsOf>,
-  open: () => void,
-): ReactElement {
-  const commanders = commanderCards(deck, cards);
-  const plan = commanders
-    .map((card) => card.oracleText?.replace(/\s+/g, ' ').trim() ?? '')
-    .filter((text) => text.length > 0)
-    .join(' ');
-  return h(
-    'section',
-    { className: 'mtg-precon-matchup__deck', 'aria-label': `${seat}: ${deck.name}` },
-    h('span', { className: 'mtg-precon-matchup__seat' }, seat),
-    h(
-      'div',
-      { className: 'mtg-precon-matchup__faces' },
-      commanders.map((card) =>
-        h(PrintedCardFace, { key: card.physicalId, card, size: 'full', deferArt: true }),
-      ),
-    ),
-    h(
-      'div',
-      { className: 'mtg-precon-matchup__details' },
-      h('h2', { className: 'mtg-precon-matchup__name' }, deck.name),
-      h(
-        'p',
-        { className: 'mtg-precon-matchup__summary' },
-        `${identityLabel(verdict.colorIdentity)} Commander deck led by ${commanderNames(deck)}.`,
-      ),
-      plan.length === 0 ? null : h('p', { className: 'mtg-precon-matchup__plan' }, plan),
-      h('button', { type: 'button', className: 'mtg-btn', onClick: open }, viewDeckLabel(deck)),
-    ),
-  );
-}
 
 function deckFacts(deck: PrintedConstructedDeck, verdict: DeckVerdict, commander: boolean): ReactElement {
   return h(
@@ -194,28 +168,6 @@ function seatedFindings(
   return rows.length === 0 ? null : h('ul', { role: 'alert' }, rows);
 }
 
-function deckSelect(
-  label: string,
-  value: string,
-  decks: readonly PrintedConstructedDeck[],
-  change: (value: string) => void,
-): ReactElement {
-  return h(
-    'label',
-    { className: 'mtg-field' },
-    label,
-    h(
-      'select',
-      {
-        className: 'mtg-select',
-        value,
-        onChange: (event: { target: { value: string } }) => change(event.target.value),
-      },
-      decks.map((deck) => h('option', { key: deck.id, value: deck.id }, deck.name)),
-    ),
-  );
-}
-
 const NO_PRESENTATIONS: readonly PrintedCardPresentation[] = [];
 
 /** The page, or the seat at a table over the network with the page as its deck chooser. */
@@ -239,11 +191,15 @@ function PreconPage(props: Props): ReactElement {
   const { availability, catalogs, format, presentationSource, printings, rarities, tokens } = props.loaded;
   const [table, setTable] = useState<SessionSpec | null>(null);
   const [playError, setPlayError] = useState<string | null>(null);
+  const [shelf, setShelf] = useState(() => readNativeSavedDecks(format.id));
+  const savedDecks = shelf ?? [];
+  const [editing, setEditing] = useState<string | null>(null);
   // Which deck is open for reading, or none. `mtg-r9vgk`: transient, for the
   // reason `../deck/PreconDeckScreen.ts` keeps its selection transient -- a
   // reload that reopened a card list nobody asked for is a page that did not
   // come back where it was left.
   const [openDeckId, setOpenDeck] = useState<string | null>(null);
+  const [inspectedId, setInspected] = useState('');
   const { onPlayingChange } = props;
   // An open deck takes the page the way a table does. The landing's set name,
   // source chips and opponent cells stayed drawn under an open deck, and on a
@@ -309,9 +265,32 @@ function PreconPage(props: Props): ReactElement {
       h('p', { role: 'status' }, 'Draft is not available for this printed format.'),
     );
   }
+  const requestedSaved = (param: string) => {
+    const id = props.route.params[param];
+    return props.page === 'constructed' &&
+      NATIVE_CONSTRUCTED_FORMATS.has(format.id) &&
+      props.onSubmitDeck === undefined &&
+      id?.startsWith('saved/')
+      ? id
+      : undefined;
+  };
+  const nativeOnly =
+    props.page === 'constructed' &&
+    props.route.mode === 'play' &&
+    props.route.sub === 'constructed' &&
+    NATIVE_CONSTRUCTED_FORMATS.has(format.id) &&
+    props.onSubmitDeck === undefined &&
+    props.nativeConstructed?.formatId === format.id &&
+    props.nativeConstructed.parityVerified;
+  const compiledDecks = nativeOnly
+    ? format.decks.filter((deck) => props.nativeConstructed!.availableDeckIds.includes(deck.id))
+    : [];
+  const defaultDecks = compiledDecks.length > 0 ? compiledDecks : format.decks;
   const deckOf = (param: string, fallback: number): PrintedConstructedDeck | undefined => {
     const id = props.route.params[param];
-    return format.decks.find((deck) => deck.id === id) ?? format.decks[fallback] ?? format.decks[0];
+    return id === undefined || requestedSaved(param) !== undefined
+      ? (defaultDecks[fallback] ?? defaultDecks[0])
+      : format.decks.find((deck) => deck.id === id);
   };
   const human = deckOf(PRECON_DECK_PARAM, 0);
   const opponent = deckOf(PRECON_OPPONENT_PARAM, 1);
@@ -320,7 +299,24 @@ function PreconPage(props: Props): ReactElement {
       'section',
       null,
       h('h1', null, format.name),
-      h('p', { role: 'status' }, 'This format ships no decks.'),
+      format.decks.length === 0
+        ? h('p', { role: 'status' }, 'This format ships no decks.')
+        : h('p', { role: 'alert' }, 'This link names an unknown preset deck.'),
+      format.decks.length === 0
+        ? null
+        : h(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: () =>
+                props.onSetParams({
+                  ...(human === undefined ? { [PRECON_DECK_PARAM]: '' } : {}),
+                  ...(opponent === undefined ? { [PRECON_OPPONENT_PARAM]: '' } : {}),
+                }),
+            },
+            'Choose decks',
+          ),
     );
   }
   if (table !== null && props.backend !== undefined) {
@@ -349,12 +345,65 @@ function PreconPage(props: Props): ReactElement {
       },
     });
   }
-  const humanVerdict = verdicts.get(human.id)!;
-  const opponentVerdict = verdicts.get(opponent.id)!;
   const submit = props.onSubmitDeck;
   const illegal = (submit === undefined ? [human, opponent] : [human]).filter(
     (deck) => !verdicts.get(deck.id)!.legal,
   );
+  const qualified =
+    props.page === 'constructed' &&
+    props.route.mode === 'play' &&
+    props.route.sub === 'constructed' &&
+    NATIVE_CONSTRUCTED_FORMATS.has(format.id) &&
+    submit === undefined &&
+    props.nativeConstructed?.formatId === format.id &&
+    props.nativeConstructed.parityVerified
+      ? props.nativeConstructed
+      : undefined;
+  const cards = qualified?.cards;
+  const yourRequest = requestedSaved(PRECON_DECK_PARAM);
+  const theirRequest = requestedSaved(PRECON_OPPONENT_PARAM);
+  const yourSaved = cards === undefined ? undefined : savedDecks.find(({ id }) => id === yourRequest);
+  const theirSaved = cards === undefined ? undefined : savedDecks.find(({ id }) => id === theirRequest);
+  const yourId = yourRequest ?? human.id;
+  const theirId = theirRequest ?? opponent.id;
+  const hasSavedSelection = yourRequest !== undefined || theirRequest !== undefined;
+  const savedOptions =
+    cards === undefined ? [] : savedDecks.map(({ id, deck }) => ({ id, name: `${deck.name} (saved)` }));
+  for (const id of new Set([yourRequest, theirRequest])) {
+    if (id !== undefined && !savedOptions.some((option) => option.id === id))
+      savedOptions.push({ id, name: 'Unavailable saved deck' });
+  }
+  const unavailableDeckIds = nativeOnly
+    ? new Set(format.decks.filter((deck) => !compiledDecks.includes(deck)).map((deck) => deck.id))
+    : undefined;
+  const matchupDecks = [
+    ...format.decks.map((deck) =>
+      unavailableDeckIds === undefined || !unavailableDeckIds.has(deck.id)
+        ? deck
+        : { ...deck, name: `${deck.name} (not on DSL yet)`, disabled: true },
+    ),
+    ...savedOptions,
+  ];
+  const native =
+    qualified !== undefined &&
+    (yourSaved !== undefined || qualified.availableDeckIds.includes(human.id)) &&
+    (theirSaved !== undefined || qualified.availableDeckIds.includes(opponent.id))
+      ? qualified
+      : undefined;
+  const savedRefusal =
+    (yourRequest !== undefined && yourSaved === undefined) ||
+    (theirRequest !== undefined && theirSaved === undefined)
+      ? shelf === null
+        ? unreadableShelf(format.id)
+        : `A selected saved ${format.id.toUpperCase()} deck is unavailable. Choose another deck.`
+      : hasSavedSelection &&
+          (native === undefined ||
+            cards === undefined ||
+            [yourSaved, theirSaved].some(
+              (row) => row !== undefined && !validateNativeConstructedDeck(cards, format.id, row.deck).ok,
+            ))
+        ? 'Choose legal decks available for native play.'
+        : null;
   const sharedPlayRefusal =
     submit === undefined && availability.play.status === 'unavailable'
       ? availability.play.reason
@@ -364,18 +413,29 @@ function PreconPage(props: Props): ReactElement {
           ? 'No Forge backend is connected.'
           : null;
   const playRefusal =
-    sharedPlayRefusal ??
-    (submit === undefined && props.gatewayReadiness?.status === 'loading' ? FORGE_LOADING_MESSAGE : null);
+    savedRefusal ??
+    (native !== undefined && (hasSavedSelection || illegal.length === 0)
+      ? null
+      : nativeOnly && native === undefined
+        ? 'This deck is not compiled for the DSL kernel yet. Choose another deck.'
+        : (sharedPlayRefusal ??
+          (submit === undefined && props.gatewayReadiness?.status === 'loading'
+            ? FORGE_LOADING_MESSAGE
+            : null)));
   const playEnabled = playRefusal === null;
   const playAvailabilityCopy = printedPlayAvailabilityCopy(availability.play);
   const playLabel =
     submit !== undefined
       ? OBSERVED_SUBMIT_DECK_LABEL
-      : availability.play.status === 'supported'
-        ? 'Play Forge match'
-        : availability.play.status === 'experimental'
-          ? 'Try experimental Forge match'
-          : 'Forge play unavailable';
+      : native !== undefined
+        ? PRECON_PLAY_LABEL
+        : nativeOnly
+          ? 'DSL play unavailable'
+          : availability.play.status === 'supported'
+            ? 'Play Forge match'
+            : availability.play.status === 'experimental'
+              ? 'Try experimental Forge match'
+              : 'Forge play unavailable';
   const play = (): void => {
     if (!playEnabled) {
       setPlayError(playRefusal ?? availability.play.reason);
@@ -384,6 +444,8 @@ function PreconPage(props: Props): ReactElement {
     try {
       setPlayError(null);
       if (submit !== undefined) submit(preconDeckRef(human));
+      else if (native !== undefined)
+        native.onPlay([yourSaved?.deck ?? human.id, theirSaved?.deck ?? opponent.id]);
       else
         setTable(
           preparePreconMatch(
@@ -396,17 +458,20 @@ function PreconPage(props: Props): ReactElement {
       setPlayError(cause instanceof Error ? cause.message : String(cause));
     }
   };
-  const choose = (param: string) => (value: string) => props.onSetParams({ [param]: value });
+  const choose = (param: string) => (value: string) =>
+    props.onSetParams({ [param]: value, ...(cards === undefined ? {} : { [NATIVE_MATCH_PARAM]: '' }) });
   const lan = props.lanPlay;
   const lanEnabled = lan !== undefined && lan.refusal === null && sharedPlayRefusal === null;
   const lanPlay =
-    submit === undefined && lan !== undefined
+    submit === undefined && lan !== undefined && !hasSavedSelection
       ? h(
           'button',
           {
             type: 'button',
             className: 'mtg-btn',
-            'data-variant': 'primary',
+            key: 'lan',
+            'aria-label': lan.label,
+            ...(commanderTable ? {} : { 'data-variant': 'primary' }),
             disabled: !lanEnabled,
             onClick: () => {
               setPlayError(null);
@@ -415,7 +480,7 @@ function PreconPage(props: Props): ReactElement {
               });
             },
           },
-          lan.label,
+          commanderTable ? 'LAN' : lan.label,
         )
       : null;
   // Drawn in the Forge refusal's own channel, so the reason why a dark button
@@ -434,21 +499,26 @@ function PreconPage(props: Props): ReactElement {
    * into its own screen, so the screen is a place to play from and not only a
    * place to read.
    */
-  const controls: readonly ReactNode[] = [
-    h(
-      'button',
-      {
-        key: 'play',
-        type: 'button',
-        className: 'mtg-btn',
-        'data-variant': 'primary',
-        disabled: !playEnabled,
-        onClick: play,
-      },
-      playLabel,
-    ),
-    lanPlay,
-    availability.play.status === 'unavailable' ? null : h('span', { key: 'copy' }, playAvailabilityCopy),
+  const playButton = h(
+    'button',
+    {
+      key: 'play',
+      'aria-label': playLabel,
+      type: 'button',
+      className: 'mtg-btn',
+      'data-variant': 'primary',
+      disabled: !playEnabled,
+      onClick: play,
+    },
+    commanderTable && submit === undefined ? 'Play' : playLabel,
+  );
+  const status: readonly ReactNode[] = [
+    nativeOnly ||
+    native !== undefined ||
+    availability.play.status === 'unavailable' ||
+    (commanderTable && availability.play.status !== 'experimental')
+      ? null
+      : h('span', { key: 'copy' }, playAvailabilityCopy),
     playRefusal === null ? null : h('span', { key: 'refusal' }, playRefusal),
     playRefusal === FORGE_LOADING_MESSAGE && props.gatewayReadiness?.status === 'loading'
       ? h(
@@ -460,6 +530,32 @@ function PreconPage(props: Props): ReactElement {
     lanRefusal === null ? null : h('span', { key: 'lan-refusal' }, lanRefusal),
     playError === null ? null : h('span', { key: 'error', role: 'alert' }, playError),
   ];
+  const controls: readonly ReactNode[] = [
+    submit === undefined && !commanderTable && !nativeOnly && native === undefined
+      ? h(BotChoice, { key: 'bot', engine: 'forge' })
+      : null,
+    playButton,
+    lanPlay,
+    ...status,
+  ];
+  if (editing !== null && cards !== undefined) {
+    return h(NativeConstructedEditor, {
+      key: editing,
+      cards,
+      formatId: format.id,
+      initial: savedDecks.find(({ id }) => id === editing)?.deck,
+      onCancel: () => setEditing(null),
+      onSave: (deck) => {
+        const id = editing === '' ? newSeed('saved') : editing;
+        const next = saveNativeDeck(format.id, { id, deck });
+        if (typeof next === 'string') return next;
+        setShelf(next);
+        setEditing(null);
+        if (editing === '') choose(PRECON_DECK_PARAM)(id);
+        return null;
+      },
+    });
+  }
   const viewButton = (deck: PrintedConstructedDeck): ReactElement =>
     h(
       'button',
@@ -475,13 +571,22 @@ function PreconPage(props: Props): ReactElement {
           ? h(
               'div',
               { className: 'mtg-printed-pool-status' },
-              deckSelect('Your deck', human.id, format.decks, choose(PRECON_DECK_PARAM)),
+              deckSelect('Your deck', yourId, matchupDecks, choose(PRECON_DECK_PARAM)),
               submit === undefined
-                ? deckSelect('Across the table', opponent.id, format.decks, choose(PRECON_OPPONENT_PARAM))
+                ? deckSelect('Across the table', theirId, matchupDecks, choose(PRECON_OPPONENT_PARAM))
                 : null,
               ...controls,
             )
-          : printedMatchup(human.name, submit === undefined ? opponent.name : null, [...controls, ...extra]);
+          : h(
+              'div',
+              { className: 'mtg-printed-pool-status' },
+              deckSelect('Your deck', yourId, matchupDecks, choose(PRECON_DECK_PARAM)),
+              submit === undefined
+                ? deckSelect('Opponent deck', theirId, matchupDecks, choose(PRECON_OPPONENT_PARAM))
+                : null,
+              ...controls,
+              ...extra,
+            );
   const openDeck = openDeckId === null ? null : (format.decks.find((deck) => deck.id === openDeckId) ?? null);
   if (openDeck !== null) {
     return deckScreen(
@@ -495,10 +600,6 @@ function PreconPage(props: Props): ReactElement {
       commanderTable ? PRECON_BACK_LABEL : CONSTRUCTED_BACK_LABEL,
     );
   }
-  const commanderVerdicts =
-    commanderTable && 'colorIdentity' in humanVerdict && 'colorIdentity' in opponentVerdict
-      ? { human: humanVerdict, opponent: opponentVerdict }
-      : null;
   if (!printedPlayPage(props.page)) {
     return h(
       'section',
@@ -526,58 +627,92 @@ function PreconPage(props: Props): ReactElement {
     );
   }
   if (facts !== null) {
+    const shelfActions =
+      cards === undefined
+        ? undefined
+        : h(
+            Fragment,
+            null,
+            h(
+              'button',
+              { type: 'button', className: 'mtg-btn', onClick: () => setEditing('') },
+              `New ${format.id.toUpperCase()} deck`,
+            ),
+            ...savedDecks.map(({ id, deck }) =>
+              h(
+                'button',
+                { key: id, type: 'button', className: 'mtg-btn', onClick: () => setEditing(id) },
+                `Edit ${deck.name}`,
+              ),
+            ),
+            ...listNativeMatches(format.id).map(({ id, requested, decks }) => {
+              const nameOf = (deck: NativeConstructedDeckSelection): string =>
+                typeof deck === 'string'
+                  ? (format.decks.find((entry) => entry.id === deck)?.name ?? deck)
+                  : deck.name;
+              return h(
+                'button',
+                {
+                  key: `resume-${id}`,
+                  type: 'button',
+                  className: 'mtg-btn',
+                  onClick: () =>
+                    props.onSetParams({
+                      [PRECON_DECK_PARAM]: requested[0] ?? '',
+                      [PRECON_OPPONENT_PARAM]: requested[1] ?? '',
+                      [NATIVE_MATCH_PARAM]: id,
+                    }),
+                },
+                `Resume ${nameOf(decks[0])} vs ${nameOf(decks[1])}`,
+              );
+            }),
+          );
     return h(
       'section',
       { style: { overflowWrap: 'anywhere' } },
       h('h1', { className: 'mtg-page-title' }, format.name),
+      cards !== undefined && shelf === null && savedRefusal !== unreadableShelf(format.id)
+        ? h(
+            'div',
+            { className: 'mtg-printed-pool-status' },
+            h('span', { role: 'alert' }, unreadableShelf(format.id)),
+          )
+        : null,
       playSection(
         { label: PLAY_DECKS_LABEL, titled: true, boxed: false },
         h(PrintedPreconPicker, {
           decks: format.decks,
           facts,
-          yourDeckId: human.id,
-          opponentDeckId: submit === undefined ? opponent.id : null,
+          yourDeckId: yourId,
+          opponentDeckId: submit === undefined ? theirId : null,
           onChooseYours: choose(PRECON_DECK_PARAM),
           onChooseTheirs: choose(PRECON_OPPONENT_PARAM),
+          onOpenDeck: setOpenDeck,
+          savedDecks: savedOptions,
+          ...(unavailableDeckIds === undefined ? {} : { unavailableDeckIds }),
+          ...(shelfActions === undefined ? {} : { shelfActions }),
+          children: controls,
         }),
-        playBand([viewButton(human)]),
       ),
       seatedFindings([human, opponent], verdicts),
     );
   }
-  if (commanderVerdicts === null)
-    throw new Error(`${format.name} is a Commander format without Commander verdicts`);
-  return h(
-    'section',
-    { style: { overflowWrap: 'anywhere' } },
-    // The Commander section's landing names the format above this
-    // (`../play/PlayLanding.ts`); every other page that draws this route has no
-    // title but this one.
-    props.page === 'commander' ? null : h('h1', { className: 'mtg-page-title' }, format.name),
-    playBand([]),
-    // The `Decks` census is off the play page, so the one thing it carried that
-    // the selects do not -- why a deck the checker refused is illegal -- is
-    // drawn here for the decks actually seated, and nowhere else.
-    seatedFindings([human, opponent], verdicts),
-    props.loaded.winRates === undefined
-      ? null
-      : h(PrintedPairingPanel, {
-          table: props.loaded.winRates,
-          ...(props.loaded.headToHead === undefined ? {} : { headToHead: props.loaded.headToHead }),
-          decks: format.decks,
-          mine: human,
-          opponent: submit === undefined ? opponent : null,
-          onChooseOpponent: choose(PRECON_OPPONENT_PARAM),
-        }),
-    h(
-      'div',
-      { className: 'mtg-precon-matchup', 'data-seats': submit === undefined ? 'two' : 'one' },
-      matchupDeck('Your deck', human, commanderVerdicts.human, printedCards, () => setOpenDeck(human.id)),
-      submit === undefined
-        ? matchupDeck('Across the table', opponent, commanderVerdicts.opponent, printedCards, () =>
-            setOpenDeck(opponent.id),
-          )
+  const findings = seatedFindings(submit === undefined ? [human, opponent] : [human], verdicts);
+  return h(CommanderRoster, {
+    loaded: props.loaded,
+    cards: printedCards,
+    human,
+    opponent: submit === undefined ? opponent : null,
+    inspectedId,
+    onInspect: setInspected,
+    onSeatYou: choose(PRECON_DECK_PARAM),
+    onSeatOpp: choose(PRECON_OPPONENT_PARAM),
+    onSwap: () => props.onSetParams({ [PRECON_DECK_PARAM]: opponent.id, [PRECON_OPPONENT_PARAM]: human.id }),
+    onOpen: setOpenDeck,
+    actions: [lanPlay, playButton],
+    status:
+      status.some((item) => item !== null) || findings !== null
+        ? h('div', { className: 'mtg-roster__status' }, ...status, findings)
         : null,
-    ),
-  );
+  });
 }

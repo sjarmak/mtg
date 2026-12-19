@@ -90,6 +90,26 @@ describe('which card is being read', () => {
     expect(findInspected(position(), null)).toBeNull();
   });
 
+  it('does not invent a card face for an emblem ability on the stack', () => {
+    const board: BoardProps = {
+      ...position(),
+      stack: {
+        entries: [
+          {
+            key: 'emblem-ability',
+            card: null,
+            emblem: { id: 'emblem', name: 'Emblem' },
+            ability: true,
+            controller: 'You',
+          },
+          { key: 'spell', card: card(0), controller: 'You' },
+        ],
+      },
+    };
+    expect(findInspected(board, 'emblem-ability')).toBeNull();
+    expect(findInspected(board, 'spell')?.card).toBe(card(0));
+  });
+
   it('reads the key off the slot a focus landed inside', () => {
     const root = host();
     root.innerHTML = '<div class="mtg-slot" data-permanent-key="you-field"><button>Cast</button></div>';

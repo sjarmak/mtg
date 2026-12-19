@@ -29,9 +29,17 @@ import type { PreconFile } from '@mtg/deckbuild';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
 import { dealDeckMatch } from './deal';
-import { localCheckpointKey, readCheckpoint } from './local-checkpoint';
+import {
+  checkpointRefusal,
+  discardCheckpoint,
+  localCheckpointKey,
+  OLDER_RULES_MESSAGE,
+  readCheckpoint,
+  START_OVER_LABEL,
+} from './local-checkpoint';
 import type { LocalCheckpoint } from './local-checkpoint';
-import { readOpponent } from './opponent';
+import { BotChoice, useOpponent } from './opponent';
+import type { OpponentKind } from './opponent';
 import type { PositionArt } from './position';
 import { playablePrecon } from './playable-deck';
 import type { PlayableDeck } from './playable-deck';
@@ -77,6 +85,8 @@ export interface PreconGameProps {
   /** From the hash. An id the file does not hold falls back to the first deck. */
   readonly deckId?: string;
   readonly opponentDeckId?: string;
+  /** The staged source stays with links to its deck pages. */
+  readonly source?: string;
   /**
    * Publishes the table when it opens, and again whenever what a reload would
    * deal changes — a reshuffle clears the seed, pinning writes it.
@@ -120,16 +130,34 @@ interface PreconMatch {
   readonly config: PlayConfig;
   readonly key: string;
   readonly saved: LocalCheckpoint | null;
+  /** Why this table cannot reopen: a save that is unreadable, or a linked save that is not here. */
+  readonly refused: 'unreadable' | 'missing' | 'older' | null;
 }
 
-function preconMatch(set: string, yours: PlayableDeck, theirs: PlayableDeck, seed: string): PreconMatch {
+function preconMatch(
+  set: string,
+  yours: PlayableDeck,
+  theirs: PlayableDeck,
+  seed: string,
+  selected: OpponentKind,
+  reopening: boolean,
+): PreconMatch {
   const key = localCheckpointKey(set, yours.id, theirs.id, seed);
-  const saved = readCheckpoint(key, seed);
-  const opponent = saved === null ? readOpponent() : saved.strong ? 'strong' : 'greedy';
-  return { config: dealDeckMatch(yours, theirs, { seed, opponent }).config, key, saved };
+  const rebuild = (read: { readonly strong: boolean }) =>
+    dealDeckMatch(yours, theirs, { seed, opponent: read.strong ? 'strong' : 'greedy' }).config;
+  const saved = readCheckpoint(key, seed, rebuild);
+  const opponent = saved === null ? selected : saved.strong ? 'strong' : 'greedy';
+  return {
+    config: dealDeckMatch(yours, theirs, { seed, opponent }).config,
+    key,
+    saved,
+    // A link that names its seed expects the game it saved.
+    refused: checkpointRefusal(key, seed, reopening, rebuild),
+  };
 }
 
 export function PreconGame(props: PreconGameProps): ReactElement {
+  const opponent = useOpponent();
   // Every deck the picker offers, written ones first. The order is what decides
   // the two fallbacks below, so the set's own decks stay the pair a hashless
   // arrival lands on: the built decks are an addition to this screen, not a
@@ -158,14 +186,14 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const yours = props.deckId === undefined ? undefined : deckOr(decks, props.deckId, 0);
     const theirs = props.opponentDeckId === undefined ? undefined : deckOr(decks, props.opponentDeckId, 1);
     if (yours === undefined || theirs === undefined) return null;
-    return preconMatch(props.file.setCode, yours, theirs, seed);
+    return preconMatch(props.file.setCode, yours, theirs, seed, opponent.kind, props.seed !== undefined);
   });
   // First press of Reshuffle arms it, second deals. See `precon-strip.ts`: the
   // game on screen is somebody's afternoon and there is no undo across a deal.
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
-    if (playing !== null) props.onPlayingChange?.(true);
+    if (playing !== null && playing.refused === null) props.onPlayingChange?.(true);
   }, [playing, props.onPlayingChange]);
 
   // Somebody asked for the Play tab's landing screen while a game was on. The
@@ -189,10 +217,10 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const theirs = deckOr(decks, opponentDeckId, 1);
     const next = props.seed ?? newSeed('lab/precon');
     setSeed(next);
-    setPlaying(preconMatch(props.file.setCode, yours, theirs, next));
+    setPlaying(preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false));
     props.onPlayingChange?.(true);
     props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
-  }, [props, decks, yourDeckId, opponentDeckId]);
+  }, [props, decks, yourDeckId, opponentDeckId, opponent.kind]);
 
   const onReshuffle = useCallback((): void => {
     const next = newSeed('lab/precon');
@@ -200,23 +228,81 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const theirs = deckOr(decks, opponentDeckId, 1);
     setSeed(next);
     setArmed(false);
-    setPlaying(preconMatch(props.file.setCode, yours, theirs, next));
+    setPlaying(preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false));
     props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
-  }, [props, decks, yourDeckId, opponentDeckId]);
+  }, [props, decks, yourDeckId, opponentDeckId, opponent.kind]);
 
   const onPin = useCallback((): void => {
     props.onSelect?.({ deck: yourDeckId, against: opponentDeckId, seed });
   }, [props, yourDeckId, opponentDeckId, seed]);
 
+  const onBack = useCallback((): void => {
+    setPlaying(null);
+    props.onPlayingChange?.(false);
+  }, [props]);
+
   const onArm = useCallback((): void => setArmed(true), []);
 
+  // A stored save that cannot be reopened is refused, never replaced by a new
+  // deal under the same link.
+  if (playing?.refused === 'unreadable') {
+    return createElement(
+      'section',
+      null,
+      createElement('p', { role: 'status' }, 'This saved game could not be reopened on this device.'),
+      createElement('button', { type: 'button', onClick: onBack }, 'Back to decks'),
+    );
+  }
+  if (playing?.refused === 'older') {
+    return createElement(
+      'section',
+      null,
+      createElement('p', { role: 'status' }, OLDER_RULES_MESSAGE),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: () => {
+            discardCheckpoint(playing.key);
+            const yours = deckOr(decks, yourDeckId, 0);
+            const theirs = deckOr(decks, opponentDeckId, 1);
+            setPlaying(preconMatch(props.file.setCode, yours, theirs, seed, opponent.kind, false));
+          },
+        },
+        START_OVER_LABEL,
+      ),
+      createElement('button', { type: 'button', onClick: onBack }, 'Back to decks'),
+    );
+  }
+  // The link names a deal whose save is not here (another device, or evicted).
+  // Say so; dealing the same seed again is a new game and only on request.
+  if (playing?.refused === 'missing') {
+    return createElement(
+      'section',
+      null,
+      createElement('p', { role: 'status' }, "The saved game for this link isn't on this device."),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          onClick: () => {
+            const yours = deckOr(decks, yourDeckId, 0);
+            const theirs = deckOr(decks, opponentDeckId, 1);
+            setPlaying(preconMatch(props.file.setCode, yours, theirs, seed, opponent.kind, false));
+          },
+        },
+        'Start a new game from this deal',
+      ),
+      createElement('button', { type: 'button', onClick: onBack }, 'Back to decks'),
+    );
+  }
   if (playing !== null) {
     return createElement(LiveGame, {
       key: playing.key,
       config: playing.config,
       checkpoint: playing,
       report: gameplayReport('constructed'),
-      toolbar: createElement(PreconStrip, {
+      gameUtilities: createElement(PreconStrip, {
         seed,
         armed,
         onArm,
@@ -231,12 +317,14 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     });
   }
   return createElement(PreconPicker, {
+    botChoice: createElement(BotChoice, { engine: 'kernel', opponent }),
     decks,
     yourDeckId,
     opponentDeckId,
     onChooseYours: setYourDeckId,
     onChooseTheirs: setOpponentDeckId,
     onPlay,
+    ...(props.source === undefined ? {} : { source: props.source }),
     ...(props.note === undefined ? {} : { note: props.note }),
   });
 }

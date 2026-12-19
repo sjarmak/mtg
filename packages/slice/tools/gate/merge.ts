@@ -24,7 +24,7 @@
  * from inside one.
  */
 import { spawnSync } from 'node:child_process';
-import { git } from './git';
+import { changedFilesFrom, git } from './git';
 import { LIVE_LANE_REFUSAL_EXIT_CODE, checkLiveLanes, readLiveProcessTable } from './live-lanes';
 import { MERGE_ONLY_PROJECTS, mergeTestCommand } from './suites';
 import {
@@ -67,8 +67,7 @@ export function main(argv: readonly string[] = []): number {
 
   const baseRef = valueOf(argv, '--base') ?? 'origin/main';
   const baseSha = git(['merge-base', baseRef, 'HEAD']);
-  const changedOutput = git(['diff', '--name-only', '--diff-filter=ACDMR', `${baseSha}...HEAD`]);
-  const changedFiles = changedOutput === '' ? [] : changedOutput.split('\n').sort();
+  const changedFiles = changedFilesFrom(baseSha);
   const bar = barForChangedFiles(changedFiles);
   if (bar === 'scoped') {
     const directReaders = directReaderTestFiles(process.cwd(), changedFiles);

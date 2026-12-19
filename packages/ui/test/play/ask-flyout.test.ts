@@ -527,51 +527,13 @@ describe('a flyout that was dismissed comes back', () => {
     expect(attr(alertButton(), 'aria-expanded')).toBe('false');
   });
 
-  it('opens and closes a paused game like any other ask, and the alert stays the way back', () => {
-    // A halt used to be the one undismissible slot, because it opened itself and
-    // Escape would have left a stopped game with nothing on screen to continue
-    // it with. On a keyboard nothing opens itself and the alert is always on the
-    // strip, so the narrowing has nothing left to protect: the one move in a beat
-    // is one press away in exactly the way twelve legal moves are. The test below
-    // is the other input, where the shortcut that makes the press optional is not
-    // there to be pressed.
-    pauseShut();
-    noFlyout();
-    click(alertButton());
-    const box = screen.getByRole('region', { name: ASK_FLYOUT_LABEL });
-    expect(within(box).getByRole('button', { name: CONTINUE_LABEL })).toBeDefined();
-    fireEvent.keyDown(disclosure(), { key: 'Escape' });
-    expect(screen.queryByRole('region', { name: ASK_FLYOUT_LABEL })).toBeNull();
-    click(alertButton());
-    expect(
-      within(screen.getByRole('region', { name: ASK_FLYOUT_LABEL })).getByRole('button', {
-        name: CONTINUE_LABEL,
-      }),
-    ).toBeDefined();
-  });
-
-  it('draws a paused game for a finger without waiting to be asked', () => {
-    // The playtester, 2026-08-22, playing sideways on a phone: "There should be an
-    // easy way to continue passing priority since pressing space isn't an option
-    // on mobile easily." A halt has one move in it, `passIndex` finds no pass in
-    // a pause so the fixed button is drawn disabled, and the board under the box
-    // is stopped. On a keyboard `pass-key.ts` binds space to this same Continue,
-    // which is why the arm above still waits for the press.
+  it('keeps touch Continue available even with the ask closed, without opening a flyout', () => {
     withCoarsePointer(() => {
       pauseShut();
-      const box = screen.getByRole('region', { name: ASK_FLYOUT_LABEL });
-      const go = within(box).getByRole('button', { name: CONTINUE_LABEL });
+      const priority = screen.getByRole('group', { name: 'Priority' });
+      const go = within(priority).getByRole('button', { name: CONTINUE_LABEL });
       expect(attr(go, 'disabled'), 'the one move in the beat is disabled').toBeNull();
-      // The fixed pass is the control she would have reached for first, and it
-      // is dead here, which is the whole reason this one is drawn.
-      expect(attr(screen.getByRole('button', { name: PASS_LABEL }), 'disabled')).not.toBeNull();
-      // Still a stance and not a command: the alert puts it away and brings it
-      // back, exactly as it does on the other arm.
-      expect(attr(alertButton(), 'aria-expanded')).toBe('true');
-      click(alertButton());
       noFlyout();
-      click(alertButton());
-      expect(screen.getByRole('region', { name: ASK_FLYOUT_LABEL })).toBeDefined();
     });
   });
 
@@ -709,9 +671,10 @@ describe('the opening hand arrives without a press', () => {
     // that line and this one must not.
     expect(nodeOf(moves()).closest('.mtg-ask-flyout'), 'the opening hand waited for a press').not.toBeNull();
     const said = moveLabels().join(' | ');
-    for (const choice of prompt.choices) {
+    for (const choice of prompt.choices.filter((choice) => choice.kind !== 'concede')) {
       expect(said, `the flyout drew no ${choice.kind}`).toContain(choice.label);
     }
+    expect(said).not.toContain('Concede');
     // And the strip agrees with the box, which is what makes the alert a
     // disclosure rather than a second control saying something else.
     expect(attr(alertButton(), 'aria-expanded')).toBe('true');

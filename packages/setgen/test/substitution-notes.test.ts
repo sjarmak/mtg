@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ALL_EFFECT_KINDS, parseCard, triggerChoosesTargets, validateCard } from '@mtg/dsl';
-import type { AnyEffectKind, CardInput } from '@mtg/dsl';
+import { ALL_EFFECT_KINDS, EFFECT_KINDS, UNPRICED_EFFECT_KINDS, parseCard, triggerChoosesTargets, validateCard } from '@mtg/dsl';
+import type { AnyEffectKind, CardInput, EffectKind } from '@mtg/dsl';
 import { allowedEffectKinds, ROLE_PROFILES } from '@mtg/setgen';
 
 /**
@@ -61,7 +61,8 @@ const FIXTURES_ROOT = join(PACKAGE_ROOT, 'fixtures');
  * paying a row off looks like: the row empties. The history is in `roles.ts`'s
  * header, which is where a reader asking "why is this empty" should end up.
  */
-const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
+const CLOSES_NOTE: Readonly<Record<EffectKind, readonly string[]>> &
+  Partial<Readonly<Record<AnyEffectKind, readonly string[]>>> = {
   dealDamage: [],
   destroyPermanent: [],
   destroyAttachedPermanents: [],
@@ -79,6 +80,7 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   scry: [],
   surveil: [],
   proliferate: [],
+  explore: [],
   investigate: [],
   reorderTopLibrary: [],
   selectFromTopLibrary: [],
@@ -89,6 +91,7 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   playRandomHandCardWithoutPayingManaCost: [],
   castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts: [],
   preventCombatDamageToYou: [],
+  transformCreatureUntilEndOfTurn: [],
   detainPermanent: [],
   // Closes nothing, and the two roles it looks like it should close stay in
   // `NOT_AN_EFFECT_PRIMITIVE` with corrected text. A fight reads the power of
@@ -108,6 +111,7 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   // gap is not "the primitive is missing" belongs.
   addMana: [],
   createEmblem: [],
+  giveEmblem: [],
   // The library and graveyard block, and every row is empty on purpose. Two are
   // worth stating: `putOnLibrary` looks like it should close `libraryTopBottom`
   // and cannot, because `mtg-vl7k` already deleted that note when the slot
@@ -121,10 +125,15 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   shuffleLibrary: [],
   revealTopCards: [],
   revealTopCardToHand: [],
+  revealTopCardLandToBattlefieldOrHand: [],
+  moveCounter: [],
+  moveAura: [],
+  revealTopCardMayCastSharingType: [],
   putOnLibrary: [],
   putSourceAndTargetOnOwnersLibrariesThenShuffle: [],
   exileGraveyard: [],
   shuffleGraveyardIntoLibrary: [],
+  shuffleTargetCardsFromGraveyardIntoLibrary: [],
   searchLibrary: [],
   // The hand block, empty for `addMana`'s reason exactly. The `discard` note
   // used to say the DSL has no discard primitive at all, and that sentence is
@@ -140,7 +149,12 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   // name one and no `substitution:` note can be paid off by one existing.
   loseLife: [],
   setLife: [],
+  takeExtraTurn: [],
+  setPlayerLifeTotal: [],
+  givePoisonCounters: [],
   loseGame: [],
+  creaturesAttackSourceNextTurnIfAble: [],
+  creatureAttacksSourceNextTurnIfAble: [],
   winGame: [],
   preventCombatDamage: [],
   chooseBlockersThisCombat: [],
@@ -152,8 +166,12 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   // being able to run it.
   chooseFromGraveyard: [],
   chooseFromBattlefield: [],
+  pairCreatures: [],
+  blinkPermanent: [],
   populate: [],
   createTokenCopyOfSelf: [],
+  createTokenMillRepeat: [],
+  sacrificeCreatureForReflexiveDestroy: [],
   // Dawn Charm's first mode, `preventCombatDamage`'s row above with the same
   // three words: hand-authored only, so no role slot can name it and no
   // `substitution:` note can be paid off by one existing. It lands here
@@ -178,12 +196,14 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   flipCoin: [],
   animateLandWhileSourceOnBattlefield: [],
   animateSourceUntilEndOfTurn: [],
+  animateTargetLands: [],
   // Both close nothing. The notes in this file name gaps in what a *generated*
   // set can print, and neither of these is generatable: they are hand-authored
   // primitives added for `mtg-nhyv.29`'s M11/M13 reference cards, off
   // `EFFECT_KINDS` and therefore off every role's `effectKinds`, so no
   // substitution note was ever written against the absence of one.
   cantBeBlockedThisTurn: [],
+  cantBeRegeneratedThisTurn: [],
   attacksYouThisTurnIfAble: [],
   sacrificeSelf: [],
   // Closes nothing for the same reason: the edict (CR 701.17a) is off
@@ -200,12 +220,40 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   putDepartedSourceOnTopOfOwnerLibrary: [],
   shuffleSourceIntoOwnerLibrary: [],
   returnSourceAuraAttached: [],
+  attachSource: [],
+  returnSourceAuraToOwnerHand: [],
   regeneratePermanent: [],
   doubleSourceCounters: [],
+  monstrosity: [],
   setColorsUntilEndOfTurn: [],
   attacksThisTurnIfAble: [],
   cantBlockThisTurn: [],
   blocksThisTurnIfAble: [],
+  blocksSourceThisTurnIfAble: [],
+  canBlockAdditionalCreatureThisTurn: [],
+  mustBeBlockedThisTurnIfAble: [],
+  watchCreatureDiesThisTurn: [],
+  getEnergy: [],
+  payEnergy: [],
+  becomeArtifactCreatureUntilEndOfTurn: [],
+  exileTopCardFaceDownLinked: [],
+  returnLinkedExileToOwnersHands: [],
+  payXRevealMatchingToHand: [],
+  revealTopCardMayPlayOrExile: [],
+  revealTopCardBranchByType: [],
+  eachPlayerDiscardsHandDrawsGreatest: [],
+  chooseCardInHandDiscardRest: [],
+  setCreatureCharacteristicsUntilEndOfTurn: [],
+  sacrificeSelfAtEndOfCombat: [],
+  skipNextCombatPhase: [],
+  endTheTurn: [],
+  drawCardsWhenCreatureDealsCombatDamageThisTurn: [],
+  controlPlayerNextTurn: [],
+  searchZonesForCardAndAttach: [],
+  searchLibraryForCopiesOfControlledCreatures: [],
+  scrambleControl: [],
+  putSourceCardOnTopOfLibrary: [],
+  cantBlockSourceThisTurn: [],
   shuffleHandsAndGraveyardsIntoLibraries: [],
   exileHandsAndGraveyards: [],
   exileThisSpell: [],
@@ -213,10 +261,88 @@ const CLOSES_NOTE: Readonly<Record<AnyEffectKind, readonly string[]>> = {
   exileNonbasicGraveyardAndMatchingLibrary: [],
   eachPlayerNamesCardThenRevealsTop: [],
   nameNonlandCardAndExileMatchingOpponentZones: [],
+  searchLibraryThenOwnerNamesCard: [],
   revealUntilCreatureCards: [],
+  revealTopCardsToHandMatching: [],
+  revealTopCardToHandIfMatching: [],
+  exileTopCardsMayPlay: [],
+  exileTopCardsPutOntoBattlefield: [],
+  canAttackThisTurnAsThoughNoDefender: [],
   preventNextDamageToYouAndRetaliate: [],
+  redirectNextDamageFromChosenSource: [],
+  preventNextDamage: [],
   chooseFromRevealedHand: [],
   chooseFromHand: [],
+  exileTopWithLinkedSpirit: [],
+  keepPermanentOfEachTypeThenSacrificeRest: [],
+  separateIntoPilesSacrifice: [],
+  castSorceriesAsThoughFlashUntilYourNextTurn: [],
+  putThreeCountersAndAnimateArtifact: [],
+  untapArtifactOrCreatureAndCounterIfArtifactCreature: [],
+  exileColoredPermanentsManaValueChosenX: [],
+  chooseUpToSevenPermanentsFromHand: [],
+  tapOrUntapPermanent: [],
+  grantProtectionFromChosenColorUntilEndOfTurn: [],
+  grantChosenKeywordUntilEndOfTurn: [],
+  removeAllCounters: [],
+  removeCounters: [],
+  adjustEachCounterKind: [],
+  doubleEachCounterKind: [],
+  exileAndReturnSelfTransformed: [],
+  revealTopCardPutLandOntoBattlefieldOtherwiseHand: [],
+  putLinkedExileCreature: [],
+  extraLandPlayThisTurn: [],
+  changeTargetToSelf: [],
+  exileTopLibrary: [],
+  additionalCombatPhase: [],
+  sacrificeSelfIfEnchantedCreatureHasCounters: [],
+  grantFlashbackUntilEndOfTurn: [],
+  transformSelf: [],
+  putCreatureFromHand: [],
+  playTargetFromGraveyardFree: [],
+  thisTurnOnLifeGainOpponentsLose: [],
+  mayDrawThenDiscard: [],
+  revealTopPlayFreeOrExile: [],
+  revealTopCreatureToBattlefieldOrMayBottom: [],
+  sacrificeSelfAtEndStepIfActivatedAtLeast: [],
+  destroyTargetAtNextEndStep: [],
+  destroyOneOfTargetsAtRandom: [],
+  tapSubtypeDealDamageAndBacklash: [],
+  exileLibraryPutExiledOnTop: [],
+  eachOtherPlayerCopiesSpell: [],
+  shuffleOwnedPermanentsRevealToBattlefield: [],
+  transformMatching: [],
+  preventCombatDamageExceptBySubtypes: [],
+  dealDamageToTargetAndControlledCreature: [],
+  searchLibraryExileThenOpponentMayReturnOrDraw: [],
+  lookAtTopPutMatchingToBattlefield: [],
+  lookAtTopRevealToHandRestBottom: [],
+  returnAllFromYourGraveyardToHand: [],
+  grantNoMaximumHandSizeForRestOfGame: [],
+  lookAtTopMayCastFree: [],
+  becomeCopyOfTargetExceptSelfAbility: [],
+  animateTargetArtifact: [],
+  createTokenCopyOfTriggeringObject: [],
+  imprintEachPlayerTopCards: [],
+  exileTriggeringSpellMayCastOtherLinked: [],
+  attachTargetEquipmentToTargetCreature: [],
+  exileSelfUnlessSacrificeAnotherCreature: [],
+  opponentMayTakeDamageToSacrificeSelf: [],
+  sacrificeRandomPermanentRepeatIfNonland: [],
+  sacrificeSelfUnlessPayManaPerOtherCreature: [],
+  exileXPerPlayerPermanentsOrHand: [],
+  attachAurasToSelf: [],
+  castSpellsAsThoughFlashThisTurn: [],
+  putCardFromHandOnBottomOfLibrary: [],
+  forEachCreatureSacrificeUnlessPayLife: [],
+  exileTopPermanentRepeat: [],
+  orderedTypeSacrifice: [],
+  exileOpponentLibraryUntilNonlandMayCastFree: [],
+  preventAllCombatDamageToAndBySourceThisTurn: [],
+  preventAllCombatDamageByOtherCreaturesThisTurn: [],
+  allCreaturesAbleToBlockTargetDoSoThisTurn: [],
+  preventNextDamageToYouAndPermanentsAndRetaliate: [],
+  copyEnchantedCreatureOntoOtherNontokenControlledCreatures: [],
 };
 
 /**
@@ -305,6 +431,7 @@ describe('the substitution notes in ROLE_PROFILES', () => {
     expect(corpus.length, `no recorded fixtures under ${FIXTURES_ROOT}`).toBeGreaterThan(0);
 
     for (const [kind, roles] of Object.entries(CLOSES_NOTE)) {
+      if (roles === undefined) continue;
       for (const role of roles) {
         const note = ROLE_PROFILES[role]?.substitution;
         if (note === undefined) continue; // reported by the classification test above.
@@ -376,194 +503,17 @@ describe('the substitution notes in ROLE_PROFILES', () => {
     const emitted = new Set<AnyEffectKind>(
       Object.values(ROLE_PROFILES).flatMap((profile) => profile.effectKinds),
     );
-    const unreachable = ALL_EFFECT_KINDS.filter(
-      (kind) => !emitted.has(kind) && CLOSES_NOTE[kind].length === 0,
+    const closes = (kind: AnyEffectKind): readonly string[] => CLOSES_NOTE[kind] ?? [];
+    const unreachable = EFFECT_KINDS.filter(
+      (kind) => !emitted.has(kind) && closes(kind).length === 0,
     );
-    expect(unreachable).toStrictEqual([
-      'putCounters',
-      // Bounded private choices remain hand-authored, like scry.
-      'surveil',
-      'proliferate',
-      'investigate',
-      // Populate depends on the creature tokens in the live game state, so it
-      // remains available to hand-authored cards without becoming a generator primitive.
-      'populate',
-      // Pack Rat's self-copy is admitted only inside its closed subtype-count,
-      // exact-cost activation bundle. It is not an independently generatable
-      // effect even though the hand-authored kernel can execute it.
-      'createTokenCopyOfSelf',
-      'revealHand',
-      'revealRandomCardFromHand',
-      // Wild Evocation's reveal-and-play instruction is retained-trigger
-      // machinery, not a generator primitive. A role cannot emit either the
-      // each-player upkeep context or the free-cast permission it requires.
-      'playRandomHandCardWithoutPayingManaCost',
-      'fight',
-      'addMana',
-      // Liliana's emblem is exact hand-authored reference machinery. Keeping
-      // it outside every role is the generator-containment boundary.
-      'createEmblem',
-      'shuffleLibrary',
-      'revealTopCards',
-      'putOnLibrary',
-      'exileGraveyard',
-      'shuffleGraveyardIntoLibrary',
-      'searchLibrary',
-      'discardCards',
-      'chooseDiscard',
-      'loseLife',
-      'setLife',
-      'preventCombatDamage',
-      // Combat-block authority is retained trigger context, not a priced
-      // effect a generator role may place on an arbitrary card.
-      'chooseBlockersThisCombat',
-      'chooseFromGraveyard',
-      'preventAllDamageToTarget',
-      'untapPermanent',
-      'untapPermanents',
-      'skipNextUntap',
-      'grantKeywordUntilEndOfTurn',
-      // The two `mtg-nhyv.29` added, and they are unpriced for a reason that
-      // needs no research at all: neither is a magnitude. "Can't be blocked" is
-      // worth the combat it wins and a lure is worth the blocker it moves, and
-      // a role picking either would be printing a fact about a board it has not
-      // seen — `untapPermanent`'s reason two entries up, said about combat
-      // instead of about mana.
-      'cantBeBlockedThisTurn',
-      // The M13 block-side pair is equally board-valued. Preventing one block
-      // or compelling one legal participant has no stable card-pass price.
-      'cantBlockThisTurn',
-      'blocksThisTurnIfAble',
-      'attacksYouThisTurnIfAble',
-      // `mtg-nhyv.30`'s, and it is unreachable for a stronger reason than any
-      // above: the others are prices no research would settle, and this one is
-      // a sentence the generator must never be offered at all. "Sacrifice this
-      // creature" is a drawback, so a role that could name it could print a
-      // card whose whole text is killing itself.
-      'sacrificeSelf',
-      // `mtg-4g77`'s edict, unreachable for the same containment reason as
-      // `sacrificeSelf` just above: it is off `generatableEffects` entirely
-      // (`EFFECT_RULES`'s own entry says so), so no role's `effectKinds` will
-      // ever name it and no substitution note was ever written against its
-      // absence.
-      'sacrificePermanent',
-      // `mtg-nhyv.72`'s layer-7b set, unreachable for the identical containment
-      // reason: it is hand-authored only, so no role's `effectKinds` names it.
-      'setBasePtUntilEndOfTurn',
-      'returnSourceFromGraveyard',
-      'returnDepartedSourceToOwnerHand',
-      'putDepartedSourceOnTopOfOwnerLibrary',
-      'shuffleSourceIntoOwnerLibrary',
-      'setColorsUntilEndOfTurn',
-      'attacksThisTurnIfAble',
-      // Time Reversal's table-reset and spell-destination machinery are
-      // hand-authored only, so no generator role or substitution note names
-      // either one.
-      'shuffleHandsAndGraveyardsIntoLibraries',
-      'exileThisSpell',
-      'moveSourceLinkedExile',
-      // Haunting Echoes' linked public-zone move and hidden-zone search is one
-      // hand-authored operation. The model cannot price the opponent's future
-      // library or safely assemble the remembered-name relationship itself.
-      'exileNonbasicGraveyardAndMatchingLibrary',
-      // Conundrum Sphinx's linked APNAP name-and-reveal operation is likewise
-      // hand-authored only: the model never sees or emits this primitive.
-      'eachPlayerNamesCardThenRevealsTop',
-      // Slaughter Games' name, three-zone selection, and target-opponent
-      // shuffle are one closed hand-authored operation. Exposing the pieces
-      // independently would let a model widen both hidden-zone access and the
-      // color-pie contract.
-      'nameNonlandCardAndExileMatchingOpponentZones',
-      // Mass Polymorph's counted reveal consumes resolution-local state from a
-      // preceding battlefield sweep. It is hand-authored only so the generator
-      // cannot assemble that relationship or price an unknown library prefix.
-      'revealUntilCreatureCards',
-      // Temporary control is hand-authored only. It is priced for deck and bot
-      // evaluation, but no generator role may emit the layer-2 operation.
-      'gainControlUntilEndOfTurn',
-      // Jinxed Idol's persistent source transfer is narrower still: only an
-      // opponent target is admitted, and no model-facing schema can emit it.
-      'targetPlayerGainsControlOfSelfPermanent',
-      // Safe Passage's untargeted one-sided shield is likewise hand-authored:
-      // its value is the future combat or burn event it answers.
-      'preventAllDamageToYouAndCreaturesYouControl',
-      // Silence's timing lock is another hand-authored rule modifier. A role
-      // never sees the opposing hand or priority window that gives it value.
-      'cantCastSpellsThisTurn',
-      // A printed d20 loot roll is hand-authored only: its value is spread
-      // across three token tiers and a popularity fumble the generator never
-      // prices.
-      'rollForLootBox',
-      // Autumn's Veil's paired rules are also hand-authored only. Their value
-      // depends on the opposing spell's colors and whether it counters or
-      // targets, context the generator neither sees nor prices.
-      'protectSpellsAndCreaturesFromSpellColorsThisTurn',
-      // Coin-flip branching is hand-authored only. The generator neither emits
-      // the random primitive nor prices the effects behind its two outcomes.
-      'changeSpellTargets',
-      'copySpell',
-      'copyNextInstantOrSorceryThisTurn',
-      'flipCoin',
-      // Dark Tutelage's linked reveal-and-move is hand-authored only. A role
-      // cannot emit or price the relationship between the revealed card and
-      // the later life loss that reads its mana value.
-      'revealTopCardToHand',
-      // Vengeful Archon's numeric shield retains both its retaliation target
-      // and the exact prevented amount across later events. That linked state
-      // is intentionally outside every generator-facing effect schema.
-      'preventNextDamageToYouAndRetaliate',
-      'animateLandWhileSourceOnBattlefield',
-      'animateSourceUntilEndOfTurn',
-      // Captivating Vampire's durable control and type layers are exact
-      // hand-authored machinery. Neither is offered to a model role: control
-      // is board-valued and an additive subtype is contextual glue.
-      'gainControl',
-      'addSubtype',
-      // This source-retaining Aura handoff is valid only on the exact
-      // enchanted-creature death envelope. It is hand-authored so a role
-      // cannot assemble the event/source relationship piecemeal.
-      'returnSourceAuraAttached',
-      // The ordinary regeneration shield is retained-attachment machinery for
-      // a hand-authored Equipment activation. No generator role can name it.
-      'regeneratePermanent',
-      'loseGame',
-      'winGame',
-      // Primordial Hydra's counter doubling reads its battlefield source and
-      // is hand-authored only, so no generator role can name or price it.
-      'doubleSourceCounters',
-      // These bounded private-library decisions are exact hand-authored
-      // machinery. Their value and legal shape depend on a complete card
-      // context, so no generator role may assemble them independently.
-      'reorderTopLibrary',
-      'selectFromTopLibrary',
-      'separateTopLibraryIntoPiles',
-      // This live attachment query is retained-referent machinery and remains
-      // outside every generator-facing effect schema.
-      'destroyAttachedPermanents',
-      // Switcheroo's atomic exchange is exact hand-authored control-layer
-      // machinery. Its value depends on both live permanents and both current
-      // controllers, so no generator role may emit it independently.
-      'exchangeControl',
-      // Roaring Primadox's resolution-time choice and Void Stalker's atomic
-      // source-and-target tuck were appended so older vocabulary ordinals
-      // remain stable.
-      'chooseFromBattlefield',
-      'putSourceAndTargetOnOwnersLibrariesThenShuffle',
-      // Worldfire's append-only hand-authored hidden-zone reset.
-      'exileHandsAndGraveyards',
-      'chooseFromRevealedHand',
-      'petrifyCreature',
-      // Spelltwine's resolution-local copy-and-cast chain consumes the cards
-      // exiled by preceding effects. No generator role can assemble that
-      // relationship or emit the hand-authored primitive.
-      'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts',
-      // Druid's controller-only combat shield is exact hand-authored state and
-      // remains outside every generator role.
-      'preventCombatDamageToYou',
-      // Detain is exact hand-authored RTR machinery and stays outside every generator role.
-      'detainPermanent',
-      'chooseFromHand',
-    ]);
+    expect(unreachable).toStrictEqual(['putCounters']);
+
+    const unpricedSet = new Set<AnyEffectKind>(UNPRICED_EFFECT_KINDS);
+    for (const kind of emitted) {
+      expect(unpricedSet.has(kind), `${kind} is unpriced yet emitted by a role`).toBe(false);
+    }
+    expect(new Set(ALL_EFFECT_KINDS).size).toBe(ALL_EFFECT_KINDS.length);
   });
 });
 

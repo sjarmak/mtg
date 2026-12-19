@@ -58,9 +58,41 @@ describe('general structural printed evaluation', () => {
 
   it('projects flexible printed mana symbols without rejecting real cards', () => {
     const hybrid = printing('Hybrid Adept', ['R', 'W'], '{W}{R/W}{W/P}{2/U}');
-    expect(evaluateStructuralPrintedCard(hybrid, 'hybrid-copy').pips).toEqual({
+    const evaluated = evaluateStructuralPrintedCard(hybrid, 'hybrid-copy');
+    expect(evaluated.pips).toEqual({
       W: 1,
     });
+    expect(evaluated.hybridPips).toEqual([['W', 'R']]);
+  });
+
+  it('classifies spell-front MDFCs by front face and tags defender creatures', () => {
+    const mdfc: PrintedCardCatalogEntry = {
+      ...printing('Glasspool Mimic // Glasspool Shore', ['U'], '{2}{U}', 'Creature — Shapeshifter // Land'),
+      faces: [
+        {
+          ...template.faces[0]!,
+          name: 'Glasspool Mimic',
+          colors: ['U'],
+          manaCost: '{2}{U}',
+          typeLine: 'Creature — Shapeshifter',
+          power: '0',
+          toughness: '0',
+          oracleText: 'You may have Glasspool Mimic enter as a copy of a creature you control.',
+        },
+        {
+          ...template.faces[0]!,
+          name: 'Glasspool Shore',
+          colors: [],
+          manaCost: '',
+          typeLine: 'Land',
+          oracleText: '{T}: Add {U}.',
+        },
+      ],
+    };
+    const evaluated = evaluateStructuralPrintedCard(mdfc, 'mdfc-copy');
+    expect(evaluated.type).toBe('creature');
+    expect(evaluated.tags).toContain('defender');
+    expect(structuralPrintedFacts(mdfc).type).toBe('creature');
   });
 
   it('maps lands, spells, sources, and unsupported printed cost grammar explicitly', () => {
@@ -100,5 +132,75 @@ describe('general structural printed evaluation', () => {
     const blue = evaluateStructuralPrintedCard(printing('Blue Two', ['U'], '{1}{U}'), 'blue');
     const picked = Array.from({ length: 8 }, (_, index) => ({ ...red, id: `picked-${String(index)}` }));
     expect(structuralPrintedPickValue(red, picked)).toBeGreaterThan(structuralPrintedPickValue(blue, picked));
+  });
+
+  it('scores planeswalkers, efficient interaction, and fixing/fetch lands above generic filler', () => {
+    const fillerCreature: PrintedCardCatalogEntry = {
+      ...printing('Generic Three', ['G'], '{2}{G}', 'Creature — Beast'),
+      manaValue: 3,
+    };
+    const planeswalker: PrintedCardCatalogEntry = {
+      ...printing('Jace, Architect of Thought', ['U'], '{2}{U}{U}', 'Legendary Planeswalker — Jace'),
+      manaValue: 4,
+    };
+    const removal: PrintedCardCatalogEntry = {
+      ...printing('Doom Blade', ['B'], '{1}{B}', 'Instant'),
+      manaValue: 2,
+      oracleText: 'Destroy target nonblack creature.',
+      faces: [
+        {
+          ...template.faces[0]!,
+          name: 'Doom Blade',
+          colors: ['B'],
+          manaCost: '{1}{B}',
+          typeLine: 'Instant',
+          oracleText: 'Destroy target nonblack creature.',
+        },
+      ],
+    };
+    const fetchLand: PrintedCardCatalogEntry = {
+      ...printing('Prismatic Vista', [], '', 'Land'),
+      manaValue: 0,
+      oracleText: '{T}, Pay 1 life, Sacrifice Prismatic Vista: Search your library for a basic land card.',
+      faces: [
+        {
+          ...template.faces[0]!,
+          name: 'Prismatic Vista',
+          colors: [],
+          manaCost: '',
+          typeLine: 'Land',
+          oracleText:
+            '{T}, Pay 1 life, Sacrifice Prismatic Vista: Search your library for a basic land card.',
+        },
+      ],
+    };
+    const dualLand: PrintedCardCatalogEntry = {
+      ...printing('Steam Vents', [], '', 'Land — Island Mountain'),
+      manaValue: 0,
+      producedMana: ['U', 'R'],
+    };
+
+    expect(structuralPrintedScore(planeswalker)).toBeGreaterThan(structuralPrintedScore(fillerCreature));
+    expect(structuralPrintedScore(planeswalker)).toBeLessThanOrEqual(100);
+    expect(structuralPrintedScore(removal)).toBeGreaterThan(
+      structuralPrintedScore({
+        ...removal,
+        oracleText: '',
+        faces: [{ ...removal.faces[0]!, oracleText: '' }],
+      }),
+    );
+    expect(evaluateStructuralPrintedCard(removal, 'removal-1').roles).toContain('interaction');
+    expect(structuralPrintedScore(fetchLand)).toBe(84);
+    expect(structuralPrintedScore(dualLand)).toBe(78);
+    expect(evaluateStructuralPrintedCard(fetchLand, 'fetch-1').landValue).toBe(0.45);
+    expect(evaluateStructuralPrintedCard(dualLand, 'dual-1').landValue).toBe(0.45);
+
+    const evalFiller = evaluateStructuralPrintedCard(fillerCreature, 'filler');
+    const evalWalker = evaluateStructuralPrintedCard(planeswalker, 'walker');
+    const evalFetch = evaluateStructuralPrintedCard(fetchLand, 'fetch');
+    expect(structuralPrintedPickValue(evalWalker, [])).toBeGreaterThan(
+      structuralPrintedPickValue(evalFiller, []),
+    );
+    expect(structuralPrintedPickValue(evalFetch, [evalFiller])).toBeGreaterThan(1.5);
   });
 });

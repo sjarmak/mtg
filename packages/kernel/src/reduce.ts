@@ -33,19 +33,23 @@ import type { Action } from './actions';
 import {
   cardManaValue,
   effectsForActivatedAbility,
+  manaValue,
   hasTarget,
+  isCastable,
+  isCyclingFamilyAbility,
   isLoyaltyAbility,
   isMultipleTargetSpec,
+  isSpellCard,
   loyaltyCostChange,
   modalLandFaceOf,
-  resolveX,
-  targetCountOf,
+  settlePhyrexian,
   type Card,
   type Effect,
 } from '@mtg/dsl';
 import { stackEntryTargetingController } from './abilities';
-import { castFaceOf, IllegalActionError } from './actions';
+import { actionCastFace, castFaceOf, IllegalActionError } from './actions';
 import { canonicalCastAction } from './action-identity';
+import { bestowAuraOf } from './bestow';
 import {
   eligibleAttackers,
   eligibleBlockers,
@@ -56,26 +60,51 @@ import {
   blockersNeedingAttackerOrder,
 } from './combat';
 import { costAfterConvoke } from './convoke';
-import { selectedCastingManaCost } from './cost';
+import { costAfterDelve } from './delve';
+import { costAfterImprovise } from './improvise';
+import {
+  effectiveActivationManaCost,
+  effectiveFlashbackCost,
+  replicateUnitCost,
+  selectedCastingManaCost,
+} from './cost';
 import { countTargetInstances } from './target-count';
-import { nextPluralStage, shouldStagePluralTargets } from './plural-targets';
+import { nextPluralStage, resolvedTargetCount, shouldStagePluralTargets } from './plural-targets';
 import { pendingPluralContext } from './pending-plural-context';
 import { sacrificePermanent } from './destruction';
 import { settledAction } from './damage-order';
+import { placeCounters } from './counters';
 import { answerDamagePrevention } from './damage';
 import { tallyThrough, tapRetainedDamageCohort } from './effects';
 import type { GameEvent } from './events';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
-import { pendingFreeCastCandidate, validateAction, validateBlockDeclaration } from './legal';
-import { executePayment, planPayment } from './mana';
-import { attackTaxCost } from './attack-tax';
+import { pendingDecision, pendingFreeCastCandidate, validateAction, validateBlockDeclaration } from './legal';
+import { watchForcedRun } from './mandatory-loop';
+import { executePayment, executePaymentWithSpentColors, planPayment } from './mana';
+import { attackTaxCost, blockTaxCost } from './attack-tax';
+import { copySpellOnStack } from './stack-spell-targets';
 import { activateManaSource, continueManaCombination } from './mana-ability';
+import { activateJhoira, activateMomir } from './momir';
+import { suspendCard } from './suspend';
+import { foretellCard } from './families/pareto26d-commander-keywords';
+import { castMorph, turnFaceUp } from './morph';
+import { unlockDoor } from './pareto27b-triggers-split';
+import { activateNinjutsu } from './ninjutsu';
 import { askMulligan, cardsToBottom, keepHand, takeMulligan } from './mulligan';
 import { answerOpeningHandAction } from './opening-hand';
+import { answerOptionalSacrifice } from './reflexive-destroy';
 import { checkStateBasedActions, endGameWith, keepLegend } from './sba';
 import { loseLife } from './life';
-import { collectStateTriggers, collectTriggers, orderTriggers, putTriggersOnStack } from './triggers';
+import {
+  collectStateTriggers,
+  collectTriggers,
+  orderTriggers,
+  putTriggersOnStack,
+  triggerOrderQuestion,
+  triggersInterchangeable,
+} from './triggers';
+import { answerMiracleReveal, askForMiracleReveal } from './miracle';
 import {
   removeTriggersWithoutTargets,
   triggerOnStack,
@@ -83,6 +112,7 @@ import {
   withChosenMode,
   withChosenTargets,
 } from './trigger-choice';
+import { copiableCardOf } from './state';
 import type {
   Attack,
   AttackerOrder,
@@ -94,6 +124,7 @@ import type {
 } from './state';
 import {
   pushAbility,
+  pushCommanderTypeScryTrigger,
   pushCopiedCardSpell,
   pushSpell,
   resolveAnswered,
@@ -101,8 +132,10 @@ import {
   resolveTop,
   resolveUnlessAnswered,
 } from './stack';
+import { printedCardSubtypes } from './characteristics';
+import { answerResolutionChoice } from './resolution-choice';
 import type { Trace } from './trace';
-import { beginTrace, emit, withState } from './trace';
+import { beginTrace, emit, playerOf, updatePlayer, withState } from './trace';
 import { activationLimitKey } from './transform';
 import { advanceStep, finishCleanup, givePriority, withTurn } from './turn';
 import { cleanupDiscardCount } from './player-rules';
@@ -111,7 +144,11 @@ import {
   answerEntryCharacteristics,
   answerEntryOptionalCounter,
   answerEntryPayLife,
+  answerEntryRevealSubtype,
+  answerEntryLandSacrifice,
   answerEntryPlayer,
+  answerEntryCreatureType,
+  answerEntryBasicLandType,
   answerEntryCardName,
   answerEntryColors,
   answerEntryCopy,
@@ -120,15 +157,22 @@ import {
   CommanderZoneChoice,
   departTogether,
   getObject,
+  millCards,
   moveObject,
   tapObject,
 } from './zones';
 import { addCounters, counterCount } from './continuous';
 import { removeCounters } from './counters';
+import { spendEnergy } from './player-counters';
 import {
+  abilitiesOf,
   characteristicsOf,
+  controllerOf,
   copiableValuesOf,
   currentActivatedAbilityAt,
+  hasSubtype,
+  isCreatureObject,
+  hasCardType,
   powerOf,
   toughnessOf,
 } from './layers';
@@ -137,9 +181,24 @@ import {
   answerNamedZoneExile,
   answerGraveyardChoice,
   answerBattlefieldChoice,
+  answerSoulbondPair,
+  answerPermanentPileAssignment,
+  answerPermanentToKeep,
+  answerSacrificePile,
   answerPopulate,
   answerHandDiscard,
+  answerMayLoot,
   answerManaColor,
+  answerDamageSource,
+  answerDredge,
+  answerGrantKeyword,
+  answerBasicLandType,
+  answerProtectionColor,
+  answerTapOrUntap,
+  answerCounterKindAdjustment,
+  answerPayEnergy,
+  answerPayXReveal,
+  answerLinkedExileCreatureChoice,
   answerRevealedHandChoice,
   answerPermanentSacrifice,
   answerPermanentUntap,
@@ -218,6 +277,17 @@ function pausedMidResolution(state: GameState): boolean {
   return (
     state.turn.awaiting === 'scry' ||
     state.turn.awaiting === 'manaColor' ||
+    state.turn.awaiting === 'tapOrUntap' ||
+    state.turn.awaiting === 'resolutionChoice' ||
+    state.turn.awaiting === 'adjustCounterKind' ||
+    state.turn.awaiting === 'payEnergy' ||
+    state.turn.awaiting === 'payXReveal' ||
+    state.turn.awaiting === 'linkedExileCreature' ||
+    state.turn.awaiting === 'protectionColor' ||
+    state.turn.awaiting === 'basicLandType' ||
+    state.turn.awaiting === 'grantKeyword' ||
+    state.turn.awaiting === 'dredge' ||
+    state.turn.awaiting === 'damageSource' ||
     state.turn.awaiting === 'topLibraryOrder' ||
     state.turn.awaiting === 'topLibraryShuffle' ||
     state.turn.awaiting === 'topLibrarySelect' ||
@@ -229,8 +299,12 @@ function pausedMidResolution(state: GameState): boolean {
     state.turn.awaiting === 'revealedHandChoice' ||
     state.turn.awaiting === 'graveyardChoice' ||
     state.turn.awaiting === 'battlefieldChoice' ||
+    state.turn.awaiting === 'soulbondPair' ||
     state.turn.awaiting === 'populate' ||
     state.turn.awaiting === 'permanentSacrifice' ||
+    state.turn.awaiting === 'optionalSacrifice' ||
+    state.turn.awaiting === 'permanentToKeep' ||
+    state.turn.awaiting === 'permanentPiles' ||
     state.turn.awaiting === 'permanentUntap' ||
     state.turn.awaiting === 'proliferate' ||
     state.turn.awaiting === 'entryCopy' ||
@@ -240,7 +314,10 @@ function pausedMidResolution(state: GameState): boolean {
     state.turn.awaiting === 'entryCharacteristics' ||
     state.turn.awaiting === 'entryOptionalCounter' ||
     state.turn.awaiting === 'entryPayLife' ||
+    state.turn.awaiting === 'entryLandSacrifice' ||
     state.turn.awaiting === 'entryPlayer' ||
+    state.turn.awaiting === 'entryCreatureType' ||
+    state.turn.awaiting === 'entryBasicLandType' ||
     state.turn.awaiting === 'entryColors' ||
     state.turn.awaiting === 'spellTargets' ||
     state.turn.awaiting === 'freeCast' ||
@@ -277,7 +354,8 @@ export function settle(trace: Trace): Trace {
     // State-based actions therefore wait, and triggers caused by one action
     // must survive across reducer calls until the first priority window.
     if (current.state.turn.awaiting === 'openingHandAction') return bankTriggers(current, scanned);
-    current = checkStateBasedActions(current);
+    if (current.state.turn.awaiting === 'exertChoice') return bankTriggers(current, scanned);
+    current = checkStateBasedActions(current, scanned);
     if (current.state.result !== null) return current;
     // CR 704.5j asked its controller a question, and CR 704.3 finishes the
     // state-based actions before CR 603.3b puts anything on the stack. Returning
@@ -317,7 +395,20 @@ export function settle(trace: Trace): Trace {
       ...collectStateTriggers(current.state),
     ]);
     scanned = current.events.length;
-    if (fired.length > 0) {
+    if (fired.length > 0 && current.state.turn.step === 'untap') {
+      current = withState(current, { ...current.state, deferredTriggers: fired });
+    } else if (fired.length > 0) {
+      const ordering = triggerOrderQuestion(current.state, fired);
+      if (ordering !== null) {
+        return withState(current, {
+          ...withTurn(current.state, {
+            priority: null,
+            awaiting: 'triggerOrder',
+            awaitingPlayer: ordering.player,
+          }),
+          pendingTriggerOrder: ordering,
+        });
+      }
       current = putTriggersOnStack(current, fired);
       current = removeTriggersWithoutTargets(current);
       // CR 117.3b: once abilities are on the stack somebody gets priority.
@@ -351,7 +442,11 @@ export function settle(trace: Trace): Trace {
  * together are aimed one at a time, and the second one's question has to be
  * raised by a settle that never saw them fire.
  */
-function askForTriggerTargets(trace: Trace): Trace {
+function askForTriggerTargets(start: Trace): Trace {
+  if (start.state.turn.awaiting !== null) return start;
+  // CR 702.94a: a first-drawn miracle card is revealed, or not, before any
+  // trigger it would create exists, so this question comes before the others.
+  const trace = askForMiracleReveal(start);
   if (trace.state.turn.awaiting !== null) return trace;
   // A modal trigger's mode (CR 603.3c) is asked here too, before its targets
   // and in the same bottom-up order (mtg-lab #145).
@@ -364,6 +459,37 @@ function askForTriggerTargets(trace: Trace): Trace {
       awaitingPlayer: stackEntryTargetingController(trace.state, question.pending.entry),
     }),
   );
+}
+
+function onChooseTriggerNext(trace: Trace, action: Extract<Action, { type: 'chooseTriggerNext' }>): Trace {
+  const pending = trace.state.pendingTriggerOrder;
+  const chosen = pending?.remaining[action.position];
+  if (pending === undefined || chosen === undefined) {
+    throw new IllegalActionError(action, 'no trigger order is being chosen');
+  }
+  const rest = pending.remaining.filter((_, position) => position !== action.position);
+  const siblings = rest.filter((trigger) => triggersInterchangeable(trigger, chosen));
+  const remaining = rest.filter((trigger) => !siblings.includes(trigger));
+  const finished = remaining.every((trigger) => triggersInterchangeable(trigger, remaining[0]!));
+  const ordered = [...pending.ordered, chosen, ...siblings, ...(finished ? remaining : [])];
+  if (!finished) {
+    return withState(trace, {
+      ...trace.state,
+      pendingTriggerOrder: { ...pending, ordered, remaining },
+    });
+  }
+  const settled = [...pending.before, ...ordered];
+  const next = triggerOrderQuestion(trace.state, pending.after, settled);
+  if (next !== null) {
+    return withState(trace, {
+      ...withTurn(trace.state, { awaitingPlayer: next.player }),
+      pendingTriggerOrder: next,
+    });
+  }
+  const { pendingTriggerOrder: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, withTurn(withoutPending, { awaiting: null, awaitingPlayer: null }));
+  const stacked = removeTriggersWithoutTargets(putTriggersOnStack(cleared, [...settled, ...pending.after]));
+  return givePriority(stacked, stacked.state.turn.active);
 }
 
 function retainPriority(trace: Trace, player: PlayerId): Trace {
@@ -400,7 +526,7 @@ function onPass(trace: Trace, player: PlayerId): Trace {
  */
 function finishResolution(trace: Trace, priority = trace.state.turn.active): Trace {
   if (pausedMidResolution(trace.state)) return trace;
-  const checked = checkStateBasedActions(trace);
+  const checked = checkStateBasedActions(trace, 0);
   if (checked.state.result !== null) return checked;
   if (checked.state.turn.awaiting !== null) return checked;
   return givePriority(checked, priority);
@@ -428,7 +554,7 @@ function onTopLibrary(
     action.type === 'orderTopLibrary'
       ? answerTopLibraryOrder(trace, action.cards)
       : action.type === 'selectFromTopLibrary'
-        ? answerTopLibrarySelect(trace, action.chosen, action.rest)
+        ? answerTopLibrarySelect(trace, action.chosen, action.rest, action.alsoChosen)
         : action.type === 'separateTopLibraryPiles'
           ? answerTopLibraryPartition(trace, action.first, action.second)
           : answerTopLibraryPile(trace, action.pile);
@@ -436,7 +562,7 @@ function onTopLibrary(
 }
 
 function onSearchLibrary(trace: Trace, action: Extract<Action, { type: 'searchLibrary' }>): Trace {
-  return finishResolution(answerSearch(trace, action.found));
+  return finishResolution(answerSearch(trace, action.found, action.answer));
 }
 
 function onChooseSearchDestination(
@@ -451,6 +577,10 @@ function onChooseFromGraveyard(
   action: Extract<Action, { type: 'chooseFromGraveyard' }>,
 ): Trace {
   return finishResolution(answerGraveyardChoice(trace, action.chosen));
+}
+
+function onChooseSoulbondPair(trace: Trace, action: Extract<Action, { type: 'chooseSoulbondPair' }>): Trace {
+  return finishResolution(answerSoulbondPair(trace, action.partner));
 }
 
 function onChooseFromBattlefield(
@@ -527,8 +657,29 @@ function onChooseEntryPayLife(trace: Trace, action: Extract<Action, { type: 'cho
   return finishEntryAnswer(trace, answerEntryPayLife(trace, action.pay));
 }
 
+function onChooseEntryLandSacrifice(
+  trace: Trace,
+  action: Extract<Action, { type: 'chooseEntryLandSacrifice' }>,
+): Trace {
+  return finishEntryAnswer(trace, answerEntryLandSacrifice(trace, action.sacrifices));
+}
+
 function onChooseEntryPlayer(trace: Trace, action: Extract<Action, { type: 'chooseEntryPlayer' }>): Trace {
   return finishEntryAnswer(trace, answerEntryPlayer(trace, action.chosen));
+}
+
+function onChooseEntryCreatureType(
+  trace: Trace,
+  action: Extract<Action, { type: 'chooseEntryCreatureType' }>,
+): Trace {
+  return finishEntryAnswer(trace, answerEntryCreatureType(trace, action.creatureType));
+}
+
+function onChooseEntryBasicLandType(
+  trace: Trace,
+  action: Extract<Action, { type: 'chooseEntryBasicLandType' }>,
+): Trace {
+  return finishEntryAnswer(trace, answerEntryBasicLandType(trace, action.basicLandType));
 }
 
 function onChooseEntryColors(trace: Trace, action: Extract<Action, { type: 'chooseEntryColors' }>): Trace {
@@ -586,6 +737,32 @@ function onAllocateDamagePrevention(
   if (pending.postDamageTaps !== undefined) {
     answered = tapRetainedDamageCohort(answered, pending.postDamageTaps);
   }
+  if (pending.postDamageCantBlockSource !== undefined) {
+    const hitOids = [
+      ...new Set(
+        answered.events
+          .slice(since)
+          .flatMap((event) =>
+            event.type === 'damageDealt' && event.target.kind === 'permanent' && event.amount > 0
+              ? [event.target.oid]
+              : [],
+          ),
+      ),
+    ];
+    if (hitOids.length > 0) {
+      answered = withState(answered, {
+        ...answered.state,
+        turnCombatRules: [
+          ...answered.state.turnCombatRules,
+          ...hitOids.map((subject) => ({
+            rule: 'cantBlockThisTurn' as const,
+            sourceOid: pending.postDamageCantBlockSource!,
+            subject,
+          })),
+        ],
+      });
+    }
+  }
   const continuation = pending.resolution;
   if (continuation === undefined) {
     return pending.resumePriority === null ? answered : givePriority(answered, pending.resumePriority);
@@ -623,7 +800,12 @@ function onAllocateDamagePrevention(
 function onHandDiscard(trace: Trace, action: Extract<Action, { type: 'chooseDiscards' }>): Trace {
   const pending = trace.state.pendingHandDiscard;
   if (pending === undefined) throw new IllegalActionError(action, 'no discard is resolving');
-  if (action.oids.length < pending.count) return holdSelection(trace, action.oids);
+  const isUnlessSingle =
+    pending.unlessSingleOids !== undefined &&
+    (trace.state.pendingSelection ?? []).length === 0 &&
+    action.oids.length === 1 &&
+    pending.unlessSingleOids.includes(action.oids[0]!);
+  if (!isUnlessSingle && action.oids.length < pending.count) return holdSelection(trace, action.oids);
   return finishResolution(answerHandDiscard(trace, action.oids));
 }
 
@@ -643,7 +825,30 @@ function onRevealedHandChoice(
 function onChooseTriggerMode(trace: Trace, action: Extract<Action, { type: 'chooseTriggerMode' }>): Trace {
   const pending = triggerOnStack(trace.state, action.oid);
   if (pending === null) throw new IllegalActionError(action, 'that trigger is not on the stack');
-  const chosen = withState(trace, withChosenMode(trace.state, action.oid, action.mode));
+  let stateWithMode = withChosenMode(trace.state, action.oid, action.mode);
+  if (
+    pending.ability !== null &&
+    pending.ability.kind === 'triggered' &&
+    pending.ability.chooseOneNotYetChosen === true
+  ) {
+    const sourceObj = lookupObject(stateWithMode.objects, pending.source);
+    if (sourceObj?.zone === 'battlefield') {
+      const prior = sourceObj.chosenTriggerModes?.[pending.index] ?? [];
+      stateWithMode = {
+        ...stateWithMode,
+        objects: withObjects(stateWithMode.objects, {
+          [pending.source]: {
+            ...sourceObj,
+            chosenTriggerModes: {
+              ...sourceObj.chosenTriggerModes,
+              [pending.index]: [...prior, action.mode],
+            },
+          },
+        }),
+      };
+    }
+  }
+  const chosen = withState(trace, stateWithMode);
   const emitted = emit(chosen, {
     type: 'triggerModeChosen',
     oid: action.oid,
@@ -711,6 +916,9 @@ function onAnswerOptionalTrigger(
  * checked against the pending decision by `validateAction` before this runs.
  */
 function onAnswerMay(trace: Trace, action: Extract<Action, { type: 'answerMay' }>): Trace {
+  if (trace.state.pendingMayLoot !== undefined) {
+    return finishResolution(answerMayLoot(trace, action.accept));
+  }
   const cleared = withState(trace, withTurn(trace.state, { awaiting: null, awaitingPlayer: null }));
   return finishResolution(resolveMayAnswered(cleared, action.player, action.accept));
 }
@@ -745,7 +953,12 @@ function onKeepLegend(trace: Trace, action: Extract<Action, { type: 'keepLegend'
 function onPlayLand(trace: Trace, { player, oid, modalLand }: Extract<Action, { type: 'playLand' }>): Trace {
   const played = emit(trace, { type: 'landPlayed', player, oid });
   const face = modalLand === true ? modalLandFaceOf(getObject(trace.state, oid).card) : null;
-  const moved = moveObject(played, oid, 'battlefield', face === null ? {} : { modalLandFace: face });
+  const moved = moveObject(
+    played,
+    oid,
+    'battlefield',
+    face === null ? { controller: player } : { controller: player, modalLandFace: face },
+  );
   const state = withTurn(moved.state, { landsPlayed: moved.state.turn.landsPlayed + 1 });
   return retainPriority(withState(moved, state), player);
 }
@@ -774,15 +987,21 @@ function completedCastAction(pending: PendingPluralTargets): Extract<Action, { t
     targets: pending.targets,
     multiTargets: pending.multiTargets,
     ...(pending.adventure === true ? { adventure: true } : {}),
+    ...(pending.modalBack === true ? { modalBack: true } : {}),
     ...(pending.splitFace === undefined ? {} : { splitFace: pending.splitFace }),
     ...(Object.keys(pending.damageAllocations).length === 0
       ? {}
       : { damageAllocations: pending.damageAllocations }),
     ...(pending.x === undefined ? {} : { x: pending.x }),
+    ...(pending.lifePaid === undefined ? {} : { lifePaid: pending.lifePaid }),
     ...(pending.mode === undefined ? {} : { mode: pending.mode }),
     ...(pending.castingCost === undefined ? {} : { castingCost: pending.castingCost }),
     ...(pending.sacrifices === undefined ? {} : { sacrifices: pending.sacrifices }),
     ...(pending.discards === undefined ? {} : { discards: pending.discards }),
+    ...(pending.kicked === undefined ? {} : { kicked: pending.kicked }),
+    ...(pending.replicate === undefined ? {} : { replicate: pending.replicate }),
+    ...(pending.buyback === undefined ? {} : { buyback: pending.buyback }),
+    ...(pending.lifePaid === undefined ? {} : { lifePaid: pending.lifePaid }),
   };
 }
 
@@ -803,7 +1022,11 @@ function completedActivationAction(
     sacrifices: pending.sacrifices ?? [],
     ...(pending.taps === undefined ? {} : { taps: pending.taps }),
     ...(pending.discards === undefined ? {} : { discards: pending.discards }),
+    ...(pending.exiledFromGraveyard === undefined
+      ? {}
+      : { exiledFromGraveyard: pending.exiledFromGraveyard }),
     ...(pending.x === undefined ? {} : { x: pending.x }),
+    ...(pending.lifePaid === undefined ? {} : { lifePaid: pending.lifePaid }),
     ...(pending.mode === undefined ? {} : { mode: pending.mode }),
   };
 }
@@ -839,7 +1062,9 @@ function onBeginActivateAbility(trace: Trace, action: Extract<Action, { type: 'a
     sacrifices: action.sacrifices,
     ...(action.taps === undefined ? {} : { taps: action.taps }),
     ...(action.discards === undefined ? {} : { discards: action.discards }),
+    ...(action.exiledFromGraveyard === undefined ? {} : { exiledFromGraveyard: action.exiledFromGraveyard }),
     ...(action.x === undefined ? {} : { x: action.x }),
+    ...(action.lifePaid === undefined ? {} : { lifePaid: action.lifePaid }),
     ...(action.mode === undefined ? {} : { mode: action.mode }),
   });
 }
@@ -851,15 +1076,21 @@ function onBeginCastSpell(trace: Trace, action: Extract<Action, { type: 'beginCa
     oid: action.oid,
     targets: action.targets,
     ...(action.adventure === true ? { adventure: true } : {}),
+    ...(action.modalBack === true ? { modalBack: true } : {}),
     ...(action.splitFace === undefined ? {} : { splitFace: action.splitFace }),
     multiTargets: {},
     damageAllocations: {},
     finishedTargetSlots: [],
     ...(action.x === undefined ? {} : { x: action.x }),
+    ...(action.lifePaid === undefined ? {} : { lifePaid: action.lifePaid }),
     ...(action.mode === undefined ? {} : { mode: action.mode }),
     ...(action.castingCost === undefined ? {} : { castingCost: action.castingCost }),
     ...(action.sacrifices === undefined ? {} : { sacrifices: action.sacrifices }),
     ...(action.discards === undefined ? {} : { discards: action.discards }),
+    ...(action.kicked === undefined ? {} : { kicked: action.kicked }),
+    ...(action.replicate === undefined ? {} : { replicate: action.replicate }),
+    ...(action.buyback === undefined ? {} : { buyback: action.buyback }),
+    ...(action.lifePaid === undefined ? {} : { lifePaid: action.lifePaid }),
   });
 }
 
@@ -867,6 +1098,7 @@ function beginTriggerPluralChoice(
   trace: Trace,
   action: Extract<Action, { type: 'chooseTriggerTargets' }>,
 ): Trace {
+  const entry = trace.state.stack.find((candidate) => candidate.oid === action.oid);
   return awaitPendingPlural(trace, {
     origin: 'trigger',
     player: action.player,
@@ -875,13 +1107,24 @@ function beginTriggerPluralChoice(
     multiTargets: {},
     damageAllocations: {},
     finishedTargetSlots: [],
+    ...(entry?.x === null || entry?.x === undefined ? {} : { x: entry.x }),
   });
 }
 
-function targetSlotFinishes(effect: Effect, members: readonly Target[], target: Target | null): boolean {
+function targetSlotFinishes(
+  state: GameState,
+  effect: Effect,
+  controller: PlayerId,
+  members: readonly Target[],
+  target: Target | null,
+  x?: number | null,
+): boolean {
   if (target === null) return true;
+  if (effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController') {
+    return members.length >= 2;
+  }
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return false;
-  const fixed = targetCountOf(effect.target);
+  const fixed = resolvedTargetCount(state, effect.target, controller, x);
   return fixed !== null && members.length >= fixed;
 }
 
@@ -893,7 +1136,14 @@ function onChoosePluralTarget(trace: Trace, action: Extract<Action, { type: 'cho
   if (stage === null || stage.kind !== 'targets') throw new IllegalActionError(action, 'wrong plural stage');
   const previous = pending.multiTargets[stage.index] ?? [];
   const members = action.target === null ? previous : [...previous, action.target];
-  const finished = targetSlotFinishes(effects[stage.index]!, members, action.target);
+  const finished = targetSlotFinishes(
+    trace.state,
+    effects[stage.index]!,
+    pending.player,
+    members,
+    action.target,
+    pending.x,
+  );
   return awaitPendingPlural(trace, {
     ...pending,
     multiTargets: { ...pending.multiTargets, [stage.index]: members },
@@ -921,16 +1171,21 @@ function onAllocateDividedDamage(
 
 function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }>): Trace {
   const physical = getObject(trace.state, action.oid);
-  const candidatePending = action.castingCost === 'withoutMana' ? trace.state.pendingFreeCast : undefined;
+  const candidatePending =
+    action.castingCost === 'withoutMana' ||
+    action.castingCost === 'miracle' ||
+    trace.state.pendingFreeCast?.paid === true
+      ? trace.state.pendingFreeCast
+      : undefined;
   const freeCandidate =
     candidatePending?.player === action.player
       ? pendingFreeCastCandidate(trace.state, candidatePending, action.oid)
       : null;
   const pending = freeCandidate === null ? undefined : candidatePending;
   const original = freeCandidate?.card ?? physical.card;
-  const face = castFaceOf(original, action.splitFace ?? action.adventure);
+  const face = castFaceOf(original, actionCastFace(action));
   const card = face ?? original;
-  if (card.kind === 'land') throw new IllegalActionError(action, 'lands are played, not cast');
+  if (!isCastable(card)) throw new IllegalActionError(action, 'lands are played, not cast');
   const castingCost = action.castingCost ?? 'mana';
   if (castingCost === 'alternative' && card.alternativeCost === undefined) {
     throw new IllegalActionError(action, 'this spell has no alternative casting cost');
@@ -941,10 +1196,55 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   ) {
     throw new IllegalActionError(action, 'this spell has no overload casting cost');
   }
+  if (
+    (castingCost === 'flashback' || castingCost === 'grantedFlashback') &&
+    effectiveFlashbackCost(trace.state, action.oid, card, castingCost) === undefined
+  ) {
+    throw new IllegalActionError(action, 'this spell has no flashback cost');
+  }
+  if (
+    action.replicate !== undefined &&
+    (action.replicate < 1 ||
+      !Number.isInteger(action.replicate) ||
+      replicateUnitCost(trace.state, action.player, card, action.x) === undefined)
+  ) {
+    throw new IllegalActionError(action, 'this spell has no replicate cost');
+  }
+  if (
+    castingCost === 'retrace' &&
+    ((card.kind !== 'instant' && card.kind !== 'sorcery') || card.retrace !== true)
+  ) {
+    throw new IllegalActionError(action, 'this spell has no retrace ability');
+  }
+  if (
+    castingCost === 'jumpStart' &&
+    ((card.kind !== 'instant' && card.kind !== 'sorcery') || card.jumpStart !== true)
+  ) {
+    throw new IllegalActionError(action, 'this spell has no jump-start ability');
+  }
+  if (castingCost === 'escape' && card.escape === undefined) {
+    throw new IllegalActionError(action, 'this spell has no escape cost');
+  }
+  if (action.buyback === true && card.buyback === undefined) {
+    throw new IllegalActionError(action, 'this spell has no buyback cost');
+  }
+  if (
+    castingCost === 'miracle' &&
+    ((card.kind !== 'instant' && card.kind !== 'sorcery') || card.miracle === undefined)
+  ) {
+    throw new IllegalActionError(action, 'this spell has no miracle cost');
+  }
   // CR 601.2b then CR 601.2f: X is fixed into the cost before any reduction is
   // applied to the total, so the selected-price seam either does both in that
   // order or replaces the whole mana component with zero for CR 118.9.
   const targetCount = countTargetInstances(action.targets, action.multiTargets);
+  const optionalSacReduction =
+    castingCost !== 'alternative' &&
+    card.additionalCost !== undefined &&
+    'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
+      ? (action.sacrifices?.length ?? 0) *
+        card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
+      : 0;
   const cost = selectedCastingManaCost(
     trace.state,
     action.player,
@@ -953,31 +1253,172 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
     castingCost,
     targetCount,
     action.oid,
+    action.kicked ?? 0,
+    action.lifePaid ?? [],
+    action.replicate ?? 0,
+    action.targets,
+    (action.reveals?.length ?? 0) > 0,
+    action.buyback === true,
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+      card.entwine !== undefined &&
+      card.modes !== undefined &&
+      action.mode === card.modes.length,
+    optionalSacReduction,
   );
   const canonical = canonicalCastAction(action);
   const convoke = canonical.convoke ?? [];
   const tappedForConvoke = convoke.map(({ oid }) => oid);
-  const remaining = convoke.length === 0 ? cost : costAfterConvoke(trace.state, action.player, cost, convoke);
-  if (remaining === null) throw new IllegalActionError(action, 'invalid Convoke payment');
-  const plan = planPayment(trace.state, action.player, remaining, action.oid, tappedForConvoke);
+  const afterConvoke =
+    convoke.length === 0 ? cost : costAfterConvoke(trace.state, action.player, cost, convoke);
+  if (afterConvoke === null) throw new IllegalActionError(action, 'invalid Convoke payment');
+  const delve = canonical.delve ?? [];
+  const afterDelve =
+    delve.length === 0
+      ? afterConvoke
+      : costAfterDelve(trace.state, action.player, action.oid, afterConvoke, delve);
+  if (afterDelve === null) throw new IllegalActionError(action, 'invalid Delve payment');
+  const improvise = canonical.improvise ?? [];
+  const remaining =
+    improvise.length === 0
+      ? afterDelve
+      : costAfterImprovise(trace.state, action.player, afterDelve, improvise);
+  if (remaining === null) throw new IllegalActionError(action, 'invalid Improvise payment');
+  const tappedForAssist = [...tappedForConvoke, ...improvise];
+  const castingCard = castingCost === 'bestow' ? (bestowAuraOf(card) ?? card) : card;
+  const isKicked = (canonical.kicked ?? 0) > 0;
+  const plan = planPayment(
+    trace.state,
+    action.player,
+    remaining,
+    action.oid,
+    tappedForAssist,
+    castingCard,
+    isKicked,
+  );
   if (plan === null) throw new IllegalActionError(action, 'cannot pay the mana cost');
-  const manaPaid = executePayment(trace, action.player, remaining, plan);
-  const convoked = tappedForConvoke.reduce(tapObject, manaPaid);
-  const paid =
-    castingCost === 'alternative' && card.alternativeCost !== undefined
+  const hasteManaBefore = playerOf(trace.state, action.player).pool.hasteC ?? 0;
+  const uncounterableBefore = (playerOf(trace.state, action.player).pool.restrictedMana ?? [])
+    .filter((entry) => entry.cannotBeCountered === true)
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  const isFlashbackFromGraveyard =
+    getObject(trace.state, action.oid).zone === 'graveyard' &&
+    (castingCost === 'flashback' || castingCost === 'grantedFlashback');
+  const { trace: manaSpent, spentColors } = executePaymentWithSpentColors(
+    trace,
+    action.player,
+    remaining,
+    plan,
+    castingCard,
+    isFlashbackFromGraveyard,
+    isKicked,
+  );
+  const uncounterableAfter = (playerOf(manaSpent.state, action.player).pool.restrictedMana ?? [])
+    .filter((entry) => entry.cannotBeCountered === true)
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  const cannotBeCounteredByMana = uncounterableAfter < uncounterableBefore;
+  const hasteManaSpent =
+    castingCard.kind === 'creature' &&
+    (playerOf(manaSpent.state, action.player).pool.hasteC ?? 0) < hasteManaBefore;
+  const noManaSpent = manaValue(remaining) === 0;
+  const manaPaid =
+    hasteManaSpent || noManaSpent
+      ? withState(manaSpent, {
+          ...manaSpent.state,
+          objects: withObjects(manaSpent.state.objects, {
+            [action.oid]: {
+              ...getObject(manaSpent.state, action.oid),
+              ...(hasteManaSpent ? { hastedBySpentMana: true as const } : {}),
+              ...(noManaSpent ? { noManaSpentToCast: true as const } : {}),
+            },
+          }),
+        })
+      : manaSpent;
+  const convoked = delve.reduce(
+    (current, oid) => moveObject(current, oid, 'exile'),
+    [...tappedForConvoke, ...(action.tappedPermanents ?? [])].reduce(tapObject, manaPaid),
+  );
+  const paidTapCount =
+    action.tappedPermanents !== undefined && action.tappedPermanents.length > 0
+      ? action.tappedPermanents.length
+      : undefined;
+  const lifeForAlternative =
+    castingCost === 'alternative' &&
+    card.alternativeCost !== undefined &&
+    card.alternativeCost.kind !== 'conditionalMana' &&
+    card.alternativeCost.kind !== 'exileFromHand' &&
+    card.alternativeCost.kind !== 'manaAndTapMatching' &&
+    card.alternativeCost.payLife !== undefined
       ? loseLife(convoked, action.player, card.alternativeCost.payLife)
       : convoked;
+  const lifeForFlashback =
+    castingCost === 'flashback' &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.flashbackCost?.payLife !== undefined
+      ? loseLife(lifeForAlternative, action.player, card.flashbackCost.payLife)
+      : lifeForAlternative;
+  const lifeForBuyback =
+    action.buyback === true && card.buyback?.payLife !== undefined
+      ? loseLife(lifeForFlashback, action.player, card.buyback.payLife)
+      : lifeForFlashback;
+  const paid =
+    (action.lifePaid ?? []).length === 0
+      ? lifeForBuyback
+      : loseLife(lifeForBuyback, action.player, 2 * (action.lifePaid ?? []).length);
   const discards = canonical.discards ?? [];
   const discarded = discards.length === 0 ? paid : discardFromHand(paid, action.player, discards, null);
+  const exiles = canonical.exiles ?? [];
+  const exiledFromHand = exiles.reduce((current, oid) => moveObject(current, oid, 'exile'), discarded);
+  const exiledFromGraveyard = canonical.exiledFromGraveyard ?? [];
+  const onlyExiledFromGraveyard = exiledFromGraveyard.length === 1 ? exiledFromGraveyard[0] : undefined;
+  const exiledCardObj =
+    onlyExiledFromGraveyard === undefined
+      ? undefined
+      : lookupObject(exiledFromHand.state.objects, onlyExiledFromGraveyard);
+  const paidExilePower = exiledCardObj?.card.kind === 'creature' ? exiledCardObj.card.power : undefined;
+  const exiledCosts = [...exiledFromGraveyard]
+    .sort()
+    .reduce((current, oid) => moveObject(current, oid, 'exile'), exiledFromHand);
+  const reveals = canonical.reveals ?? [];
+  const onlyReveal = reveals.length === 1 ? reveals[0] : undefined;
+  const paidRevealManaValue =
+    onlyReveal === undefined ? undefined : cardManaValue(getObject(exiledCosts.state, onlyReveal).card);
+  const revealedFromHand =
+    reveals.length === 0
+      ? exiledCosts
+      : emit(exiledCosts, { type: 'handRevealed', player: action.player, oids: reveals });
   const sacrifices = canonical.sacrifices ?? [];
   const onlySacrifice = sacrifices.length === 1 ? sacrifices[0] : undefined;
   const paidSacrificePower =
-    onlySacrifice === undefined ? undefined : powerOf(discarded.state, onlySacrifice);
+    onlySacrifice === undefined ? undefined : powerOf(revealedFromHand.state, onlySacrifice);
   const paidSacrificeToughness =
-    onlySacrifice === undefined ? undefined : toughnessOf(discarded.state, onlySacrifice);
-  const sacrificed = departTogether(discarded, (start) =>
+    onlySacrifice === undefined ? undefined : toughnessOf(revealedFromHand.state, onlySacrifice);
+  let sacrificed = departTogether(revealedFromHand, (start) =>
     sacrifices.reduce((current, oid) => sacrificePermanent(current, oid, action.player), start),
   );
+  if (card.additionalCost !== undefined && 'returnPermanentToHand' in card.additionalCost) {
+    const filter = card.additionalCost.returnPermanentToHand.filter;
+    const bounceOid = sacrificed.state.battlefield.find((permOid) => {
+      if (controllerOf(sacrificed.state, permOid) !== action.player) return false;
+      const types = filter.cardTypes;
+      return types === undefined || types.some((t) => hasCardType(sacrificed.state, permOid, t));
+    });
+    if (bounceOid !== undefined) {
+      sacrificed = moveObject(sacrificed, bounceOid, 'hand');
+    }
+  }
+  sacrificed = withState(sacrificed, {
+    ...sacrificed.state,
+    turn: {
+      ...sacrificed.state.turn,
+      spellNamesCastThisTurn: [...(sacrificed.state.turn.spellNamesCastThisTurn ?? []), card.name],
+    },
+  });
+  const sacrificedObject =
+    onlySacrifice === undefined ? undefined : lookupObject(sacrificed.state.objects, onlySacrifice);
+  const paidSacrificeGraveyardCard =
+    sacrificedObject !== undefined && !sacrificedObject.token && sacrificedObject.zone === 'graveyard'
+      ? { oid: sacrificedObject.oid, incarnation: sacrificedObject.incarnation ?? 0 }
+      : undefined;
   const faced =
     pending?.card === undefined
       ? sacrificed
@@ -1002,12 +1443,21 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidSacrificeToughness,
           action.castingCost,
           face ?? undefined,
+          action.kicked,
+          paidRevealManaValue,
+          paidSacrificeGraveyardCard,
+          spentColors,
+          action.replicate,
+          paidTapCount,
+          cannotBeCounteredByMana ? true : undefined,
+          paidExilePower,
+          action.buyback,
         )
       : pushCopiedCardSpell(
           faced,
           action.player,
           action.oid,
-          face ?? freeCandidate.copy.card,
+          face !== null && isSpellCard(face) ? face : freeCandidate.copy.card,
           action.targets,
           action.mode ?? null,
           action.x ?? null,
@@ -1016,6 +1466,8 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidSacrificePower,
           paidSacrificeToughness,
           action.castingCost,
+          paidRevealManaValue,
+          paidSacrificeGraveyardCard,
         );
   const commander = cast.state.commander;
   if (physical.zone === 'command' && commander?.cards[action.player] === action.oid) {
@@ -1023,7 +1475,92 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
     const casts = action.player === 0 ? ([first + 1, second] as const) : ([first, second + 1] as const);
     cast = withState(cast, { ...cast.state, commander: { ...commander, casts } });
   }
-  return pending === undefined ? retainPriority(cast, action.player) : finishFreeCast(cast, action.oid);
+  if (pending?.suspend === true && card.kind === 'creature') {
+    cast = withState(cast, {
+      ...cast.state,
+      objects: withObjects(cast.state.objects, {
+        [action.oid]: { ...getObject(cast.state, action.oid), suspendHasteFor: action.player },
+      }),
+    });
+  }
+  const copyMana = trace.state.players[action.player].pool.copySpellMana;
+  if (copyMana !== undefined && copyMana.length > 0 && (card.kind === 'instant' || card.kind === 'sorcery')) {
+    const matching = copyMana.filter(
+      (entry) => card.colors.includes(entry.spellColor) && entry.cardTypes.includes(card.kind),
+    );
+    const remaining = copyMana.filter(
+      (entry) => !(card.colors.includes(entry.spellColor) && entry.cardTypes.includes(card.kind)),
+    );
+    if (matching.length > 0) {
+      cast = withState(
+        cast,
+        updatePlayer(cast.state, action.player, (seat) => {
+          const { copySpellMana: _old, ...restPool } = seat.pool;
+          return {
+            ...seat,
+            pool: remaining.length === 0 ? restPool : { ...restPool, copySpellMana: remaining },
+          };
+        }),
+      );
+      const castEntry = cast.state.stack.find((e) => e.oid === action.oid);
+      if (castEntry !== undefined) {
+        for (let i = 0; i < matching.length; i += 1) {
+          cast = copySpellOnStack(cast, castEntry.oid, { controller: action.player });
+        }
+      }
+    }
+  }
+  const scryMana = trace.state.players[action.player].pool.commanderTypeScryMana;
+  if (scryMana !== undefined && scryMana.length > 0) {
+    const beforePool = trace.state.players[action.player].pool;
+    const afterPool = cast.state.players[action.player].pool;
+    const remainingBudget: Record<string, number> = {
+      W: Math.max(0, beforePool.W - afterPool.W),
+      U: Math.max(0, beforePool.U - afterPool.U),
+      B: Math.max(0, beforePool.B - afterPool.B),
+      R: Math.max(0, beforePool.R - afterPool.R),
+      G: Math.max(0, beforePool.G - afterPool.G),
+      C: Math.max(0, beforePool.C - afterPool.C),
+    };
+    const spentEntries: (typeof scryMana)[number][] = [];
+    const keptEntries: (typeof scryMana)[number][] = [];
+    for (const entry of scryMana) {
+      const budget = remainingBudget[entry.color] ?? 0;
+      if (budget > 0) {
+        remainingBudget[entry.color] = budget - 1;
+        spentEntries.push(entry);
+      } else {
+        keptEntries.push(entry);
+      }
+    }
+    if (spentEntries.length > 0) {
+      cast = withState(
+        cast,
+        updatePlayer(cast.state, action.player, (seat) => {
+          const { commanderTypeScryMana: _old, ...restPool } = seat.pool;
+          return {
+            ...seat,
+            pool: keptEntries.length === 0 ? restPool : { ...restPool, commanderTypeScryMana: keptEntries },
+          };
+        }),
+      );
+      if (card.kind === 'creature' && cast.state.commander !== undefined) {
+        const commanderObj = lookupObject(cast.state.objects, cast.state.commander.cards[action.player]);
+        if (commanderObj !== undefined) {
+          const commanderTypes = printedCardSubtypes(commanderObj.card, true);
+          const spellTypes = printedCardSubtypes(card, true);
+          if (spellTypes.some((subtype) => commanderTypes.includes(subtype))) {
+            for (const entry of spentEntries) {
+              cast = pushCommanderTypeScryTrigger(cast, action.player, entry.sourceOid, entry.count);
+            }
+          }
+        }
+      }
+    }
+  }
+  return pending === undefined
+    ? retainPriority(cast, action.player)
+    : finishResolution(finishFreeCast(cast, action.oid));
 }
 
 /**
@@ -1103,7 +1640,11 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   // reason.
   const sourceCard: Card = {
     ...copiableValuesOf(trace.state, action.oid),
-    abilities: [...source.abilities],
+    abilities: [
+      ...(getObject(trace.state, action.oid).zone === 'graveyard'
+        ? abilitiesOf(trace.state, action.oid)
+        : source.abilities),
+    ],
   };
   const sourceCharacteristics = {
     colors: [...source.colors],
@@ -1111,15 +1652,59 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     keywords: [...source.keywords],
   };
   const chosenX = action.x ?? null;
-  const cost = resolveX(ability.cost.mana, chosenX ?? 0);
+  let resolvedMana = effectiveActivationManaCost(
+    trace.state,
+    action.player,
+    action.oid,
+    ability,
+    chosenX ?? 0,
+    action.targets,
+  );
+  let paidExileCard: Card | undefined;
+  if (ability.cost.exileCreatureFromGraveyardAndPayManaCost === true) {
+    const exiledOid = action.exiledFromGraveyard?.[0];
+    const exiledObj = exiledOid === undefined ? undefined : lookupObject(trace.state.objects, exiledOid);
+    if (exiledObj === undefined || exiledObj.card.kind !== 'creature') {
+      throw new IllegalActionError(action, 'missing creature card to exile from graveyard');
+    }
+    paidExileCard = exiledObj.card;
+    resolvedMana = { ...exiledObj.card.manaCost, hasX: false };
+  }
+  const cost = settlePhyrexian(resolvedMana, action.lifePaid ?? []);
+  if (cost === null) throw new IllegalActionError(action, 'invalid Phyrexian life payment');
   const plan = planPayment(trace.state, action.player, cost, undefined, [
     ...(ability.cost.tapSelf ? [action.oid] : []),
     ...(action.taps ?? []),
   ]);
   if (plan === null) throw new IllegalActionError(action, 'cannot pay the mana cost');
-  const manaPaid = executePayment(trace, action.player, cost, plan);
-  const paid =
-    ability.cost.payLife === undefined ? manaPaid : loseLife(manaPaid, action.player, ability.cost.payLife);
+  let manaPaid = executePayment(trace, action.player, cost, plan);
+  const equipAltCost = ability.attach?.equipCostAlternative;
+  if (equipAltCost !== undefined) {
+    if (
+      equipAltCost.kind === 'discardCard' ||
+      (equipAltCost.kind === 'payManaOrDiscardCard' &&
+        cost.generic === 0 &&
+        cost.W === 0 &&
+        cost.U === 0 &&
+        cost.B === 0 &&
+        cost.R === 0 &&
+        cost.G === 0)
+    ) {
+      const hand = manaPaid.state.players[action.player].hand;
+      if (hand.length > 0) {
+        manaPaid = discardFromHand(manaPaid, action.player, [hand[0]!], null);
+      }
+    } else if (equipAltCost.kind === 'removeCounter') {
+      const eqObj = getObject(manaPaid.state, action.oid);
+      const nextCounters = addCounters(eqObj.counters, equipAltCost.counter, -1);
+      manaPaid = withState(manaPaid, {
+        ...manaPaid.state,
+        objects: withObjects(manaPaid.state.objects, { [action.oid]: { ...eqObj, counters: nextCounters } }),
+      });
+    }
+  }
+  const totalLifePaid = (ability.cost.payLife ?? 0) + 2 * (action.lifePaid ?? []).length;
+  const paid = totalLifePaid === 0 ? manaPaid : loseLife(manaPaid, action.player, totalLifePaid);
   let tapped = ability.cost.tapSelf ? tapObject(paid, action.oid) : paid;
   // CR 601.2h/602.2b: the whole chosen cohort is a cost, so it is tapped now,
   // before the ability reaches the stack or either player receives priority.
@@ -1129,13 +1714,24 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   if (isLoyaltyAbility(ability)) {
     const object = getObject(tapped.state, action.oid);
     const counters = addCounters(object.counters, 'loyalty', loyaltyCostChange(ability.loyaltyCost, chosenX));
+    const prevLoyalty = tapped.state.turn.loyaltyActivatedThisTurn ?? [];
     const state: GameState = {
       ...tapped.state,
+      turn: {
+        ...tapped.state.turn,
+        loyaltyActivatedThisTurn: prevLoyalty.includes(action.player)
+          ? prevLoyalty
+          : [...prevLoyalty, action.player],
+      },
       objects: withObjects(tapped.state.objects, {
         [action.oid]: {
           ...object,
           counters,
           loyaltyActivatedTurn: tapped.state.turn.number,
+          loyaltyActivationsThisTurn:
+            object.loyaltyActivatedTurn === tapped.state.turn.number
+              ? (object.loyaltyActivationsThisTurn ?? 1) + 1
+              : 1,
         },
       }),
     };
@@ -1151,7 +1747,92 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   if (removedCounter !== undefined) {
     tapped = removeCounters(tapped, action.oid, removedCounter.counter, removedCounter.count).trace;
   }
-  if (ability.activateOnlyOnceEachTurn === true) {
+  let removedAllCountersCount: number | undefined;
+  if (ability.cost.removeAllCounters !== undefined) {
+    const count = counterCount(getObject(tapped.state, action.oid).counters, ability.cost.removeAllCounters);
+    removedAllCountersCount = count;
+    if (count > 0) {
+      tapped = removeCounters(tapped, action.oid, ability.cost.removeAllCounters, count).trace;
+    }
+  }
+  let removedAnyCount: number | undefined;
+  if (ability.cost.removeAnyNumberCounters !== undefined) {
+    const available = counterCount(
+      getObject(tapped.state, action.oid).counters,
+      ability.cost.removeAnyNumberCounters,
+    );
+    if (available > 0) {
+      tapped = removeCounters(tapped, action.oid, ability.cost.removeAnyNumberCounters, available).trace;
+      removedAnyCount = available;
+    }
+  }
+  const removeCtrl = ability.cost.removeCounterFromControlledCreature;
+  if (removeCtrl !== undefined) {
+    const bearerOid = tapped.state.battlefield.find(
+      (cOid) =>
+        controllerOf(tapped.state, cOid) === action.player &&
+        isCreatureObject(tapped.state, cOid) &&
+        counterCount(getObject(tapped.state, cOid).counters, removeCtrl.counter) >= removeCtrl.count,
+    );
+    if (bearerOid !== undefined) {
+      tapped = removeCounters(tapped, bearerOid, removeCtrl.counter, removeCtrl.count).trace;
+    }
+  }
+  const removeOneOrMore = ability.cost.removeOneOrMoreCounters;
+  if (removeOneOrMore !== undefined) {
+    if (removeOneOrMore.from === 'self') {
+      const avail = counterCount(getObject(tapped.state, action.oid).counters, removeOneOrMore.counter);
+      const countToRemove = Math.min(avail, Math.max(1, action.x ?? 1));
+      if (countToRemove > 0) {
+        tapped = removeCounters(tapped, action.oid, removeOneOrMore.counter, countToRemove).trace;
+      }
+    } else {
+      let remaining = Math.max(1, action.x ?? 1);
+      for (const cOid of tapped.state.battlefield) {
+        if (remaining <= 0) break;
+        if (controllerOf(tapped.state, cOid) !== action.player || !isCreatureObject(tapped.state, cOid))
+          continue;
+        const avail = counterCount(getObject(tapped.state, cOid).counters, removeOneOrMore.counter);
+        const take = Math.min(avail, remaining);
+        if (take > 0) {
+          tapped = removeCounters(tapped, cOid, removeOneOrMore.counter, take).trace;
+          remaining -= take;
+        }
+      }
+    }
+  }
+  if (ability.cost.millSelf !== undefined) {
+    tapped = millCards(tapped, action.player, ability.cost.millSelf);
+  }
+  if (ability.cost.payEnergy !== undefined) {
+    tapped = spendEnergy(tapped, action.player, ability.cost.payEnergy);
+  }
+  if (ability.cost.exertSelf === true) {
+    const object = getObject(tapped.state, action.oid);
+    const incarnation = object.incarnation ?? 0;
+    const turnExerted = tapped.state.turn.exertedThisTurn ?? [];
+    tapped = withState(tapped, {
+      ...tapped.state,
+      objects: withObjects(tapped.state.objects, {
+        [action.oid]: { ...object, skipsUntapOf: action.player },
+      }),
+      turn: {
+        ...tapped.state.turn,
+        exertedThisTurn: turnExerted.some(
+          (entry) => entry.oid === action.oid && entry.incarnation === incarnation,
+        )
+          ? turnExerted
+          : [...turnExerted, { oid: action.oid, incarnation }],
+      },
+    });
+    tapped = emit(tapped, {
+      type: 'creatureExerted',
+      player: action.player,
+      oid: action.oid,
+      incarnation,
+    });
+  }
+  if (ability.activateOnlyOnceEachTurn === true || ability.boast === true) {
     const object = getObject(tapped.state, action.oid);
     tapped = withState(tapped, {
       ...tapped.state,
@@ -1173,12 +1854,18 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   // differently, and paying every cost before `pushAbility` is what makes the
   // order unobservable. `discardFromHand` is the same move CR 701.8 makes when
   // an effect discards, because a discard is a discard however it was reached.
+  const discarded =
+    ability.cost.discardHand === true
+      ? discardFromHand(tapped, action.player, [...playerOf(tapped.state, action.player).hand], null)
+      : ability.cost.discardSelf === true
+        ? discardFromHand(tapped, action.player, [action.oid], null)
+        : action.discards === undefined || action.discards.length === 0
+          ? tapped
+          : discardFromHand(tapped, action.player, action.discards, null);
   const spent =
-    ability.cost.discardSelf === true
-      ? discardFromHand(tapped, action.player, [action.oid], null)
-      : action.discards === undefined || action.discards.length === 0
-        ? tapped
-        : discardFromHand(tapped, action.player, action.discards, null);
+    ability.cost.discardSelf === true && isCyclingFamilyAbility(ability)
+      ? emit(discarded, { type: 'cardCycled', player: action.player, oid: action.oid })
+      : discarded;
   const onlyPaidDiscard = action.discards?.length === 1 ? action.discards[0] : undefined;
   const paidDiscardManaValue =
     onlyPaidDiscard === undefined ? undefined : cardManaValue(getObject(tapped.state, onlyPaidDiscard).card);
@@ -1188,6 +1875,9 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     onlyPaidPermanent === undefined ? undefined : powerOf(spent.state, onlyPaidPermanent);
   const paidSacrificeToughness =
     onlyPaidPermanent === undefined ? undefined : toughnessOf(spent.state, onlyPaidPermanent);
+  const paidSacrificeSubtypes =
+    onlyPaidPermanent === undefined ? undefined : characteristicsOf(spent.state, onlyPaidPermanent).subtypes;
+  const sourceLinkedExile = getObject(spent.state, action.oid).linkedExile;
   // The named permanents leave before the source does, which keeps the rule
   // above whole: everything that needed the source to still be a permanent has
   // happened by the time it goes. Each is a zone change and nothing more, for
@@ -1199,7 +1889,65 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     );
     return ability.cost.sacrificeSelf ? sacrificePermanent(eaten, action.oid, action.player) : eaten;
   });
-  const exiled = ability.cost.exileSelf ? moveObject(given, action.oid, 'exile') : given;
+  let exiled = ability.cost.exileSelf ? moveObject(given, action.oid, 'exile') : given;
+  if (ability.cost.returnSelfToOwnerHand === true) {
+    exiled = moveObject(exiled, action.oid, 'hand');
+  }
+  if (ability.cost.returnLandSubtypeToHand !== undefined) {
+    const subtype = ability.cost.returnLandSubtypeToHand;
+    const landOid = exiled.state.battlefield.find(
+      (candidate) =>
+        controllerOf(exiled.state, candidate) === action.player &&
+        hasSubtype(exiled.state, candidate, subtype),
+    );
+    if (landOid !== undefined) {
+      exiled = moveObject(exiled, landOid, 'hand');
+    }
+  }
+  if (ability.cost.putCounterOnSelf !== undefined) {
+    exiled = placeCounters(
+      exiled,
+      action.oid,
+      ability.cost.putCounterOnSelf.counter,
+      ability.cost.putCounterOnSelf.count,
+      action.player,
+    );
+  }
+  if (ability.cost.returnControlledPermanentsToHand !== undefined) {
+    const { count, cardType } = ability.cost.returnControlledPermanentsToHand;
+    const bounceable = exiled.state.battlefield
+      .filter(
+        (candidate) =>
+          controllerOf(exiled.state, candidate) === action.player &&
+          hasCardType(exiled.state, candidate, cardType),
+      )
+      .slice(0, count);
+    for (const bounced of bounceable) {
+      exiled = moveObject(exiled, bounced, 'hand');
+    }
+  }
+  if (ability.cost.removeXCountersFromControlledCreatures !== undefined && (action.x ?? 0) > 0) {
+    const counterKind = ability.cost.removeXCountersFromControlledCreatures;
+    let remaining = action.x ?? 0;
+    for (const candidate of [...exiled.state.battlefield]) {
+      if (remaining <= 0) break;
+      if (
+        controllerOf(exiled.state, candidate) !== action.player ||
+        !hasCardType(exiled.state, candidate, 'creature')
+      ) {
+        continue;
+      }
+      const obj = getObject(exiled.state, candidate);
+      const avail = obj.counters[counterKind] ?? 0;
+      if (avail <= 0) continue;
+      const take = Math.min(avail, remaining);
+      exiled = removeCounters(exiled, candidate, counterKind, take).trace;
+      remaining -= take;
+    }
+  }
+  for (const cardOid of [...(action.exiledFromGraveyard ?? [])].sort()) {
+    exiled = moveObject(exiled, cardOid, 'exile');
+  }
   const stackPayment =
     ability.cost.exileControlledInstantOrSorcerySpell === true ? action.targets[0] : undefined;
   const stackPaid =
@@ -1223,7 +1971,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     action.mode ?? null,
     resolutionTargets,
     sourceCharacteristics,
-    chosenX,
+    removedAllCountersCount ?? removedAnyCount ?? chosenX,
     sourceBattlefieldIncarnation,
     sourceCard,
     action.multiTargets,
@@ -1231,6 +1979,9 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     paidSacrificePower,
     paidSacrificeToughness,
     paidDiscardManaValue,
+    paidSacrificeSubtypes,
+    sourceLinkedExile,
+    paidExileCard,
   );
   return retainPriority(pushed, action.player);
 }
@@ -1247,6 +1998,86 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
  * for its own declaration. So the log of a sequenced attack is the log of the
  * same attack declared in one go, event for event.
  */
+function eligibleExertAttackers(state: GameState, attacks: readonly Attack[]): readonly ObjectId[] {
+  const exertedThisTurn = state.turn.exertedThisTurn ?? [];
+  const eligible: ObjectId[] = [];
+  for (const attack of attacks) {
+    const object = lookupObject(state.objects, attack.oid);
+    if (object === undefined || object.zone !== 'battlefield') continue;
+    const incarnation = object.incarnation ?? 0;
+    const alreadyExertedThisTurn = exertedThisTurn.some(
+      (entry) => entry.oid === attack.oid && entry.incarnation === incarnation,
+    );
+    const canExert = abilitiesOf(state, attack.oid).some(
+      (ability) =>
+        ability.kind === 'exertOnAttack' &&
+        (ability.onlyIfNotExertedThisTurn !== true || !alreadyExertedThisTurn),
+    );
+    if (canExert) eligible.push(attack.oid);
+  }
+  return eligible;
+}
+
+function onChooseExert(trace: Trace, player: PlayerId, exert: boolean): Trace {
+  const pending = trace.state.combat.pendingExerts ?? [];
+  const [oid, ...rest] = pending;
+  if (oid === undefined) throw new Error('onChooseExert: no attacker awaiting exert choice');
+  let current = trace;
+  const exerted = [...(trace.state.combat.exertedThisDeclaration ?? [])];
+  if (exert) {
+    const object = getObject(current.state, oid);
+    const incarnation = object.incarnation ?? 0;
+    const turnExerted = current.state.turn.exertedThisTurn ?? [];
+    current = withState(current, {
+      ...current.state,
+      objects: withObjects(current.state.objects, {
+        [oid]: { ...object, skipsUntapOf: player },
+      }),
+      turn: {
+        ...current.state.turn,
+        exertedThisTurn: turnExerted.some((entry) => entry.oid === oid && entry.incarnation === incarnation)
+          ? turnExerted
+          : [...turnExerted, { oid, incarnation }],
+      },
+    });
+    exerted.push(oid);
+  }
+  if (rest.length > 0) {
+    return withState(current, {
+      ...current.state,
+      combat: {
+        ...current.state.combat,
+        pendingExerts: rest,
+        exertedThisDeclaration: exerted,
+      },
+    });
+  }
+  const {
+    pendingExerts: _done,
+    exertedThisDeclaration: _doneExerted,
+    ...finishedCombat
+  } = current.state.combat;
+  let finished = withState(current, {
+    ...current.state,
+    combat: finishedCombat,
+  });
+  finished = emit(finished, {
+    type: 'attackersDeclared',
+    player,
+    attacks: finished.state.combat.attacks,
+  });
+  for (const exertedOid of exerted) {
+    const incarnation = lookupObject(finished.state.objects, exertedOid)?.incarnation ?? 0;
+    finished = emit(finished, {
+      type: 'creatureExerted',
+      player,
+      oid: exertedOid,
+      incarnation,
+    });
+  }
+  return givePriority(finished, player);
+}
+
 function onDeclareAttackers(
   trace: Trace,
   player: PlayerId,
@@ -1260,15 +2091,42 @@ function onDeclareAttackers(
   }
   const { attacksSettled: _answered, ...finished } = combat;
   const attackedPlayers = trace.state.turn.playersWhoAttackedWithCreatureThisTurn;
+  const priorAttacked = trace.state.turn.attackedThisTurn ?? [];
+  const newlyAttacked = attacks
+    .map((attack) => {
+      const creature = lookupObject(trace.state.objects, attack.oid);
+      return { oid: attack.oid, incarnation: creature?.incarnation ?? 0 };
+    })
+    .filter(
+      (entry) =>
+        !priorAttacked.some(
+          (existing) => existing.oid === entry.oid && existing.incarnation === entry.incarnation,
+        ),
+    );
+  const attackedThisTurn = newlyAttacked.length === 0 ? priorAttacked : [...priorAttacked, ...newlyAttacked];
+  const combatAttackers = attacks.map((attack) => {
+    const creature = lookupObject(trace.state.objects, attack.oid);
+    return { oid: attack.oid, incarnation: creature?.incarnation ?? 0 };
+  });
+  const prevCounts = trace.state.turn.attackersDeclaredCountThisTurn ?? ([0, 0] as const);
+  const nextCounts: readonly [number, number] =
+    player === 0
+      ? [prevCounts[0] + attacks.length, prevCounts[1]]
+      : [prevCounts[0], prevCounts[1] + attacks.length];
   const state: GameState = {
     ...trace.state,
     combat: finished,
     turn:
-      attacks.length === 0 || attackedPlayers.includes(player)
-        ? trace.state.turn
+      attacks.length === 0
+        ? { ...trace.state.turn, attackedThisCombat: [] }
         : {
             ...trace.state.turn,
-            playersWhoAttackedWithCreatureThisTurn: [...attackedPlayers, player],
+            attackedThisCombat: combatAttackers,
+            ...(attackedPlayers.includes(player)
+              ? {}
+              : { playersWhoAttackedWithCreatureThisTurn: [...attackedPlayers, player] }),
+            ...(newlyAttacked.length === 0 ? {} : { attackedThisTurn }),
+            attackersDeclaredCountThisTurn: nextCounts,
           },
   };
   let paid = withState(trace, state);
@@ -1276,6 +2134,22 @@ function onDeclareAttackers(
     const payment = planPayment(trace.state, player, declarationCost);
     if (payment === null) throw new Error('onDeclareAttackers: validated attack tax became unpayable');
     paid = executePayment(paid, player, declarationCost, payment);
+  }
+  const pendingExerts = eligibleExertAttackers(paid.state, attacks);
+  if (pendingExerts.length > 0) {
+    const tapped = tapAttackers(paid, attacks);
+    return withState(tapped, {
+      ...withTurn(tapped.state, {
+        priority: null,
+        awaiting: 'exertChoice',
+        awaitingPlayer: player,
+      }),
+      combat: {
+        ...tapped.state.combat,
+        pendingExerts,
+        exertedThisDeclaration: [],
+      },
+    });
   }
   const declared = emit(paid, { type: 'attackersDeclared', player, attacks });
   const tapped = tapAttackers(declared, attacks);
@@ -1320,8 +2194,30 @@ function onDeclareBlockers(
     return withState(trace, { ...trace.state, combat });
   }
   const { blocksSettled: _answered, blockerAttacksSettled: _answeredAttacks, ...combat } = inProgress;
-  const state: GameState = { ...trace.state, combat };
-  const declared = emit(withState(trace, state), { type: 'blockersDeclared', player, blocks });
+  const priorBlocked = trace.state.turn.blockedThisTurn ?? [];
+  const newlyBlocked = blocks
+    .flatMap((block) => block.blockers)
+    .map((blocker) => ({
+      oid: blocker,
+      incarnation: getObject(trace.state, blocker).incarnation ?? 0,
+    }))
+    .filter((entry) => !priorBlocked.some((p) => p.oid === entry.oid && p.incarnation === entry.incarnation));
+  const state: GameState = {
+    ...trace.state,
+    combat,
+    ...(newlyBlocked.length === 0
+      ? {}
+      : { turn: { ...trace.state.turn, blockedThisTurn: [...priorBlocked, ...newlyBlocked] } }),
+  };
+  const uniqueBlockers = [...new Set(blocks.flatMap((block) => block.blockers))];
+  const blockCost = blockTaxCost(state, player, uniqueBlockers.length, uniqueBlockers);
+  let blockPaid = withState(trace, state);
+  if (blockCost !== null) {
+    const payment = planPayment(state, player, blockCost);
+    if (payment === null) throw new Error('onDeclareBlockers: validated block tax became unpayable');
+    blockPaid = executePayment(blockPaid, player, blockCost, payment);
+  }
+  const declared = emit(blockPaid, { type: 'blockersDeclared', player, blocks });
   const active = declared.state.turn.active;
   if (attackersNeedingOrder(declared.state).length > 0) {
     return withState(
@@ -1498,10 +2394,36 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onChoosePluralTarget(trace, action);
     case 'allocateDividedDamage':
       return onAllocateDividedDamage(trace, action);
+    case 'activateMomir':
+      return retainPriority(activateMomir(trace, action), action.player);
+    case 'activateJhoira':
+      return retainPriority(activateJhoira(trace, action), action.player);
+    case 'suspendCard':
+      return retainPriority(suspendCard(trace, action), action.player);
+    case 'foretellCard':
+      return retainPriority(foretellCard(trace, action), action.player);
+    case 'castMorph':
+      return retainPriority(castMorph(trace, action), action.player);
+    case 'turnFaceUp':
+      return retainPriority(turnFaceUp(trace, action), action.player);
+    case 'unlockDoor':
+      return retainPriority(unlockDoor(trace, action), action.player);
+    case 'activateNinjutsu':
+      return retainPriority(activateNinjutsu(trace, action), action.player);
+    case 'answerEntryRevealSubtype':
+      return finishEntryAnswer(trace, answerEntryRevealSubtype(trace, action.reveal));
     case 'activateManaAbility': {
       const produced =
         trace.state.pendingManaCombination === undefined
-          ? activateManaSource(trace, action.player, action.oid, action.color, action.abilityIndex)
+          ? activateManaSource(
+              trace,
+              action.player,
+              action.oid,
+              action.color,
+              action.abilityIndex,
+              action.taps,
+              action.sacrifices,
+            )
           : continueManaCombination(
               trace,
               action.player,
@@ -1512,6 +2434,72 @@ function applyAction(trace: Trace, action: Action): Trace {
     }
     case 'chooseManaColor':
       return onChooseManaColor(trace, action);
+    case 'chooseProtectionColor':
+      return finishResolution(answerProtectionColor(trace, action.player, action.color));
+    case 'chooseBasicLandType':
+      return finishResolution(answerBasicLandType(trace, action.player, action.landType));
+    case 'chooseGrantKeyword':
+      return finishResolution(answerGrantKeyword(trace, action.player, action.keyword));
+    case 'chooseDredge':
+      return finishResolution(answerDredge(trace, action.player, action.oid));
+    case 'chooseDamageSource':
+      return finishResolution(answerDamageSource(trace, action.player, action.oid));
+    case 'chooseTapOrUntap':
+      return finishResolution(answerTapOrUntap(trace, action.choice));
+    case 'answerResolutionChoice':
+      return finishResolution(answerResolutionChoice(trace, action.player, action.option));
+    case 'adjustCounterKind':
+      return finishResolution(
+        answerCounterKindAdjustment(trace, action.oid, action.counter, action.direction),
+      );
+    case 'payEnergy':
+      return finishResolution(answerPayEnergy(trace, action.player, action.amount));
+    case 'payXReveal':
+      return finishResolution(answerPayXReveal(trace, action.player, action.x));
+    case 'crewVehicle': {
+      const vehicle = characteristicsOf(trace.state, action.oid);
+      const vehicleObj = getObject(trace.state, action.oid);
+      const sourceLinkedExile = vehicleObj.linkedExile;
+      let crewed = trace;
+      if (action.loyaltySourceOid !== undefined) {
+        crewed = removeCounters(crewed, action.loyaltySourceOid, 'loyalty', 1).trace;
+      } else {
+        for (const crewOid of [...action.crewOids].sort()) {
+          crewed = tapObject(crewed, crewOid);
+          crewed = emit(crewed, {
+            type: 'creatureCrewedVehicle',
+            crewOid,
+            vehicleOid: action.oid,
+          });
+        }
+      }
+      const pushed = pushAbility(
+        crewed,
+        action.player,
+        action.oid,
+        -1,
+        null,
+        [],
+        {
+          colors: [...vehicle.colors],
+          subtypes: [...vehicle.subtypes],
+          keywords: [...vehicle.keywords],
+        },
+        null,
+        vehicleObj.incarnation ?? 0,
+        copiableCardOf(vehicleObj),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        sourceLinkedExile,
+      );
+      return retainPriority(pushed, action.player);
+    }
+    case 'chooseLinkedExileCreature':
+      return finishResolution(answerLinkedExileCreatureChoice(trace, action.oid));
     case 'activateAbility':
       return onActivateAbility(trace, action);
     case 'chooseTriggerMode':
@@ -1520,12 +2508,14 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onChooseTriggerTargets(trace, action);
     case 'answerOptionalTrigger':
       return onAnswerOptionalTrigger(trace, action);
+    case 'answerMiracleReveal':
+      return answerMiracleReveal(trace, action.reveal);
     case 'answerMay':
       return onAnswerMay(trace, action);
     case 'answerUnless':
       return onAnswerUnless(trace, action);
     case 'declineFreeCast':
-      return declineFreeCast(trace);
+      return finishResolution(declineFreeCast(trace));
     case 'keepLegend':
       return onKeepLegend(trace, action);
     case 'chooseCommanderReturn': {
@@ -1561,10 +2551,20 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onChooseFromGraveyard(trace, action);
     case 'chooseFromBattlefield':
       return onChooseFromBattlefield(trace, action);
+    case 'chooseSoulbondPair':
+      return onChooseSoulbondPair(trace, action);
     case 'choosePopulateToken':
       return onChoosePopulateToken(trace, action);
     case 'sacrificePermanent':
       return onSacrificePermanent(trace, action);
+    case 'chooseOptionalSacrifice':
+      return finishResolution(answerOptionalSacrifice(trace, action.oid));
+    case 'choosePermanentToKeep':
+      return finishResolution(answerPermanentToKeep(trace, action.oid));
+    case 'assignPermanentToPile':
+      return answerPermanentPileAssignment(trace, action.pile);
+    case 'chooseSacrificePile':
+      return finishResolution(answerSacrificePile(trace, action.pile));
     case 'choosePermanentToUntap':
       return onChoosePermanentToUntap(trace, action);
     case 'chooseProliferate':
@@ -1585,14 +2585,22 @@ function applyAction(trace: Trace, action: Action): Trace {
       return onChooseEntryOptionalCounter(trace, action);
     case 'chooseEntryPayLife':
       return onChooseEntryPayLife(trace, action);
+    case 'chooseEntryLandSacrifice':
+      return onChooseEntryLandSacrifice(trace, action);
     case 'chooseEntryPlayer':
       return onChooseEntryPlayer(trace, action);
+    case 'chooseEntryCreatureType':
+      return onChooseEntryCreatureType(trace, action);
+    case 'chooseEntryBasicLandType':
+      return onChooseEntryBasicLandType(trace, action);
     case 'chooseEntryColors':
       return onChooseEntryColors(trace, action);
     case 'chooseEntryAuraHost':
       return onChooseEntryAuraHost(trace, action);
     case 'chooseEntryTimestampNext':
       return onChooseEntryTimestampNext(trace, action);
+    case 'chooseTriggerNext':
+      return onChooseTriggerNext(trace, action);
     case 'allocateDamagePrevention':
       return onAllocateDamagePrevention(trace, action);
     case 'chooseDiscards':
@@ -1609,11 +2617,29 @@ function applyAction(trace: Trace, action: Action): Trace {
         })),
         action.settled ?? eligibleAttackers(trace.state).length,
       );
+    case 'chooseExert':
+      return onChooseExert(trace, action.player, action.exert);
     case 'declareBlockers': {
       const reason = validateBlockDeclaration(trace.state, action.player, action);
       if (reason !== null) throw new IllegalActionError(action, reason);
+      const recordedPairs = [
+        ...(trace.state.turn.blockedPairsThisTurn ?? []),
+        ...action.blocks.map((assignment) => ({
+          attackerOid: assignment.attacker,
+          attackerIncarnation: lookupObject(trace.state.objects, assignment.attacker)?.incarnation ?? 0,
+          blockerOid: assignment.blocker,
+          blockerIncarnation: lookupObject(trace.state.objects, assignment.blocker)?.incarnation ?? 0,
+        })),
+      ];
+      const withPairs =
+        action.blocks.length === 0
+          ? trace
+          : withState(trace, {
+              ...trace.state,
+              turn: { ...trace.state.turn, blockedPairsThisTurn: recordedPairs },
+            });
       return onDeclareBlockers(
-        trace,
+        withPairs,
         action.player,
         groupBlocks(action.blocks),
         action.settled ?? eligibleBlockers(trace.state).length,
@@ -1647,10 +2673,16 @@ export function reduce(state: GameState, action: Action): ReduceResult {
     answers = [...redirect.answers, action.returnToCommand];
     action = redirect.action;
   }
+  const watched = action.type === 'concede' ? { run: null } : watchForcedRun(state, pendingDecision(state));
+  if ('drawn' in watched) return { state: watched.drawn, events: watched.events };
   try {
     const applied = applyAction({ ...beginTrace(state), commanderRedirectAnswers: answers }, action);
     const settled = settle(applied);
-    return { state: settled.state, events: settled.events };
+    const { forcedRun: _previous, ...next } = settled.state;
+    return {
+      state: watched.run === null ? next : { ...next, forcedRun: watched.run },
+      events: settled.events,
+    };
   } catch (choice) {
     if (!(choice instanceof CommanderZoneChoice) || state.commander === undefined) throw choice;
     // Re-run the immutable transaction only once all replacements have answers.

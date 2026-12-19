@@ -32,13 +32,14 @@ import {
   StaticScopeFilterSchema,
   StaticBundleModificationSchema,
   StaticModificationSchema as StaticModificationWithoutTriggeredAbilitySchema,
-  staticModificationsWithTriggeredAbility,
-  layeredStaticModificationsWithTriggeredAbility,
+  staticModificationsWithGrantedAbilities,
+  layeredStaticModificationsWithGrantedAbilities,
 } from './ability-shape';
+import { FilteredCountSchema, isLiteralAmount } from './amount';
 import { canonicalJson } from './canonical-json';
-import { CardFilterSchema } from './card-filter';
+import { CardFilterSchema, type CardFilter } from './card-filter';
 import { mana, manaValue, ManaCostSchema } from './mana';
-import { ModesSchema } from './modal';
+import { ModeRangeSchema, ModesSchema } from './modal';
 import type { Modes } from './modal';
 import { ConditionSchema } from './condition';
 import { StructuredTriggerSchema } from './structured-trigger';
@@ -57,6 +58,7 @@ import {
   COLORS,
   ColorSchema,
   EngineStaticScopeSchema,
+  KeywordSchema,
   ModelTriggerConditionSchema,
   StaticGameRuleSchema,
   StaticPlayerRuleSchema,
@@ -102,15 +104,17 @@ export {
   AttackAdmissionSchema,
   CombatModificationSchema,
   DamagePreventionModificationSchema,
+  TransformModificationSchema,
   StaticBundleModificationSchema,
 } from './ability-shape';
-export { RemoveCounterCostSchema } from './ability-shape';
+export { ExileFromGraveyardCostSchema, RemoveCounterCostSchema } from './ability-shape';
 export type {
   ActivationCost,
   ActivationCostInput,
   LoyaltyCost,
   Attach,
   ModelAttach,
+  ExileFromGraveyardCost,
   RemoveCounterCost,
   SacrificeOther,
   SacrificeMatching,
@@ -120,6 +124,7 @@ export type {
   AttackAdmission,
   CombatModification,
   DamagePreventionModification,
+  TransformModification,
   StaticBundleModification,
 } from './ability-shape';
 
@@ -170,6 +175,28 @@ export type {
  * mean unconditional; `abilities.ts` (kernel) normalizes with `?? null` at
  * its one read site rather than asking every producer to write the key.
  */
+/** CR 602.2b / 601.2f: generic mana reduction on an activated ability. */
+export const ActivationCostReductionSchema = z
+  .strictObject({
+    amount: z.int().min(1).max(20),
+    condition: ConditionSchema.optional(),
+    forEach: FilteredCountSchema.optional(),
+    /** CR 602.2b: equip/activation costs less if it targets a colorless creature (Ghostfire Blade). */
+    ifTargetsColorlessCreature: z.literal(true).optional(),
+  })
+  .refine(
+    (reduction) =>
+      [reduction.condition, reduction.forEach, reduction.ifTargetsColorlessCreature].filter(
+        (v) => v !== undefined,
+      ).length === 1,
+    {
+      message:
+        'an activation cost reduction names exactly one of condition, forEach, and ifTargetsColorlessCreature',
+    },
+  );
+
+export type ActivationCostReduction = z.infer<typeof ActivationCostReductionSchema>;
+
 function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
   return abilitiesOver(
     CardEffectSchema,
@@ -178,21 +205,54 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       attach: AttachSchema.optional(),
       loyaltyCost: LoyaltyCostSchema.optional(),
       regenerateSelf: z.literal(true).optional(),
+      printedRegenerationReminder: z.literal(true).optional(),
+      printedRegenerationReference: z.enum(['thisCreature', 'cardNameBeforeComma']).optional(),
+      /** Printed inline Phyrexian mana payment gloss when the pip appears in the activation cost. */
+      printedPhyrexianReminder: z.literal(true).optional(),
       activateOnlyWhileAttacking: z.literal(true).optional(),
+      /** CR 602.1b: "Activate only during your turn." */
+      activateOnlyDuringYourTurn: z.literal(true).optional(),
+      /** CR 602.1b: "Activate only if [condition]." */
+      activateOnlyIf: ConditionSchema.optional(),
+      /** CR 602.2: "Only your opponents may activate this ability." (Soul Ransom). */
+      onlyOpponentsMayActivate: z.literal(true).optional(),
       /** Engine-only CR 602.1b timing restriction shared by scavenge and future abilities. */
       activateOnlyAsSorcery: z.literal(true).optional(),
-      /** Printed reminder for a targeted mana-producing activation that uses the stack. */
-      activateOnlyAsInstantReminder: z.literal(true).optional(),
+      instantOrSorceryCastThisTurn: z.literal(true).optional(),
+      activateOnlyIfHandSizeAtMost: z.int().min(0).max(7).optional(),
+      /** Engine-only CR 602.1b condition: activate only if this creature's power is at least N. */
+      activateOnlyIfPowerAtLeast: z.int().min(1).optional(),
+      /** CR 602.5b: activation legal only while the controller controls no creatures. */
+      activateOnlyIfControlNoCreatures: z.literal(true).optional(),
+      /** CR 107.3b: X is the mana value of the linked exiled card (Elite Arcanist). */
+      xEqualsLinkedExiledManaValue: z.literal(true).optional(),
+      /** Printed reminder for a mana-producing activation that cannot be auto-tapped during casting. */
+      activateOnlyAsInstantReminder: z.union([z.literal(true), z.literal('withMill')]).optional(),
+      printedAbilityWord: z
+        .string()
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
+        .optional(),
       /** Engine-only per-source activation limit. */
       activateOnlyOnceEachTurn: z.literal(true).optional(),
+      /** Engine-only per-source activation cap ("Activate no more than N times each turn."). */
+      activateMaxTimesPerTurn: z.int().min(1).max(10).optional(),
+      /** CR 602.2: "Any player may activate this ability." */
+      anyPlayerMayActivate: z.literal(true).optional(),
+      /** Engine-only CR 602.1b timing restriction: activate only during your upkeep. */
+      activateOnlyDuringYourUpkeep: z.literal(true).optional(),
       activationZone: z.enum(['graveyard', 'hand']).optional(),
+      /** Hand-authored presentation: suppress inline reminder on cycling/unearth/encore lines. */
+      omitKeywordReminder: z.literal(true).optional(),
       /** Hand-authored modern Oracle source reference for a permanent activation. */
       printedSourceReference: z
         .enum([
           'thisCard',
           'thisCreature',
           'thisArtifact',
+          'thisVehicle',
+          'thisEquipment',
           'thisEnchantment',
+          'thisAura',
           'thisLand',
           'cardNameBeforeComma',
         ])
@@ -210,17 +270,47 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       jaceArchitectProfile: z.enum(['attackDebuff', 'piles', 'searchAndCast']).optional(),
       /** CR 701.28: "Transform this creature." on a transforming double-faced creature. */
       transformSelf: z.literal(true).optional(),
+      /** CR 602.1b: "Activate only if <condition>." (e.g., Repeating Barrage's Raid). */
+      activateOnlyIfCondition: ConditionSchema.optional(),
+      /** CR 602.2b / 601.2f: engine-only generic mana reduction on this activated ability. */
+      costReduction: ActivationCostReductionSchema.optional(),
+      /** Printed exert reminder for an activated ability whose cost exerts its source. */
+      printedExertReminder: z.literal(true).optional(),
+      /** Printed reminder for keyword graveyard activations (Embalm, Eternalize). */
+      printedKeywordReminder: z.literal(true).optional(),
+      /** CR 702.142: Boast — activate only if this creature attacked this turn and only once each turn. */
+      boast: z.literal(true).optional(),
+      /** Printed reminder for a Boast activated ability. */
+      printedBoastReminder: z.literal(true).optional(),
     },
     {
       optional: OptionalTriggerSchema,
       event: StructuredTriggerSchema.optional(),
       interveningIf: ConditionSchema.optional(),
+      printedAlsoWhenSelfDies: z.literal(true).optional(),
+      printedEntersOrPutIntoGraveyard: z.literal(true).optional(),
+      /** Compound upkeep + cast-color-spell trigger (e.g. NPH Shrine cycle). */
+      alsoWhenYouCastColorSpell: ColorSchema.optional(),
+      /** "you may sacrifice it. If you do, ..." reflexive optional sacrifice cost. */
+      maySacrificeSelf: z.literal(true).optional(),
       targetChooser: z.literal('triggeringPlayer').optional(),
       spellColors: SpellColorsSchema.optional(),
       /** Engine-only structural refinement for a cast spell with at least two colors. */
       spellIsMulticolored: z.literal(true).optional(),
+      spellIsColorless: z.literal(true).optional(),
+      /** CR 700.6: watch only historic spells (artifacts, legendaries, and Sagas). */
+      spellIsHistoric: z.literal(true).optional(),
+      /** CR 702.33: watch only spells that were kicked. */
+      spellWasKicked: z.literal(true).optional(),
+      /** CR 700.6: when present on `enchantedPermanentLeavesBattlefield`, triggers only if the departed permanent was historic. */
+      ifHistoric: z.literal(true).optional(),
+      /** Source-faithful printing of "(Artifacts, legendaries, and Sagas are historic.)". */
+      printedHistoricReminder: z.literal(true).optional(),
       /** Tablet of the Guilds' closed source-choice/cast-color intersection. */
       spellSharesChosenColors: z.literal(true).optional(),
+      castCreatureSpellGainsBloodthirst: z
+        .strictObject({ subtype: z.string().min(1).max(40), count: z.int().min(1).max(20) })
+        .optional(),
       /** Engine-only widening of source combat damage to all source damage dealt to a player. */
       includesNoncombatDamage: z.literal(true).optional(),
       /**
@@ -229,14 +319,38 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
        * retain that caster. One flag keeps scope, origin, and referent atomic.
        */
       castFromGraveyardByAnyPlayer: z.literal(true).optional(),
+      /** CR 702.34a / Burning Vengeance: watch only your own casts from your graveyard. */
+      castFromGraveyard: z.literal(true).optional(),
+      /** CR 205.3m: matches cast spells that have this permanent's chosen creature type. */
+      castOfChosenCreatureType: z.literal(true).optional(),
+      /** Filter for `opponentDealtDamageByControlledSource`: matching colors and source kinds. */
+      damageSourceFilter: z
+        .strictObject({
+          colors: z.array(ColorSchema).min(1).max(5),
+          instantOrSorcerySpells: z.literal(true).optional(),
+          planeswalkers: z.literal(true).optional(),
+        })
+        .optional(),
       /**
        * Utvara Hellkite's atomic hand-authored refinement of the attack event
        * family. The validator binds it to selfAttacks and one token payload;
        * the kernel substitutes a controller/subtype scan for reflexivity.
        */
       attackingCreatureSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+      /** Engine-only attacker keyword exclusion for creatureAttacksYouOrPlaneswalkerYouControl. */
+      attackerExcludeKeyword: KeywordSchema.optional(),
+      /** Engine-only source color filter for opponentDealtDamageBySpellOrPlaneswalkerYouControl. */
+      damageSourceColors: z.array(ColorSchema).min(1).max(COLORS.length).optional(),
+      blockedCreatureKeyword: z.literal('flying').optional(),
       /** Basic land type read from the permanent-entry event. */
       landSubtype: BasicLandTypeSchema.optional(),
+      creatureSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+      /** CR 603.4 / 603.10a: "Whenever equipped creature dies, if it was a <Subtype>, ...". */
+      equippedCreatureSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
+      /** Printed "When" wording on a trigger condition whose default template prints "Whenever". */
+      printedWhen: z.literal(true).optional(),
+      /** Printed "At the beginning of each upkeep," wording on `beginningOfEachPlayersUpkeep`. */
+      printedEachUpkeep: z.literal(true).optional(),
       /**
        * Engine-only refinement of each-player upkeep: fire only when the active
        * player controls this creature Aura's live host, and retain that player.
@@ -251,6 +365,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       enchantedControllerDrawStepAdditionalDraw: z.literal(true).optional(),
       /** Engine-only opponent-only refinement of each-player upkeep. */
       triggeringPlayerIsOpponent: z.literal(true).optional(),
+      tappedLandIsNonbasic: z.literal(true).optional(),
       /** Engine-only CR 603.4 maximum over the retained upkeep player's hand. */
       triggeringPlayerHandAtMost: z.int().min(0).optional(),
       /** Desecration Demon's closed opponent-choice and conditional source update. */
@@ -267,9 +382,28 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
        * extra field, so source transcription cannot become a design lever.
        */
       printedSourceReference: z
-        .enum(['thisCreature', 'thisArtifact', 'thisEnchantment', 'thisAura', 'cardNameBeforeComma'])
+        .enum([
+          'thisCreature',
+          'thisArtifact',
+          'thisVehicle',
+          'thisEquipment',
+          'thisEnchantment',
+          'thisAura',
+          'thisSaga',
+          'thisLand',
+          'cardName',
+          'cardNameBeforeComma',
+          'cardNameBeforeCommaEnters',
+          'cardNameWithoutAlchemyPrefix',
+        ])
+        .optional(),
+      printedAbilityWord: z
+        .string()
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
         .optional(),
       effects: z.array(CardEffectSchema).max(3),
+      declinedEffects: z.array(CardEffectSchema).min(1).max(2).optional(),
+      printedKeyword: z.enum(['fabricate', 'extort']).optional(),
       /**
        * Engine-only CR 700.2 choice for a triggered ability (mtg-lab #145). The
        * controller picks one mode as the ability is put on the stack
@@ -278,9 +412,15 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
        * model ability schemas do not receive this field.
        */
       modes: ModesSchema.optional(),
+      /** CR 700.2: multi-mode range on a triggered ability (choose two / up to one / one or more). */
+      modeRange: ModeRangeSchema.optional(),
+      printedLandEntryStyle: z.enum(['reminder', 'sourcePronoun']).optional(),
+      landfallWithoutAbilityWord: z.literal(true).optional(),
       counterTriggeringSpellOrAbilityUnless: z
         .strictObject({
           cost: ManaCostSchema,
+          spellsOnly: z.literal(true).optional(),
+          discardCards: z.int().min(1).max(3).optional(),
         })
         .optional(),
       /**
@@ -302,8 +442,15 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       optionalControllerPayment: z
         .strictObject({
           cost: ManaCostSchema,
+          payLife: z.int().min(1).max(20).optional(),
         })
         .optional(),
+      /** Hand-authored optional discard ("you may discard a card. If you do, ...") gating a trigger's payload. */
+      optionalControllerDiscard: z.literal(1).optional(),
+      /** Hand-authored optional self-sacrifice ("you may sacrifice this ... If you do, ...") gating a trigger's payload. */
+      optionalSacrificeSelf: z.literal(true).optional(),
+      /** CR 700.2d: modal trigger whose chosen modes cannot repeat on the same battlefield incarnation. */
+      chooseOneNotYetChosen: z.literal(true).optional(),
       /** Azor's Elocutors' atomic upkeep placement and post-placement victory check. */
       putCounterThenWinAtThreshold: z
         .strictObject({ counter: CounterKindSchema, atLeast: z.int().min(1) })
@@ -330,6 +477,15 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
           }),
         })
         .optional(),
+      /**
+       * Owned-creature death return unless target opponent pays life (Athreos, God of Passage).
+       * Uses `controlledCreatureDies` as the death-event carrier; absent from model schemas.
+       */
+      returnOwnedCreatureUnlessOpponentPaysLife: z
+        .strictObject({
+          payLife: z.int().min(1),
+        })
+        .optional(),
       /** Search the City's inseparable linked top-five and matching-play profiles. */
       searchTheCityProfile: z.enum(['exileTopFive', 'matchingNameCompletion']).optional(),
       /** Guild Feud's targeted, ordered two-library creature contest. */
@@ -343,6 +499,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
        * `transformSelf`, so it is never a general trigger-design dimension.
        */
       lastTurnSpells: z.enum(['none', 'twoOrMoreByOnePlayer']).optional(),
+      /** CR 701.28g: face name matched by `selfTransformsInto` / `selfEntersOrTransformsInto`. */
+      transformsIntoName: z.string().min(1).max(80).optional(),
     },
     {
       enabledWhile: ConditionSchema.nullable().optional(),
@@ -350,9 +508,20 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       activeDuring: z.literal('turnsOtherThanYours').optional(),
       filter: StaticScopeFilterSchema.optional(),
       /** Engine-only source-faithful presentation for a self static on a creature. */
-      printedSubjectReference: z.enum(['thisCreature', 'cardNameBeforeComma']).optional(),
+      printedSubjectReference: z
+        .enum(['thisCreature', 'thisArtifact', 'thisVehicle', 'cardNameBeforeComma'])
+        .optional(),
       /** Hand-authored modern Oracle source reference for an in-hand replacement. */
       printedSourceReference: z.literal('thisCard').optional(),
+      printedReminder: z.union([z.literal(true), z.literal('aCreature')]).optional(),
+      printedStaticRunLength: z.int().min(2).optional(),
+      printedConditionalStaticRun: z.literal(true).optional(),
+      printedSubtypePlural: z.literal(true).optional(),
+      subtypeChosen: z.literal(true).optional(),
+      printedAbilityWord: z
+        .string()
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
+        .optional(),
     },
     staticModification,
     TriggerConditionSchema,
@@ -394,6 +563,70 @@ export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.o
         message: 'spellIsMulticolored is legal only on youCastSpell',
       });
     }
+    if (ability.spellIsHistoric === true && ability.condition !== 'youCastSpell') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['spellIsHistoric'],
+        message: 'spellIsHistoric is legal only on youCastSpell',
+      });
+    }
+    if (ability.spellWasKicked === true && ability.condition !== 'youCastSpell') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['spellWasKicked'],
+        message: 'spellWasKicked is legal only on youCastSpell',
+      });
+    }
+    if (
+      (ability.spellIsHistoric === true || ability.spellWasKicked === true) &&
+      (ability.spellColors !== undefined ||
+        ability.spellIsMulticolored === true ||
+        ability.spellIsColorless === true ||
+        ability.spellSharesChosenColors === true ||
+        ability.castFromGraveyardByAnyPlayer === true ||
+        ability.castFromGraveyard === true ||
+        (ability.spellIsHistoric === true && ability.spellWasKicked === true))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [ability.spellIsHistoric === true ? 'spellIsHistoric' : 'spellWasKicked'],
+        message: 'spellIsHistoric and spellWasKicked are complete refinements of youCastSpell',
+      });
+    }
+    if (
+      ability.spellIsColorless === true &&
+      (ability.condition !== 'youCastSpell' ||
+        ability.spellColors !== undefined ||
+        ability.spellIsMulticolored === true ||
+        ability.spellSharesChosenColors === true ||
+        ability.castFromGraveyardByAnyPlayer === true ||
+        ability.castFromGraveyard === true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['spellIsColorless'],
+        message: 'spellIsColorless is a complete refinement of youCastSpell',
+      });
+    }
+    if (
+      ability.castCreatureSpellGainsBloodthirst !== undefined &&
+      (ability.condition !== 'youCastSpell' ||
+        ability.effects.length > 0 ||
+        ability.optional !== undefined ||
+        ability.spellColors !== undefined ||
+        ability.spellIsMulticolored === true ||
+        ability.spellIsColorless === true ||
+        ability.spellSharesChosenColors === true ||
+        ability.castFromGraveyardByAnyPlayer === true ||
+        ability.castFromGraveyard === true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['castCreatureSpellGainsBloodthirst'],
+        message:
+          'castCreatureSpellGainsBloodthirst is the whole mandatory youCastSpell trigger and carries no other refinement or effect',
+      });
+    }
     if (ability.spellSharesChosenColors === true && ability.condition !== 'youCastSpell') {
       ctx.addIssue({
         code: 'custom',
@@ -425,11 +658,39 @@ export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.o
         message: 'castFromGraveyardByAnyPlayer is legal only on youCastSpell',
       });
     }
+    if (ability.blockedCreatureKeyword !== undefined && ability.condition !== 'selfBlocksCreature') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['blockedCreatureKeyword'],
+        message: 'blockedCreatureKeyword is legal only on selfBlocksCreature',
+      });
+    }
     if (ability.attackingCreatureSubtype !== undefined && ability.condition !== 'selfAttacks') {
       ctx.addIssue({
         code: 'custom',
         path: ['attackingCreatureSubtype'],
         message: 'attackingCreatureSubtype is legal only on selfAttacks',
+      });
+    }
+    if (ability.castFromGraveyard === true && ability.condition !== 'youCastSpell') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['castFromGraveyard'],
+        message: 'castFromGraveyard is legal only on youCastSpell',
+      });
+    }
+    if (
+      ability.castFromGraveyard === true &&
+      (ability.castFromGraveyardByAnyPlayer === true ||
+        ability.spellColors !== undefined ||
+        ability.spellIsMulticolored === true ||
+        ability.spellIsColorless === true ||
+        ability.spellSharesChosenColors === true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['castFromGraveyard'],
+        message: 'castFromGraveyard is a complete cast-event refinement',
       });
     }
     if (
@@ -482,6 +743,17 @@ export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.o
       });
     }
     if (
+      ability.returnOwnedCreatureUnlessOpponentPaysLife !== undefined &&
+      (ability.condition !== 'controlledCreatureDies' || ability.effects.length !== 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['returnOwnedCreatureUnlessOpponentPaysLife'],
+        message:
+          'returnOwnedCreatureUnlessOpponentPaysLife requires the controlledCreatureDies event carrier and no independent effects',
+      });
+    }
+    if (
       ability.putCounterThenWinAtThreshold !== undefined &&
       ability.controllerDamageRemovesSourceCounter !== undefined
     ) {
@@ -494,15 +766,14 @@ export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.o
   },
 );
 
-/** Full engine static vocabulary; the generator continues to use its frozen two-member union. */
-export const StaticModificationSchema = staticModificationsWithTriggeredAbility(TriggeredAbilitySchema);
-export const LayeredStaticModificationSchema =
-  layeredStaticModificationsWithTriggeredAbility(TriggeredAbilitySchema);
-
-const ObjectAbilitySchema = objectAbilitiesOver(StaticModificationSchema);
-
-/** The engine's existing activated arm, named for hand-authored nested grants. */
-export const ActivatedAbilitySchema = ObjectAbilitySchema.options[2].superRefine((ability, ctx) => {
+function checkCounterTargetSpellUnless(
+  ability: {
+    readonly counterTargetSpellUnless?: unknown;
+    readonly modes?: unknown;
+    readonly effects: readonly { readonly kind: string }[];
+  },
+  ctx: z.RefinementCtx,
+): void {
   if (ability.counterTargetSpellUnless === undefined) return;
   const effects = ability.modes === undefined ? ability.effects : [];
   if (effects.length !== 1 || effects[0]?.kind !== 'counterSpell') {
@@ -512,7 +783,34 @@ export const ActivatedAbilitySchema = ObjectAbilitySchema.options[2].superRefine
       message: 'counterTargetSpellUnless requires exactly one nonmodal counterSpell effect',
     });
   }
-});
+}
+
+/**
+ * The activated ability a static may grant. Built over the static vocabulary
+ * that has no grants, as `TriggeredAbilitySchema` is: an activated ability holds
+ * no static of its own, so the shape is the same one `ActivatedAbilitySchema`
+ * below names, without the cycle a grant inside a grant would close.
+ */
+const GrantedActivatedAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.options[2].superRefine(
+  checkCounterTargetSpellUnless,
+);
+
+/** Full engine static vocabulary; the generator continues to use its frozen two-member union. */
+export const StaticModificationSchema = staticModificationsWithGrantedAbilities(
+  TriggeredAbilitySchema,
+  GrantedActivatedAbilitySchema,
+);
+export const LayeredStaticModificationSchema = layeredStaticModificationsWithGrantedAbilities(
+  TriggeredAbilitySchema,
+  GrantedActivatedAbilitySchema,
+);
+
+const ObjectAbilitySchema = objectAbilitiesOver(StaticModificationSchema);
+
+/** The engine's existing activated arm, named for hand-authored nested grants. */
+export const ActivatedAbilitySchema = ObjectAbilitySchema.options[2].superRefine(
+  checkCounterTargetSpellUnless,
+);
 
 /**
  * A live static rule whose affected subject is a player rather than an object.
@@ -528,20 +826,36 @@ export const StaticPlayerRuleAbilitySchema = z
     kind: z.literal('staticPlayerRule'),
     players: z.enum(['eachOpponent', 'controller', 'eachPlayer']),
     rule: StaticPlayerRuleSchema,
-    /** Optional only for castSpellsAsThoughFlash; validators reject it elsewhere. */
+    /** Optional only for castSpellsAsThoughFlash, spellsCostMoreToCast, and spellsCantBeCountered. */
     spellFilter: CardFilterSchema.refine(
       (filter) => Object.values(filter).some((value) => value !== undefined),
       'spellFilter must name at least one printed characteristic',
     ).optional(),
     /** Printed only on source cards whose filtered-flash line carries this reminder. */
     flashTimingReminder: z.literal(true).optional(),
+    costIncrease: z.int().positive().optional(),
+    /** Optional CR 611.2c condition gating when this static player rule applies. */
+    enabledWhile: ConditionSchema.optional(),
+    /** Optional subtype for doubleControlledSubtypeEntryTriggers (e.g. Naban, Dean of Iteration). */
+    triggerSubtype: z.string().min(1).max(40).optional(),
+    /** CR 508.1d / 509.1c: generic mana tax per creature for attack/block tax player rules. */
+    taxMana: z.int().min(1).max(10).optional(),
+    /** Optional subtype for targeting-tax player rules (e.g., Kopala, Warden of Waves). */
+    subtype: z.string().min(1).optional(),
   })
   .superRefine((ability, ctx) => {
-    if (ability.spellFilter !== undefined && ability.rule !== 'castSpellsAsThoughFlash') {
+    if (
+      ability.spellFilter !== undefined &&
+      ability.rule !== 'castSpellsAsThoughFlash' &&
+      ability.rule !== 'spellsCostMoreToCast' &&
+      ability.rule !== 'spellsCantBeCountered' &&
+      ability.rule !== 'mayPayZeroForFilteredSpells'
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['spellFilter'],
-        message: 'spellFilter is legal only on castSpellsAsThoughFlash',
+        message:
+          'spellFilter is legal only on castSpellsAsThoughFlash, spellsCostMoreToCast, spellsCantBeCountered, and mayPayZeroForFilteredSpells',
       });
     }
     if (ability.flashTimingReminder === true && ability.rule !== 'castSpellsAsThoughFlash') {
@@ -549,6 +863,41 @@ export const StaticPlayerRuleAbilitySchema = z
         code: 'custom',
         path: ['flashTimingReminder'],
         message: 'flashTimingReminder is legal only on castSpellsAsThoughFlash',
+      });
+    }
+    if (ability.rule === 'spellsCostMoreToCast' && ability.costIncrease === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['costIncrease'],
+        message: 'spellsCostMoreToCast requires costIncrease',
+      });
+    }
+    if (
+      ability.rule !== 'spellsCostMoreToCast' &&
+      ability.rule !== 'opponentsSpellsTargetingSubtypeCostMore' &&
+      ability.rule !== 'opponentsAbilitiesTargetingSubtypeCostMore' &&
+      ability.costIncrease !== undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['costIncrease'],
+        message: 'costIncrease is legal only on spellsCostMoreToCast or targeting-tax rules',
+      });
+    }
+    const isTaxRule =
+      ability.rule === 'attackControllerOrPlaneswalkersTaxed' || ability.rule === 'blockTaxed';
+    if (isTaxRule && ability.taxMana === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['taxMana'],
+        message: `${ability.rule} requires taxMana`,
+      });
+    }
+    if (!isTaxRule && ability.taxMana !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['taxMana'],
+        message: 'taxMana is legal only on attack/block tax rules',
       });
     }
   });
@@ -562,11 +911,11 @@ export const StaticGameRuleAbilitySchema = z.strictObject({
 /** One subject and condition shared by fixed modifications in different layers. */
 export const StaticBundleAbilitySchema = z.strictObject({
   kind: z.literal('staticBundle'),
-  scope: z.literal('otherCreaturesYouControl'),
+  scope: z.enum(['otherCreaturesYouControl', 'self']),
   subtype: z.string().optional(),
   includeSelf: z.literal(true).optional(),
   enabledWhile: ConditionSchema,
-  modifications: z.array(StaticBundleModificationSchema).min(2).max(3),
+  modifications: z.array(StaticBundleModificationSchema).min(2).max(4),
 });
 
 /**
@@ -580,16 +929,43 @@ export const StaticBundleAbilitySchema = z.strictObject({
  */
 export const StaticActivationRuleAbilitySchema = z.strictObject({
   kind: z.literal('staticActivationRule'),
-  rule: z.literal('chosenNameNonManaAbilitiesCantActivate'),
+  rule: z.enum([
+    'chosenNameNonManaAbilitiesCantActivate',
+    'chosenNameAbilitiesCantActivate',
+    'artifactAbilitiesCantActivate',
+  ]),
 });
 
-export const STATE_TRIGGER_CONDITIONS = ['controllerControlsNoPermanentWithCounter'] as const;
+/**
+ * CR 701.39 attack-time exert ability: "You may exert this creature as it attacks."
+ * Optionally carries a reflexive "When you do, ..." triggered ability (`effects`) and
+ * Combat Celebrant's once-per-turn guard (`onlyIfNotExertedThisTurn`).
+ * Hand-authored only; never included in `ModelAbilitySchema`.
+ */
+export const ExertOnAttackAbilitySchema = z.strictObject({
+  kind: z.literal('exertOnAttack'),
+  onlyIfNotExertedThisTurn: z.literal(true).optional(),
+  effects: z.array(CardEffectSchema).max(2),
+  optionalTrigger: z.literal('you').optional(),
+  printedReminder: z.enum(['short', 'standard', 'withMenace']).optional(),
+});
+
+export const STATE_TRIGGER_CONDITIONS = [
+  'controllerControlsNoPermanentWithCounter',
+  'selfLoyaltyAtMost',
+] as const;
 
 /** A CR 603.8 trigger that watches current state instead of a game event. */
-export const StateTriggerConditionSchema = z.strictObject({
-  kind: z.literal(STATE_TRIGGER_CONDITIONS[0]),
-  counter: CounterKindSchema,
-});
+export const StateTriggerConditionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal(STATE_TRIGGER_CONDITIONS[0]),
+    counter: CounterKindSchema,
+  }),
+  z.strictObject({
+    kind: z.literal(STATE_TRIGGER_CONDITIONS[1]),
+    count: z.int().min(0).max(20),
+  }),
+]);
 
 /** Engine-only state trigger; model-facing ability schemas remain unchanged. */
 export const StateTriggeredAbilitySchema = z.strictObject({
@@ -607,6 +983,7 @@ export const AbilitySchema = z.discriminatedUnion('kind', [
   StateTriggeredAbilitySchema,
   StaticBundleAbilitySchema,
   StaticActivationRuleAbilitySchema,
+  ExertOnAttackAbilitySchema,
 ]);
 
 export type Ability = z.infer<typeof AbilitySchema>;
@@ -622,6 +999,7 @@ export type StaticGameRuleAbility = AbilityOf<'staticGameRule'>;
 export type StateTriggeredAbility = AbilityOf<'stateTriggered'>;
 export type StaticBundleAbility = AbilityOf<'staticBundle'>;
 export type StaticActivationRuleAbility = AbilityOf<'staticActivationRule'>;
+export type ExertOnAttackAbility = AbilityOf<'exertOnAttack'>;
 export type StateTriggerCondition = z.infer<typeof StateTriggerConditionSchema>;
 export type StaticModification = StaticAbility['modification'];
 
@@ -645,6 +1023,26 @@ export function isOpponentCreatureDiesReturnAbility(
     ability.condition === 'controlledCreatureDies' &&
     ability.effects.length === 0 &&
     ability.opponentCreatureDiesReturnAtNextEndStep !== undefined
+  );
+}
+
+/** Owned-creature death return gated by a targeted opponent life toll. */
+export type ReturnOwnedCreatureUnlessOpponentPaysLifeAbility = TriggeredAbility & {
+  readonly condition: 'controlledCreatureDies';
+  readonly effects: readonly [];
+  readonly returnOwnedCreatureUnlessOpponentPaysLife: {
+    readonly payLife: number;
+  };
+};
+
+export function isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(
+  ability: Ability,
+): ability is ReturnOwnedCreatureUnlessOpponentPaysLifeAbility {
+  return (
+    ability.kind === 'triggered' &&
+    ability.condition === 'controlledCreatureDies' &&
+    ability.effects.length === 0 &&
+    ability.returnOwnedCreatureUnlessOpponentPaysLife !== undefined
   );
 }
 
@@ -727,6 +1125,27 @@ export function isOptionalDiscardThenDrawAbility(ability: TriggeredAbility): boo
   );
 }
 
+/** Optional token creation paired with an "If you do, put counters on this creature" follow-up. */
+export function isOptionalCreateTokenThenPutSelfCounterAbility(ability: TriggeredAbility): boolean {
+  if (ability.optional !== true || ability.effects.length !== 2) return false;
+  const [first, second] = ability.effects;
+  return (
+    first?.kind === 'createToken' && second?.kind === 'putCounters' && second.target.kind === 'selfCreature'
+  );
+}
+
+/** Optional drain pair: each opponent loses N life and you gain N life. */
+export function isOptionalDrainPairAbility(ability: TriggeredAbility): boolean {
+  if (ability.optional !== true || ability.effects.length !== 2) return false;
+  const [first, second] = ability.effects;
+  return (
+    first?.kind === 'loseLife' &&
+    first.players === 'eachOpponent' &&
+    second?.kind === 'gainLife' &&
+    second.target.kind === 'noTarget'
+  );
+}
+
 export type PutCounterThenWinAtThresholdAbility = TriggeredAbility & {
   readonly putCounterThenWinAtThreshold: { readonly counter: CounterKind; readonly atLeast: number };
 };
@@ -775,6 +1194,20 @@ export function effectsForTriggeredAbility(
 ): readonly Effect[] {
   if (!('modes' in ability) || ability.modes === undefined) return ability.effects;
   if (mode === null) return [];
+  if (ability.modeRange !== undefined) {
+    if (!Number.isInteger(mode) || mode < 0 || mode >= 2 ** ability.modes.length) {
+      throw new Error(
+        `effectsForTriggeredAbility: mode ${String(mode)} is out of range for a ${String(ability.modes.length)}-mode ability`,
+      );
+    }
+    const selected = ability.modes.filter((_, index) => (mode & (1 << index)) !== 0);
+    if (selected.length < ability.modeRange.min || selected.length > ability.modeRange.max) {
+      throw new Error(
+        `effectsForTriggeredAbility: mode ${String(mode)} violates modeRange [${String(ability.modeRange.min)}, ${String(ability.modeRange.max)}]`,
+      );
+    }
+    return selected.flatMap((entry) => entry.effects);
+  }
   const chosen = ability.modes[mode];
   if (chosen === undefined) {
     throw new Error(
@@ -796,6 +1229,8 @@ export type CounterTriggeringSpellOrAbilityAbility = TriggeredAbility & {
   readonly condition: 'selfBecomesTargetByOpponent';
   readonly counterTriggeringSpellOrAbilityUnless: {
     readonly cost: ManaCost;
+    readonly spellsOnly?: true | undefined;
+    readonly discardCards?: number | undefined;
   };
 };
 export { isVariableLoyaltyCost, loyaltyCostChange } from './ability-shape';
@@ -1013,6 +1448,37 @@ export function isControlledSubtypeAttacksTokenAbility(
   );
 }
 
+/** One mandatory pump of the controlled attacker of one subtype that fired the trigger. */
+export type ControlledSubtypeAttacksPumpAbility = TriggeredAbility & {
+  readonly condition: 'selfAttacks';
+  readonly attackingCreatureSubtype: string;
+  readonly effects: readonly [
+    Extract<Effect, { kind: 'pumpUntilEndOfTurn' }> & {
+      readonly power: number;
+      readonly toughness: number;
+      readonly target: { readonly kind: 'triggeringCreature' };
+    },
+  ];
+};
+
+/** True only for the atomic controlled-subtype attack/pump envelope. */
+export function isControlledSubtypeAttacksPumpAbility(
+  ability: Ability,
+): ability is ControlledSubtypeAttacksPumpAbility {
+  const effect = ability.kind === 'triggered' ? ability.effects[0] : undefined;
+  return (
+    ability.kind === 'triggered' &&
+    ability.condition === 'selfAttacks' &&
+    ability.attackingCreatureSubtype !== undefined &&
+    ability.effects.length === 1 &&
+    effect?.kind === 'pumpUntilEndOfTurn' &&
+    typeof effect.power === 'number' &&
+    typeof effect.toughness === 'number' &&
+    effect.scope === undefined &&
+    effect.target.kind === 'triggeringCreature'
+  );
+}
+
 /** True only for the exact controller-paid self-sacrifice envelope. */
 export function isSacrificeSelfUnlessControllerPaysAbility(
   ability: Ability,
@@ -1177,6 +1643,75 @@ export function isCounterTargetSpellUnlessAbility(
   );
 }
 
+/**
+ * CR 702.95a: soulbond is two triggered abilities. The first pairs the source
+ * with another unpaired creature chosen as it resolves; the second pairs a
+ * creature that entered later with the source. Each recognizer is exact, so
+ * the keyword line renders from the pair and no other triggered ability can
+ * borrow its rendering or its intervening-if (`@mtg/kernel`'s triggers).
+ */
+export type SoulbondEntersAbility = TriggeredAbility & {
+  readonly condition: 'selfEnters';
+  readonly effects: readonly [
+    Extract<TriggeredAbility['effects'][number], { kind: 'pairCreatures' }> & {
+      readonly target: { readonly kind: 'noTarget' };
+    },
+  ];
+};
+
+export type SoulbondOtherEntersAbility = TriggeredAbility & {
+  readonly condition: 'anotherControlledCreatureEnters';
+  readonly effects: readonly [
+    Extract<TriggeredAbility['effects'][number], { kind: 'pairCreatures' }> & {
+      readonly target: { readonly kind: 'triggeringCreature' };
+    },
+  ];
+};
+
+/** The two abilities CR 702.95a says "Soulbond" means, in printed order. */
+export function soulbondAbilities(): readonly [SoulbondEntersAbility, SoulbondOtherEntersAbility] {
+  return [
+    {
+      kind: 'triggered',
+      condition: 'selfEnters',
+      effects: [{ kind: 'pairCreatures', target: { kind: 'noTarget' } }],
+    },
+    {
+      kind: 'triggered',
+      condition: 'anotherControlledCreatureEnters',
+      effects: [{ kind: 'pairCreatures', target: { kind: 'triggeringCreature' } }],
+    },
+  ];
+}
+
+export function isSoulbondEntersAbility(ability: Ability): ability is SoulbondEntersAbility {
+  return (
+    ability.kind === 'triggered' &&
+    ability.condition === 'selfEnters' &&
+    ability.optional !== true &&
+    ability.effects.length === 1 &&
+    ability.effects[0]?.kind === 'pairCreatures' &&
+    ability.effects[0].target.kind === 'noTarget'
+  );
+}
+
+export function isSoulbondOtherEntersAbility(ability: Ability): ability is SoulbondOtherEntersAbility {
+  return (
+    ability.kind === 'triggered' &&
+    ability.condition === 'anotherControlledCreatureEnters' &&
+    ability.optional !== true &&
+    ability.effects.length === 1 &&
+    ability.effects[0]?.kind === 'pairCreatures' &&
+    ability.effects[0].target.kind === 'triggeringCreature'
+  );
+}
+
+export function isSoulbondAbility(
+  ability: Ability,
+): ability is SoulbondEntersAbility | SoulbondOtherEntersAbility {
+  return isSoulbondEntersAbility(ability) || isSoulbondOtherEntersAbility(ability);
+}
+
 /** The one canonical structured spelling of CR 702.83 exalted. */
 export type ExaltedAbility = TriggeredAbility & {
   readonly condition: 'controlledCreatureAttacksAlone';
@@ -1188,6 +1723,26 @@ export type ExaltedAbility = TriggeredAbility & {
     },
   ];
 };
+
+export function isLinkedBiteBackAbility(ability: Ability): boolean {
+  if (ability.kind !== 'triggered' || ability.condition !== 'selfAttacks' || ability.optional !== true) {
+    return false;
+  }
+  const [first, second] = ability.effects;
+  return (
+    ability.effects.length === 2 &&
+    first?.kind === 'dealDamage' &&
+    !isLiteralAmount(first.amount) &&
+    first.amount.kind === 'sourcePower' &&
+    first.target.kind === 'targetCreatureDefendingPlayerControls' &&
+    first.scope === undefined &&
+    first.players === undefined &&
+    first.division === undefined &&
+    second?.kind === 'dealDamage' &&
+    second.source === 'thatCreature' &&
+    second.target.kind === 'selfPermanent'
+  );
+}
 
 /** Builds one independent exalted instance for a hand-authored card. */
 export function exaltedAbility(): ExaltedAbility {
@@ -1221,12 +1776,71 @@ export function isExaltedAbility(ability: Ability): ability is ExaltedAbility {
   );
 }
 
+export type BattleCryAbility = TriggeredAbility & {
+  readonly condition: 'selfAttacks';
+  readonly effects: readonly [
+    Extract<TriggeredAbility['effects'][number], { kind: 'pumpUntilEndOfTurn' }> & {
+      readonly power: 1;
+      readonly toughness: 0;
+      readonly scope: 'permanentsYouControl';
+      readonly excludeSource: true;
+    },
+  ];
+};
+
+export function battleCryAbility(): BattleCryAbility {
+  return {
+    kind: 'triggered',
+    condition: 'selfAttacks',
+    effects: [
+      {
+        kind: 'pumpUntilEndOfTurn',
+        power: 1,
+        toughness: 0,
+        scope: 'permanentsYouControl',
+        scopeFilter: { cardTypes: ['creature'], combat: 'attacking' },
+        excludeSource: true,
+        target: { kind: 'noTarget' },
+      },
+    ],
+  };
+}
+
+export function isBattleCryAbility(ability: Ability): ability is BattleCryAbility {
+  if (ability.kind !== 'triggered' || ability.condition !== 'selfAttacks') return false;
+  if (ability.optional === true || ability.effects.length !== 1) return false;
+  const effect = ability.effects[0];
+  return (
+    effect?.kind === 'pumpUntilEndOfTurn' &&
+    effect.power === 1 &&
+    effect.toughness === 0 &&
+    effect.scope === 'permanentsYouControl' &&
+    effect.excludeSource === true &&
+    effect.excludeReferent !== true &&
+    effect.keyword === undefined &&
+    effect.target.kind === 'noTarget' &&
+    JSON.stringify(effect.scopeFilter) === JSON.stringify({ cardTypes: ['creature'], combat: 'attacking' })
+  );
+}
+
 /** CR 702.29's fixed-mana cycling envelope; no extra payments or resolution riders. */
-export function cyclingAbility(cost: ManaCost): ActivatedAbility {
+export function cyclingAbility(cost: ManaCost, omitReminder = false): ActivatedAbility {
   return {
     kind: 'activated',
     activationZone: 'hand',
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
     cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+  };
+}
+
+/** CR 702.29's non-mana pay-life cycling envelope (e.g. Street Wraith). */
+export function payLifeCyclingAbility(life: number, omitReminder = false): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: mana(), payLife: life, tapSelf: false, sacrificeSelf: false, discardSelf: true },
     effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
   };
 }
@@ -1236,7 +1850,201 @@ export function isCyclingAbility(ability: Ability): boolean {
   return (
     ability.kind === 'activated' &&
     !ability.cost.mana.hasX &&
-    canonicalJson(ability) === canonicalJson(cyclingAbility(ability.cost.mana))
+    canonicalJson(ability) ===
+      canonicalJson(cyclingAbility(ability.cost.mana, ability.omitKeywordReminder === true))
+  );
+}
+
+/** True only for the canonical pay-life cycling envelope (CR 702.29). */
+export function isLifeCyclingAbility(ability: Ability): boolean {
+  return (
+    ability.kind === 'activated' &&
+    ability.cost.payLife !== undefined &&
+    canonicalJson(ability) ===
+      canonicalJson(payLifeCyclingAbility(ability.cost.payLife, ability.omitKeywordReminder === true))
+  );
+}
+
+const TYPECYCLING_FILTERS = {
+  Plainscycling: { subtypes: ['Plains'] },
+  Islandcycling: { subtypes: ['Island'] },
+  Swampcycling: { subtypes: ['Swamp'] },
+  Mountaincycling: { subtypes: ['Mountain'] },
+  Forestcycling: { subtypes: ['Forest'] },
+  'Basic landcycling': { cardTypes: ['land'], supertypes: ['basic'] },
+  Landcycling: { cardTypes: ['land'] },
+} as const satisfies Record<string, CardFilter>;
+
+export type TypecyclingWord = keyof typeof TYPECYCLING_FILTERS;
+
+export const TYPECYCLING_WORDS = Object.keys(TYPECYCLING_FILTERS) as readonly TypecyclingWord[];
+
+export function typecyclingAbility(
+  cost: ManaCost,
+  word: TypecyclingWord,
+  omitReminder = false,
+): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [
+      { kind: 'searchLibrary', filter: TYPECYCLING_FILTERS[word], destination: 'hand', reveal: true },
+    ],
+  };
+}
+
+export function typecyclingWordOf(ability: Ability): TypecyclingWord | undefined {
+  if (ability.kind !== 'activated' || ability.cost.mana.hasX) return undefined;
+  return TYPECYCLING_WORDS.find(
+    (word) =>
+      canonicalJson(ability) ===
+      canonicalJson(typecyclingAbility(ability.cost.mana, word, ability.omitKeywordReminder === true)),
+  );
+}
+
+/** CR 702.29e: creature-subtype typecycling (e.g. Wizardcycling, Halflingcycling, Slivercycling). */
+export function subtypeCyclingAbility(
+  cost: ManaCost,
+  subtype: string,
+  omitReminder = false,
+): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [{ kind: 'searchLibrary', filter: { subtypes: [subtype] }, destination: 'hand', reveal: true }],
+  };
+}
+
+export function subtypeCyclingWordOf(ability: Ability): string | undefined {
+  if (ability.kind !== 'activated' || ability.cost.mana.hasX || ability.effects.length !== 1)
+    return undefined;
+  const effect = ability.effects[0];
+  if (
+    effect?.kind !== 'searchLibrary' ||
+    effect.filter === undefined ||
+    effect.filter.subtypes?.length !== 1 ||
+    Object.keys(effect.filter).length !== 1
+  )
+    return undefined;
+  const subtype = effect.filter.subtypes[0]!;
+  if (typecyclingWordOf(ability) !== undefined) return undefined;
+  return canonicalJson(ability) ===
+    canonicalJson(subtypeCyclingAbility(ability.cost.mana, subtype, ability.omitKeywordReminder === true))
+    ? `${subtype}cycling`
+    : undefined;
+}
+
+/** CR 702.29e: paired basic-land typecycling (e.g. Islandcycling {2}, swampcycling {2}). */
+export function dualTypecyclingAbility(
+  cost: ManaCost,
+  first: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+  second: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+  omitReminder = false,
+): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'hand',
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, discardSelf: true },
+    effects: [
+      { kind: 'searchLibrary', filter: { subtypes: [first, second] }, destination: 'hand', reveal: true },
+    ],
+  };
+}
+
+export function dualTypecyclingTypesOf(
+  ability: Ability,
+):
+  | readonly [
+      'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+      'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+    ]
+  | undefined {
+  if (ability.kind !== 'activated' || ability.cost.mana.hasX || ability.effects.length !== 1)
+    return undefined;
+  const effect = ability.effects[0];
+  if (
+    effect?.kind !== 'searchLibrary' ||
+    effect.filter === undefined ||
+    effect.filter.subtypes?.length !== 2 ||
+    Object.keys(effect.filter).length !== 1
+  )
+    return undefined;
+  const [first, second] = effect.filter.subtypes;
+  const basics = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']);
+  if (
+    first === undefined ||
+    second === undefined ||
+    !basics.has(first) ||
+    !basics.has(second) ||
+    first === second
+  )
+    return undefined;
+  const pair = [
+    first as 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+    second as 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+  ] as const;
+  return canonicalJson(ability) ===
+    canonicalJson(
+      dualTypecyclingAbility(ability.cost.mana, pair[0], pair[1], ability.omitKeywordReminder === true),
+    )
+    ? pair
+    : undefined;
+}
+
+export function isCyclingFamilyAbility(ability: Ability): boolean {
+  return (
+    isCyclingAbility(ability) ||
+    isLifeCyclingAbility(ability) ||
+    typecyclingWordOf(ability) !== undefined ||
+    subtypeCyclingWordOf(ability) !== undefined ||
+    dualTypecyclingTypesOf(ability) !== undefined
+  );
+}
+
+/** CR 702.84a: canonical Unearth activated ability from graveyard at sorcery speed. */
+export function unearthAbility(cost: ManaCost, omitReminder = false): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'graveyard',
+    activateOnlyAsSorcery: true,
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false },
+    effects: [{ kind: 'unearthSelf' }],
+  };
+}
+
+export function isUnearthAbility(ability: Ability): boolean {
+  return (
+    ability.kind === 'activated' &&
+    !ability.cost.mana.hasX &&
+    canonicalJson(ability) ===
+      canonicalJson(unearthAbility(ability.cost.mana, ability.omitKeywordReminder === true))
+  );
+}
+
+/** CR 702.141a: canonical Encore activated ability from graveyard at sorcery speed. */
+export function encoreAbility(cost: ManaCost, omitReminder = false): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'graveyard',
+    activateOnlyAsSorcery: true,
+    ...(omitReminder ? { omitKeywordReminder: true as const } : {}),
+    cost: { mana: cost, tapSelf: false, sacrificeSelf: false, exileSelf: true },
+    effects: [{ kind: 'encoreSelf' }],
+  };
+}
+
+export function isEncoreAbility(ability: Ability): boolean {
+  return (
+    ability.kind === 'activated' &&
+    !ability.cost.mana.hasX &&
+    canonicalJson(ability) ===
+      canonicalJson(encoreAbility(ability.cost.mana, ability.omitKeywordReminder === true))
   );
 }
 
@@ -1302,6 +2110,7 @@ export function isScavengeAbility(ability: Ability): ability is ScavengeAbility 
     ability.cost.discard !== undefined ||
     ability.cost.discardFilter !== undefined ||
     ability.cost.discardMatching !== undefined ||
+    ability.cost.exileFromGraveyard !== undefined ||
     ability.cost.removeCounter !== undefined ||
     ability.loyaltyCost !== undefined ||
     ability.attach !== undefined ||
@@ -1330,6 +2139,118 @@ export function isScavengeAbility(ability: Ability): ability is ScavengeAbility 
       count: effect.count,
       target: { kind: 'targetCreature' },
     })
+  );
+}
+
+/** CR 702.128 embalm as an executable graveyard activated ability. */
+export function embalmAbility(
+  cost: ManaCost,
+  options?: { readonly discard?: number; readonly printedReminder?: true },
+): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'graveyard',
+    activateOnlyAsSorcery: true,
+    cost: {
+      mana: cost,
+      tapSelf: false,
+      sacrificeSelf: false,
+      exileSelf: true,
+      ...(options?.discard !== undefined ? { discard: options.discard } : {}),
+    },
+    ...(options?.printedReminder === true ? { printedKeywordReminder: true as const } : {}),
+    effects: [
+      {
+        kind: 'createTokenCopy',
+        source: 'self',
+        target: { kind: 'noTarget' },
+        colors: ['W'],
+        addSubtypes: ['Zombie'],
+        removeManaCost: true,
+      },
+    ],
+  };
+}
+
+/** CR 702.129 eternalize as an executable graveyard activated ability. */
+export function eternalizeAbility(
+  cost: ManaCost,
+  options?: { readonly discard?: number; readonly printedReminder?: true },
+): ActivatedAbility {
+  return {
+    kind: 'activated',
+    activationZone: 'graveyard',
+    activateOnlyAsSorcery: true,
+    cost: {
+      mana: cost,
+      tapSelf: false,
+      sacrificeSelf: false,
+      exileSelf: true,
+      ...(options?.discard !== undefined ? { discard: options.discard } : {}),
+    },
+    ...(options?.printedReminder === true ? { printedKeywordReminder: true as const } : {}),
+    effects: [
+      {
+        kind: 'createTokenCopy',
+        source: 'self',
+        target: { kind: 'noTarget' },
+        power: 4,
+        toughness: 4,
+        colors: ['B'],
+        addSubtypes: ['Zombie'],
+        removeManaCost: true,
+      },
+    ],
+  };
+}
+
+/** True only for a canonical CR 702.128 embalm activation envelope. */
+export function isEmbalmAbility(ability: Ability): boolean {
+  if (
+    ability.kind !== 'activated' ||
+    ability.activationZone !== 'graveyard' ||
+    ability.activateOnlyAsSorcery !== true ||
+    ability.cost.exileSelf !== true ||
+    ability.effects.length !== 1
+  ) {
+    return false;
+  }
+  const effect = ability.effects[0];
+  return (
+    effect?.kind === 'createTokenCopy' &&
+    effect.source === 'self' &&
+    effect.power === undefined &&
+    effect.toughness === undefined &&
+    effect.removeManaCost === true &&
+    effect.colors?.length === 1 &&
+    effect.colors[0] === 'W' &&
+    effect.addSubtypes?.length === 1 &&
+    effect.addSubtypes[0] === 'Zombie'
+  );
+}
+
+/** True only for a canonical CR 702.129 eternalize activation envelope. */
+export function isEternalizeAbility(ability: Ability): boolean {
+  if (
+    ability.kind !== 'activated' ||
+    ability.activationZone !== 'graveyard' ||
+    ability.activateOnlyAsSorcery !== true ||
+    ability.cost.exileSelf !== true ||
+    ability.effects.length !== 1
+  ) {
+    return false;
+  }
+  const effect = ability.effects[0];
+  return (
+    effect?.kind === 'createTokenCopy' &&
+    effect.source === 'self' &&
+    effect.power === 4 &&
+    effect.toughness === 4 &&
+    effect.removeManaCost === true &&
+    effect.colors?.length === 1 &&
+    effect.colors[0] === 'B' &&
+    effect.addSubtypes?.length === 1 &&
+    effect.addSubtypes[0] === 'Zombie'
   );
 }
 
@@ -1950,11 +2871,42 @@ export function isOptionalTrigger(ability: Ability): ability is OptionalTrigger 
 
 /** A "you may pay" trigger whose controller pays only while resolving it. */
 export type PaidOptionalTrigger = OptionalTrigger & {
-  readonly optionalControllerPayment: { readonly cost: ManaCost };
+  readonly optionalControllerPayment: { readonly cost: ManaCost; readonly payLife?: number | undefined };
 };
 
 export function isPaidOptionalTrigger(ability: Ability): ability is PaidOptionalTrigger {
   return isOptionalTrigger(ability) && ability.optionalControllerPayment !== undefined;
+}
+
+function isExtortCost(cost: ManaCost): boolean {
+  return (
+    cost.hasX !== true &&
+    (cost.generic ?? 0) === 0 &&
+    (['W', 'U', 'B', 'R', 'G'] as const).every((color) => (cost[color] ?? 0) === 0) &&
+    canonicalJson(cost.hybrid ?? {}) === canonicalJson({ 'W/B': 1 })
+  );
+}
+
+export function isExtortAbility(ability: Ability): ability is PaidOptionalTrigger {
+  if (!isPaidOptionalTrigger(ability)) return false;
+  const [lose, gain] = ability.effects;
+  const event = ability.event;
+  return (
+    event?.kind === 'casts' &&
+    event.subject.controller === 'you' &&
+    event.subject.other !== true &&
+    Object.keys(event.subject.filter).length === 0 &&
+    isExtortCost(ability.optionalControllerPayment.cost) &&
+    ability.effects.length === 2 &&
+    lose?.kind === 'loseLife' &&
+    lose.amount === 1 &&
+    lose.players === 'eachOpponent' &&
+    lose.target.kind === 'noTarget' &&
+    gain?.kind === 'gainLife' &&
+    typeof gain.amount === 'object' &&
+    gain.amount.kind === 'lifeLostThisResolution' &&
+    gain.target.kind === 'noTarget'
+  );
 }
 
 /**
@@ -1967,10 +2919,14 @@ export function isPaidOptionalTrigger(ability: Ability): ability is PaidOptional
  * the stack still owes an answer — and a second copy anywhere would be a way for
  * the stop and the removal to disagree about the same ability.
  */
-export function triggerChoosesTargets(ability: TriggeredAbility | StateTriggeredAbility): boolean {
+export function triggerChoosesTargets(
+  ability: TriggeredAbility | StateTriggeredAbility | ExertOnAttackAbility,
+): boolean {
   return (
     ('guildFeudContest' in ability && ability.guildFeudContest === true) ||
-    ability.effects.some((effect) => effectChoosesTarget(effect)) ||
+    ('returnOwnedCreatureUnlessOpponentPaysLife' in ability &&
+      ability.returnOwnedCreatureUnlessOpponentPaysLife !== undefined) ||
+    (ability.effects ?? []).some((effect) => effectChoosesTarget(effect)) ||
     ('modes' in ability &&
       (ability.modes ?? []).some((mode) => mode.effects.some((effect) => effectChoosesTarget(effect))))
   );

@@ -129,7 +129,6 @@ void Promise.all(
       'root',
       h(App, {
         withStyles: false,
-        withFeedback: false,
         views: {
           play: (router: UiRouter) => h(Landing, { router, loaded }),
           customize: empty,

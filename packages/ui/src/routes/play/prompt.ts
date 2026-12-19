@@ -13,7 +13,11 @@
  * they were all of them is not.
  */
 import {
+  COLOR_WORDS,
+  GRANTABLE_KEYWORD_PRINT_NAMES,
   adventureFaceOf,
+  fusedSplitSpellFaceOf,
+  modalBackFaceOf,
   cardFilterPhrase,
   effectsFor,
   effectsForActivatedAbility,
@@ -26,7 +30,6 @@ import {
   modalLandFaceOf,
   renderAbility,
   renderEffect,
-  renderOracleText,
   splitSpellFaceOf,
   spellEffectsFor,
   targetCountOf,
@@ -39,15 +42,28 @@ import {
   currentActivatedAbilityAt,
   copiableValuesOf,
   fixedManaActivationText,
+  jhoiraAvatarId,
+  momirAvatarId,
   opponentOf,
   spellCardByOid,
   triggerOnStack,
+  triggerOrderWords,
   tryObject,
   lookupObject,
 } from '@mtg/kernel';
+import { shownOracleText } from '../../card/shown-oracle-text';
+import type { PositionArt } from './position';
 import { seatMention, seatOwn, seatPossessive, seatVerb } from '../../seat';
 import { describeTarget, distinguishingLine, nameOf, permanentName, targetName } from './naming';
 import type { SeatNames } from './position';
+import {
+  collectDslColors,
+  collectDslCreatureTypes,
+  orderCreatureTypeChoices,
+  orderEntryColorChoices,
+  orderManaColorChoices,
+  visibleCardNameSuggestions,
+} from './choice-order';
 
 export type PlayChoiceKind = Action['type'] | 'other';
 
@@ -60,6 +76,13 @@ export interface PlayChoice {
   readonly kind: PlayChoiceKind;
   readonly oids: readonly ObjectId[];
   readonly aimedAt?: readonly ObjectId[];
+  /** Explicit section heading when a decision partitions its own options (e.g. `In play`, `In your deck`). */
+  readonly section?: string;
+}
+
+export interface PromptSearch {
+  readonly label: string;
+  readonly placeholder: string;
 }
 
 export interface PlayPrompt {
@@ -75,7 +98,10 @@ export interface PlayPrompt {
     readonly label: string;
     readonly minLength: number;
     readonly maxLength: number;
+    readonly suggestions?: readonly string[];
   } | null;
+  /** Optional type-to-search descriptor for large choice lists (e.g. creature types). */
+  readonly searchable?: PromptSearch | null;
   /** True when the kernel capped enumeration and legal moves are off-screen. */
   readonly truncated: boolean;
   /** Optional engine-specific wording; the shared panel owns its placement. */
@@ -92,6 +118,8 @@ function searchDestinationWords(destination: SearchDestination | null | undefine
       return 'onto the battlefield tapped';
     case 'exile':
       return 'into exile';
+    case 'graveyard':
+      return 'into graveyard';
     case 'libraryTop':
       return 'on top of the library';
     case null:
@@ -293,8 +321,8 @@ function targetSuffix(state: GameState, names: SeatNames, action: Action): strin
  */
 function triggerModeLine(state: GameState, oid: ObjectId, mode: number): string {
   const pending = triggerOnStack(state, oid);
-  const effects =
-    pending !== null && 'modes' in pending.ability ? (pending.ability.modes?.[mode]?.effects ?? []) : [];
+  const ability = pending?.ability ?? null;
+  const effects = ability !== null && 'modes' in ability ? (ability.modes?.[mode]?.effects ?? []) : [];
   const name = pending === null ? '' : copiableValuesOf(state, pending.source).name;
   const text = effects.map((effect) => renderEffect(effect, name)).join(' ');
   return text.length === 0 ? `Choose mode ${String(mode + 1)}` : `Choose: ${text}`;
@@ -303,6 +331,7 @@ function triggerModeLine(state: GameState, oid: ObjectId, mode: number): string 
 function triggerLine(state: GameState, oid: ObjectId): string | null {
   const pending = triggerOnStack(state, oid);
   if (pending === null) return null;
+  if (pending.ability === null) return 'Destroy target creature or planeswalker.';
   const source = tryObject(state, pending.source);
   return source === undefined
     ? null
@@ -314,21 +343,35 @@ function triggerLine(state: GameState, oid: ObjectId): string | null {
  * label already says which spell, but not what it does, and a "you may" spell
  * offers no other line on screen that says so.
  */
-function spellLine(state: GameState, oid: ObjectId): string | null {
+function spellLine(state: GameState, oid: ObjectId, artFor: PositionArt): string | null {
   const card = castCard(state, oid);
-  return card === null ? null : renderOracleText(card);
+  return card === null ? null : shownOracleText(card, artFor?.(card) ?? null);
 }
 
 /** Selected or active spell face, not necessarily the card's physical front. */
-function castCard(state: GameState, oid: ObjectId, adventure?: true, splitFace?: 0 | 1): Card | null {
+function castCard(
+  state: GameState,
+  oid: ObjectId,
+  adventure?: true,
+  splitFace?: 0 | 1 | 'both',
+  modalBack?: true,
+): Card | null {
   const pending = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
   if (splitFace !== undefined) {
     const card = pending ?? lookupObject(state.objects, oid)?.card;
-    return card === undefined ? null : splitSpellFaceOf(card, splitFace);
+    return card === undefined
+      ? null
+      : splitFace === 'both'
+        ? fusedSplitSpellFaceOf(card)
+        : splitSpellFaceOf(card, splitFace);
   }
   if (adventure === true) {
     const front = lookupObject(state.objects, oid)?.card;
     return front === undefined ? null : adventureFaceOf(front);
+  }
+  if (modalBack === true) {
+    const front = pending ?? lookupObject(state.objects, oid)?.card;
+    return front === undefined ? null : modalBackFaceOf(front);
   }
   return pending ?? spellCardByOid(state, oid) ?? lookupObject(state.objects, oid)?.card ?? null;
 }
@@ -342,14 +385,14 @@ export function pluralTargetPrompt(
   const at = decision.effectIndex;
   let effect;
   if (pending?.origin === 'cast') {
-    const card = castCard(state, pending.oid, pending.adventure, pending.splitFace);
+    const card = castCard(state, pending.oid, pending.adventure, pending.splitFace, pending.modalBack);
     if (card !== null && isCastable(card))
       effect = spellEffectsFor(card, pending.mode ?? null, 'ordinary')[at];
   } else if (pending?.origin === 'activation') {
     const ability = currentActivatedAbilityAt(state, pending.oid, pending.abilityIndex ?? -1);
     if (ability !== undefined) effect = effectsForActivatedAbility(ability, pending.mode ?? null)[at];
   } else if (pending?.origin === 'trigger') {
-    effect = triggerOnStack(state, pending.oid)?.ability.effects[at];
+    effect = triggerOnStack(state, pending.oid)?.effects[at];
   }
   const spec = effect !== undefined && hasTarget(effect) ? effect.target : undefined;
   const fight = effect !== undefined && isTargetedFight(effect);
@@ -381,7 +424,7 @@ export function pluralTargetPrompt(
  */
 function modeWords(state: GameState, action: Extract<Action, { type: 'castSpell' }>): string {
   if (action.mode === undefined) return '';
-  const card = castCard(state, action.oid, action.adventure, action.splitFace);
+  const card = castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack);
   if (card === null) return '';
   const sentences = effectsFor(card, action.mode).map((effect) => renderEffect(effect, card.name));
   return ` — ${sentences.length === 0 ? 'No modes' : sentences.join(' ')}`;
@@ -448,13 +491,40 @@ function abilityWords(state: GameState, action: Extract<Action, { type: 'activat
  */
 function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
   switch (action.type) {
+    case 'activateMomir':
+      return [momirAvatarId(action.player)];
+    case 'activateJhoira':
+      return [jhoiraAvatarId(action.player)];
     case 'playLand':
+    case 'suspendCard':
+    case 'foretellCard':
+    case 'castMorph':
+    case 'turnFaceUp':
+    case 'unlockDoor':
+    case 'activateNinjutsu':
+    case 'answerEntryRevealSubtype':
     case 'castSpell':
     case 'beginCastSpell':
     case 'activateManaAbility':
     case 'activateAbility':
       return [action.oid];
+    case 'chooseDamageSource':
+    case 'adjustCounterKind':
+    case 'chooseLinkedExileCreature':
+      return [action.oid];
+    case 'crewVehicle':
+      return [action.oid, ...action.crewOids];
+    case 'payEnergy':
+    case 'payXReveal':
+      return [];
+    case 'chooseDredge':
+      return action.oid === null ? [] : [action.oid];
     case 'chooseManaColor':
+    case 'chooseProtectionColor':
+    case 'chooseBasicLandType':
+    case 'chooseGrantKeyword':
+    case 'chooseTapOrUntap':
+    case 'answerResolutionChoice':
       return [];
     case 'choosePluralTarget':
       return action.target !== null && action.target.kind !== 'player' ? [action.target.oid] : [];
@@ -487,13 +557,21 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return [action.oid, action.host];
     case 'chooseEntryTimestampNext':
       return [action.oid];
+    case 'chooseTriggerNext': {
+      const trigger = state.pendingTriggerOrder?.remaining[action.position];
+      return trigger === undefined ? [] : [trigger.sourceOid];
+    }
     case 'chooseEntryCharacteristics':
       return [action.oid];
     case 'chooseEntryOptionalCounter':
       return [action.oid];
     case 'chooseEntryPayLife':
       return [action.oid];
+    case 'chooseEntryLandSacrifice':
+      return [action.oid, ...(action.sacrifices ?? [])];
     case 'chooseEntryPlayer':
+    case 'chooseEntryCreatureType':
+    case 'chooseEntryBasicLandType':
     case 'chooseEntryColors':
       return [action.oid];
     case 'allocateDamagePrevention':
@@ -504,6 +582,9 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       const pending = triggerOnStack(state, action.oid);
       return pending === null ? [] : [pending.source];
     }
+    case 'answerMiracleReveal':
+      // The drawn card is in hand, and it is the thing being asked about.
+      return [action.oid];
     case 'answerMay':
     case 'answerUnless':
     case 'declineFreeCast':
@@ -535,6 +616,14 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       // The permanent named, so choosing which one to sacrifice is a click on
       // it — `keepLegend`'s reason above, aimed at the opposite outcome.
       return [action.oid];
+    case 'chooseOptionalSacrifice':
+      return action.oid === null ? [] : [action.oid];
+    case 'choosePermanentToKeep':
+      return [action.oid];
+    case 'assignPermanentToPile':
+      return [action.oid];
+    case 'chooseSacrificePile':
+      return [];
     case 'choosePermanentToUntap':
       return action.oid === null ? [] : [action.oid];
     case 'chooseProliferate':
@@ -548,7 +637,11 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
     case 'chooseTopLibraryShuffle':
       return [];
     case 'selectFromTopLibrary':
-      return [...(action.chosen === null ? [] : [action.chosen]), ...action.rest];
+      return [
+        ...(action.chosen === null ? [] : [action.chosen]),
+        ...(action.alsoChosen ?? []),
+        ...action.rest,
+      ];
     case 'separateTopLibraryPiles':
       return [...action.first, ...action.second];
     case 'chooseTopLibraryPile':
@@ -567,6 +660,8 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return action.chosen === null ? [] : [action.chosen];
     case 'chooseFromBattlefield':
       return [action.chosen];
+    case 'chooseSoulbondPair':
+      return action.partner === null ? [] : [action.partner];
     case 'choosePopulateToken':
       return [action.token];
     case 'chooseCardName':
@@ -577,6 +672,7 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
     case 'passPriority':
     case 'concede':
     case 'chooseCommanderReturn':
+    case 'chooseExert':
       return [];
   }
 }
@@ -585,10 +681,52 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
   switch (action.type) {
     case 'passPriority':
       return state.stack.length > 0 ? 'Let it resolve' : 'Pass';
+    case 'suspendCard':
+      return `Suspend ${nameOf(state, action.oid)}`;
+    case 'foretellCard':
+      return `Foretell ${nameOf(state, action.oid)}`;
+    case 'castMorph':
+      return `Cast ${nameOf(state, action.oid)} face down`;
+    case 'turnFaceUp':
+      return `Turn ${nameOf(state, action.oid)} face up`;
+    case 'unlockDoor':
+      return `Unlock door ${String(action.door + 1)} of ${nameOf(state, action.oid)}`;
+    case 'activateNinjutsu':
+      return `Ninjutsu ${nameOf(state, action.oid)} (${nameOf(state, action.returnAttacker)})`;
+    case 'answerEntryRevealSubtype':
+      return action.reveal ? 'Reveal card' : 'Enter tapped';
+    case 'activateMomir':
+      return `Activate Momir (X=${String(action.x)})${TARGET_ARROW}discard ${nameOf(state, action.discard)}`;
+    case 'activateJhoira':
+      return `Activate Jhoira (${action.kind})${TARGET_ARROW}discard ${nameOf(state, action.discard)}`;
     case 'chooseCardName':
       return `Name ${action.name}`;
     case 'chooseManaColor':
       return `Choose {${action.color}}`;
+    case 'chooseProtectionColor':
+      return `Protection from ${COLOR_WORDS[action.color]}`;
+    case 'chooseBasicLandType':
+      return `Become ${action.landType}`;
+    case 'chooseGrantKeyword':
+      return `Gain ${GRANTABLE_KEYWORD_PRINT_NAMES[action.keyword]}`;
+    case 'chooseDredge':
+      return action.oid === null ? 'Draw a card' : `Dredge ${nameOf(state, action.oid)}`;
+    case 'chooseDamageSource':
+      return `Source: ${nameOf(state, action.oid)}`;
+    case 'chooseTapOrUntap':
+      return action.choice === 'tap' ? 'Tap' : action.choice === 'untap' ? 'Untap' : 'Leave as is';
+    case 'answerResolutionChoice':
+      return action.option;
+    case 'adjustCounterKind':
+      return `${action.direction === 'add' ? 'Add' : 'Remove'} a ${action.counter} counter`;
+    case 'payEnergy':
+      return action.amount === 0 ? 'Pay no energy' : `Pay ${'{E}'.repeat(action.amount)}`;
+    case 'payXReveal':
+      return action.x === 0 ? 'Pay nothing' : `Pay {${String(action.x)}} and reveal top ${String(action.x)}`;
+    case 'crewVehicle':
+      return `Crew ${nameOf(state, action.oid)}`;
+    case 'chooseLinkedExileCreature':
+      return `Put ${nameOf(state, action.oid)} onto the battlefield`;
     case 'chooseNamedZoneExile':
       return action.oid === null ? 'Finish choosing cards' : `Exile ${nameOf(state, action.oid)}`;
     case 'playLand': {
@@ -599,14 +737,19 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     case 'castSpell':
     case 'beginCastSpell': {
       const face =
-        action.adventure === true || action.splitFace !== undefined
-          ? castCard(state, action.oid, action.adventure, action.splitFace)
+        action.adventure === true || action.modalBack === true || action.splitFace !== undefined
+          ? castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack)
           : null;
       const name =
         face === null
           ? nameOf(state, action.oid)
           : `${face.name}${action.adventure === true ? ' — Adventure' : ''}`;
-      const overload = action.castingCost === 'overload' ? ' — Overload' : '';
+      const overload =
+        action.castingCost === 'overload'
+          ? ' — Overload'
+          : action.castingCost === 'bestow'
+            ? ' — Bestow'
+            : '';
       const x = action.x === undefined ? '' : ` (X=${String(action.x)})`;
       return action.type === 'castSpell'
         ? `Cast ${name}${overload}${modeWords(state, action)}${x}${targetSuffix(state, names, action)}`
@@ -636,6 +779,12 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Enter attached to ${permanentName(state, action.host)}`;
     case 'chooseEntryTimestampNext':
       return `Give ${permanentName(state, action.oid)} the next timestamp`;
+    case 'chooseTriggerNext': {
+      const trigger = state.pendingTriggerOrder?.remaining[action.position];
+      return trigger === undefined
+        ? `Put trigger ${String(action.position + 1)} on the stack next`
+        : `Put ${permanentName(state, trigger.sourceOid)}'s ${triggerOrderWords(trigger.condition)} on the stack next`;
+    }
     case 'chooseEntryCharacteristics': {
       const mode = state.pendingEntryCharacteristicsChoice?.modes[action.mode];
       return mode === undefined
@@ -647,20 +796,37 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     case 'chooseEntryPayLife': {
       return action.pay ? `Pay ${String(action.life)} life` : 'Enter tapped';
     }
+    case 'chooseEntryLandSacrifice':
+      return action.sacrifices === null
+        ? `Put ${nameOf(state, action.oid)} into its owner's graveyard without entering`
+        : `Sacrifice ${action.sacrifices.map((oid) => targetName(state, names, oid)).join(' and ')} to put ${nameOf(state, action.oid)} onto the battlefield`;
+    case 'chooseEntryCreatureType':
+      return `Choose ${action.creatureType}`;
+    case 'chooseEntryBasicLandType':
+      return `Choose ${action.basicLandType}`;
     case 'chooseEntryPlayer':
       return `Choose ${names[action.chosen]}`;
     case 'chooseEntryColors':
       return `Choose ${action.colors.join(' and ')}`;
     case 'activateManaAbility': {
       const fixed = fixedManaActivationText(state, action);
-      if (fixed !== undefined) return `Activate ${permanentName(state, action.oid)}: ${fixed}`;
+      const payments = [
+        ...(action.taps?.length
+          ? [`tap ${action.taps.map((oid) => targetName(state, names, oid)).join(', ')}`]
+          : []),
+        ...(action.sacrifices?.length
+          ? [`sacrifice ${action.sacrifices.map((oid) => targetName(state, names, oid)).join(', ')}`]
+          : []),
+      ];
+      const paid = payments.length === 0 ? '' : ` — ${payments.join('; ')}`;
+      if (fixed !== undefined) return `Activate ${permanentName(state, action.oid)}: ${fixed}${paid}`;
       // Two untapped basic Plains print one line twice, and that is right: they
       // are the same card in the same state, so the kernel's two options are
       // interchangeable and a player cannot pick the wrong one. `permanentName`
       // is what makes that a measured statement rather than a hopeful one — the
       // moment one of them is holding something or carrying damage, the two
       // lines come apart.
-      return `Tap ${permanentName(state, action.oid)} for ${action.amount === undefined ? action.color : `${String(action.amount)} ${action.color}`}`;
+      return `Tap ${permanentName(state, action.oid)} for ${action.amount === undefined ? action.color : `${String(action.amount)} ${action.color}`}${paid}`;
     }
     case 'activateAbility':
       // The cost and the effect, in the card's own words. The source is named
@@ -736,6 +902,10 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     }
     case 'answerOptionalTrigger':
       return action.accept ? 'Take the trigger' : 'Decline the trigger';
+    case 'answerMiracleReveal':
+      return action.reveal
+        ? `Reveal ${nameOf(state, action.oid)} for its miracle cost`
+        : `Keep ${nameOf(state, action.oid)} hidden`;
     case 'answerMay':
       return action.accept ? `Resolve ${nameOf(state, action.oid)}` : `Decline ${nameOf(state, action.oid)}`;
     case 'answerUnless':
@@ -750,6 +920,8 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Leave ${nameOf(state, action.oid)} in exile`;
     case 'chooseCommanderReturn':
       return action.returnToCommand ? 'Move to command zone' : 'Leave in destination zone';
+    case 'chooseExert':
+      return action.exert ? 'Exert' : "Don't exert";
     case 'keepLegend':
       // Every option here is the same card name, so the name alone would print
       // the same line once per copy. `optionLabels`-style disambiguation lives
@@ -763,6 +935,14 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       // distinguishes the buttons and `distinguishingLine` (`detailOf` below)
       // carries the rest.
       return `Sacrifice ${nameOf(state, action.oid)}`;
+    case 'chooseOptionalSacrifice':
+      return action.oid === null ? 'Decline to sacrifice' : `Sacrifice ${nameOf(state, action.oid)}`;
+    case 'choosePermanentToKeep':
+      return `Keep ${nameOf(state, action.oid)}`;
+    case 'assignPermanentToPile':
+      return action.pile === 0 ? 'First pile' : 'Second pile';
+    case 'chooseSacrificePile':
+      return action.pile === 0 ? 'Sacrifice the first pile' : 'Sacrifice the second pile';
     case 'choosePermanentToUntap':
       return action.oid === null ? 'Finish choosing' : `Untap ${nameOf(state, action.oid)}`;
     case 'chooseProliferate':
@@ -777,6 +957,8 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     case 'chooseTopLibraryShuffle':
       return action.shuffle ? 'Shuffle your library' : 'Keep the chosen order';
     case 'selectFromTopLibrary':
+      if (action.chosen !== null && action.alsoChosen !== undefined)
+        return `Take ${scryGroupNames(state, [action.chosen, ...action.alsoChosen])}; put on bottom in order: ${scryGroupNames(state, action.rest)}`;
       return action.chosen === null
         ? 'Take nothing; order the rest'
         : `Take ${nameOf(state, action.chosen)}; order the rest`;
@@ -787,7 +969,13 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return `Take pile ${String(action.pile + 1)}: ${scryGroupNames(state, cards)}`;
     }
     case 'searchLibrary':
-      return action.found === null ? 'Find nothing' : `Take ${nameOf(state, action.found)}`;
+      return action.answer === 'decline'
+        ? 'Decline to search'
+        : action.answer === 'accept'
+          ? 'Search library'
+          : action.found === null
+            ? 'Find nothing'
+            : `Take ${nameOf(state, action.found)}`;
     case 'chooseSearchDestination': {
       const destination = state.pendingSearch?.destination;
       const one = typeof destination === 'string' ? null : destination?.one;
@@ -799,12 +987,16 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return action.chosen === null ? 'Choose no card' : `Choose ${nameOf(state, action.chosen)}`;
     case 'chooseFromBattlefield':
       return `Return ${nameOf(state, action.chosen)}`;
+    case 'chooseSoulbondPair':
+      return action.partner === null ? 'Do not pair' : `Pair with ${nameOf(state, action.partner)}`;
     case 'choosePopulateToken':
       return `Copy ${nameOf(state, action.token)}`;
     case 'chooseDiscards':
       return `Discard ${listNames(state, action.oids)}`;
     case 'allocateDamagePrevention':
-      return `Prevent ${String(action.amount)} from ${nameOf(state, action.sourceOid)}`;
+      return action.recipient === undefined
+        ? `Prevent ${String(action.amount)} from ${nameOf(state, action.sourceOid)}`
+        : `Redirect ${String(action.amount)} of ${nameOf(state, action.sourceOid)}'s damage to ${action.recipient.kind === 'player' ? `player ${String(action.recipient.player)}` : nameOf(state, action.recipient.oid)}`;
     case 'concede':
       return 'Concede';
   }
@@ -816,13 +1008,27 @@ type PaymentAction = Extract<Action, { type: 'castSpell' | 'beginCastSpell' | 'a
 function paymentDetails(state: GameState, action: PaymentAction): readonly string[] {
   const mana = (() => {
     if (action.type !== 'castSpell') return null;
-    const card = castCard(state, action.oid, action.adventure, action.splitFace) ?? undefined;
+    const card =
+      castCard(state, action.oid, action.adventure, action.splitFace, action.modalBack) ?? undefined;
     if (action.castingCost === 'alternative' && card !== undefined && card.kind !== 'land') {
       return card.alternativeCost === undefined
         ? 'Pay the alternative cost'
-        : `Pay ${String(card.alternativeCost.payLife)} life`;
+        : card.alternativeCost.kind === 'conditionalMana'
+          ? `Pay ${formatManaCost(card.alternativeCost.mana)}`
+          : card.alternativeCost.kind === 'exileFromHand'
+            ? card.alternativeCost.manaValueEqualsX === true
+              ? `Exile a ${COLOR_WORDS[card.alternativeCost.color]} card with mana value X from hand`
+              : `Exile a ${COLOR_WORDS[card.alternativeCost.color]} card from hand`
+            : card.alternativeCost.kind === 'manaAndTapMatching'
+              ? `Pay ${formatManaCost(card.alternativeCost.mana)} and tap permanents`
+              : card.alternativeCost.payLife === undefined
+                ? 'Sacrifice permanents'
+                : `Pay ${String(card.alternativeCost.payLife)} life`;
     }
     if (action.castingCost === 'withoutMana') return 'Pay no mana';
+    if (action.castingCost === 'bestow' && card?.kind === 'creature' && card.bestow !== undefined) {
+      return `Pay ${formatManaCost(card.bestow.manaCost)} (Bestow)`;
+    }
     if (
       action.castingCost === 'overload' &&
       card !== undefined &&
@@ -838,15 +1044,31 @@ function paymentDetails(state: GameState, action: PaymentAction): readonly strin
   const taps = action.type === 'activateAbility' ? (action.taps ?? []) : [];
   const discards = action.discards ?? [];
   const sacrifices = action.sacrifices ?? [];
+  const exiles = action.type === 'castSpell' ? (action.exiles ?? []) : [];
+  const reveals = action.type === 'castSpell' ? (action.reveals ?? []) : [];
   const convoke = action.type === 'castSpell' ? action.convoke : undefined;
+  const delve = action.type === 'castSpell' ? action.delve : undefined;
+  const improvise = action.type === 'castSpell' ? action.improvise : undefined;
   return [
     mana,
     ...(convoke ?? []).map(
       ({ oid, pip }) => `Convoke: tap ${permanentName(state, oid)} for {${pip === 'generic' ? '1' : pip}}`,
     ),
+    delve === undefined || delve.length === 0
+      ? null
+      : `Delve: exile ${listNames(state, delve)} from your graveyard`,
+    improvise === undefined || improvise.length === 0
+      ? null
+      : `Improvise: tap ${listNames(state, improvise)}`,
     taps.length === 0 ? null : `Tap ${listNames(state, taps)}`,
     discards.length === 0 ? null : `Discard ${listNames(state, discards)}`,
     sacrifices.length === 0 ? null : `Sacrifice ${listNames(state, sacrifices)}`,
+    exiles.length === 0
+      ? null
+      : `Exile ${listNames(state, exiles)} from your ${
+          action.type === 'castSpell' && action.castingCost === 'evoke' ? 'hand' : 'graveyard'
+        }`,
+    reveals.length === 0 ? null : `Reveal ${listNames(state, reveals)} from your hand`,
   ].filter((part): part is string => part !== null);
 }
 
@@ -908,7 +1130,7 @@ function restrictionPhrase(filter: CardFilter | undefined): string | null {
   return phrase === cardFilterPhrase({}) ? null : phrase;
 }
 
-function detailOf(state: GameState, action: Action): string | null {
+function detailOf(state: GameState, action: Action, artFor: PositionArt): string | null {
   switch (action.type) {
     case 'passPriority':
       return state.stack.length > 0 ? `${String(state.stack.length)} on the stack` : null;
@@ -944,27 +1166,37 @@ function detailOf(state: GameState, action: Action): string | null {
     case 'answerMay':
     case 'answerUnless':
     case 'declineFreeCast':
+    case 'answerMiracleReveal':
     case 'chooseSpellTargets':
-      return spellLine(state, action.oid);
+      return spellLine(state, action.oid, artFor);
     case 'chooseEntryCopy':
-      return action.copyOf === null ? spellLine(state, action.oid) : distinguishingLine(state, action.copyOf);
+      return action.copyOf === null
+        ? spellLine(state, action.oid, artFor)
+        : distinguishingLine(state, action.copyOf);
     case 'chooseEntryCounterPermanent':
       return distinguishingLine(state, action.permanent);
     case 'chooseEntryAuraHost':
       return distinguishingLine(state, action.host);
     case 'chooseEntryTimestampNext':
       return distinguishingLine(state, action.oid);
+    case 'chooseTriggerNext': {
+      const trigger = state.pendingTriggerOrder?.remaining[action.position];
+      return trigger === undefined ? null : distinguishingLine(state, trigger.sourceOid);
+    }
     case 'chooseEntryCharacteristics':
-      return spellLine(state, action.oid);
+      return spellLine(state, action.oid, artFor);
     case 'chooseEntryOptionalCounter':
-      return spellLine(state, action.oid);
+      return spellLine(state, action.oid, artFor);
+    case 'chooseEntryLandSacrifice':
     case 'chooseEntryPlayer':
+    case 'chooseEntryCreatureType':
+    case 'chooseEntryBasicLandType':
     case 'chooseEntryColors':
-      return spellLine(state, action.oid);
+      return spellLine(state, action.oid, artFor);
     case 'chooseOpeningHandAction': {
       if (action.oid === null) return null;
       const card = lookupObject(state.objects, action.oid)?.card;
-      return card === undefined ? null : renderOracleText(card);
+      return card === undefined ? null : shownOracleText(card, artFor?.(card) ?? null);
     }
     case 'keepLegend':
       // The label is the same word on every option, so this line carries the
@@ -975,6 +1207,13 @@ function detailOf(state: GameState, action: Action): string | null {
       // nothing in CR 701.17a requires the target's creatures to be distinct —
       // so this line carries the same disambiguation `keepLegend` needs.
       return distinguishingLine(state, action.oid);
+    case 'chooseOptionalSacrifice':
+      return action.oid === null ? null : distinguishingLine(state, action.oid);
+    case 'choosePermanentToKeep':
+      return distinguishingLine(state, action.oid);
+    case 'assignPermanentToPile':
+    case 'chooseSacrificePile':
+      return null;
     case 'choosePermanentToUntap':
       return action.oid === null ? null : distinguishingLine(state, action.oid);
     case 'chooseProliferate':
@@ -1025,6 +1264,8 @@ function headlineFor(state: GameState, decision: Decision): string {
       return 'Choose targets';
     case 'damageAllocation':
       return 'Divide damage';
+    case 'miracleReveal':
+      return 'Miracle';
     case 'optionalTrigger':
       return 'Triggered ability';
     case 'may':
@@ -1043,6 +1284,8 @@ function headlineFor(state: GameState, decision: Decision): string {
       return 'Legend rule';
     case 'commanderReturn':
       return 'Commander return';
+    case 'exertChoice':
+      return `Exert ${nameOf(state, decision.oid)}`;
     case 'scry':
       return 'Scry';
     case 'surveil':
@@ -1052,7 +1295,11 @@ function headlineFor(state: GameState, decision: Decision): string {
     case 'topLibraryShuffle':
       return 'Shuffle library?';
     case 'topLibrarySelect':
-      return 'Choose a card';
+      return decision.options.some(
+        (option) => option.type === 'selectFromTopLibrary' && option.alsoChosen !== undefined,
+      )
+        ? 'Choose two cards'
+        : 'Choose a card';
     case 'topLibraryPartition':
       return 'Make two piles';
     case 'topLibraryPile':
@@ -1075,6 +1322,8 @@ function headlineFor(state: GameState, decision: Decision): string {
       return decision.privatePlacement ? 'Put a card onto the battlefield' : 'Choose from the revealed hand';
     case 'battlefieldChoice':
       return 'Choose a permanent to return';
+    case 'soulbondPair':
+      return 'Soulbond pairing';
     case 'populate':
       return 'Populate';
     case 'handDiscard':
@@ -1087,6 +1336,12 @@ function headlineFor(state: GameState, decision: Decision): string {
       return decision.remaining === 1
         ? 'Sacrifice a permanent'
         : `Choose ${String(decision.remaining)} permanents`;
+    case 'optionalSacrifice':
+      return 'Sacrifice a creature?';
+    case 'permanentToKeep':
+      return `Keep a permanent: ${decision.cardType}`;
+    case 'permanentPiles':
+      return decision.next === null ? 'Choose a pile to sacrifice' : 'Separate into two piles';
     case 'permanentUntap':
       return `Untap up to ${String(decision.remaining)} more`;
     case 'proliferate':
@@ -1094,7 +1349,9 @@ function headlineFor(state: GameState, decision: Decision): string {
     case 'spellTargets':
       return 'Choose new targets';
     case 'freeCast':
+      if (state.pendingFreeCast?.jhoira !== undefined) return 'Jhoira';
       if (state.pendingFreeCast?.cascade !== undefined) return 'Cascade';
+      if (state.pendingFreeCast?.rebound === true) return 'Rebound';
       return decision.optional ? 'Cast transformed or leave in exile' : 'Cast without paying mana';
     case 'entryCopy':
       return 'Enter as a copy';
@@ -1104,20 +1361,52 @@ function headlineFor(state: GameState, decision: Decision): string {
       return 'Choose an Aura host';
     case 'entryTimestampOrder':
       return 'Order entry timestamps';
+    case 'triggerOrder':
+      return 'Order triggers';
     case 'entryCharacteristics':
       return 'Choose an entry form';
     case 'entryOptionalCounter':
       return 'Optional entry counter';
     case 'entryPayLife':
       return 'Pay life or enter tapped';
+    case 'entryRevealSubtype':
+      return `Reveal a ${decision.subtype} or enter tapped`;
+    case 'entryLandSacrifice':
+      return 'Sacrifice two untapped lands or decline';
     case 'entryPlayer':
       return 'Choose a player';
+    case 'entryCreatureType':
+      return 'Choose a creature type';
+    case 'entryBasicLandType':
+      return 'Choose a basic land type';
     case 'entryColors':
       return 'Choose two colors';
     case 'damagePrevention':
       return 'Allocate damage prevention';
     case 'manaColor':
       return 'Choose a mana color';
+    case 'protectionColor':
+      return 'Choose a color for protection';
+    case 'basicLandType':
+      return 'Choose a basic land type';
+    case 'grantKeyword':
+      return 'Choose a keyword to grant';
+    case 'dredge':
+      return 'Draw or dredge';
+    case 'damageSource':
+      return 'Choose a source of damage';
+    case 'tapOrUntap':
+      return 'Tap, untap, or leave as is';
+    case 'resolutionChoice':
+      return decision.prompt;
+    case 'adjustCounterKind':
+      return 'Add or remove a counter';
+    case 'payEnergy':
+      return 'Choose energy to pay';
+    case 'payXReveal':
+      return 'Choose X mana to pay';
+    case 'linkedExileCreature':
+      return 'Choose an exiled creature card';
   }
 }
 
@@ -1149,6 +1438,28 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
   switch (decision.kind) {
     case 'manaColor':
       return `${asked} ${verb('chooses', 'choose')} which color the resolving mana effect produces.`;
+    case 'protectionColor':
+      return `${asked} ${verb('chooses', 'choose')} the color the resolving protection grant names.`;
+    case 'basicLandType':
+      return `${asked} ${verb('chooses', 'choose')} the basic land type the resolving effect names.`;
+    case 'grantKeyword':
+      return `${asked} ${verb('chooses', 'choose')} the keyword the resolving grant names.`;
+    case 'dredge':
+      return `${asked} ${verb('decides', 'decide')} whether to draw normally or dredge from the graveyard.`;
+    case 'damageSource':
+      return `${asked} ${verb('chooses', 'choose')} the source the resolving damage redirect applies to.`;
+    case 'tapOrUntap':
+      return `${asked} ${verb('chooses', 'choose')} whether to tap, untap, or leave the permanent as it is.`;
+    case 'resolutionChoice':
+      return `${asked}: ${decision.prompt}`;
+    case 'adjustCounterKind':
+      return `${asked} ${verb('chooses', 'choose')} whether to put another ${decision.counter} counter on the permanent or remove one.`;
+    case 'payEnergy':
+      return `${asked} ${verb('chooses', 'choose')} how much energy to pay.`;
+    case 'payXReveal':
+      return `${asked} ${verb('chooses', 'choose')} how much mana to pay for X.`;
+    case 'linkedExileCreature':
+      return `${asked} ${verb('chooses', 'choose')} a creature card exiled with this permanent to put onto the battlefield.`;
     case 'cardName': {
       const earlier = decision.chosen
         .map((choice) => `${names[choice.player]} named ${choice.name}`)
@@ -1216,6 +1527,10 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
         'choose',
       )} one of its modes now, before its targets.`;
     case 'triggerTargets':
+      if (triggerOnStack(state, decision.oid)?.entry.reflexiveDestroy === true)
+        return `${asked} ${verb('chooses', 'choose')} a creature or planeswalker to destroy before either player can respond.`;
+      if (triggerOnStack(state, decision.oid)?.entry.haunt !== undefined)
+        return `${nameOf(state, decision.source)}'s Haunt triggered. ${asked} ${verb('chooses', 'choose')} a creature to haunt before either player can respond.`;
       // Named rather than "your trigger", for the reason every other sentence
       // here names the seat: two people share this screen, and a trigger's
       // controller is not always the player whose turn it is.
@@ -1227,6 +1542,10 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} ${verb('chooses', 'choose')} another target, or finishes with ${String(decision.selected.length)} selected.`;
     case 'damageAllocation':
       return `${asked} ${verb('assigns', 'assign')} the next positive share of ${String(decision.total)} divided damage.`;
+    case 'miracleReveal':
+      return `${nameOf(state, decision.oid)} was the first card ${seatMention(
+        asked,
+      )} drew this turn, and may be revealed to cast it for its miracle cost.`;
     case 'optionalTrigger':
       return `${nameOf(state, decision.source)}'s triggered ability is resolving, and ${seatMention(
         asked,
@@ -1240,16 +1559,32 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       // reporting it, and a hotseat table names a seat instead of saying
       // "you" no matter which sentence is speaking.
       return `${nameOf(state, decision.oid)} is optional, and ${seatMention(asked)} decides whether to resolve it.`;
-    case 'unless':
+    case 'unless': {
       // The price is stated here rather than on the buttons, for `mulligan`'s
       // reason: it is the whole of the decision, and a sentence that leaves it
       // out asks whether the player would like the spell to happen.
+      const parts: string[] = [];
+      const manaText = formatManaCost(decision.cost);
+      if (manaText !== '{0}' || (decision.lifeCost === undefined && decision.discardCards === undefined)) {
+        parts.push(`paying ${manaText}`);
+      }
+      if (decision.lifeCost !== undefined) parts.push(`paying ${String(decision.lifeCost)} life`);
+      if (decision.discardCards !== undefined) {
+        parts.push(
+          decision.discardCards === 1
+            ? 'discarding a card'
+            : `discarding ${String(decision.discardCards)} cards`,
+        );
+      }
       return `${nameOf(state, decision.oid)} is aimed at ${seatMention(asked)}, who ${verb(
         'stops',
         'stop',
-      )} it by paying ${formatManaCost(decision.cost)}.`;
+      )} it by ${parts.join(' and ')}.`;
+    }
     case 'commanderReturn':
       return `${asked} ${verb('chooses', 'choose')} whether to move the commander to the command zone.`;
+    case 'exertChoice':
+      return `${asked} ${verb('chooses', 'choose')} whether to exert ${nameOf(state, decision.oid)} as it attacks.`;
     case 'legendRule':
       return `${asked} ${verb('controls', 'control')} ${String(
         decision.candidates.length,
@@ -1268,7 +1603,11 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
     case 'topLibraryShuffle':
       return `${asked} ${verb('chooses', 'choose')} whether to shuffle before drawing.`;
     case 'topLibrarySelect':
-      return `${asked} ${verb('chooses', 'choose')} an eligible card and ${verb('orders', 'order')} the rest.`;
+      return decision.options.some(
+        (option) => option.type === 'selectFromTopLibrary' && option.alsoChosen !== undefined,
+      )
+        ? `${asked} ${verb('chooses', 'choose')} two cards to take and ${verb('orders', 'order')} the rest.`
+        : `${asked} ${verb('chooses', 'choose')} an eligible card and ${verb('orders', 'order')} the rest.`;
     case 'topLibraryPartition':
       return `${asked} ${verb('separates', 'separate')} the revealed cards into two piles.`;
     case 'topLibraryPile':
@@ -1290,6 +1629,11 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       const searches = `${verb('searches', 'search')} the library${
         restriction === null ? '' : ` for ${restriction}`
       }`;
+      if (state.pendingSearch?.optional === true && state.pendingSearch.accepted !== true) {
+        return `${asked} may search the library${
+          restriction === null ? '' : ` for ${restriction}`
+        }. Declining searches nothing and does not shuffle the library.`;
+      }
       return `${asked} ${searches}. ${String(decision.cards.length)} card${
         decision.cards.length === 1 ? '' : 's'
       } match${
@@ -1336,6 +1680,8 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
         decision.cards.length === 1 ? '' : 's'
       }${mayDecline ? ', or chooses none' : ''}.`;
     }
+    case 'soulbondPair':
+      return `${asked} may pair this creature with one of ${String(decision.partners.length)} unpaired creature${decision.partners.length === 1 ? '' : 's'} they control, or decline.`;
     case 'battlefieldChoice':
       return `${asked} must choose one of ${String(decision.permanents.length)} matching permanent${decision.permanents.length === 1 ? '' : 's'} they control to return to its owner's hand.`;
     case 'populate':
@@ -1365,6 +1711,14 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       // group the seat must name. A wide sacrifice is asked one permanent at a
       // time so each click stays the same public action as the singular edict.
       return `${asked} ${verb('chooses', 'choose')} ${String(decision.remaining)} more permanent${decision.remaining === 1 ? '' : 's'} to sacrifice. ${String(decision.permanents.length)} legal permanent${decision.permanents.length === 1 ? '' : 's'} remain.`;
+    case 'optionalSacrifice':
+      return `${asked} may sacrifice a creature. If ${asked === 'You' ? 'you do' : 'they do'}, choose a creature or planeswalker to destroy when the ability triggers.`;
+    case 'permanentPiles':
+      return decision.next === null
+        ? `${asked} ${verb('chooses', 'choose')} which of the two piles to sacrifice.`
+        : `${asked} ${verb('separates', 'separate')} a player's permanents into two piles. ${String(decision.piles[0].length)} in the first, ${String(decision.piles[1].length)} in the second; one permanent is still to place.`;
+    case 'permanentToKeep':
+      return `${asked} ${verb('chooses', 'choose')} a permanent of type ${decision.cardType} to keep. Choices for all types are made before the rest are sacrificed; a permanent may be chosen for more than one type.`;
     case 'permanentUntap':
       return `${asked} may choose up to ${String(decision.remaining)} more permanent${decision.remaining === 1 ? '' : 's'} to untap, or finish now. ${String(decision.permanents.length)} legal permanent${decision.permanents.length === 1 ? '' : 's'} remain.`;
     case 'proliferate':
@@ -1372,8 +1726,14 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
     case 'spellTargets':
       return `${asked} may keep or replace any legal subset of this spell's targets.`;
     case 'freeCast':
+      if (state.pendingFreeCast?.jhoira !== undefined) {
+        return `${asked} may cast one of the ${String(state.pendingFreeCast.jhoira.offers.length)} random ${state.pendingFreeCast.jhoira.kind} copies without paying its mana cost, or decline.`;
+      }
       if (state.pendingFreeCast?.cascade !== undefined) {
         return `${asked} may cast ${nameOf(state, decision.oid)} without paying its mana cost. Put the remaining exiled cards on the bottom of the library in a random order.`;
+      }
+      if (state.pendingFreeCast?.rebound === true) {
+        return `${asked} may cast ${nameOf(state, decision.oid)} from exile without paying its mana cost, or leave it in exile.`;
       }
       return decision.optional
         ? `${asked} may cast the transformed card without paying its mana cost, or leave it in exile.`
@@ -1384,6 +1744,8 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} ${verb('chooses', 'choose')} a permanent to receive the counter as ${nameOf(state, decision.oid)} enters.`;
     case 'entryAura':
       return `${asked} ${verb('chooses', 'choose')} what ${nameOf(state, decision.oid)} enters attached to. This choice does not target.`;
+    case 'triggerOrder':
+      return `${asked} ${verb('chooses', 'choose')} which of ${String(decision.remaining.length)} triggered abilities goes on the stack next.`;
     case 'entryTimestampOrder':
       return `${asked} ${verb('chooses', 'choose')} which of ${String(decision.remaining.length)} simultaneous entrants receives the next timestamp.`;
     case 'entryCharacteristics':
@@ -1392,6 +1754,14 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
       return `${asked} may have ${nameOf(state, decision.oid)} enter with a +1/+1 counter on it.`;
     case 'entryPayLife':
       return `${asked} may pay ${String(decision.life)} life as ${nameOf(state, decision.oid)} enters. Otherwise it enters tapped.`;
+    case 'entryRevealSubtype':
+      return `${asked} may reveal a ${decision.subtype} card from hand as ${nameOf(state, decision.oid)} enters. Otherwise it enters tapped.`;
+    case 'entryLandSacrifice':
+      return `${asked} may sacrifice two untapped lands they control to put ${nameOf(state, decision.oid)} onto the battlefield. Otherwise it goes to its owner's graveyard without entering.`;
+    case 'entryCreatureType':
+      return `${asked} ${verb('chooses', 'choose')} a creature type as ${nameOf(state, decision.oid)} enters.`;
+    case 'entryBasicLandType':
+      return `${asked} ${verb('chooses', 'choose')} a basic land type as ${nameOf(state, decision.oid)} enters.`;
     case 'entryPlayer':
       return `${asked} ${verb('chooses', 'choose')} a player as ${nameOf(state, decision.oid)} enters.`;
     case 'entryColors':
@@ -1416,18 +1786,54 @@ export interface ChoiceText {
  * the same words the flat list would have given it. A second vocabulary for the
  * same move would be a second name for it on the same screen.
  */
-export function choiceText(state: GameState, names: SeatNames, action: Action): ChoiceText {
-  return { label: labelOf(state, names, action), detail: detailOf(state, action) };
+export function choiceText(
+  state: GameState,
+  names: SeatNames,
+  action: Action,
+  artFor: PositionArt = null,
+): ChoiceText {
+  return { label: labelOf(state, names, action), detail: detailOf(state, action, artFor) };
 }
 
 /** The pending decision as a headline plus one clickable choice per legal option. */
-export function buildPrompt(state: GameState, decision: Decision, names: SeatNames): PlayPrompt {
-  const choices = decision.options.map((action, index): PlayChoice => ({
+export function buildPrompt(
+  state: GameState,
+  decision: Decision,
+  names: SeatNames,
+  artFor: PositionArt = null,
+): PlayPrompt {
+  const rawChoices = decision.options.map((action, index): PlayChoice => ({
     index,
-    ...choiceText(state, names, action),
+    ...choiceText(state, names, action, artFor),
     kind: action.type,
     oids: oidsOf(state, action),
   }));
+  let choices: readonly PlayChoice[] = rawChoices;
+  let searchable: PromptSearch | null = null;
+  if (decision.kind === 'entryCreatureType') {
+    const tagged = decision.options.flatMap((action, index) =>
+      action.type === 'chooseEntryCreatureType'
+        ? [{ choice: rawChoices[index]!, creatureType: action.creatureType }]
+        : [],
+    );
+    const { inPlay, inDeck } = collectDslCreatureTypes(state, decision.player);
+    choices = orderCreatureTypeChoices(tagged, inPlay, inDeck);
+    searchable = { label: 'Search creature types', placeholder: 'Search creature types…' };
+  } else if (decision.kind === 'entryColors') {
+    const tagged = decision.options.flatMap((action, index) =>
+      action.type === 'chooseEntryColors' ? [{ choice: rawChoices[index]!, colors: action.colors }] : [],
+    );
+    const { inPlay, inDeck } = collectDslColors(state, decision.player);
+    choices = orderEntryColorChoices(tagged, inPlay, inDeck);
+    searchable = { label: 'Search colors', placeholder: 'Search colors…' };
+  } else if (decision.kind === 'manaColor') {
+    const tagged = decision.options.flatMap((action, index) =>
+      action.type === 'chooseManaColor' ? [{ choice: rawChoices[index]!, color: action.color }] : [],
+    );
+    if (tagged.length === rawChoices.length && tagged.length > 1) {
+      choices = orderManaColorChoices(tagged, state, decision.player);
+    }
+  }
   return {
     headline: headlineFor(state, decision),
     explain: explainFor(state, decision, names),
@@ -1440,8 +1846,10 @@ export function buildPrompt(state: GameState, decision: Decision, names: SeatNam
             label: decision.input.label,
             minLength: decision.input.minLength,
             maxLength: decision.input.maxLength,
+            suggestions: visibleCardNameSuggestions(state, decision.player),
           }
         : null,
+    ...(searchable === null ? {} : { searchable }),
     truncated: !decision.complete,
   };
 }

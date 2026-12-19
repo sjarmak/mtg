@@ -287,7 +287,7 @@ function alertWords(slot: AskSlot, coarse: boolean): readonly [eyebrow: string, 
   if (askIsQuiet(slot)) return null;
   if (slot.kind === 'halt') return ['Paused', coarse ? 'Continue' : 'Press Space'];
   if (slot.kind === 'report') return ['Game over', 'Result'];
-  return ['Waiting', slot.count === 1 ? '1 move' : `${String(slot.count)} moves`];
+  return ['Your move', slot.count === 1 ? '1 move' : `${String(slot.count)} moves`];
 }
 
 export interface AskFlyoutInput {

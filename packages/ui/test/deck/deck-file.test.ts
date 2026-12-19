@@ -32,7 +32,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
-import { BUILD_LABEL, DeckRoute } from '../../src/routes/DeckRoute';
+import { BUILD_LABEL, DeckRoute, IMPORT_LABEL } from '../../src/routes/DeckRoute';
 import { addCopy, emptyBuild, selectable, spellCount } from '../../src/routes/deck/build';
 import { pickedFile, saveTextFile } from '../../src/routes/deck/browser-file';
 import {
@@ -45,7 +45,9 @@ import {
 } from '../../src/routes/deck/deck-file';
 import {
   DECK_TEXT_LABEL,
+  DONE_IMPORT_LABEL,
   LOAD_TEXT_LABEL,
+  PASTE_TEXT_LABEL,
   RESET_TEXT_LABEL,
   SAVE_FILE_LABEL,
 } from '../../src/routes/deck/DeckFilePanel';
@@ -186,12 +188,43 @@ describe('a list somebody typed', () => {
     expect(spellCount(back.build)).toBe(3);
   });
 
+  it('takes section markers, sideboard lines, // comments, and Arena (SET) collector suffixes', () => {
+    const text = [
+      '// Pasted from another client',
+      'Deck',
+      `2 ${subject().name} (${subject().set.code}) ${String(subject().set.collectorNumber)}`,
+      `2x ${subject(1).name} (${subject(1).set.code}) ${String(subject(1).set.collectorNumber)} *F*`,
+      '12 Mountain (M11) 242',
+      'SB: 1 Naturalize',
+      '',
+      'Sideboard',
+      '2 Cancel',
+    ].join('\n');
+    const parsed = parseDeckFile(text);
+    if (!parsed.ok) throw new Error(parsed.message);
+    expect(parsed.document.sideboardCount).toBe(3);
+    const back = importText(SET, text);
+    if ('failed' in back) throw new Error(back.failed);
+    expect(spellCount(back.build)).toBe(4);
+    expect(back.build.basics).toEqual({ R: 12 });
+    const notes = resolutionNotes(back.resolved.renamed, back.resolved.byName, parsed.document.sideboardCount);
+    expect(notes.some((note) => note.includes('Skipped 3 cards from the sideboard'))).toBe(true);
+  });
+
+  it('uses an Arena (SET) code to disambiguate printings that share a name', () => {
+    const twin: Card = { ...subject(2), name: subject().name, set: { code: 'ALT', collectorNumber: 9 } };
+    const back = importText([...SET, twin], `2 ${subject().name} (${twin.set.code}) 9\n`);
+    if ('failed' in back) throw new Error(back.failed);
+    expect(back.resolved.deck.entries[0]?.id).toBe(twin.id);
+    expect(back.resolved.deck.entries[0]?.count).toBe(2);
+  });
+
   it('refuses a line it cannot read, and says which line and what a line looks like', () => {
-    const parsed = parseDeckFile(`2 ${subject().name}\nSideboard\n`);
+    const parsed = parseDeckFile(`2 ${subject().name}\nnot a card line\n`);
     expect(parsed.ok).toBe(false);
-    if (parsed.ok) throw new Error('a section marker parsed as a deck');
+    if (parsed.ok) throw new Error('a malformed line parsed as a deck');
     expect(parsed.message).toContain('Line 2');
-    expect(parsed.message).toContain('Sideboard');
+    expect(parsed.message).toContain('not a card line');
   });
 
   it('refuses a list of nothing rather than building an empty deck', () => {
@@ -347,7 +380,7 @@ describe('the file panel on the screen', () => {
   it('says a download may have gone nowhere, because a page off the disk cannot tell', () => {
     openBuilder(SET);
     fireEvent.click(screen.getByRole('button', { name: SAVE_FILE_LABEL }));
-    expect(screen.getByText(/if no file appeared, the box above is the whole deck/u)).toBeTruthy();
+    expect(screen.getByText(/If no file appeared, copy the decklist above/u)).toBeTruthy();
   });
 });
 
@@ -431,7 +464,7 @@ describe('opening what is left of a deck the staged set outgrew', () => {
     expect(asked[0]?.name).toBe(deckFileName(DECK_NAME));
     // Byte-exact against the stored deck, not against the build: all five, not the three that load.
     expect(asked[0]?.text).toBe(toDeckFile(deck));
-    expect(screen.getByText(/if no file appeared, the box above is the whole deck/u)).toBeTruthy();
+    expect(screen.getByText(/If no file appeared, copy the decklist above/u)).toBeTruthy();
   });
 
   it('states the mode in the label and in the note, not in a number somebody counts', () => {
@@ -454,5 +487,54 @@ describe('the panel is reached from the builder rather than bolted beside it', (
     fireEvent.click(screen.getByRole('button', { name: DECK_FILE_TOGGLE_LABEL }));
     expect(screen.getByLabelText(DECK_TEXT_LABEL)).toBeTruthy();
     expect(formatDeckFile('', [], null)).toContain('no mana base was counted out');
+  });
+
+  it('opens Import deck with both tools and disclosure open on an empty library, and builds a pasted list', () => {
+    const { container } = render(h(DeckRoute, { state: { status: 'absent' as const }, cards: SET }));
+    fireEvent.click(screen.getByRole('button', { name: IMPORT_LABEL }));
+
+    const root = container as unknown as {
+      querySelector(selector: string): {
+        getAttribute(name: string): string | null;
+        hasAttribute(name: string): boolean;
+      } | null;
+    };
+    const tools = root.querySelector('.mtg-builder-tools');
+    const disclosure = root.querySelector('details.mtg-savebar__disclosure');
+    expect(tools?.getAttribute('data-open')).toBe('true');
+    expect(disclosure?.hasAttribute('open')).toBe(true);
+
+    // Starts empty and ready to paste into rather than pre-filled with export comments.
+    expect(decklistBox().value).toBe('');
+    expect(screen.getByRole('button', { name: PASTE_TEXT_LABEL })).toBeTruthy();
+
+    fireEvent.change(decklistBox() as unknown as Element, {
+      target: {
+        value: `Deck\nName: ${DECK_NAME}\n2 ${subject().name}\n2x ${subject(1).name}\n12 Mountain\nSideboard\n2 Negate\n`,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: LOAD_TEXT_LABEL }));
+
+    expect(pickedCards()).toBe(4);
+    const statusText = asElement(screen.getByRole('status')).textContent;
+    expect(statusText).toContain(`Built “${DECK_NAME}” from the list`);
+    expect(statusText).toContain('Skipped 2 cards from the sideboard');
+
+    // View deck dismisses both the disclosure and the tools drawer once the user is ready.
+    fireEvent.click(screen.getByRole('button', { name: DONE_IMPORT_LABEL }));
+    expect(tools?.getAttribute('data-open')).toBe('false');
+    expect(disclosure?.hasAttribute('open')).toBe(false);
+  });
+
+  it('reports unmatched cards clearly on Import deck without losing the pasted text', () => {
+    render(h(DeckRoute, { state: { status: 'absent' as const }, cards: SET }));
+    fireEvent.click(screen.getByRole('button', { name: IMPORT_LABEL }));
+
+    const pasted = `2 ${subject().name}\n1 nonexistent card\n`;
+    fireEvent.change(decklistBox() as unknown as Element, { target: { value: pasted } });
+    fireEvent.click(screen.getByRole('button', { name: LOAD_TEXT_LABEL }));
+
+    expect(asElement(screen.getByRole('alert')).textContent).toContain('nonexistent card');
+    expect(decklistBox().value).toBe(pasted);
   });
 });

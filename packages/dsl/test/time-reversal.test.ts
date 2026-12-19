@@ -36,6 +36,34 @@ describe('the exact Time Reversal sentence', () => {
     expect(ModelEffectSchema.safeParse(EFFECTS[2]).success).toBe(false);
   });
 
+  it('bounds printed joins by the two rendered sentences, not the three effects', () => {
+    expect(safeParseCard({ ...timeReversalInput(), printedEffectAndJoins: [1] }).ok).toBe(true);
+    expect(safeParseCard({ ...timeReversalInput(), printedEffectAndJoins: [2] })).toMatchObject({
+      ok: false,
+      violations: [expect.objectContaining({ path: 'printedEffectAndJoins[0]' })],
+    });
+  });
+
+  it.each([{ joins: [0] }, { joins: [1, 1] }, { joins: [2, 1] }])(
+    'rejects invalid printed join indexes: $joins',
+    ({ joins }) => {
+      expect(safeParseCard({ ...timeReversalInput(), printedEffectAndJoins: joins }).ok).toBe(false);
+    },
+  );
+
+  it('refuses a printed join on a paragraph break rather than silently skipping it', () => {
+    expect(
+      safeParseCard({
+        ...timeReversalInput(),
+        printedEffectAndJoins: [1],
+        printedEffectParagraphBreaks: [1],
+      }),
+    ).toMatchObject({
+      ok: false,
+      violations: [expect.objectContaining({ path: 'printedEffectAndJoins[0]' })],
+    });
+  });
+
   it('admits seven only on the hand-authored each-player draw shape', () => {
     const ordinary = safeParseCard({
       ...timeReversalInput(),

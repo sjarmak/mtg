@@ -241,7 +241,8 @@ const MEASURE = `(() => {
   const mat = document.querySelector('.mtg-board');
   const pods = document.querySelector('.mtg-board__pods');
   const podsBox = boxOf(pods);
-  const blocks = pods === null ? [] : [...pods.children].map((element) => ({
+  // A display:none child paints no box and cannot escape the column.
+  const blocks = pods === null ? [] : [...pods.children].filter((element) => element.getClientRects().length > 0).map((element) => ({
     what: named(element),
     box: boxOf(element),
     // Inside the column's own box, to a pixel of slack for the subpixel

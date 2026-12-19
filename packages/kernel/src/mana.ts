@@ -32,22 +32,30 @@
  * reproduces a game byte for byte and two identical Plains tap in the order
  * they were played.
  */
-import type { ActivatedAbility, Amount, Card, Color, ManaCost } from '@mtg/dsl';
+import { hasAttachmentModification } from './attach';
+import type { ActivatedAbility, Amount, Card, Color, ManaCost, ManaProduces } from '@mtg/dsl';
 import {
   BASIC_LAND_COLOR,
   BASIC_LAND_TYPES,
+  cardColorIdentity,
   COLORS,
-  concreteManaCosts,
+  isArtifact,
   isManaAbility,
+  isStaticManaProduces,
+  isTriggeredManaAbility,
   manaSourceColors,
   manaValue,
   renderAbility,
 } from '@mtg/dsl';
 import type { Action } from './actions';
+import { counterCount } from './continuous';
+import { printedCardSubtypes } from './characteristics';
 import { evaluateAmount } from './effects';
 import type { ObjectId, PlayerId } from './ids';
+import { opponentOf } from './ids';
 import {
   abilitiesOf,
+  characteristicsOf,
   controllerOf,
   copiableValuesOf,
   hasCardType,
@@ -55,20 +63,28 @@ import {
   hasSubtype,
   isCreatureObject,
 } from './layers';
-import type { GameObject, GameState, ManaColor, ManaPool } from './state';
+import { satisfiesTargetFilter } from './target-filter';
+import { staticPlayerRuleApplies } from './player-rules';
+import type { GameObject, GameState, ManaColor } from './state';
 import { EMPTY_MANA_POOL, NOTHING_TALLIED } from './state';
 import type { Trace } from './trace';
 import { beginTrace, emit, playerOf, updatePlayer, withState } from './trace';
 import { battlefieldObjects, tapObject } from './zones';
 import { lookupObject } from './object-table';
+import type { Candidate, PaymentPlan, PricedCandidate } from './mana-plan';
+import {
+  addMana,
+  buildPlanForCost,
+  firstOfEquals,
+  handReserve,
+  NO_RESERVE,
+  payFromPool,
+  planWithPriced,
+  poolTotal,
+} from './mana-plan';
 
-export function poolTotal(pool: ManaPool): number {
-  return pool.W + pool.U + pool.B + pool.R + pool.G + pool.C;
-}
-
-export function addMana(pool: ManaPool, color: ManaColor, amount: number): ManaPool {
-  return { ...pool, [color]: pool[color] + amount };
-}
+export type { PaymentPlan } from './mana-plan';
+export { addMana, payFromPool, poolTotal } from './mana-plan';
 
 /** Mana choices printed on a land, with colorless `C` explicit. */
 export function landProduces(card: Card): readonly ManaColor[] {
@@ -84,20 +100,150 @@ export function landProduces(card: Card): readonly ManaColor[] {
 export function landProducesOnBattlefield(state: GameState, oid: ObjectId): readonly ManaColor[] {
   const object = lookupObject(state.objects, oid);
   if (object === undefined || !hasCardType(state, oid, 'land')) return [];
-  const colors = new Set<ManaColor>(landProduces(copiableValuesOf(state, oid)));
+  // CR 305.7: a basic-land-type replacement removes printed land mana abilities.
+  const derived = characteristicsOf(state, oid);
+  const replacedByBasicLandType =
+    derived.printedLandManaSuppressed || hasAttachmentModification(state, oid, 'becomesBasicLandType');
+  const colors = new Set<ManaColor>(
+    replacedByBasicLandType ? [] : landProduces(copiableValuesOf(state, oid)),
+  );
   for (const landType of BASIC_LAND_TYPES) {
     if (hasSubtype(state, oid, landType)) colors.add(BASIC_LAND_COLOR[landType]);
   }
   return [...colors];
 }
 
+/**
+ * Color identity of `player`'s designated commander (CR 903.4), in canonical
+ * WUBRG order, regardless of which zone that commander currently occupies.
+ * Empty when the game has no commander or the commander is colorless.
+ */
+export function commanderColorIdentityOf(state: GameState, player: PlayerId): readonly Color[] {
+  const commander = state.commander;
+  if (commander === undefined) return [];
+  if (commander.colorIdentities !== undefined) return commander.colorIdentities[player];
+  const object = lookupObject(state.objects, commander.cards[player]);
+  return object === undefined ? [] : cardColorIdentity(object.card);
+}
+
+const ALL_MANA_COLORS_ORDER: readonly ManaColor[] = ['W', 'U', 'B', 'R', 'G', 'C'];
+
+/**
+ * CR 106.7: every mana type (`includeColorless: true`) or color (`includeColorless: false`)
+ * that a land controlled by `targetPlayer` could produce right now, ignoring whether
+ * activation costs can be paid and guarding against recursive land-mana references.
+ */
+function landCouldProduceOf(
+  state: GameState,
+  targetPlayer: PlayerId,
+  includeColorless: boolean,
+  visited: ReadonlySet<ObjectId>,
+): readonly ManaColor[] {
+  const found = new Set<ManaColor>();
+  for (const oid of state.battlefield) {
+    if (visited.has(oid)) continue;
+    if (controllerOf(state, oid) !== targetPlayer || !hasCardType(state, oid, 'land')) continue;
+    for (const color of landProducesOnBattlefield(state, oid)) {
+      if (includeColorless || color !== 'C') found.add(color);
+    }
+    const nextVisited = new Set(visited);
+    nextVisited.add(oid);
+    for (const ability of abilitiesOf(state, oid)) {
+      if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+      for (const effect of ability.effects) {
+        if (effect.kind !== 'addMana') continue;
+        const produced = isStaticManaProduces(effect.produces)
+          ? effect.produces
+          : resolveManaProduces(state, targetPlayer, effect.produces, nextVisited);
+        for (const color of produced) {
+          if (includeColorless || color !== 'C') found.add(color);
+        }
+      }
+    }
+  }
+  return ALL_MANA_COLORS_ORDER.filter((color) => found.has(color));
+}
+
+/**
+ * Resolves an `addMana` effect's `produces` field for `controller`.
+ * Static color lists return unchanged; `commanderColorIdentity` reads
+ * `controller`'s designated commander's color identity; `landCouldProduce`
+ * computes CR 106.7 land mana types/colors with cycle protection.
+ */
+export function resolveManaProduces(
+  state: GameState,
+  controller: PlayerId,
+  produces: ManaProduces,
+  visited: ReadonlySet<ObjectId> = new Set(),
+  sourceOid?: ObjectId,
+): readonly ManaColor[] {
+  if (isStaticManaProduces(produces)) return produces;
+  if (produces.kind === 'landCouldProduce') {
+    const targetPlayer = produces.controller === 'you' ? controller : opponentOf(controller);
+    return landCouldProduceOf(state, targetPlayer, produces.includeColorless, visited);
+  }
+  if (produces.kind === 'colorsAmongControlled') {
+    const colors = new Set<ManaColor>();
+    for (const oid of state.battlefield) {
+      if (controllerOf(state, oid) !== controller) continue;
+      if (!satisfiesTargetFilter(state, oid, produces.filter)) continue;
+      for (const color of characteristicsOf(state, oid).colors) colors.add(color);
+    }
+    return COLORS.filter((color) => colors.has(color));
+  }
+  if (produces.kind === 'chosenColor') {
+    const source = sourceOid === undefined ? undefined : lookupObject(state.objects, sourceOid);
+    const result = new Set<ManaColor>();
+    if (produces.fixed !== undefined) result.add(produces.fixed);
+    for (const color of source?.chosenColors ?? []) result.add(color);
+    return [...result];
+  }
+  if (produces.kind === 'exiledCardsColors') {
+    const source = sourceOid === undefined ? undefined : lookupObject(state.objects, sourceOid);
+    const colors = new Set<ManaColor>();
+    for (const ref of source?.linkedExile ?? []) {
+      const exiled = lookupObject(state.objects, ref.oid);
+      if (exiled?.zone !== 'exile' || exiled.linkedExileId !== ref.linkId) continue;
+      for (const color of exiled.card.colors) colors.add(color);
+    }
+    return COLORS.filter((color) => colors.has(color));
+  }
+  if (produces.kind === 'graveyardColors') {
+    const colors = new Set<ManaColor>();
+    for (const cardOid of state.players[controller].graveyard) {
+      const obj = lookupObject(state.objects, cardOid);
+      if (obj === undefined) continue;
+      if (
+        produces.legendaryCreatureOnly === true &&
+        (obj.card.kind !== 'creature' || !obj.card.supertypes.includes('legendary'))
+      ) {
+        continue;
+      }
+      for (const color of obj.card.colors) colors.add(color);
+    }
+    return COLORS.filter((color) => colors.has(color));
+  }
+  return commanderColorIdentityOf(state, controller);
+}
+
 /** Every color a current permanent can produce through the existing action seam. */
 export function manaSourceColorsOf(state: GameState, oid: ObjectId): readonly ManaColor[] {
   const intrinsic = landProducesOnBattlefield(state, oid);
   const object = lookupObject(state.objects, oid);
-  return object === undefined
-    ? []
-    : [...new Set([...intrinsic, ...manaSourceColors(copiableValuesOf(state, oid))])];
+  if (object === undefined) return [];
+  const controller = controllerOf(state, oid);
+  const colors = new Set<ManaColor>([...intrinsic, ...manaSourceColors(copiableValuesOf(state, oid))]);
+  const visited = new Set<ObjectId>([oid]);
+  for (const ability of abilitiesOf(state, oid)) {
+    if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+    for (const effect of ability.effects) {
+      if (effect.kind === 'addMana' && !isStaticManaProduces(effect.produces)) {
+        for (const color of resolveManaProduces(state, controller, effect.produces, visited, oid))
+          colors.add(color);
+      }
+    }
+  }
+  return [...colors];
 }
 
 /** Display a fixed bundle as printed, not as the first pip in the action payload. */
@@ -117,88 +263,60 @@ export function fixedManaActivationText(
   }
 }
 
-/**
- * Spends a cost out of a pool, or returns `null` when the pool cannot cover it.
- * Colored pips come from their own color; generic is paid colorless-first,
- * then WUBRG, which cannot strand a needed pip because pips are taken first.
- */
-function payFixedFromPool(pool: ManaPool, cost: ManaCost): ManaPool | null {
-  let remaining: ManaPool = pool;
-  for (const color of COLORS) {
-    const need = cost[color];
-    if (remaining[color] < need) return null;
-    remaining = { ...remaining, [color]: remaining[color] - need };
-  }
-  let generic = cost.generic;
-  for (const source of ['C', ...COLORS] as const) {
-    if (generic <= 0) break;
-    const spend = Math.min(generic, remaining[source]);
-    remaining = { ...remaining, [source]: remaining[source] - spend };
-    generic -= spend;
-  }
-  return generic > 0 ? null : remaining;
-}
-
-/**
- * Spends either a fixed cost or the first payable fixed expansion of a hybrid
- * cost. The same expansion order drives source planning below.
- */
-export function payFromPool(pool: ManaPool, cost: ManaCost): ManaPool | null {
-  for (const fixed of concreteManaCosts(cost)) {
-    const paid = payFixedFromPool(pool, fixed);
-    if (paid !== null) return paid;
-  }
-  return null;
-}
-
-export interface PaymentPlan {
-  /** Sources to tap, in the order they are tapped. */
-  readonly taps: readonly ObjectId[];
-  /** Color each tapped source is asked to produce, parallel to `taps`. */
-  readonly produces: readonly ManaColor[];
-  /**
-   * How much of that color each tap adds, parallel to `taps`.
-   *
-   * Carried on the plan rather than re-read off the card by `executePayment`,
-   * because a second derivation of the amount is a second chance for the plan
-   * and the pool to disagree — which is the bug this field was added to close.
-   */
-  readonly amounts: readonly number[];
-}
-
-/**
- * What one untapped permanent promises the planner: a choice of colors, and how
- * many of the one chosen color arrive.
- *
- * `amount` is never a sum across `colors`. A Forest is `['G']` and one; a dual
- * is `['W','U']` and one; Gilded Lotus is the five colors and three. Exactly
- * one color is chosen, which is the same shape `addMana` prints and the same
- * shape `activateManaAbility` has always carried.
- */
-interface Candidate {
-  readonly oid: ObjectId;
-  readonly colors: readonly ManaColor[];
-  readonly amount: number;
-}
-
 /** True when tapping is the entire activation cost — no mana, nothing else. */
 function costIsOnlyTheTap(ability: ActivatedAbility): boolean {
-  if (!ability.cost.tapSelf) return false;
   // `hasX` is asked beside the value because an `{X}` cost has a mana value of
   // zero and is not free; nothing prints one on a mana ability today, and a
   // guard that reads the flag cannot be surprised by the first card that does.
   if (ability.cost.mana.hasX || manaValue(ability.cost.mana) > 0) return false;
+  return costIsTheTapBesideMana(ability);
+}
+
+/**
+ * True when the activation cost is `{T}` and a fixed amount of mana, the mana
+ * not nothing.
+ */
+function costIsTheTapAndMana(ability: ActivatedAbility): boolean {
+  if (ability.cost.mana.hasX || manaValue(ability.cost.mana) === 0) return false;
+  return costIsTheTapBesideMana(ability);
+}
+
+/**
+ * True when nothing but the tap is charged beside the mana part of the cost,
+ * and no zone, timing or activation-limit restriction gates it.
+ */
+function costIsTheTapBesideMana(ability: ActivatedAbility): boolean {
+  if (!ability.cost.tapSelf) return false;
   if (ability.cost.payLife !== undefined) return false;
   if (ability.cost.sacrificeSelf) return false;
   if (ability.cost.exileSelf) return false;
   if (ability.cost.discardSelf) return false;
+  if (ability.cost.exileControlledInstantOrSorcerySpell) return false;
   if (ability.cost.sacrificeOther !== undefined) return false;
   if (ability.cost.sacrificeMatching !== undefined) return false;
   if (ability.cost.sacrificeLandSubtypePair !== undefined) return false;
   if (ability.cost.tapMatching !== undefined) return false;
   if (ability.cost.discard !== undefined) return false;
+  if (ability.cost.discardFilter !== undefined) return false;
   if (ability.cost.discardMatching !== undefined) return false;
+  if (ability.cost.exileFromGraveyard !== undefined) return false;
   if (ability.cost.removeCounter !== undefined) return false;
+  if (ability.cost.removeCounterFromControlledCreature !== undefined) return false;
+  if (ability.cost.removeOneOrMoreCounters !== undefined) return false;
+  if (ability.cost.millSelf !== undefined) return false;
+  if (ability.cost.payEnergy !== undefined) return false;
+  if (ability.cost.discardHand === true) return false;
+  if (ability.cost.returnLandSubtypeToHand !== undefined) return false;
+  if (ability.cost.putCounterOnSelf !== undefined) return false;
+  if (ability.cost.exertSelf === true) return false;
+  if (ability.activateOnlyOnceEachTurn === true) return false;
+  if (ability.activationZone !== undefined) return false;
+  if (ability.activateOnlyAsSorcery === true) return false;
+  if (ability.activateOnlyWhileAttacking === true) return false;
+  if (ability.instantOrSorceryCastThisTurn === true) return false;
+  if (ability.activateOnlyIfHandSizeAtMost !== undefined) return false;
+  if (ability.activateOnlyIf !== undefined) return false;
+  if (ability.cost.exileCreatureFromGraveyardAndPayManaCost === true) return false;
   return ability.loyaltyCost === undefined;
 }
 
@@ -217,11 +335,12 @@ function costIsOnlyTheTap(ability: ActivatedAbility): boolean {
  *    in the plan can change it. An amount that reads a resolution, a trigger or
  *    a paid cost is a guess, and a plan built on a guess is a plan
  *    `executePayment` throws on, so it is not a candidate.
- *  - **A cost that is more than the tap.** Paying for the payment is a
- *    recursion this planner does not do, so a mana ability that also charges
- *    mana is left to the player to activate by hand through
- *    `activateManaSource`. Chosen or stateful non-mana costs are rejected by
- *    the DSL because that action carries no payment payload for them.
+ *  - **A cost that is more than the tap.** A mana ability that also charges
+ *    mana is not a promise of this kind: `pricedPromise` makes it one of its
+ *    own, which only `mana-plan.ts`'s `planWithPriced` spends, and only when
+ *    no tap-only plan pays (#135). Chosen or stateful non-mana costs are
+ *    rejected by the DSL because that action carries no payment payload for
+ *    them.
  *  - **A tap that is not legal now.** CR 302.6: a summoning-sick creature
  *    cannot pay `{T}` unless it has haste (CR 702.10c). `activationBlocker` says
  *    the same thing for the action; a plan that tapped one anyway would be a
@@ -230,14 +349,8 @@ function costIsOnlyTheTap(ability: ActivatedAbility): boolean {
  *    sideways, because the planner spends each candidate once and a source that
  *    never taps is not spent by being used.
  */
-function tapPromise(state: GameState, object: GameObject): Candidate | null {
-  if (
-    isCreatureObject(state, object.oid) &&
-    object.summoningSick &&
-    !hasKeyword(state, object.oid, 'haste')
-  ) {
-    return null;
-  }
+function tapPromise(state: GameState, object: GameObject, spell?: Card): Candidate | null {
+  if (!mayTapNow(state, object)) return null;
 
   const candidates: Candidate[] = [];
   const intrinsic = landProducesOnBattlefield(state, object.oid);
@@ -248,19 +361,119 @@ function tapPromise(state: GameState, object: GameObject): Candidate | null {
     if (ability.kind !== 'activated' || !isManaAbility(ability) || !costIsOnlyTheTap(ability)) continue;
     // Automatic payment can use the safe tap, but never choose damage for the player.
     if (ability.effects.length !== 1) continue;
-    const effect = ability.effects.find((candidate) => candidate.kind === 'addMana');
-    if (effect === undefined || effect.distribution === 'fixed') continue;
-    const amount = promisedAmount(state, object.oid, effect.amount);
-    if (amount === null || amount <= 0) continue;
-    if (effect.produces.length > 0) {
-      candidates.push({ oid: object.oid, colors: effect.produces, amount });
+    // A fixed bundle is planned only as a priced source (`pricedPromise`).
+    if (ability.effects[0]?.kind === 'addMana' && ability.effects[0].distribution === 'fixed') continue;
+    const promise = abilityPromise(state, object.oid, ability);
+    if (promise !== null) {
+      if (
+        promise.restrictedCreatureType !== undefined &&
+        (spell === undefined ||
+          spell.kind !== 'creature' ||
+          !spell.subtypes.includes(promise.restrictedCreatureType))
+      ) {
+        continue;
+      }
+      candidates.push(promise);
     }
   }
+  return bestPromise(candidates);
+}
+
+function artifactAbilitiesBlockedByStatic(state: GameState, oid: ObjectId): boolean {
+  if (!hasCardType(state, oid, 'artifact')) return false;
+  return state.battlefield.some((sourceOid) =>
+    abilitiesOf(state, sourceOid).some(
+      (ability) =>
+        ability.kind === 'staticActivationRule' && ability.rule === 'artifactAbilitiesCantActivate',
+    ),
+  );
+}
+
+/** CR 302.6 and 702.10c: whether this permanent may pay `{T}` now. */
+function mayTapNow(state: GameState, object: GameObject): boolean {
+  if (artifactAbilitiesBlockedByStatic(state, object.oid)) return false;
+  return !(
+    isCreatureObject(state, object.oid) &&
+    object.summoningSick &&
+    !hasKeyword(state, object.oid, 'haste')
+  );
+}
+
+/** What one printed mana ability promises, read now, or `null` when it cannot be read ahead. */
+function abilityPromise(state: GameState, oid: ObjectId, ability: ActivatedAbility): Candidate | null {
+  const effect = ability.effects.find((candidate) => candidate.kind === 'addMana');
+  if (effect === undefined) return null;
+  if (
+    effect.spendRestriction === 'onlyForInstantOrSorcerySpells' ||
+    effect.spendRestriction === 'onlyForKickedSpells' ||
+    (typeof effect.spendRestriction === 'object' &&
+      effect.spendRestriction.kind === 'onlyForSubtypeSpellsOrAbilities')
+  ) {
+    return null;
+  }
+  const colors = resolveManaProduces(state, controllerOf(state, oid), effect.produces, new Set(), oid);
+  if (colors.length === 0) return null;
+  const amount = promisedAmount(state, oid, effect.amount);
+  if (amount === null || amount <= 0) return null;
+  return {
+    oid,
+    colors,
+    amount,
+    ...(effect.spendRestriction === 'notForNonartifactSpells' ? { restricted: true } : {}),
+    ...(effect.spendRestriction === 'creatureSpellOfChosenType'
+      ? { restrictedCreatureType: lookupObject(state.objects, oid)?.chosenCreatureType ?? '' }
+      : {}),
+  };
+}
+
+/** The most mana, then the widest choice of colors; the first of equals otherwise. */
+function bestPromise<T extends Candidate>(candidates: readonly T[]): T | null {
   return (
-    candidates.sort((left, right) =>
+    [...candidates].sort((left, right) =>
       left.amount !== right.amount ? right.amount - left.amount : right.colors.length - left.colors.length,
     )[0] ?? null
   );
+}
+
+/**
+ * What a permanent promises when its mana ability costs mana beside the tap,
+ * such as a filter's `{1}, {T}: Add {G}{G}` or a Signet's `{1}, {T}: Add {W}{U}`,
+ * or `null` when it promises nothing of that kind.
+ *
+ * A permanent can promise this beside a tap-only promise, such as a land that
+ * also taps for `{C}`; the planner spends its `{T}` on one or the other, never
+ * both. The amount and the tap are refused by the same rules as `tapPromise`'s,
+ * and so is a second effect such as a pain land's damage. A fixed bundle adds
+ * every printed pip, so it is carried as `bundle`; a distributed amount, such as
+ * Axebane Guardian's, is refused because nobody chose its colors.
+ */
+function pricedPromise(state: GameState, object: GameObject): PricedCandidate | null {
+  if (!mayTapNow(state, object)) return null;
+  const candidates: PricedCandidate[] = [];
+  for (const ability of abilitiesOf(state, object.oid)) {
+    if (ability.kind !== 'activated' || !isManaAbility(ability)) continue;
+    const effect = ability.effects[0];
+    if (ability.effects.length !== 1 || effect?.kind !== 'addMana') continue;
+    const tapOnlyBundle = effect.distribution === 'fixed' && costIsOnlyTheTap(ability);
+    if (!tapOnlyBundle && !costIsTheTapAndMana(ability)) continue;
+    if (effect.distribution === 'fixed') {
+      if (!isStaticManaProduces(effect.produces)) continue;
+      const bundle = effect.produces;
+      if (bundle.length === 0 || effect.spendRestriction !== undefined) continue;
+      candidates.push({
+        oid: object.oid,
+        colors: bundle,
+        amount: bundle.length,
+        cost: ability.cost.mana,
+        bundle,
+      });
+      continue;
+    }
+    if (effect.distribution !== undefined) continue;
+    const promise = abilityPromise(state, object.oid, ability);
+    if (promise !== null) candidates.push({ ...promise, cost: ability.cost.mana });
+  }
+  return bestPromise(candidates);
 }
 
 /**
@@ -281,6 +494,12 @@ function promisedAmount(state: GameState, oid: ObjectId, amount: Amount): number
     case 'landsWithSubtype':
     case 'cardsInGraveyard':
       return evaluateAmount(beginTrace(state), amount, 0, controllerOf(state, oid), NOTHING_TALLIED, oid);
+    case 'sourceCounterCount': {
+      const source = lookupObject(state.objects, oid);
+      return source === undefined ? 0 : counterCount(source.counters, amount.counter);
+    }
+    case 'sourcePower':
+      return Math.max(0, characteristicsOf(state, oid).power);
     default:
       return null;
   }
@@ -290,6 +509,7 @@ function untappedManaSources(
   state: GameState,
   player: PlayerId,
   excluded: readonly ObjectId[] = [],
+  spell?: Card,
 ): readonly Candidate[] {
   return battlefieldObjects(state)
     .filter(
@@ -297,278 +517,162 @@ function untappedManaSources(
         !object.tapped && !excluded.includes(object.oid) && controllerOf(state, object.oid) === player,
     )
     .flatMap((object) => {
-      const candidate = tapPromise(state, object);
+      const candidate = tapPromise(state, object, spell);
       return candidate === null ? [] : [candidate];
     })
     .sort((a, b) => (a.colors.length !== b.colors.length ? a.colors.length - b.colors.length : 0));
 }
 
-/**
- * How many sources of each color the rest of the payer's hand still wants.
- *
- * A reserve of 1 for green means "leave one green source standing"; 0 means the
- * hand does not care about green at all. It is a *max* over the hand rather
- * than a sum, because the question this answers is which single card gets cast
- * next, not how many cards can be cast this turn.
- */
-type ColorReserve = Readonly<Record<Color, number>>;
-
-const NO_RESERVE: ColorReserve = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-
-/**
- * Picks the first of equal candidates: the order in `untappedManaSources`.
- *
- * Equal means equal to the reserve model — same colors, same constraint, same
- * effect on what the hand can still cast. the playtester asked for a random
- * tiebreak here and then took the stable one on the evidence, which is worth
- * recording because the request was explicit: across 4,150 tests the only thing
- * the seeded version changed was two identical Plains swapping order inside a
- * pinned replay fixture. Random among genuine equals buys nothing the reserve
- * model has not already decided, and it costs a fixture regeneration on every
- * future change to the planner and makes "why did it tap that one" a question
- * with no answer.
- */
-const firstOfEquals = (): number => 0;
-
-/** Compares two ranking keys element by element; shorter keys never occur. */
-function compareKeys(left: readonly number[], right: readonly number[]): number {
-  for (const [index, value] of left.entries()) {
-    const other = right[index] ?? 0;
-    if (value !== other) return value - other;
-  }
-  return 0;
-}
-
-function sourcesPerColor(available: readonly Candidate[]): Record<Color, number> {
-  const counts: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const candidate of available) {
-    for (const color of candidate.colors) {
-      if (color !== 'C') counts[color] += 1;
+/** Untapped priced sources the player controls, in board order. */
+function untappedPricedSources(
+  state: GameState,
+  player: PlayerId,
+  excluded: readonly ObjectId[] = [],
+): readonly PricedCandidate[] {
+  return battlefieldObjects(state).flatMap((object) => {
+    if (object.tapped || excluded.includes(object.oid) || controllerOf(state, object.oid) !== player) {
+      return [];
     }
-  }
-  return counts;
+    const candidate = pricedPromise(state, object);
+    return candidate === null ? [] : [candidate];
+  });
 }
 
-/**
- * How many of the hand's reservations tapping this land would break.
- *
- * `remaining` is counted over the lands still standing, this one included, so
- * `remaining <= reserve` is exactly "one fewer would drop below what the hand
- * wants". A land that produces a color nothing in hand needs, or a color there
- * is a spare source of, breaks nothing and is the one to spend.
- */
-function reservationsBroken(
-  candidate: Candidate,
-  remaining: Readonly<Record<Color, number>>,
-  reserve: ColorReserve,
-): number {
-  let broken = 0;
-  for (const color of candidate.colors) {
-    if (color === 'C') continue;
-    if (reserve[color] > 0 && remaining[color] <= reserve[color]) broken += 1;
-  }
-  return broken;
-}
-
-/** The lowest-ranked candidate, with ties handed to `tiebreak`. */
-function pickBy(
-  candidates: readonly Candidate[],
-  key: (candidate: Candidate) => readonly number[],
-  tiebreak: (count: number) => number,
-): Candidate | undefined {
-  let bestKey: readonly number[] | null = null;
-  let tied: Candidate[] = [];
-  for (const candidate of candidates) {
-    const rank = key(candidate);
-    const order = bestKey === null ? -1 : compareKeys(rank, bestKey);
-    if (order < 0) {
-      bestKey = rank;
-      tied = [candidate];
-    } else if (order === 0) {
-      tied.push(candidate);
+/** Colors referenced by `manaColorSpent` conditions on a spell or its ETB triggers. */
+function preferredSpentColorsOf(card?: Card): readonly Color[] {
+  if (card === undefined) return [];
+  const colors = new Set<Color>();
+  const inspectEffect = (effect: Card['effects'][number]): void => {
+    if (
+      'onlyIf' in effect &&
+      effect.onlyIf !== undefined &&
+      effect.onlyIf.condition.kind === 'manaColorSpent'
+    ) {
+      colors.add(effect.onlyIf.condition.color);
     }
-  }
-  return tied[tiebreak(tied.length)];
-}
-
-/**
- * Builds a plan for `cost` out of `sources`, or returns `null` when they cannot
- * cover it.
- *
- * Colored pips are satisfied first and by the most constrained land, which is
- * the payability heuristic and stays the primary key: spending a dual on a pip
- * a mono land could have paid is how a plan strands the other pip. `reserve` is
- * the secondary key there and the primary one for generic, where nothing about
- * the cost in front of us says which land to spend.
- *
- * The final `payFromPool` is not a formality. `executePayment` throws when a
- * plan does not cover its cost, so a plan that does not is returned as `null`
- * here — an unpayable plan is never a preference the caller has to unpick.
- */
-function buildPlan(
-  startingPool: ManaPool,
-  sources: readonly Candidate[],
-  cost: ManaCost,
-  reserve: ColorReserve,
-  tiebreak: (count: number) => number,
-): PaymentPlan | null {
-  let pool = startingPool;
-  const available = [...sources];
-  const taps: ObjectId[] = [];
-  const produces: ManaColor[] = [];
-  const amounts: number[] = [];
-
-  const tapFor = (candidate: Candidate, color: ManaColor): void => {
-    taps.push(candidate.oid);
-    produces.push(color);
-    amounts.push(candidate.amount);
-    pool = addMana(pool, color, candidate.amount);
-    const index = available.findIndex((entry) => entry.oid === candidate.oid);
-    if (index >= 0) available.splice(index, 1);
   };
-
-  for (const color of COLORS) {
-    let need = cost[color] - pool[color];
-    while (need > 0) {
-      const remaining = sourcesPerColor(available);
-      const candidate = pickBy(
-        available.filter((entry) => entry.colors.includes(color)),
-        (entry) => [entry.colors.length, reservationsBroken(entry, remaining, reserve), entry.amount],
-        tiebreak,
-      );
-      if (candidate === undefined) return null;
-      tapFor(candidate, color);
-      need -= candidate.amount;
+  for (const effect of card.effects) inspectEffect(effect);
+  if ('modes' in card && card.modes !== undefined) {
+    for (const mode of card.modes) {
+      for (const effect of mode.effects) inspectEffect(effect);
     }
   }
-
-  const afterPips = payFixedFromPool(pool, { ...cost, generic: 0 });
-  if (afterPips === null) return null;
-  let genericShort = cost.generic - poolTotal(afterPips);
-  while (genericShort > 0) {
-    const remaining = sourcesPerColor(available);
-    const candidate = pickBy(
-      available,
-      (entry) => [reservationsBroken(entry, remaining, reserve), entry.colors.length, entry.amount],
-      tiebreak,
-    );
-    if (candidate === undefined) return null;
-    tapFor(candidate, candidate.colors[0] ?? 'C');
-    genericShort -= candidate.amount;
-  }
-
-  return payFixedFromPool(pool, cost) === null ? null : { taps, produces, amounts };
-}
-
-interface ConcretePaymentPlan {
-  readonly cost: ManaCost;
-  readonly plan: PaymentPlan;
-}
-
-/** How much of the hand's color reserve a completed plan consumes. */
-function planReserveShortfall(
-  plan: PaymentPlan,
-  sources: readonly Candidate[],
-  reserve: ColorReserve,
-): number {
-  const tapped = new Set(plan.taps);
-  const remaining = sourcesPerColor(sources.filter((source) => !tapped.has(source.oid)));
-  return COLORS.reduce((sum, color) => sum + Math.max(0, reserve[color] - remaining[color]), 0);
-}
-
-/** Best payable fixed expansion; canonical expansion order breaks exact ties. */
-function buildPlanForCost(
-  startingPool: ManaPool,
-  sources: readonly Candidate[],
-  cost: ManaCost,
-  reserve: ColorReserve,
-  tiebreak: (count: number) => number,
-): ConcretePaymentPlan | null {
-  let best: ConcretePaymentPlan | null = null;
-  let bestShortfall = Number.POSITIVE_INFINITY;
-  for (const fixed of concreteManaCosts(cost)) {
-    const plan = buildPlan(startingPool, sources, fixed, reserve, tiebreak);
-    if (plan === null) continue;
-    const shortfall = planReserveShortfall(plan, sources, reserve);
-    if (shortfall < bestShortfall) {
-      best = { cost: fixed, plan };
-      bestShortfall = shortfall;
+  for (const ability of card.abilities) {
+    if (ability.kind === 'triggered') {
+      if (ability.interveningIf?.kind === 'manaColorSpent') colors.add(ability.interveningIf.color);
+      for (const effect of ability.effects) inspectEffect(effect);
     }
   }
-  return best;
+  return COLORS.filter((color) => colors.has(color));
 }
 
-/**
- * What the cards in a hand want a source of, per color.
- *
- * Deliberately takes cards and not a `GameState`: there is no seat, no player
- * id and no object table in scope, so this rule cannot reach a hand other than
- * the one it was handed. Its single caller resolves that list from the payer's
- * own seat, and the payer is the argument `planPayment` was called with.
- *
- * A card counts only if `sources` could pay for it as they stand. That is the
- * whole of the "is this card worth reserving for" question, and it settles
- * three at once: a seven-drop with four lands out reserves nothing, a `GG` card
- * with one Forest reserves nothing (preserving that Forest buys a cast that
- * cannot happen), and a color the battlefield cannot produce at all reserves
- * nothing.
- */
-function handReserve(hand: readonly Card[], pool: ManaPool, sources: readonly Candidate[]): ColorReserve {
-  const reserve: Record<Color, number> = { ...NO_RESERVE };
-  for (const card of hand) {
-    if (card.kind === 'land') continue;
-    const payable = buildPlanForCost(pool, sources, card.manaCost, NO_RESERVE, firstOfEquals);
-    if (payable === null) continue;
-    for (const color of COLORS) {
-      if (payable.cost[color] > reserve[color]) reserve[color] = payable.cost[color];
-    }
+function augmentedCostForPreferredColors(cost: ManaCost, preferred: readonly Color[]): ManaCost | null {
+  if (preferred.length === 0 || cost.generic <= 0) return null;
+  let generic = cost.generic;
+  const added: Partial<Record<Color, number>> = {};
+  let changed = false;
+  for (const color of preferred) {
+    if (generic <= 0) break;
+    if (cost[color] > 0) continue;
+    added[color] = cost[color] + 1;
+    generic -= 1;
+    changed = true;
   }
-  return reserve;
+  if (!changed) return null;
+  return { ...cost, ...added, generic };
 }
 
-/**
- * Works out how to pay `cost` from the pool plus untapped lands, or returns
- * `null` when it is unpayable.
- *
- * Which lands get spent is decided against the rest of the payer's hand: with
- * three Swamps and a Forest on the battlefield and a green one-drop in hand, a
- * generic three taps the three Swamps. The cost in front of the planner cannot
- * see that on its own, and a generic pip eating the only Forest is how a hand
- * strands itself.
- *
- * The model is deliberately small, and here is what it does *not* consider: it
- * reserves colors, never a count of lands, so it will happily leave a Forest
- * standing that the hand cannot afford to use anyway; it ranks the hand's cards
- * by nothing (a bomb and a filler card reserve alike); it looks only at what is
- * castable from the untapped lands as they stand now, so a card one land drop
- * away reserves nothing; and it optimizes for the next single cast rather than
- * for the most cards castable this turn.
- *
- * `casting` names the object this payment is for when it is a card in the
- * payer's hand. Its own pips are the cost being paid, not a reason to reserve.
- *
- * Payability wins over every preference: when the preferred plan cannot cover
- * the cost the blind one is returned, so a hand-aware planner can never turn a
- * castable spell into an uncastable one.
- */
+function spendRestrictionTags(
+  spell: Card | undefined,
+  kicked = false,
+  flashbackFromGraveyard = false,
+): readonly string[] {
+  const flashback = flashbackFromGraveyard ? ['@flashbackFromGraveyard'] : [];
+  if (spell === undefined) return [...(kicked ? ['__kicked__'] : []), ...flashback];
+  return [
+    ...printedCardSubtypes(spell, true),
+    ...(spell.kind === 'instant' || spell.kind === 'sorcery' ? ['__instantOrSorcery__'] : []),
+    ...(kicked ? ['__kicked__'] : []),
+    ...flashback,
+  ];
+}
+
 export function planPayment(
   state: GameState,
   player: PlayerId,
   cost: ManaCost,
   casting?: ObjectId,
   excludedSources: readonly ObjectId[] = [],
+  spell = casting === undefined ? undefined : lookupObject(state.objects, casting)?.card,
+  kicked = false,
 ): PaymentPlan | null {
   const seat = playerOf(state, player);
-  const sources = untappedManaSources(state, player, excludedSources);
+  const sources = untappedManaSources(state, player, excludedSources, spell);
+  const nonartifact = spell !== undefined && !isArtifact(spell);
+  const spellSubtypes = spell === undefined ? undefined : spell.kind === 'creature' ? spell.subtypes : null;
+  const castingObj = casting === undefined ? undefined : lookupObject(state.objects, casting);
+  const isFlashbackCast =
+    castingObj?.zone === 'graveyard' &&
+    (castingObj.card.kind === 'instant' || castingObj.card.kind === 'sorcery') &&
+    (castingObj.card.flashback !== undefined || castingObj.flashbackGrant !== undefined);
+  const spendSubtypes = spendRestrictionTags(spell, kicked, isFlashbackCast);
   const hand = seat.hand
     .filter((oid) => oid !== casting)
     .map((oid) => lookupObject(state.objects, oid)?.card)
     .filter((card): card is Card => card !== undefined);
 
-  const reserve = handReserve(hand, seat.pool, sources);
-  const preferred = buildPlanForCost(seat.pool, sources, cost, reserve, firstOfEquals);
+  const activationCosts = battlefieldObjects(state)
+    .filter((object) => controllerOf(state, object.oid) === player)
+    .flatMap((object) =>
+      abilitiesOf(state, object.oid).flatMap((ability) =>
+        ability.kind === 'activated' && ability.activationZone === undefined && !isManaAbility(ability)
+          ? [ability.cost.mana]
+          : [],
+      ),
+    );
+  const reserve = handReserve(hand, seat.pool, sources, activationCosts);
+  const preferredCost = augmentedCostForPreferredColors(cost, preferredSpentColorsOf(spell));
+  if (preferredCost !== null) {
+    const bonusPlan =
+      buildPlanForCost(seat.pool, sources, preferredCost, reserve, firstOfEquals, nonartifact)?.plan ??
+      buildPlanForCost(seat.pool, sources, preferredCost, NO_RESERVE, firstOfEquals, nonartifact)?.plan;
+    if (bonusPlan !== undefined) return bonusPlan;
+    const priced = untappedPricedSources(state, player, excludedSources);
+    if (priced.length > 0) {
+      const bonusPriced =
+        planWithPriced(seat.pool, sources, priced, preferredCost, reserve, nonartifact) ??
+        planWithPriced(seat.pool, sources, priced, preferredCost, NO_RESERVE, nonartifact);
+      if (bonusPriced !== null) return bonusPriced;
+    }
+  }
+  const preferred = buildPlanForCost(
+    seat.pool,
+    sources,
+    cost,
+    reserve,
+    firstOfEquals,
+    nonartifact,
+    spellSubtypes,
+    spendSubtypes,
+  );
+  const direct =
+    preferred?.plan ??
+    buildPlanForCost(
+      seat.pool,
+      sources,
+      cost,
+      NO_RESERVE,
+      firstOfEquals,
+      nonartifact,
+      spellSubtypes,
+      spendSubtypes,
+    )?.plan;
+  if (direct !== undefined) return direct;
+  const priced = untappedPricedSources(state, player, excludedSources);
+  if (priced.length === 0) return null;
   return (
-    preferred?.plan ?? buildPlanForCost(seat.pool, sources, cost, NO_RESERVE, firstOfEquals)?.plan ?? null
+    planWithPriced(seat.pool, sources, priced, cost, reserve, nonartifact) ??
+    planWithPriced(seat.pool, sources, priced, cost, NO_RESERVE, nonartifact)
   );
 }
 
@@ -584,16 +688,36 @@ export function canPay(
   player: PlayerId,
   cost: ManaCost,
   excludedSources: readonly ObjectId[] = [],
+  spell?: Card,
+  casting?: ObjectId,
+  kicked = false,
 ): boolean {
   const seat = playerOf(state, player);
-  return (
+  const sources = untappedManaSources(state, player, excludedSources, spell);
+  const nonartifact = spell !== undefined && !isArtifact(spell);
+  const spellSubtypes = spell === undefined ? undefined : spell.kind === 'creature' ? spell.subtypes : null;
+  const castingObj = casting === undefined ? undefined : lookupObject(state.objects, casting);
+  const isFlashbackCast =
+    castingObj?.zone === 'graveyard' &&
+    (castingObj.card.kind === 'instant' || castingObj.card.kind === 'sorcery') &&
+    (castingObj.card.flashback !== undefined || castingObj.flashbackGrant !== undefined);
+  const spendSubtypes = spendRestrictionTags(spell, kicked, isFlashbackCast);
+  if (
     buildPlanForCost(
       seat.pool,
-      untappedManaSources(state, player, excludedSources),
+      sources,
       cost,
       NO_RESERVE,
       firstOfEquals,
+      nonartifact,
+      spellSubtypes,
+      spendSubtypes,
     ) !== null
+  )
+    return true;
+  const priced = untappedPricedSources(state, player, excludedSources);
+  return (
+    priced.length > 0 && planWithPriced(seat.pool, sources, priced, cost, NO_RESERVE, nonartifact) !== null
   );
 }
 
@@ -617,10 +741,24 @@ export function addManaToPool(
   sourceOid: ObjectId,
   color: ManaColor,
   amount: number,
+  restricted = false,
+  hasted = false,
+  restrictedCreatureType?: string,
+  restrictedSubtype?: string,
+  restrictedEntry?: NonNullable<GameState['players'][PlayerId]['pool']['restrictedMana']>[number],
 ): Trace {
   const state = updatePlayer(trace.state, player, (seat) => ({
     ...seat,
-    pool: addMana(seat.pool, color, amount),
+    pool: addMana(
+      seat.pool,
+      color,
+      amount,
+      restricted,
+      hasted,
+      restrictedCreatureType,
+      restrictedSubtype,
+      restrictedEntry,
+    ),
   }));
   return emit(withState(trace, state), {
     type: 'manaProduced',
@@ -629,6 +767,66 @@ export function addManaToPool(
     color,
     amount,
   });
+}
+
+/**
+ * CR 605.1b: executes triggered mana abilities immediately without using the
+ * stack whenever `player` taps `sourceOid` for mana (Crypt Ghast).
+ */
+export function fireTriggeredManaAbilities(trace: Trace, player: PlayerId, sourceOid: ObjectId): Trace {
+  let current = trace;
+  for (const permanentOid of current.state.battlefield) {
+    const permanentObj = lookupObject(current.state.objects, permanentOid);
+    if (permanentObj?.attachedTo === sourceOid) {
+      for (const ability of abilitiesOf(current.state, permanentOid)) {
+        if (ability.kind === 'triggered' && ability.event?.kind === 'enchantedLandTappedForMana') {
+          const manaEffect = ability.effects.find((e) => e.kind === 'addMana');
+          if (manaEffect !== undefined && manaEffect.kind === 'addMana') {
+            const amount = typeof manaEffect.amount === 'number' ? manaEffect.amount : 1;
+            const color: ManaColor =
+              !Array.isArray(manaEffect.produces) && manaEffect.produces.kind === 'chosenColor'
+                ? (permanentObj.chosenColors?.[0] ?? 'G')
+                : isStaticManaProduces(manaEffect.produces) && manaEffect.produces[0] !== undefined
+                  ? manaEffect.produces[0]
+                  : 'G';
+            current = addManaToPool(current, player, permanentOid, color, amount);
+          } else {
+            current = addManaToPool(current, player, permanentOid, 'G', 1);
+          }
+        }
+      }
+    }
+    if (controllerOf(current.state, permanentOid) !== player) continue;
+    for (const ability of abilitiesOf(current.state, permanentOid)) {
+      if (
+        !isTriggeredManaAbility(ability) ||
+        ability.kind !== 'triggered' ||
+        ability.event?.kind !== 'tapsForMana'
+      ) {
+        continue;
+      }
+      const event = ability.event;
+      if (event.subject.controller === 'opponent') continue;
+      const filter = event.subject.filter;
+      const matchesTypes =
+        filter.cardTypes === undefined ||
+        filter.cardTypes.every((t) => hasCardType(current.state, sourceOid, t));
+      const matchesSubtypes =
+        filter.subtypes === undefined ||
+        filter.subtypes.every((s) => hasSubtype(current.state, sourceOid, s));
+      if (!matchesTypes || !matchesSubtypes) continue;
+      for (const effect of ability.effects) {
+        if (effect.kind !== 'addMana' || !isStaticManaProduces(effect.produces)) continue;
+        const amount = typeof effect.amount === 'number' ? effect.amount : 0;
+        if (amount <= 0) continue;
+        const color = effect.produces[0];
+        if (color !== undefined) {
+          current = addManaToPool(current, player, permanentOid, color, amount);
+        }
+      }
+    }
+  }
+  return current;
 }
 
 /**
@@ -644,8 +842,24 @@ export function produceMana(
   sourceOid: ObjectId,
   color: ManaColor,
   amount = 1,
+  restricted = false,
+  restrictedCreatureType?: string,
 ): Trace {
-  return addManaToPool(tapObject(trace, sourceOid), player, sourceOid, color, amount);
+  const damped =
+    amount >= 2 &&
+    hasCardType(trace.state, sourceOid, 'land') &&
+    staticPlayerRuleApplies(trace.state, player, 'multiManaLandsProduceColorless');
+  const produced = addManaToPool(
+    tapObject(trace, sourceOid),
+    player,
+    sourceOid,
+    damped ? 'C' : color,
+    damped ? 1 : amount,
+    restricted,
+    false,
+    restrictedCreatureType,
+  );
+  return fireTriggeredManaAbilities(produced, player, sourceOid);
 }
 
 /**
@@ -653,20 +867,99 @@ export function produceMana(
  * actually cover the cost, which would mean `planPayment` and `payFromPool`
  * had drifted apart.
  */
-export function executePayment(trace: Trace, player: PlayerId, cost: ManaCost, plan: PaymentPlan): Trace {
+export function executePaymentWithSpentColors(
+  trace: Trace,
+  player: PlayerId,
+  cost: ManaCost,
+  plan: PaymentPlan,
+  spell?: Card,
+  flashbackFromGraveyard = false,
+  kicked = false,
+): { readonly trace: Trace; readonly spentColors: readonly Color[] } {
   let current = trace;
   for (const [index, oid] of plan.taps.entries()) {
     const color = plan.produces[index];
     if (color === undefined) throw new Error('payment plan is missing a color for a tapped source');
     const amount = plan.amounts[index];
     if (amount === undefined) throw new Error('payment plan is missing an amount for a tapped source');
-    current = produceMana(current, player, oid, color, amount);
+    const activation = plan.activations?.[index] ?? null;
+    if (activation === null) {
+      const restrictedCreatureType = plan.restrictedCreatureTypeTaps?.[oid];
+      current = produceMana(
+        current,
+        player,
+        oid,
+        color,
+        amount,
+        plan.restrictedTaps?.includes(oid),
+        restrictedCreatureType,
+      );
+      continue;
+    }
+    current = tapObject(
+      manaValue(activation.cost) === 0 ? current : spendFromPool(current, player, activation.cost),
+      oid,
+    );
+    // A bundle adds one mana per printed pip, as its effect does when activated by hand.
+    const each = activation.bundle === undefined ? amount : 1;
+    for (const pip of activation.bundle ?? [color]) {
+      current = addManaToPool(current, player, oid, pip, each);
+    }
   }
-  const pool = playerOf(current.state, player).pool;
-  const remaining = payFromPool(pool, cost);
+  const poolBefore = playerOf(current.state, player).pool;
+  const spendSubtypes = spendRestrictionTags(spell, kicked, flashbackFromGraveyard);
+  const after = spendFromPool(
+    current,
+    player,
+    cost,
+    spell !== undefined && !isArtifact(spell),
+    spell?.kind === 'creature',
+    preferredSpentColorsOf(spell),
+    spendSubtypes,
+    spell === undefined ? undefined : spell.kind === 'creature' ? spell.subtypes : null,
+  );
+  const poolAfter = playerOf(after.state, player).pool;
+  const spentColors = COLORS.filter((color) => poolBefore[color] > poolAfter[color]);
+  return { trace: after, spentColors };
+}
+
+export function executePayment(
+  trace: Trace,
+  player: PlayerId,
+  cost: ManaCost,
+  plan: PaymentPlan,
+  spell?: Card,
+): Trace {
+  return executePaymentWithSpentColors(trace, player, cost, plan, spell).trace;
+}
+
+/**
+ * Spends `cost` out of the pool and logs it: a priced source's activation, or
+ * the cost a plan was built for. Throws when the pool cannot cover it, which
+ * would mean `planPayment` and `payFromPool` had drifted apart.
+ */
+function spendFromPool(
+  trace: Trace,
+  player: PlayerId,
+  cost: ManaCost,
+  nonartifact = false,
+  creatureSpell = false,
+  preferredColors: readonly Color[] = [],
+  spendSubtypes: readonly string[] = [],
+  spellCreatureSubtypes?: readonly string[] | null,
+): Trace {
+  const remaining = payFromPool(
+    playerOf(trace.state, player).pool,
+    cost,
+    nonartifact,
+    creatureSpell,
+    preferredColors,
+    spendSubtypes,
+    spellCreatureSubtypes,
+  );
   if (remaining === null) throw new Error('payment plan did not cover the cost it was built for');
-  const state = updatePlayer(current.state, player, (seat) => ({ ...seat, pool: remaining }));
-  return emit(withState(current, state), { type: 'manaPaid', player, cost });
+  const state = updatePlayer(trace.state, player, (seat) => ({ ...seat, pool: remaining }));
+  return emit(withState(trace, state), { type: 'manaPaid', player, cost });
 }
 
 /** Empties both pools; called at the end of every step and phase. */
@@ -691,17 +984,32 @@ export function emptyManaPools(trace: Trace): Trace {
  * A sum of what each untapped source promises rather than a count of them, for
  * the reason `tapPromise` exists: a board of two Gilded Lotuses has six mana
  * available and two sources, and `cost.ts` reads this as the ceiling on X.
+ * A priced source adds what it nets over its tap-only use, never less than
+ * nothing, which keeps this a ceiling: a filter that turns `{1}` into `{G}{G}`
+ * adds one.
  */
 export function availableMana(state: GameState, player: PlayerId): number {
-  return untappedManaSources(state, player).reduce(
+  const plain = untappedManaSources(state, player).reduce(
     (total, candidate) => total + candidate.amount,
     poolTotal(playerOf(state, player).pool),
+  );
+  const tapOnly = new Map(
+    untappedManaSources(state, player).map((candidate) => [candidate.oid, candidate.amount]),
+  );
+  return untappedPricedSources(state, player).reduce(
+    (total, candidate) =>
+      total + Math.max(0, candidate.amount - manaValue(candidate.cost) - (tapOnly.get(candidate.oid) ?? 0)),
+    plain,
   );
 }
 
 export function producibleColors(state: GameState, player: PlayerId): readonly Color[] {
   const colors = new Set<Color>();
-  for (const candidate of untappedManaSources(state, player)) {
+  const sources = [
+    ...untappedManaSources(state, player),
+    ...untappedPricedSources(state, player).filter((candidate) => manaValue(candidate.cost) === 0),
+  ];
+  for (const candidate of sources) {
     for (const color of candidate.colors) {
       if (color !== 'C') colors.add(color);
     }

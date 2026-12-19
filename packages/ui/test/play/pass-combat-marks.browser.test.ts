@@ -367,7 +367,7 @@ describe('the pass and combat marks', () => {
   );
 
   browserIt(
-    'keeps the visible Pass subtitle whole and names the skipped stop at every width',
+    'draws only Pass and keeps the skipped stop in its accessible name',
     async () => {
       await inChrome(async (client, directory) => {
         for (const viewport of VIEWPORTS) {
@@ -376,46 +376,26 @@ describe('the pass and combat marks', () => {
             tab,
             `(() => {
               const pass = window.mtgPass();
-              const lines = [...pass.querySelectorAll('.mtg-play__pass-stop')].filter(window.mtgVisible);
+              const box = pass.getBoundingClientRect();
               return {
                 name: pass.getAttribute('aria-label'),
-                lines: lines.map((line) => line.innerText),
-                clipped: lines.map((line) => [line.scrollWidth, line.clientWidth]).filter(([scroll, client]) => scroll > client + 1),
+                text: pass.innerText.trim(),
                 onScreen: window.mtgOnScreen(pass),
-                // What the middle of each line hits, so a taller button that slid
-                // under a neighbor in the column is caught rather than only clipped.
-                // A word wider than its line is one the browser broke mid-word.
-                broken: lines.flatMap((line) => {
-                  const font = getComputedStyle(line).font;
-                  const ink = document.createElement('canvas').getContext('2d');
-                  ink.font = font;
-                  return line.innerText.split(' ').filter((word) => ink.measureText(word).width > line.clientWidth + 0.5);
-                }),
-                covered: lines.filter((line) => {
-                  const box = line.getBoundingClientRect();
-                  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-                  return hit === null || !pass.contains(hit);
-                }).length,
+                reachable: pass.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
               };
             })()`,
           )) as {
             name: string | null;
-            lines: string[];
-            clipped: number[][];
+            text: string;
             onScreen: boolean;
-            covered: number;
-            broken: string[];
+            reachable: boolean;
           };
           await closeTab(tab);
           const at = where(viewport);
-          expect(read.lines, at).toEqual(
-            viewport.width === 844 ? ['Main 2'] : ['Go to Main 2', 'skips Begin combat'],
-          );
+          expect(read.text, at).toBe('Pass');
           expect(read.name, at).toBe('Pass, go to Main 2, skips Begin combat: nothing to play there');
-          expect(read.clipped, `${at}: a line of the label is cut off (scroll, client)`).toEqual([]);
           expect(read.onScreen, `${at}: the pass is off screen`).toBe(true);
-          expect(read.covered, `${at}: something is drawn over the label`).toBe(0);
-          expect(read.broken, `${at}: a word of the label breaks mid-word`).toEqual([]);
+          expect(read.reachable, `${at}: something covers Pass`).toBe(true);
         }
       });
     },

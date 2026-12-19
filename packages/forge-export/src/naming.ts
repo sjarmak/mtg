@@ -17,6 +17,13 @@
 import type { Color, Keyword, TokenSpec } from '@mtg/dsl';
 import {
   isCreatureTokenSpec,
+  isStandardBloodToken,
+  isStandardClueToken,
+  isStandardEldraziScionToken,
+  isStandardEldraziSpawnToken,
+  isStandardFoodToken,
+  isStandardGoldToken,
+  isStandardPowerstoneToken,
   isStandardTreasureToken,
   KEYWORD_PRINT_NAMES,
   sortColors,
@@ -173,6 +180,20 @@ function tokenAbilityParts(token: TokenSpec): readonly string[] {
 /** `g_2_2_bear`, `w_2_2_knight_vigilance`, `c_a_trophy_horn_part`. */
 export function forgeTokenScriptName(token: TokenSpec): string {
   if (isStandardTreasureToken(token)) return 'c_a_treasure_sac';
+  if (isStandardGoldToken(token)) return 'c_a_gold_sac';
+  if (isStandardFoodToken(token)) return 'c_a_food_sac';
+  if (isStandardClueToken(token)) return 'c_a_clue_sac';
+  if (isStandardBloodToken(token)) return 'c_a_blood_sac';
+  if (isStandardPowerstoneToken(token)) return 'c_a_powerstone';
+  if (isStandardEldraziScionToken(token)) return 'c_1_1_eldrazi_scion_sac';
+  if (isStandardEldraziSpawnToken(token)) return 'c_0_1_eldrazi_spawn_sac';
+  const ability = token.abilities?.[0];
+  if (
+    ability?.kind === 'activated' &&
+    ability.effects[0]?.kind === 'addMana' &&
+    ability.effects[0].spendRestriction === 'notForNonartifactSpells'
+  )
+    return 'c_a_powerstone';
   const parts = [
     tokenColorPrefix(token.colors),
     ...tokenBodyParts(token),

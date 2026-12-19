@@ -183,7 +183,12 @@ function menuPage(): string {
   const byObject = choicesByObject(prompt);
   const mine = byObject.get(oid) ?? [];
   if (mine.length === 0) throw new Error('the scenario offers no move on the card the menu is opened over');
-  const panel = pickerPanel('Lightning Lash', mine, () => undefined);
+  const panel = pickerPanel(
+    'Lightning Lash',
+    mine,
+    () => undefined,
+    () => undefined,
+  );
   const rendered = playTableHost({
     // The rig shoots from seat 0, which is the seat `boardPosition` above was
     // handed; the id only decides which pod an aim at a player would light, and

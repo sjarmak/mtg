@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Amount } from '@mtg/dsl';
-import { COLORS, TokenSpecSchema, tokenCard } from '@mtg/dsl';
+import { COLORS, parseCard, TokenSpecSchema, tokenCard } from '@mtg/dsl';
 import type { Action, GameState, ManaPool } from '@mtg/kernel';
 import {
   legalActions,
@@ -34,7 +34,7 @@ import {
   lookupObject,
 } from '@mtg/kernel';
 import { artifact, creature, instant, MOUNTAIN, sorcery, SWAMP } from './cards';
-import { handOidOf, oidOf } from './helpers';
+import { handOidOf, inGraveyard, oidOf } from './helpers';
 
 const SWAMP_COUNT: Amount = { kind: 'landsWithSubtype', subtype: 'Swamp', whose: 'you' };
 
@@ -87,6 +87,108 @@ function passBoth(state: GameState): GameState {
     { type: 'passPriority', player: 1 },
   ]).state;
 }
+
+describe('spending a Powerstone', () => {
+  const stone = tokenCard(
+    TokenSpecSchema.parse({
+      name: 'Powerstone',
+      subtypes: ['Powerstone'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: {}, tapSelf: true },
+          effects: [
+            { kind: 'addMana', produces: ['C'], amount: 1, spendRestriction: 'notForNonartifactSpells' },
+          ],
+        },
+      ],
+    }),
+  );
+  const cases = ([0, 1] as const).flatMap((player) => [false, true].map((float) => ({ player, float })));
+
+  it.each(cases)('seat $player with floated=$float can cast only the artifact', ({ player, float }) => {
+    const rock = artifact('Test Rock', { generic: 1 });
+    const bear = creature('Test Bear', 2, 2, { cost: { generic: 1 } });
+    const start = scenario({
+      active: player,
+      battlefield: [{ card: stone, controller: player, token: true }],
+      hands: player === 0 ? [[rock, bear], []] : [[], [rock, bear]],
+    }).state;
+    const state = float ? reduce(start, manaActions(start)[0]!).state : start;
+    const rockOid = handOidOf(state, player, rock.name);
+    const bearOid = handOidOf(state, player, bear.name);
+    const casts = legalActions(state).filter((action) => action.type === 'castSpell');
+    expect(casts.map((action) => action.oid)).toEqual([rockOid]);
+    expect(validateAction(state, { type: 'castSpell', player, oid: bearOid, targets: [] })).not.toBeNull();
+    const cast = reduce(state, casts[0]!);
+    expect(cast.state.stack.map((entry) => entry.oid)).toContain(rockOid);
+    expect(pool(cast.state, player).C).toBe(0);
+  });
+
+  it.each(cases)(
+    'seat $player with floated=$float needs unrestricted mana after convoking',
+    ({ player, float }) => {
+      const spell = parseCard({ ...creature('Test Convoke', 2, 2, { cost: { generic: 2 } }), convoke: true });
+      const battery = artifact('Test Battery', {}, [
+        {
+          kind: 'activated',
+          cost: { mana: {}, tapSelf: true },
+          effects: [{ kind: 'addMana', produces: ['C'], amount: 1 }],
+        },
+      ]);
+      const start = scenario({
+        active: player,
+        battlefield: [
+          { card: stone, controller: player, token: true },
+          { card: creature('Test Helper', 1, 1), controller: player },
+          { card: battery, controller: player },
+        ],
+        hands: player === 0 ? [[spell], []] : [[], [spell]],
+      }).state;
+      const state = float
+        ? reduce(
+            start,
+            manaActions(start).find(({ oid }) => oid === oidOf(start, stone.name))!,
+          ).state
+        : start;
+      const casts = legalActions(state).filter((action) => action.type === 'castSpell');
+      expect(casts).toHaveLength(1);
+      expect(casts[0]?.convoke).toEqual([{ oid: oidOf(state, 'Test Helper'), pip: 'generic' }]);
+      const paid = reduce(state, casts[0]!).state;
+      expect(pool(paid, player).C).toBe(float ? 1 : 0);
+      expect(pool(paid, player).restrictedC).toBe(float ? 1 : undefined);
+    },
+  );
+
+  it.each(cases)(
+    'seat $player with floated=$float may fund a filter that pays for a nonartifact',
+    ({ player, float }) => {
+      const filter = artifact('Test Filter', {}, [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 1 }, tapSelf: true },
+          effects: [{ kind: 'addMana', produces: ['G'], amount: 2 }],
+        },
+      ]);
+      const spell = creature('Test Green Bear', 2, 2, { cost: { G: 2 } });
+      const start = scenario({
+        active: player,
+        battlefield: [
+          { card: stone, controller: player, token: true },
+          { card: filter, controller: player },
+        ],
+        hands: player === 0 ? [[spell], []] : [[], [spell]],
+      }).state;
+      const state = float ? reduce(start, manaActions(start)[0]!).state : start;
+      const cast = legalActions(state).find((action) => action.type === 'castSpell');
+      expect(cast).toBeDefined();
+      const paid = reduce(state, cast!).state;
+      expect(pool(paid, player)).toMatchObject({ C: 0, G: 0 });
+      expect(pool(paid, player).restrictedC).toBeUndefined();
+      expect(paid.stack.map(({ oid }) => oid)).toContain(handOidOf(state, player, spell.name));
+    },
+  );
+});
 
 describe('spending a Treasure', () => {
   const card = tokenCard(
@@ -306,5 +408,66 @@ describe('an amount counted across the table', () => {
       targets: [{ kind: 'player', player: 1 }],
     });
     expect(playerOf(passBoth(cast.state), 1).life).toBe(17);
+  });
+});
+
+describe('a permanent that sacrifices itself for mana', () => {
+  const petal = artifact('Lotus Petal', {}, [
+    {
+      kind: 'activated',
+      cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+      effects: [{ kind: 'addMana', produces: [...COLORS], amount: 1 }],
+    },
+  ]);
+  const cantor = creature('Wild Cantor', 1, 1, {
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: {}, tapSelf: false, sacrificeSelf: true },
+        effects: [{ kind: 'addMana', produces: [...COLORS], amount: 1 }],
+      },
+    ],
+  });
+
+  it('lets Lotus Petal pay for a blue spell and leaves it in the graveyard, spendable once', () => {
+    const spell = instant(
+      'Brainstorm Echo',
+      [{ kind: 'gainLife', amount: 2, target: { kind: 'noTarget' } }],
+      {
+        U: 1,
+      },
+    );
+    const start = scenario({
+      battlefield: [{ card: petal, controller: 0 }],
+      hands: [[spell], []],
+    }).state;
+    const oid = oidOf(start, 'Lotus Petal');
+    expect(manaActions(start).map((action) => action.color)).toEqual(COLORS);
+
+    const action = manaActions(start).find((candidate) => candidate.color === 'U')!;
+    const { state, events } = reduce(start, action);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'permanentSacrificed', oid, player: 0 }));
+    expect(inGraveyard(state, oid)).toBe(true);
+    expect(pool(state, 0)).toEqual({ ...pool(start, 0), U: 1 });
+    expect(manaActions(state)).toEqual([]);
+
+    const cast = reduce(state, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(state, 0, spell.name),
+      targets: [null],
+    });
+    expect(pool(cast.state, 0)).toEqual(pool(start, 0));
+    expect(playerOf(passBoth(cast.state), 0).life).toBe(22);
+  });
+
+  it('lets Wild Cantor add one mana, and is gone afterward', () => {
+    const start = scenario({ battlefield: [{ card: cantor, controller: 0 }] }).state;
+    const oid = oidOf(start, 'Wild Cantor');
+    const action = manaActions(start).find((candidate) => candidate.color === 'R')!;
+    const { state } = reduce(start, action);
+    expect(inGraveyard(state, oid)).toBe(true);
+    expect(pool(state, 0)).toEqual({ ...pool(start, 0), R: 1 });
+    expect(manaActions(state)).toEqual([]);
   });
 });

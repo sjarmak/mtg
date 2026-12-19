@@ -53,6 +53,7 @@
  * about this grid, and it is tracked on its own.
  */
 import { PHONE_MAX_REM } from './mobile';
+import { SCREEN_MAX_REM } from './panel';
 import { viewScope } from './tokens';
 
 const CARDS = viewScope('cards', 'gallery');
@@ -66,7 +67,7 @@ export const CARDS_MOBILE_CSS = `
    this file has answered. */
 .mtg-cardbar__bank { display: contents; }
 .mtg-cardbar__toggle { display: none; }
-@media (max-width: ${String(PHONE_MAX_REM)}rem) {
+@media (max-width: ${String(PHONE_MAX_REM)}rem), (max-height: ${String(SCREEN_MAX_REM)}rem) {
   /* The bank becomes a block of its own under the bar's first line, so opening
      it does not interleave its controls with the search box. */
   .mtg-cardbar__bank {
@@ -78,6 +79,8 @@ export const CARDS_MOBILE_CSS = `
      costs: the search takes what is left, the toggle keeps its own width. */
   ${CARDS} .mtg-cardbar__search { flex: 1 1 auto; min-inline-size: 8rem; }
   .mtg-cardbar__toggle { display: inline-flex; flex: 0 0 auto; }
+}
+@media (max-width: ${String(PHONE_MAX_REM)}rem) {
   /* One column, and the column is the gallery. The face's width is a length
      everything inside it is a share of (\`./card.ts\`: the frame band and the
      loyalty shield are both \`calc(var(--card-w) * …)\`), so it cannot be a

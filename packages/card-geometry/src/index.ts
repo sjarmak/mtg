@@ -73,5 +73,5 @@ export {
   usesLargeLandArt,
   zoomRulesCharacterCapacity,
 } from './anatomy';
-export { composeTextBox, lineRuns, oracleBlocks, remindedBlocks } from './text-box';
-export type { BoxFits, LineRuns, TextBlock } from './text-box';
+export { composeTextBox, lineRuns, lineSegments, oracleBlocks, remindedBlocks } from './text-box';
+export type { BoxFits, LineRuns, TextBlock, TextSegment } from './text-box';

@@ -154,10 +154,9 @@ describe('the ask is in the pod column and the history is in the rail', () => {
    * question. `src/routes/play/rail.ts` states that in prose at the file a lane
    * would open to change it.
    */
-  it('puts the beat, the result and the wait in the same column the prompt is in', () => {
+  it('keeps Continue in priority and puts the result and wait in the ask column', () => {
     const beat = view(prioritySession(), { beat: { kind: 'attackers' }, onContinue: () => undefined });
-    expect(one(beat, '.mtg-prompt').closest('.mtg-board__pods')).not.toBeNull();
-    expect(one(beat, '.mtg-prompt').innerHTML).toContain(CONTINUE_LABEL);
+    expect(one(beat, '.mtg-priority .mtg-play__pass').innerHTML).toContain(CONTINUE_LABEL);
 
     const over = view(endedSession());
     expect(one(over, '.mtg-prompt').closest('.mtg-board__pods')).not.toBeNull();

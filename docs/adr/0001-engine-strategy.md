@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted. [§13](#13-retiring-forge) updates the long-term role of Forge in §§2, 6, 9, 11 and 12. |
 | **Date** | 2026-08-09 |
 | **Bead** | `mtg-bc2.1` |
 | **Kill-tests** | Two, pre-committed, in §6 |
@@ -112,8 +112,7 @@ As the **early human play surface**. Exported sets are playable in Forge's GUI a
 on Cockatrice tables via XML export, long before the lab has a board UI. No human playtesting sits
 behind our own interface work.
 
-What Forge is not: the engine of record, the simulation substrate, or anything we link against. The
-license conditions in §5 are binding, not aspirational.
+What Forge is not: the engine of record or the simulation substrate.
 
 ### 2.3 XMage and Argentum are mined, not wrapped
 
@@ -266,70 +265,38 @@ Rejected on measured evidence. See §2.4 and MTG Bench's state-corruption failur
 
 ---
 
-## 5. License and IP hygiene, as enforceable conditions
+## 5. License and IP hygiene
 
-These are conditions of the decision, not guidelines. The reason is optionality rather than current
-compliance: GPL obligations trigger on distribution, and a non-commercial, non-distributed lab
-invoking Forge as a subprocess is unproblematic today. The point of the boundary is that the lab's
-core capability stays distributable if we ever want it to be, and one careless vendoring event
-takes that option away permanently.
+_Rewritten 2026-12-04 on the playtester's instruction._ This section used to hold six "enforceable
+conditions" whose purpose was to keep Forge's GPL out of an MIT tree: subprocess only, no linking
+(which ruled out Manabrew's GraalVM recipe by name), no vendoring, AGPL never copied, and a CI grep
+that failed the build on a GPL or AGPL license header. The project has been AGPL-3.0-or-later since
+2026-11-22, and GPL version 3 section 13 permits combining GPL-3.0 work with AGPL-3.0 work, so the
+containment had nothing left to protect. Those conditions, and the guard that enforced them
+(`packages/slice/test/engine-boundary.test.ts` and its CI step), are retired. What remains:
 
-1. **Subprocess only.** Forge is invoked as an external process. It lives under `tools/forge/` as a
-   downloaded release artifact, gitignored, never checked in. No linking, no JNI, no in-process
-   embedding. Manabrew's GraalVM recipe, which compiles a Forge harness into a native shared
-   library exposing a C ABI (`prior-art-engines.md` §1.4), is documented in the survey and is
-   explicitly out of bounds for us, because it links GPL code into our process.
+1. **The project is AGPL-3.0-or-later.** Forge-derived material in the tree (the Java bridge,
+   quoted card-script lines, importer fixtures and their converted outputs) keeps GPL-3.0, and the
+   exported `LICENSE` names where it lives. A new location of Forge-derived material goes into that
+   list in the same change; that is a notice obligation of the GPL, not a design rule.
 
-2. **No vendoring.** No Forge, Magarena, or Cockatrice source in this tree, in any form, including
-   partial copies inside comments. Card scripts we generate and write out are ours; Forge's 33,600
-   scripts are not ingested. Our card corpus comes from Scryfall and MTGJSON
-   (`prior-art-data-sources.md` §8).
+2. **Copying from GPL and AGPL projects is allowed.** Forge, Manabrew and mtgdraftbots code may be
+   used with its copyright and license notices kept. Whether Forge runs as a subprocess, a linked
+   library or a native image is an engineering choice, decided on its merits. §9.4 decides it:
+   a subprocess.
 
-3. **AGPL is never copied at all.** Manabrew and mtgdraftbots are read-only references. Their
-   methodology (the parity harness, the DSL-to-typed-IR compilation pattern) is fair to learn from
-   and cite; their code and their prose are not to be copied.
+3. **Forge's release stays a downloaded artifact.** `tools/forge/dist/` is gitignored and
+   `tools/forge/install.sh` pins the archive by checksum, because the release is 300 MB and the
+   printed formats were admitted against that exact build, not for licensing reasons.
 
-4. **A CI grep guards the boundary.** A check in the standard test gate scans tracked files for
-   vendored-engine path fragments (`forge-game/`, `forge-gui/`, `Mage.Sets/`, `magarena/`,
-   `manabrew/`) and for GPL and AGPL license headers anywhere in our own tree, and fails the build
-   on a hit. It also asserts that `tools/forge/` is gitignored. This check is not optional and is
-   not to be skipped with an inline suppression; if it fires, the tree is wrong.
-
-5. **MIT ports carry attribution.** Any file containing logic ported from XMage or Argentum opens
+4. **MIT ports carry attribution.** Any file containing logic ported from XMage or Argentum opens
    with a header comment naming the upstream repository, the specific upstream file, its license,
-   and whether what was taken is a design or actual code. Ports of a *design* still get the header;
-   the cost of over-attributing is zero.
+   and whether what was taken is a design or actual code.
 
-6. **Everything else per the lane reports.** Unlicensed repositories are patterns-only, fonts are
+5. **Everything else per the lane reports.** Unlicensed repositories are patterns-only, fonts are
    OFL, card frames are original, the Fan Content Policy notice ships, and the lab stays
-   non-commercial (`prior-art-data-sources.md` §6, `prior-art-tooling.md` §7).
-
-   _Amended 2026-08-11 (`mtg-bc2.150`)._ This condition also required shipped bundles to use
-   theme indirection, with a runtime `theme.json` and generic compiled strings. That half is
-   retired: the project is private, nothing ships to anyone, and the flagship set names its
-   source outright (the set design document). The rest of the condition stands.
-
-_Amended 2026-11-22: the project is AGPL-3.0-or-later._ Condition 2 stopped describing the tree
-in September 2026. The printed-format admission work quotes Forge card-script lines verbatim as
-evidence of what a Forge release does: every `play-admission-*/script-coverage.json`,
-`forge-syntax-review-v1.json`, `legacy-cube-2021-forge-decisions-v1.json`, and the exact-script
-checks in `packages/data/src/legacy-cube/`. Under an MIT license that was GPL text the project
-could not redistribute. Rewriting it clean-room was estimated at four to six days. the playtester chose
-instead to relicense the project as AGPL-3.0-or-later, the same arrangement Manabrew uses. GPL
-version 3 section 13 permits combining GPL-3.0 work with AGPL-3.0 work, each part keeping its own
-license. So:
-
-- **Condition 2 now reads:** no Forge, Magarena or Cockatrice *source* is vendored. Quoted Forge
-  card-script lines may be kept as evidence, and they stay GPL-3.0. `LICENSE` names where they
-  live. Forge itself is still never checked in or redistributed.
-- **Condition 4's license-header scan** still fails on a copied header. The two unmodified license
-  texts the export publishes (`LICENSE-AGPL-3.0` and `LICENSE-GPL-3.0`) are recorded exemptions in
-  `packages/slice/test/engine-boundary.test.ts`.
-- **Conditions 1, 3 and 5 are unchanged.** Forge stays a separate process. Manabrew and
-  mtgdraftbots stay read-only references by choice: AGPL would now permit copying them, but not
-  copying keeps attribution simple and the design our own.
-- **The public tree's license changes from MIT.** Copies already published under MIT keep those
-  terms.
+   non-commercial (`prior-art-data-sources.md` §6, `prior-art-tooling.md` §7). Theme indirection
+   was retired on 2026-08-11 (`mtg-bc2.150`): the flagship set names its source outright.
 
 ---
 
@@ -414,8 +381,8 @@ as missing it.
 **Fallback: the Forge-bridge fallback.** This is reuse-maximal's shape, adopted deliberately rather
 than accepted as defeat. Forge becomes the simulation substrate behind a purpose-built Java bridge
 speaking JSON over stdio against `forge-game`, which is the GUI-free module (`prior-art-engines.md`
-§1.4, path 2; the same path Manabrew uses as its fallback). The bridge is a GPL module isolated
-behind the process boundary, and every condition in §5 continues to apply.
+§1.4, path 2; the same path Manabrew uses as its fallback). The bridge runs behind a process
+boundary.
 
 What survives unchanged: the DSL, the Zod schemas, every structural validator, set generation, the
 deck builder, the log schema, the metrics suite, and the balance CI. They survive because the
@@ -582,7 +549,7 @@ Four conditions bound it, and they are the decision rather than commentary on it
    is the kernel, and the seeded 10,035-game format-health gate keeps running exactly as it does
    today, on the kernel, through `@mtg/sim`. Nothing in this amendment gives Forge a path into
    `npm run test:balance`.
-4. **Every condition in §5 continues to apply**, and §9.4 tightens two of them.
+4. **A play-time process boundary has costs a test-time one did not**, and §9.4 names them.
 
 ### 9.3 The load-bearing invariant is untouched, and a careless reading says otherwise
 
@@ -605,11 +572,11 @@ authored against what Forge can script rather than against what the kernel can e
 reuse-maximal architecture rejected in §4.1 has arrived by the back door, and §3's finding about
 Forge's custom-mechanic ceiling being real and being Java applies again in full.
 
-### 9.4 GPL containment gets more load-bearing, not less
+### 9.4 What a play-time process boundary costs
 
-While Forge was a test oracle, the process boundary was a developer-tooling detail. As a play
-path it is a property of what the lab does, so the boundary is now the thing keeping the lab's
-core distributable. The obligations in §5 are unchanged in text and heavier in consequence.
+_Amended 2026-12-04:_ this section used to argue that the process boundary was what kept the
+lab's core distributable under §5's GPL conditions. §5 no longer holds those conditions, so the
+boundary is an engineering choice. The costs below are why it is an expensive one.
 
 **What a play-time subprocess boundary costs that a test-time one did not:**
 
@@ -626,19 +593,39 @@ core distributable. The obligations in §5 are unchanged in text and heavier in 
 - **A failure class the kernel does not have.** An in-process reducer cannot desync from itself
   or die halfway through a game. A subprocess can, so the contract carries a `backend-failure`
   arm that exists for no other reason.
-- **Pressure toward the exact thing §5.1 forbids.** Every one of the shortcuts that would make
-  play convenient is a linking event: bundling a jar into a distributable, Manabrew's GraalVM
-  native-image recipe, JNI, an in-process embed to shave the per-decision round trip. §5.1 names
-  the GraalVM recipe as out of bounds; the reason to re-read that sentence now is that this
-  amendment is what makes somebody want it.
 
-**The guard named in §5.4 did not exist.** §5.4 asserts that "a check in the standard test gate
-scans tracked files for vendored-engine path fragments … and for GPL and AGPL license headers
-anywhere in our own tree", and that it "is not optional". No such test was in the tree when this
-amendment was written; the only mechanical part in place was the `.gitignore` entries for
-`tools/forge/dist/`. It exists now, at `packages/slice/test/engine-boundary.test.ts`, and the
-condition it enforces is the one §5.4 already stated. A condition of a decision that nothing
-checks is a sentence, and this decision is about to lean on it much harder than it has so far.
+**Decided 2026-12-04: Forge stays a subprocess, by choice.** §5 now leaves the question open, and
+it is settled here on engineering grounds. Manabrew's GraalVM recipe (Forge compiled into a native
+library and linked into the host) is not adopted, for three reasons:
+
+1. **Forge is the part meant to shrink.** The goal is games on our kernel with cards in our DSL;
+   Forge carries printed-card play and serves as an oracle in the meantime. A GraalVM build is a
+   standing cost tied to Forge: its own toolchain, closed-world reflection configuration to
+   regenerate on every Forge release, and one build per platform.
+2. **Parity and translation want stock Forge.** When the kernel or a DSL translation is checked
+   against Forge, Forge should be the pinned release, unmodified, in a process of its own. A native
+   build adds a second variable (reflection gaps, ahead-of-time compilation), so a disagreement
+   could be the build rather than Forge. A crashed bridge also ends one game, not the server.
+3. **The measured latency does not call for it.** Through `installedForgeBackend` with the bridge
+   compiled once beforehand, three bot games of a two-card M11 deck (about 115 moves each, to turn
+   12) on a quiet 4-core orb:
+
+   | Measure | Result |
+   |---|---|
+   | Opening a game (JVM start, Forge start-up, deal) | 5.2 to 5.7 s |
+   | One submitted move, median | 5 to 6 ms |
+   | One submitted move, p90 | 34 to 45 ms |
+   | Slowest move (a pass that runs the bot's turn) | 151 to 218 ms |
+   | Closing a game | 2 ms |
+
+   The round trip per decision is not noticeable. Opening a game costs about five seconds, which is
+   the one cost in-process would remove. If it matters, the fix inside this design is to keep a
+   bridge process started ahead of the next game. These numbers are from one orb, not from the
+   loaded ds-5090 host the gateway runs on, and do not include compiling the bridge at launch
+   (about 2.7 s).
+
+Revisit if a measurement on the gateway host shows per-move latency a player can feel, or if Forge
+stops being temporary.
 
 ### 9.5 The seam this is bought with
 
@@ -672,9 +659,7 @@ decision, going back to a synchronous session is a rewrite of that surface rathe
 of a package, and the kernel pays the async cost forever for a backend it does not need it for.
 This is charged deliberately and is the largest cost in the amendment.
 
-**Not reversible.** A vendoring or linking event: §5's whole argument is that GPL obligations
-trigger on distribution and one careless act removes the option permanently, and no later cleanup
-restores it. Nearly as hard to reverse: content that comes to depend on printed-card play. A cube
+**Hard to reverse.** Content that comes to depend on printed-card play. A cube
 people actually draft is a commitment to a foreign engine remaining available, runnable and
 license-compatible, and unlike a package that dependency lives in what the lab is for rather than
 in how it is built.
@@ -959,15 +944,11 @@ oracle under this section, while remaining categorically not evidence that the f
 Unstated, the bridge's existence would later be misread as evidence the fallback fired. This section
 exists so that reading is wrong on its face.
 
-### 11.3 §5.1 already sanctions this shape; nothing new is being decided about licensing
+### 11.3 Licensing
 
-§5.1 forbids linking GPL code into our process and names what that rules out: Manabrew's GraalVM
-recipe, which compiles a Forge harness into a native shared library exposing a C ABI. A separate
-Java program that links `forge-game` and speaks JSON over stdio across a process boundary is the
-same shape §5.1 already permits for Forge generally and §6.2 already named specifically for this
-bridge. §5's other conditions apply unchanged: subprocess only, no vendoring, tracked at one
-declared path rather than gitignored into unreviewability (condition 4 requires the CI license-grep
-to see it, which requires it not be excluded from source control the way `tools/forge/` itself is).
+_Amended 2026-12-04:_ this section argued that §5.1's subprocess-only rule already permitted a
+JSON-over-stdio bridge. §5 no longer restricts how Forge is invoked. The bridge's Java files are
+Forge-derived and keep GPL-3.0, which the exported `LICENSE` records.
 
 ### 11.4 Scope: built to the corpus, not to a general API
 
@@ -1011,10 +992,6 @@ bridge has actually run against divergent cases and banked them.
 dual-backend line stands: Forge is an oracle, an export target, and a play surface, never the engine
 of record for kernel-authored content.
 
-**Not pre-approval of the CI license-grep's literal diff.** §5's condition 4 already requires the
-guard to see a tracked bridge path; the specific exclusion pattern is `mtg-bc2.41` implementation
-work, not an ADR decision.
-
 ### 11.7 Two spike C findings that bind this section (recorded 2026-08-28, `mtg-egv9`)
 
 Both are measured in `docs/research/spike-c-forge-parity-substrate.md` and neither was carried here,
@@ -1049,7 +1026,7 @@ scenario, how many, and how divergence is scored remain that bead's scope.
 
 ## 12. Amendment, 2026-08-16: the second runtime is committed scope (`mtg-bc2.151`)
 
-This section amends §11.4 and §9.2. It leaves §2.2's kernel primacy, §5's licensing conditions and
+This section amends §11.4 and §9.2. It leaves §2.2's kernel primacy and
 §10.6.2's refusal exactly as they are, and §12.6 says so clause by clause because this is the
 amendment most likely to be misread as a reversal.
 
@@ -1141,11 +1118,6 @@ we did not author.
 already argued at length why building a bridge is not evidence to the contrary. That argument covers
 this bridge too.
 
-**Not a licensing change.** §5 applies unchanged and §9.4's tightening still holds: GPL, subprocess
-only, no linking, no vendoring, tracked at one declared path so the CI license-grep can see it.
-§5.1's specific prohibition on the GraalVM shape is untouched; a larger JSON-over-stdio surface is
-still JSON over stdio.
-
 **Not a reopening of §10.6.2.** The refusal of mass-generated printed-card coverage stands, and this
 amendment is the reason it can. The coverage problem is not being solved in our DSL at a different
 scale; it is being declined in our DSL and bought from an engine that already has it. §10.7's three
@@ -1154,3 +1126,11 @@ conditions are unchanged and unmet.
 **Not permission for the generator to widen.** See §9.3 and §10.6.6. Both terms of the containment
 invariant are unchanged, and a second enforceable space for content the generator never emits into
 does not touch the first.
+
+## 13. Retiring Forge
+
+The target is one deterministic TypeScript kernel running validated DSL definitions for all retained activities. This changes the earlier commitment to maintain a second execution runtime. Existing bridge routes and their safeguards remain in force until each replacement qualifies.
+
+Choose the route before opening a table and keep it for the entire game. A printed origin alone does not decide the route. Bind the exact printing, validated definitions, applicable tokens, ordered decks and product rules. Reject unresolved content with a reason. Preserve the contract, legal player decisions, hidden views, generator containment and the distinction between recorded games and observed transcripts.
+
+Verify the actual activity without Forge. A reference build, a reduced pool or a count of translated cards cannot establish that the full printed picker, original collation, LAN, bots or replay work. Qualify each applicable path. Keep the bridge available for remaining activities and use it for differential tests where useful. Validate catalog entries in bulk. Establish behavior through independent rule examples, generated interaction tests, focused regressions and replayable games for each format. A new printing of an already validated definition needs a binding check, with no separate gameplay approval. Retirement includes rebuilding data and running validation, gameplay, simulation and calibration without the Forge distribution or its Java runtime. Existing approval and verification requirements continue to apply.

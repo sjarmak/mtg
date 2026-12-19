@@ -132,6 +132,15 @@ export interface MotionRunner {
    */
   readonly sync: (root: MotionRoot, plan: MotionPlan) => void;
   /**
+   * Record that FLIP owns arrival motion on `root` without forcing a layout
+   * snapshot. Used under reduced motion and before an idle post-paint capture.
+   */
+  readonly markActive: (root: MotionRoot) => void;
+  /**
+   * Take a passive snapshot of the board once layout is already clean.
+   */
+  readonly capture: (root: MotionRoot) => void;
+  /**
    * Stop everything in flight where it is, and keep the board.
    *
    * The player asked to move on (`../routes/play/beat-motion.ts`): a pause that
@@ -365,21 +374,35 @@ export function createMotionRunner(host: MotionHost = DEFAULT_HOST): MotionRunne
     layer = null;
   }
 
+  function markActive(root: MotionRoot): void {
+    // The board says FLIP is live, which turns off the CSS-only arrival
+    // (`../styles/board/arrival.ts`) so one object never gets two vocabularies.
+    // Written even under reduced motion: the right answer there is one
+    // animation off rather than the other one on.
+    if (root.getAttribute(MOTION_ATTRIBUTE) !== 'on') {
+      root.setAttribute(MOTION_ATTRIBUTE, 'on');
+    }
+    // And on the mat itself, which is where the sheet's guard looks. The root
+    // is an ancestor of it rather than the mat (`./geometry.ts`'s
+    // `MAT_SELECTOR` says why), so marking only the root left the older
+    // arrival running underneath this one.
+    const mat = root.querySelector(MAT_SELECTOR);
+    if (mat !== null && mat.getAttribute(MOTION_ATTRIBUTE) !== 'on') {
+      mat.setAttribute(MOTION_ATTRIBUTE, 'on');
+    }
+  }
+
   return {
+    markActive,
+    capture: (root): void => {
+      markActive(root);
+      previous = snapshot(root);
+    },
     sync: (root, plan): void => {
       const current = snapshot(root);
       const before = previous;
       previous = current;
-      // The board says FLIP is live, which turns off the CSS-only arrival
-      // (`../styles/board/arrival.ts`) so one object never gets two vocabularies.
-      // Written even under reduced motion: the right answer there is one
-      // animation off rather than the other one on.
-      root.setAttribute(MOTION_ATTRIBUTE, 'on');
-      // And on the mat itself, which is where the sheet's guard looks. The root
-      // is an ancestor of it rather than the mat (`./geometry.ts`'s
-      // `MAT_SELECTOR` says why), so marking only the root left the older
-      // arrival running underneath this one.
-      root.querySelector(MAT_SELECTOR)?.setAttribute(MOTION_ATTRIBUTE, 'on');
+      markActive(root);
       // The first commit is the whole board appearing, which is a page load and
       // not an event. Nothing animates until there is a previous board to have
       // moved from.

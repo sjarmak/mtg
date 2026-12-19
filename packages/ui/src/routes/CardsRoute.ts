@@ -709,7 +709,20 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   // rather than on the index. Indexing per selection would rebuild the haystacks
   // every time the filter moved.
   const pool = useMemo(() => cardsPool(cards, library), [cards, library]);
-  const entries = useMemo(() => indexPool(pool.cards), [pool]);
+  const routeArt = props.artFor;
+  // Its own set's resolver, never the shell's, whenever the card came from the
+  // library: an id two sets both print would otherwise be painted with whichever
+  // manifest the header happens to hold.
+  const artFor = useMemo(
+    () =>
+      (card: DslCard): CardArt | null => {
+        const set = pool.owner.get(card);
+        if (set !== undefined) return set.artFor === undefined ? null : set.artFor(card);
+        return routeArt === undefined ? null : routeArt(card);
+      },
+    [pool, routeArt],
+  );
+  const entries = useMemo(() => indexPool(pool.cards, artFor), [pool, artFor]);
   // Nothing is drawn over a set that is still coming or that could not be read.
   // The gallery under either of those is the caller's stand-in list, and a
   // gallery is exactly the shape of the thing it is standing in for.
@@ -752,16 +765,6 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     .map((entry) => entry.card)
     .filter((card) => matches(card, filters) && inSet(card));
   const poolSize = stem === null ? pool.cards.length : pool.cards.filter(inSet).length;
-  const routeArt = props.artFor;
-  // Its own set's resolver, never the shell's, whenever the card came from the
-  // library: an id two sets both print would otherwise be painted with whichever
-  // manifest the header happens to hold.
-  const artFor = (card: DslCard): CardArt | null => {
-    const set = pool.owner.get(card);
-    if (set !== undefined) return set.artFor === undefined ? null : set.artFor(card);
-    return routeArt === undefined ? null : routeArt(card);
-  };
-
   const identityFilters = filterGroup(
     'Identity',
     filterButton(null, identity, () => {
@@ -831,13 +834,21 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     ),
   );
 
-  // One bar: the search and the control that opens the rest, then the rest.
-  // Above a phone the bank is `display: contents` and the toggle is not drawn,
-  // so this is the same single wrapping line it has always been.
+  const inlineCount =
+    visible.length === poolSize
+      ? `${String(poolSize)} cards`
+      : `${String(visible.length)} of ${String(poolSize)}`;
+
+  // One bar: the search, the compact touch count, and the control that opens
+  // the rest, then the rest. Above a phone the bank is `display: contents` and
+  // the toggle is not drawn, so desktop keeps the single wrapping line it has
+  // always been; on touch the count sits inline beside Search + Filters while
+  // the redundant page heading goes spoken-not-drawn.
   const toolbar = createElement(
     'div',
     { className: 'mtg-cardbar' },
     searchField(query, setQuery),
+    createElement('span', { className: 'mtg-cardbar__count', 'aria-hidden': true }, inlineCount),
     createElement(
       'button',
       {
@@ -906,7 +917,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
 
   return createElement(
     'div',
-    null,
+    { className: 'mtg-cards' },
     pageHead(
       subject(source, librarySets, stem, library?.selected ?? null),
       `${visible.length} of ${poolSize} shown`,
@@ -914,6 +925,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     toolbar,
     missing,
     gallery,
+    reading === null ? null : createElement('div', { className: 'mtg-cards__scrim', 'aria-hidden': true }),
     reading === null
       ? null
       : createElement(CenteredCardViewer, {

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ObservedBackend, ObservedSession, SessionSpec } from '@mtg/engine';
 import { scriptBackend } from '@mtg/engine';
+import { Shell } from '../../src/app/Shell';
 import { BackendGame } from '../../src/routes/play/BackendGame';
 
 const table: SessionSpec = {
@@ -88,4 +89,14 @@ const browserDocument = (
 if (browserDocument === undefined) throw new Error('browser fixture document is missing');
 const root = browserDocument.getElementById('root');
 if (root === null) throw new Error('browser fixture root is missing');
-createRoot(root as Parameters<typeof createRoot>[0]).render(createElement(BackendGame, { backend, table }));
+createRoot(root as Parameters<typeof createRoot>[0]).render(
+  createElement(Shell, {
+    mode: 'play',
+    onSelectMode: () => undefined,
+    children: createElement(
+      'div',
+      { className: 'mtg-play-route' },
+      createElement(BackendGame, { backend, table }),
+    ),
+  }),
+);

@@ -32,10 +32,16 @@
 import type { Card } from '@mtg/dsl';
 import { buildDeck, buildPrecon, openCollatedPool, openSealedPool } from '@mtg/deckbuild';
 import type { PackCollation, PreconDeck } from '@mtg/deckbuild';
+import { buildPackWarsDeck } from '@mtg/draft-export';
 import type { Choice, DeckList, GameSetup, PlayerId, Seat } from '@mtg/kernel';
 import { botSeat, humanSeat } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim/bot';
 import { strongBot } from '@mtg/sim/strong';
+import {
+  nativeConstructedSetup,
+  type NativeConstructedDeckSelection,
+  type NativeConstructedInventory,
+} from '../../lab/native-constructed';
 import type { OpponentKind } from './opponent';
 import type { SeatNames } from './position';
 import { rollForFirst } from './opening-roll';
@@ -61,8 +67,8 @@ export interface DealOptions {
    */
   readonly collation?: PackCollation;
   /**
-   * Which bot takes the other seat. Greedy when absent; `./opponent.ts` says
-   * why the strong bot is a person's choice and never a default.
+   * Which bot takes the other seat. UI callers pass their pregame choice,
+   * Strong by default. Standalone dealers retain greedy when absent.
    */
   readonly opponent?: OpponentKind;
 }
@@ -87,14 +93,18 @@ interface Seating {
  * That is a precon match's or a mirror's knowledge exactly, and for sealed or a
  * draft it is a little more than a person across the table would have.
  */
+function deckCards(deck: DeckList): readonly Card[] {
+  return deck.commander === undefined ? deck.cards : [...deck.cards, deck.commander];
+}
+
 function seating(options: DealOptions, viewer: PlayerId, decks: readonly [DeckList, DeckList]): Seating {
   const youName = options.youName ?? 'You';
-  const opponentName = options.opponentName ?? 'Bot';
+  const opponentName = options.opponentName ?? 'Opponent';
   const you: Seat = humanSeat(youName);
   const bot: PlayerId = viewer === 0 ? 1 : 0;
   const them: Seat = botSeat(
     options.opponent === 'strong'
-      ? strongBot(opponentName, { ownDeck: decks[bot].cards, opponentPool: decks[viewer].cards })
+      ? strongBot(opponentName, { ownDeck: deckCards(decks[bot]), opponentPool: deckCards(decks[viewer]) })
       : greedyBot(opponentName),
   );
   return viewer === 0
@@ -113,6 +123,7 @@ function dealt(deck: DeckList, setup: GameSetup, options: DealOptions, viewer: P
       viewer,
       names: seated.names,
       openingRoll,
+      botPolicy: options.opponent ?? 'greedy',
       ...(options.opponent === 'strong' ? { botThinks: true } : {}),
       ...(options.choices === undefined ? {} : { choices: options.choices }),
     },
@@ -175,7 +186,7 @@ function sealedOpponentDeck(set: readonly Card[], options: DealOptions, seed: st
   const pool =
     options.collation === undefined
       ? openSealedPool(set, { seed: opponentSeed })
-      : openCollatedPool(set, options.collation, { seed: opponentSeed });
+      : openCollatedPool(set, options.collation, { seed: opponentSeed, colorsOf: (card) => card.colors });
   return buildDeck(pool.cards, { set }).deck;
 }
 
@@ -200,7 +211,7 @@ export function dealSealedGame(
   // Deck names off the seat labels: the pool was built for the person.
   const yours: DeckList = { name: `${options.youName ?? 'You'} sealed`, cards: playerDeck };
   const theirs: DeckList = {
-    name: `${options.opponentName ?? 'Bot'} sealed`,
+    name: `${options.opponentName ?? 'Opponent'} sealed`,
     cards: sealedOpponentDeck(set, options, seed),
   };
   const setup: GameSetup = {
@@ -272,6 +283,19 @@ export function dealDeckMatch(yours: MatchDeck, theirs: MatchDeck, options: Deal
   return dealt(mine, { seed, decks: viewer === 0 ? [mine, other] : [other, mine] }, options, viewer);
 }
 
+/** Builds the LiveGame config for the ordered decks selected in the printed chooser. */
+export function dealNativeConstructedGame(
+  inventory: NativeConstructedInventory,
+  cards: ReadonlyMap<string, Card>,
+  formatId: string,
+  deckIds: readonly [NativeConstructedDeckSelection, NativeConstructedDeckSelection],
+  seed: string,
+  options: Pick<DealOptions, 'opponent'> = {},
+): PlayConfig {
+  const setup = nativeConstructedSetup(inventory, cards, formatId, deckIds, seed);
+  return dealt(setup.decks[0], setup, { opponent: options.opponent ?? 'strong' }, 0).config;
+}
+
 /** Seats two finished 40-card decks from one draft pod. */
 export function dealDraftGame(
   playerDeck: readonly Card[],
@@ -283,6 +307,39 @@ export function dealDraftGame(
   const yours: DeckList = { name: 'Your draft', cards: playerDeck };
   const theirs: DeckList = { name: 'Bot draft', cards: opponentDeck };
   return dealt(yours, { seed, decks: viewer === 0 ? [yours, theirs] : [theirs, yours] }, options, viewer);
+}
+
+export interface DealtPackWarsGame extends DealtGame {
+  readonly playerBooster: readonly Card[];
+  readonly opponentBooster: readonly Card[];
+}
+
+/**
+ * Seats a 1-tap Pack Wars (Mini-Master) match: each player opens 1 booster
+ * from the native Limited set plus 3 of each basic land (30 cards total),
+ * playing immediately against Strong Bot by default.
+ */
+export function dealPackWarsGame(set: readonly Card[], options: DealOptions = {}): DealtPackWarsGame {
+  const seed = options.seed ?? 'lab/pack-wars/v0';
+  const viewer: PlayerId = options.viewer ?? 0;
+  const opponent: OpponentKind = options.opponent ?? 'strong';
+  const packOptions = options.collation === undefined ? {} : { collation: options.collation };
+  const playerBuilt = buildPackWarsDeck(set, { seed, ...packOptions });
+  const opponentBuilt = buildPackWarsDeck(set, { seed: opponentPoolSeed(seed), ...packOptions });
+  const yours: DeckList = { name: `${options.youName ?? 'You'} Pack Wars`, cards: playerBuilt.deck };
+  const theirs: DeckList = {
+    name: `${options.opponentName ?? 'Opponent'} Pack Wars`,
+    cards: opponentBuilt.deck,
+  };
+  const setup: GameSetup = {
+    seed,
+    decks: viewer === 0 ? [yours, theirs] : [theirs, yours],
+  };
+  return {
+    ...dealt(yours, setup, { ...options, opponent }, viewer),
+    playerBooster: playerBuilt.booster,
+    opponentBooster: opponentBuilt.booster,
+  };
 }
 
 /**

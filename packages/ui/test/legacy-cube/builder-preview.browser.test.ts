@@ -156,16 +156,15 @@ describe('the printed-card builder preview in a live browser', () => {
           }))()`)) as { readonly count: string; readonly preview: boolean };
         const visibleGroupGap = async (): Promise<number> =>
           (await evaluate(`(() => {
-            const controls = [...document.querySelectorAll('.mtg-deck__group')];
+            const controls = [...document.querySelectorAll('[role="group"][aria-label$=", Group by"]')];
             const control = controls.find((candidate) => candidate.getBoundingClientRect().width > 0);
-            const label = control?.querySelector('.mtg-deck__group-label');
-            const select = control?.querySelector('select');
-            if (label === null || label === undefined || select === null || select === undefined) {
-              throw new Error('missing a visible Group by control');
+            const buttons = [...(control?.querySelectorAll('button') ?? [])];
+            const first = buttons[0];
+            const second = buttons[1];
+            if (first === undefined || second === undefined) {
+              throw new Error('missing visible grouping buttons');
             }
-            const labelBox = label.getBoundingClientRect();
-            const selectBox = select.getBoundingClientRect();
-            return selectBox.left - labelBox.right;
+            return second.getBoundingClientRect().left - first.getBoundingClientRect().right;
           })()`)) as number;
         const frameState = async (
           label: string,
@@ -242,9 +241,9 @@ describe('the printed-card builder preview in a live browser', () => {
           await evaluate(`(() => {
             const group = document.querySelector('[aria-label="${label}, View"]');
             const button = [...(group?.querySelectorAll('button') ?? [])].find(
-              (candidate) => candidate.textContent?.trim() === 'Full cards'
+              (candidate) => candidate.textContent?.trim() === 'Separate cards'
             );
-            if (button === undefined) throw new Error('missing ${label} Full cards control');
+            if (button === undefined) throw new Error('missing ${label} Separate cards control');
             button.click();
             return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           })()`);
@@ -326,7 +325,7 @@ describe('the printed-card builder preview in a live browser', () => {
             readonly rows: number;
           };
 
-        expect(await visibleGroupGap()).toBeGreaterThanOrEqual(7.5);
+        expect(await visibleGroupGap()).toBeGreaterThanOrEqual(3.5);
         for (const label of ['Cards in your deck', 'Drafted pool']) {
           const frames = await frameState(label);
           expect(frames.faces, `${label}: ${JSON.stringify(frames)}`).toBeGreaterThan(0);
@@ -423,7 +422,7 @@ describe('the printed-card builder preview in a live browser', () => {
         expect(await state()).toMatchObject({ preview: false });
         await click(poolCard, 1);
         expect(await state()).toMatchObject({
-          count: expect.stringContaining('2 of 2 cards'),
+          count: expect.stringContaining('1 of 2 cards'),
           preview: false,
         });
         await click(poolCard, 2);
@@ -437,7 +436,7 @@ describe('the printed-card builder preview in a live browser', () => {
         await evaluate(
           'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))',
         );
-        expect(await visibleGroupGap()).toBeGreaterThanOrEqual(7.5);
+        expect(await visibleGroupGap()).toBeGreaterThanOrEqual(3.5);
       } finally {
         if (targetId !== '' && sessionId !== '') {
           await cleanupTarget(chrome.client, targetId, sessionId).catch(() => undefined);

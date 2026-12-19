@@ -15,10 +15,10 @@
  * did not cover its effects, and `validateCast` refused the very move the
  * surface had just offered. A player saw a legal move and got an error.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Card } from '@mtg/dsl';
 import { cyclingAbility, mana } from '@mtg/dsl';
-import type { GameObject, GameState } from '@mtg/kernel';
+import type { Decision, GameObject, GameState } from '@mtg/kernel';
 import {
   cartesian,
   legalActions,
@@ -190,5 +190,27 @@ describe('a capped legal-action list', () => {
     expect(decision?.options).toContainEqual(
       expect.objectContaining({ type: 'activateAbility', oid: unreachableOid }),
     );
+  });
+});
+
+/**
+ * The decisions no cap can truncate say so in their type (mtg-lab issue 263),
+ * so a caller of one never has to handle a `complete: false` that cannot
+ * happen, and a later change that makes one truncate has to widen it here.
+ * `declareBlockers` is built complete too but stays `boolean` on purpose:
+ * autopass refuses a truncated blocker list, and its tests build one.
+ */
+describe('Decision.complete', () => {
+  it('is the literal true on every member that never truncates', () => {
+    type CompleteOf<K extends Decision['kind']> = Extract<Decision, { kind: K }>['complete'];
+    expectTypeOf<CompleteOf<'mulligan'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'declareAttackers'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'orderBlockers'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'orderAttackers'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'discard'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'handDiscard'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'revealedHandChoice'>>().toEqualTypeOf<true>();
+    expectTypeOf<CompleteOf<'declareBlockers'>>().toEqualTypeOf<boolean>();
+    expectTypeOf<CompleteOf<'priority'>>().toEqualTypeOf<boolean>();
   });
 });

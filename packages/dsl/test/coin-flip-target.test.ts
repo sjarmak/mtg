@@ -47,7 +47,9 @@ describe('a coin flip with a targeted branch', () => {
           effects: [
             {
               kind: 'flipCoin',
-              winEffects: [{ kind: 'dealDamage', amount: 3, target: { kind: 'targetCreatureYouDontControl' } }],
+              winEffects: [
+                { kind: 'dealDamage', amount: 3, target: { kind: 'targetCreatureYouDontControl' } },
+              ],
             },
           ],
         },
@@ -63,7 +65,9 @@ describe('a coin flip with a targeted branch', () => {
 
   it('refuses a spell branch that names the spell as a body on the battlefield', () => {
     const result = safeParseCard(
-      spell([{ kind: 'flipCoin', winEffects: [{ kind: 'sacrificeSelf', target: { kind: 'selfPermanent' } }] }]),
+      spell([
+        { kind: 'flipCoin', winEffects: [{ kind: 'sacrificeSelf', target: { kind: 'selfPermanent' } }] },
+      ]),
     );
 
     expect(result.ok).toBe(false);

@@ -81,6 +81,9 @@ describe('the one-shot scope vocabulary', () => {
       'permanentsOpponentsControl',
       'creatureCardsInAllGraveyards',
       'targetAndPermanentsItsPlayerControls',
+      'targetAndCreaturesSharingColor',
+      'targetAndCreaturesSharingName',
+      'targetAndPermanentsSharingName',
     ]);
     expect(EFFECT_SCOPES.filter((scope) => !isSpaceScope(scope))).toEqual([
       'creaturesThatPlayerControls',
@@ -88,6 +91,9 @@ describe('the one-shot scope vocabulary', () => {
       'creatureCardsInPlayerGraveyard',
       'creatureCardsInAllGraveyards',
       'targetAndPermanentsItsPlayerControls',
+      'targetAndCreaturesSharingColor',
+      'targetAndCreaturesSharingName',
+      'targetAndPermanentsSharingName',
     ]);
     expect(EFFECT_SCOPES.filter(isSpaceScope)).toEqual([
       'allPermanents',
@@ -218,6 +224,7 @@ describe('scope and target as one statement', () => {
       'targetOpponent',
       'targetArtifactOrEnchantment',
       'targetPermanent',
+      'targetPermanentYouOwn',
       'targetCreatureOpponentControls',
       'targetPermanentOpponentControls',
       'targetNonlandPermanentOpponentControls',

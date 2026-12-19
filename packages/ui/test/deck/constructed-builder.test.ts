@@ -26,6 +26,7 @@ import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import { CONSTRUCTED_COPY_LIMIT, CONSTRUCTED_DECK_SIZE } from '@mtg/deckbuild';
 import { BUILD_LABEL, DeckRoute } from '../../src/routes/DeckRoute';
+import { DeckInspector } from '../../src/routes/deck/DeckInspector';
 import {
   ConstructedBuilder,
   CLEAR_FILTER_LABEL,
@@ -85,6 +86,51 @@ function subject(at = 0): Card {
   if (card === undefined) throw new Error('the prototype set has no selectable card');
   return card;
 }
+
+it('inspects a selected pool card without adding it to the deck', () => {
+  openDeckTab();
+  fireEvent.click(screen.getByRole('button', { name: BUILD_LABEL }));
+  const card = subject();
+  const pool = screen.getByRole('group', { name: CONSTRUCTED_POOL_LABEL });
+  fireEvent.click(within(pool).getByRole('button', { name: new RegExp(`^${card.name}`, 'u') }));
+  const inspector = screen.getByRole('complementary', { name: 'Card inspector' });
+  expect(within(inspector).getAllByText(card.name).length).toBeGreaterThan(0);
+  expect(within(inspector).getByText('0 in deck')).toBeTruthy();
+  fireEvent.click(within(inspector).getByRole('button', { name: addCopyLabel(card.name) }));
+  expect(asElement(screen.getByRole('group', { name: DECK_CARDS_LABEL })).getAttribute('data-density')).toBe(
+    'full',
+  );
+  expect(within(inspector).getByText('1 in deck')).toBeTruthy();
+  fireEvent.click(within(inspector).getByRole('button', { name: cutCopyLabel(card.name) }));
+  expect(within(inspector).getByText('0 in deck')).toBeTruthy();
+  fireEvent.click(within(inspector).getByRole('button', { name: 'Inspect' }));
+  expect(
+    asElement(within(inspector).getByRole('button', { name: 'Close inspector' })).getAttribute(
+      'aria-expanded',
+    ),
+  ).toBe('true');
+  fireEvent.keyDown(inspector, { key: 'Escape' });
+  expect(
+    asElement(within(inspector).getByRole('button', { name: 'Inspect' })).getAttribute('aria-expanded'),
+  ).toBe('false');
+});
+
+it('keeps an emptied inspector dismissible and restores focus after Escape', () => {
+  const view = render(h(DeckInspector, { name: subject().name }, h('button', null, 'Card action')));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+  const action = screen.getByRole('button', { name: 'Card action' });
+  (action as unknown as { focus: () => void }).focus();
+  fireEvent.keyDown(action, { key: 'Escape' });
+  const host = globalThis as { document?: { activeElement: unknown } };
+  expect(host.document?.activeElement).toBe(screen.getByRole('button', { name: 'Inspect' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect' }));
+  view.rerender(h(DeckInspector, { name: null }));
+  expect(asElement(screen.getByRole('button', { name: 'Close inspector' })).hasAttribute('disabled')).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Close inspector' }));
+  expect(asElement(screen.getByRole('button', { name: 'Inspect' })).hasAttribute('disabled')).toBe(true);
+});
 
 /** The Decks tab with a staged set and nothing else: the builder's own state. */
 function openDeckTab(): void {
@@ -600,7 +646,7 @@ describe('what the play buttons say about the other seat', () => {
     // reached yet.
     builderWith(addCopy(emptyBuild(SET), subject().id), [], { opponentName: 'Vessari-v3' });
     expect(titleOf(PLAY_LABEL)).not.toBe(matchNote('Vessari-v3'));
-    expect(titleOf(PLAY_LABEL)).toContain('before the deck');
+    expect(titleOf(PLAY_LABEL)).toBe('35 more cards.');
   });
 });
 

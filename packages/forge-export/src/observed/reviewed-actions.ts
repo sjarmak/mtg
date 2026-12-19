@@ -901,8 +901,8 @@ function reviewedActionConfirmation(decision: PendingDecision): readonly ForgeRe
     !FORGE_CARD_OID.test(acceptSource.oid) ||
     acceptSource.object?.oid !== acceptSource.oid ||
     declineSource.object?.oid !== declineSource.oid ||
-    acceptSource.object.controller !== decision.seat ||
-    declineSource.object.controller !== decision.seat
+    (decision.kind !== 'confirm-optional-basic-land-search' &&
+      (acceptSource.object.controller !== decision.seat || declineSource.object.controller !== decision.seat))
   ) {
     return [];
   }
@@ -1855,7 +1855,10 @@ export function reviewedForgeActions(decision: PendingDecision): readonly ForgeR
   if (
     decision.kind === 'confirm-action' ||
     decision.kind === 'confirm-optional-reveal' ||
-    decision.kind === 'confirm-explore-graveyard'
+    decision.kind === 'confirm-explore-graveyard' ||
+    decision.kind === 'confirm-optional-land-from-hand' ||
+    decision.kind === 'confirm-optional-self-sacrifice' ||
+    decision.kind === 'confirm-optional-basic-land-search'
   ) {
     return reviewedActionConfirmation(decision);
   }

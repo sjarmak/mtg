@@ -2,26 +2,158 @@
  * The two small decisions: damage-assignment order and cleanup discard.
  */
 import { cardManaValue } from '@mtg/dsl';
-import type { Block, BlockerOrdering, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { availableMana, getObject, hasKeyword, lethalDamageFor } from '@mtg/kernel';
-import type { DiscardPolicyConfig } from '../config';
+import type { AttackerOrdering, Block, BlockerOrdering, GameState, ObjectId, PlayerId } from '@mtg/kernel';
+import { availableMana, getObject, hasKeyword, hasKeywordAbility, lethalDamageFor, powerOf } from '@mtg/kernel';
+import type { CastPolicyConfig, DiscardPolicyConfig } from '../config';
+import { DEFAULT_GREEDY_CONFIG } from '../config';
+import { boardCreatureValue } from '../evaluate';
+
+const MAX_EXACT_KILL_SUBSET = 12;
+const VALUE_EPSILON = 1e-9;
+
+interface DamageRecipient {
+  readonly oid: ObjectId;
+  readonly lethal: number;
+  readonly indestructible: boolean;
+  readonly value: number;
+}
+
+function compareByValueThenLethal(a: DamageRecipient, b: DamageRecipient): number {
+  const valueDiff = b.value - a.value;
+  if (Math.abs(valueDiff) > VALUE_EPSILON) return valueDiff;
+  const lethalDiff = a.lethal - b.lethal;
+  if (lethalDiff !== 0) return lethalDiff;
+  return a.oid.localeCompare(b.oid);
+}
+
+function selectExactKillSubset(candidates: readonly DamageRecipient[], budget: number): ReadonlySet<ObjectId> {
+  let bestMask = 0;
+  let bestValue = 0;
+  let bestCount = 0;
+  let bestCost = 0;
+
+  const limit = 1 << candidates.length;
+  for (let mask = 1; mask < limit; mask++) {
+    let cost = 0;
+    let value = 0;
+    let count = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      if ((mask & (1 << i)) === 0) continue;
+      const item = candidates[i];
+      if (item === undefined) continue;
+      cost += item.lethal;
+      if (cost > budget) break;
+      value += item.value;
+      count++;
+    }
+    if (cost > budget) continue;
+
+    const betterValue = value > bestValue + VALUE_EPSILON;
+    const tiedValue = Math.abs(value - bestValue) <= VALUE_EPSILON;
+    const betterCount = tiedValue && count > bestCount;
+    const betterCost = tiedValue && count === bestCount && cost < bestCost;
+    if (betterValue || betterCount || betterCost) {
+      bestMask = mask;
+      bestValue = value;
+      bestCount = count;
+      bestCost = cost;
+    }
+  }
+
+  const chosen = new Set<ObjectId>();
+  for (let i = 0; i < candidates.length; i++) {
+    if ((bestMask & (1 << i)) === 0) continue;
+    const item = candidates[i];
+    if (item !== undefined) chosen.add(item.oid);
+  }
+  return chosen;
+}
+
+function selectGreedyKillSubset(candidates: readonly DamageRecipient[], budget: number): ReadonlySet<ObjectId> {
+  const ranked = [...candidates].sort((a, b) => {
+    const ratioDiff = b.value / Math.max(1, b.lethal) - a.value / Math.max(1, a.lethal);
+    if (Math.abs(ratioDiff) > VALUE_EPSILON) return ratioDiff;
+    return compareByValueThenLethal(a, b);
+  });
+  const chosen = new Set<ObjectId>();
+  let spent = 0;
+  for (const item of ranked) {
+    if (spent + item.lethal > budget) continue;
+    spent += item.lethal;
+    chosen.add(item.oid);
+  }
+  return chosen;
+}
 
 /**
- * Damage-assignment order: cheapest kill first.
- *
- * The attacker assigns lethal damage down the list, so ordering blockers by
- * ascending lethal requirement maximizes how many of them die. Deathtouch
- * collapses every requirement to 1, which the kernel's `lethalDamageFor`
- * already reflects.
+ * Orders opposing creatures in a multi-block so lethal damage kills the highest
+ * total `boardCreatureValue` achievable within `source`'s damage budget, with
+ * the most valuable kill placed first in case combat tricks intervene.
  */
-export function chooseBlockerOrder(state: GameState, blocks: readonly Block[]): readonly BlockerOrdering[] {
-  return blocks.map((block) => {
-    const deathtouch = hasKeyword(state, block.attacker, 'deathtouch');
-    const blockers = [...block.blockers].sort(
-      (a, b) => lethalDamageFor(state, a, deathtouch) - lethalDamageFor(state, b, deathtouch),
-    );
-    return { attacker: block.attacker, blockers };
+function orderDamageRecipients(
+  state: GameState,
+  source: ObjectId,
+  recipients: readonly ObjectId[],
+  castConfig: CastPolicyConfig,
+): readonly ObjectId[] {
+  if (recipients.length <= 1) return [...recipients];
+
+  const deathtouch = hasKeyword(state, source, 'deathtouch');
+  const budget = Math.max(0, powerOf(state, source)) * (hasKeywordAbility(state, source, 'doubleStrike') ? 2 : 1);
+
+  const items: DamageRecipient[] = recipients.map((oid) => {
+    const indestructible = hasKeywordAbility(state, oid, 'indestructible');
+    return {
+      oid,
+      lethal: Math.max(0, lethalDamageFor(state, oid, deathtouch)),
+      indestructible,
+      value: indestructible ? 0 : boardCreatureValue(castConfig, state, oid),
+    };
   });
+
+  const killable = items.filter((item) => !item.indestructible && item.lethal <= budget);
+  const chosenIds =
+    killable.length <= MAX_EXACT_KILL_SUBSET
+      ? selectExactKillSubset(killable, budget)
+      : selectGreedyKillSubset(killable, budget);
+
+  const killed = items.filter((item) => chosenIds.has(item.oid)).sort(compareByValueThenLethal);
+  const remaining = items
+    .filter((item) => !chosenIds.has(item.oid))
+    .sort((a, b) => {
+      if (a.indestructible !== b.indestructible) return a.indestructible ? 1 : -1;
+      return compareByValueThenLethal(a, b);
+    });
+
+  return [...killed, ...remaining].map((item) => item.oid);
+}
+
+/**
+ * Damage-assignment order for multi-blocked attackers: maximize killed board value.
+ */
+export function chooseBlockerOrder(
+  state: GameState,
+  blocks: readonly Block[],
+  castConfig: CastPolicyConfig = DEFAULT_GREEDY_CONFIG.cast,
+): readonly BlockerOrdering[] {
+  return blocks.map((block) => ({
+    attacker: block.attacker,
+    blockers: orderDamageRecipients(state, block.attacker, block.blockers, castConfig),
+  }));
+}
+
+/**
+ * Damage-assignment order for multi-blocking defenders: maximize killed board value.
+ */
+export function chooseAttackerOrder(
+  state: GameState,
+  blocks: readonly AttackerOrdering[],
+  castConfig: CastPolicyConfig = DEFAULT_GREEDY_CONFIG.cast,
+): readonly AttackerOrdering[] {
+  return blocks.map((block) => ({
+    blocker: block.blocker,
+    attackers: orderDamageRecipients(state, block.blocker, block.attackers, castConfig),
+  }));
 }
 
 /** The most expensive thing in hand; what the land count is still climbing toward. */

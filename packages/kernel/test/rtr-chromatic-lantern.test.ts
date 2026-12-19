@@ -1,5 +1,5 @@
 /** Layer-6 granted mana abilities for RTR Chromatic Lantern. */
-import { parseCard } from '@mtg/dsl';
+import { isStaticManaProduces, parseCard } from '@mtg/dsl';
 import {
   beginTrace,
   characteristicsOf,
@@ -67,6 +67,7 @@ function granted(state: ReturnType<typeof setup>, oid: ObjectId): boolean {
       ability.kind === 'activated' &&
       ability.cost.tapSelf === true &&
       ability.effects[0]?.kind === 'addMana' &&
+      isStaticManaProduces(ability.effects[0].produces) &&
       ability.effects[0].produces.join('') === 'WUBRG',
   );
 }

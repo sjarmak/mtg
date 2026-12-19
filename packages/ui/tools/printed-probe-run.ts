@@ -48,7 +48,7 @@ const Options = z.strictObject({
   format: z.unknown(),
   catalogs: z.array(z.unknown()).min(1),
   outputDirectory: z.string().min(1),
-  timeoutMs: z.number().int().min(1000).max(600000),
+  timeoutMs: z.number().int().min(1000).max(1800000),
   forgeHome: z.string().min(1).optional(),
   probes: z.array(PrintedProbeDefinitionSchema).min(1),
   coveragePlan: PrintedScriptCoveragePlanSchema.optional(),

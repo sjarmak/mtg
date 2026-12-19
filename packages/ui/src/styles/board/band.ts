@@ -365,6 +365,7 @@ export const BAND_CSS = `
   display: flex; flex: 1 1 auto; min-width: 0;
   align-items: stretch; justify-content: safe center;
   gap: var(--mtg-space-2);
+  padding: 3px; margin: -3px;
   overflow-x: auto; overflow-y: hidden;
 }
 /* The share is spent on a band that is holding a card, and on no other band.
@@ -508,8 +509,15 @@ ${hostSlot('you', '::before')} {
   background: var(--mtg-ink-muted);
 }
 .mtg-combat__controls {
+  position: sticky; inset-inline-end: 0; z-index: 2;
   display: flex; flex: none; align-self: center; align-items: center;
-  gap: var(--mtg-space-1);
+  gap: var(--mtg-space-2);
+  padding-inline: var(--mtg-space-2) var(--mtg-space-1);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--mtg-mat) 92%, transparent) 16%
+  );
 }
 /* The band's own button rather than the ask column's choice button, because
    this one sits on the seam's oxblood and that one sits on the mat: a class shared
@@ -521,12 +529,17 @@ ${hostSlot('you', '::before')} {
   padding: var(--mtg-space-1) var(--mtg-space-3);
   border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-pill);
   background: var(--mtg-surface-raised); color: var(--mtg-ink);
+  box-shadow: var(--mtg-shadow-raised);
   font-size: var(--mtg-text-sm); font-weight: 600; line-height: 1.4;
   cursor: pointer;
 }
 .mtg-combat__button[data-kind='confirm'] {
-  border-color: var(--mtg-ready);
+  background: var(--mtg-accent); color: var(--mtg-accent-ink);
+  border-color: var(--mtg-accent);
   box-shadow: 0 0 0 1px var(--mtg-ready), 0 0 10px 2px var(--mtg-ready-soft);
+}
+.mtg-combat__button[data-kind='confirm']:hover:not(:disabled) {
+  background: var(--mtg-accent-hover);
 }
 .mtg-combat__button:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 /* WCAG 2.5.8 asks 24px of any target and ../touch.ts asks 44 of a coarse one.
@@ -534,7 +547,7 @@ ${hostSlot('you', '::before')} {
    (mtg-biz), so it is stated here rather than inherited from a rule written for
    a rail entry. */
 @media (pointer: coarse) {
-  .mtg-combat__button { min-height: 44px; min-width: 44px; }
+  .mtg-combat__button { min-height: 44px; min-width: 44px; padding: var(--mtg-space-2) var(--mtg-space-3); }
 }
 @keyframes mtg-combat-enter-far {
   from { opacity: 0; translate: 0 -${cssNumber(ARRIVAL_RISE_REM)}rem; }
@@ -571,5 +584,19 @@ ${enteringMarks('opponent', '  ')},
 ${enteringMarks('you', '  ')} {
     animation: none;
   }
+}
+${PLAY} .mtg-board__side[data-active='true'] {
+  box-shadow: 0 0 0 1.5px var(--mtg-ready);
+}
+${PLAY} .mtg-board__side > .mtg-zone:not([data-tone='rail']) > .mtg-zone__head > .mtg-zone__label {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px;
+  font-family: var(--mtg-font-ui); font-size: var(--mtg-text-xs); font-weight: 600;
+  text-transform: none; line-height: 1.2;
+  background: var(--mtg-surface-rail);
+}
+${PLAY} .mtg-board__divider[data-combat='false']:not([data-has-stack='true']) {
+  min-height: 1px;
+  background: var(--mtg-mat-edge);
 }
 `;

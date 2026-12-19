@@ -126,6 +126,22 @@ export type ReducedDropRecord = z.infer<typeof ReducedDropRecordSchema>;
  * the weights — and a document where they disagree would print one number and
  * deal another. The refinement is what makes them one fact.
  */
+export const PlayablePrintRunSliceSchema = z.object({
+  run: NonemptyString,
+  count: z.number().int().positive(),
+});
+
+export const PlayablePrintRunLayoutSchema = z.object({
+  weight: z.number().int().positive(),
+  slices: z.array(PlayablePrintRunSliceSchema).min(1),
+});
+
+export const PlayablePrintRunsSchema = z.object({
+  runs: z.record(NonemptyString, z.array(NonemptyString).min(1)),
+  layouts: z.array(PlayablePrintRunLayoutSchema).min(1),
+  source: NonemptyString.optional(),
+});
+
 export const PlayableSheetSchema = z
   .object({
     name: NonemptyString,
@@ -140,6 +156,8 @@ export const PlayableSheetSchema = z
      * every printing that calls it something else.
      */
     foil: z.boolean(),
+    balanceColors: z.boolean().optional(),
+    printRuns: PlayablePrintRunsSchema.optional(),
     sourceCards: z.number().int().nonnegative(),
     cards: z.number().int().positive(),
     /** Card id to sampler weight. Relative odds are the printing's, unchanged. */

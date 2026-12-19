@@ -40,5 +40,9 @@ describe('creature Adventure', () => {
     );
     expect(safeParseCard({ ...creature, adventure: { ...adventure, kind: 'creature' } }).ok).toBe(false);
     expect(safeParseCard({ ...creature, adventure: { ...adventure, effects: [] } }).ok).toBe(false);
+    expect(safeParseCard({ ...creature, adventure: { ...adventure, subtypes: ['Arcane'] } })).toMatchObject({
+      ok: false,
+      violations: [{ code: 'SUBTYPE_ILLEGAL_ON_CARD_TYPE', path: 'adventure.subtypes' }],
+    });
   });
 });

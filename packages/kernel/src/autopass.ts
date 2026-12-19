@@ -135,24 +135,28 @@ export const STOPPABLE_STEPS: readonly Step[] = STEPS.filter(
  * where the position changes under you, and the windows you would want to act
  * in.
  *
- * On the opponent's turn: `declareAttackers` and `declareBlockers`, which is
- * where combat is settled and where a player with no trick still needs to see
- * what is coming and what it ran into; and `end`, the last window before
- * anything held back is wasted. Those are the three Magic Online's own default
- * stop set keys on, for the same reason.
+ * On your turn: both main phases, `beginCombat` (so instant-speed abilities
+ * like tapping down a blocker before attackers are declared are reachable on
+ * the way into combat), and `declareBlockers`.
  *
- * Not defaulted: everything in the beginning phase, the combat steps either side
- * of the declarations, and the opponent's main phases. The opposing-stack rule
- * below still hands the game back in them whenever the other seat casts
- * something this player could answer, so what is given up is narrower than it
- * looks: not the chance to respond, which arrives on its own, but the chance to
- * act first. Holding an instant to cast *before* the opponent does anything, in
- * your own combat or their upkeep, wants a tick in that box or a press of full
- * control. Every surface that ships stops makes a player do that.
+ * On the opponent's turn: `beginCombat` (so a player holding an instant or tap
+ * ability can act before attackers are declared), `declareAttackers` and
+ * `declareBlockers` (where combat is settled), and `end`, the last window
+ * before anything held back is wasted. Because `stopWantsAQuestion` gates every
+ * stop on `canRespond`, stopping in `beginCombat` adds zero extra pass clicks
+ * when the player has no non-mana instant-speed play available.
+ *
+ * Not defaulted: everything in the beginning phase, combat damage / end of
+ * combat, and the opponent's main phases. The opposing-stack rule below still
+ * hands the game back in them whenever the other seat casts something this
+ * player could answer, so what is given up is narrower than it looks: not the
+ * chance to respond, which arrives on its own, but the chance to act first in
+ * those steps. Holding an instant to cast *before* the opponent does anything
+ * in their upkeep or draw wants a tick in that box or a press of full control.
  */
 export const DEFAULT_STOPS: StopSet = {
-  yourTurn: new Set<Step>(['precombatMain', 'declareBlockers', 'postcombatMain']),
-  theirTurn: new Set<Step>(['declareAttackers', 'declareBlockers', 'end']),
+  yourTurn: new Set<Step>(['precombatMain', 'beginCombat', 'declareBlockers', 'postcombatMain']),
+  theirTurn: new Set<Step>(['beginCombat', 'declareAttackers', 'declareBlockers', 'end']),
 };
 
 export const DEFAULT_AUTO_PASS: AutoPassSettings = {
@@ -264,13 +268,14 @@ export function holdsOwnTopOfStack(state: GameState, decision: Decision): boolea
  * takes options away: a pool of the wrong color empties at end of step and the
  * source stays tapped for the rest of the turn.
  *
- * Rarely, not never, and the gap has a name. The sources `tapPromise` refuses —
- * a cost that is more than the tap, or an amount it cannot read ahead — are
+ * Rarely, not never, and the gap has a name. The sources the planner refuses —
+ * an amount it cannot read ahead, or a cost beyond the tap and mana — are
  * enumerated here as `activateManaAbility` and are invisible to `planPayment`,
- * so a priority whose only offers are a Cabal Coffers activation (`{2}, {T}`)
- * and a pass is passed even though activating it could pay for something. A
- * tap-only board count such as Elvish Archdruid's is no longer in that gap
- * (#257): the planner reads it, so the cast it pays for is enumerated.
+ * so a priority whose only offers are such an activation and a pass is passed
+ * even though activating it could pay for something. A tap-only board count
+ * such as Elvish Archdruid's is no longer in that gap (#257), and neither is a
+ * filter or a Cabal Coffers (`{2}, {T}`), whose mana cost the planner pays on
+ * its own when no tap-only plan pays (#135): the cast it pays for is enumerated.
  */
 export function canRespond(decision: Decision): boolean {
   return decision.options.some(

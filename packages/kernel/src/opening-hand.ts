@@ -92,6 +92,14 @@ export function answerOpeningHandAction(trace: Trace, player: PlayerId, oid: Obj
     case 'beginOnBattlefield':
       answered = moveObject(trace, oid, 'battlefield');
       break;
+    case 'revealForOpeningEffect': {
+      const existing = trace.state.openingHandEffects ?? [];
+      answered = withState(trace, {
+        ...trace.state,
+        openingHandEffects: [...existing, { controller: player, effect: action.effect }],
+      });
+      break;
+    }
   }
   return askOpeningHandAction(answered);
 }

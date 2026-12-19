@@ -71,6 +71,7 @@ export function wireOf(game: FinishedKernelGame): KernelGameWire {
     setup,
     decks: [deckOf(decks[0]), deckOf(decks[1])],
     seats: [seatOf(seats[0], names[0]), seatOf(seats[1], names[1])],
+    ...(game.config.botPolicy === undefined ? {} : { botPolicy: game.config.botPolicy }),
     choices: game.choices,
     result: game.result,
   };

@@ -9,10 +9,12 @@ import {
 } from '@mtg/deckbuild';
 import type { Card, Color } from '@mtg/dsl';
 import { cardManaValue, colorPips, isLand } from '@mtg/dsl';
-import { projectedPoolValueOfChecked } from './limited-evaluation/deck';
+import { basePoolPlanOfChecked, projectedPoolGainOfChecked } from './limited-evaluation/deck';
+import type { BasePoolPlan } from './limited-evaluation/deck';
 import type { EvaluationCard } from './limited-evaluation/model';
 import { DraftError } from './errors';
 import type { EvaluatorRating } from './rating';
+import { ratingOfEvaluation } from './rating';
 import type { Rng } from './rng';
 import { nextBelow } from './rng';
 
@@ -70,10 +72,18 @@ interface PreparedPick {
   readonly evaluated: EvaluationCard;
 }
 
+function contextFreeEvaluation(
+  card: Card,
+  weights: CardScoreWeights,
+  options: NativeDraftScoreOptions,
+): CardEvaluation {
+  return options.contextFree?.get(card.id) ?? evaluateCard(card, weights);
+}
+
 function preparePicked(picked: readonly Card[], options: NativeDraftScoreOptions): readonly PreparedPick[] {
   const weights = options.weights ?? DEFAULT_SCORE_WEIGHTS;
   return picked.map((card, index) => {
-    const evaluated = options.contextFree?.get(card.id) ?? evaluateCard(card, weights);
+    const evaluated = contextFreeEvaluation(card, weights, options);
     return {
       card,
       evaluated: evaluationCard(
@@ -86,26 +96,42 @@ function preparePicked(picked: readonly Card[], options: NativeDraftScoreOptions
   });
 }
 
+/**
+ * Early-draft weight on calibrated standalone quality vs marginal committed-pool gain.
+ *
+ * Partial-pool sums treat unfilled deck slots as 0, so without an openness
+ * schedule the bot locks into its first 1-2 colors by P1P3 and passes off-color
+ * bombs for mediocre filler. Blending smoothly from open-draft card quality in
+ * early Pack 1 to pure deck-conditioned pool gain by mid Pack 2 lets early
+ * picks stay open while later picks commit to the coherent 2-color deck.
+ */
+function earlyOpenWeight(pickedCount: number): number {
+  const decayed = 0.85 * Math.max(0, 1 - pickedCount / 20);
+  return Math.max(0.02, decayed);
+}
+
 function candidatePoolValue(
   candidate: EvaluatorRating,
   picked: readonly PreparedPick[],
+  pickedEvaluated: readonly EvaluationCard[],
+  basePlan: BasePoolPlan,
   baseContext: ReturnType<typeof deckContextOf>,
   options: NativeDraftScoreOptions,
 ): number {
   const weights = options.weights ?? DEFAULT_SCORE_WEIGHTS;
+  const contextFree = contextFreeEvaluation(candidate.card, weights, options);
   const context = deckContextWith(baseContext, candidate.card, weights);
   const contextual = evaluateCard(candidate.card, weights, context);
-  const evaluated = [
-    ...picked.map((entry) => entry.evaluated),
-    evaluationCard(
-      candidate.card,
-      `candidate/${String(picked.length)}/${candidate.card.id}`,
-      candidate.rating + contextual.score - candidate.score,
-      contextual.isRemoval,
-    ),
-  ];
-  const flexibility = 0.05 * Math.max(0, 1 - picked.length / 23) * candidate.rating;
-  return projectedPoolValueOfChecked(evaluated) + flexibility;
+  const contextualDelta = ratingOfEvaluation(contextual, weights) - ratingOfEvaluation(contextFree, weights);
+  const evaluatedCandidate = evaluationCard(
+    candidate.card,
+    `candidate/${String(picked.length)}/${candidate.card.id}`,
+    candidate.rating + contextualDelta,
+    contextual.isRemoval,
+  );
+  const poolGain = projectedPoolGainOfChecked(pickedEvaluated, evaluatedCandidate, basePlan);
+  const openWeight = earlyOpenWeight(picked.length);
+  return (1 - openWeight) * poolGain + openWeight * evaluatedCandidate.quality;
 }
 
 /** Every visible candidate's projected observed-pool deck value, in pack order. */
@@ -116,9 +142,13 @@ export function nativeDraftScores(
 ): readonly number[] {
   if (pack.length === 0) throw new DraftError('a bot cannot score an empty pack');
   const prepared = preparePicked(picked, options);
+  const pickedEvaluated = prepared.map((entry) => entry.evaluated);
+  const basePlan = basePoolPlanOfChecked(pickedEvaluated);
   const weights = options.weights ?? DEFAULT_SCORE_WEIGHTS;
   const context = deckContextOf(picked, resolveConfig({ weights }));
-  return pack.map((candidate) => candidatePoolValue(candidate, prepared, context, options));
+  return pack.map((candidate) =>
+    candidatePoolValue(candidate, prepared, pickedEvaluated, basePlan, context, options),
+  );
 }
 
 /** Argmax over native deck values, with the caller's seeded tie-break stream. */

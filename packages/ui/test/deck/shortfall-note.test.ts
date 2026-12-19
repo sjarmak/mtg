@@ -36,7 +36,7 @@ describe('what the builder says a deck is missing', () => {
       '1 more card ',
     );
     expect(shortfallNote({ kind: 'spellSlots', target: 23, achieved: 21, missing: 2 })).toContain(
-      '2 more cards ',
+      '2 more cards.',
     );
   });
 

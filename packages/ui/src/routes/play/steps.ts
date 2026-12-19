@@ -49,10 +49,18 @@
  * refuses (sacrifice, discard, X, plural targets, alternative costs) and every
  * other source of a product.
  */
-import { effectsFor, renderAbility, renderEffect } from '@mtg/dsl';
-import type { Ability, Effect } from '@mtg/dsl';
+import { effectsFor, modalLandFaceOf, renderAbility, renderEffect } from '@mtg/dsl';
+import type { Ability, Card, Effect } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, Target } from '@mtg/kernel';
-import { copiableValuesOf, currentAbilityAt, tryObject } from '@mtg/kernel';
+import {
+  JHOIRA_AVATAR_NAME,
+  MOMIR_AVATAR_NAME,
+  copiableValuesOf,
+  currentAbilityAt,
+  jhoiraAvatarId,
+  momirAvatarId,
+  tryObject,
+} from '@mtg/kernel';
 import { describeTarget, nameOf } from './naming';
 import type { SeatNames } from './position';
 import { choiceText } from './prompt';
@@ -74,6 +82,7 @@ export interface StepMember {
   /** What the board lights for it, or null when it is not an object on the table. */
   readonly target: Target | null;
   readonly label: string;
+  readonly face?: Card;
 }
 
 /** One question a family of options can be asked. */
@@ -81,6 +90,7 @@ export interface Facet {
   readonly id: string;
   readonly kind: FacetKind;
   readonly step: StepName;
+  readonly explicit?: boolean;
   /** The question, in a sentence. */
   readonly ask: string;
   /** What a confirmed answer is called on the summary line. */
@@ -177,6 +187,8 @@ const RANK = {
   discards: 31,
   taps: 32,
   convoke: 33,
+  delve: 34,
+  improvise: 35,
   targets: 40,
   allocations: 80,
   library: 90,
@@ -397,20 +409,20 @@ function costReads(
   return reads;
 }
 
-function xRead(x: number | undefined): readonly Read[] {
+function xRead(x: number | undefined, explicit = false): readonly Read[] {
   if (x === undefined) return [];
   return [
     one(
-      { id: 'x', step: 'X', ask: 'Choose a value for X', title: 'X', rank: RANK.x },
+      { id: 'x', step: 'X', ask: 'Choose a value for X', title: 'X', rank: RANK.x, explicit },
       plainMember(`x:${String(x)}`, `X = ${String(x)}`),
     ),
   ];
 }
 
-function moveRead(key: string, label: string): Read {
+function moveRead(key: string, label: string, face?: Card): Read {
   return one(
-    { id: 'move', step: 'Ability', ask: 'Choose what to do', title: 'Move', rank: RANK.move },
-    plainMember(`move:${key}`, label),
+    { id: 'move', step: 'Ability', ask: 'Choose an action', title: 'Move', rank: RANK.move },
+    { ...plainMember(`move:${key}`, label), ...(face === undefined ? {} : { face }) },
   );
 }
 
@@ -465,6 +477,7 @@ function readAction(
         action.type,
         action.castingCost ?? '',
         action.adventure === true ? 'adventure' : '',
+        action.modalBack === true ? 'modalBack' : '',
         action.splitFace === undefined ? '' : `face${String(action.splitFace)}`,
       ].join('|');
       // The move's own words without what it is aimed at: the label up to the
@@ -498,7 +511,38 @@ function readAction(
                 action.convoke.map(({ oid, pip }) => ({
                   ...permanentMember(state, names, oid),
                   key: `convoke:${oid}:${pip}`,
+                  label: `${permanentMember(state, names, oid).label}: pay {${pip === 'generic' ? '1' : pip}}`,
                 })),
+              ),
+            ]
+          : []),
+        ...(action.type === 'castSpell' && action.delve !== undefined
+          ? [
+              group(
+                {
+                  id: 'delve',
+                  step: 'Cost',
+                  ask: 'Choose cards to exile from your graveyard',
+                  title: 'Delve',
+                  rank: RANK.delve,
+                },
+                'set',
+                action.delve.map((oid) => cardMember(state, oid)),
+              ),
+            ]
+          : []),
+        ...(action.type === 'castSpell' && action.improvise !== undefined
+          ? [
+              group(
+                {
+                  id: 'improvise',
+                  step: 'Cost',
+                  ask: 'Choose artifacts to tap for improvise',
+                  title: 'Improvise',
+                  rank: RANK.improvise,
+                },
+                'set',
+                action.improvise.map((oid) => cardMember(state, oid)),
               ),
             ]
           : []),
@@ -512,15 +556,84 @@ function readAction(
         ),
       ];
     }
-    case 'playLand':
-      return [moveRead(`playLand|${action.modalLand === true ? 'modal' : ''}`, label)];
-    case 'activateManaAbility':
+    case 'playLand': {
+      const card = tryObject(state, action.oid)?.card;
+      const back = card === undefined ? null : modalLandFaceOf(card);
+      return [
+        moveRead(
+          `playLand|${action.modalLand === true ? 'modal' : ''}`,
+          label,
+          back === null ? undefined : action.modalLand === true ? back : card,
+        ),
+      ];
+    }
+    case 'activateMomir':
+      return [
+        ...xRead(action.x, true),
+        one(
+          {
+            id: 'discard',
+            step: 'Cost',
+            ask: 'Choose a card in your hand to discard',
+            title: 'Discard',
+            rank: RANK.discards,
+            explicit: true,
+          },
+          cardMember(state, action.discard),
+        ),
+      ];
+    case 'activateJhoira':
+      return [
+        one(
+          {
+            id: 'jhoiraKind',
+            step: 'Choice',
+            ask: 'Choose Instant or Sorcery for Jhoira ({3}, discard a card)',
+            title: 'Type',
+            rank: RANK.mode,
+            explicit: true,
+          },
+          plainMember(action.kind, action.kind === 'instant' ? '3 random Instants' : '3 random Sorceries'),
+        ),
+        one(
+          {
+            id: 'discard',
+            step: 'Cost',
+            ask: 'Choose a card in your hand to discard',
+            title: 'Discard',
+            rank: RANK.discards,
+            explicit: true,
+          },
+          cardMember(state, action.discard),
+        ),
+      ];
+    case 'chooseEntryLandSacrifice':
+      return [
+        one(
+          {
+            id: 'entryPayment',
+            step: 'Choice',
+            ask: 'Choose entry payment',
+            title: 'Entry',
+            rank: RANK.mode,
+          },
+          plainMember(
+            action.sacrifices === null ? 'decline' : 'pay',
+            action.sacrifices === null ? label : 'Sacrifice two untapped lands',
+          ),
+        ),
+        ...(action.sacrifices === null ? [] : costReads(state, names, { sacrifices: action.sacrifices })),
+      ];
+    case 'activateManaAbility': {
+      const { taps, sacrifices, ...mana } = action;
       return [
         moveRead(
           `mana|${String(action.abilityIndex ?? '')}|${action.color}|${String(action.amount ?? '')}`,
-          label,
+          choiceText(state, names, mana).label,
         ),
+        ...costReads(state, names, { taps, sacrifices }),
       ];
+    }
     case 'chooseTriggerTargets':
       return targetReads(
         state,
@@ -575,12 +688,30 @@ function readAction(
       ];
     case 'selectFromTopLibrary':
       return [
-        one(
-          { id: 'chosen', step: 'Choice', ask: 'Choose a card to take', title: 'Take', rank: RANK.library },
-          action.chosen === null
-            ? plainMember('take:none', 'Take nothing')
-            : cardMember(state, action.chosen),
-        ),
+        action.chosen !== null && action.alsoChosen !== undefined
+          ? group(
+              {
+                id: 'chosen',
+                step: 'Choice',
+                ask: 'Choose two cards to take',
+                title: 'Take',
+                rank: RANK.library,
+              },
+              'set',
+              [action.chosen, ...action.alsoChosen].map((oid) => cardMember(state, oid)),
+            )
+          : one(
+              {
+                id: 'chosen',
+                step: 'Choice',
+                ask: 'Choose a card to take',
+                title: 'Take',
+                rank: RANK.library,
+              },
+              action.chosen === null
+                ? plainMember('take:none', 'Take nothing')
+                : cardMember(state, action.chosen),
+            ),
         group(
           {
             id: 'rest',
@@ -605,6 +736,78 @@ function readAction(
           },
           'set',
           action.first.map((oid) => cardMember(state, oid)),
+        ),
+      ];
+    case 'searchLibrary':
+      if (action.answer !== undefined) return null;
+      return [
+        one(
+          {
+            id: 'found',
+            step: 'Choice',
+            ask: 'Choose a card from your library',
+            title: 'Found',
+            rank: RANK.library,
+          },
+          action.found === null ? plainMember('find:none', 'Find nothing') : cardMember(state, action.found),
+        ),
+      ];
+    case 'chooseSearchDestination':
+      return [
+        one(
+          {
+            id: 'one',
+            step: 'Choice',
+            ask: 'Choose a found card',
+            title: 'Chosen',
+            rank: RANK.library,
+          },
+          cardMember(state, action.one),
+        ),
+      ];
+    case 'chooseFromGraveyard':
+      return [
+        one(
+          {
+            id: 'chosen',
+            step: 'Choice',
+            ask: 'Choose a card from a graveyard',
+            title: 'Chosen',
+            rank: RANK.library,
+          },
+          action.chosen === null
+            ? plainMember('choose:none', 'Take nothing')
+            : cardMember(state, action.chosen),
+        ),
+      ];
+    case 'chooseFromRevealedHand':
+      return [
+        one(
+          {
+            id: 'chosen',
+            step: 'Choice',
+            ask: 'Choose a card from the revealed hand',
+            title: 'Chosen',
+            rank: RANK.library,
+          },
+          action.chosen === null
+            ? plainMember('choose:none', 'Choose no card')
+            : cardMember(state, action.chosen),
+        ),
+      ];
+    case 'chooseNamedZoneExile':
+      return [
+        one(
+          {
+            id: 'exile',
+            step: 'Choice',
+            ask: 'Choose a card to exile',
+            title: 'Exile',
+            rank: RANK.library,
+          },
+          action.oid === null
+            ? plainMember('exile:done', 'Finish choosing cards')
+            : cardMember(state, action.oid),
         ),
       ];
     default:
@@ -642,6 +845,14 @@ function familyOf(action: Action): { readonly family: string; readonly source: O
     case 'playLand':
     case 'activateManaAbility':
       return { family: `obj:${action.oid}`, source: action.oid };
+    case 'activateMomir': {
+      const source = momirAvatarId(action.player);
+      return { family: `obj:${source}`, source };
+    }
+    case 'activateJhoira': {
+      const source = jhoiraAvatarId(action.player);
+      return { family: `obj:${source}`, source };
+    }
     case 'chooseTriggerTargets':
       return { family: `trigger:${action.oid}`, source: null };
     case 'scry':
@@ -649,21 +860,31 @@ function familyOf(action: Action): { readonly family: string; readonly source: O
     case 'orderTopLibrary':
     case 'selectFromTopLibrary':
     case 'separateTopLibraryPiles':
+    case 'chooseSearchDestination':
+    case 'chooseFromGraveyard':
+    case 'chooseFromRevealedHand':
+    case 'chooseNamedZoneExile':
+    case 'chooseEntryLandSacrifice':
       return { family: `decision:${action.type}`, source: null };
+    case 'searchLibrary':
+      return action.answer === undefined ? { family: `decision:${action.type}`, source: null } : null;
     default:
       return null;
   }
 }
 
 /**
- * Whether a family has a choice beyond which move it is: two options that are
- * the same move (one ability, one casting route) and still differ in a cost,
- * a target or a mode. Options that differ only in the move — two abilities, an
- * Adventure and its creature — keep the ordinary picker, where one press plays
- * one named move.
+ * Whether a family needs a staged picker for its moves, costs or targets.
  */
 function hasChoices(options: readonly StepOption[]): boolean {
-  return varying(options) > 0;
+  return (
+    varying(options) > 0 ||
+    (options.length > 1 &&
+      options.some((option) => {
+        const move = option.values.get('move');
+        return move?.kind === 'one' && (move.member.face !== undefined || option.kind === 'activateAbility');
+      }))
+  );
 }
 
 /**
@@ -745,8 +966,24 @@ export function stepPlansFor(
   }
   const plans = new Map<string, StepPlan>();
   for (const [family, held] of byFamily) {
-    if (held.options.length < 2 || !hasChoices(held.options)) continue;
-    const name = held.source === null ? null : nameOf(state, held.source);
+    const momir = held.options[0]?.kind === 'activateMomir';
+    const jhoira = held.options[0]?.kind === 'activateJhoira';
+    const cardDecision =
+      held.source === null &&
+      held.options.some((option) =>
+        [...option.values.values()].some(
+          (value) => value.kind === 'one' && value.member.target?.kind === 'card',
+        ),
+      );
+    if (!momir && !jhoira && !cardDecision && (held.options.length < 2 || !hasChoices(held.options)))
+      continue;
+    const name = momir
+      ? MOMIR_AVATAR_NAME
+      : jhoira
+        ? JHOIRA_AVATAR_NAME
+        : held.source === null
+          ? null
+          : nameOf(state, held.source);
     plans.set(family, {
       family,
       source: held.source,
@@ -769,10 +1006,22 @@ function titleOf(decision: Decision): string {
       return 'Scry';
     case 'surveil':
       return 'Surveil';
+    case 'chooseEntryLandSacrifice':
+      return 'Choose entry payment';
     case 'orderTopLibrary':
     case 'selectFromTopLibrary':
     case 'separateTopLibraryPiles':
       return 'Top of library';
+    case 'searchLibrary':
+      return 'Search library';
+    case 'chooseSearchDestination':
+      return 'Choose card destination';
+    case 'chooseFromGraveyard':
+      return 'Choose from graveyard';
+    case 'chooseFromRevealedHand':
+      return 'Revealed hand';
+    case 'chooseNamedZoneExile':
+      return 'Choose cards to exile';
     default:
       return 'Choose';
   }
@@ -852,7 +1101,7 @@ function stepsOf(plan: StepPlan, live: readonly StepOption[]): readonly StepName
   const steps: StepName[] = [];
   for (const facet of plan.facets) {
     const keys = new Set(live.map((option) => valueKey(option.values.get(facet.id))));
-    if (keys.size < 2 && !steps.includes(facet.step)) {
+    if (keys.size < 2 && !facet.explicit && !steps.includes(facet.step)) {
       // A facet with one value is never asked, but it is part of what the move
       // is, so the strip still names its stage when any facet of that stage was
       // a real question in the plan as a whole.
@@ -883,7 +1132,7 @@ export function stepStage(plan: StepPlan, picks: readonly StepPick[]): StepStage
     const values = live.map((option) => option.values.get(facet.id));
     const settled = new Set(values.map(valueKey)).size < 2;
     if (facet.kind === 'one') {
-      if (chosenKeys.length > 0 || settled) {
+      if (chosenKeys.length > 0 || (settled && !facet.explicit)) {
         const line = summaryLine(facet, first);
         if (line !== null) summary.push(line);
         continue;

@@ -4,7 +4,7 @@
  * in real Chrome.
  *
  * `mtg-s55u`. Every other face on the table is cut to a stated number of line
- * boxes: `styles/card.ts` gives the rules region `-webkit-line-clamp`, and
+ * boxes: `styles/card.ts` gives its inner text wrapper `-webkit-line-clamp`, and
  * `styles/board/hand.ts` raises that number for a held card. A planeswalker's
  * ability rows are laid out in two columns, so the badge stands in a column of
  * its own and a long ability wraps beside it rather than under it — and
@@ -218,10 +218,12 @@ const MEASURE = `(() => {
   const read = (face) => {
     const b = face.getBoundingClientRect();
     const rules = face.querySelector("[data-region='rules']");
+    const lines = rules?.querySelector('.mtg-card__rules-lines');
     const art = face.querySelector("[data-region='art']");
-    const style = rules === null ? null : getComputedStyle(rules);
+    const style = lines == null ? null : getComputedStyle(lines);
     const clamp = style === null ? '' : style.getPropertyValue('-webkit-line-clamp').trim();
     const rulesBox = rules === null ? null : rules.getBoundingClientRect();
+    const linesBox = lines == null ? null : lines.getBoundingClientRect();
     const artBox = art === null ? null : art.getBoundingClientRect();
     return {
       shield: face.querySelector('.mtg-card__shield') !== null,
@@ -230,8 +232,12 @@ const MEASURE = `(() => {
       clamp: clamp === '' || clamp === 'none' ? 0 : Number(clamp),
       rulesH: rulesBox === null ? 0 : round(rulesBox.height),
       rulesBelow: rulesBox === null ? 0 : round(Math.max(0, rulesBox.bottom - b.bottom)),
-      rulesClient: rules === null ? 0 : rules.clientHeight,
-      rulesScroll: rules === null ? 0 : rules.scrollHeight,
+      rulesClient: lines == null ? 0 : lines.clientHeight,
+      rulesScroll: lines == null ? 0 : lines.scrollHeight,
+      linesH: linesBox === null ? 0 : linesBox.height,
+      linesBelow: linesBox === null || rulesBox === null ? 0 : Math.max(0, linesBox.bottom - rulesBox.bottom),
+      leading: style === null ? 0 : parseFloat(style.lineHeight),
+      font: style === null ? 0 : parseFloat(style.fontSize),
       artH: artBox === null ? 0 : round(artBox.height),
       artW: artBox === null ? 0 : round(artBox.width),
       overflow: round(Math.max(0, face.scrollHeight - face.clientHeight)),
@@ -254,6 +260,10 @@ interface Face {
   readonly rulesBelow: number;
   readonly rulesClient: number;
   readonly rulesScroll: number;
+  readonly linesH: number;
+  readonly linesBelow: number;
+  readonly leading: number;
+  readonly font: number;
   readonly artH: number;
   readonly artW: number;
   readonly overflow: number;
@@ -312,6 +322,11 @@ describe('a planeswalker drawn at board size', () => {
             // The clamp reached the face. It always did; the rest of this block
             // is about whether it bound on anything.
             expect(walker.clamp, `${at}: line budget`).toBeGreaterThan(0);
+            expect(walker.font, `${at}: readable miniature text`).toBeGreaterThanOrEqual(9);
+            expect(walker.linesH, `${at}: visible whole-line extent`).toBeLessThanOrEqual(
+              walker.clamp * walker.leading + EPS,
+            );
+            expect(walker.linesBelow, `${at}: text inside its rules panel`).toBeLessThanOrEqual(EPS);
 
             // The defect, three ways: the region is inside the card, no part of
             // it is painted past the trim, and the face holds its own contents.
@@ -321,9 +336,9 @@ describe('a planeswalker drawn at board size', () => {
             expect(walker.rulesBelow, `${at}: rules drawn past the bottom edge`).toBeLessThanOrEqual(EPS);
             expect(walker.overflow, `${at}: the face overflowed its own trim`).toBeLessThanOrEqual(EPS);
 
-            // What the budget is for. The picture is the residual in a flex
-            // column, so a clamp that binds on nothing takes all of it: two
-            // pixels, at every viewport in both zones.
+            // The original unbounded rows consumed all but two pixels of art.
+            // Keep checking the picture's actual size as well as text bounds,
+            // now that native art owns its ratio and rules take the remainder.
             expect(
               walker.artH / walker.h,
               `${at}: the picture's share, ${String(walker.artH)}px of it`,

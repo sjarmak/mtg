@@ -27,4 +27,24 @@ describe('Clone at the Forge parity boundary (mtg-nhyv.125)', () => {
       'SVar:DBCopy:DB$ Clone | Choices$ Creature.Other | SpellDescription$ You may have CARDNAME enter as a copy of any creature on the battlefield.',
     );
   });
+  it('refuses a copy exception rather than exporting a script that drops it', () => {
+    const result = transpileCardScript(
+      parseCard({
+        kind: 'creature',
+        id: 'm12-phantasmal-image',
+        name: 'Phantasmal Image',
+        rarity: 'rare',
+        set: { code: 'M12', collectorNumber: 73 },
+        manaCost: { generic: 1, U: 1 },
+        colors: ['U'],
+        subtypes: ['Illusion'],
+        power: 0,
+        toughness: 0,
+        entryReplacement: { kind: 'entersAsCopyOfCreature', except: { addSubtypes: ['Illusion'] } },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.rejections.map((entry) => entry.code)).toContain('UNMAPPED_ENTRY_REPLACEMENT');
+  });
 });

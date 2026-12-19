@@ -11,9 +11,9 @@
  * - **No baseline.** There is no measured number for how many of a role a
  *   Limited deck of this format should hold, so none is printed. The panel's
  *   rule is `ManaBasePanel`'s: a number appears with the inputs it came from.
- * - **Its inputs travel with it.** The roles are a model's reading of each
- *   card's rules text, so the line names the model and how many deck cards it
- *   read, rather than presenting the counts as rules facts.
+ * - **Its uncertainty travels with it.** The roles are AI estimates from rules
+ *   text, not measured recommendations. Keep that qualifier and the coverage
+ *   count beside the roles without branding the model.
  */
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
@@ -47,10 +47,6 @@ export function countRoles(
   }));
 }
 
-export function roleSourceNote(roles: PrintedCardRoles, read: number): string {
-  return `Read by ${roles.source.model} from the rules text of ${plural(read, 'deck card')}; no target count is measured for this format.`;
-}
-
 export interface RoleCountsProps {
   readonly roles: PrintedCardRoles | undefined;
   /** The deck's chosen printings, basics excluded (the file labels no basic). */
@@ -76,6 +72,10 @@ export function RoleCounts(props: RoleCountsProps): ReactElement | null {
         ),
       ),
     ),
-    createElement('p', { className: 'mtg-roles__note' }, roleSourceNote(roles, props.printings.length)),
+    createElement(
+      'p',
+      { className: 'mtg-roles__note' },
+      `AI-estimated roles · ${plural(props.printings.length, 'deck card')}`,
+    ),
   );
 }

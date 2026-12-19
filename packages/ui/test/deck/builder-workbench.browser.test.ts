@@ -174,6 +174,15 @@ const MEASURE = `(() => {
   const panes = document.querySelector('.mtg-builder__panes');
   return {
     inlineStyle: panes === null ? null : panes.getAttribute('style'),
+    paneSwitch: box('.mtg-builder__switch'),
+    completePoolFaces: (() => {
+      const port = document.querySelector('[data-pane="pool"] .mtg-deck__pane-scroll')?.getBoundingClientRect();
+      if (port === undefined) return 0;
+      return [...document.querySelectorAll('[data-pane="pool"] .mtg-card')].filter((card) => {
+        const face = card.getBoundingClientRect();
+        return face.width > 0 && face.top >= port.top && face.bottom <= port.bottom;
+      }).length;
+    })(),
     poolScroll: box('.mtg-deck__pane[data-pane="pool"] .mtg-deck__pane-scroll'),
     poolFace: box('.mtg-deck__pane[data-pane="pool"] .mtg-card'),
     poolSideways: (() => {
@@ -207,6 +216,8 @@ interface Box {
 
 interface Reading {
   readonly inlineStyle: string | null;
+  readonly paneSwitch: Box | null;
+  readonly completePoolFaces: number;
   readonly poolScroll: Box | null;
   readonly poolFace: Box | null;
   readonly poolSideways: number | null;
@@ -234,15 +245,7 @@ interface Reading {
  */
 const PANE_SHARE = 0.85;
 
-/**
- * What the collection may take of the workbench's width, either end inclusive.
- *
- * The playtester asked for "~60-65%" of the viewport for the browser against
- * "~35-40%" for the deck (`mtg-3ggp`); the stylesheet says five fifths to three,
- * which is 62.5%, and the gutter between them puts the measured share a little
- * under that. The band is what the screen has to stay inside, not the number.
- */
-const COLLECTION_SHARE: readonly [number, number] = [0.55, 0.7];
+const COLLECTION_SHARE: readonly [number, number] = [0.35, 0.45];
 
 /**
  * The least of the workbench the pool row may be left holding.
@@ -281,7 +284,7 @@ const FRAMED = [
 /** Wide enough for two columns, too short to divide: the split without the frame. */
 const UNFRAMED = { width: 1024, height: 640 } as const;
 
-async function read(width: number, height: number, html: string): Promise<Reading> {
+async function read(width: number, height: number, html: string, coarse = false): Promise<Reading> {
   const directory = await mkdtemp(join(tmpdir(), 'mtg-builder-workbench-'));
   const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-builder-workbench-chrome-'));
   const chrome = await launchChrome(userDataDir);
@@ -296,6 +299,8 @@ async function read(width: number, height: number, html: string): Promise<Readin
       MEASURE,
       `${String(width)}x${String(height)}`,
       '.mtg-builder__panes',
+      true,
+      { pointer: coarse ? 'coarse' : 'fine' },
     )) as unknown as Reading | null;
     if (seen === null) throw new Error('the page drew no builder');
     return seen;
@@ -340,17 +345,6 @@ function expectWorkbench(seen: Reading, at: string): void {
   );
 }
 
-/**
- * The Constructed arrangement: collection left, deck right, both full height.
- *
- * `mtg-x6xq`. The share is a constant rather than a function of what the deck
- * holds, which is the other thing that changed: a *row* that grows when the
- * first card is played costs the pool height it was not using, and a *column*
- * that narrows on the same event moves every card in the pool sideways while
- * somebody is aiming at one. So the tracks are five to three at every state, and
- * what is asserted is the band rather than the number, because the number is the
- * stylesheet's.
- */
 function expectDesk(seen: Reading, at: string): void {
   const { deck, pool, grid } = panesOf(seen);
   expect(seen.pageOverflowX, `${at}: the page scrolls sideways`).toBeLessThanOrEqual(SLACK_PX);
@@ -367,10 +361,8 @@ function expectDesk(seen: Reading, at: string): void {
     0,
   );
   const share = pool.width / grid.width;
-  expect(share, `${at}: the collection is narrower than the deck`).toBeGreaterThanOrEqual(
-    COLLECTION_SHARE[0],
-  );
-  expect(share, `${at}: the deck pane is a sliver`).toBeLessThanOrEqual(COLLECTION_SHARE[1]);
+  expect(share, `${at}: the collection is too narrow to browse`).toBeGreaterThanOrEqual(COLLECTION_SHARE[0]);
+  expect(share, `${at}: the art curve loses room to the collection`).toBeLessThanOrEqual(COLLECTION_SHARE[1]);
 }
 
 /**
@@ -497,7 +489,7 @@ describe('a framed deckbuilder is a workbench', () => {
       const suggested = '1440x900 sealed, the suggested deck';
       const opened = await read(1440, 900, sealedPage());
       expectWorkbench(opened, suggested);
-      expectShare(opened, suggested, true);
+      expectShare(opened, suggested, false);
       const { poolScroll } = opened;
       if (poolScroll === null) throw new Error('the pool drew no scrollport');
       expect(
@@ -597,6 +589,35 @@ describe('a framed deckbuilder is a workbench', () => {
         poolScroll.height,
         `${at}: the pool is shorter than the card it is drawing, so it shows a band of title bars`,
       ).toBeGreaterThanOrEqual(poolFace.height);
+    },
+    120_000,
+  );
+
+  browserIt(
+    'opens the touch tablet sealed pool with complete card choices above the safe area',
+    async () => {
+      for (const [width, height] of [
+        [1024, 768],
+        [1180, 800],
+      ] as const) {
+        const html = sealedPage('suggested', 'full').replace(
+          '</style>',
+          '.mtg-shell { padding-block-end: 20px; }</style>',
+        );
+        const seen = await read(width, height, html, true);
+        expect(seen.completePoolFaces, `${width}x${height}: complete sealed choices`).toBeGreaterThanOrEqual(
+          3,
+        );
+        for (const pane of ['pool', 'deck'] as const) {
+          const box = seen[pane];
+          expect(
+            box?.width ?? 0,
+            `${width}x${height}: ${pane} pane is drawn beside the other`,
+          ).toBeGreaterThan(0);
+          expect(box?.height ?? 0, `${width}x${height}: ${pane} pane has height`).toBeGreaterThan(0);
+        }
+        expect(seen.pageOverflowX, `${width}x${height}: horizontal overflow`).toBeLessThanOrEqual(SLACK_PX);
+      }
     },
     120_000,
   );

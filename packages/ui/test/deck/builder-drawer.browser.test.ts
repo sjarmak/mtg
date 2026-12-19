@@ -38,6 +38,7 @@ import type { Card } from '@mtg/dsl';
 import { parseCard } from '@mtg/dsl';
 import { Shell } from '../../src/app/Shell';
 import { ConstructedBuilder } from '../../src/routes/deck/ConstructedBuilder';
+import { builderScreen } from '../../src/routes/deck/BuilderScreen';
 import { addCopy, deckFor, emptyBuild, selectable } from '../../src/routes/deck/build';
 import { SealedBuilder } from '../../src/routes/play/SealedBuilder';
 import { deckFor as sealedDeckFor, openSealed } from '../../src/routes/play/sealed';
@@ -78,16 +79,20 @@ function page(): string {
       sub: 'decks',
       onSelectMode: () => undefined,
       title: 'MTG Lab',
-      children: h(ConstructedBuilder, {
-        build,
-        deck: deckFor(build),
-        onAdd: () => undefined,
-        onCut: () => undefined,
-        onClear: () => undefined,
-        onAdjustBasics: () => undefined,
-        onSuggestBasics: () => undefined,
-        onLoad: () => undefined,
-        onPlay: () => undefined,
+      children: builderScreen({
+        screen: 'mtg-builder-screen',
+        head: null,
+        body: h(ConstructedBuilder, {
+          build,
+          deck: deckFor(build),
+          onAdd: () => undefined,
+          onCut: () => undefined,
+          onClear: () => undefined,
+          onAdjustBasics: () => undefined,
+          onSuggestBasics: () => undefined,
+          onLoad: () => undefined,
+          onPlay: () => undefined,
+        }),
       }),
     }),
   );
@@ -174,6 +179,9 @@ const MEASURE = stillPage(`(() => {
   return {
     showing, opened, flipped, expandedDeck, expandedPool, deckDivider, poolDivider,
     workbench: box(panes), switchAtTop, switchAtEnd,
+    lands: box(panes.querySelector('.mtg-builder-lands')),
+    landControls: box(panes.querySelector('.mtg-builder-lands .mtg-manabar')),
+    deckCards: box(panes.querySelector('[data-pane="deck"] .mtg-deck__pane-scroll')),
     docHeight: round(document.documentElement.scrollHeight),
     viewport: round(document.documentElement.clientHeight),
     overflowX: round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -203,6 +211,9 @@ interface Reading {
   readonly deckDivider: Box | null;
   readonly poolDivider: Box | null;
   readonly workbench: Box | null;
+  readonly lands: Box | null;
+  readonly landControls: Box | null;
+  readonly deckCards: Box | null;
   readonly switchAtTop: Box | null;
   readonly switchAtEnd: Box | null;
   readonly docHeight: number;
@@ -275,10 +286,10 @@ describe('the deck editor on a phone shows one pane at a time', () => {
       expect(control.top, 'the pane switch scrolls off the bottom of the screen').toBeLessThan(seen.viewport);
       expect(control.bottom, 'the pane switch scrolls off the top of the screen').toBeGreaterThan(0);
 
-      // A document holding one pane rather than both. The collection is 6,562px
-      // of cards on this set; the page that is not showing it must be shorter
-      // than that on its own.
-      expect(seen.docHeight, 'the page is as long as both panes stacked').toBeLessThan(pool.height);
+      expect(pool.height, 'the collection has no usable card viewport').toBeGreaterThan(100);
+      expect(seen.docHeight, 'the page scrolls outside the builder frame').toBeLessThanOrEqual(
+        seen.viewport + SLACK_PX,
+      );
     },
     120_000,
   );
@@ -327,10 +338,10 @@ describe('the deck editor on a phone shows one pane at a time', () => {
     'gives the sealed screen the same switch',
     async () => {
       const seen = await read(390, 844, sealedPage());
-      expect(seen.showing, 'the sealed panes do not say which one they are showing').toBe('deck');
-      shown(seen.opened.deck, 'the sealed deck pane');
-      expect(seen.opened.pool, 'the sealed pool is laid out under the deck').toBeNull();
-      shown(seen.flipped.pool, 'the sealed pool');
+      expect(seen.showing, 'the sealed panes do not say which one they are showing').toBe('pool');
+      shown(seen.opened.pool, 'the sealed pool');
+      expect(seen.opened.deck, 'the sealed deck is laid out under the pool').toBeNull();
+      shown(seen.flipped.deck, 'the sealed deck pane');
       shown(seen.switchAtEnd, 'the pane switch, at the end of the sealed page');
     },
     120_000,
@@ -342,6 +353,13 @@ describe('the deck editor on a phone shows one pane at a time', () => {
       const seen = await read(1440, 900);
       const deck = shown(seen.opened.deck, 'the deck pane');
       const pool = shown(seen.opened.pool, 'the collection');
+      const lands = shown(seen.lands, 'the land counts and steppers');
+      const landControls = shown(seen.landControls, 'the land steppers');
+      const cards = shown(seen.deckCards, 'the deck card viewport');
+      expect(lands.top, 'the lands start below the visible art curve').toBeLessThan(cards.top + 44);
+      expect(landControls.bottom, 'the land steppers are below the card viewport').toBeLessThanOrEqual(
+        cards.bottom,
+      );
       expect(pool.right, 'the collection runs into the deck').toBeLessThanOrEqual(deck.left + SLACK_PX);
       expect(deck.top, 'the two panes are on different rows').toBeCloseTo(pool.top, 0);
       // Both panes stay laid out whatever the attribute says, which is what

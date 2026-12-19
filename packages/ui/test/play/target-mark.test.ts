@@ -569,7 +569,9 @@ describe('acting on the right one', () => {
         container as unknown as {
           querySelectorAll(selector: string): Iterable<unknown>;
         }
-      ).querySelectorAll(`[data-permanent-key='${marked.key}'] button`),
+      ).querySelectorAll(
+        `[data-permanent-key='${marked.key}'] button:not([aria-disabled="true"]):not(:disabled)`,
+      ),
     ];
     expect(faces).toHaveLength(0);
     // The mark is still there to be read, and it is on the far seat's card.

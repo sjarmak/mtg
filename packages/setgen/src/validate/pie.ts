@@ -13,7 +13,7 @@
  * is a deliberate deviation that should cost something from the per-set budget
  * rather than being free.
  */
-import type { Ability, Card, Effect, EffectKind, StaticModification } from '@mtg/dsl';
+import type { Ability, AttachModification, Card, Effect, EffectKind, StaticModification } from '@mtg/dsl';
 import { hasAbilityEffects, isAuraCard, isStaticAuraModification } from '@mtg/dsl';
 import type { ColorPieSubject, PieVerdict } from '@mtg/design-data';
 import { bestVerdict, classifyForColors, isColorPieSubject } from '@mtg/design-data';
@@ -64,7 +64,10 @@ interface SubjectSource {
   readonly policy: SubjectPolicy;
 }
 
-function modificationSubjects(modification: StaticModification, viaEquip: boolean): SubjectSource[] {
+function modificationSubjects(
+  modification: StaticModification | AttachModification,
+  viaEquip: boolean,
+): SubjectSource[] {
   return modification.kind === 'grantKeyword'
     ? [{ name: modification.keyword, viaEquip, policy: 'ordinary' }]
     : [];

@@ -26,29 +26,64 @@ export const SHORT_COMMAND_FACE_MIN_REM = 2.75;
 export const COMMAND_CSS = `
 .mtg-board__side[data-side-panel='true'] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) ${String(COMMAND_ZONE_WIDTH_REM)}rem;
+  --side-panel-width: ${String(COMMAND_ZONE_WIDTH_REM)}rem;
+  grid-template-columns: minmax(0, 1fr) var(--side-panel-width);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-auto-rows: auto;
   align-items: stretch;
 }
 .mtg-board__side[data-side-panel='true'] > :first-child { grid-column: 1; grid-row: 1 / 3; }
 .mtg-board__side[data-side-panel='true'] > .mtg-command { grid-column: 2; grid-row: 1; min-height: 0; }
-.mtg-board__side[data-side-panel='true'] > .mtg-avatar { grid-column: 2; grid-row: 1; min-height: 0; align-self: start; }
 /* The revealed top card sits under the commander, and takes the commander's
    place at the top of the panel on a table that has none. */
 .mtg-board__side[data-side-panel='true'] > .mtg-library-top { grid-column: 2; grid-row: 2; min-width: 0; }
 .mtg-board__side[data-side-panel='true']:not([data-command-zone='true']) > .mtg-library-top { grid-row: 1; align-self: start; }
-.mtg-board__side[data-side-panel='true'] > :not(.mtg-command):not(.mtg-avatar):not(.mtg-library-top):not(:first-child) { grid-column: 1 / -1; }
-.mtg-avatar { display: flex; flex-direction: column; min-width: 0; }
-.mtg-avatar > .mtg-zone { flex: 1 1 auto; min-height: 0; }
-.mtg-avatar .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; }
+.mtg-board__side[data-side-panel='true'] > :not(.mtg-command):not(.mtg-library-top):not(:first-child) { grid-column: 1 / -1; }
+.mtg-avatar { min-width: 0; --hand-face-cap: ${cssNumber(HAND_FACE_MAX_REM)}rem; }
 ${TABLE} .mtg-avatar .mtg-zone__head { display: flex; }
-${TABLE} .mtg-avatar { --hand-face-cap: ${cssNumber(HAND_FACE_MAX_REM)}rem; }
+.mtg-avatar .mtg-zone__count { display: none; }
+.mtg-rail-avatars { grid-column: 1 / -1; grid-row: 2; display: flex; gap: var(--mtg-space-1); }
+.mtg-rail-avatars > .mtg-avatar { flex: 1 1 0; }
+${TABLE} .mtg-avatar[data-compact] .mtg-slot[data-slot='hand']:not([data-empty='true']) {
+  flex: 1 1 auto; width: 100%; max-width: none; height: 2.75rem; min-height: 0; max-height: 2.75rem; aspect-ratio: auto;
+}
+${TABLE} .mtg-avatar[data-compact] .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] {
+  justify-content: center; padding: 2px; width: 100%; height: 100%; min-height: 0; max-height: 100%; aspect-ratio: auto;
+}
+${TABLE} .mtg-avatar[data-compact] .mtg-card[data-size='board'] > :not([data-region='title']) { display: none; }
+${TABLE} .mtg-avatar[data-compact] .mtg-card__name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; font-size: var(--mtg-text-xs);
+}
 .mtg-library-top { display: flex; flex-direction: column; min-width: 0; }
 .mtg-library-top .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; }
 ${TABLE} .mtg-library-top .mtg-zone__head { display: flex; }
-.mtg-command { display: flex; flex-direction: column; min-width: 0; }
+.mtg-command { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .mtg-command > .mtg-zone { flex: 1 1 auto; min-height: 0; }
+.mtg-command:has(> .mtg-command__toggle) .mtg-zone__head { padding-inline-end: 2rem; }
+.mtg-command__toggle {
+  position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  min-inline-size: 28px; min-block-size: 28px; padding: 2px 6px;
+  font-size: var(--mtg-text-xs); line-height: 1;
+  color: var(--mtg-ink-muted); background: var(--mtg-surface-raised); border-color: var(--mtg-line);
+}
+.mtg-command[data-collapsed='true'] > .mtg-zone { display: none; }
+.mtg-command[data-collapsed='true'] > .mtg-command__toggle {
+  position: static; flex: 1 1 auto; width: 100%; height: 100%; min-block-size: 44px;
+  flex-direction: column; gap: 2px; padding: 4px 2px;
+  background: var(--mtg-surface-rail); border-color: var(--mtg-line);
+  border-radius: var(--mtg-radius-md); color: var(--mtg-ink);
+  font-size: 0.6875rem; font-weight: 600;
+}
+.mtg-command[data-collapsed='true'] > .mtg-command__toggle[data-ready='true'] {
+  border-color: var(--mtg-ready);
+  background: color-mix(in oklch, var(--mtg-ready) 16%, var(--mtg-surface-rail));
+  box-shadow: inset 2px 0 0 0 var(--mtg-ready);
+}
+.mtg-play[data-command='shut'] .mtg-board__side[data-command-zone='true']:not(:has(> .mtg-library-top)) {
+  --side-panel-width: 2.75rem;
+}
 .mtg-command .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; overflow: auto; }
 ${TABLE} .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) {
   flex: 1 1 auto;
@@ -72,5 +107,93 @@ ${TABLE} .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) > .mt
 }
 .mtg-command__casts { white-space: nowrap; }
 .mtg-command__cost { color: var(--mtg-ink); white-space: nowrap; }
-${TABLE} .mtg-command .mtg-zone__head { display: flex; }
+${TABLE} .mtg-command .mtg-zone__head { display: flex; gap: var(--mtg-space-1); }
+${TABLE} .mtg-command .mtg-zone__label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Direct on-table avatar trigger(s) (Momir / Jhoira): always 1 tap away without opening the side panel. */
+.mtg-board__side[data-seat='you'][data-has-avatar-action='true'] {
+  position: relative;
+}
+.mtg-board__side[data-seat='you'][data-has-avatar-action='true'] > .mtg-zone[data-tone='rail'] {
+  padding-inline-end: 6rem;
+}
+.mtg-avatar-actions {
+  position: absolute; inset-inline-end: var(--mtg-space-2); inset-block-end: var(--mtg-space-2);
+  z-index: 4; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+}
+.mtg-avatar-action {
+  position: absolute; inset-inline-end: var(--mtg-space-2); inset-block-end: var(--mtg-space-2);
+  z-index: 4; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-inline-size: 4.75rem; min-block-size: 44px; padding: 6px 12px;
+  border-radius: var(--mtg-radius-md); font-size: var(--mtg-text-sm); font-weight: 600;
+  white-space: nowrap;
+}
+.mtg-avatar-actions > .mtg-avatar-action {
+  position: static;
+  min-block-size: 36px; padding: 4px 10px;
+}
+@media (pointer: coarse) {
+  .mtg-avatar-actions > .mtg-avatar-action {
+    min-block-size: 40px;
+  }
+}
+@media (max-height: 30rem) {
+  .mtg-avatar-actions {
+    flex-direction: row; align-items: center;
+    inset-block-end: 4px; gap: 4px;
+  }
+  .mtg-avatar-actions > .mtg-avatar-action {
+    min-inline-size: 0; min-block-size: 32px;
+    padding: 3px 8px; font-size: var(--mtg-text-xs);
+  }
+}
+.mtg-board:has(.mtg-target-bar) .mtg-avatar-actions,
+.mtg-board:has(.mtg-target-bar) .mtg-avatar-action { display: none; }
+.mtg-avatar-action[data-ready='true'] {
+  border-color: var(--mtg-ready);
+  background: color-mix(in oklch, var(--mtg-ready) 18%, var(--mtg-surface-raised));
+  color: var(--mtg-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--mtg-ready) 35%, transparent);
+  transition: transform 110ms ease, box-shadow 110ms ease, background 110ms ease, border-color 110ms ease;
+}
+.mtg-avatar-action[data-ready='true'][data-drop-hover='true'] {
+  transform: scale(1.07);
+  border-color: var(--mtg-accent);
+  background: color-mix(in oklch, var(--mtg-accent) 30%, var(--mtg-surface-raised));
+  box-shadow:
+    0 0 0 2px var(--mtg-accent),
+    0 0 18px color-mix(in oklch, var(--mtg-accent) 52%, transparent);
+}
+.mtg-slot[data-drag-ghost='true'] {
+  box-shadow: 0 14px 28px oklch(0.05 0.01 45 / 0.55);
+}
+.mtg-avatar-action[data-ready='false'] {
+  opacity: 0.42;
+}
+.mtg-avatar-action__glyph { color: var(--mtg-ready); font-size: 0.85em; }
+.mtg-play[data-opening-hand='true'] .mtg-avatar-action,
+.mtg-play[data-opening-hand='true'] .mtg-avatar-actions { display: none; }
+/* Keep direct avatar buttons inside the folded/empty hand strip so they never overlap the phase bar. */
+.mtg-play[data-hand='shut'] .mtg-avatar-action[data-ready='false'],
+.mtg-board__side[data-seat='you']:has(> .mtg-zone[data-tone='rail']:not(:has(.mtg-slot[data-slot='hand']:not([data-empty='true'])))) > .mtg-avatar-action[data-ready='false'],
+.mtg-board__side[data-seat='you']:has(> .mtg-zone[data-tone='rail']:not(:has(.mtg-slot[data-slot='hand']:not([data-empty='true'])))) > .mtg-avatar-actions[data-any-ready='false'] {
+  display: none;
+}
+.mtg-play[data-hand='shut'] .mtg-avatar-actions {
+  inset-block-end: 2px; flex-direction: row; gap: 4px;
+}
+.mtg-play[data-hand='shut'] .mtg-avatar-action[data-ready='true'] {
+  inset-block-end: 2px; min-block-size: 24px; padding: 1px 10px; font-size: 0.6875rem;
+}
+/* Pre-game Momir / MoJho / MoJhoSto preset selector */
+.mtg-momir-setup {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--mtg-space-2);
+}
+.mtg-momir-variants {
+  display: inline-flex; flex-wrap: wrap; gap: var(--mtg-space-1);
+}
+.mtg-momir-variants__btn {
+  min-block-size: 38px; padding: 6px 14px; font-weight: 600;
+}
 `;

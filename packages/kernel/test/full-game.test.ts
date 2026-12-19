@@ -53,10 +53,13 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'pluralTargets':
       case 'damageAllocation':
       case 'optionalTrigger':
+      case 'miracleReveal':
       case 'may':
       case 'unless':
       case 'legendRule':
+      case 'triggerOrder':
       case 'commanderReturn':
+      case 'exertChoice':
       case 'scry':
       case 'surveil':
       case 'topLibraryOrder':
@@ -68,10 +71,12 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'searchDestination':
       case 'graveyardChoice':
       case 'battlefieldChoice':
+      case 'soulbondPair':
       case 'populate':
       case 'handDiscard':
       case 'revealedHandChoice':
       case 'permanentSacrifice':
+      case 'optionalSacrifice':
       case 'permanentUntap':
       case 'proliferate':
       case 'entryCopy':
@@ -81,12 +86,29 @@ function scriptedOrIdle(name: string, script: readonly Action[]): PlayerAgent {
       case 'entryCharacteristics':
       case 'entryOptionalCounter':
       case 'entryPayLife':
+      case 'entryRevealSubtype':
+      case 'entryLandSacrifice':
+      case 'permanentToKeep':
+      case 'permanentPiles':
       case 'entryPlayer':
+      case 'entryCreatureType':
       case 'entryColors':
+      case 'entryBasicLandType':
       case 'spellTargets':
       case 'freeCast':
       case 'damagePrevention':
       case 'namedZoneExile':
+      case 'damageSource':
+      case 'tapOrUntap':
+      case 'adjustCounterKind':
+      case 'linkedExileCreature':
+      case 'resolutionChoice':
+      case 'protectionColor':
+      case 'basicLandType':
+      case 'grantKeyword':
+      case 'dredge':
+      case 'payEnergy':
+      case 'payXReveal':
       case 'manaColor': {
         // A trigger's targets, a "you may" (from a trigger or a spell), a
         // printed toll, an opening hand, a scry, a library search, a card

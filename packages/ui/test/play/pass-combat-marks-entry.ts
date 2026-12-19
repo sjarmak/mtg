@@ -125,11 +125,15 @@ function skipping(): GameSession {
 
 const COMBATANTS = [GUARDIAN, TWINBLADE] as const;
 
-function attack(): GameSession {
+function attack(count: number = COMBATANTS.length): GameSession {
   return sessionOn(
     scenario({
       seed: 'ui/pass-attack',
-      battlefield: COMBATANTS.map((card) => ({ card, controller: 0 as PlayerId, summoningSick: false })),
+      battlefield: Array.from({ length: count }, (_, index) => ({
+        card: { ...COMBATANTS[index % COMBATANTS.length]!, id: `test-combatant-${index}` },
+        controller: 0 as PlayerId,
+        summoningSick: false,
+      })),
       step: 'declareAttackers',
       active: 0,
       turn: 5,
@@ -198,6 +202,7 @@ function staticTable(session: GameSession, autoPass = DEFAULT_AUTO_PASS): Return
 function table(which: string | undefined): ReturnType<typeof h> {
   if (which === 'floating') return staticTable(floating());
   if (which === 'attack') return staticTable(attack());
+  if (which === 'edge-attack') return staticTable(attack(12));
   if (which === 'blocks') return staticTable(blocks());
   if (which === 'skip') return staticTable(skipping(), SKIP_STOPS);
   const game = dealMirrorGame(EXAMPLE_CARDS, { seed: 'ui/pass-stop-live' });

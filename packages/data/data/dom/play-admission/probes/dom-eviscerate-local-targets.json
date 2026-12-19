@@ -6,8 +6,8 @@
     "forgeJarSha256": "3c0a7c385b9207e593fe149255e00d1cd7e556809f138568d07e3828b78e5dd9",
     "scriptArchiveSha256": "5264d718bb87c209cb6367c492378fde070e499824bad009251c0a2d783e0173",
     "resourcesSha256": "2db6340b96dda3551d3dde6083a958c86c870cd3418d85451711a025499b6fba",
-    "bridgeSha256": "d66cad8a9dbccb99a45966cfb7ec7179bd7db0f73bfc27e9caeca3d3467af2a3",
-    "adapterSha256": "95ebb6180360408fdf127efa1643dc583855c5b75966bf806e20417c23d69574",
+    "bridgeSha256": "38cab9a317a9e0c3d154297fc71bc8c2c06d779f3ac664275373d9298c2967f8",
+    "adapterSha256": "f74a5b260ed0e7d1786d82d9e07d385d3cc9ebc32686e0c8b2fe62d541ec6b7f",
     "protocolVersion": 2
   },
   "result": {
@@ -32,6 +32,10 @@
     {
       "path": "packages/forge-export/test/observed-dom-contract-witness.integration.test.ts",
       "sha256": "38673c5615241838ea7e961a769651619404d524e893a53d160ea24a44cafdbf"
+    },
+    {
+      "path": "packages/forge-export/test/observed-grand-warlord-radha.integration.test.ts",
+      "sha256": "56444e778ac08b64d11227ff5426914010829164020c64a1264e00668f48f60d"
     },
     {
       "path": "packages/forge-export/test/support/avr-match-fixture.ts",
@@ -213,11 +217,11 @@
   "evidence": {
     "report": {
       "path": "vitest.json",
-      "sha256": "e439b2a7ee5b38e131a9d14f4509927dedcabbf69ff4af75609542b9852b7639"
+      "sha256": "d66903bacdb9de815dcaf7fa9d9da2c7b4412f8ce46f81a60c5c2357213f225c"
     },
     "usage": {
       "path": "snapshot-usage.jsonl",
-      "sha256": "2b8953b29444ccffd733082e87bde516af4a905c2bf2e6cff6e49413ab092fb0"
+      "sha256": "6e844ab73842683b68c0c8b629bec6ccee7f1c7e3f59f353119b5a7cc0adc9fc"
     }
   }
 }

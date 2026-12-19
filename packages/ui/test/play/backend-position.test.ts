@@ -1,5 +1,8 @@
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ObjectView, PendingDecision, PlayInteraction, SeatId, TableView } from '@mtg/engine';
+import { Board } from '../../src/board/Board';
 import { BASIC_LAND_PRINTINGS } from '../../src/card/basic-land-printings';
 import { OFFICIAL_TOKEN_PRINTINGS } from '../../src/card/token-printings';
 import {
@@ -957,5 +960,89 @@ describe('observed token presentation', () => {
 
     expect(position.you.battlefield.permanents[0]?.art?.src).toBe('https://cards.example/hou-locust.jpg');
     expect(position.you.battlefield.permanents[0]?.art?.printedFrame?.manaCost).toBe('{4}{U}{R}');
+  });
+});
+
+describe('observed animated lands in Forge positions', () => {
+  it('renders animated Forest with 4/5 out of the land strip and lifts it into combat for both type-line shapes', () => {
+    const forestPrinting = BASIC_LAND_PRINTINGS.find((card) => card.name === 'Forest')!;
+    const plainForest: ObjectView = {
+      oid: 'forge-plain-forest',
+      name: 'Forest',
+      typeLine: 'Basic Land — Forest',
+      power: null,
+      toughness: null,
+      tapped: false,
+      attacking: false,
+      damage: 0,
+      controller: 0,
+      counters: {},
+    };
+    for (const typeLine of ['Basic Land — Forest', 'Basic Land Creature — Forest Treefolk'] as const) {
+      const animatedForest: ObjectView = {
+        oid: 'forge-animated-forest',
+        name: 'Forest',
+        typeLine,
+        power: 4,
+        toughness: 5,
+        tapped: false,
+        attacking: true,
+        damage: 0,
+        controller: 0,
+        counters: {},
+      };
+      const restingView: TableView = {
+        ...VIEW,
+        seats: [
+          { ...VIEW.seats[0]!, battlefield: [plainForest, { ...animatedForest, attacking: false }] },
+          VIEW.seats[1]!,
+        ],
+      };
+      const restingPos = backendBoardPosition(restingView, 0, [forestPrinting]);
+      const animatedPermanent = restingPos.you.battlefield.permanents.find(
+        (one) => one.key === 'forge-animated-forest',
+      );
+      expect(animatedPermanent?.stats).toEqual({ power: 4, toughness: 5 });
+
+      const restingMarkup = renderToStaticMarkup(
+        h(Board, {
+          ...restingPos,
+          you: { ...restingPos.you, battlefield: { ...restingPos.you.battlefield, playTable: true } },
+          opponent: {
+            ...restingPos.opponent,
+            battlefield: { ...restingPos.opponent.battlefield, playTable: true },
+          },
+        }),
+      );
+      const landsIdx = restingMarkup.indexOf('<div class="mtg-lands">');
+      expect(landsIdx).toBeGreaterThan(0);
+      const spellsMarkup = restingMarkup.slice(0, landsIdx);
+      const landsMarkup = restingMarkup.slice(landsIdx);
+      expect(spellsMarkup, typeLine).toContain('data-permanent-key="forge-animated-forest"');
+      expect(spellsMarkup, typeLine).toContain('<span class="mtg-card__pt">4/5</span>');
+      expect(landsMarkup, typeLine).toContain('data-permanent-key="forge-plain-forest"');
+      expect(landsMarkup, typeLine).not.toContain('data-permanent-key="forge-animated-forest"');
+
+      const attackingView: TableView = {
+        ...VIEW,
+        seats: [{ ...VIEW.seats[0]!, battlefield: [plainForest, animatedForest] }, VIEW.seats[1]!],
+      };
+      const attackingPos = backendBoardPosition(attackingView, 0, [forestPrinting]);
+      const attackingMarkup = renderToStaticMarkup(
+        h(Board, {
+          ...attackingPos,
+          you: { ...attackingPos.you, battlefield: { ...attackingPos.you.battlefield, playTable: true } },
+          opponent: {
+            ...attackingPos.opponent,
+            battlefield: { ...attackingPos.opponent.battlefield, playTable: true },
+          },
+        }),
+      );
+      const combatIdx = attackingMarkup.indexOf('class="mtg-combat__strip"');
+      expect(combatIdx, typeLine).toBeGreaterThan(0);
+      const afterCombat = attackingMarkup.slice(combatIdx);
+      expect(afterCombat, typeLine).toContain('data-permanent-key="forge-animated-forest"');
+      expect(afterCombat, typeLine).toContain('<span class="mtg-card__pt">4/5</span>');
+    }
   });
 });

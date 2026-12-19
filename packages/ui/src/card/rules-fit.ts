@@ -28,19 +28,23 @@ import { useCallback } from 'react';
  * runs and the face is exactly the markup the ladder wrote.
  */
 
-/** The smallest share of its starting size the type may reach. */
-const FLOOR_SCALE = 0.5;
-
 /** Bisection rounds; 2^-7 of the range is under a tenth of a pixel. */
 const ROUNDS = 7;
 
 interface FitElement {
   readonly scrollHeight: number;
   readonly clientHeight: number;
-  readonly clientWidth: number;
-  readonly style: { fontSize: string };
+  readonly style: {
+    fontSize: string;
+    setProperty: (name: string, value: string) => void;
+  };
   readonly setAttribute: (name: string, value: string) => void;
   readonly removeAttribute: (name: string) => void;
+}
+
+interface RulesBox {
+  readonly width: number;
+  readonly height: number;
 }
 
 interface Observer {
@@ -49,35 +53,79 @@ interface Observer {
 }
 
 interface Host {
-  readonly ResizeObserver?: new (callback: (entries: readonly { target: unknown }[]) => void) => Observer;
-  readonly getComputedStyle?: (element: unknown) => { readonly fontSize: string };
+  readonly ResizeObserver?: new (
+    callback: (entries: readonly { target: unknown; contentRect: RulesBox }[]) => void,
+  ) => Observer;
+  readonly getComputedStyle?: (element: unknown) => {
+    readonly fontSize: string;
+    readonly lineHeight: string;
+    readonly getPropertyValue: (name: string) => string;
+  };
 }
 
 const overflows = (element: FitElement): boolean => element.scrollHeight > element.clientHeight + 0.5;
 
-/** Sets `element` at the largest size at or under its sheet size that holds its text. */
-function fit(element: FitElement, styleOf: NonNullable<Host['getComputedStyle']>): void {
-  element.style.fontSize = '';
-  element.removeAttribute('data-shrunk');
-  if (element.clientHeight === 0 || !overflows(element)) return;
-  const base = Number.parseFloat(styleOf(element).fontSize);
-  if (!Number.isFinite(base) || base <= 0) return;
-  let low = FLOOR_SCALE;
-  let high = 1;
-  for (let round = 0; round < ROUNDS; round += 1) {
-    const middle = (low + high) / 2;
-    element.style.fontSize = `${String(base * middle)}px`;
-    if (overflows(element)) high = middle;
-    else low = middle;
-  }
-  element.style.fontSize = `${String(base * low)}px`;
-  element.setAttribute('data-shrunk', 'true');
+interface MiniatureFitState {
+  readonly lines: string;
+  readonly visibility: string;
 }
 
-/** The box each face was last fitted at, so a resize to the same box is free. */
-const fittedAt = new WeakMap<object, string>();
+const miniatureState = new WeakMap<FitElement, MiniatureFitState>();
+
+function fitMiniature(
+  element: FitElement,
+  styleOf: NonNullable<Host['getComputedStyle']>,
+  box: RulesBox,
+): (() => void) | null {
+  const style = styleOf(element);
+  const leading = Number.parseFloat(style.lineHeight);
+  const budget = Number.parseInt(style.getPropertyValue('--rules-lines'), 10);
+  const lines = Math.min(budget, Math.floor((box.height + 0.1) / leading));
+  const nextLines = String(Math.max(1, lines));
+  const nextVisibility = lines > 0 ? 'visible' : 'hidden';
+  const previous = miniatureState.get(element);
+  if (previous?.lines === nextLines && previous.visibility === nextVisibility) return null;
+  miniatureState.set(element, { lines: nextLines, visibility: nextVisibility });
+  return () => {
+    element.style.setProperty('--visible-rules-lines', nextLines);
+    element.style.setProperty('--rules-visibility', nextVisibility);
+  };
+}
+
+function fitFullFaces(elements: readonly FitElement[], styleOf: NonNullable<Host['getComputedStyle']>): void {
+  // Write every size before measuring any face. Opening a pool of full cards
+  // otherwise forces WebKit to lay out the pool again for each card and round.
+  for (const element of elements) {
+    element.style.fontSize = '';
+    element.removeAttribute('data-shrunk');
+  }
+  const shrinking = elements.flatMap((element) => {
+    if (element.clientHeight === 0 || !overflows(element)) return [];
+    const base = Number.parseFloat(styleOf(element).fontSize);
+    return Number.isFinite(base) && base > 0 ? [{ element, base, low: 0, high: 1 }] : [];
+  });
+  for (let round = 0; round < ROUNDS; round += 1) {
+    for (const { element, base, low, high } of shrinking) {
+      element.style.fontSize = `${String((base * (low + high)) / 2)}px`;
+    }
+    for (const trial of shrinking) {
+      const middle = (trial.low + trial.high) / 2;
+      if (overflows(trial.element)) trial.high = middle;
+      else trial.low = middle;
+    }
+  }
+  for (const { element, base, low } of shrinking) {
+    element.style.fontSize = `${String(base * low)}px`;
+    element.setAttribute('data-shrunk', 'true');
+  }
+}
+
+/** Integer client measurements can miss a resize across a whole-line boundary. */
+const fittedAt = new WeakMap<FitElement, RulesBox>();
 /** Every box being watched, refitted once web fonts arrive and change the wrap. */
 const watched = new Set<FitElement>();
+/** Miniatures keep their readable type and fit whole lines, never partial glyphs. */
+const miniatures = new WeakSet<FitElement>();
 let shared: Observer | null | undefined;
 
 interface FontsHost {
@@ -93,42 +141,71 @@ function observer(): Observer | null {
     shared = null;
     return shared;
   }
-  shared = new Construct((entries) => {
-    for (const { target } of entries) {
-      const element = target as FitElement;
-      const box = `${String(element.clientWidth)}x${String(element.clientHeight)}`;
-      if (fittedAt.get(element) === box) continue;
-      fittedAt.set(element, box);
-      fit(element, styleOf);
+  const fitBoxes = (boxes: Iterable<readonly [FitElement, RulesBox]>): void => {
+    const updates: (() => void)[] = [];
+    const full: FitElement[] = [];
+    for (const [element, box] of boxes) {
+      if (box.width === 0 || box.height === 0) continue;
+      if (miniatures.has(element)) {
+        const update = fitMiniature(element, styleOf, box);
+        if (update !== null) updates.push(update);
+      } else {
+        full.push(element);
+      }
     }
+    if (full.length > 0) fitFullFaces(full, styleOf);
+    for (const update of updates) update();
+  };
+  shared = new Construct((entries) => {
+    const boxes: [FitElement, RulesBox][] = [];
+    for (const { target, contentRect } of entries) {
+      const element = target as FitElement;
+      const previous = fittedAt.get(element);
+      if (previous?.width === contentRect.width && previous.height === contentRect.height) continue;
+      fittedAt.set(element, contentRect);
+      boxes.push([element, contentRect]);
+    }
+    fitBoxes(boxes);
   });
   void (globalThis as FontsHost).document?.fonts?.ready?.then(() => {
-    for (const element of watched) fit(element, styleOf);
+    const boxes: [FitElement, RulesBox][] = [];
+    for (const element of watched) {
+      const box = fittedAt.get(element);
+      if (box !== undefined) boxes.push([element, box]);
+    }
+    fitBoxes(boxes);
   });
   return shared;
 }
 
 /**
- * A ref for a full face's rules box, stable for as long as `text` is: React
- * calls it again only when the text changes, so a face handed another card is
+ * A ref for a rules box, stable for as long as `text` and `size` are: React
+ * calls it again when either changes, so a face handed another card is
  * fitted again rather than kept at the old card's size, and a re-render does not
  * observe the box afresh.
  */
-export function useRulesFit(text: string): (element: unknown) => (() => void) | undefined {
+export function useRulesFit(
+  text: string,
+  size: 'full' | 'board',
+): (element: unknown) => (() => void) | undefined {
   return useCallback(
     (element: unknown) => {
       const watching = observer();
       if (element === null || watching === null) return undefined;
       const box = element as FitElement;
       fittedAt.delete(box);
+      if (size === 'board') miniatures.add(box);
+      else miniatures.delete(box);
       watched.add(box);
       watching.observe(box);
       return () => {
         watching.unobserve(box);
         watched.delete(box);
+        miniatures.delete(box);
         fittedAt.delete(box);
+        miniatureState.delete(box);
       };
     },
-    [text],
+    [text, size],
   );
 }

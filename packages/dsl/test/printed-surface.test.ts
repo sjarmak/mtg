@@ -115,7 +115,9 @@ describe('printedCardSurface over coin-flip branches', () => {
       rarity: 'uncommon',
       set: { code: 'TST', collectorNumber: 3 },
       manaCost: { generic: 2 },
-      abilities: [{ kind: 'activated', cost: { mana: {}, tapSelf: true }, effects: [{ kind: 'flipCoin', ...flip }] }],
+      abilities: [
+        { kind: 'activated', cost: { mana: {}, tapSelf: true }, effects: [{ kind: 'flipCoin', ...flip }] },
+      ],
       ...extra,
     });
   }
@@ -127,9 +129,9 @@ describe('printedCardSurface over coin-flip branches', () => {
     expect(surface.cardEffects.map((effect) => effect.kind)).toEqual(['flipCoin', 'createToken']);
     expect(surface.tokens.map((token) => token.name)).toEqual(['Recruit']);
     expect(surface.branchEffects.map((effect) => effect.kind)).toEqual(['createToken']);
-    expect(surface.effects.filter((effect) => !surface.branchEffects.includes(effect)).map((e) => e.kind)).toEqual([
-      'flipCoin',
-    ]);
+    expect(
+      surface.effects.filter((effect) => !surface.branchEffects.includes(effect)).map((e) => e.kind),
+    ).toEqual(['flipCoin']);
   });
 
   it('walks both branches in printed order, win before lose', () => {
@@ -159,7 +161,11 @@ describe('printedCardSurface over coin-flip branches', () => {
           effects: [],
           modes: [
             { effects: [DRAW] },
-            { effects: [{ kind: 'flipCoin', winEffects: [{ kind: 'createToken', count: 1, token: RECRUIT }] }] },
+            {
+              effects: [
+                { kind: 'flipCoin', winEffects: [{ kind: 'createToken', count: 1, token: RECRUIT }] },
+              ],
+            },
           ],
         },
       ],

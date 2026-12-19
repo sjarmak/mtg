@@ -84,7 +84,7 @@ function page(aiming: boolean): string {
           status: { name: 'You', life: 20, handCount: 3, libraryCount: 30, graveyardCount: 0 },
           battlefield: { label: 'Your battlefield', permanents: [] },
         },
-        stack: { entries: [] },
+        stack: { entries: [{ key: 'source', card: exampleCard('slc-lightning-lash'), controller: 'You' }] },
       }),
     }),
   );
@@ -109,6 +109,7 @@ const MEASURE = `(() => {
   };
   return {
     aiming: document.querySelector('.mtg-board').getAttribute('data-aiming'),
+    stackOpacity: Number(getComputedStyle(document.querySelector('.mtg-stack__entry')).opacity),
     lit: read('${LIT}'),
     inert: read('${INERT}'),
   };
@@ -166,6 +167,9 @@ describe('an illegal target is drawn unavailable rather than drawn away', () => 
 
         expect(aimed['aiming']).toBe('true');
         expect(resting['aiming']).toBe('false');
+        expect(aimed['stackOpacity'], 'the stack source stays readable during targeting').toBe(
+          resting['stackOpacity'],
+        );
 
         const aiming = faces(aimed);
         const rest = faces(resting);

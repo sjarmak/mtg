@@ -49,58 +49,89 @@
  * resume through one function — and that is shared by construction here, not
  * by convention.
  */
+import { grantExileCastsThisTurn } from './exile-casting';
+import { landPlaysAllowed } from './player-rules';
 import type {
   Amount,
+  BasicLandType,
   CardFilter,
+  Card,
   CastableCard,
+  Color,
+  CounterKind,
   Effect,
+  GrantableKeyword,
   GraveyardOwner,
   InstantCard,
   SearchDestination,
   SearchDestinationPlan,
   SearchFilterQuota,
+  SacrificeFilter,
   SorceryCard,
   TargetFilter,
 } from '@mtg/dsl';
 import {
   cardManaValue,
+  COLORS,
   COUNTER_KINDS,
+  CREATURE_TYPES,
   hasTarget,
   isCastable,
   isLiteralAmount,
+  isPermanentCard,
   isSourceBodyOnlyTarget,
   manaValue,
+  printedCardTypes,
 } from '@mtg/dsl';
-import { opponentOf } from './ids';
+import { answerSevenPermanentsChoice } from './loyalty-spirit-dragon';
+import { resolveLinkedExileCreatureChoice } from './families/put-linked-exile-creature';
+import { awaitOptionalSacrifice } from './reflexive-destroy';
+import { opponentOf, preventionEffectId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
 import type { ZoneId } from './state';
 import {
   applyEffect,
+  resolveDrawCalls,
   evaluateAmount,
   fightCreatures,
+  grantKeywordToGroupUntilEndOfTurn,
   grantOnGraveyardArrival,
+  grantPlayerProtectionUntilEndOfTurn,
+  grantProtectionUntilEndOfTurn,
   playersInSweep,
   sameTarget,
   tallyThrough,
 } from './effects';
-import { counterCount } from './continuous';
-import { placeCounters } from './counters';
+import { counterCount, onlyObject } from './continuous';
+import { placeCounters, removeCounters } from './counters';
+import { givePlayerCounters, spendEnergy } from './player-counters';
+import { executePayment, planPayment } from './mana';
+import { scheduleTokenDeparture } from './token-departure';
 import type {
+  DelayedRebound,
+  EncodedCipherLink,
   GameState,
   ChosenCardName,
   PendingCardNameChoice,
+  PendingDamageSourceChoice,
   PendingNamedZoneExile,
   PendingBattlefieldChoice,
+  PendingSoulbondPair,
+  PendingPermanentToKeep,
   PendingPopulate,
+  PendingProtectionColorChoice,
+  PendingGrantKeywordChoice,
   PendingPopulateCandidate,
   PendingCardCopyCast,
   PendingExiledBatchCard,
   PendingFreeCast,
+  PendingMiracle,
   PendingGraveyardChoice,
   PendingHandDiscard,
   PendingManaColorChoice,
   PendingOriginalFreeCast,
   PendingRevealedHandChoice,
+  PendingPermanentPiles,
   PendingPermanentSacrifice,
   PendingPermanentSacrificeChoice,
   PendingPermanentSacrificeGroup,
@@ -116,21 +147,43 @@ import type {
   Target,
 } from './state';
 import { apnapOrder, NOTHING_TALLIED } from './state';
+import { isAuraCard } from '@mtg/dsl';
+import { attachAuraTo, isLegalAuraHost } from './attach';
+import { isProtectedFrom } from './keyword-abilities';
 import { sacrificePermanent } from './destruction';
+import { resolveManaProduces } from './mana';
+import { currentSoulbondPartners, pairCandidates, pairCreatures } from './pairing';
 import type { Trace } from './trace';
 import { emit, updatePlayer, withState } from './trace';
 import { linkExileToSource } from './source-linked-exile';
 import { collectTriggers, type PendingTrigger } from './triggers';
 import { withTurn } from './turn';
-import { controllerOf, copiableValuesOf, isCreatureObject, powerOf } from './layers';
+import { familyResolutionPauses } from './families';
+import type { ResolutionPause } from './families/pause';
+import { conditionHolds, printedCardSubtypes } from './characteristics';
+import {
+  characteristicsOf,
+  controllerOf,
+  copiableValuesOf,
+  derivedCharacteristics,
+  hasCardType,
+  hasKeyword,
+  hasSubtype,
+  isCreatureObject,
+  powerOf,
+  toughnessOf,
+} from './layers';
 import { satisfiesTargetFilter } from './target-filter';
 import { applyReplacements } from './replacement';
-import type { DiscardCause } from './replacement-effects';
+import type { DiscardCause, ReplacementEffect } from './replacement-effects';
 import { handDiscardReplacementsFor } from './static-replacements';
 import { nextBelow, shuffle } from './rng';
+import { counterStackEntry } from './counter';
 import { changeSpellTargetsOnStack, copySpellOnStack } from './stack-spell-targets';
 import {
   freeCastOptionsForCard,
+  miracleOptionsForCard,
+  paidCastOptionsForCard,
   isCurrentBattlefieldChoiceCandidate,
   isCurrentPopulateCandidate,
   isCurrentPermanentUntapCandidate,
@@ -140,21 +193,35 @@ import {
 type GraveyardChoiceEffect = Extract<Effect, { readonly kind: 'chooseFromGraveyard' }>;
 import { graveyardMembers, selectPrintedByCardFilter } from './zone-filter';
 import {
+  drawCards,
   exileNonbasicGraveyard,
   canUntapObject,
   createCopiedToken,
+  createToken,
+  creaturesControlledBy,
   finishResolvedSpell,
   departTogether,
+  eligibleDredgeCandidates,
+  isOnBattlefield,
+  updateObject,
   moveObject,
   moveObjectsToBattlefieldSimultaneously,
   putOnLibrary,
   revealTopCards,
   shuffleLibrary,
+  tapObject,
   tryObject,
   untapObject,
 } from './zones';
+import { applyDredgeChoice, runResolutionDrawsWithDredge } from './dredge';
+import { applyDamage, gainLife } from './damage';
+import { unattach } from './attach';
+import { loseLife } from './life';
 import { lookupObject } from './object-table';
+import { continuousEffectId } from './ids';
 import { targetSlotEffect } from './target-choices';
+import { targetIsCurrentIncarnation } from './target-incarnations';
+import { transformSourceOf } from './transform';
 
 function awaitScry(
   trace: Trace,
@@ -204,7 +271,7 @@ function awaitManaColor(
 ): Trace {
   const pendingManaColorChoice: PendingManaColorChoice = {
     player: controller,
-    colors: effect.produces,
+    colors: resolveManaProduces(trace.state, controller, effect.produces),
     effect,
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
@@ -234,13 +301,19 @@ function awaitTopLibrary(
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
   eligible?: readonly ObjectId[],
-  selectionRest?: 'bottom' | 'graveyard',
+  selectionRest?: 'bottom' | 'graveyard' | 'randomBottom',
   selectionPublic?: true,
   pileRest?: 'bottom',
   orderDestination?: 'bottom',
   guildFeud?: PendingTopLibrary['guildFeud'],
+  selectionOwnerOrder?: true,
+  selectionFallback?: PendingTopLibrary['selectionFallback'],
+  selectionMandatory?: true,
+  selectionTake?: 2,
+  controllerSeparates?: true,
+  selectionDestination?: 'top' | 'battlefield',
 ): Trace {
-  const chooser = kind === 'partition' ? opponentOf(controller) : controller;
+  const chooser = kind === 'partition' && controllerSeparates !== true ? opponentOf(controller) : controller;
   const pendingTopLibrary: PendingTopLibrary = {
     player: controller,
     chooser,
@@ -252,6 +325,12 @@ function awaitTopLibrary(
     ...(pileRest === undefined ? {} : { pileRest }),
     ...(orderDestination === undefined ? {} : { orderDestination }),
     ...(guildFeud === undefined ? {} : { guildFeud }),
+    ...(selectionOwnerOrder === undefined ? {} : { selectionOwnerOrder }),
+    ...(selectionFallback === undefined ? {} : { selectionFallback }),
+    ...(selectionMandatory === undefined ? {} : { selectionMandatory }),
+    ...(selectionTake === undefined ? {} : { selectionTake }),
+    ...(selectionDestination === undefined ? {} : { selectionDestination }),
+    ...(controllerSeparates === true ? { pileChooser: opponentOf(controller) } : {}),
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
     controller,
@@ -387,11 +466,13 @@ export function awaitSpellTargets(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  copiesAfter?: number,
 ): Trace {
   const pendingSpellTargets: PendingSpellTargets = {
     player: controller,
     spell,
     operation,
+    ...(copiesAfter === undefined || copiesAfter <= 0 ? {} : { copiesAfter }),
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
     controller,
@@ -420,6 +501,8 @@ function awaitFreeCast(
   deferredTriggers: readonly PendingTrigger[],
   optional: boolean,
   sourceCard?: InstantCard | SorceryCard,
+  from: 'hand' | 'library' | 'graveyard' = 'hand',
+  uncastDestination: 'bottom' | 'exile' = 'bottom',
 ): Trace {
   const selected = tryObject(trace.state, oid);
   if (selected === undefined || !isCastable(selected.card)) {
@@ -428,7 +511,12 @@ function awaitFreeCast(
   const pendingFreeCast: PendingFreeCast = {
     player,
     oid,
-    from: 'hand',
+    from,
+    ...(from === 'library'
+      ? uncastDestination === 'exile'
+        ? { exileIfUncast: true as const }
+        : { bottomIfUncast: true as const }
+      : {}),
     card: selected.card,
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
@@ -501,8 +589,9 @@ function awaitOriginalCardCasts(
   cleanupExileBatch: readonly PendingExiledBatchCard[] | undefined,
   continuation: Omit<
     PendingFreeCast,
-    'player' | 'oid' | 'from' | 'originalCandidates' | 'cleanupExileBatch' | 'optional'
+    'player' | 'oid' | 'from' | 'originalCandidates' | 'cleanupExileBatch' | 'optional' | 'paid'
   >,
+  paid = false,
 ): Trace | null {
   const first = candidates[0];
   if (first === undefined) return null;
@@ -514,6 +603,7 @@ function awaitOriginalCardCasts(
     originalCandidates: candidates,
     ...(cleanupExileBatch === undefined ? {} : { cleanupExileBatch }),
     optional: true,
+    ...(paid ? { paid: true as const } : {}),
   };
   const pending = withState(trace, {
     ...withTurn(trace.state, {
@@ -525,8 +615,13 @@ function awaitOriginalCardCasts(
   });
   const hasCast = candidates.some(
     (candidate) =>
-      freeCastOptionsForCard(pending.state, continuation.controller, candidate.oid, candidate.card, 1).items
-        .length > 0,
+      (paid ? paidCastOptionsForCard : freeCastOptionsForCard)(
+        pending.state,
+        continuation.controller,
+        candidate.oid,
+        candidate.card,
+        1,
+      ).items.length > 0,
   );
   return hasCast ? pending : null;
 }
@@ -552,6 +647,33 @@ export function awaitTransformedFreeCast(
     objectToGraveyard: null,
     tally: NOTHING_TALLIED,
     deferredTriggers,
+  };
+  return withState(trace, {
+    ...withTurn(trace.state, { priority: null, awaiting: 'freeCast', awaitingPlayer: player }),
+    pendingFreeCast,
+  });
+}
+
+export function awaitSuspendFreeCast(
+  trace: Trace,
+  player: PlayerId,
+  oid: ObjectId,
+  card: CastableCard,
+): Trace {
+  const pendingFreeCast: PendingFreeCast = {
+    player,
+    oid,
+    from: 'exile',
+    card,
+    optional: true,
+    suspend: true,
+    sourceOid: oid,
+    controller: player,
+    remaining: [],
+    x: null,
+    objectToGraveyard: null,
+    tally: NOTHING_TALLIED,
+    deferredTriggers: [],
   };
   return withState(trace, {
     ...withTurn(trace.state, { priority: null, awaiting: 'freeCast', awaitingPlayer: player }),
@@ -593,6 +715,111 @@ export function resolveCascade(
   return bottomCascadeBatch(current, controller, batch);
 }
 
+/**
+ * CR 702.94a: as the revealed card's linked trigger resolves, its owner may cast
+ * it for the miracle cost, ignoring timing, if it is still the card that was
+ * drawn and is still in hand. A trigger that finds no legal cast simply ends.
+ */
+export function resolveMiracle(trace: Trace, miracle: PendingMiracle, since: number): Trace {
+  const object = tryObject(trace.state, miracle.oid);
+  if (
+    object?.zone !== 'hand' ||
+    object.owner !== miracle.player ||
+    (object.incarnation ?? 0) !== miracle.incarnation ||
+    !isCastable(object.card)
+  ) {
+    return trace;
+  }
+  const pendingFreeCast: PendingFreeCast = {
+    player: miracle.player,
+    oid: miracle.oid,
+    from: 'hand',
+    sourceOid: miracle.oid,
+    controller: miracle.player,
+    remaining: [],
+    x: null,
+    objectToGraveyard: null,
+    tally: NOTHING_TALLIED,
+    deferredTriggers: collectTriggers(trace, since),
+    optional: true,
+    miracle: true,
+  };
+  const pending = withState(trace, {
+    ...withTurn(trace.state, { priority: null, awaiting: 'freeCast', awaitingPlayer: miracle.player }),
+    pendingFreeCast,
+  });
+  return miracleOptionsForCard(pending.state, miracle.player, miracle.oid, object.card, 1).items.length > 0
+    ? pending
+    : trace;
+}
+
+/**
+ * CR 702.88a: at the beginning of the spell's controller's next upkeep, they
+ * may cast the exiled card from exile without paying its mana cost. If the
+ * card is no longer that exile incarnation or cannot legally be cast (e.g. no
+ * legal targets), the delayed trigger resolves without pausing.
+ */
+export function resolveCipher(
+  trace: Trace,
+  link: EncodedCipherLink,
+  controller: PlayerId,
+  since: number,
+): Trace {
+  const object = tryObject(trace.state, link.exiledOid);
+  if (object?.zone !== 'exile' || (object.incarnation ?? 0) !== link.exiledIncarnation) {
+    return trace;
+  }
+  const paused = awaitCopiedCardCasts(
+    trace,
+    [{ oid: link.exiledOid, incarnation: link.exiledIncarnation, card: link.sourceCard }],
+    {
+      optional: true,
+      sourceOid: link.hostOid,
+      controller,
+      remaining: [],
+      x: null,
+      objectToGraveyard: null,
+      tally: NOTHING_TALLIED,
+      deferredTriggers: collectTriggers(trace, since),
+    },
+  );
+  return paused ?? trace;
+}
+
+export function resolveRebound(trace: Trace, delayed: DelayedRebound, since: number): Trace {
+  const object = tryObject(trace.state, delayed.oid);
+  if (
+    object?.zone !== 'exile' ||
+    (object.incarnation ?? 0) !== delayed.incarnation ||
+    !isCastable(object.card)
+  ) {
+    return trace;
+  }
+  const pendingFreeCast: PendingFreeCast = {
+    player: delayed.controller,
+    oid: delayed.oid,
+    from: 'exile',
+    card: object.card,
+    optional: true,
+    rebound: true,
+    sourceOid: delayed.oid,
+    controller: delayed.controller,
+    remaining: [],
+    x: null,
+    objectToGraveyard: null,
+    tally: NOTHING_TALLIED,
+    deferredTriggers: collectTriggers(trace, since),
+  };
+  const pending = withState(trace, {
+    ...withTurn(trace.state, { priority: null, awaiting: 'freeCast', awaitingPlayer: delayed.controller }),
+    pendingFreeCast,
+  });
+  return freeCastOptionsForCard(pending.state, delayed.controller, delayed.oid, object.card, 1).items.length >
+    0
+    ? pending
+    : trace;
+}
+
 function bottomCascadeBatch(trace: Trace, player: PlayerId, batch: readonly PendingExiledBatchCard[]): Trace {
   const survivors = new Set(
     batch.flatMap(({ oid, incarnation }) => {
@@ -617,7 +844,40 @@ function bottomCascadeBatch(trace: Trace, player: PlayerId, batch: readonly Pend
   );
 }
 
+/** CR 702.73a: a changeling shares every creature type, so the printed list already expands. */
+function sharesControlledCreatureType(state: GameState, controller: PlayerId, card: Card): boolean {
+  if (card.kind !== 'creature') return false;
+  const printed = printedCardSubtypes(card).filter((type) => CREATURE_TYPES.includes(type));
+  return creaturesControlledBy(state, controller).some((creature) =>
+    characteristicsOf(state, creature.oid).subtypes.some((type) => printed.includes(type)),
+  );
+}
+
+/** A card already in a library goes to that library's bottom; `putOnLibrary` would leave it in place. */
+function moveLibraryCardToBottom(trace: Trace, oid: ObjectId): Trace {
+  const object = tryObject(trace.state, oid);
+  if (object === undefined) return trace;
+  return withState(
+    trace,
+    updatePlayer(trace.state, object.owner, (seat) => ({
+      ...seat,
+      library: [...seat.library.filter((entry) => entry !== oid), oid],
+    })),
+  );
+}
+
 function finishFreeCastBatch(trace: Trace, pending: PendingFreeCast): Trace {
+  if (pending.exileIfUncast === true) {
+    return tryObject(trace.state, pending.oid)?.zone === 'library'
+      ? moveObject(trace, pending.oid, 'exile')
+      : trace;
+  }
+  if (pending.bottomIfUncast === true) {
+    // The revealed card is still in the library exactly when it was not cast (CR 608.2c).
+    return tryObject(trace.state, pending.oid)?.zone === 'library'
+      ? moveLibraryCardToBottom(trace, pending.oid)
+      : trace;
+  }
   if (pending.cascade !== undefined) return bottomCascadeBatch(trace, pending.player, pending.cascade.batch);
   return pending.cleanupExileBatch === undefined ? trace : cleanExiledBatch(trace, pending.cleanupExileBatch);
 }
@@ -746,6 +1006,13 @@ function searchPause(trace: Trace, pendingSearch: PendingSearch): Trace {
   });
 }
 
+function retainedControllerOf(step: PendingResolutionEffect): PlayerId {
+  if (step.referentController === undefined) {
+    throw new Error('a retained-controller search resolved without the destroyed permanent controller');
+  }
+  return step.referentController;
+}
+
 function awaitSearch(
   trace: Trace,
   sourceOid: ObjectId,
@@ -768,6 +1035,13 @@ function awaitSearch(
     readonly ownersRemaining: readonly PlayerId[];
     readonly exiled: readonly PendingOriginalFreeCast[];
   },
+  searchers?: {
+    readonly searcher: PlayerId;
+    readonly remaining: readonly PlayerId[];
+    readonly optional: boolean;
+  },
+  castFoundWithoutManaUntilEndOfTurn?: true,
+  nameGate?: 'search',
 ): Trace {
   const firstQuota = selection.kind === 'filterQuotas' ? selection.quotas[0] : undefined;
   if (selection.kind === 'filterQuotas' && firstQuota === undefined) {
@@ -783,9 +1057,11 @@ function awaitSearch(
       'the library-top search destination places one chosen card on top; use a one-card search',
     );
   }
-  const cards = count === 0 ? [] : searchableCards(trace.state, libraryOwner, filter);
+  const cards =
+    count === 0 || searchers?.optional === true ? [] : searchableCards(trace.state, libraryOwner, filter);
+  const searchingSeat = searchers?.searcher ?? controller;
   const pending: PendingSearch = {
-    player: controller,
+    player: searchingSeat,
     libraryOwner,
     cards,
     destination,
@@ -820,10 +1096,14 @@ function awaitSearch(
           jaceArchitectOwnersRemaining: jaceArchitect.ownersRemaining,
           jaceArchitectExiled: jaceArchitect.exiled,
         }),
+    ...(searchers === undefined ? {} : { searchersRemaining: searchers.remaining }),
+    ...(searchers?.optional === true ? { optional: true as const } : {}),
+    ...(castFoundWithoutManaUntilEndOfTurn === undefined ? {} : { castFoundWithoutManaUntilEndOfTurn }),
+    ...(nameGate === undefined ? {} : { nameGate }),
   };
-  if (cards.length > 0 || pending.mayFail) return searchPause(trace, pending);
+  if (cards.length > 0 || pending.mayFail || pending.optional === true) return searchPause(trace, pending);
   return completeSearch(
-    emit(trace, { type: 'librarySearched', player: controller, found: false }),
+    emit(trace, { type: 'librarySearched', player: searchingSeat, found: false }),
     pending,
     [],
     null,
@@ -888,6 +1168,7 @@ function awaitGraveyardChoice(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  repeat?: true,
 ): Trace {
   const pendingGraveyardChoice: PendingGraveyardChoice = {
     player: controller,
@@ -896,6 +1177,7 @@ function awaitGraveyardChoice(
     destination: effect.destination,
     ...(effect.control === undefined ? {} : { control: effect.control }),
     ...(effect.alsoBecomes === undefined ? {} : { alsoBecomes: effect.alsoBecomes }),
+    ...(repeat === undefined ? {} : { repeat }),
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
     controller,
@@ -953,6 +1235,7 @@ function awaitHandDiscard(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  unlessSingleOids?: readonly ObjectId[],
 ): Trace {
   const pendingHandDiscard: PendingHandDiscard = {
     player: chooser,
@@ -960,6 +1243,9 @@ function awaitHandDiscard(
     count,
     cards: [...trace.state.players[owner].hand],
     choosable: [...choosable],
+    ...(unlessSingleOids !== undefined && unlessSingleOids.length > 0
+      ? { unlessSingleOids: [...unlessSingleOids] }
+      : {}),
     revealed,
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
@@ -993,12 +1279,16 @@ function awaitRevealedHandChoice(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  linkToSource?: true,
+  sourceBattlefieldIncarnation?: number,
 ): Trace {
   const pendingRevealedHandChoice: PendingRevealedHandChoice = {
     player: controller,
     owner,
     cards: [...trace.state.players[owner].hand],
     choosable: [...choosable],
+    ...(linkToSource === true ? { linkToSource: true as const } : {}),
+    ...(sourceBattlefieldIncarnation === undefined ? {} : { sourceBattlefieldIncarnation }),
     outcome,
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
@@ -1084,13 +1374,19 @@ function awaitBattlefieldChoice(
   tally: ResolutionTally,
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
+  surveilIfAnotherDesertReturned?: true,
+  sourceIncarnationAtStackCreation?: number,
+  moveAura?: { readonly auraOid: ObjectId; readonly auraIncarnation: number },
 ): Trace {
   const pendingBattlefieldChoice: PendingBattlefieldChoice = {
     player: controller,
     permanents,
     filter,
     destination,
+    ...(moveAura === undefined ? {} : { moveAura }),
     sourceOid,
+    ...(surveilIfAnotherDesertReturned === undefined ? {} : { surveilIfAnotherDesertReturned }),
+    ...(sourceIncarnationAtStackCreation === undefined ? {} : { sourceIncarnationAtStackCreation }),
     ...(sourceCard === undefined ? {} : { sourceCard }),
     controller,
     remaining,
@@ -1106,6 +1402,39 @@ function awaitBattlefieldChoice(
       awaitingPlayer: controller,
     }),
     pendingBattlefieldChoice,
+  });
+}
+
+/** Banks CR 702.95a's optional pairing for its controller's answer. */
+function awaitSoulbondPair(
+  trace: Trace,
+  sourceOid: ObjectId,
+  sourceIncarnation: number,
+  controller: PlayerId,
+  partners: readonly PendingPermanentUntapChoice[],
+  remaining: readonly PendingResolutionEffect[],
+  x: number | null,
+  objectToGraveyard: ObjectId | null,
+  tally: ResolutionTally,
+  deferredTriggers: readonly PendingTrigger[],
+  sourceCard?: InstantCard | SorceryCard,
+): Trace {
+  const pendingSoulbondPair: PendingSoulbondPair = {
+    player: controller,
+    partners,
+    sourceOid,
+    sourceIncarnation,
+    ...(sourceCard === undefined ? {} : { sourceCard }),
+    controller,
+    remaining,
+    x,
+    objectToGraveyard,
+    tally,
+    deferredTriggers,
+  };
+  return withState(trace, {
+    ...withTurn(trace.state, { priority: null, awaiting: 'soulbondPair', awaitingPlayer: controller }),
+    pendingSoulbondPair,
   });
 }
 
@@ -1215,12 +1544,14 @@ function awaitCardNameChoice(
   deferredTriggers: readonly PendingTrigger[],
   sourceCard?: InstantCard | SorceryCard,
   targetPlayer?: PlayerId,
+  searchedCard?: ObjectId,
 ): Trace {
   const pendingCardNameChoice: PendingCardNameChoice = {
     player,
     remainingPlayers,
     chosen,
     ...(targetPlayer === undefined ? {} : { targetPlayer }),
+    ...(searchedCard === undefined ? {} : { searchedCard }),
     sourceOid,
     ...(sourceCard === undefined ? {} : { sourceCard }),
     controller,
@@ -1266,16 +1597,27 @@ function permanentSacrificeGroups(
   state: GameState,
   players: readonly PlayerId[],
   count: number,
-  filter: TargetFilter,
+  filter: SacrificeFilter,
   excludedOid?: ObjectId,
+  greatestPower?: boolean,
 ): readonly PendingPermanentSacrificeGroup[] {
+  const { tokenStatus, ...characteristics } = filter;
   return players.map((player) => {
-    const permanents = state.battlefield.filter(
+    const matching = state.battlefield.filter(
       (oid) =>
         oid !== excludedOid &&
         controllerOf(state, oid) === player &&
-        satisfiesTargetFilter(state, oid, filter),
+        satisfiesTargetFilter(state, oid, characteristics) &&
+        (tokenStatus === undefined ||
+          (lookupObject(state.objects, oid)?.token === true) === (tokenStatus === 'token')),
     );
+    const permanents =
+      greatestPower === true && matching.length > 1
+        ? (() => {
+            const maxPower = Math.max(...matching.map((oid) => powerOf(state, oid)));
+            return matching.filter((oid) => powerOf(state, oid) === maxPower);
+          })()
+        : matching;
     return { player, permanents, count: Math.min(count, permanents.length) };
   });
 }
@@ -1301,10 +1643,148 @@ function advancePermanentSacrifice(
 }
 
 /** Applies one simultaneous sacrifice action after every APNAP choice is banked. */
+/**
+ * CR 701.17c: the controller could not sacrifice, so the printed consequence of
+ * failing applies in place of it. The source is tapped only while it is still
+ * the same object that put this ability on the stack.
+ */
+function applyNoSacrificeFallback(
+  trace: Trace,
+  sourceOid: ObjectId,
+  controller: PlayerId,
+  fallback: NonNullable<Extract<Effect, { readonly kind: 'sacrificePermanent' }>['ifNoneSacrificed']>,
+  step: PendingResolutionEffect,
+): Trace {
+  const source = tryObject(trace.state, sourceOid);
+  const afterTap =
+    fallback.tapSource === true &&
+    source?.zone === 'battlefield' &&
+    (step.sourceIncarnationAtStackCreation === undefined ||
+      (source.incarnation ?? 0) === step.sourceIncarnationAtStackCreation)
+      ? tapObject(trace, sourceOid)
+      : trace;
+  const afterSac =
+    fallback.sacrificeSelf === true &&
+    lookupObject(afterTap.state.objects, sourceOid)?.zone === 'battlefield' &&
+    (step.sourceIncarnationAtStackCreation === undefined ||
+      (lookupObject(afterTap.state.objects, sourceOid)?.incarnation ?? 0) ===
+        step.sourceIncarnationAtStackCreation)
+      ? sacrificePermanent(afterTap, sourceOid, controller)
+      : afterTap;
+  return fallback.loseLife === undefined ? afterSac : loseLife(afterSac, controller, fallback.loseLife);
+}
+
 function sacrificeChosenPermanents(trace: Trace, chosen: readonly PendingPermanentSacrificeChoice[]): Trace {
   return departTogether(trace, (start) =>
     chosen.reduce((current, choice) => sacrificePermanent(current, choice.oid, choice.player), start),
   );
+}
+
+function advancePermanentToKeep(trace: Trace, pending: PendingPermanentToKeep): Trace {
+  if (pending.groups.length > 0) {
+    return withState(trace, {
+      ...withTurn(trace.state, {
+        priority: null,
+        awaiting: 'permanentToKeep',
+        awaitingPlayer: pending.player,
+      }),
+      pendingPermanentToKeep: pending,
+    });
+  }
+  const { pendingPermanentToKeep: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, withTurn(withoutPending, { awaiting: null, awaitingPlayer: null }));
+  const sacrifices = pending.affected
+    .filter((candidate) => {
+      const object = lookupObject(cleared.state.objects, candidate.oid);
+      return (
+        !pending.kept.includes(candidate.oid) &&
+        object?.zone === 'battlefield' &&
+        (object.incarnation ?? 0) === candidate.incarnation &&
+        controllerOf(cleared.state, candidate.oid) === pending.player
+      );
+    })
+    .map(({ oid }) => ({ oid, player: pending.player }));
+  const since = cleared.events.length;
+  const sacrificed = sacrificeChosenPermanents(cleared, sacrifices);
+  return applyResolutionEffects(
+    sacrificed,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    tallyThrough(sacrificed, since, pending.tally),
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+function pendingPilesPlayer(pending: PendingPermanentPiles): PlayerId {
+  return pending.phase === 'separate' ? pending.separator : pending.target;
+}
+
+function advancePermanentPiles(trace: Trace, pending: PendingPermanentPiles): Trace {
+  const assigned = pending.pileA.length + pending.pileB.length;
+  const next: PendingPermanentPiles =
+    pending.phase === 'separate' && assigned === pending.permanents.length
+      ? { ...pending, phase: 'choose' }
+      : pending;
+  return withState(trace, {
+    ...withTurn(trace.state, {
+      priority: null,
+      awaiting: 'permanentPiles',
+      awaitingPlayer: pendingPilesPlayer(next),
+    }),
+    pendingPermanentPiles: next,
+  });
+}
+
+export function answerPermanentPileAssignment(trace: Trace, pile: 0 | 1): Trace {
+  const pending = trace.state.pendingPermanentPiles;
+  if (pending?.phase !== 'separate')
+    throw new Error('answerPermanentPileAssignment: no separation is pending');
+  const oid = pending.permanents[pending.pileA.length + pending.pileB.length];
+  if (oid === undefined)
+    throw new Error('answerPermanentPileAssignment: every permanent is already in a pile');
+  return advancePermanentPiles(
+    trace,
+    pile === 0
+      ? { ...pending, pileA: [...pending.pileA, oid] }
+      : { ...pending, pileB: [...pending.pileB, oid] },
+  );
+}
+
+export function answerSacrificePile(trace: Trace, pile: 0 | 1): Trace {
+  const pending = trace.state.pendingPermanentPiles;
+  if (pending?.phase !== 'choose') throw new Error('answerSacrificePile: no pile choice is pending');
+  const { pendingPermanentPiles: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, withTurn(withoutPending, { awaiting: null, awaitingPlayer: null }));
+  const since = cleared.events.length;
+  const sacrificed = sacrificeChosenPermanents(
+    cleared,
+    (pile === 0 ? pending.pileA : pending.pileB).map((oid) => ({ oid, player: pending.target })),
+  );
+  return applyResolutionEffects(
+    sacrificed,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    tallyThrough(sacrificed, since, pending.tally),
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+export function answerPermanentToKeep(trace: Trace, oid: ObjectId): Trace {
+  const pending = trace.state.pendingPermanentToKeep;
+  if (pending === undefined) throw new Error('answerPermanentToKeep: no keep choice is pending');
+  return advancePermanentToKeep(trace, {
+    ...pending,
+    groups: pending.groups.slice(1),
+    kept: [...pending.kept, oid],
+  });
 }
 
 /**
@@ -1342,6 +1822,15 @@ export function discardFromHand(
     }
     if (outcome.event !== null && outcome.event.kind === 'discard') {
       current = moveObject(current, oid, outcome.event.destination);
+      const movedObj = tryObject(current.state, oid);
+      const existingDiscards = current.state.turn.discardedThisTurn ?? [];
+      current = withState(current, {
+        ...current.state,
+        turn: {
+          ...current.state.turn,
+          discardedThisTurn: [...existingDiscards, { player, oid, incarnation: movedObj?.incarnation ?? 0 }],
+        },
+      });
     }
   }
   return emit(current, { type: 'cardsDiscarded', player, oids: [...oids] });
@@ -1389,6 +1878,13 @@ export function applyResolutionEffects(
     ) {
       continue;
     }
+    if (
+      step.target !== null &&
+      step.targetIncarnation !== undefined &&
+      !targetIsCurrentIncarnation(current.state, step.target, step.targetIncarnation)
+    ) {
+      continue;
+    }
     if (step.effect.kind === 'flipCoin') {
       const [pick, rng] = nextBelow(current.state.rng, 2);
       const result = pick === 1 ? 'win' : 'loss';
@@ -1431,7 +1927,56 @@ export function applyResolutionEffects(
         bankFrom,
       );
     }
+    if (step.effect.kind === 'explore') {
+      const top = current.state.players[controller].library[0];
+      const topCard = top === undefined ? undefined : tryObject(current.state, top)?.card;
+      const land = topCard !== undefined && printedCardTypes(topCard).includes('land');
+      const revealed = top === undefined ? current : revealTopCards(current, controller, 1);
+      const reported = emit(revealed, { type: 'explored', player: controller, oid: sourceOid, land });
+      if (top !== undefined && land) {
+        current = moveObject(reported, top, 'hand');
+        continue;
+      }
+      const countered = placeCounters(reported, sourceOid, 'plusOnePlusOne', 1, controller);
+      if (top === undefined) {
+        current = countered;
+        continue;
+      }
+      const asked = awaitScry(
+        countered,
+        sourceOid,
+        controller,
+        1,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(countered, since, before),
+        [...deferredTriggers, ...collectTriggers(countered, bankFrom)],
+        sourceCard,
+        'surveil',
+      );
+      const pendingScry = asked.state.pendingScry;
+      return pendingScry === undefined
+        ? asked
+        : withState(asked, { ...asked.state, pendingScry: { ...pendingScry, explore: true } });
+    }
     if (step.effect.kind === 'scry' || step.effect.kind === 'surveil') {
+      if (
+        step.effect.kind === 'scry' &&
+        step.effect.onlyIf !== undefined &&
+        !conditionHolds(
+          {
+            state: current.state,
+            battlefield: current.state.battlefield,
+            map: derivedCharacteristics(current.state),
+          },
+          step.effect.onlyIf.condition,
+          sourceOid,
+          controller,
+        )
+      ) {
+        continue;
+      }
       return awaitScry(
         current,
         sourceOid,
@@ -1448,15 +1993,22 @@ export function applyResolutionEffects(
     }
     if (
       step.effect.kind === 'addMana' &&
-      step.effect.distribution !== 'fixed' &&
-      step.effect.produces.length > 1
+      step.effect.distribution === 'anyCombinationOfColors' &&
+      !isLiteralAmount(step.effect.amount)
     ) {
+      const { distribution: _combination, amount: _live, ...single } = step.effect;
+      const owed = evaluateAmount(current, step.effect.amount, since, controller, before, sourceOid);
+      if (owed <= 0) continue;
+      const choice = { ...single, amount: 1 as const };
       return awaitManaColor(
         current,
         sourceOid,
         controller,
-        step.effect,
-        effects.slice(index + 1),
+        choice,
+        [
+          ...Array.from({ length: owed - 1 }, () => ({ effect: choice, target: null })),
+          ...effects.slice(index + 1),
+        ],
         x,
         objectToGraveyard,
         tallyThrough(current, since, before),
@@ -1464,12 +2016,30 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'addMana' && step.effect.distribution !== 'fixed') {
+      const colors = resolveManaProduces(current.state, controller, step.effect.produces);
+      if (colors.length === 0) continue;
+      if (colors.length > 1) {
+        return awaitManaColor(
+          current,
+          sourceOid,
+          controller,
+          { ...step.effect, produces: [...colors] },
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          sourceCard,
+        );
+      }
+    }
     if (step.effect.kind === 'reorderTopLibrary') {
       return awaitTopLibrary(
         current,
         sourceOid,
         controller,
-        step.effect.count === 3 ? 'orderThenMayShuffle' : 'order',
+        'mayShuffle' in step.effect && step.effect.mayShuffle === true ? 'orderThenMayShuffle' : 'order',
         current.state.players[controller].library.slice(0, step.effect.count),
         effects.slice(index + 1),
         x,
@@ -1479,11 +2049,53 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'revealTopCardsToHandMatching' && step.effect.rest === 'bottom') {
+      const revealed = current.state.players[controller].library.slice(0, step.effect.count);
+      const taken = new Set(selectPrintedByCardFilter(current.state, revealed, step.effect.filter));
+      current = revealTopCards(current, controller, step.effect.count);
+      for (const oid of revealed) {
+        if (taken.has(oid)) current = moveObject(current, oid, 'hand');
+      }
+      const rest = revealed.filter((oid) => !taken.has(oid));
+      if (rest.length === 0) continue;
+      if (rest.length === 1) {
+        const tail = current.state.players[controller].library.slice(1);
+        current = withState(
+          current,
+          updatePlayer(current.state, controller, (player) => ({
+            ...player,
+            library: [...tail, ...rest],
+          })),
+        );
+        continue;
+      }
+      return awaitTopLibrary(
+        current,
+        sourceOid,
+        controller,
+        'order',
+        rest,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'bottom',
+      );
+    }
     if (step.effect.kind === 'selectFromTopLibrary') {
-      const cards = current.state.players[controller].library.slice(0, step.effect.count);
+      const libraryOwner = step.effect.target !== undefined ? playerOf(step.target) : controller;
+      if (libraryOwner === null) continue;
+      const cards = current.state.players[libraryOwner].library.slice(0, step.effect.count);
+      if (!step.effect.optional && cards.length === 0) continue;
       const eligible = selectPrintedByCardFilter(current.state, cards, step.effect.filter);
       if (step.effect.rest === 'graveyard' && step.effect.revealAll === true) {
-        current = revealTopCards(current, controller, step.effect.count);
+        current = revealTopCards(current, libraryOwner, step.effect.count);
       }
       return awaitTopLibrary(
         current,
@@ -1500,6 +2112,20 @@ export function applyResolutionEffects(
         eligible,
         step.effect.rest,
         step.effect.revealAll,
+        undefined,
+        undefined,
+        undefined,
+        step.effect.rest === 'graveyard' &&
+          step.effect.grislySalvageProfile !== true &&
+          step.effect.destination !== 'top' &&
+          (step.effect.revealAll === true || !step.effect.optional)
+          ? true
+          : undefined,
+        step.effect.ifNoneTaken,
+        step.effect.optional ? undefined : true,
+        step.effect.take,
+        undefined,
+        step.effect.destination === 'top' ? 'top' : undefined,
       );
     }
     if (step.effect.kind === 'separateTopLibraryIntoPiles') {
@@ -1517,6 +2143,17 @@ export function applyResolutionEffects(
         tallyThrough(current, since, before),
         [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        step.effect.separator === 'you' ? true : undefined,
       );
     }
     if (step.effect.kind === 'playRandomHandCardWithoutPayingManaCost') {
@@ -1533,7 +2170,7 @@ export function applyResolutionEffects(
         oids: [oid],
       });
       const object = tryObject(current.state, oid);
-      if (object?.card.kind === 'land') {
+      if (object !== undefined && printedCardTypes(object.card).includes('land')) {
         current = moveObject(current, oid, 'battlefield', { controller: player });
         continue;
       }
@@ -1554,6 +2191,132 @@ export function applyResolutionEffects(
       );
       if (freeCastOptionsForCard(pending.state, player, oid, object.card, 1).items.length === 0) continue;
       return pending;
+    }
+    if (step.effect.kind === 'revealTopCardMayPlayOrExile') {
+      const top = current.state.players[controller].library[0];
+      if (top === undefined) continue;
+      current = revealTopCards(current, controller, 1);
+      const revealed = tryObject(current.state, top);
+      if (revealed !== undefined && printedCardTypes(revealed.card).includes('land')) {
+        current =
+          current.state.turn.landsPlayed < landPlaysAllowed(current.state, controller)
+            ? moveObject(current, top, 'battlefield', { controller })
+            : moveObject(current, top, 'exile');
+        continue;
+      }
+      if (revealed !== undefined && isCastable(revealed.card)) {
+        const asked = awaitFreeCast(
+          current,
+          sourceOid,
+          controller,
+          controller,
+          top,
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          true,
+          sourceCard,
+          'library',
+          'exile',
+        );
+        if (freeCastOptionsForCard(asked.state, controller, top, revealed.card, 1).items.length > 0)
+          return asked;
+      }
+      current = moveObject(current, top, 'exile');
+      continue;
+    }
+    if (step.effect.kind === 'revealTopPlayFreeOrExile') {
+      const top = current.state.players[controller].library[0];
+      if (top === undefined) continue;
+      current = revealTopCards(current, controller, 1);
+      const revealed = tryObject(current.state, top);
+      if (revealed !== undefined && isCastable(revealed.card)) {
+        const asked = awaitFreeCast(
+          current,
+          sourceOid,
+          controller,
+          controller,
+          top,
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          true,
+          sourceCard,
+          'library',
+          'exile',
+        );
+        if (freeCastOptionsForCard(asked.state, controller, top, revealed.card, 1).items.length > 0)
+          return asked;
+      }
+      current = moveObject(current, top, 'exile');
+      continue;
+    }
+    if (step.effect.kind === 'chooseCardInHandDiscardRest') {
+      const owner = step.target?.kind === 'player' ? step.target.player : undefined;
+      if (owner === undefined) continue;
+      const choosable = [...current.state.players[owner].hand];
+      if (choosable.length <= 1) continue;
+      return awaitHandDiscard(
+        current,
+        sourceOid,
+        controller,
+        owner,
+        owner,
+        choosable.length - 1,
+        choosable,
+        false,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+      );
+    }
+    if (step.effect.kind === 'revealTopCreatureToBattlefieldOrMayBottom') {
+      const top = current.state.players[controller].library[0];
+      if (top === undefined) continue;
+      current = revealTopCards(current, controller, 1);
+      const revealed = tryObject(current.state, top);
+      if (revealed !== undefined && revealed.card.kind === 'creature') {
+        current = moveObject(current, top, 'battlefield', { controller });
+      }
+      continue;
+    }
+    if (step.effect.kind === 'revealTopCardMayCastSharingType') {
+      const top = current.state.players[controller].library[0];
+      if (top === undefined) continue;
+      current = revealTopCards(current, controller, 1);
+      const revealed = tryObject(current.state, top);
+      if (
+        revealed !== undefined &&
+        isCastable(revealed.card) &&
+        sharesControlledCreatureType(current.state, controller, revealed.card)
+      ) {
+        const asked = awaitFreeCast(
+          current,
+          sourceOid,
+          controller,
+          controller,
+          top,
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          true,
+          sourceCard,
+          'library',
+        );
+        if (freeCastOptionsForCard(asked.state, controller, top, revealed.card, 1).items.length > 0)
+          return asked;
+      }
+      current = moveLibraryCardToBottom(current, top);
+      continue;
     }
     if (step.effect.kind === 'castCopiesOfCardsExiledThisResolutionWithoutPayingManaCosts') {
       if (step.effect.topXOriginalsProfile === true) {
@@ -1602,13 +2365,126 @@ export function applyResolutionEffects(
       if (pending !== null) return pending;
       continue;
     }
+    if (step.effect.kind === 'grantFlashbackUntilEndOfTurn') {
+      const turn = current.state.turn.number;
+      if (step.effect.scope === 'yourGraveyardInstantOrSorcery') {
+        const snapshot = [...current.state.players[controller].graveyard];
+        for (const oid of snapshot) {
+          const object = tryObject(current.state, oid);
+          if (
+            object?.zone === 'graveyard' &&
+            object.owner === controller &&
+            (object.card.kind === 'instant' || object.card.kind === 'sorcery')
+          ) {
+            const cost = object.card.manaCost;
+            current = withState(
+              current,
+              updateObject(current.state, oid, (existing) => ({
+                ...existing,
+                flashbackGrant: { turn, cost },
+              })),
+            );
+          }
+        }
+        continue;
+      }
+      if (step.target?.kind !== 'card') continue;
+      const object = tryObject(current.state, step.target.oid);
+      if (
+        object?.zone === 'graveyard' &&
+        object.owner === controller &&
+        (object.card.kind === 'instant' || object.card.kind === 'sorcery')
+      ) {
+        const cost = object.card.manaCost;
+        current = withState(
+          current,
+          updateObject(current.state, step.target.oid, (existing) => ({
+            ...existing,
+            flashbackGrant: { turn, cost },
+          })),
+        );
+      }
+      continue;
+    }
+    if (step.effect.kind === 'transformSelf') {
+      if (step.effect.ifCreatureCardDiscardedThisWay === true) {
+        const discardedCreature =
+          before.discardedCreatureCard === true ||
+          current.events
+            .slice(since)
+            .some(
+              (event) =>
+                event.type === 'cardsDiscarded' &&
+                event.oids.some((oid) => tryObject(current.state, oid)?.card.kind === 'creature'),
+            );
+        if (!discardedCreature) continue;
+      }
+      const source = tryObject(current.state, sourceOid);
+      if (
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== (step.sourceIncarnationAtStackCreation ?? source.incarnation ?? 0)
+      ) {
+        continue;
+      }
+      if (
+        step.effect.onlyIf !== undefined &&
+        !conditionHolds(
+          {
+            state: current.state,
+            battlefield: current.state.battlefield,
+            map: derivedCharacteristics(current.state),
+          },
+          step.effect.onlyIf.condition,
+          sourceOid,
+          controller,
+        )
+      ) {
+        continue;
+      }
+      if (step.effect.unattachFirst === true) current = unattach(current, sourceOid);
+      if (step.effect.untapFirst === true) current = untapObject(current, sourceOid);
+      if (step.effect.tapFirst === true) current = tapObject(current, sourceOid);
+      current = transformSourceOf(
+        current,
+        {
+          ...(step.sourceIncarnationAtStackCreation === undefined
+            ? {}
+            : { sourceIncarnationAtStackCreation: step.sourceIncarnationAtStackCreation }),
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        },
+        sourceOid,
+      );
+      if (step.effect.untapAfter === true) current = untapObject(current, sourceOid);
+      continue;
+    }
     if (step.effect.kind === 'changeSpellTargets' || step.effect.kind === 'copySpell') {
       if (step.target === null || step.target.kind !== 'spell') continue;
+      const targetOid = step.target.oid;
+      const spellOwner =
+        step.effect.kind === 'copySpell' && step.effect.spellSelection === 'controllerCopies'
+          ? (current.state.stack.find((item) => item.oid === targetOid)?.controller ?? controller)
+          : controller;
+      const copies =
+        step.effect.kind === 'copySpell'
+          ? step.effect.insteadIfCopies !== undefined &&
+            conditionHolds(
+              {
+                state: current.state,
+                battlefield: current.state.battlefield,
+                map: derivedCharacteristics(current.state),
+              },
+              step.effect.insteadIfCopies.condition,
+              sourceOid,
+              controller,
+            )
+            ? step.effect.insteadIfCopies.copies
+            : step.effect.copies
+          : undefined;
       return awaitSpellTargets(
         current,
         sourceOid,
-        controller,
-        step.target.oid,
+        spellOwner,
+        targetOid,
         step.effect.kind,
         effects.slice(index + 1),
         x,
@@ -1616,17 +2492,35 @@ export function applyResolutionEffects(
         tallyThrough(current, since, before),
         [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
+        copies !== undefined ? copies - 1 : undefined,
       );
     }
     if (step.effect.kind === 'searchLibrary') {
       const banked = tallyThrough(current, since, before);
       const filterQuotas = step.effect.filterQuotas;
-      const printedCount = filterQuotas === undefined ? step.effect.count : undefined;
+      const overriddenCount =
+        step.effect.insteadIfCount !== undefined &&
+        conditionHolds(
+          {
+            state: current.state,
+            battlefield: current.state.battlefield,
+            map: derivedCharacteristics(current.state),
+          },
+          step.effect.insteadIfCount.condition,
+          sourceOid,
+          controller,
+        )
+          ? step.effect.insteadIfCount.count
+          : step.effect.count;
+      const printedCount = filterQuotas === undefined ? overriddenCount : undefined;
       const filter = step.effect.filter;
       if (filterQuotas === undefined && filter === undefined) {
         throw new Error('a homogeneous search needs a card filter');
       }
-      const homogeneousFilter = filter ?? {};
+      const homogeneousFilter =
+        step.effect.maxManaValueFromChosenX === true && x !== null
+          ? { ...(filter ?? {}), maxManaValue: x }
+          : (filter ?? {});
       const selection =
         filterQuotas !== undefined
           ? ({ kind: 'filterQuotas', quotas: filterQuotas } as const)
@@ -1634,18 +2528,62 @@ export function applyResolutionEffects(
               kind: 'homogeneous',
               filter: homogeneousFilter,
               count:
-                printedCount === undefined
-                  ? 1
-                  : searchCount(current, printedCount, since, controller, sourceOid, x, banked),
+                step.effect.anyNumber === true
+                  ? searchableCards(current.state, controller, homogeneousFilter).length
+                  : printedCount === undefined
+                    ? 1
+                    : searchCount(
+                        current,
+                        step.effect.countIfSpellMastery !== undefined &&
+                          selectPrintedByCardFilter(
+                            current.state,
+                            current.state.players[controller].graveyard,
+                            { cardTypes: ['instant', 'sorcery'] },
+                          ).length >= 2
+                          ? step.effect.countIfSpellMastery
+                          : printedCount,
+                        since,
+                        controller,
+                        sourceOid,
+                        x,
+                        banked,
+                      ),
             } as const);
-      return awaitSearch(
+      const searchers =
+        step.effect.searcher === 'eachPlayer'
+          ? apnapOrder(current.state)
+          : step.effect.searcher === 'thatPermanentsController'
+            ? [retainedControllerOf(step)]
+            : step.effect.searcher === 'thatPermanentsControllerThenYou'
+              ? [retainedControllerOf(step), controller]
+              : undefined;
+      const [firstSearcher, ...laterSearchers] = searchers ?? [];
+      const activeSearcher = firstSearcher ?? controller;
+      const morbidDestination =
+        step.effect.morbidMayPutOntoBattlefield === true &&
+        (current.state.turn.battlefieldDeparturesThisTurn ?? []).some(
+          (departure) => departure.creature && departure.died,
+        )
+          ? 'battlefield'
+          : step.effect.destination;
+      const recorded = withState(
         current,
+        withTurn(current.state, {
+          playersWhoSearchedLibraryThisTurn: [
+            ...(current.state.turn.playersWhoSearchedLibraryThisTurn ?? []),
+            activeSearcher,
+          ],
+        }),
+      );
+      return awaitSearch(
+        recorded,
         sourceOid,
         controller,
-        controller,
+        firstSearcher ?? controller,
         selection,
-        step.effect.destination,
-        filterQuotas !== undefined ||
+        morbidDestination,
+        step.effect.anyNumber === true ||
+          filterQuotas !== undefined ||
           Object.keys(homogeneousFilter).length > 0 ||
           (printedCount !== undefined && (!isLiteralAmount(printedCount) || printedCount !== 1)),
         step.effect.reveal === true,
@@ -1656,6 +2594,15 @@ export function applyResolutionEffects(
         [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         step.effect.destination === 'sourceLinkedExile' ? step.sourceBattlefieldIncarnation : undefined,
         sourceCard,
+        undefined,
+        firstSearcher === undefined
+          ? undefined
+          : {
+              searcher: firstSearcher,
+              remaining: laterSearchers,
+              optional: step.effect.searcher !== 'eachPlayer',
+            },
+        step.effect.castFoundWithoutManaUntilEndOfTurn,
       );
     }
     if (step.effect.kind === 'exileNonbasicGraveyardAndMatchingLibrary') {
@@ -1719,6 +2666,31 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'searchLibraryThenOwnerNamesCard') {
+      const victim = playerOf(step.target);
+      if (victim === null) continue;
+      return awaitSearch(
+        current,
+        sourceOid,
+        controller,
+        victim,
+        { kind: 'homogeneous', filter: {}, count: 1 },
+        'battlefield',
+        false,
+        false,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        undefined,
+        sourceCard,
+        undefined,
+        undefined,
+        undefined,
+        'search',
+      );
+    }
     if (step.effect.kind === 'nameNonlandCardAndExileMatchingOpponentZones') {
       const targetPlayer = playerOf(step.target);
       if (targetPlayer === null) continue;
@@ -1737,6 +2709,31 @@ export function applyResolutionEffects(
         sourceCard,
         targetPlayer,
       );
+    }
+    if (step.effect.kind === 'exileTopCardsMayPlay' && step.effect.duration === 'duringResolution') {
+      const top = current.state.players[controller].library[0];
+      if (top === undefined) continue;
+      current = moveObject(current, top, 'exile');
+      const exiled = tryObject(current.state, top);
+      if (exiled?.zone !== 'exile' || !isCastable(exiled.card)) continue;
+      const paused = awaitOriginalCardCasts(
+        current,
+        [{ oid: top, incarnation: exiled.incarnation ?? 0, card: exiled.card }],
+        undefined,
+        {
+          sourceOid,
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+          controller,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        },
+        true,
+      );
+      if (paused !== null) return paused;
+      continue;
     }
     if (step.effect.kind === 'chooseFromGraveyard') {
       // The one pausing effect that can decline to pause, and it declines on a
@@ -1762,6 +2759,119 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'exileTopCardsPutOntoBattlefield') {
+      const effect = step.effect;
+      const top = current.state.players[controller].library.slice(0, effect.count);
+      let exiled = current;
+      for (const oid of top) exiled = moveObject(exiled, oid, 'exile');
+      current = exiled;
+      const eligible = selectPrintedByCardFilter(
+        current.state,
+        top.filter((oid) => lookupObject(current.state.objects, oid)?.zone === 'exile'),
+        effect.filter,
+      );
+      if (eligible.length === 0) continue;
+      return awaitGraveyardChoice(
+        current,
+        sourceOid,
+        controller,
+        eligible,
+        { kind: 'chooseFromGraveyard', whose: 'you', filter: effect.filter, destination: 'battlefield' },
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        true,
+      );
+    }
+    if (step.effect.kind === 'pairCreatures') {
+      // CR 702.95a and 702.95c: the pairing is read off the board as the
+      // ability resolves. The source must still be the incarnation that
+      // triggered, and the later-entrant form pairs only the creature that
+      // entered; the soulbond-on-entry form offers every unpaired creature.
+      const entrant =
+        step.effect.target.kind === 'triggeringCreature' && step.target?.kind === 'permanent'
+          ? step.target.oid
+          : undefined;
+      const incarnation = lookupObject(current.state.objects, sourceOid)?.incarnation ?? 0;
+      const expected = step.sourceIncarnationAtStackCreation ?? incarnation;
+      const eligible = incarnation === expected ? pairCandidates(current.state, sourceOid, controller) : [];
+      const partners = (entrant === undefined ? eligible : eligible.filter((oid) => oid === entrant)).map(
+        (oid): PendingPermanentUntapChoice => ({
+          oid,
+          incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0,
+        }),
+      );
+      if (partners.length === 0) continue;
+      return awaitSoulbondPair(
+        current,
+        sourceOid,
+        expected,
+        controller,
+        partners,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+      );
+    }
+    if (step.effect.kind === 'moveAura') {
+      const auraOid = step.target?.kind === 'permanent' ? step.target.oid : null;
+      const aura = auraOid === null ? undefined : lookupObject(current.state.objects, auraOid);
+      const hostOid = aura?.attachedTo;
+      const host = hostOid === undefined ? undefined : lookupObject(current.state.objects, hostOid);
+      if (
+        aura === undefined ||
+        aura.zone !== 'battlefield' ||
+        host === undefined ||
+        host.zone !== 'battlefield'
+      ) {
+        continue;
+      }
+      const hostController = controllerOf(current.state, host.oid);
+      const candidates = current.state.battlefield
+        .filter(
+          (oid) =>
+            oid !== host.oid &&
+            controllerOf(current.state, oid) === hostController &&
+            isAuraCard(aura.card) &&
+            isLegalAuraHost(current.state, aura.card, oid) &&
+            !isProtectedFrom(current.state, oid, aura.oid),
+        )
+        .map((oid): PendingPermanentUntapChoice => ({
+          oid,
+          incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0,
+        }));
+      if (candidates.length === 0) continue;
+      if (candidates.length === 1) {
+        const only = candidates[0];
+        if (only !== undefined) {
+          current = attachAuraTo(current, aura.oid, only.oid);
+        }
+        continue;
+      }
+      return awaitBattlefieldChoice(
+        current,
+        sourceOid,
+        controller,
+        candidates,
+        {},
+        'hand',
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        undefined,
+        undefined,
+        { auraOid: aura.oid, auraIncarnation: aura.incarnation ?? 0 },
+      );
+    }
     if (step.effect.kind === 'chooseFromBattlefield') {
       const effect = step.effect;
       const excluded =
@@ -1785,7 +2895,34 @@ export function applyResolutionEffects(
       if (candidates.length === 0) continue;
       if (candidates.length === 1) {
         const only = candidates[0];
-        if (only !== undefined) current = moveObject(current, only.oid, effect.destination);
+        if (only !== undefined) {
+          const beforeReturn = current.state;
+          current = moveObject(current, only.oid, effect.destination);
+          if (
+            effect.surveilIfAnotherDesertReturned === true &&
+            returnedAnotherDesert(
+              beforeReturn,
+              current.state,
+              only.oid,
+              sourceOid,
+              step.sourceIncarnationAtStackCreation,
+            )
+          ) {
+            return awaitScry(
+              current,
+              sourceOid,
+              controller,
+              1,
+              effects.slice(index + 1),
+              x,
+              objectToGraveyard,
+              tallyThrough(current, since, before),
+              [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+              sourceCard,
+              'surveil',
+            );
+          }
+        }
         continue;
       }
       return awaitBattlefieldChoice(
@@ -1801,6 +2938,8 @@ export function applyResolutionEffects(
         tallyThrough(current, since, before),
         [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
+        effect.surveilIfAnotherDesertReturned,
+        step.sourceIncarnationAtStackCreation,
       );
     }
     if (step.effect.kind === 'populate') {
@@ -1863,6 +3002,18 @@ export function applyResolutionEffects(
         bankFrom,
       );
     }
+    // "If you control no artifacts, discard a card.": the condition is read as the instruction is
+    // carried out (CR 608.2c), after the draw before it, and a false one skips the discard.
+    if (step.effect.kind === 'discardCards' && step.effect.onlyIf !== undefined) {
+      const state = current.state;
+      const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+      if (!conditionHolds(context, step.effect.onlyIf.condition, sourceOid, controller)) continue;
+    }
+    if (step.effect.kind === 'discardCards' && step.effect.unlessCondition !== undefined) {
+      const state = current.state;
+      const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
+      if (conditionHolds(context, step.effect.unlessCondition, sourceOid, controller)) continue;
+    }
     if (step.effect.kind === 'discardCards' || step.effect.kind === 'chooseDiscard') {
       // One branch for two kinds, because CR 701.8 is one action and the two
       // differ only in who answers it. `chooseDiscard` also performs CR
@@ -1903,9 +3054,49 @@ export function applyResolutionEffects(
       if (countFrom === 'chosenX' && x === null) {
         throw new Error('chosen-X discard resolved without an X value');
       }
+      const sourceObj = countFrom === 'timesKicked' ? tryObject(current.state, sourceOid) : undefined;
+      const timesKicked =
+        sourceObj?.zone === 'battlefield' ? (sourceObj.kicked ?? 0) : (sourceObj?.lastKnownKicked ?? 0);
       const discardCount =
-        step.effect.count === 'all' ? choosable.length : countFrom === 'chosenX' ? x! : step.effect.count;
+        step.effect.count === 'all'
+          ? choosable.length
+          : countFrom === 'chosenX'
+            ? x!
+            : countFrom === 'timesKicked'
+              ? timesKicked
+              : countFrom === 'paidSacrificePower'
+                ? Math.max(0, step.paidSacrificePower ?? 0)
+                : step.effect.count;
       if (discardCount === 0) continue;
+      const unlessSingleOids =
+        step.effect.kind === 'discardCards' && step.effect.unlessDiscardCardType !== undefined
+          ? selectPrintedByCardFilter(current.state, choosable, {
+              cardTypes: [step.effect.unlessDiscardCardType],
+            })
+          : [];
+      if (unlessSingleOids.length > 0) {
+        if (choosable.length === 1) {
+          current = discardFromHand(current, owner, choosable, { sourceOid, controller });
+          continue;
+        }
+        return awaitHandDiscard(
+          current,
+          sourceOid,
+          controller,
+          owner,
+          owner,
+          Math.min(discardCount, choosable.length),
+          choosable,
+          false,
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          sourceCard,
+          unlessSingleOids,
+        );
+      }
       // CR 701.8a discards as many as possible when the count exceeds what can
       // be discarded, and a count that takes every card the chooser may name
       // leaves no choice to ask about — so that case is performed here rather
@@ -1947,6 +3138,448 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'chooseUpToSevenPermanentsFromHand') {
+      const choosable = current.state.players[controller].hand.filter((oid) =>
+        isPermanentCard(tryObject(current.state, oid)!.card),
+      );
+      if (choosable.length === 0) continue;
+      return awaitRevealedHandChoice(
+        current,
+        sourceOid,
+        controller,
+        controller,
+        choosable,
+        { kind: 'putUpToSevenPermanentsOntoBattlefield', chosen: [] },
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+      );
+    }
+    if (step.effect.kind === 'putCreatureFromHand') {
+      const effect = step.effect;
+      const hand = current.state.players[controller].hand;
+      const choosable = selectPrintedByCardFilter(current.state, hand, {
+        cardTypes: ['creature'],
+        subtypes: [effect.subtype],
+      });
+      if (choosable.length === 0) continue;
+      return awaitRevealedHandChoice(
+        current,
+        sourceOid,
+        controller,
+        controller,
+        choosable,
+        {
+          kind: 'putOntoBattlefield',
+          tapped: false,
+          ...(effect.grantHasteUntilEndOfTurn === true ? { grantHasteUntilEndOfTurn: true as const } : {}),
+          ...(effect.sacrificeAtNextEndStep === true ? { sacrificeAtNextEndStep: true as const } : {}),
+        },
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        undefined,
+        step.sourceBattlefieldIncarnation,
+      );
+    }
+    if (step.effect.kind === 'playTargetFromGraveyardFree') {
+      if (step.target === null || step.target.kind !== 'card') continue;
+      const targetOid = step.target.oid;
+      const candidate = tryObject(current.state, targetOid);
+      if (candidate?.zone !== 'graveyard' || candidate.owner !== controller) continue;
+      if (!isCastable(candidate.card)) continue;
+      return awaitFreeCast(
+        current,
+        sourceOid,
+        controller,
+        controller,
+        targetOid,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        step.effect.optional === true,
+        sourceCard,
+        'graveyard',
+      );
+    }
+    if (step.effect.kind === 'mayDrawThenDiscard') {
+      const effect = step.effect;
+      if (
+        effect.onlyIf !== undefined &&
+        !conditionHolds(
+          {
+            state: current.state,
+            battlefield: current.state.battlefield,
+            map: derivedCharacteristics(current.state),
+          },
+          effect.onlyIf.condition,
+          sourceOid,
+          controller,
+        )
+      ) {
+        continue;
+      }
+      return withState(current, {
+        ...withTurn(current.state, { priority: null, awaiting: 'may', awaitingPlayer: controller }),
+        pendingMayLoot: {
+          player: controller,
+          sourceOid,
+          controller,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        },
+      });
+    }
+    if (step.effect.kind === 'transformSelfAndAttachToTargetCreatureControlledByTriggeringPlayer') {
+      const targetOid = step.target?.kind === 'permanent' ? step.target.oid : null;
+      const source = tryObject(current.state, sourceOid);
+      if (
+        source?.zone !== 'battlefield' ||
+        (source.incarnation ?? 0) !== (step.sourceIncarnationAtStackCreation ?? source.incarnation ?? 0)
+      ) {
+        continue;
+      }
+      current = transformSourceOf(
+        current,
+        {
+          ...(step.sourceIncarnationAtStackCreation === undefined
+            ? {}
+            : { sourceIncarnationAtStackCreation: step.sourceIncarnationAtStackCreation }),
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        },
+        sourceOid,
+      );
+      if (targetOid !== null && isOnBattlefield(current.state, targetOid)) {
+        current = attachAuraTo(current, sourceOid, targetOid);
+      }
+      continue;
+    }
+    if (step.effect.kind === 'sacrificeSubtypeOrTapAndDamageYou') {
+      const subtype = step.effect.subtype;
+      const candidates = current.state.battlefield.filter(
+        (oid) => controllerOf(current.state, oid) === controller && hasSubtype(current.state, oid, subtype),
+      );
+      if (candidates.length === 0) {
+        if (isOnBattlefield(current.state, sourceOid)) {
+          current = tapObject(current, sourceOid);
+        }
+        const srcObj = tryObject(current.state, sourceOid);
+        const onField = srcObj?.zone === 'battlefield';
+        current = applyDamage(current, [
+          {
+            sourceOid,
+            ...(srcObj === undefined ? {} : { sourceIncarnation: srcObj.incarnation ?? 0 }),
+            controller,
+            recipient: { kind: 'player', player: controller },
+            amount: step.effect.damage,
+            deathtouch: onField ? hasKeyword(current.state, sourceOid, 'deathtouch') : false,
+            lifelink: onField ? hasKeyword(current.state, sourceOid, 'lifelink') : false,
+            combat: false,
+            preventable: true,
+          },
+        ]);
+        continue;
+      }
+      current = sacrificePermanent(current, candidates[0]!, controller);
+      continue;
+    }
+    if (step.effect.kind === 'searchLibraryForDistinctCurseAttachToEnchantedPlayer') {
+      const auraObj = lookupObject(current.state.objects, sourceOid);
+      const enchantedPlayer = auraObj?.attachedToPlayer;
+      if (enchantedPlayer === undefined) continue;
+      const attachedNames = new Set(
+        current.state.battlefield
+          .filter((oid) => lookupObject(current.state.objects, oid)?.attachedToPlayer === enchantedPlayer)
+          .filter((oid) => hasSubtype(current.state, oid, 'Curse'))
+          .map((oid) => lookupObject(current.state.objects, oid)?.card.name)
+          .filter((n): n is string => n !== undefined),
+      );
+      const library = current.state.players[controller].library;
+      const match = library.find((oid) => {
+        const c = lookupObject(current.state.objects, oid)?.card;
+        return (
+          c !== undefined &&
+          c.kind === 'enchantment' &&
+          c.subtypes.includes('Curse') &&
+          !attachedNames.has(c.name)
+        );
+      });
+      if (match !== undefined) {
+        current = moveObject(current, match, 'battlefield', {
+          controller,
+          auraHostPlayer: enchantedPlayer,
+        });
+      }
+      current = shuffleLibrary(current, controller);
+      continue;
+    }
+    if (step.effect.kind === 'lookTopRemovedCountersPutOneHandRestBottom') {
+      const count = x ?? 0;
+      const library = current.state.players[controller].library;
+      const topCards = library.slice(0, Math.min(count, library.length));
+      if (topCards.length === 0) continue;
+      if (topCards.length === 1) {
+        current = moveObject(current, topCards[0]!, 'hand');
+        continue;
+      }
+      return awaitTopLibrary(
+        current,
+        sourceOid,
+        controller,
+        'select',
+        topCards,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        topCards,
+        'bottom',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
+    }
+    if (step.effect.kind === 'sacrificeNontokenCreatureCreateTokensEqualToToughness') {
+      const candidates = current.state.battlefield.filter((oid) => {
+        const obj = tryObject(current.state, oid);
+        return (
+          obj !== undefined &&
+          !obj.token &&
+          controllerOf(current.state, oid) === controller &&
+          hasCardType(current.state, oid, 'creature')
+        );
+      });
+      if (candidates.length === 0) continue;
+      const chosen = candidates[0]!;
+      const toughness = toughnessOf(current.state, chosen);
+      current = sacrificePermanent(current, chosen, controller);
+      if (toughness > 0) {
+        for (let t = 0; t < toughness; t += 1) {
+          current = createToken(current, controller, step.effect.token);
+        }
+      }
+      continue;
+    }
+    if (step.effect.kind === 'counterSpellMayCastSharingCardTypeFromHandFree') {
+      const target = step.target;
+      if (target === null || target.kind !== 'spell') continue;
+      const entry = current.state.stack.find((candidate) => candidate.oid === target.oid);
+      if (entry === undefined || entry.ability !== null) continue;
+      const targetCardTypes = characteristicsOf(current.state, target.oid).cardTypes;
+      current = counterStackEntry(current, target.oid, sourceOid);
+      const hand = current.state.players[controller].hand;
+      const candidates: PendingOriginalFreeCast[] = [];
+      for (const cardOid of hand) {
+        const cardObj = tryObject(current.state, cardOid);
+        if (cardObj === undefined || !isCastable(cardObj.card)) continue;
+        if (targetCardTypes.includes(cardObj.card.kind)) {
+          candidates.push({ oid: cardOid, card: cardObj.card, incarnation: cardObj.incarnation ?? 0 });
+        }
+      }
+      const first = candidates[0];
+      if (first !== undefined) {
+        const pendingFreeCast: PendingFreeCast = {
+          sourceOid,
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+          controller,
+          player: controller,
+          oid: first.oid,
+          from: 'hand',
+          originalCandidates: candidates,
+          optional: true,
+          maxCasts: 1,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        };
+        const pending = withState(current, {
+          ...withTurn(current.state, {
+            priority: null,
+            awaiting: 'freeCast',
+            awaitingPlayer: controller,
+          }),
+          pendingFreeCast,
+        });
+        const hasCast = candidates.some(
+          (candidate) =>
+            freeCastOptionsForCard(pending.state, controller, candidate.oid, candidate.card, 1).items.length >
+            0,
+        );
+        if (hasCast) return pending;
+      }
+      continue;
+    }
+    if (step.effect.kind === 'triggeringPlayerExilesCardFromHandYouMayPlayWhileExiled') {
+      const victim = step.referentPlayer ?? opponentOf(controller);
+      const hand = current.state.players[victim].hand;
+      if (hand.length === 0) continue;
+      const chosen = hand[0]!;
+      current = moveObject(current, chosen, 'exile');
+      const exiled = tryObject(current.state, chosen);
+      if (exiled?.zone === 'exile') {
+        current = withState(
+          current,
+          updateObject(current.state, chosen, (obj) => ({
+            ...obj,
+            exilePlayPermission: {
+              player: controller,
+              turn: current.state.turn.number,
+              whileExiled: true,
+            },
+          })),
+        );
+      }
+      continue;
+    }
+    if (step.effect.kind === 'eachOtherPlayerMayCopyTriggeringSpell') {
+      const otherPlayer = opponentOf(controller);
+      const topSpell = current.state.stack.find(
+        (entry) => entry.ability === null && entry.controller !== otherPlayer,
+      );
+      if (topSpell !== undefined) {
+        return awaitSpellTargets(
+          current,
+          sourceOid,
+          otherPlayer,
+          topSpell.oid,
+          'copySpell',
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          sourceCard,
+        );
+      }
+      continue;
+    }
+    if (step.effect.kind === 'discardOrChooseFromRevealedHandIf') {
+      const targetPlayer = playerOf(step.target);
+      if (targetPlayer === null) continue;
+      const holds = conditionHolds(
+        {
+          state: current.state,
+          battlefield: current.state.battlefield,
+          map: derivedCharacteristics(current.state),
+        },
+        step.effect.insteadIf.condition,
+        sourceOid,
+        controller,
+      );
+      if (holds) {
+        const hand = current.state.players[targetPlayer].hand;
+        current = emit(current, { type: 'handRevealed', player: targetPlayer, oids: [...hand] });
+        if (hand.length === 0) continue;
+        return awaitHandDiscard(
+          current,
+          sourceOid,
+          controller,
+          controller,
+          targetPlayer,
+          step.effect.count,
+          [...hand],
+          true,
+          effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          sourceCard,
+        );
+      }
+      const hand = current.state.players[targetPlayer].hand;
+      if (hand.length === 0) continue;
+      if (hand.length <= step.effect.count) {
+        current = discardFromHand(current, targetPlayer, [...hand], {
+          sourceOid,
+          controller,
+        });
+        continue;
+      }
+      return awaitHandDiscard(
+        current,
+        sourceOid,
+        controller,
+        targetPlayer,
+        targetPlayer,
+        step.effect.count,
+        [...hand],
+        false,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+      );
+    }
+    if (step.effect.kind === 'lookTopPutSharingCreatureTypeWithEnchantedOntoBattlefield') {
+      const auraObj = lookupObject(current.state.objects, sourceOid);
+      const hostOid = auraObj?.attachedTo;
+      const cards = current.state.players[controller].library.slice(0, step.effect.count);
+      if (cards.length === 0) continue;
+      const hostTraits =
+        hostOid !== undefined && isOnBattlefield(current.state, hostOid)
+          ? characteristicsOf(current.state, hostOid)
+          : undefined;
+      const hostIsChangeling = hostTraits?.keywordAbilities.some((ab) => ab.kind === 'changeling') === true;
+      const hostSubtypes = new Set(hostTraits?.subtypes ?? []);
+      const eligible =
+        hostTraits === undefined
+          ? []
+          : cards.filter((oid) => {
+              const card = lookupObject(current.state.objects, oid)?.card;
+              if (card === undefined || card.kind !== 'creature') return false;
+              if (hostIsChangeling) return true;
+              if (card.keywordAbilities?.some((ab) => ab.kind === 'changeling') === true) return true;
+              return card.subtypes.some((subtype) => hostSubtypes.has(subtype));
+            });
+      return awaitTopLibrary(
+        current,
+        sourceOid,
+        controller,
+        'select',
+        cards,
+        effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tallyThrough(current, since, before),
+        [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        sourceCard,
+        eligible,
+        'bottom',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'battlefield',
+      );
+    }
     if (step.effect.kind === 'chooseFromRevealedHand' || step.effect.kind === 'chooseFromHand') {
       const effect = step.effect;
       const owner = effect.kind === 'chooseFromHand' ? controller : playerOf(step.target);
@@ -1955,12 +3588,28 @@ export function applyResolutionEffects(
       if (effect.kind === 'chooseFromRevealedHand') {
         current = emit(current, { type: 'handRevealed', player: owner, oids: [...hand] });
       }
+      if (
+        effect.kind === 'chooseFromRevealedHand' &&
+        effect.outcome.kind === 'exileChosenUntilSourceLeaves'
+      ) {
+        const source = tryObject(current.state, sourceOid);
+        if (
+          step.sourceBattlefieldIncarnation === undefined ||
+          source?.zone !== 'battlefield' ||
+          (source.incarnation ?? 0) !== step.sourceBattlefieldIncarnation
+        ) {
+          continue;
+        }
+      }
       const filter: CardFilter =
         effect.kind === 'chooseFromRevealedHand'
           ? effect.filter
           : effect.cardKind === 'basicLand'
             ? { cardTypes: ['land'], supertypes: ['basic'] }
-            : { cardTypes: [effect.cardKind] };
+            : {
+                cardTypes: [effect.cardKind],
+                ...(effect.color === undefined ? {} : { colors: [effect.color] }),
+              };
       const choosable = selectPrintedByCardFilter(current.state, hand, filter);
       if (choosable.length === 0) continue;
       return awaitRevealedHandChoice(
@@ -1978,7 +3627,84 @@ export function applyResolutionEffects(
         tallyThrough(current, since, before),
         [...deferredTriggers, ...collectTriggers(current, bankFrom)],
         sourceCard,
+        effect.kind === 'chooseFromRevealedHand' ? effect.linkToSource : undefined,
+        step.sourceBattlefieldIncarnation,
       );
+    }
+    if (step.effect.kind === 'keepPermanentOfEachTypeThenSacrificeRest') {
+      const player = opponentOf(controller);
+      const affected = current.state.battlefield
+        .filter((oid) => controllerOf(current.state, oid) === player)
+        .map((oid) => ({ oid, incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0 }));
+      const types = ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker'] as const;
+      const groups = types
+        .map((cardType) => ({
+          cardType,
+          permanents: affected.filter(({ oid }) => hasCardType(current.state, oid, cardType)),
+        }))
+        .filter((group) => group.permanents.length > 0);
+      return advancePermanentToKeep(current, {
+        player,
+        affected,
+        groups,
+        kept: [],
+        sourceOid,
+        controller,
+        ...(sourceCard === undefined ? {} : { sourceCard }),
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: tallyThrough(current, since, before),
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+      });
+    }
+    if (step.effect.kind === 'separateIntoPilesSacrifice') {
+      const target = playerOf(step.target);
+      if (target === null) continue;
+      const permanents = current.state.battlefield.filter(
+        (oid) => controllerOf(current.state, oid) === target,
+      );
+      if (permanents.length === 0) continue;
+      return advancePermanentPiles(current, {
+        phase: 'separate',
+        separator: controller,
+        target,
+        permanents,
+        pileA: permanents.slice(0, 1),
+        pileB: [],
+        sourceOid,
+        controller,
+        ...(sourceCard === undefined ? {} : { sourceCard }),
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: tallyThrough(current, since, before),
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+      });
+    }
+    if (step.effect.kind === 'sacrificeCreatureForReflexiveDestroy') {
+      const sourceSnapshot = step.delayedSourceCard ?? tryObject(current.state, sourceOid)?.card;
+      if (sourceSnapshot === undefined) throw new Error('optional sacrifice lost its source snapshot');
+      const permanents = current.state.battlefield
+        .filter(
+          (oid) => controllerOf(current.state, oid) === controller && isCreatureObject(current.state, oid),
+        )
+        .map((oid) => ({ oid, incarnation: tryObject(current.state, oid)!.incarnation ?? 0 }));
+      if (permanents.length === 0) continue;
+      return awaitOptionalSacrifice(current, {
+        player: controller,
+        controller,
+        sourceOid,
+        sourceSnapshot,
+        provenance: step,
+        permanents,
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: tallyThrough(current, since, before),
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        ...(sourceCard === undefined ? {} : { sourceCard }),
+      });
     }
     if (step.effect.kind === 'sacrificePermanent') {
       // CR 101.4: every affected seat chooses in APNAP order, then all chosen
@@ -2006,22 +3732,31 @@ export function applyResolutionEffects(
               step.sourceIncarnationAtStackCreation)
           ? sourceOid
           : undefined,
+        step.effect.greatestPower,
       );
       const plan = advancePermanentSacrifice(groups, []);
       if (plan.kind === 'complete') {
         const sacrificedPower = plan.chosen[0] === undefined ? 0 : powerOf(current.state, plan.chosen[0].oid);
+        const sacrificedToughness =
+          plan.chosen[0] === undefined ? 0 : toughnessOf(current.state, plan.chosen[0].oid);
         const sacrificed = sacrificeChosenPermanents(current, plan.chosen);
+        const fallback = step.effect.ifNoneSacrificed;
+        const settled =
+          plan.chosen.length > 0 || fallback === undefined
+            ? sacrificed
+            : applyNoSacrificeFallback(sacrificed, sourceOid, controller, fallback, step);
         return applyResolutionEffects(
-          sacrificed,
+          settled,
           sourceOid,
           controller,
           effects.slice(index + 1),
           x,
           objectToGraveyard,
           {
-            ...tallyThrough(sacrificed, since, before),
+            ...tallyThrough(settled, since, before),
             sacrificedPermanents: (before.sacrificedPermanents ?? 0) + plan.chosen.length,
             sacrificedPermanentPower: sacrificedPower,
+            sacrificedPermanentToughness: sacrificedToughness,
           },
           deferredTriggers,
           sourceCard,
@@ -2054,7 +3789,9 @@ export function applyResolutionEffects(
         }
       }
       for (const seat of current.state.players) {
-        if ((seat.poison ?? 0) > 0) candidates.push({ kind: 'player', player: seat.id });
+        if ((seat.poison ?? 0) > 0 || (seat.energy ?? 0) > 0) {
+          candidates.push({ kind: 'player', player: seat.id });
+        }
       }
       if (candidates.length === 0) continue;
       return withState(current, {
@@ -2073,12 +3810,133 @@ export function applyResolutionEffects(
         },
       });
     }
+    const familyPause = (familyResolutionPauses() as Readonly<Record<string, ResolutionPause | undefined>>)[
+      step.effect.kind
+    ];
+    if (familyPause !== undefined) {
+      const paused = familyPause({
+        current,
+        step,
+        sourceOid,
+        controller,
+        sourceCard,
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: () => tallyThrough(current, since, before),
+        bankedTriggers: () => [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+      });
+      if (paused === 'continue') continue;
+      if (paused !== 'apply') return paused;
+    }
+    if (step.effect.kind === 'redirectNextDamageFromChosenSource') {
+      const target = step.target;
+      if (target === null || target.kind === 'spell') continue;
+      const sources = damageSourceCandidates(current.state, controller, sourceOid);
+      if (sources.length === 0) continue;
+      const pending: PendingDamageSourceChoice = {
+        player: controller,
+        sources,
+        amount: step.effect.amount,
+        to:
+          target.kind === 'player'
+            ? { kind: 'player', player: target.player }
+            : { kind: 'permanent', oid: target.oid },
+        ...(step.targetIncarnation === undefined ? {} : { toIncarnation: step.targetIncarnation }),
+        sourceOid,
+        controller,
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: tallyThrough(current, since, before),
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        ...(sourceCard === undefined ? {} : { sourceCard }),
+      };
+      return withState(current, {
+        ...withTurn(current.state, { priority: null, awaiting: 'damageSource', awaitingPlayer: controller }),
+        pendingDamageSourceChoice: pending,
+      });
+    }
+    if (step.effect.kind === 'grantProtectionFromChosenColorUntilEndOfTurn') {
+      // Fateful hour (CR 207.2c) is read as the effect resolves, and it replaces the chosen permanent.
+      const hasScope = step.effect.protectScope !== undefined;
+      const recipients =
+        step.effect.fatefulHour === true && current.state.players[controller].life <= FATEFUL_HOUR_LIFE
+          ? 'controllerAndPermanents'
+          : !hasScope && step.effect.target.kind === 'noTarget'
+            ? 'controller'
+            : 'permanent';
+      if (!hasScope && recipients === 'permanent' && step.target?.kind !== 'permanent') continue;
+      return withState(current, {
+        ...withTurn(current.state, {
+          priority: null,
+          awaiting: 'protectionColor',
+          awaitingPlayer: controller,
+        }),
+        pendingProtectionColorChoice: {
+          player: controller,
+          oid: step.target?.kind === 'permanent' ? step.target.oid : sourceOid,
+          recipients,
+          ...(step.effect.protectScope === undefined ? {} : { protectScope: step.effect.protectScope }),
+          ...(step.effect.protectScopeFilter === undefined
+            ? {}
+            : { protectScopeFilter: step.effect.protectScopeFilter }),
+          colors: COLORS,
+          sourceOid,
+          controller,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        },
+      });
+    }
+    if (step.effect.kind === 'grantChosenKeywordUntilEndOfTurn') {
+      const targetOid =
+        step.effect.target.kind === 'selfCreature'
+          ? step.sourceIncarnationAtStackCreation !== undefined &&
+            (lookupObject(current.state.objects, sourceOid)?.incarnation ?? 0) !==
+              step.sourceIncarnationAtStackCreation
+            ? undefined
+            : sourceOid
+          : step.target?.kind === 'permanent'
+            ? step.target.oid
+            : undefined;
+      if (targetOid === undefined || lookupObject(current.state.objects, targetOid)?.zone !== 'battlefield') {
+        continue;
+      }
+      const pending: PendingGrantKeywordChoice = {
+        player: controller,
+        oid: targetOid,
+        keywords: step.effect.keywords,
+        sourceOid,
+        controller,
+        remaining: effects.slice(index + 1),
+        x,
+        objectToGraveyard,
+        tally: tallyThrough(current, since, before),
+        deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+        ...(sourceCard === undefined ? {} : { sourceCard }),
+      };
+      return withState(current, {
+        ...withTurn(current.state, {
+          priority: null,
+          awaiting: 'grantKeyword',
+          awaitingPlayer: controller,
+        }),
+        pendingGrantKeywordChoice: pending,
+      });
+    }
     if (step.effect.kind === 'untapPermanents') {
       const effect = step.effect;
       const permanents = current.state.battlefield
         .filter(
           (oid) =>
-            canUntapObject(current.state, oid) && satisfiesTargetFilter(current.state, oid, effect.filter),
+            canUntapObject(current.state, oid) &&
+            (effect.youControl !== true || controllerOf(current.state, oid) === controller) &&
+            satisfiesTargetFilter(current.state, oid, effect.filter),
         )
         .map((oid) => ({ oid, incarnation: lookupObject(current.state.objects, oid)?.incarnation ?? 0 }));
       if (permanents.length === 0) continue;
@@ -2098,6 +3956,67 @@ export function applyResolutionEffects(
         sourceCard,
       );
     }
+    if (step.effect.kind === 'drawCards') {
+      const drawCalls = resolveDrawCalls(
+        current,
+        sourceOid,
+        controller,
+        step.effect,
+        step.target,
+        since,
+        x,
+        before,
+        step.multiTarget,
+        step.referentToughness,
+        step.sourceBattlefieldIncarnation,
+        step.paidSacrificePower,
+        step.paidSacrificeToughness,
+        step.paidDiscardManaValue,
+        step.sourceIncarnationAtStackCreation,
+        step.sourceCharacteristics,
+        step.triggeringCreaturePower,
+        step.triggeringCreatureToughness,
+        step.sourcePowerAtDeparture,
+        step.referentPower,
+        step.referentManaValue,
+        step.paidRevealManaValue,
+      );
+      if (drawCalls.some((call) => eligibleDredgeCandidates(current.state, call.player).length > 0)) {
+        const continuation = {
+          sourceOid,
+          controller,
+          remaining: effects.slice(index + 1),
+          x,
+          objectToGraveyard,
+          tally: tallyThrough(current, since, before),
+          deferredTriggers: [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          ...(sourceCard === undefined ? {} : { sourceCard }),
+        };
+        const drawStart = current.events.length;
+        return runResolutionDrawsWithDredge(current, drawCalls, continuation, (resumed, next) =>
+          applyResolutionEffects(
+            resumed,
+            next.sourceOid,
+            next.controller,
+            next.remaining,
+            next.x,
+            next.objectToGraveyard,
+            next.tally,
+            [...next.deferredTriggers, ...collectTriggers(resumed, drawStart)],
+            next.sourceCard,
+          ),
+        );
+      }
+    }
+    const spellTarget = step.target;
+    const counterDiscardTarget =
+      step.effect.kind === 'counterSpell' &&
+      step.effect.controllerDiscards !== undefined &&
+      spellTarget?.kind === 'spell'
+        ? current.state.stack.find(
+            (candidate) => candidate.oid === spellTarget.oid && candidate.ability === null,
+          )?.controller
+        : undefined;
     current = applyEffect(
       current,
       sourceOid,
@@ -2125,8 +4044,89 @@ export function applyResolutionEffects(
       step.referentOid,
       step.referentPlayer,
       step.sourcePowerAtDeparture,
+      step.referentPower,
+      step.referentManaValue,
+      step.paidRevealManaValue,
+      step.paidSacrificeGraveyardCard,
+      step.triggeringLifeLossAmount,
+      step.paidTapCount,
+      step.paidExilePower,
+      step.paidExileCard,
+      step.triggeringDamageAmount,
+      step.triggeringCreature,
+      step.triggeringPlayer,
+      step.enchantedGraveyardCard,
+      step.paidSacrificeSubtypes,
+      step.sourceChosenPermanentOid,
+      step.sourceChosenPermanentIncarnation,
     );
+    if (
+      step.effect.kind === 'counterSpell' &&
+      step.effect.controllerDiscards !== undefined &&
+      counterDiscardTarget !== undefined
+    ) {
+      const hand = current.state.players[counterDiscardTarget].hand;
+      const discardCount = Math.min(step.effect.controllerDiscards, hand.length);
+      if (discardCount > 0) {
+        if (discardCount >= hand.length) {
+          current = discardFromHand(current, counterDiscardTarget, [...hand], { sourceOid, controller });
+        } else {
+          return awaitHandDiscard(
+            current,
+            sourceOid,
+            controller,
+            counterDiscardTarget,
+            counterDiscardTarget,
+            discardCount,
+            hand,
+            false,
+            effects.slice(index + 1),
+            x,
+            objectToGraveyard,
+            tallyThrough(current, since, before),
+            [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+            sourceCard,
+          );
+        }
+      }
+    }
     if (current.state.result !== null) return current;
+    if (
+      step.effect.kind === 'createToken' &&
+      step.effect.count === 1 &&
+      effects
+        .slice(index + 1)
+        .some(
+          (later) =>
+            later.effect.kind === 'pumpUntilEndOfTurn' && later.effect.target.kind === 'thatCreature',
+        )
+    ) {
+      const createdOid = current.events
+        .slice(since)
+        .reverse()
+        .find((event) => event.type === 'tokenCreated')?.oid;
+      if (createdOid !== undefined) {
+        const nextEffects = effects
+          .slice(index + 1)
+          .map((later) =>
+            later.effect.kind === 'pumpUntilEndOfTurn' && later.effect.target.kind === 'thatCreature'
+              ? { ...later, target: { kind: 'permanent' as const, oid: createdOid }, referentOid: createdOid }
+              : later,
+          );
+        return applyResolutionEffects(
+          current,
+          sourceOid,
+          controller,
+          nextEffects,
+          x,
+          objectToGraveyard,
+          tallyThrough(current, since, before),
+          [...deferredTriggers, ...collectTriggers(current, bankFrom)],
+          sourceCard,
+          bankFrom,
+        );
+      }
+    }
     if (current.state.pendingBattlefieldEntryBatch !== undefined) {
       const batch = current.state.pendingBattlefieldEntryBatch;
       return withState(current, {
@@ -2189,12 +4189,20 @@ export function answerScry(trace: Trace, top: readonly ObjectId[], bottom: reado
   const { pendingScry: _answered, ...withoutPendingScry } = clearedState;
   let cleared = withState(trace, withoutPendingScry);
   if (pending.mode === 'surveil') for (const oid of bottom) cleared = moveObject(cleared, oid, 'graveyard');
-  const reported = emit(
-    cleared,
-    pending.mode === 'surveil'
-      ? { type: 'cardsSurveilled', player: pending.player, count: pending.count, graveyard: bottom.length }
-      : { type: 'cardsScried', player: pending.player, count: pending.count, bottom: bottom.length },
-  );
+  const reported =
+    pending.explore === true
+      ? cleared
+      : emit(
+          cleared,
+          pending.mode === 'surveil'
+            ? {
+                type: 'cardsSurveilled',
+                player: pending.player,
+                count: pending.count,
+                graveyard: bottom.length,
+              }
+            : { type: 'cardsScried', player: pending.player, count: pending.count, bottom: bottom.length },
+        );
   return applyResolutionEffects(
     reported,
     pending.sourceOid,
@@ -2203,8 +4211,9 @@ export function answerScry(trace: Trace, top: readonly ObjectId[], bottom: reado
     pending.x,
     pending.objectToGraveyard,
     pending.tally,
-    [...pending.deferredTriggers, ...collectTriggers(reported, trace.events.length)],
+    pending.deferredTriggers,
     pending.sourceCard,
+    trace.events.length,
   );
 }
 
@@ -2230,6 +4239,653 @@ export function answerManaColor(
     pending.tally,
     pending.deferredTriggers,
     pending.sourceCard,
+  );
+}
+
+/** The printed Fateful hour threshold: 5 or less life. */
+const FATEFUL_HOUR_LIFE = 5;
+
+function grantProtectionToRecipients(
+  trace: Trace,
+  pending: PendingProtectionColorChoice,
+  color: Color,
+): Trace {
+  const permanents =
+    pending.protectScope !== undefined
+      ? trace.state.battlefield.filter(
+          (oid) =>
+            (pending.protectScope !== 'creaturesYouControl' ||
+              controllerOf(trace.state, oid) === pending.controller) &&
+            hasCardType(trace.state, oid, 'creature') &&
+            (pending.protectScopeFilter === undefined ||
+              satisfiesTargetFilter(trace.state, oid, pending.protectScopeFilter)),
+        )
+      : pending.recipients === 'permanent'
+        ? [pending.oid]
+        : pending.recipients === 'controllerAndPermanents'
+          ? trace.state.battlefield.filter((oid) => controllerOf(trace.state, oid) === pending.controller)
+          : [];
+  const withPlayer =
+    pending.recipients === 'permanent' || pending.protectScope !== undefined
+      ? trace
+      : grantPlayerProtectionUntilEndOfTurn(trace, pending.sourceOid, pending.controller, color);
+  return permanents.reduce(
+    (current, oid) => grantProtectionUntilEndOfTurn(current, pending.sourceOid, oid, color),
+    withPlayer,
+  );
+}
+
+/**
+ * The sources a "a source of your choice" effect may name: permanents on the battlefield and spells
+ * on the stack. The resolving spell itself is not offered, and sources in other zones are not
+ * modeled. The order is the order of usefulness for a redirect, which is only a default for a bot:
+ * the opponent's spells, then their creatures from the biggest down, then everything else of theirs,
+ * then the caster's own sources in the same order.
+ */
+function damageSourceCandidates(state: GameState, controller: PlayerId, resolving: ObjectId): ObjectId[] {
+  const spells = new Set(state.stack.filter((entry) => entry.ability === null).map((entry) => entry.oid));
+  const ownerOf = (oid: ObjectId): PlayerId | undefined =>
+    spells.has(oid) ? lookupObject(state.objects, oid)?.controller : controllerOf(state, oid);
+  const threat = (oid: ObjectId): number =>
+    spells.has(oid) ? 1000 : hasCardType(state, oid, 'creature') ? powerOf(state, oid) : -1;
+  const all = [...state.battlefield, ...spells]
+    .filter((oid) => oid !== resolving)
+    .sort((left, right) => threat(right) - threat(left));
+  return [
+    ...all.filter((oid) => ownerOf(oid) !== controller),
+    ...all.filter((oid) => ownerOf(oid) === controller),
+  ];
+}
+
+/**
+ * Installs the turn-long redirect for the named source (CR 614, CR 609.7) and resumes the
+ * interrupted resolution. The shield covers damage to the controller and permanents they control from
+ * that exact source object, and is spent by the damage it moves, so a leftover amount waits.
+ */
+export function answerDamageSource(trace: Trace, player: PlayerId, oid: ObjectId): Trace {
+  const pending = trace.state.pendingDamageSourceChoice;
+  if (pending === undefined || pending.player !== player || !pending.sources.includes(oid)) {
+    throw new Error('answerDamageSource: no matching damage-source choice is pending');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingDamageSourceChoice: _answered, ...withoutPending } = cleared;
+  const shield: ReplacementEffect = {
+    id: preventionEffectId(withoutPending.nextId),
+    sourceOid: pending.sourceOid,
+    controller: pending.controller,
+    timestamp: withoutPending.nextId,
+    duration: 'endOfTurn',
+    selfReplacement: false,
+    trigger: {
+      kind: 'damage',
+      toPlayer: null,
+      toPermanent: null,
+      toController: pending.controller,
+      toPermanentCardType: null,
+      fromSource: oid,
+      fromSourceIncarnation: lookupObject(withoutPending.objects, oid)?.incarnation ?? 0,
+      fromSpellSource: null,
+      combatOnly: false,
+    },
+    modification: {
+      kind: 'redirectDamageUpTo',
+      amount: pending.amount,
+      to: pending.to,
+      ...(pending.toIncarnation === undefined ? {} : { toIncarnation: pending.toIncarnation }),
+    },
+  };
+  return applyResolutionEffects(
+    withState(trace, {
+      ...withoutPending,
+      replacements: [...withoutPending.replacements, shield],
+      nextId: withoutPending.nextId + 1,
+    }),
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+/** Applies the named color as a layer-6 protection grant and resumes the interrupted resolution. */
+export function answerProtectionColor(trace: Trace, player: PlayerId, color: Color): Trace {
+  const pending = trace.state.pendingProtectionColorChoice;
+  if (pending === undefined || pending.player !== player || !pending.colors.includes(color)) {
+    throw new Error('answerProtectionColor: no matching protection-color choice is pending');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingProtectionColorChoice: _answered, ...withoutPending } = cleared;
+  return applyResolutionEffects(
+    grantProtectionToRecipients(withState(trace, withoutPending), pending, color),
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+/** CR 305.7: applies the chosen basic land type until end of turn and resumes resolution. */
+export function answerBasicLandType(trace: Trace, player: PlayerId, landType: BasicLandType): Trace {
+  const pending = trace.state.pendingBasicLandTypeChoice;
+  if (pending === undefined || pending.player !== player || !pending.landTypes.includes(landType)) {
+    throw new Error('answerBasicLandType: no matching basic-land-type choice is pending');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingBasicLandTypeChoice: _answered, ...withoutPending } = cleared;
+  const applied =
+    lookupObject(withoutPending.objects, pending.oid)?.zone === 'battlefield'
+      ? withState(trace, {
+          ...withoutPending,
+          nextId: withoutPending.nextId + 1,
+          continuous: [
+            ...withoutPending.continuous,
+            {
+              id: continuousEffectId(withoutPending.nextId),
+              timestamp: withoutPending.nextId,
+              sourceOid: pending.sourceOid,
+              duration: 'endOfTurn',
+              affects: onlyObject(pending.oid),
+              enabledWhile: null,
+              kind: 'typeChange',
+              layer: '4',
+              addTypes: [],
+              removeTypes: [],
+              addSubtypes: [],
+              removeAllSubtypes: false,
+              replaceLandTypesWithBasic: landType,
+            },
+          ],
+        })
+      : withState(trace, withoutPending);
+  return applyResolutionEffects(
+    applied,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+/** Applies the player's dredge choice (CR 702.52) and resumes remaining draws/resolution. */
+export function answerDredge(trace: Trace, player: PlayerId, oid: ObjectId | null): Trace {
+  const before = trace.events.length;
+  return applyDredgeChoice(trace, player, oid, (resumed, continuation) =>
+    applyResolutionEffects(
+      resumed,
+      continuation.sourceOid,
+      continuation.controller,
+      continuation.remaining,
+      continuation.x,
+      continuation.objectToGraveyard,
+      continuation.tally,
+      [...continuation.deferredTriggers, ...collectTriggers(resumed, before)],
+      continuation.sourceCard,
+    ),
+  );
+}
+
+/** Applies the named keyword as a layer-6 grant until end of turn and resumes the interrupted resolution. */
+export function answerGrantKeyword(trace: Trace, player: PlayerId, keyword: GrantableKeyword): Trace {
+  const pending = trace.state.pendingGrantKeywordChoice;
+  if (pending === undefined || pending.player !== player || !pending.keywords.includes(keyword)) {
+    throw new Error('answerGrantKeyword: no matching keyword choice is pending');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingGrantKeywordChoice: _answered, ...withoutPending } = cleared;
+  const granted =
+    lookupObject(withoutPending.objects, pending.oid)?.zone === 'battlefield'
+      ? grantKeywordToGroupUntilEndOfTurn(
+          withState(trace, withoutPending),
+          pending.sourceOid,
+          [pending.oid],
+          keyword,
+          undefined,
+          'endOfTurn',
+        )
+      : withState(trace, withoutPending);
+  return applyResolutionEffects(
+    granted,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+export function answerTapOrUntap(trace: Trace, choice: 'tap' | 'untap' | 'decline'): Trace {
+  const pending = trace.state.pendingTapOrUntap;
+  if (pending === undefined) throw new Error('answerTapOrUntap: no choice is pending');
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingTapOrUntap: _answered, ...withoutPending } = cleared;
+  const remaining = pending.remaining;
+  return applyResolutionEffects(
+    withState(trace, withoutPending),
+    pending.sourceOid,
+    pending.controller,
+    choice === 'decline'
+      ? remaining
+      : [
+          {
+            effect: {
+              kind: choice === 'tap' ? 'tapPermanent' : 'untapPermanent',
+              target: { kind: 'targetPermanent' },
+            },
+            target: { kind: 'permanent', oid: pending.oid },
+          },
+          ...remaining,
+        ],
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+export function answerLinkedExileCreatureChoice(trace: Trace, oid: ObjectId): Trace {
+  const pending = trace.state.pendingLinkedExileCreature;
+  if (pending === undefined) throw new Error('answerLinkedExileCreatureChoice: no choice is pending');
+  if (!pending.candidates.includes(oid)) {
+    throw new Error('answerLinkedExileCreatureChoice: chosen card is not an eligible linked creature');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingLinkedExileCreature: _answered, ...withoutPending } = cleared;
+  const beforeMove = trace.events.length;
+  const moved = resolveLinkedExileCreatureChoice(
+    withState(trace, withoutPending),
+    oid,
+    pending.controller,
+    pending.sourceOid,
+    pending.addSubtype,
+  );
+  const nextTriggers = [...pending.deferredTriggers, ...collectTriggers(moved, beforeMove)];
+  return applyResolutionEffects(
+    moved,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    nextTriggers,
+    pending.sourceCard,
+  );
+}
+
+export function answerCounterKindAdjustment(
+  trace: Trace,
+  oid: ObjectId,
+  counter: CounterKind,
+  direction: 'add' | 'remove',
+): Trace {
+  const pending = trace.state.pendingCounterKindAdjustment;
+  if (pending === undefined) throw new Error('answerCounterKindAdjustment: no choice is pending');
+  const [expectedCounter, ...restKinds] = pending.remainingKinds;
+  if (oid !== pending.oid || counter !== expectedCounter) {
+    throw new Error('answerCounterKindAdjustment: answer does not match current counter kind');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingCounterKindAdjustment: _answered, ...withoutPending } = cleared;
+  const beforeAdjust = trace.events.length;
+  const target = tryObject(withoutPending, pending.oid);
+  const stillSameTarget =
+    target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation;
+  const adjusted = !stillSameTarget
+    ? withState(trace, withoutPending)
+    : direction === 'add'
+      ? placeCounters(withState(trace, withoutPending), pending.oid, counter, 1, pending.controller)
+      : removeCounters(withState(trace, withoutPending), pending.oid, counter, 1).trace;
+  const nextTriggers = [...pending.deferredTriggers, ...collectTriggers(adjusted, beforeAdjust)];
+  const afterTarget = tryObject(adjusted.state, pending.oid);
+  const canContinueKinds =
+    restKinds.length > 0 &&
+    afterTarget?.zone === 'battlefield' &&
+    (afterTarget.incarnation ?? 0) === pending.targetIncarnation;
+  if (canContinueKinds) {
+    return withState(adjusted, {
+      ...withTurn(adjusted.state, {
+        priority: null,
+        awaiting: 'adjustCounterKind',
+        awaitingPlayer: pending.controller,
+      }),
+      pendingCounterKindAdjustment: {
+        ...pending,
+        remainingKinds: restKinds,
+        deferredTriggers: nextTriggers,
+      },
+    });
+  }
+  return applyResolutionEffects(
+    adjusted,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+    adjusted.events.length,
+  );
+}
+
+/** Resolve a pending `payEnergy` choice (optional fixed, unless-sacrifice-self, or variable pump). */
+export function answerPayEnergy(trace: Trace, player: PlayerId, amount: number): Trace {
+  const pending = trace.state.pendingPayEnergy;
+  if (pending === undefined) throw new Error('answerPayEnergy: no energy choice is pending');
+  if (player !== pending.controller) {
+    throw new Error('answerPayEnergy: wrong player answered energy choice');
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingPayEnergy: _answered, ...withoutPending } = cleared;
+  const before = trace.events.length;
+  let resolved = withState(trace, withoutPending);
+
+  if (pending.mode === 'optional') {
+    if (amount !== 0 && amount !== pending.cost) {
+      throw new Error(`answerPayEnergy: expected 0 or ${String(pending.cost)}, got ${String(amount)}`);
+    }
+    if (amount === pending.cost) {
+      resolved = spendEnergy(resolved, player, pending.cost);
+      const onPay = pending.onPay;
+      if (onPay.kind === 'drawAndLoseLife') {
+        resolved = drawCards(resolved, player, onPay.draw);
+        resolved = loseLife(resolved, player, onPay.life);
+      } else if (onPay.kind === 'putCountersOnSelf') {
+        const selfObj = tryObject(resolved.state, pending.sourceOid);
+        if (selfObj?.zone === 'battlefield' && (selfObj.incarnation ?? 0) === pending.sourceIncarnation) {
+          resolved = placeCounters(resolved, pending.sourceOid, onPay.counter, onPay.count, player);
+        }
+      } else if (onPay.kind === 'createToken') {
+        resolved = createToken(resolved, player, {
+          name: onPay.token.name,
+          power: onPay.token.power,
+          toughness: onPay.token.toughness,
+          colors: [...onPay.token.colors],
+          subtypes: [...onPay.token.subtypes],
+          keywords: [...(onPay.token.keywords ?? [])],
+          ...(onPay.token.artifact === true ? { artifact: true as const } : {}),
+        });
+      } else if (onPay.kind === 'pumpSelf') {
+        const selfObj = tryObject(resolved.state, pending.sourceOid);
+        if (selfObj?.zone === 'battlefield' && (selfObj.incarnation ?? 0) === pending.sourceIncarnation) {
+          const timestamp = resolved.state.nextId;
+          resolved = withState(resolved, {
+            ...resolved.state,
+            nextId: timestamp + 1,
+            continuous: [
+              ...resolved.state.continuous,
+              {
+                id: continuousEffectId(timestamp),
+                timestamp,
+                sourceOid: pending.sourceOid,
+                duration: 'endOfTurn',
+                affects: onlyObject(pending.sourceOid),
+                enabledWhile: null,
+                kind: 'ptMod',
+                layer: '7c',
+                power: onPay.power,
+                toughness: onPay.toughness,
+              },
+            ],
+          });
+          if (onPay.keyword !== undefined) {
+            resolved = grantKeywordToGroupUntilEndOfTurn(
+              resolved,
+              pending.sourceOid,
+              [pending.sourceOid],
+              onPay.keyword,
+              undefined,
+            );
+          }
+        }
+      } else if (onPay.kind === 'grantKeywordTarget') {
+        if (pending.targetOid !== undefined) {
+          const target = tryObject(resolved.state, pending.targetOid);
+          if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+            resolved = grantKeywordToGroupUntilEndOfTurn(
+              resolved,
+              pending.sourceOid,
+              [pending.targetOid],
+              onPay.keyword,
+              undefined,
+            );
+          }
+        }
+      } else if (onPay.kind === 'cantBlockTarget') {
+        if (pending.targetOid !== undefined) {
+          const target = tryObject(resolved.state, pending.targetOid);
+          if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+            resolved = withState(resolved, {
+              ...resolved.state,
+              turnCombatRules: [
+                ...resolved.state.turnCombatRules,
+                {
+                  rule: 'cantBlockThisTurn',
+                  sourceOid: pending.sourceOid,
+                  subject: pending.targetOid,
+                },
+              ],
+            });
+          }
+        }
+      } else if (onPay.kind === 'putCounterOnSelfAndTapTarget') {
+        const selfObj = tryObject(resolved.state, pending.sourceOid);
+        if (selfObj?.zone === 'battlefield' && (selfObj.incarnation ?? 0) === pending.sourceIncarnation) {
+          resolved = placeCounters(resolved, pending.sourceOid, onPay.counter, onPay.count, player);
+        }
+        if (pending.targetOid !== undefined) {
+          const target = tryObject(resolved.state, pending.targetOid);
+          if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+            resolved = tapObject(resolved, pending.targetOid);
+          }
+        }
+      } else if (onPay.kind === 'untapCreaturesAndExtraCombat') {
+        for (const creature of creaturesControlledBy(resolved.state, player)) {
+          if (creature.tapped) {
+            resolved = untapObject(resolved, creature.oid);
+          }
+        }
+        resolved = withState(resolved, {
+          ...resolved.state,
+          turn: {
+            ...resolved.state.turn,
+            additionalCombatPhases: (resolved.state.turn.additionalCombatPhases ?? 0) + 1,
+          },
+        });
+      }
+    }
+  } else if (pending.mode === 'unlessSacrificeSelf') {
+    if (amount > 0 && !pending.autoDecline) {
+      if (amount !== pending.cost) {
+        throw new Error(`answerPayEnergy: expected 0 or ${String(pending.cost)}, got ${String(amount)}`);
+      }
+      resolved = spendEnergy(resolved, player, pending.cost);
+    } else {
+      const selfObj = tryObject(resolved.state, pending.sourceOid);
+      if (selfObj?.zone === 'battlefield' && (selfObj.incarnation ?? 0) === pending.sourceIncarnation) {
+        resolved = sacrificePermanent(resolved, pending.sourceOid, player);
+      }
+    }
+  } else if (pending.mode === 'targetManaValueGainControl') {
+    if (amount !== 0 && amount !== pending.cost) {
+      throw new Error(`answerPayEnergy: expected 0 or ${String(pending.cost)}, got ${String(amount)}`);
+    }
+    if (amount > 0 || (amount === 0 && pending.cost === 0)) {
+      if (amount > 0) resolved = spendEnergy(resolved, player, amount);
+      const target = tryObject(resolved.state, pending.targetOid);
+      if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+        const timestamp = resolved.state.nextId;
+        resolved = withState(resolved, {
+          ...resolved.state,
+          nextId: timestamp + 1,
+          continuous: [
+            ...resolved.state.continuous,
+            {
+              id: continuousEffectId(timestamp),
+              timestamp,
+              sourceOid: pending.sourceOid,
+              duration: 'permanent',
+              affects: onlyObject(pending.targetOid),
+              enabledWhile: null,
+              kind: 'control',
+              layer: '2',
+              controller: player,
+            },
+          ],
+        });
+      }
+    }
+  } else if (pending.mode === 'anyAmountTargetDamage') {
+    if (amount < pending.min || amount > pending.max) {
+      throw new Error(
+        `answerPayEnergy: expected amount in [${String(pending.min)}, ${String(pending.max)}], got ${String(amount)}`,
+      );
+    }
+    if (amount > 0) {
+      resolved = spendEnergy(resolved, player, amount);
+      const target = tryObject(resolved.state, pending.targetOid);
+      if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+        resolved = applyDamage(resolved, [
+          {
+            sourceOid: pending.sourceOid,
+            ...(pending.sourceCard === undefined ? {} : { sourceCard: pending.sourceCard }),
+            controller: player,
+            recipient: { kind: 'permanent', oid: pending.targetOid },
+            amount,
+            deathtouch: false,
+            lifelink: false,
+            combat: false,
+            preventable: true,
+          },
+        ]);
+      }
+    }
+  } else {
+    if (amount < pending.min || amount > pending.max) {
+      throw new Error(
+        `answerPayEnergy: expected amount in [${String(pending.min)}, ${String(pending.max)}], got ${String(amount)}`,
+      );
+    }
+    if (amount > 0) {
+      resolved = spendEnergy(resolved, player, amount);
+      const target = tryObject(resolved.state, pending.targetOid);
+      if (target?.zone === 'battlefield' && (target.incarnation ?? 0) === pending.targetIncarnation) {
+        const timestamp = resolved.state.nextId;
+        resolved = withState(resolved, {
+          ...resolved.state,
+          nextId: timestamp + 1,
+          continuous: [
+            ...resolved.state.continuous,
+            {
+              id: continuousEffectId(timestamp),
+              timestamp,
+              sourceOid: pending.sourceOid,
+              duration: 'endOfTurn',
+              affects: onlyObject(pending.targetOid),
+              enabledWhile: null,
+              kind: 'ptMod',
+              layer: '7c',
+              power: pending.powerPerEnergy * amount,
+              toughness: pending.toughnessPerEnergy * amount,
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  const nextTriggers = [...pending.deferredTriggers, ...collectTriggers(resolved, before)];
+  return applyResolutionEffects(
+    resolved,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    nextTriggers,
+    pending.sourceCard,
+    resolved.events.length,
+  );
+}
+
+/** Resolve a pending `payXReveal` choice (Depala, Pilot Exemplar). */
+export function answerPayXReveal(trace: Trace, player: PlayerId, x: number): Trace {
+  const pending = trace.state.pendingPayXReveal;
+  if (pending === undefined) throw new Error('answerPayXReveal: no pay-X reveal choice is pending');
+  if (player !== pending.controller) {
+    throw new Error('answerPayXReveal: wrong player answered pay-X reveal choice');
+  }
+  if (!Number.isInteger(x) || x < 0 || x > pending.maxX) {
+    throw new Error(`answerPayXReveal: expected x in [0, ${String(pending.maxX)}], got ${String(x)}`);
+  }
+  const cleared = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingPayXReveal: _answered, ...withoutPending } = cleared;
+  const before = trace.events.length;
+  let resolved = withState(trace, withoutPending);
+
+  if (x > 0) {
+    const cost = { generic: x, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false };
+    const plan = planPayment(resolved.state, player, cost);
+    if (plan === null) {
+      throw new Error(`answerPayXReveal: cannot pay {${String(x)}}`);
+    }
+    resolved = executePayment(resolved, player, cost, plan);
+    const revealed = resolved.state.players[player].library.slice(0, x);
+    const rest: ObjectId[] = [];
+    for (const oid of revealed) {
+      const obj = lookupObject(resolved.state.objects, oid);
+      if (obj === undefined) continue;
+      const subtypes = printedCardSubtypes(obj.card);
+      if (pending.subtypes.some((subtype) => subtypes.includes(subtype))) {
+        resolved = moveObject(resolved, oid, 'hand');
+      } else {
+        rest.push(oid);
+      }
+    }
+    if (rest.length > 0) {
+      const [shuffled, nextRng] = shuffle(rest, resolved.state.rng);
+      const restSet = new Set(rest);
+      const remainingLib = resolved.state.players[player].library.filter((oid) => !restSet.has(oid));
+      resolved = withState(resolved, {
+        ...updatePlayer(resolved.state, player, (seat) => ({
+          ...seat,
+          library: [...remainingLib, ...shuffled],
+        })),
+        rng: nextRng,
+      });
+    }
+  }
+
+  const nextTriggers = [...pending.deferredTriggers, ...collectTriggers(resolved, before)];
+  return applyResolutionEffects(
+    resolved,
+    pending.sourceOid,
+    pending.controller,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    nextTriggers,
+    pending.sourceCard,
+    resolved.events.length,
   );
 }
 
@@ -2279,6 +4935,7 @@ export function answerTopLibrarySelect(
   trace: Trace,
   chosen: ObjectId | null,
   rest: readonly ObjectId[],
+  alsoChosen: readonly ObjectId[] = [],
 ): Trace {
   const pending = trace.state.pendingTopLibrary;
   if (pending?.kind !== 'select') throw new Error('answerTopLibrarySelect: no selection is pending');
@@ -2300,20 +4957,62 @@ export function answerTopLibrarySelect(
   }
   if (pending.selectionRest === 'graveyard') {
     let current = trace;
-    if (chosen !== null) current = moveObject(current, chosen, 'hand');
+    if (chosen !== null && pending.selectionDestination !== 'top') {
+      for (const oid of [chosen, ...alsoChosen]) current = moveObject(current, oid, 'hand');
+    }
     for (const oid of rest) current = moveObject(current, oid, 'graveyard');
     return resumeTopLibrary(current, pending);
   }
   const tail = trace.state.players[pending.player].library.slice(pending.cards.length);
+  const taken = chosen === null ? [] : [chosen, ...alsoChosen];
   const reported =
-    chosen === null || pending.selectionPublic === true
+    chosen === null || pending.selectionPublic === true || pending.selectionMandatory === true
       ? trace
       : emit(trace, { type: 'libraryCardsRevealed', player: pending.player, oids: [chosen] });
+  const [bottom, rng] =
+    pending.selectionRest === 'randomBottom'
+      ? shuffle(
+          pending.cards.filter((oid) => oid !== chosen),
+          reported.state.rng,
+        )
+      : [rest, reported.state.rng];
   let current = withState(
     reported,
-    updatePlayer(reported.state, pending.player, (p) => ({ ...p, library: [...tail, ...rest] })),
+    updatePlayer({ ...reported.state, rng }, pending.player, (p) => ({
+      ...p,
+      library: [...tail, ...bottom],
+    })),
   );
-  if (chosen !== null) current = moveObject(current, chosen, 'hand');
+  for (const oid of taken) {
+    current =
+      pending.selectionDestination === 'battlefield'
+        ? moveObject(current, oid, 'battlefield', { controller: pending.player })
+        : moveObject(current, oid, 'hand');
+  }
+  if (chosen === null && pending.selectionFallback === 'drawCard') {
+    return resumeTopLibrary(current, {
+      ...pending,
+      remaining: [
+        {
+          effect: { kind: 'drawCards', count: 1, target: { kind: 'targetPlayer' } },
+          target: { kind: 'player', player: pending.player },
+        },
+        ...pending.remaining,
+      ],
+    });
+  }
+  if (chosen === null && pending.selectionFallback === 'gainFourLife') {
+    current = gainLife(current, pending.player, 4, false);
+  }
+  if (
+    pending.selectionFallback === 'proliferate' &&
+    !taken.some((oid) => current.state.players[pending.player].hand.includes(oid))
+  ) {
+    return resumeTopLibrary(current, {
+      ...pending,
+      remaining: [{ effect: { kind: 'proliferate' }, target: null }, ...pending.remaining],
+    });
+  }
   return resumeTopLibrary(current, pending);
 }
 
@@ -2384,11 +5083,14 @@ export function answerTopLibraryPartition(
   const next: PendingTopLibrary = {
     ...pending,
     kind: 'pile',
-    chooser: pending.controller,
+    chooser: pending.pileChooser ?? pending.controller,
     piles: [first, second],
   };
   return withState(trace, {
-    ...withTurn(trace.state, { awaiting: 'topLibraryPile', awaitingPlayer: pending.controller }),
+    ...withTurn(trace.state, {
+      awaiting: 'topLibraryPile',
+      awaitingPlayer: pending.pileChooser ?? pending.controller,
+    }),
     pendingTopLibrary: next,
   });
 }
@@ -2453,6 +5155,22 @@ export function answerSpellTargets(
     pending.operation === 'copySpell'
       ? copySpellOnStack(cleared, pending.spell, { ...tuple, controller: pending.controller })
       : changeSpellTargetsOnStack(cleared, pending.player, pending.spell, tuple);
+  if (pending.copiesAfter !== undefined) {
+    return awaitSpellTargets(
+      changed,
+      pending.sourceOid,
+      pending.controller,
+      pending.spell,
+      pending.operation,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      [...pending.deferredTriggers, ...collectTriggers(changed, since)],
+      pending.sourceCard,
+      pending.copiesAfter - 1,
+    );
+  }
   return applyResolutionEffects(
     changed,
     pending.sourceOid,
@@ -2474,7 +5192,10 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
   const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
   const { pendingFreeCast: _answered, ...withoutPending } = clearedState;
   const cleared = withState(trace, withoutPending);
-  const remainingCopies = pending.copyCandidates?.filter((candidate) => candidate.oid !== chosenOid);
+  const remainingCopies =
+    pending.jhoira !== undefined
+      ? undefined
+      : pending.copyCandidates?.filter((candidate) => candidate.oid !== chosenOid);
   if (remainingCopies !== undefined) {
     const next = awaitCopiedCardCasts(cleared, remainingCopies, {
       sourceOid: pending.sourceOid,
@@ -2488,7 +5209,10 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     });
     if (next !== null) return next;
   }
-  const remainingOriginals = pending.originalCandidates?.filter((candidate) => candidate.oid !== chosenOid);
+  const remainingOriginals =
+    pending.maxCasts === 1 || pending.castAtMostOne === true
+      ? undefined
+      : pending.originalCandidates?.filter((candidate) => candidate.oid !== chosenOid);
   if (remainingOriginals !== undefined) {
     const next = awaitOriginalCardCasts(cleared, remainingOriginals, pending.cleanupExileBatch, {
       sourceOid: pending.sourceOid,
@@ -2502,7 +5226,11 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     });
     if (next !== null) return next;
   }
-  const resumed = finishFreeCastBatch(cleared, pending);
+  const afterBatch = finishFreeCastBatch(cleared, pending);
+  const resumed =
+    pending.bottomRemainingLibrary !== undefined && pending.bottomRemainingLibrary.length > 0
+      ? moveLibraryCardsToBottomRandom(afterBatch, pending.player, pending.bottomRemainingLibrary)
+      : afterBatch;
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -2510,11 +5238,28 @@ export function finishFreeCast(trace: Trace, chosenOid: ObjectId): Trace {
     pending.remaining,
     pending.x,
     pending.objectToGraveyard,
-    pending.tally,
+    pending.paid === true
+      ? { ...pending.tally, exiledCardsCast: (pending.tally.exiledCardsCast ?? 0) + 1 }
+      : pending.tally,
     pending.deferredTriggers,
     pending.sourceCard,
     0,
   );
+}
+
+function moveLibraryCardsToBottomRandom(trace: Trace, player: PlayerId, cards: readonly ObjectId[]): Trace {
+  const lib = trace.state.players[player].library;
+  const present = cards.filter((id) => lib.includes(id));
+  if (present.length === 0) return trace;
+  const remaining = lib.filter((id) => !present.includes(id));
+  const [ordered, rng] = shuffle(present, trace.state.rng);
+  return withState(trace, {
+    ...updatePlayer(trace.state, player, (seat) => ({
+      ...seat,
+      library: [...remaining, ...ordered],
+    })),
+    rng,
+  });
 }
 
 /** Declines an optional free-cast permission and finishes its resolution. */
@@ -2528,7 +5273,11 @@ export function declineFreeCast(trace: Trace): Trace {
     oid: pending.oid,
     player: pending.player,
   });
-  const resumed = finishFreeCastBatch(cleared, pending);
+  const afterBatch = finishFreeCastBatch(cleared, pending);
+  const resumed =
+    pending.bottomRemainingLibrary !== undefined && pending.bottomRemainingLibrary.length > 0
+      ? moveLibraryCardsToBottomRandom(afterBatch, pending.player, pending.bottomRemainingLibrary)
+      : afterBatch;
   return applyResolutionEffects(
     resumed,
     pending.sourceOid,
@@ -2564,9 +5313,20 @@ export function declineFreeCast(trace: Trace): Trace {
  * exactly this reason, and a search that rolled its own would be the second
  * place a game could stop reproducing from its seed.
  */
-export function answerSearch(trace: Trace, found: ObjectId | null): Trace {
+export function answerSearch(trace: Trace, found: ObjectId | null, answer?: 'accept' | 'decline'): Trace {
   const pending = trace.state.pendingSearch;
   if (pending === undefined) throw new Error('answerSearch: no search is pending');
+  if (pending.nameGate === 'put') {
+    return completeSearch(trace, pending, found === null ? [] : [found], found);
+  }
+  if (pending.optional === true && pending.accepted !== true) {
+    if (answer === 'decline') return completeSearch(trace, pending, [], null, false);
+    return searchPause(trace, {
+      ...pending,
+      accepted: true,
+      cards: searchableCards(trace.state, pending.libraryOwner, pending.filter ?? {}),
+    });
+  }
   const taken = found === null ? pending.taken : [...pending.taken, found];
   if (pending.activeFilterQuota !== undefined) {
     const quotaTaken = (pending.activeFilterQuotaTaken ?? 0) + (found === null ? 0 : 1);
@@ -2654,10 +5414,58 @@ function completeSearch(
   pending: PendingSearch,
   taken: readonly ObjectId[],
   one: ObjectId | null,
+  searched = true,
 ): Trace {
   const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
   const { pendingSearch: _answered, ...withoutPendingSearch } = clearedState;
   const cleared = withState(trace, withoutPendingSearch);
+  if (pending.nameGate === 'search') {
+    const found = taken[0];
+    if (found === undefined) {
+      return applyResolutionEffects(
+        shuffleLibrary(cleared, pending.libraryOwner),
+        pending.sourceOid,
+        pending.controller,
+        pending.remaining,
+        pending.x,
+        pending.objectToGraveyard,
+        pending.tally,
+        pending.deferredTriggers,
+        pending.sourceCard,
+      );
+    }
+    return awaitCardNameChoice(
+      cleared,
+      pending.sourceOid,
+      pending.controller,
+      pending.libraryOwner,
+      [],
+      [],
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      pending.deferredTriggers,
+      pending.sourceCard,
+      undefined,
+      found,
+    );
+  }
+  if (pending.nameGate === 'put') {
+    const entered =
+      one === null ? cleared : moveObject(cleared, one, 'battlefield', { controller: pending.controller });
+    return applyResolutionEffects(
+      shuffleLibrary(entered, pending.libraryOwner),
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
   if (pending.destination === 'libraryTop') {
     const shuffled = shuffleLibrary(cleared, pending.libraryOwner);
     const placed =
@@ -2703,7 +5511,32 @@ function completeSearch(
       taken.filter((oid) => oid !== one),
     );
   }
-  const shuffled = shuffleLibrary(moved, pending.libraryOwner);
+  if (pending.castFoundWithoutManaUntilEndOfTurn === true) {
+    moved = grantExileCastsThisTurn(moved, pending.controller, taken);
+  }
+  const shuffled = searched ? shuffleLibrary(moved, pending.libraryOwner) : moved;
+  const [nextSearcher, ...laterSearchers] = pending.searchersRemaining ?? [];
+  if (nextSearcher !== undefined) {
+    return awaitSearch(
+      shuffled,
+      pending.sourceOid,
+      pending.controller,
+      nextSearcher,
+      { kind: 'homogeneous', filter: pending.filter ?? {}, count: pending.count },
+      pending.destination,
+      pending.mayFail,
+      pending.reveal,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      pending.deferredTriggers,
+      undefined,
+      pending.sourceCard,
+      undefined,
+      { searcher: nextSearcher, remaining: laterSearchers, optional: pending.optional === true },
+    );
+  }
   if (pending.jaceArchitectOwnersRemaining !== undefined) {
     const newlyExiled = taken.flatMap((oid): readonly PendingOriginalFreeCast[] => {
       const object = tryObject(shuffled.state, oid);
@@ -2799,6 +5632,31 @@ export function answerGraveyardChoice(trace: Trace, chosen: ObjectId | null): Tr
   const { pendingGraveyardChoice: _answered, ...withoutPending } = clearedState;
   const cleared = withState(trace, withoutPending);
   const taken = chosen === null ? cleared : takeFromGraveyard(cleared, chosen, pending);
+  if (pending.repeat === true && chosen !== null) {
+    const offered = pending.cards.filter(
+      (oid) => oid !== chosen && lookupObject(taken.state.objects, oid)?.zone === 'exile',
+    );
+    if (offered.length > 0)
+      return awaitGraveyardChoice(
+        taken,
+        pending.sourceOid,
+        pending.controller,
+        offered,
+        {
+          kind: 'chooseFromGraveyard',
+          whose: 'you',
+          filter: pending.filter,
+          destination: pending.destination,
+        },
+        pending.remaining,
+        pending.x,
+        pending.objectToGraveyard,
+        pending.tally,
+        pending.deferredTriggers,
+        pending.sourceCard,
+        true,
+      );
+  }
   return applyResolutionEffects(
     taken,
     pending.sourceOid,
@@ -2809,6 +5667,24 @@ export function answerGraveyardChoice(trace: Trace, chosen: ObjectId | null): Tr
     pending.tally,
     pending.deferredTriggers,
     pending.sourceCard,
+  );
+}
+
+function returnedAnotherDesert(
+  before: GameState,
+  after: GameState,
+  chosen: ObjectId,
+  sourceOid: ObjectId,
+  sourceIncarnation: number | undefined,
+): boolean {
+  const object = lookupObject(before.objects, chosen);
+  return (
+    object !== undefined &&
+    (chosen !== sourceOid ||
+      (sourceIncarnation !== undefined && (object.incarnation ?? 0) !== sourceIncarnation)) &&
+    satisfiesTargetFilter(before, chosen, { subtypes: ['Desert'] }) &&
+    after.players[object.owner].hand.includes(chosen) &&
+    lookupObject(after.objects, chosen)?.zone === 'hand'
   );
 }
 
@@ -2823,9 +5699,48 @@ export function answerBattlefieldChoice(trace: Trace, chosen: ObjectId): Trace {
   const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
   const { pendingBattlefieldChoice: _answered, ...withoutPending } = clearedState;
   const cleared = withState(trace, withoutPending);
-  const moved = moveObject(cleared, chosen, pending.destination);
+  const moved =
+    pending.moveAura === undefined
+      ? moveObject(cleared, chosen, pending.destination)
+      : attachAuraTo(cleared, pending.moveAura.auraOid, chosen);
+  const remaining: readonly PendingResolutionEffect[] =
+    pending.surveilIfAnotherDesertReturned === true &&
+    returnedAnotherDesert(
+      cleared.state,
+      moved.state,
+      chosen,
+      pending.sourceOid,
+      pending.sourceIncarnationAtStackCreation,
+    )
+      ? [{ effect: { kind: 'surveil', count: 1 }, target: null }, ...pending.remaining]
+      : pending.remaining;
   return applyResolutionEffects(
     moved,
+    pending.sourceOid,
+    pending.controller,
+    remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    pending.tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+/** CR 702.95b: pairs the source with the chosen creature, or declines, and resumes the resolution. */
+export function answerSoulbondPair(trace: Trace, partner: ObjectId | null): Trace {
+  const pending = trace.state.pendingSoulbondPair;
+  if (pending === undefined) throw new Error('answerSoulbondPair: no soulbond pairing is pending');
+  if (partner !== null && !currentSoulbondPartners(trace.state, pending).includes(partner)) {
+    throw new Error(`answerSoulbondPair: ${partner} can no longer be paired`);
+  }
+  const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
+  const { pendingSoulbondPair: _answered, ...withoutPending } = clearedState;
+  const cleared = withState(trace, withoutPending);
+  const paired =
+    partner === null ? cleared : pairCreatures(cleared, pending.sourceOid, partner, pending.player);
+  return applyResolutionEffects(
+    paired,
     pending.sourceOid,
     pending.controller,
     pending.remaining,
@@ -2923,6 +5838,10 @@ export function answerHandDiscard(trace: Trace, oids: readonly ObjectId[]): Trac
     sourceOid: pending.sourceOid,
     controller: pending.controller,
   });
+  const discardedCreature = oids.some((oid) => tryObject(cleared.state, oid)?.card.kind === 'creature');
+  const tally = discardedCreature
+    ? { ...pending.tally, discardedCreatureCard: true as const }
+    : pending.tally;
   return applyResolutionEffects(
     discarded,
     pending.sourceOid,
@@ -2930,7 +5849,65 @@ export function answerHandDiscard(trace: Trace, oids: readonly ObjectId[]): Trac
     pending.remaining,
     pending.x,
     pending.objectToGraveyard,
-    pending.tally,
+    tally,
+    pending.deferredTriggers,
+    pending.sourceCard,
+  );
+}
+
+/** Answers a conditional optional draw-then-discard choice (Force Away). */
+export function answerMayLoot(trace: Trace, accept: boolean): Trace {
+  const pending = trace.state.pendingMayLoot;
+  if (pending === undefined) {
+    throw new Error('answerMayLoot: no optional loot is pending');
+  }
+  const { pendingMayLoot: _answered, ...withoutPending } = trace.state;
+  const cleared = withState(trace, {
+    ...withoutPending,
+    turn: { ...withoutPending.turn, awaiting: null, awaitingPlayer: null },
+  });
+  if (!accept) {
+    return applyResolutionEffects(
+      cleared,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
+  const before = cleared.events.length;
+  const drawn = drawCards(cleared, pending.player, 1);
+  const hand = drawn.state.players[pending.player].hand;
+  if (hand.length === 0) {
+    return applyResolutionEffects(
+      drawn,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      tallyThrough(drawn, before, pending.tally),
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
+  return awaitHandDiscard(
+    drawn,
+    pending.sourceOid,
+    pending.controller,
+    pending.player,
+    pending.player,
+    1,
+    [...hand],
+    false,
+    pending.remaining,
+    pending.x,
+    pending.objectToGraveyard,
+    tallyThrough(drawn, before, pending.tally),
     pending.deferredTriggers,
     pending.sourceCard,
   );
@@ -2942,6 +5919,8 @@ export function answerRevealedHandChoice(trace: Trace, chosen: ObjectId | null):
   if (pending === undefined) {
     throw new Error('answerRevealedHandChoice: no revealed-hand choice is pending');
   }
+  if (pending.outcome.kind === 'putUpToSevenPermanentsOntoBattlefield')
+    return answerSevenPermanentsChoice(trace, pending, chosen);
   const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
   const { pendingRevealedHandChoice: _answered, ...withoutPending } = clearedState;
   const cleared = withState(trace, withoutPending);
@@ -2986,7 +5965,29 @@ export function answerRevealedHandChoice(trace: Trace, chosen: ObjectId | null):
     const entered = moveObjectsToBattlefieldSimultaneously(cleared, [
       { oid: chosen, entry: { controller: pending.player, tapped: pending.outcome.tapped } },
     ]);
-    const batch = entered.state.pendingBattlefieldEntryBatch;
+    let after = entered;
+    if (after.state.pendingBattlefieldEntryBatch === undefined) {
+      if (pending.outcome.grantHasteUntilEndOfTurn === true) {
+        after = grantKeywordToGroupUntilEndOfTurn(after, pending.sourceOid, [chosen], 'haste', undefined);
+      }
+      if (pending.outcome.sacrificeAtNextEndStep === true) {
+        const placed = tryObject(after.state, chosen);
+        if (placed?.zone === 'battlefield') {
+          after = scheduleTokenDeparture(
+            after,
+            {
+              sourceOid: pending.sourceOid,
+              sourceCard: pending.sourceCard,
+              sourceAbilityIndex: 0,
+              controller: pending.controller,
+            },
+            { when: 'nextEndStep', action: 'sacrifice' },
+            [chosen],
+          );
+        }
+      }
+    }
+    const batch = after.state.pendingBattlefieldEntryBatch;
     if (batch !== undefined) {
       const {
         player: _player,
@@ -2996,25 +5997,98 @@ export function answerRevealedHandChoice(trace: Trace, chosen: ObjectId | null):
         outcome: _outcome,
         ...resolution
       } = pending;
-      return withState(entered, {
-        ...entered.state,
+      return withState(after, {
+        ...after.state,
         pendingBattlefieldEntryBatch: { ...batch, resolution },
       });
     }
     return applyResolutionEffects(
-      entered,
+      after,
       pending.sourceOid,
       pending.controller,
       pending.remaining,
       pending.x,
       pending.objectToGraveyard,
-      tallyThrough(entered, 0, pending.tally),
+      tallyThrough(after, 0, pending.tally),
       pending.deferredTriggers,
       pending.sourceCard,
       0,
     );
   }
 
+  if (pending.outcome.kind === 'discardChosen') {
+    const discarded = discardFromHand(cleared, pending.owner, [chosen], {
+      sourceOid: pending.sourceOid,
+      controller: pending.controller,
+    });
+    return applyResolutionEffects(
+      discarded,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      tallyThrough(discarded, 0, pending.tally),
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
+  if (pending.outcome.kind === 'exileChosen') {
+    const exiledChosen = moveObject(cleared, chosen, 'exile');
+    const linked =
+      pending.linkToSource === true
+        ? linkExileToSource(exiledChosen, pending.sourceOid, pending.sourceBattlefieldIncarnation, [chosen])
+        : exiledChosen;
+    return applyResolutionEffects(
+      linked,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      tallyThrough(linked, 0, pending.tally),
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
+  if (pending.outcome.kind === 'exileChosenUntilSourceLeaves') {
+    const source = tryObject(cleared.state, pending.sourceOid);
+    const sourcePresent =
+      pending.sourceBattlefieldIncarnation !== undefined &&
+      source?.zone === 'battlefield' &&
+      (source.incarnation ?? 0) === pending.sourceBattlefieldIncarnation;
+    let resolved = cleared;
+    if (sourcePresent) {
+      const beforeIncarnation = selected.incarnation ?? 0;
+      const moved = moveObject(cleared, chosen, 'exile');
+      const exile = tryObject(moved.state, chosen);
+      const incarnation = beforeIncarnation + 1;
+      resolved =
+        exile?.zone === 'exile' && exile.incarnation === incarnation && !exile.token
+          ? withState(
+              moved,
+              updateObject(moved.state, source.oid, (current) => ({
+                ...current,
+                returnFromExileOnDeparture: [
+                  ...(current.returnFromExileOnDeparture ?? []),
+                  { oid: chosen, incarnation, destination: 'hand' as const },
+                ],
+              })),
+            )
+          : moved;
+    }
+    return applyResolutionEffects(
+      resolved,
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      tallyThrough(resolved, 0, pending.tally),
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
   const name = selected.card.name;
   const owner = pending.owner;
   const members = [
@@ -3090,6 +6164,8 @@ export function answerPermanentSacrifice(trace: Trace, oid: ObjectId): Trace {
     );
   }
   const sacrificedPower = plan.chosen[0] === undefined ? 0 : powerOf(cleared.state, plan.chosen[0].oid);
+  const sacrificedToughness =
+    plan.chosen[0] === undefined ? 0 : toughnessOf(cleared.state, plan.chosen[0].oid);
   const sacrificed = sacrificeChosenPermanents(cleared, plan.chosen);
   return applyResolutionEffects(
     sacrificed,
@@ -3102,6 +6178,7 @@ export function answerPermanentSacrifice(trace: Trace, oid: ObjectId): Trace {
       ...pending.tally,
       sacrificedPermanents: (pending.tally.sacrificedPermanents ?? 0) + plan.chosen.length,
       sacrificedPermanentPower: sacrificedPower,
+      sacrificedPermanentToughness: sacrificedToughness,
     },
     pending.deferredTriggers,
     pending.sourceCard,
@@ -3176,17 +6253,19 @@ export function answerProliferate(trace: Trace, answer: ProliferationChoice | nu
   for (const choice of pending.candidates) {
     if (!pending.selected.some((selected) => sameTarget(selected, choice))) continue;
     if (choice.kind === 'player') {
-      current = withState(
-        current,
-        updatePlayer(current.state, choice.player, (seat) => ({
-          ...seat,
-          poison: (seat.poison ?? 0) + 1,
-        })),
-      );
+      const seat = current.state.players[choice.player];
+      if ((seat.poison ?? 0) > 0) {
+        current = givePlayerCounters(current, choice.player, 'poison', 1);
+      }
+      if ((seat.energy ?? 0) > 0) {
+        current = givePlayerCounters(current, choice.player, 'energy', 1);
+      }
     } else {
       const object = lookupObject(current.state.objects, choice.oid)!;
       for (const kind of COUNTER_KINDS) {
-        if (counterCount(object.counters, kind) > 0) current = placeCounters(current, choice.oid, kind, 1);
+        if (counterCount(object.counters, kind) > 0) {
+          current = placeCounters(current, choice.oid, kind, 1, pending.controller);
+        }
       }
     }
   }
@@ -3208,6 +6287,51 @@ function canonicalCardName(name: string): string {
   return name.trim().normalize('NFKC').toLowerCase();
 }
 
+function answerSearchedCardName(
+  cleared: Trace,
+  pending: PendingCardNameChoice,
+  found: ObjectId,
+  name: string,
+): Trace {
+  const printed = lookupObject(cleared.state.objects, found)?.card;
+  const mayPut =
+    printed !== undefined &&
+    printedCardTypes(printed).includes('creature') &&
+    canonicalCardName(printed.name) !== canonicalCardName(name);
+  if (!mayPut) {
+    return applyResolutionEffects(
+      shuffleLibrary(cleared, pending.player),
+      pending.sourceOid,
+      pending.controller,
+      pending.remaining,
+      pending.x,
+      pending.objectToGraveyard,
+      pending.tally,
+      pending.deferredTriggers,
+      pending.sourceCard,
+    );
+  }
+  return searchPause(cleared, {
+    player: pending.controller,
+    libraryOwner: pending.player,
+    cards: [found],
+    destination: 'battlefield',
+    count: 1,
+    reveal: false,
+    mayFail: true,
+    taken: [],
+    sourceOid: pending.sourceOid,
+    ...(pending.sourceCard === undefined ? {} : { sourceCard: pending.sourceCard }),
+    controller: pending.controller,
+    remaining: pending.remaining,
+    x: pending.x,
+    objectToGraveyard: pending.objectToGraveyard,
+    tally: pending.tally,
+    deferredTriggers: pending.deferredTriggers,
+    nameGate: 'put',
+  });
+}
+
 /** Banks one name, then reveals and moves every player's top card together. */
 export function answerCardName(trace: Trace, name: string): Trace {
   const pending = trace.state.pendingCardNameChoice;
@@ -3215,6 +6339,8 @@ export function answerCardName(trace: Trace, name: string): Trace {
   const clearedState = withTurn(trace.state, { awaiting: null, awaitingPlayer: null });
   const { pendingCardNameChoice: _answered, ...withoutPending } = clearedState;
   const cleared = withState(trace, withoutPending);
+  if (pending.searchedCard !== undefined)
+    return answerSearchedCardName(cleared, pending, pending.searchedCard, name);
   const chosen: readonly ChosenCardName[] = [...pending.chosen, { player: pending.player, name }];
   const [next, ...rest] = pending.remainingPlayers;
   if (next !== undefined) {

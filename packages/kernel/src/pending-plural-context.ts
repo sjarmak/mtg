@@ -1,6 +1,6 @@
 /** One source of truth for the effects and targeting source of a staged plural choice. */
 import { effectsForActivatedAbility, isCastable, spellEffectsFor, type Effect } from '@mtg/dsl';
-import { castFaceOf } from './actions';
+import { actionCastFace, castFaceOf } from './actions';
 import type { ProtectionSource } from './keyword-abilities';
 import { currentActivatedAbilityAt } from './layers';
 import type { GameState, PendingPluralTargets } from './state';
@@ -18,11 +18,11 @@ export function pendingPluralContext(state: GameState, pending: PendingPluralTar
     const physical = getObject(state, pending.oid);
     const free = pending.castingCost === 'withoutMana' ? state.pendingFreeCast : undefined;
     const original = free?.oid === pending.oid ? (free.card ?? physical.card) : physical.card;
-    const face = castFaceOf(original, pending.splitFace ?? pending.adventure);
+    const face = castFaceOf(original, actionCastFace(pending));
     const card = face ?? original;
     if (!isCastable(card)) throw new Error('pending plural cast no longer names a castable card');
     return {
-      effects: spellEffectsFor(card, pending.mode ?? null, 'ordinary'),
+      effects: spellEffectsFor(card, pending.mode ?? null, 'ordinary', pending.kicked),
       source: face ?? pending.oid,
     };
   }

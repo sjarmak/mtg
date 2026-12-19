@@ -45,7 +45,13 @@ import {
   tableObjectIds,
 } from '@mtg/kernel';
 import type { CastTargetStage } from '../../src/routes/play/cast';
-import { CAST_BACK_LABEL, castCancelLabel, castLabel, PlayView } from '../../src/routes/play/PlayView';
+import {
+  CAST_BACK_LABEL,
+  castCancelLabel,
+  castInspectLabel,
+  castLabel,
+  PlayView,
+} from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
 import {
   aimablePlayers,
@@ -170,7 +176,10 @@ function slotOf(container: unknown, oid: ObjectId): unknown {
 function pressableKeys(container: unknown): readonly string[] {
   const slots = [...asQuery(container).querySelectorAll('[data-permanent-key]')];
   return slots
-    .filter((slot) => asQuery(slot).querySelector('button.mtg-card') !== null)
+    .filter(
+      (slot) =>
+        asQuery(slot).querySelector('button.mtg-card:not([aria-disabled="true"]):not(:disabled)') !== null,
+    )
     .map(
       (slot) =>
         (slot as { getAttribute(name: string): string | null }).getAttribute('data-permanent-key') ?? '',
@@ -198,19 +207,31 @@ function openCast(cardName: string): Found {
 
 /** The panel's own answers to the open question: every button that is not a way out. */
 function panelAnswers(cardName: string): readonly string[] {
-  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName)]);
+  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName), castInspectLabel(cardName)]);
   return within(openCast(cardName))
     .getAllByRole('button')
-    .map((button) => textOfNode(button))
-    .filter((label) => !controls.has(label));
+    .filter(
+      (button) =>
+        !controls.has(
+          (button as unknown as { getAttribute(name: string): string | null }).getAttribute('aria-label') ??
+            textOfNode(button),
+        ),
+    )
+    .map((button) => textOfNode(button));
 }
 
 /** Press the panel's one remaining answer, which at the payment is the cast itself. */
 function submitCast(cardName: string): void {
-  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName)]);
+  const controls = new Set([CAST_BACK_LABEL, castCancelLabel(cardName), castInspectLabel(cardName)]);
   const action = within(openCast(cardName))
     .getAllByRole('button')
-    .find((button) => !controls.has(textOfNode(button)));
+    .find(
+      (button) =>
+        !controls.has(
+          (button as unknown as { getAttribute(name: string): string | null }).getAttribute('aria-label') ??
+            textOfNode(button),
+        ),
+    );
   if (action === undefined) throw new Error(`no cast to press on ${cardName}`);
   fireEvent.click(action as Parameters<typeof fireEvent.click>[0]);
 }
@@ -237,6 +258,18 @@ function played(
 }
 
 describe('a spell that needs a target puts the table in a targeting state', () => {
+  it('offers targets only on the cards and players, with cancel in the action strip', () => {
+    const table = played(skirmish());
+    clickCard(table.container, oneOf(table.state, LASH.name));
+    expect(within(openCast(LASH.name)).queryByRole('button', { name: /Bot's/ })).toBeNull();
+    expect(asQuery(table.container).querySelector('.mtg-target-bar')).not.toBeNull();
+    clickCard(table.container, oneOf(table.state, DRAKE.name));
+    expect(currentStep(LASH.name)).toBe('Payment');
+    expect(table.onChoose).not.toHaveBeenCalled();
+    submitCast(LASH.name);
+    expect(table.onChoose).toHaveBeenCalledTimes(1);
+  });
+
   it('says so on the mat, and says the opposite when nothing is being aimed', () => {
     const table = played(skirmish());
 
@@ -286,34 +319,34 @@ describe('a spell that needs a target puts the table in a targeting state', () =
 });
 
 describe('an illegal object is visibly inert rather than hidden', () => {
-  it('leaves the card on the table with no control on it', () => {
+  it('keeps the unavailable face on the table without answering a press', () => {
     const table = played(skirmish());
     const mountain = oneOf(table.state, MOUNTAIN.name);
 
     clickCard(table.container, oneOf(table.state, LASH.name));
 
-    // Both halves, because either one alone is a different surface: a face with
-    // no button is inert, and a slot still in the document is the card not
-    // having been hidden. `mtg-bz2.6` asks for exactly this pair — "rather than
-    // hiding unavailable commands, the interface clearly distinguishes currently
-    // legal cards and actions from inactive ones".
-    expect(faceOf(table.container, mountain)).toBeNull();
+    const face = faceOf(table.container, mountain) as {
+      getAttribute(name: string): string | null;
+    };
+    expect(face.getAttribute('aria-disabled')).toBe('true');
+    expect(face.getAttribute('tabindex')).toBe('-1');
+    expect(face.getAttribute('data-interactive')).toBe('false');
     expect(slotOf(table.container, mountain)).not.toBeNull();
+    const before = pressableKeys(table.container);
+    clickCard(table.container, mountain);
+    expect(faceOf(table.container, mountain)).toBe(face);
+    expect(pressableKeys(table.container)).toEqual(before);
+    expect(currentStep(LASH.name)).toBe('Targets');
+    expect(table.onChoose).not.toHaveBeenCalled();
   });
 
-  it('keeps every candidate in the panel, including the ones no card can carry', () => {
+  it('keeps player choices in the strip and card choices on the table', () => {
     const table = played(skirmish());
 
     clickCard(table.container, oneOf(table.state, LASH.name));
 
-    // `anyTarget` reaches both players and the creature, and the panel lists all
-    // three whatever the board does. `mtg-bz2.16` wired the other two aims to
-    // the seats' own pods, so this is no longer a claim about what a board
-    // cannot draw; it is the contract `../../src/routes/play/rail.ts` states —
-    // the board is an added door to the enumeration, never a narrowing of it.
-    // A lane that had moved the question to the table would show one answer
-    // here. Where the pods are pressed is `./aim-off-board.test.ts`.
-    expect(panelAnswers(LASH.name)).toEqual(['you', 'Bot', `Bot's ${DRAKE.name}`]);
+    expect(panelAnswers(LASH.name)).toEqual(['you', 'Bot']);
+    expect(faceOf(table.container, oneOf(table.state, DRAKE.name))).not.toBeNull();
   });
 });
 
@@ -371,20 +404,14 @@ describe('no target choice can produce a post-hoc error', () => {
 
     clickCard(table.container, lash);
 
-    // Every pressable key is either an answer the panel is also offering or the
-    // spell itself. There is no third category, which is what makes an illegal
-    // aim unreachable rather than rejected.
-    const answers = panelAnswers(LASH.name);
+    const legal = seated(table.state).pending!.options.flatMap((option) =>
+      option.type === 'castSpell' && option.oid === lash
+        ? option.targets.flatMap((target) => (target?.kind === 'permanent' ? [target.oid] : []))
+        : [],
+    );
     for (const key of pressableKeys(table.container)) {
       if (key === lash) continue;
-      const label = (
-        asQuery(table.container).querySelector(`[data-permanent-key="${key}"] .mtg-card__name`) as {
-          textContent?: string | null;
-        } | null
-      )?.textContent;
-      expect(answers.some((answer) => label !== null && label !== undefined && answer.includes(label))).toBe(
-        true,
-      );
+      expect(legal).toContain(key);
     }
   });
 });

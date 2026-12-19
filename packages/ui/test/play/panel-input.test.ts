@@ -52,6 +52,7 @@ import { NO_PASS_NOTE } from '../../src/routes/play/pass-key';
 import { PASS_KEY_STATUS_LABEL, PlayView } from '../../src/routes/play/PlayView';
 import type { SeatNames } from '../../src/routes/play/position';
 import { TURN_STOPS_CLOSE_LABEL } from '../../src/routes/play/TurnStops';
+import '../support/dialog';
 
 afterEach(cleanup);
 

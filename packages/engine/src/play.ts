@@ -160,6 +160,7 @@ export interface PlayInteraction {
   readonly seatActions?: readonly SeatMove[];
   /** Absent unless this is an exact incremental attacker declaration. */
   readonly attackers?: PlayAttackers | null;
+  readonly blockers?: { readonly confirm: MoveId | null };
   /** Absent unless the backend proves the source and destination of a card selection. */
   readonly cardSelection?: PlayCardSelection | null;
   /** Absent unless the backend proves how the first selected card is positioned. */

@@ -169,7 +169,11 @@ const MEASURE = `(() => {
     const box = face.getBoundingClientRect();
     clip = Math.max(clip, spellsBox.top - box.top, box.bottom - spellsBox.bottom);
   }
+  const last = row?.querySelector('.mtg-slot[data-slot="hand"]:not([data-empty="true"]):last-child');
+  if (row) row.scrollLeft = row.scrollWidth;
+  const lastHandReachable = last && last.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1;
   return {
+    lastHandReachable,
     handWidth: hand === null ? -1 : round(parseFloat(getComputedStyle(hand).width)),
     handTypeDrawn: hand !== null && drawn(hand.querySelector('.mtg-card__type')),
     worstClipY: round(Math.max(0, clip)),
@@ -180,6 +184,7 @@ const MEASURE = `(() => {
 })()`;
 
 interface Reading {
+  readonly lastHandReachable: boolean;
   readonly handWidth: number;
   readonly handTypeDrawn: boolean;
   readonly worstClipY: number;
@@ -242,7 +247,9 @@ describe('the short table is measured against not having one', () => {
               expect(reading.worstClipY, `${where}: the ${arm} table cuts a permanent out of its row`).toBe(
                 0,
               );
-              expect(reading.handScrollX, `${where}: the ${arm} table sends the hand sideways`).toBe(0);
+              expect(reading.lastHandReachable, `${where}: the ${arm} table reaches the last held card`).toBe(
+                true,
+              );
             }
 
             if (perSide === 4) {

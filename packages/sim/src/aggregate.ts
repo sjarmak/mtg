@@ -60,6 +60,7 @@ export function aggregateOutcomes(runSeed: string, outcomes: readonly GameOutcom
     concede: 0,
     turnLimit: 0,
     commanderDamage: 0,
+    mandatoryLoop: 0,
     boardCap: 0,
   };
   const turns: number[] = [];

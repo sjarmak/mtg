@@ -28,24 +28,20 @@ describe('rollForFirst', () => {
     expect(winners).toEqual(new Set([0, 1]));
   });
 
-  it('finds a seed that ties at least once and narrates the tie', () => {
+  it('finds a seed that ties at least once and names only the starting player', () => {
     let tied = null;
     for (let n = 0; n < 2000 && tied === null; n += 1) {
       const roll = rollForFirst(`tie-${String(n)}`);
       if (roll.rounds.length > 1) tied = roll;
     }
     expect(tied).not.toBeNull();
-    expect(openingRollText(tied!, ['You', 'Bot'])).toMatch(/after (one tie|\d+ ties) and/);
+    expect(openingRollText(tied!, ['You', 'Bot'])).toMatch(/^(You play|Bot plays) first$/);
   });
 });
 
 describe('openingRollText', () => {
   it('speaks to the human in the second person and of the bot in the third', () => {
-    expect(openingRollText({ rounds: [[17, 4]], winner: 0 }, ['You', 'Bot'])).toBe(
-      'You won the die roll 17 to 4 and play first.',
-    );
-    expect(openingRollText({ rounds: [[3, 12]], winner: 1 }, ['You', 'Bot'])).toBe(
-      'Bot won the die roll 12 to 3 and plays first.',
-    );
+    expect(openingRollText({ rounds: [[17, 4]], winner: 0 }, ['You', 'Bot'])).toBe('You play first');
+    expect(openingRollText({ rounds: [[3, 12]], winner: 1 }, ['You', 'Bot'])).toBe('Bot plays first');
   });
 });

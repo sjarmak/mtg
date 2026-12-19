@@ -1,6 +1,6 @@
 # MTG Set Generation & Playing Lab — Design Brief
 
-Status: goal-of-record, grilled and locked 2026-08-09. Engine strategy decided same day on prior-art evidence — see `docs/research/decision-synthesis.md`.
+The original product goals date to August 2026. See [ADR-0001 §13](adr/0001-engine-strategy.md#13-retiring-forge) for the updated engine direction. The research synthesis records the original decision.
 
 ## Vision
 
@@ -28,7 +28,7 @@ Flagship validation: a full set with custom art, designed, playtested, drafted, 
 
 | Decision | Ruling |
 |---|---|
-| Rules engine strategy | **Build-first hybrid** (decided 2026-08-09, `docs/research/decision-synthesis.md`): custom strict-TS event-sourced kernel + typed mechanics DSL as the core; Forge at arm's length as parity oracle, DSL transpile/export target, and early human play surface; XMage/Argentum (both MIT) mined as reference designs for layers/replacement subsystems; LLM referee scoped to framed schema-constrained rulings, kernel owns all state; symmetric pre-committed kill-tests (TS throughput threshold → native-core escape hatch; kernel velocity stall at the CR 613 cliff → Forge-bridge fallback with DSL/validators surviving) |
+| Rules engine strategy | Migrate each activity to the typed DSL and deterministic TypeScript kernel. Keep existing Forge routes until their replacements qualify. See [ADR-0001 §13](adr/0001-engine-strategy.md#13-retiring-forge). |
 | Rules modifiability | Staged: parameterized variants/formats first; deep modification (new zones, turn structure, resources) via engine extension points second |
 | Stack | Strict TypeScript for engine/sim/agents/UI; Python for the image pipeline; native core only if sim scale demands it |
 | First vertical slice | Thin end-to-end loop: tiny mechanic subset, set-gen → deck build → bot-vs-bot game → playability metrics |

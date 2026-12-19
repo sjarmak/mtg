@@ -37,7 +37,7 @@ describe('backend automatic mana payment in a real browser', () => {
             islandTapped: document.querySelector('[data-permanent-key="browser:island:61"]')?.getAttribute('data-tapped') ?? null,
           }))()`,
           'backend automatic payment',
-          '[data-permanent-key="browser:florahedron:59"]',
+          '[data-slot="play"][data-permanent-key="browser:florahedron:59"]',
         );
         const outcome = measured as unknown as Outcome;
         expect(outcome.moves).toEqual(['opaque-cast-florahedron', 'opaque-use-island']);

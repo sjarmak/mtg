@@ -437,7 +437,9 @@ export function costPips(cost: ManaCost): readonly PipSpec[] {
   const hybridSymbols = hybridPips(cost);
   const colored = fixedPips.reduce((sum, [, count]) => sum + count, 0);
   const hybrid = hybridSymbols.reduce((sum, [, count]) => sum + count, 0);
-  if (cost.hasX) pips.push({ kind: 'variable' });
+  if (cost.hasX) {
+    for (let index = 0; index < (cost.xSymbols ?? 1); index += 1) pips.push({ kind: 'variable' });
+  }
   if (cost.generic > 0 || (!cost.hasX && colored === 0 && hybrid === 0)) {
     pips.push({ kind: 'generic', amount: cost.generic });
   }

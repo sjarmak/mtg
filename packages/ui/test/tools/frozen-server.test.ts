@@ -284,7 +284,6 @@ describe('the frozen UI server', () => {
       ['POST', '/design-api/brief/validate', 'design'],
       ['GET', '/design-api/vocabulary', 'design'],
       ['GET', '/deck-api/sets?probe=1', 'deck'],
-      ['GET', '/feedback-api/status', 'feedback'],
       ['POST', '/curation-api/preference', 'curation'],
     ];
     for (const [method, path, helper] of asked) {

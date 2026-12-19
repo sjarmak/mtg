@@ -20,6 +20,7 @@ import type { PrintedPage } from '../routes/printed/page';
 import type { PreconLanPlay } from '../routes/printed/lan-precon';
 import type { GatewayReadiness } from '../net/gateway-readiness';
 import type { PrintedSelectionState } from '../routes/printed/use-printed-format';
+import type { NativeConstructedLaunch } from '../routes/printed/PrintedPreconRoute';
 
 /** The Play section the route is on; any other mode reads as the default. */
 export function playSub(route: UiRoute): PlayFormat {
@@ -35,7 +36,7 @@ export function playSub(route: UiRoute): PlayFormat {
  * rules variant rather than by the page.
  */
 export function playPrintedPage(sub: PlayFormat): PrintedPage {
-  return sub === 'momir' ? 'constructed' : sub;
+  return sub === 'momir' || sub === 'battle-box' ? 'constructed' : sub;
 }
 
 export interface PlayOpponentProps {
@@ -133,6 +134,7 @@ export function printedSelection(
   onPlayingChange?: (playing: boolean) => void,
   lanPlay?: PreconLanPlay,
   gatewayReadiness?: GatewayReadiness,
+  nativeConstructed?: NativeConstructedLaunch,
 ): ReactElement {
   return createElement(PrintedSelectionRoute, {
     state: printed.state,
@@ -145,5 +147,6 @@ export function printedSelection(
     ...(onPlayingChange === undefined ? {} : { onPlayingChange }),
     ...(lanPlay === undefined ? {} : { lanPlay }),
     ...(gatewayReadiness === undefined ? {} : { gatewayReadiness }),
+    ...(nativeConstructed === undefined ? {} : { nativeConstructed }),
   });
 }

@@ -93,6 +93,30 @@ describe('reading the staged collation', () => {
     expect(read.collation.boosters.map((booster) => booster.weight)).toEqual([3, 1]);
   });
 
+  it('opens Sealed packs with every color when the printed sheet guarantees it', () => {
+    const monoCommons = SET.filter((card) => card.rarity === 'common' && card.colors.length === 1);
+    const read = readStagedCollation(
+      document({
+        sheets: [
+          { name: 'common', weights: weights(monoCommons.map((card) => card.id)), balanceColors: true },
+        ],
+        boosters: [{ weight: 1, contents: { common: 5 } }],
+      }),
+      SET,
+    );
+    if (read.kind !== 'ready') throw new Error('expected a dealable color-balanced sheet');
+    const pool = openSealed(SET, 'staged/color-balance', { collation: read.collation }).pool;
+    expect(pool).toHaveLength(30);
+    for (let offset = 0; offset < pool.length; offset += 5) {
+      expect(
+        pool
+          .slice(offset, offset + 5)
+          .map((card) => card.colors.join(''))
+          .sort(),
+      ).toEqual(['B', 'G', 'R', 'U', 'W']);
+    }
+  });
+
   // The state every ordinary set is in, and the whole of what this change does
   // to one: nothing. `@mtg/setgen`'s own fixture carries no reduction block.
   it('reads no collation off an ordinary generated set, so it deals as it always did', () => {
@@ -244,7 +268,7 @@ describe('the basic lands a printing collates', () => {
     expect(markup).not.toContain(COLLATION_UNUSABLE_TITLE);
     // The chooser is what is left, alone at the top of the page, which is the
     // point of taking the note off it.
-    expect(markup).toContain('Generate sealed pool');
+    expect(markup).toContain('New sealed');
   });
 });
 

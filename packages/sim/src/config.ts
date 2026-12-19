@@ -440,6 +440,12 @@ export const DEFAULT_GRANTED_KEYWORD_ABILITY_VALUE: Readonly<Record<GrantableKey
   shroud: 1.8,
   hexproof: 1.9,
   intimidate: 0.9,
+  fear: 0.9,
+  infect: 1.0,
+  undying: 1.4,
+  shadow: 1.0,
+  skulk: 0.6,
+  horsemanship: 1.4,
 };
 
 /** A conditional evasion grant, below the unconditional flying baseline. */
@@ -492,6 +498,9 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   selfPutIntoGraveyardFromBattlefield: 0.5,
   selfPutIntoGraveyardFromAnywhere: 0,
   enchantedCreatureDies: 0.5,
+  enchantedPermanentLeavesBattlefield: 0.5,
+  selfPutIntoGraveyardFromLibrary: 0.1,
+  oneOrMoreControlledCreaturesAttack: 0.8,
   enchantedLandBecomesTapped: 1.0,
   // Unmeasured. It needs another object to aim at this source and is therefore
   // no more reliable than a block trigger when a bot values an immediate cast.
@@ -502,12 +511,15 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   controlledCreatureAttacksAlone: 1.0,
   selfAttacksAlone: 1.0,
   selfAndThreeOthersAttack: 0.8,
+  selfAndTwoOthersAttack: 0.8,
+  selfBecomesUntapped: 0.8,
   // Priced with `selfAttacks`: it needs the source to attack or block and then
   // to survive to the damage step, which is strictly more than attacking, but
   // it also fires on defense. No sweep has measured it.
   selfDealsCombatDamageToCreature: 0.9,
   beginningOfYourUpkeep: 0.85,
   beginningOfEachPlayersUpkeep: 0.85,
+  beginningOfEachPlayersDrawStep: 0,
   beginningOfYourEndStep: 0.85,
   // The same 0.85 rather than a doubled one. This table is what a *cast*
   // decision is worth, and the extra firings this condition buys land on the
@@ -515,6 +527,9 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // what to play right now. `DEFAULT_TRIGGER_FIRE_COUNT` in `@mtg/deckbuild` is
   // the table that counts firings, and it does double it.
   beginningOfEndStep: 0.85,
+  selfBecomesMonstrous: 0.7,
+  selfBecomesRenowned: 0.7,
+  controlledCreatureBecomesRenowned: 0.7,
   anotherControlledPermanentEnters: 0.6,
   controlledLandEnters: 0.6,
   // A graveyard-source return should not make the card look better while the
@@ -526,6 +541,7 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   anotherCreatureEnters: 0.65,
   controlledCreatureDies: 0.5,
   youCastSpell: 0.55,
+  youCastThisSpell: 1,
   // Unmeasured heuristic for this authored-only condition.
   youCastSpellTargetingSelf: 0.35,
   youCastInstantOrSorcery: 0.4,
@@ -539,6 +555,36 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // The attached host can supply either combat event. Kept at the attack
   // trigger's ceiling until a sweep measures an exact Aura carrying it.
   enchantedCreatureAttacksOrBlocks: 1.0,
+  enchantedCreatureAttacks: 1.0,
+  enchantedCreatureBlocks: 0.8,
+  enchantedCreatureIsDealtDamage: 0.9,
+  enchantedPlayerUpkeep: 1.0,
+  enchantedPlayerCastsInstantOrSorcery: 0.8,
+  selfTransformsInto: 0.8,
+  selfEntersOrTransformsInto: 1.2,
+  aPlayerLosesTheGame: 0.1,
+  subtypeCreatureDealsDamageToYou: 0.3,
+  creatureEntersFromYourGraveyard: 0.5,
+  selfSacrificed: 0.4,
+  selfIsCycled: 0.6,
+  youExertACreature: 0.6,
+  enchantedPermanentBecomesTapped: 0.8,
+  combatDamageDealtToYouOrPlaneswalkerYouControl: 0.6,
+  opponentDealtDamageBySpellOrPlaneswalkerYouControl: 0.6,
+  permanentDealsDamageToYou: 0.6,
+  opponentCastsSpell: 0.7,
+  youSacrificeAnotherPermanent: 0.5,
+  artifactPutIntoOpponentGraveyardFromBattlefield: 0.4,
+  nontokenCreatureDies: 0.6,
+  nontokenCreaturePutIntoYourGraveyardFromBattlefield: 0.5,
+  opponentLandEnters: 0.7,
+  equippedCreatureBecomesBlocked: 0.5,
+  equipmentBecomesUnattached: 0.1,
+  aPlayerCastsInstantOrSorceryTargetingSingleSubtype: 0.3,
+  equippedCreatureDealsCombatDamageToPlayer: 0.9,
+  equippedCreatureIsDealtDamage: 0.5,
+  equippedCreatureDies: 0.5,
+  equippedCreatureAttacksAlone: 0.45,
   // Same cast-time reliability as the unqualified block for an ordinary
   // creature. Its per-pair multiplicity matters only after another effect
   // grants extra blocks, which an isolated-card score cannot assume.
@@ -548,6 +594,9 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // on the attacking half of the same event as well, so a deck reaches it from
   // both sides of combat. No sweep has measured it.
   selfBlocksOrIsBlockedByGreaterPower: 0.6,
+  // The unqualified pairing fires wherever the greater-power one does and more
+  // often, so it sits above it. No sweep has measured it.
+  selfBlocksOrIsBlockedByCreature: 0.7,
   youGainLife: 0.45,
   // A cast-time estimate only. The source needs a later draw event and the bot
   // cannot infer a draw engine from the isolated ability, so it stays below the
@@ -561,6 +610,8 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // the first of those, so the premium over `selfAttacks` is the tail rather
   // than a second full payment. No sweep has measured it.
   selfEntersOrAttacks: 1.3,
+  // A mill-payoff trigger that fires on the controller's own mills only; unmeasured.
+  youCreatureCardsPutIntoGraveyardFromLibrary: 0.5,
   // The M11 artifact cycle, priced under `youCastSpell` and above nothing in
   // particular: it fires on either player's spells, which is strictly more
   // events than `youCastSpell` sees, but each firing pays one life and a bot
@@ -575,17 +626,56 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   // not carry at all, which is a narrower requirement than the source merely
   // being attacked into. Unmeasured.
   opponentDealtNoncombatDamage: 0.3,
+  opponentDealtDamageByControlledSource: 0.3,
   // Priced under `anotherControlledCreatureEnters`, which is the same event
   // with the power clause dropped: strictly fewer arrivals qualify, so it is
   // worth strictly less to a bot with an unbuilt board. Unmeasured.
   anotherControlledCreatureWithPowerThreeOrGreaterEnters: 0.35,
+  controlledCreatureWithPowerFourOrGreaterEnters: 0.35,
+  anotherControlledCreatureSubtypeEnters: 0.2,
   // Unmeasured. It needs an opposing discard effect, a narrower setup than a
   // controller draw, so it sits just under `youDrawCard` until a sweep carries
   // an exact discard-punisher deck.
   opponentDiscardsCard: 0.4,
+  aPlayerTapsLandForMana: 0,
   selfPlusOnePlusOneCounterRemoved: 0,
   creatureAttacksYouOrPlaneswalkerYouControl: 0,
   selfIsDealtDamage: 0,
+  selfEntersFromGraveyard: 0.1,
+  selfBecomesBlockedByCreature: 0.3,
+  selfAttacksOrBlocks: 0.6,
+  controlledCreatureAttacks: 0.8,
+  opponentLosesLife: 0.6,
+  controlledCreatureBecomesTargetOfInstantOrSorcerySpell: 0.3,
+  equippedCreatureAttacks: 0.5,
+  enchantedCreatureBecomesTargetOfSpell: 0.2,
+  selfDiesDuringCombat: 0,
+  opponentShufflesLibrary: 0,
+  enchantedPermanentPutIntoGraveyard: 0,
+  beginningOfEnchantedPermanentsControllersUpkeep: 0,
+  landWithLinkedExileNameEntersUnderOpponent: 0,
+  youTapLandForMana: 0,
+  opponentTapsLandForMana: 0,
+  landAbilityAddsChosenColorMana: 0,
+  youCastPhyrexianSpell: 0,
+  youAreDealtDamage: 0,
+  youBecomeTargetOfSpell: 0,
+  opponentSacrificesNontokenPermanent: 0,
+  playerSacrificesCreature: 0,
+  playerCastsSpellOfChosenColor: 0,
+  creatureWithFlyingAttacks: 0,
+  oneOrMoreCreaturesAttack: 0,
+  controlledCreatureWithPowerAtMostAttacks: 0,
+  controlledSpellOrAbilityCountersSpell: 0,
+  cardPutIntoYourGraveyardFromAnywhere: 0,
+  cardPutIntoOpponentsGraveyardFromAnywhere: 0,
+  controlledSourceDealsDamageToOpponent: 0,
+  selfDealsDamageToOpponent: 0,
+  controlledCreatureDealsCombatDamageToCreature: 0,
+  beginningOfEachOpponentsEndStep: 0,
+  beginningOfEachPlayersEndStep: 0,
+  enchantedCreatureDealsCombatDamageToPlayer: 0,
+  controlledInstantOrSorcerySameNameInGraveyard: 0,
 };
 
 /**

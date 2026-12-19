@@ -104,3 +104,64 @@ describe('closed cycling DSL', () => {
       expect(safeParseCard({ ...shell, abilities: [changed] }).ok).toBe(false);
   });
 });
+
+describe('closed typecycling DSL', () => {
+  const search = (filter: object, extra: object = {}) => ({
+    kind: 'searchLibrary',
+    filter,
+    destination: 'hand',
+    reveal: true,
+    ...extra,
+  });
+  const typecycling = (effect: object, cost: object = { mana: mana({ generic: 1 }), discardSelf: true }) => ({
+    kind: 'activated',
+    activationZone: 'hand',
+    cost,
+    effects: [effect],
+  });
+  const withAbility = (ability: object) => ({ ...shell, abilities: [ability] });
+
+  it.each([
+    ['Plainscycling', { subtypes: ['Plains'] }, 'a Plains card'],
+    ['Islandcycling', { subtypes: ['Island'] }, 'an Island card'],
+    ['Swampcycling', { subtypes: ['Swamp'] }, 'a Swamp card'],
+    ['Mountaincycling', { subtypes: ['Mountain'] }, 'a Mountain card'],
+    ['Forestcycling', { subtypes: ['Forest'] }, 'a Forest card'],
+    ['Basic landcycling', { cardTypes: ['land'], supertypes: ['basic'] }, 'a basic land card'],
+  ])('prints %s with its reminder', (word, filter, phrase) => {
+    const card = parseCard(withAbility(typecycling(search(filter))));
+    expect(renderOracleText(card)).toBe(
+      `You gain 3 life.\n${word} {1} ({1}, Discard this card: Search your library for ${phrase}, reveal it, put it into your hand, then shuffle.)`,
+    );
+  });
+
+  it.each([
+    ['a land type no typecycling word names', search({ subtypes: ['Gate'] })],
+    ['an unrevealed search', search({ subtypes: ['Plains'] }, { reveal: undefined })],
+    ['a search to the battlefield', search({ subtypes: ['Plains'] }, { destination: 'battlefield' })],
+    ['a search for two cards', search({ subtypes: ['Plains'] }, { count: 2 })],
+    ['a nonbasic land search', search({ cardTypes: ['land'] })],
+  ])('refuses a hand activation with %s', (_label, effect) => {
+    const result = safeParseCard(withAbility(typecycling(effect)));
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.violations).toContainEqual(
+        expect.objectContaining({ code: 'ABILITY_ILLEGAL_ON_CARD_TYPE' }),
+      );
+  });
+
+  it('refuses a typecycling search followed by another effect', () => {
+    const ability = typecycling(search({ subtypes: ['Plains'] }));
+    const extra = { kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } };
+    expect(safeParseCard(withAbility({ ...ability, effects: [...ability.effects, extra] })).ok).toBe(false);
+  });
+
+  it('refuses a typecycling cost that taps, sacrifices or pays X', () => {
+    for (const cost of [
+      { mana: mana({ generic: 1 }), discardSelf: true, tapSelf: true },
+      { mana: mana({ generic: 1 }), discardSelf: true, sacrificeSelf: true },
+      { mana: mana({ hasX: true }), discardSelf: true },
+    ])
+      expect(safeParseCard(withAbility(typecycling(search({ subtypes: ['Plains'] }), cost))).ok).toBe(false);
+  });
+});

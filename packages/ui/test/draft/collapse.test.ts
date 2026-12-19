@@ -163,7 +163,7 @@ describe('the card viewer', () => {
     fireEvent.click(open);
 
     expect(viewerBody(root)).not.toBeNull();
-    expect(root.querySelector('.mtg-rail__tabs')).not.toBeNull();
+    expect(root.querySelector('.mtg-rail__tabs')).toBeNull();
     expect(root.querySelector('.mtg-work')?.getAttribute('data-rail')).toBe('split');
     expect(readStored(VIEWER_COLLAPSE_KEY)).toBe('open');
   });

@@ -46,6 +46,7 @@ import {
   planeswalker,
 } from './cards';
 import { apply, oidOf } from './helpers';
+import { onlyObject, retype, withContinuous } from './continuous-helpers';
 
 /** `Destroy target artifact.` (M11) */
 const SMELT = instant(
@@ -277,6 +278,49 @@ describe('a destroy that resolves onto an artifact creature', () => {
     expect(lookupObject(after.objects, oidOf(state, 'Juggernaut'))?.zone).toBe('graveyard');
     expect(lookupObject(after.objects, oidOf(state, 'Runeclaw Bear'))?.zone).toBe('battlefield');
   });
+});
+
+it.each([0, 1] as const)('excludes current subtypes at cast and resolution from seat %d', (seat) => {
+  const other = opponentOf(seat);
+  const spell = instant('Test Subtype Exclusion', [
+    { kind: 'destroyPermanent', target: { kind: 'targetCreature', filter: { excludeSubtypes: ['Spirit'] } } },
+  ]);
+  const start = scenario({
+    active: seat,
+    hands: seat === 0 ? [[spell], []] : [[], [spell]],
+    battlefield: [
+      { card: PLAINS, controller: seat },
+      { card: creature('Test Ordinary Body', 2, 2, { subtypes: ['Elf'] }), controller: seat },
+      { card: creature('Test Mixed Body', 2, 2, { subtypes: ['Elf', 'Spirit'] }), controller: other },
+      {
+        card: creature('Test Changeling Body', 2, 2, { keywordAbilities: [{ kind: 'changeling' }] }),
+        controller: other,
+      },
+    ],
+  }).state;
+  const ordinary = permanentNamed(start, 'Test Ordinary Body');
+  const mixed = permanentNamed(start, 'Test Mixed Body');
+  const changing = permanentNamed(start, 'Test Changeling Body');
+  const cast = (target: typeof ordinary) => ({
+    type: 'castSpell' as const,
+    player: seat,
+    oid: start.players[seat].hand[0]!,
+    targets: [target],
+  });
+  expect(targetChoicesFor(start, spell, seat)).toEqual([[ordinary]]);
+  expect(validateAction(start, cast(mixed))).not.toBeNull();
+  expect(validateAction(start, cast(changing))).not.toBeNull();
+  const stacked = reduce(start, cast(ordinary)).state;
+  for (const change of [{}, { addSubtypes: ['Spirit'] }, { removeTypes: ['creature'] as const }]) {
+    const changed = withContinuous(stacked, [retype(onlyObject(ordinary.oid), change)]);
+    const passed = reduce(changed, { type: 'passPriority', player: seat }).state;
+    const done = reduce(passed, { type: 'passPriority', player: other });
+    const becameIllegal = Object.keys(change).length > 0;
+    expect(done.events.some((event) => event.type === 'spellFizzled')).toBe(becameIllegal);
+    expect(lookupObject(done.state.objects, ordinary.oid)?.zone).toBe(
+      becameIllegal ? 'battlefield' : 'graveyard',
+    );
+  }
 });
 
 describe('a color filter on the creature space', () => {

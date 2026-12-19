@@ -35,29 +35,39 @@
  * it goes, so answering the bottom-most unanswered entry first is that sequence
  * read back off the stack.
  */
-import type { Effect, StateTriggeredAbility, TriggeredAbility } from '@mtg/dsl';
+import type { Effect, ExertOnAttackAbility, StateTriggeredAbility, TriggeredAbility } from '@mtg/dsl';
 import {
   effectChoosesTarget,
   effectsForTriggeredAbility,
   hasTarget,
   isModalTriggeredAbility,
-  isLiteralAmount,
   isGuildFeudAbility,
+  isReturnOwnedCreatureUnlessOpponentPaysLifeAbility,
   isMultipleTargetSpec,
   isOptionalTrigger,
   isReturnAnotherCreatureOrSacrificeSelfAbility,
-  targetMinimumOf,
   triggerChoosesTargets,
 } from '@mtg/dsl';
 import { stackedAbilityAt, stackEntryTargetingController } from './abilities';
 import type { ObjectId } from './ids';
-import { pluralTargetMinimum } from './plural-targets';
+import { allocationTotal, pluralTargetMinimum } from './plural-targets';
 import type { GameState, StackEntry, Target } from './state';
-import { everySlotHasAChoice, multipleTargetCandidates, targetChoicesForEffects, targetSlotEffect } from './target-choices';
+import {
+  everySlotHasAChoice,
+  multipleTargetCandidates,
+  targetChoicesForEffects,
+  targetSlotEffect,
+} from './target-choices';
 import type { Trace } from './trace';
 import { multiTargetIncarnationsOf, targetIncarnationsOf } from './target-incarnations';
 import { emit, withState } from './trace';
 import { lookupObject } from './object-table';
+import { REFLEXIVE_DESTROY_EFFECTS } from './reflexive-destroy';
+
+/** Synthetic single-creature targeting spec for CR 702.55a Haunt triggers. */
+export const HAUNT_TARGET_EFFECTS: readonly Effect[] = [
+  { kind: 'tapPermanent', target: { kind: 'targetCreature' } },
+];
 
 /**
  * One stack entry, the printed trigger it came from, and the permanent that
@@ -69,7 +79,7 @@ import { lookupObject } from './object-table';
  */
 export interface TriggerOnStack {
   readonly entry: StackEntry;
-  readonly ability: TriggeredAbility | StateTriggeredAbility;
+  readonly ability: TriggeredAbility | StateTriggeredAbility | ExertOnAttackAbility | null;
   readonly source: ObjectId;
   /** Index into the source card values retained by the stack entry. */
   readonly index: number;
@@ -95,9 +105,79 @@ export interface TriggerOnStack {
 export function triggerOf(state: GameState, entry: StackEntry): TriggerOnStack | null {
   const ability = entry.ability;
   if (ability === null) return null;
+  if (entry.reflexiveDestroy === true)
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: REFLEXIVE_DESTROY_EFFECTS,
+    };
+  if (entry.haunt !== undefined)
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: HAUNT_TARGET_EFFECTS,
+    };
+  if (entry.soulshift !== undefined)
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: [
+        {
+          kind: 'returnFromGraveyard',
+          destination: 'hand',
+          target: {
+            kind: 'targetCardInYourGraveyard',
+            filter: { subtypes: ['Spirit'], maxManaValue: entry.soulshift.count },
+          },
+        },
+      ],
+    };
+  if (entry.mentor !== undefined)
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: [
+        {
+          kind: 'putCounters',
+          counter: 'plusOnePlusOne',
+          count: 1,
+          target: {
+            kind: 'targetCreature',
+            excludeSource: true,
+            filter: { combat: 'attacking', maxPower: entry.mentor.maxPower },
+          },
+        },
+      ],
+    };
+  if (entry.graftEntered !== undefined)
+    return {
+      entry,
+      ability: null,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: [],
+    };
   const printed = stackedAbilityAt(state, entry);
-  if (printed === undefined || (printed.kind !== 'triggered' && printed.kind !== 'stateTriggered'))
-    return null;
+  if (printed === undefined) return null;
+  if (printed.kind === 'exertOnAttack') {
+    if (printed.effects.length === 0) return null;
+    return {
+      entry,
+      ability: printed,
+      source: ability.sourceOid,
+      index: ability.index,
+      effects: printed.effects,
+    };
+  }
+  if (printed.kind !== 'triggered' && printed.kind !== 'stateTriggered') return null;
   return {
     entry,
     ability: printed,
@@ -137,14 +217,20 @@ function triggersAwaitingTargets(state: GameState): readonly TriggerOnStack[] {
     const pending = triggerOf(state, entry);
     if (pending === null) continue;
     const choosesTargets =
-      (isModalTriggeredAbility(pending.ability)
+      (pending.ability === null ||
+      (pending.ability.kind !== 'exertOnAttack' && isModalTriggeredAbility(pending.ability))
         ? pending.effects.some((effect) => effectChoosesTarget(effect))
         : triggerChoosesTargets(pending.ability)) ||
       pending.effects.some(
         (effect) => effect.kind === 'flipCoin' && effectChoosesTarget(targetSlotEffect(effect)),
       );
     if (!choosesTargets) continue;
-    const targetSlots = isGuildFeudAbility(pending.ability) ? 1 : pending.effects.length;
+    const targetSlots =
+      pending.ability !== null &&
+      (isGuildFeudAbility(pending.ability) ||
+        isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(pending.ability))
+        ? 1
+        : pending.effects.length;
     if (entry.targets.length >= targetSlots) continue;
     awaiting.push(pending);
   }
@@ -167,7 +253,13 @@ export function triggerAwaitingTargets(state: GameState): TriggerOnStack | null 
 function triggersAwaitingMode(state: GameState): readonly TriggerOnStack[] {
   return state.stack.flatMap((entry) => {
     const pending = triggerOf(state, entry);
-    return pending !== null && isModalTriggeredAbility(pending.ability) && entry.mode === null ? [pending] : [];
+    return pending !== null &&
+      pending.ability !== null &&
+      pending.ability.kind !== 'exertOnAttack' &&
+      isModalTriggeredAbility(pending.ability) &&
+      entry.mode === null
+      ? [pending]
+      : [];
   });
 }
 
@@ -181,9 +273,34 @@ export function triggerAwaitingMode(state: GameState): TriggerOnStack | null {
  * player choose a mode only if every target it needs has a legal choice.
  */
 export function legalTriggerModes(state: GameState, pending: TriggerOnStack): readonly number[] {
-  if (!isModalTriggeredAbility(pending.ability)) return [];
+  if (
+    pending.ability === null ||
+    pending.ability.kind === 'exertOnAttack' ||
+    !isModalTriggeredAbility(pending.ability)
+  )
+    return [];
+  if (pending.ability.modeRange !== undefined) {
+    const range = pending.ability.modeRange;
+    const modes = pending.ability.modes;
+    const legal: number[] = [];
+    for (let mask = 0; mask < 2 ** modes.length; mask += 1) {
+      const selected = modes.filter((_, index) => (mask & (1 << index)) !== 0);
+      if (selected.length < range.min || selected.length > range.max) continue;
+      const combined = selected.flatMap((entry) => entry.effects);
+      if (combined.length === 0 || triggerHasLegalTargets(state, { ...pending, effects: combined })) {
+        legal.push(mask);
+      }
+    }
+    return legal;
+  }
+  const alreadyChosen =
+    pending.ability.chooseOneNotYetChosen === true
+      ? (lookupObject(state.objects, pending.source)?.chosenTriggerModes?.[pending.index] ?? [])
+      : [];
   return pending.ability.modes.flatMap((mode, index) =>
-    triggerHasLegalTargets(state, { ...pending, effects: mode.effects }) ? [index] : [],
+    !alreadyChosen.includes(index) && triggerHasLegalTargets(state, { ...pending, effects: mode.effects })
+      ? [index]
+      : [],
   );
 }
 
@@ -217,7 +334,11 @@ export function optionalTriggerOnTop(state: GameState): TriggerOnStack | null {
   if (entry === undefined) return null;
   const pending = triggerOf(state, entry);
   return pending !== null &&
-    (isOptionalTrigger(pending.ability) || isReturnAnotherCreatureOrSacrificeSelfAbility(pending.ability))
+    (pending.entry.graftEntered !== undefined ||
+      (pending.ability !== null &&
+        (isOptionalTrigger(pending.ability) ||
+          (pending.ability.kind === 'exertOnAttack' && pending.ability.optionalTrigger === 'you') ||
+          isReturnAnotherCreatureOrSacrificeSelfAbility(pending.ability))))
     ? pending
     : null;
 }
@@ -234,7 +355,11 @@ export function triggerTargetChoices(
   state: GameState,
   pending: TriggerOnStack,
 ): readonly (readonly (Target | null)[])[] {
-  if (isGuildFeudAbility(pending.ability)) {
+  if (
+    pending.ability !== null &&
+    (isGuildFeudAbility(pending.ability) ||
+      isReturnOwnedCreatureUnlessOpponentPaysLifeAbility(pending.ability))
+  ) {
     return targetChoicesForEffects(
       state,
       [{ kind: 'revealHand', target: { kind: 'targetOpponent' } }],
@@ -251,6 +376,7 @@ export function triggerTargetChoices(
     lookupObject(state.objects, pending.source)?.zone === 'battlefield'
       ? pending.source
       : (pending.entry.sourceCharacteristics ?? pending.source),
+    pending.source,
   );
 }
 
@@ -269,16 +395,15 @@ export function triggerHasLegalTargets(state: GameState, pending: TriggerOnStack
       : (pending.entry.sourceCharacteristics ?? pending.source);
   for (const effect of pending.effects) {
     if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) continue;
-    if (
-      effect.kind === 'dealDamage' &&
-      effect.division?.kind === 'asYouChoose' &&
-      (!isLiteralAmount(effect.amount) || targetMinimumOf(effect.target) > effect.amount)
-    ) {
-      return false;
+    if (effect.kind === 'dealDamage' && effect.division?.kind === 'asYouChoose') {
+      const total = allocationTotal(effect, pending.entry.x);
+      if (total === null || pluralTargetMinimum(effect, pending.entry.x) > total) {
+        return false;
+      }
     }
     if (
       multipleTargetCandidates(state, effect, stackEntryTargetingController(state, pending.entry), source)
-        .length < pluralTargetMinimum(effect)
+        .length < pluralTargetMinimum(effect, pending.entry.x)
     ) {
       return false;
     }

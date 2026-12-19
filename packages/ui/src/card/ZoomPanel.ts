@@ -45,10 +45,10 @@
  * `aria-hidden`, because the thing it is beside already carries the card's name
  * and its detail text. Without it a screen reader reads every card twice.
  */
-import { createElement } from 'react';
+import { createElement, memo } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
-import { Card } from './Card';
+import { Card, sameCardArt, sameFaceStats } from './Card';
 import type { FaceStats } from './Card';
 import type { CardArt } from './ArtSlot';
 
@@ -65,7 +65,7 @@ export interface ZoomPanelProps {
   readonly stats?: FaceStats;
 }
 
-export function ZoomPanel(props: ZoomPanelProps): ReactElement {
+function ZoomPanelView(props: ZoomPanelProps): ReactElement {
   const stats = props.stats;
   return createElement(
     'div',
@@ -78,3 +78,9 @@ export function ZoomPanel(props: ZoomPanelProps): ReactElement {
     }),
   );
 }
+
+export const ZoomPanel = memo(
+  ZoomPanelView,
+  (prev, next) =>
+    prev.card === next.card && sameCardArt(prev.art, next.art) && sameFaceStats(prev.stats, next.stats),
+);

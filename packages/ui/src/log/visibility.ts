@@ -130,8 +130,13 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'damagePrevented':
     case 'replacementApplied':
     case 'countersChanged':
+    case 'countersPlaced':
     case 'battleDefeated':
     case 'freeCastDeclined':
+    case 'cardSuspended':
+    case 'cardForetold':
+    case 'creatureExploited':
+    case 'timeCounterRemoved':
     case 'counterRemoved':
     case 'lifeChanged':
     case 'continuousEffectAdded':
@@ -140,6 +145,10 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'controlEffectAdded':
     case 'subtypeAdded':
     case 'keywordGranted':
+    case 'protectionGranted':
+    case 'playerProtectionGranted':
+    case 'becameMonstrous':
+    case 'becameRenowned':
     case 'keywordAbilityRemoved':
     case 'continuousEffectsExpired':
     case 'permanentDestroyed':
@@ -152,11 +161,23 @@ export function privateTo(event: GameEvent): PlayerId | null {
     case 'combatDamageStep':
     case 'cardsMilled':
     case 'cardsScried':
+    case 'explored':
+    case 'creaturesPaired':
     case 'cardsSurveilled':
     case 'coinFlipped':
     case 'dieRolled':
     case 'popularityGained':
+    case 'monarchChanged':
     case 'cardsDiscarded':
+    case 'cardCycled':
+    case 'creatureExerted':
+    case 'energyChanged':
+    case 'creatureCrewedVehicle':
+    case 'turnedFaceUp':
+    case 'doorUnlocked':
+    case 'outlastActivated':
+    case 'cardsExiledFromGraveyard':
+    case 'lookedAt':
     case 'handRevealed':
     case 'handMulliganed':
     case 'damageCleared':

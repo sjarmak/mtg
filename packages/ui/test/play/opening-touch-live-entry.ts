@@ -21,6 +21,7 @@ async function main(): Promise<void> {
   if (!opened.ok) throw new Error(opened.error.message);
   const base = opened.session;
   const submitted: string[] = [];
+  let firstPlayer: 0 | 1 = 0;
   Object.assign(globalThis, { submitted });
 
   const play = { turnStep: null, passPriority: null, concede: null, objectActions: [] } as const;
@@ -40,7 +41,16 @@ async function main(): Promise<void> {
     },
     submit: (move) => {
       submitted.push(move);
-      return Promise.resolve({ ok: true, session: { ...base, submitted: 2, decision: null } });
+      return Promise.resolve({
+        ok: true,
+        session: {
+          ...base,
+          submitted: 2,
+          decision: null,
+          view: { ...base.view, turn: { ...base.view.turn, number: 1, active: firstPlayer } },
+          play: { ...play, turnStep: 'upkeep' },
+        },
+      });
     },
   };
   const start: ObservedSession = {
@@ -58,6 +68,7 @@ async function main(): Promise<void> {
     },
     submit: (move) => {
       submitted.push(move);
+      firstPlayer = move === 'draw' ? 1 : 0;
       return Promise.resolve({ ok: true, session: mulligan });
     },
   };
@@ -67,7 +78,6 @@ async function main(): Promise<void> {
     return h(
       Fragment,
       null,
-      h(BackendGame, { backend, table }),
       rolling
         ? h(OpeningRollBeat, {
             roll: { rounds: [[11, 9]], winner: 0 },
@@ -75,7 +85,7 @@ async function main(): Promise<void> {
             viewer: 0,
             onDone: () => setRolling(false),
           })
-        : null,
+        : h(BackendGame, { backend, table }),
     );
   }
   function Entry(): ReturnType<typeof h> {

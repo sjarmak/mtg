@@ -12,7 +12,10 @@
  * profile that failed to reach the workers would leave every default-profile
  * assertion here passing.
  */
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   aggregateFingerprint,
   FIXTURE_DECK_RW,
@@ -20,13 +23,17 @@ import {
   gameSeed,
   greedyConfig,
   greedySpec,
+  parseCensus,
+  POOL_CENSUS_ENV,
+  POOL_DRAIN_ENV,
   randomSpec,
   runMatch,
   runMatchSerial,
+  shardIndices,
   startingPlayerFor,
   withSimPool,
 } from '@mtg/sim';
-import type { GreedyBotConfig, MatchRun, MatchSpec } from '@mtg/sim';
+import type { GreedyBotConfig, MatchRun, MatchSpec, PoolDrainRecord } from '@mtg/sim';
 
 function spec(runSeed: string, games = 24): MatchSpec {
   return {
@@ -77,8 +84,30 @@ function divergentGames(a: MatchRun, b: MatchRun): number {
 const MINIMUM_DIVERGENT_GAMES = 5;
 
 /**
+ * Bounded mode (`MTG_SIM_REPRO_BOUNDED=1`, mtg-lab #452): moves the worker
+ * tests to the widths a bounded host may carry — one and two, still genuinely
+ * distinct from each other — and adds the pool-lifecycle tests at the bottom
+ * of this file. Every assertion stays; only the stated widths move. Left off,
+ * the file states the unrestricted 4/2/5/2/4 it has always stated.
+ */
+const BOUNDED = process.env.MTG_SIM_REPRO_BOUNDED === '1';
+
+const DIR = mkdtempSync(join(tmpdir(), 'mtg-repro-'));
+
+afterAll(() => {
+  rmSync(DIR, { recursive: true, force: true });
+});
+
+function readDrains(path: string): readonly PoolDrainRecord[] {
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line) as PoolDrainRecord);
+}
+
+/**
  * Seven of the eight tests below play whole games — 48 to 192 of them, serially
- * or across four workers — so this file is CPU-bound by nature rather than
+ * or across a pool of workers — so this file is CPU-bound by nature rather than
  * instant, and it states the budget it actually wants instead of riding
  * vitest's 5s default.
  *
@@ -113,10 +142,15 @@ describe('seed reproducibility', { timeout: SIM_BUDGET_MS }, () => {
     expect(strip(second)).toEqual(strip(first));
   });
 
-  it('a different run seed produces a different run', () => {
+  it('a different run seed produces a different run', async () => {
     const a = runMatchSerial(spec('seed-a'));
     const b = runMatchSerial(spec('seed-b'));
     expect(aggregateFingerprint(a.aggregate)).not.toBe(aggregateFingerprint(b.aggregate));
+    if (BOUNDED) {
+      const parallelA = await runMatch(spec('seed-a', 16), { workers: 2 });
+      const parallelB = await runMatch(spec('seed-b', 16), { workers: 2 });
+      expect(aggregateFingerprint(parallelA.aggregate)).not.toBe(aggregateFingerprint(parallelB.aggregate));
+    }
   });
 
   it('is reproducible with the random-policy bots too', ({ task }) => {
@@ -144,8 +178,12 @@ describe('seed reproducibility', { timeout: SIM_BUDGET_MS }, () => {
   });
 
   it('a worker-parallel run aggregates exactly like a serial one', async () => {
-    const serial = runMatchSerial(spec('parallel', 48));
-    const parallel = await runMatch(spec('parallel', 48), { workers: 4 });
+    const games = BOUNDED ? 47 : 48;
+    if (BOUNDED) {
+      expect(shardIndices(47, 2).map((bucket) => bucket.length)).toEqual([24, 23]);
+    }
+    const serial = runMatchSerial(spec('parallel', games));
+    const parallel = await runMatch(spec('parallel', games), { workers: BOUNDED ? 2 : 4 });
     expect(aggregateFingerprint(parallel.aggregate)).toBe(aggregateFingerprint(serial.aggregate));
     expect(parallel.outcomes.map((outcome) => outcome.index)).toEqual(
       serial.outcomes.map((outcome) => outcome.index),
@@ -156,19 +194,21 @@ describe('seed reproducibility', { timeout: SIM_BUDGET_MS }, () => {
   });
 
   it('shard count does not change the result', async () => {
-    const two = await runMatch(spec('shards', 32), { workers: 2 });
-    const five = await runMatch(spec('shards', 32), { workers: 5 });
-    expect(aggregateFingerprint(five.aggregate)).toBe(aggregateFingerprint(two.aggregate));
+    const low = await runMatch(spec('shards', 32), { workers: BOUNDED ? 1 : 2 });
+    const high = await runMatch(spec('shards', 32), { workers: BOUNDED ? 2 : 5 });
+    expect(aggregateFingerprint(high.aggregate)).toBe(aggregateFingerprint(low.aggregate));
   });
 
-  it('carries the opt-in kernel event trace across workers without changing it', async () => {
-    const traced: MatchSpec = { ...spec('event-trace', 8), collectEvents: true, collectLogs: true };
+  it('keeps the full kernel event trace and log identical across worker widths', async () => {
+    const traced: MatchSpec = { ...spec('event-trace', 5), collectEvents: true, collectLogs: true };
     const serial = runMatchSerial(traced);
-    const parallel = await runMatch(traced, { workers: 2 });
-    expect(parallel.outcomes.map((outcome) => outcome.events)).toEqual(
-      serial.outcomes.map((outcome) => outcome.events),
-    );
+    const recorded = (run: MatchRun) => run.outcomes.map(({ events, log }) => ({ events, log }));
     expect(serial.outcomes.every((outcome) => (outcome.events?.length ?? 0) > 0)).toBe(true);
+    expect(serial.outcomes.every((outcome) => outcome.log !== null)).toBe(true);
+    for (const workers of BOUNDED ? [1, 2] : [2, 5]) {
+      const parallel = await runMatch(traced, { workers });
+      expect(recorded(parallel)).toEqual(recorded(serial));
+    }
   });
 
   /**
@@ -187,7 +227,7 @@ describe('seed reproducibility', { timeout: SIM_BUDGET_MS }, () => {
     };
     const serialDefault = runMatchSerial(base);
     const serialTuned = runMatchSerial(tuned);
-    const pooled: readonly MatchRun[] = await withSimPool({ workers: 4 }, (pool) =>
+    const pooled: readonly MatchRun[] = await withSimPool({ workers: BOUNDED ? 2 : 4 }, (pool) =>
       pool.runMatches([base, tuned]),
     );
     const [pooledDefault, pooledTuned] = pooled;
@@ -199,4 +239,69 @@ describe('seed reproducibility', { timeout: SIM_BUDGET_MS }, () => {
     expect(aggregateFingerprint(pooledTuned.aggregate)).toBe(aggregateFingerprint(serialTuned.aggregate));
     expect(divergentGames(pooledDefault, pooledTuned)).toBeGreaterThanOrEqual(MINIMUM_DIVERGENT_GAMES);
   });
+
+  if (BOUNDED) {
+    it('boots the worker count it was given, and the aggregates agree at both widths', async () => {
+      const single = await withSimPool({ workers: 1 }, (pool) => {
+        expect(pool.size).toBe(1);
+        return pool.runMatches([spec('bounded-widths', 12)]);
+      });
+      const doubled = await withSimPool({ workers: 2 }, (pool) => {
+        expect(pool.size).toBe(2);
+        return pool.runMatches([spec('bounded-widths', 12)]);
+      });
+      const [runOne] = single;
+      const [first] = doubled;
+      if (runOne === undefined || first === undefined) {
+        throw new Error('the pools did not return their runs');
+      }
+      expect(aggregateFingerprint(runOne.aggregate)).toBe(aggregateFingerprint(first.aggregate));
+    });
+
+    it('drains each pool before the next opens', async () => {
+      const censusPath = join(DIR, 'census.jsonl');
+      const drainPath = join(DIR, 'drain.jsonl');
+      const previousCensus = process.env[POOL_CENSUS_ENV];
+      const previousDrain = process.env[POOL_DRAIN_ENV];
+      try {
+        process.env[POOL_CENSUS_ENV] = censusPath;
+        process.env[POOL_DRAIN_ENV] = drainPath;
+        await withSimPool({ workers: 1 }, (pool) => pool.runMatches([spec('bounded-trace-a', 4)]));
+        await withSimPool({ workers: 2 }, (pool) => pool.runMatches([spec('bounded-trace-b', 4)]));
+      } finally {
+        if (previousCensus === undefined) delete process.env[POOL_CENSUS_ENV];
+        else process.env[POOL_CENSUS_ENV] = previousCensus;
+        if (previousDrain === undefined) delete process.env[POOL_DRAIN_ENV];
+        else process.env[POOL_DRAIN_ENV] = previousDrain;
+      }
+
+      const census = parseCensus(readFileSync(censusPath, 'utf8'));
+      const drains = readDrains(drainPath);
+      expect(census.map((record) => record.event)).toEqual(['open', 'close', 'open', 'close']);
+      expect(census.every((record) => record.pid === process.pid)).toBe(true);
+      const [firstId, secondId] = [census[0]?.id, census[2]?.id];
+      expect(firstId).toBeDefined();
+      expect(secondId).toBeDefined();
+      if (firstId === undefined || secondId === undefined) throw new Error('no pool ids');
+      expect(firstId).not.toBe(secondId);
+      expect(census[1]?.id).toBe(firstId);
+      expect(census[3]?.id).toBe(secondId);
+      expect(drains.map((record) => record.id)).toEqual([firstId, secondId]);
+      expect(census[0]?.workers).toBe(1);
+      expect(census[2]?.workers).toBe(2);
+      expect(census.every((record) => record.stated)).toBe(true);
+      expect(drains.map((record) => record.workers)).toEqual([1, 2]);
+      expect(drains.every((record) => record.stated === true)).toBe(true);
+      for (const open of census.filter((record) => record.event === 'open')) {
+        const close = census.find((record) => record.id === open.id && record.event === 'close');
+        const drain = drains.find((record) => record.id === open.id);
+        expect(close?.at ?? NaN).toBeGreaterThanOrEqual(open.at);
+        expect(drain?.at ?? NaN).toBeGreaterThanOrEqual(close?.at ?? NaN);
+      }
+      const [firstDrain, secondDrain] = drains;
+      const secondOpen = census.find((record) => record.event === 'open' && record.id === secondId);
+      expect(firstDrain?.at ?? NaN).toBeLessThanOrEqual(secondOpen?.at ?? NaN);
+      expect(secondDrain?.at ?? NaN).toBeGreaterThanOrEqual(secondOpen?.at ?? NaN);
+    });
+  }
 });

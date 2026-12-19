@@ -27,6 +27,44 @@ import {
   type ArtManifestEntry,
 } from '@mtg/render-spec';
 import type { CardArt } from '../card/ArtSlot';
+import type { NativeConstructedInventory } from './native-constructed';
+import type { SetOrigin } from './set-origin';
+
+declare const __MTG_PRINTED_ART_ALIASES__: Readonly<Record<string, string>>;
+
+const SCRYFALL_API_ART_CROP =
+  /^https:\/\/api\.scryfall\.com\/cards\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\?(.+)$/i;
+
+function aliasLookup(href: string): string | undefined {
+  if (typeof __MTG_PRINTED_ART_ALIASES__ === 'undefined') return undefined;
+  const direct = __MTG_PRINTED_ART_ALIASES__[href];
+  if (direct !== undefined) return direct;
+  const bare = href.split('?')[0];
+  if (bare === undefined) return undefined;
+  for (const [key, value] of Object.entries(__MTG_PRINTED_ART_ALIASES__)) {
+    if (key.split('?')[0] === bare) return value;
+  }
+  return undefined;
+}
+
+/**
+ * Rewrites Scryfall's rate-limited REST image redirect URL
+ * (`api.scryfall.com/cards/<id>?format=image&version=art_crop`) directly to
+ * Scryfall's image CDN (`cards.scryfall.io/art_crop/…`) and honors localized
+ * offline aliases when bundled.
+ */
+export function resolveArtHref(href: string): string {
+  const direct = aliasLookup(href);
+  if (direct !== undefined) return direct;
+  const match = SCRYFALL_API_ART_CROP.exec(href);
+  if (match === null) return href;
+  const uuid = match[1]!.toLowerCase();
+  const params = new URLSearchParams(match[2]!);
+  if (params.get('format') !== 'image' || params.get('version') !== 'art_crop') return href;
+  const face = params.get('face') === 'back' ? 'back' : 'front';
+  const cdn = `https://cards.scryfall.io/art_crop/${face}/${uuid[0]!}/${uuid[1]!}/${uuid}.jpg`;
+  return aliasLookup(cdn) ?? cdn;
+}
 
 export { ART_MANIFEST_VERSION, ART_MANIFEST_VERSION_SINGLE };
 export type { ArtManifest, ArtManifestEntry };
@@ -179,14 +217,96 @@ export function selectIllustration<T>(card: DslCard, variants: readonly T[], cop
  *
  * The manifest speaks `href` because it is the wire format both renderers read;
  * this page speaks `src` because it renders an `<img>`. The conversion is here
- * so neither the manifest nor the component has to know about the other.
+ * so neither the manifest nor the component has to know about the other. Official
+ * reduced cards also retain the set's declared origin, even without an image:
+ * an empty src draws the pending frame without losing its printed geometry.
  */
-export function artResolver(manifest: ArtManifest): ArtResolver {
-  const byId = new Map(Object.entries(manifest.art));
+export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'custom'): ArtResolver {
+  const byId = new Map(Object.entries(manifest?.art ?? {}));
   return (card, copy = 0) => {
-    const variants = byId.get(card.id);
-    if (variants === undefined) return null;
+    const variants = byId.get(card.id) ?? [];
     const entry = selectIllustration(card, variants, copy);
-    return entry === null ? null : { src: entry.href, alt: entry.alt };
+    const src = entry === null ? '' : resolveArtHref(entry.href);
+    if (origin === 'official') {
+      return { src, alt: entry?.alt ?? '', origin };
+    }
+    return entry === null ? null : { src, alt: entry.alt };
+  };
+}
+
+/**
+ * Wraps an `ArtResolver` so native-constructed cards absent from a partial or
+ * missing Limited `art.json` (e.g. SOM's compiled precon cards or M10/M14/DGM)
+ * fall back to the Scryfall `art_crop` URIs already carried in the qualified
+ * `native-constructed-inventory.json`, honoring localized offline aliases.
+ */
+export function withNativeInventoryArtFallback(
+  base: ArtResolver,
+  inventory: NativeConstructedInventory | null,
+  origin: SetOrigin = 'official',
+): ArtResolver {
+  if (inventory === null) return base;
+  const byName = new Map<string, string[]>();
+  for (const format of inventory.formats) {
+    for (const deck of format.decks) {
+      for (const entry of deck.cards) {
+        if (entry.art.status === 'missing') continue;
+        const image =
+          entry.art.images.find((candidate) => candidate.face === 0) ??
+          entry.art.images.find((candidate) => candidate.face === null) ??
+          entry.art.images[0];
+        const crop = image?.uris['art_crop'];
+        if (crop === undefined || crop.length === 0) continue;
+        const key = entry.name.trim().toLocaleLowerCase();
+        const existing = byName.get(key) ?? [];
+        if (!existing.includes(crop)) existing.push(crop);
+        byName.set(key, existing);
+      }
+    }
+  }
+  if (byName.size === 0) return base;
+  return (card, copy = 0) => {
+    const primary = base(card, copy);
+    if (primary !== null && primary.src.length > 0) return primary;
+    const uris = byName.get(card.name.trim().toLocaleLowerCase());
+    if (uris === undefined || uris.length === 0) return primary;
+    const chosen = selectIllustration(card, uris, copy);
+    if (chosen === null) return primary;
+    const src = resolveArtHref(chosen);
+    return {
+      src,
+      alt: `${card.name} illustration`,
+      ...(origin === 'official' ? { origin: 'official' as const } : {}),
+    };
+  };
+}
+
+/**
+ * Wraps an `ArtResolver` so cards absent from `base` (such as the compiled
+ * Momir creature pool) fall back to a card-id (and optional card-name) → art
+ * URI map, rewriting Scryfall API URLs to the CDN and honoring localized
+ * offline aliases.
+ */
+export function withArtMapFallback(
+  base: ArtResolver,
+  artById: Readonly<Record<string, string>> | null | undefined,
+  origin: SetOrigin = 'official',
+  artByName?: Readonly<Record<string, string>> | null,
+): ArtResolver {
+  const hasIdMap = artById !== null && artById !== undefined;
+  const hasNameMap = artByName !== null && artByName !== undefined;
+  if (!hasIdMap && !hasNameMap) return base;
+  return (card, copy = 0) => {
+    const primary = base(card, copy);
+    if (primary !== null && primary.src.length > 0) return primary;
+    const raw =
+      (hasIdMap ? artById[card.id] : undefined) ??
+      (hasNameMap ? artByName[card.name.trim().toLocaleLowerCase()] : undefined);
+    if (raw === undefined || raw.length === 0) return primary;
+    return {
+      src: resolveArtHref(raw),
+      alt: `${card.name} illustration`,
+      ...(origin === 'official' ? { origin: 'official' as const } : {}),
+    };
   };
 }

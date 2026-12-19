@@ -429,11 +429,18 @@ describe('the deck library', () => {
   });
 
   it('opens the same builder for an import, with the decklist box on screen', () => {
-    openLibrary();
+    const root = openLibrary() as unknown as {
+      querySelector(selector: string): {
+        getAttribute(name: string): string | null;
+        hasAttribute(name: string): boolean;
+      } | null;
+    };
     fireEvent.click(screen.getByRole('button', { name: IMPORT_LABEL }));
     // The one builder (`deck/open.ts`), reached in the state that takes a list:
-    // the box is already open rather than behind the disclosure that holds it.
+    // the box is already open rather than behind the disclosure or tools drawer that holds it.
     expect(screen.getByRole('button', { name: DECKS_BACK_LABEL })).toBeTruthy();
+    expect(root.querySelector('.mtg-builder-tools')?.getAttribute('data-open')).toBe('true');
+    expect(root.querySelector('details.mtg-savebar__disclosure')?.hasAttribute('open')).toBe(true);
     expect(screen.getByLabelText(DECK_TEXT_LABEL)).toBeTruthy();
   });
 

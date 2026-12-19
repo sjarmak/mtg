@@ -308,6 +308,51 @@ describe('the ask flyout clears the hand and the step bar at every viewport', ()
       let bodyError: unknown;
       try {
         chrome = await launchChrome(join(directory, 'chrome'));
+        const portrait = join(directory, 'portrait-picker.html');
+        await writeFile(
+          portrait,
+          page(
+            board(12),
+            'portrait picker',
+            `${SHUT_SCRIPT}<script>
+          document.querySelector('.mtg-board').dataset.rail = 'shut';
+          const body = document.querySelector('.mtg-ask-flyout .mtg-panel__body');
+          const picker = document.createElement('div');
+          picker.className = 'mtg-picker';
+          for (let i = 0; i < 24; i++) {
+            const button = document.createElement('button');
+            button.className = 'mtg-btn';
+            button.textContent = 'Target ' + i;
+            picker.append(button);
+          }
+          body.replaceChildren(picker);
+        </script>`,
+          ),
+          'utf8',
+        );
+        const portraitResult = await measurePage(
+          chrome.client,
+          portrait,
+          390,
+          844,
+          `(() => {
+          const hits = (el) => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+          };
+          const rail = document.querySelector('.mtg-rail__toggle');
+          const last = document.querySelector('.mtg-picker > button:last-child');
+          rail.scrollIntoView({block: 'nearest'});
+          const railReachable = hits(rail);
+          last.scrollIntoView({block: 'nearest'});
+          return { railReachable, lastTargetReachable: hits(last) };
+        })()`,
+          'portrait target picker',
+          '.mtg-picker button',
+          true,
+          { mobile: true, pointer: 'coarse' },
+        );
+        expect(portraitResult).toEqual({ railReachable: true, lastTargetReachable: true });
         for (const position of positions) {
           for (const [width, height] of VIEWPORTS) {
             const where = `${position.label} at ${String(width)}x${String(height)}`;

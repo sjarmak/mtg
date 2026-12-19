@@ -198,9 +198,10 @@ describe('overriding the suggestion', () => {
 
   it('restores the suggestion after clearing', () => {
     const build = openSealed(SET, SEED);
-    const emptied = clearSelection(build);
+    const emptied = clearSelection(adjustBasics(build, 'G', 3));
     expect(emptied.chosen).toEqual([]);
     expect(deckFor(emptied).complete).toBe(false);
+    expect(deckFor(emptied).deck).toHaveLength(0);
     expect(resuggest(emptied).chosen).toEqual(build.chosen);
   });
 
@@ -244,7 +245,7 @@ describe('choosing the mana base', () => {
     expect(deck.deck).toHaveLength(41);
     // Eighteen lands leaves room for twenty-two spells, and the deck holds 23.
     expect(deck.spellTarget).toBe(22);
-    expect(deck.complete).toBe(false);
+    expect(deck.complete).toBe(true);
   });
 
   it('keeps the computed base available as a suggestion', () => {
@@ -269,6 +270,28 @@ describe('choosing the mana base', () => {
     if (first === undefined) throw new Error('expected a suggested build');
     expect(basicsFor(toggle(build, first))).toEqual(basicsFor(build));
   });
+
+  it('preserves retained nonbasic fixing lands when adjusting basics', () => {
+    const build = openSealed(SET, SEED);
+    const colors = deckFor(build).colors;
+    const dual = parseCard({
+      kind: 'land',
+      id: 'test-dual-land',
+      name: 'Test Dual Gate',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 999 },
+      producesMana: colors.slice(0, 2),
+      entryReplacement: { kind: 'entersTapped' },
+    });
+    const withDual = { ...build, pool: [...build.pool, dual] };
+    const before = deckFor(withDual);
+    expect(before.lands.some((land) => land.id === dual.id)).toBe(true);
+
+    const adjusted = adjustBasics(withDual, colors[0] ?? 'W', 1);
+    const after = deckFor(adjusted);
+    expect(after.lands.some((land) => land.id === dual.id)).toBe(true);
+    expect(after.lands).toHaveLength(before.lands.length + 1);
+  });
 });
 
 /**
@@ -285,16 +308,32 @@ describe('choosing the mana base', () => {
 const SEALED_FLOW_BUDGET_MS = 30_000;
 
 describe('the whole sealed flow, by clicking', { timeout: SEALED_FLOW_BUDGET_MS }, () => {
-  it('shows the deck curve, creature split, and full or compact card views before play', () => {
+  it('opens an empty editable deck and only suggests after an explicit press', () => {
+    render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
+    fireEvent.click(screen.getByRole('button', { name: 'New sealed' }));
+    expect(deckCount('creature')).toBe(0);
+    expect(deckCount('noncreature spell')).toBe(0);
+    expect(isDisabled('Play this deck')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    expect(isDisabled('Play this deck')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: addBasicLabel('Forest') }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(deckCount('land')).toBe(0);
+    expect(deckCount('creature')).toBe(0);
+    expect(deckCount('noncreature spell')).toBe(0);
+    expect(isDisabled('Play this deck')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    expect(isDisabled('Play this deck')).toBe(false);
+  });
+
+  it('shows the deck curve, creature split, and separate or stacked cards before play', () => {
     render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
     generateSealed();
     expect(deckCount('creature')).toBeGreaterThan(0);
     expect(deckCount('noncreature spell')).toBeGreaterThan(0);
 
-    // Limited deckbuilding opens on the complete current card face; compact is
-    // still available when somebody wants to scan more cards at once.
     const view = screen.getByRole('group', { name: 'Your deck, View' });
-    expect(within(view).getByRole('button', { name: 'Full cards', pressed: true })).toBeTruthy();
+    expect(within(view).getByRole('button', { name: 'Separate cards', pressed: true })).toBeTruthy();
     const deck = asElement(screen.getByRole('group', { name: 'Cards in your deck' }));
     expect(deck.querySelectorAll('[data-size="full"]').length).toBeGreaterThan(0);
     // In the same columns since `mtg-rgc.21`: full is a size, not a second
@@ -302,7 +341,7 @@ describe('the whole sealed flow, by clicking', { timeout: SEALED_FLOW_BUDGET_MS 
     // 2026-08-29 and could not tell the cards were in mana-value order at all.
     expect(deck.querySelectorAll('[aria-label^="Mana value "]').length).toBeGreaterThan(1);
 
-    fireEvent.click(within(view).getByRole('button', { name: 'Compact list' }));
+    fireEvent.click(within(view).getByRole('button', { name: 'Stacked columns' }));
     const compactDeck = asElement(screen.getByRole('group', { name: 'Cards in your deck' }));
     const columns = compactDeck.querySelectorAll('[aria-label^="Mana value "]');
     expect(columns.length).toBeGreaterThan(1);
@@ -386,12 +425,21 @@ describe('the whole sealed flow, by clicking', { timeout: SEALED_FLOW_BUDGET_MS 
     fireEvent.click(screen.getByRole('button', { name: addBasicLabel('Mountain') }));
     expect(deckCount('land')).toBe(18);
     expect(deckTotal()).toBe(41);
-    // Forty-one cards is not a deck, so the game cannot start on one.
-    expect(isDisabled('Play this deck')).toBe(true);
+    expect(isDisabled('Play this deck')).toBe(false);
+    expect(screen.queryByText(/too many for a 40-card deck/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: SUGGEST_BASICS_LABEL }));
     expect(deckCount('land')).toBe(17);
     expect(isDisabled('Play this deck')).toBe(false);
+  });
+
+  it('starts a Limited game with 41 cards', () => {
+    render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
+    generateSealed();
+    fireEvent.click(screen.getByRole('button', { name: addBasicLabel('Mountain') }));
+    expect(deckTotal()).toBe(41);
+    fireEvent.click(screen.getByRole('button', { name: 'Play this deck' }));
+    expect(screen.queryByRole('heading', { name: SEALED_POOL_LABEL })).toBeNull();
   });
 
   it('cannot cut a basic that is not there', () => {

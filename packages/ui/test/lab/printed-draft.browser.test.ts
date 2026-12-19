@@ -149,7 +149,7 @@ browserIt(
       expect(picks).toHaveLength(42);
       expect(new Set(picks as string[]).size).toBe(42);
       await evaluate(
-        `[...document.querySelectorAll('button')].find(b => b.textContent === 'Suggest a build').click()`,
+        `[...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Suggest a build').click()`,
       );
       await waitFor(`${DECK_COUNT_IS}(40)`);
       await waitFor(`${storage}.deck.selectedPhysicalIds.length > 0`);

@@ -11457,7 +11457,7 @@
         },
         {
           "id": "unreviewed-split-mana-trigger",
-          "description": "Issue #390: prove the attack trigger's split-mana amount, color choices, persistence and spending before re-admission; the current bridge name guard refuses this source.",
+          "description": "Issue #390: the attack trigger's split-mana amount, color choices, persistence and spending, witnessed on installed Forge with Radha under the local controller and under Forge's engine.",
           "lines": [
             6,
             7,
@@ -11471,7 +11471,44 @@
             "local",
             "engine"
           ],
-          "claims": []
+          "claims": [
+            {
+              "controller": "local",
+              "receiptId": "dom-radha-local-split-mana-v1",
+              "assertions": [
+                "retains and spends Radha's 3 attacker mana for seat 0 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            },
+            {
+              "controller": "local",
+              "receiptId": "dom-radha-local-single-attacker-v1",
+              "assertions": [
+                "retains and spends Radha's 1 attacker mana for seat 1 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            },
+            {
+              "controller": "engine",
+              "receiptId": "dom-radha-engine-split-mana-v1",
+              "assertions": [
+                "lets Forge's engine attack with Radha's team, then spend and retain the trigger mana for seat 1 (#390)"
+              ],
+              "decisionFamilies": [
+                "combat",
+                "naming-text-numbers",
+                "priority"
+              ]
+            }
+          ]
         },
         {
           "id": "controller-contract-priority",

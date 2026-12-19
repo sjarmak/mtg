@@ -80,5 +80,21 @@ export const PICKER_CSS = `
   color: var(--mtg-ink-faint);
 }
 .mtg-picker__list { display: flex; flex-direction: column; gap: var(--mtg-space-1); }
+.mtg-picker__controls { display: flex; flex: none; gap: var(--mtg-space-1); margin-inline-start: auto; }
+.mtg-target-bar > .mtg-picker:not(.mtg-cast) {
+  position: static; width: auto; max-width: 100%; min-width: 0;
+  max-height: 35dvh; overflow-y: auto;
+  flex-flow: row wrap; align-items: center; box-shadow: none;
+}
+.mtg-target-bar > .mtg-picker:not(.mtg-cast) > .mtg-picker__title {
+  display: block; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere;
+}
+.mtg-target-bar > .mtg-picker:not(.mtg-cast) > .mtg-picker__list {
+  flex: 1 1 100%; min-width: 0; flex-flow: row wrap; overflow: visible;
+}
+.mtg-target-bar > .mtg-picker:not(.mtg-cast) > .mtg-picker__list > .mtg-choice {
+  flex: 1 1 12rem; min-width: 0; max-width: 100%;
+  white-space: normal; container-type: normal;
+}
 .mtg-slot[data-picking='true'] > .mtg-card { outline: 2px solid var(--mtg-accent); outline-offset: 2px; }
 `;

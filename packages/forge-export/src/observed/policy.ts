@@ -143,7 +143,10 @@ const POLICY_CONFIG = {
   unclassifiedOptionalCostChoice: 'decline',
   convokePaymentRanking: 'lowest-visible-value-before-completion',
   counterTypeChoice: 'stable-legal-action-id',
-  actionConfirmation: 'accept-controlled-exile-source-during-own-upkeep',
+  actionConfirmation: 'accept-controlled-exile-source-during-own-upkeep-else-decline',
+  optionalLandFromHand: 'accept',
+  optionalBasicLandSearch: 'accept-from-any-source',
+  optionalSelfSacrifice: 'decline',
   generalActionConfirmation: 'accept-exact-controlled-source',
   colorChoice: 'greatest-visible-hand-demand',
   parityChoice: 'greatest-opposing-board-value-minus-own-board-value',
@@ -178,7 +181,7 @@ const POLICY_CONFIG = {
 
 const LEGAL_BASELINE_CONFIG = {
   strategy: 'forge-observed-coverage-baseline@8',
-  coverageFallback: 'forge-observed-strongest-play@54',
+  coverageFallback: 'forge-observed-strongest-play@56',
   fallbackCondition: 'baseline-unsupported',
   noProgressRecovery:
     'exclude-accepted-move-with-bounded-repeatable-and-convoke-callbacks-on-reentered-observation-same-turn',
@@ -186,9 +189,9 @@ const LEGAL_BASELINE_CONFIG = {
 
 export const FORGE_STRONGEST_OBSERVED_POLICY_IDENTITY: ForgeObservedPolicyIdentity = {
   policyId: 'forge-observed-strongest-play',
-  policyVersion: 54,
+  policyVersion: 56,
   observationAdapterId: 'forge-player-observation/v1',
-  actionAdapterId: 'forge-reviewed-actions/v45',
+  actionAdapterId: 'forge-reviewed-actions/v46',
   configuration: POLICY_CONFIG,
   configSha256: botEvidenceSha256(POLICY_CONFIG),
 };
@@ -513,7 +516,10 @@ function generalForgeChoice(
     ) {
       return chosen(accept.move, 'confirm-exile-action');
     }
-    return null;
+    const decline = actions.find(
+      (action) => action.family === 'action-confirmation' && action.role === 'decline-action',
+    );
+    return decline === undefined ? null : chosen(decline.move, 'decline-unclassified-action');
   }
   if (
     position.decision.kind === 'confirm-optional-reveal' ||
@@ -531,6 +537,26 @@ function generalForgeChoice(
           position.decision.kind === 'confirm-optional-reveal'
             ? 'confirm-optional-reveal'
             : 'keep-explored-card',
+        );
+  }
+  if (
+    position.decision.kind === 'confirm-optional-land-from-hand' ||
+    position.decision.kind === 'confirm-optional-basic-land-search' ||
+    position.decision.kind === 'confirm-optional-self-sacrifice'
+  ) {
+    const accept = position.decision.kind !== 'confirm-optional-self-sacrifice';
+    const action = actions.find(
+      (candidate) =>
+        candidate.family === 'action-confirmation' &&
+        candidate.role === (accept ? 'confirm-action' : 'decline-action'),
+    );
+    return action === undefined
+      ? null
+      : chosen(
+          action.move,
+          accept
+            ? `accept-${position.decision.kind.replace(/^confirm-/u, '')}`
+            : 'decline-optional-self-sacrifice',
         );
   }
   if (
@@ -1609,9 +1635,9 @@ export const forgeObservedCoveragePolicyV8: ForgeObservedDecisionPolicy = {
 export const forgeObservedLegalBaselinePolicy: ForgeObservedDecisionPolicy = {
   identity: {
     policyId: 'forge-observed-legal-baseline',
-    policyVersion: 36,
+    policyVersion: 38,
     observationAdapterId: 'forge-player-observation/v1',
-    actionAdapterId: 'forge-reviewed-actions/v45',
+    actionAdapterId: 'forge-reviewed-actions/v46',
     configuration: LEGAL_BASELINE_CONFIG,
     configSha256: botEvidenceSha256(LEGAL_BASELINE_CONFIG),
   },

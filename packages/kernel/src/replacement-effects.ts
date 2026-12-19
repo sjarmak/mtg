@@ -31,7 +31,7 @@ import type { Card, CardKind, Color, CounterKind } from '@mtg/dsl';
 import { printedCardTypes } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import type { EffectDuration } from './continuous';
-import { controllerOf, hasCardType } from './layers';
+import { characteristicsOf, controllerOf, hasCardType, hasSubtype } from './layers';
 import type { GameState, ZoneId } from './state';
 import { copiableCardOf } from './state';
 import { lookupObject } from './object-table';
@@ -69,6 +69,7 @@ export type ReplaceableEvent =
       readonly deathtouch: boolean;
       readonly lifelink: boolean;
       readonly infect?: true;
+      readonly wither?: true;
       readonly combat: boolean;
       readonly preventable: boolean;
       readonly exileDamagedCreatureIfItWouldDieThisTurn?: true;
@@ -86,7 +87,13 @@ export type ReplaceableEvent =
       /** Proposed copiable values for an object that has not entered yet. */
       readonly recipientCard?: Card;
     }
-  | { readonly kind: 'destroy'; readonly oid: ObjectId }
+  | {
+      readonly kind: 'playerCounterPlacement';
+      readonly player: PlayerId;
+      readonly counter: 'poison' | 'energy';
+      readonly count: number;
+    }
+  | { readonly kind: 'destroy'; readonly oid: ObjectId; readonly noRegenerate?: true }
   | {
       readonly kind: 'discard';
       readonly oid: ObjectId;
@@ -109,6 +116,15 @@ export type ReplaceableEvent =
       readonly plusOnePlusOne: number;
       readonly minusOneMinusOne: number;
       readonly charge: number;
+      readonly wish: number;
+      readonly lore: number;
+      readonly time: number;
+      readonly arrowhead: number;
+      readonly depletion?: number;
+      readonly mining?: number;
+      readonly ice?: number;
+      readonly soul?: number;
+      readonly addSubtypes?: readonly string[];
     };
 
 export type ReplaceableEventKind = ReplaceableEvent['kind'];
@@ -129,22 +145,42 @@ export type ReplacementTrigger =
       /** Narrows the live permanent half without narrowing the player half. */
       readonly toPermanentCardType: CardKind | null;
       readonly fromSource: ObjectId | null;
+      /** Excludes one specific damage source object (e.g. Terrifying Presence). */
+      readonly excludeFromSource?: ObjectId;
+      /** Applies only when the damage source is currently a creature on the battlefield. */
+      readonly fromCreaturesOnly?: true;
+      /** With `fromSource`: the battlefield incarnation that must still be the damage's source (CR 400.7). */
+      readonly fromSourceIncarnation?: number;
       /** A source-card filter that also proves the source is a spell. */
       readonly fromSpellSource: {
         readonly cardTypes: readonly CardKind[];
         readonly colors: readonly Color[];
       } | null;
+      /** Applies only when the damage source's controller is this player (e.g., Angrath's Marauders). */
+      readonly fromController?: PlayerId;
+      /** Applies only when the damage source's controller is an opponent of this player. */
+      readonly fromControllerOpponentOf?: PlayerId;
+      /** Applies only when the damage source has none of these colors (CR 105.4). */
+      readonly fromExcludeColors?: readonly Color[];
       /** Applies only when this damage would cross the named recipient life floor. */
       readonly recipientLifeFloor?: number;
+      /** Skips damage dealt by a source that currently has any listed subtype (Moonmist). */
+      readonly fromExcludeSubtypes?: readonly string[];
       readonly combatOnly: boolean;
+      readonly noncombatOnly?: true;
     }
-  | { readonly kind: 'draw'; readonly player: PlayerId | null }
+  | { readonly kind: 'draw'; readonly player: PlayerId | null; readonly onlyIfLibraryEmpty?: true }
   | { readonly kind: 'lifeGain'; readonly player: PlayerId | null }
   | {
       readonly kind: 'counterPlacement';
       readonly controller: PlayerId | null;
-      readonly counter: CounterKind;
+      readonly counter: CounterKind | null;
       readonly creatureOnly: boolean;
+      readonly cardTypes?: readonly CardKind[];
+    }
+  | {
+      readonly kind: 'playerCounterPlacement';
+      readonly player: PlayerId | null;
     }
   | { readonly kind: 'destroy'; readonly oid: ObjectId }
   | {
@@ -159,6 +195,7 @@ export type ReplacementTrigger =
       readonly from: ZoneId | null;
       readonly destination: ZoneId;
       readonly cardOnly: boolean;
+      readonly onlyOid?: ObjectId;
     }
   | { readonly kind: 'enters'; readonly oid: ObjectId | null; readonly controller: PlayerId | null };
 
@@ -168,20 +205,61 @@ export type ReplacementModification =
   | { readonly kind: 'preventDamage'; readonly amount: number | 'all' }
   | { readonly kind: 'addDamage'; readonly amount: number }
   | { readonly kind: 'multiplyDamage'; readonly factor: number }
+  | { readonly kind: 'preventHalfRoundedUp' }
   | { readonly kind: 'damageToLifeFloor'; readonly minimum: number }
   | { readonly kind: 'redirectDamage'; readonly to: DamageRecipient }
+  /**
+   * CR 614 redirect of up to `amount` of one damage event to `to` (Harm's Way). The pool shrinks by
+   * what it moved; `toIncarnation` is the permanent recipient's incarnation when it was chosen.
+   */
+  | {
+      readonly kind: 'redirectDamageUpTo';
+      readonly amount: number;
+      readonly to: DamageRecipient;
+      readonly toIncarnation?: number;
+    }
   | { readonly kind: 'skipDraw' }
+  | { readonly kind: 'winInsteadOfDraw' }
   | { readonly kind: 'drawAdditional'; readonly extra: number }
   | { readonly kind: 'multiplyLifeGain'; readonly factor: number }
   | { readonly kind: 'multiplyCounterPlacement'; readonly factor: number }
+  | { readonly kind: 'addCounterPlacement'; readonly extra: number }
   | { readonly kind: 'putDiscardedOntoBattlefield' }
-  | { readonly kind: 'moveToZone'; readonly destination: ZoneId }
+  | { readonly kind: 'moveToZone'; readonly destination: ZoneId; readonly shuffleIntoLibrary?: true }
   | { readonly kind: 'entersTapped' }
   | { readonly kind: 'regenerate' }
   | {
+      readonly kind: 'umbraArmor';
+      readonly auraOid: ObjectId;
+      readonly auraIncarnation: number;
+      readonly hostOid: ObjectId;
+      readonly hostIncarnation: number;
+    }
+  | {
       readonly kind: 'entersWithCounters';
+      readonly counter:
+        | 'plusOnePlusOne'
+        | 'minusOneMinusOne'
+        | 'charge'
+        | 'wish'
+        | 'lore'
+        | 'gem'
+        | 'brick'
+        | 'doom'
+        | 'flood'
+        | 'time'
+        | 'arrowhead'
+        | 'depletion'
+        | 'mining'
+        | 'ice'
+        | 'soul';
+      readonly count: number;
+    }
+  | {
+      readonly kind: 'entersWithCountersAndSubtype';
       readonly counter: 'plusOnePlusOne' | 'minusOneMinusOne' | 'charge';
       readonly count: number;
+      readonly subtype: string;
     };
 
 export interface ReplacementEffect {
@@ -215,7 +293,12 @@ export interface ReplacementEffect {
         readonly kind: 'removeCounters';
         readonly counter: CounterKind;
         readonly sourceBattlefieldIncarnation: number;
-        readonly amountFrom: 'damageEvent';
+        readonly amountFrom: 'damageEvent' | 'one';
+      }
+    | {
+        readonly kind: 'putMinusOneCounters';
+        readonly sourceBattlefieldIncarnation: number;
+        readonly amountFrom: 'preventedDamage';
       }
     | {
         readonly kind: 'dealDamage';
@@ -230,6 +313,11 @@ export interface ReplacementEffect {
         readonly amountFrom: 'preventedDamage';
         /** Retains the planeswalker object targeted when the shield resolved. */
         readonly targetBattlefieldIncarnation: number;
+      }
+    | {
+        readonly kind: 'exileTopLibrary';
+        readonly sourceBattlefieldIncarnation: number;
+        readonly amountFrom: 'preventedDamage';
       };
 }
 
@@ -244,18 +332,70 @@ export function triggerMatches(
     case 'damage': {
       if (event.kind !== 'damage' || event.amount <= 0) return false;
       if (trigger.combatOnly && !event.combat) return false;
+      if (trigger.noncombatOnly === true && event.combat) return false;
       if (trigger.fromSource !== null && trigger.fromSource !== event.sourceOid) return false;
+      if (trigger.excludeFromSource !== undefined && trigger.excludeFromSource === event.sourceOid)
+        return false;
+      if (trigger.fromCreaturesOnly === true) {
+        const src = lookupObject(state.objects, event.sourceOid);
+        if (src?.zone !== 'battlefield' || !hasCardType(state, event.sourceOid, 'creature')) return false;
+      }
+      if (trigger.fromController !== undefined && event.controller !== trigger.fromController) {
+        return false;
+      }
+      if (
+        trigger.fromControllerOpponentOf !== undefined &&
+        event.controller === trigger.fromControllerOpponentOf
+      ) {
+        return false;
+      }
+      if (trigger.fromExcludeColors !== undefined && trigger.fromExcludeColors.length > 0) {
+        const sourceObject = lookupObject(state.objects, event.sourceOid);
+        const colors =
+          sourceObject?.zone === 'battlefield'
+            ? characteristicsOf(state, event.sourceOid).colors
+            : (event.sourceCard?.colors ??
+              (sourceObject === undefined ? [] : copiableCardOf(sourceObject).colors));
+        if (colors.some((color) => trigger.fromExcludeColors!.includes(color))) return false;
+      }
+      if (
+        trigger.fromExcludeSubtypes !== undefined &&
+        trigger.fromExcludeSubtypes.some(
+          (subtype) =>
+            (lookupObject(state.objects, event.sourceOid) !== undefined &&
+              hasSubtype(state, event.sourceOid, subtype)) ||
+            (event.sourceCard !== undefined && event.sourceCard.subtypes.includes(subtype)),
+        )
+      ) {
+        return false;
+      }
+      if (
+        trigger.fromSourceIncarnation !== undefined &&
+        event.sourceIncarnation !== trigger.fromSourceIncarnation
+      ) {
+        return false;
+      }
       if (trigger.fromSpellSource !== null) {
         const filter = trigger.fromSpellSource;
         const sourceObject = lookupObject(state.objects, event.sourceOid);
-        const sourceCard =
-          event.sourceCard ?? (sourceObject?.zone === 'stack' ? copiableCardOf(sourceObject) : undefined);
-        if (sourceCard === undefined) return false;
-        if (event.controller !== controllerOf(state, effect.sourceOid)) return false;
-        if (!printedCardTypes(sourceCard).some((kind) => filter.cardTypes.includes(kind))) {
-          return false;
+        const isPlaneswalkerSource =
+          sourceObject?.zone === 'battlefield' &&
+          filter.cardTypes.includes('planeswalker') &&
+          hasCardType(state, event.sourceOid, 'planeswalker');
+        if (isPlaneswalkerSource) {
+          if (event.controller !== controllerOf(state, effect.sourceOid)) return false;
+          const traits = characteristicsOf(state, event.sourceOid);
+          if (!traits.colors.some((color) => filter.colors.includes(color))) return false;
+        } else {
+          const sourceCard =
+            event.sourceCard ?? (sourceObject?.zone === 'stack' ? copiableCardOf(sourceObject) : undefined);
+          if (sourceCard === undefined) return false;
+          if (event.controller !== controllerOf(state, effect.sourceOid)) return false;
+          if (!printedCardTypes(sourceCard).some((kind) => filter.cardTypes.includes(kind))) {
+            return false;
+          }
+          if (!sourceCard.colors.some((color) => filter.colors.includes(color))) return false;
         }
-        if (!sourceCard.colors.some((color) => filter.colors.includes(color))) return false;
       }
       if (trigger.recipientLifeFloor !== undefined) {
         if (event.recipient.kind !== 'player') return false;
@@ -290,6 +430,7 @@ export function triggerMatches(
       return (
         event.kind === 'draw' &&
         event.count > 0 &&
+        (trigger.onlyIfLibraryEmpty !== true || state.players[event.player].library.length === 0) &&
         (trigger.player === null || trigger.player === event.player)
       );
     case 'lifeGain':
@@ -298,18 +439,56 @@ export function triggerMatches(
         event.amount > 0 &&
         (trigger.player === null || trigger.player === event.player)
       );
-    case 'counterPlacement':
+    case 'counterPlacement': {
       if (event.kind !== 'counterPlacement' || event.count <= 0) return false;
-      if (trigger.counter !== event.counter) return false;
+      if (trigger.counter !== null && trigger.counter !== event.counter) return false;
       if (trigger.controller !== null && trigger.controller !== event.controller) return false;
+      if (trigger.cardTypes !== undefined) {
+        const matches =
+          event.recipientCard === undefined
+            ? trigger.cardTypes.some((type) => hasCardType(state, event.oid, type))
+            : printedCardTypes(event.recipientCard).some((type) => trigger.cardTypes!.includes(type));
+        if (!matches) return false;
+      }
       return (
         !trigger.creatureOnly ||
         (event.recipientCard === undefined
           ? hasCardType(state, event.oid, 'creature')
           : printedCardTypes(event.recipientCard).includes('creature'))
       );
-    case 'destroy':
-      return event.kind === 'destroy' && trigger.oid === event.oid;
+    }
+    case 'playerCounterPlacement':
+      return (
+        event.kind === 'playerCounterPlacement' &&
+        event.count > 0 &&
+        (trigger.player === null || trigger.player === event.player)
+      );
+    case 'destroy': {
+      if (event.kind !== 'destroy' || trigger.oid !== event.oid) return false;
+      if (event.noRegenerate === true && effect.modification.kind === 'regenerate') return false;
+      if (effect.modification.kind === 'umbraArmor') {
+        const aura = lookupObject(state.objects, effect.modification.auraOid);
+        const host = lookupObject(state.objects, effect.modification.hostOid);
+        if (
+          aura === undefined ||
+          aura.zone !== 'battlefield' ||
+          (aura.incarnation ?? 0) !== effect.modification.auraIncarnation ||
+          aura.attachedTo !== effect.modification.hostOid
+        ) {
+          return false;
+        }
+        if (
+          host === undefined ||
+          host.zone !== 'battlefield' ||
+          (host.incarnation ?? 0) !== effect.modification.hostIncarnation
+        ) {
+          return false;
+        }
+        const traits = characteristicsOf(state, effect.modification.auraOid);
+        return traits.subtypes.includes('Aura') && traits.umbraArmor;
+      }
+      return true;
+    }
     case 'discard':
       return (
         event.kind === 'discard' &&
@@ -325,6 +504,7 @@ export function triggerMatches(
       return (
         trigger.destination === event.destination &&
         (trigger.owner === null || trigger.owner === event.owner) &&
+        (trigger.onlyOid === undefined || trigger.onlyOid === event.oid) &&
         (trigger.from === null || trigger.from === event.from) &&
         (!trigger.cardOnly || object?.token === false)
       );
@@ -355,6 +535,7 @@ export function subjectOf(event: ReplaceableEvent): ObjectId | null {
       return event.oid;
     case 'draw':
     case 'lifeGain':
+    case 'playerCounterPlacement':
       return null;
   }
 }

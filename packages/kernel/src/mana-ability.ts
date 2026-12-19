@@ -30,23 +30,34 @@
  * changes which permanents an existing game taps for an existing cost, which is
  * why it was a lane rather than a line.
  *
- * What still routes through here is everything `tapPromise` refuses to promise:
- * a cost that is more than the tap, and an amount it cannot read ahead. Cabal
- * Coffers is activated by hand, and this is where its `{2}` gets paid.
+ * What still routes through here is a player activating a source by hand, and
+ * every source the planner refuses: an amount it cannot read ahead, or a cost
+ * beyond the tap and mana. A filter's or Cabal Coffers' mana cost is paid here
+ * when a player activates it; the planner also activates one on its own when
+ * no tap-only plan pays a cost (#135), and pays its cost in `executePayment`.
  */
 import { isManaAbility, type ActivatedAbility } from '@mtg/dsl';
-import { removeCounters } from './counters';
+import { placeCounters, removeCounters } from './counters';
 import { sacrificePermanent } from './destruction';
 import { applyEffect } from './effects';
 import type { ObjectId, PlayerId } from './ids';
-import { abilitiesOf, controllerOf, hasCardType, hasKeywordAbility } from './layers';
-import { addManaToPool, executePayment, landProducesOnBattlefield, planPayment, produceMana } from './mana';
+import { abilitiesOf, characteristicsOf, controllerOf, hasCardType, hasKeywordAbility } from './layers';
+import {
+  addManaToPool,
+  executePayment,
+  fireTriggeredManaAbilities,
+  landProducesOnBattlefield,
+  planPayment,
+  produceMana,
+  resolveManaProduces,
+} from './mana';
 import type { GameState, ManaColor } from './state';
 import type { Trace } from './trace';
 import { withState } from './trace';
 import { activationLimitKey } from './transform';
-import { tapObject } from './zones';
+import { millCards, tapObject } from './zones';
 import { lookupObject, withObjects } from './object-table';
+import { loseLife } from './life';
 
 /** Live quantity for the closed any-color-combination mana bundle. */
 export function anyColorCombinationAmount(
@@ -56,6 +67,7 @@ export function anyColorCombinationAmount(
 ): number | null {
   const effect = ability.effects[0];
   if (effect?.kind !== 'addMana' || effect.distribution !== 'anyCombinationOfColors') return null;
+  if (typeof effect.amount === 'number') return effect.amount;
   return state.battlefield.filter(
     (candidate) =>
       controllerOf(state, candidate) === player &&
@@ -81,6 +93,8 @@ export function activateManaSource(
   oid: ObjectId,
   color: ManaColor,
   abilityIndex?: number,
+  taps: readonly ObjectId[] = [],
+  sacrifices: readonly ObjectId[] = [],
 ): Trace {
   const object = lookupObject(trace.state.objects, oid);
   if (object === undefined) throw new Error('mana source is not an object in this game');
@@ -99,10 +113,13 @@ export function activateManaSource(
       : indexed.find((entry) => entry.index === abilityIndex);
   if (selected === undefined) throw new Error('mana source does not identify one mana ability');
   const ability = selected.ability;
-  const plan = planPayment(trace.state, player, ability.cost.mana, undefined, [oid]);
+  const plan = planPayment(trace.state, player, ability.cost.mana, undefined, [oid, ...taps, ...sacrifices]);
   if (plan === null) throw new Error('cannot pay the mana ability cost');
-  const paid = executePayment(trace, player, ability.cost.mana, plan);
+  const manaPaid = executePayment(trace, player, ability.cost.mana, plan);
+  const paid =
+    ability.cost.payLife === undefined ? manaPaid : loseLife(manaPaid, player, ability.cost.payLife);
   let tapped = ability.cost.tapSelf ? tapObject(paid, oid) : paid;
+  for (const payer of taps) tapped = tapObject(tapped, payer);
   if (ability.cost.removeCounter !== undefined) {
     tapped = removeCounters(
       tapped,
@@ -110,6 +127,18 @@ export function activateManaSource(
       ability.cost.removeCounter.counter,
       ability.cost.removeCounter.count,
     ).trace;
+  }
+  if (ability.cost.putCounterOnSelf !== undefined) {
+    tapped = placeCounters(
+      tapped,
+      oid,
+      ability.cost.putCounterOnSelf.counter,
+      ability.cost.putCounterOnSelf.count,
+      player,
+    );
+  }
+  if (ability.cost.millSelf !== undefined) {
+    tapped = millCards(tapped, player, ability.cost.millSelf);
   }
   if (ability.activateOnlyOnceEachTurn === true) {
     const current = lookupObject(tapped.state.objects, oid);
@@ -128,21 +157,102 @@ export function activateManaSource(
     });
   }
   const effect = ability.effects[0];
-  if (effect === undefined || effect.kind !== 'addMana') {
+  if (effect === undefined) {
+    throw new Error('a mana ability carries an effect');
+  }
+  if (effect.kind === 'addManaUrzaTron' || effect.kind === 'addManaDifferentColors') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
+    return applyEffect(
+      tapped,
+      oid,
+      player,
+      effect,
+      null,
+      tapped.events.length,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sourceIncarnation,
+    );
+  }
+  if (effect.kind === 'addManaConditional') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
+    return applyEffect(
+      tapped,
+      oid,
+      player,
+      {
+        ...effect,
+        baseProduces: effect.baseProduces.includes(color) ? [color] : effect.baseProduces,
+        bonusProduces: effect.bonusProduces.includes(color) ? [color] : effect.bonusProduces,
+      },
+      null,
+      tapped.events.length,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sourceIncarnation,
+    );
+  }
+  if (effect.kind === 'addManaChosenColorEqualChosenTypeCount') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    const sourceObj = lookupObject(tapped.state.objects, oid);
+    const chosenType = sourceObj?.chosenCreatureType;
+    const count =
+      chosenType === undefined
+        ? 0
+        : tapped.state.battlefield.filter(
+            (cid) =>
+              controllerOf(tapped.state, cid) === player &&
+              characteristicsOf(tapped.state, cid).cardTypes.includes('creature') &&
+              characteristicsOf(tapped.state, cid).subtypes.includes(chosenType),
+          ).length;
+    return count > 0 ? addManaToPool(tapped, player, oid, color, count) : tapped;
+  }
+  if (effect.kind !== 'addMana') {
     throw new Error('a mana ability carries exactly one addMana effect');
   }
+  const produces = resolveManaProduces(trace.state, player, effect.produces, new Set(), oid);
   if (effect.distribution === 'anyCombinationOfColors') {
     const amount = anyColorCombinationAmount(trace.state, player, ability);
-    if (amount === null || amount < 1 || color === 'C') {
+    if (amount === null || amount < 1 || color === 'C' || !produces.includes(color)) {
       throw new Error('any-combination mana activation has no legal color quantity');
     }
-    const produced = addManaToPool(tapped, player, oid, color, 1);
+    const restrictedSubtype =
+      effect.spendRestriction === 'flashbackSpellsFromGraveyard'
+        ? '@flashbackFromGraveyard'
+        : typeof effect.spendRestriction === 'object' &&
+            effect.spendRestriction.kind === 'onlyForSubtypeSpellsOrAbilities'
+          ? effect.spendRestriction.subtype
+          : undefined;
+    let produced = addManaToPool(tapped, player, oid, color, 1, false, false, undefined, restrictedSubtype);
+    if (ability.cost.tapSelf) produced = fireTriggeredManaAbilities(produced, player, oid);
     if (amount === 1) return produced;
     return withState(produced, {
       ...produced.state,
-      pendingManaCombination: { player, sourceOid: oid, remaining: amount - 1 },
+      pendingManaCombination: {
+        player,
+        sourceOid: oid,
+        abilityIndex: selected.index,
+        colors: produces,
+        remaining: amount - 1,
+        ...(restrictedSubtype === undefined ? {} : { restrictedSubtype }),
+      },
     });
   }
+  if (effect.distribution !== 'fixed' && !produces.includes(color)) {
+    throw new Error(`mana source cannot produce ${color}`);
+  }
+  for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+  const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
   const sourcePaid = ability.cost.sacrificeSelf ? sacrificePermanent(tapped, oid, player) : tapped;
   const produced = applyEffect(
     sourcePaid,
@@ -151,11 +261,24 @@ export function activateManaSource(
     effect.distribution === 'fixed' ? effect : { ...effect, produces: [color] },
     null,
     sourcePaid.events.length,
+    null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    sourceIncarnation,
   );
-  // CR 605.3b: the damage is part of the same immediate resolution as the mana.
-  const damage = ability.effects[1];
-  return damage?.kind === 'dealDamage'
-    ? applyEffect(produced, oid, player, damage, null, sourcePaid.events.length)
+  // CR 605.3b: paired secondary effects (damage, counters, life, skip-untap, sacrifice-if-empty)
+  // resolve immediately with the mana without using the stack.
+  const secondary = ability.effects[1];
+  return secondary !== undefined &&
+    (secondary.kind === 'dealDamage' ||
+      secondary.kind === 'putCounters' ||
+      secondary.kind === 'gainLife' ||
+      secondary.kind === 'skipSelfNextUntap' ||
+      secondary.kind === 'sacrificeSelfIfNoCounters')
+    ? applyEffect(produced, oid, player, secondary, null, sourcePaid.events.length)
     : produced;
 }
 
@@ -170,7 +293,18 @@ export function continueManaCombination(
   if (pending === undefined || pending.player !== player || pending.sourceOid !== oid) {
     throw new Error('no matching mana combination is pending');
   }
-  const produced = addManaToPool(trace, player, oid, color, 1);
+  if (!pending.colors.includes(color)) throw new Error('mana combination cannot produce that color');
+  const produced = addManaToPool(
+    trace,
+    player,
+    oid,
+    color,
+    1,
+    false,
+    false,
+    undefined,
+    pending.restrictedSubtype,
+  );
   const { pendingManaCombination: _pending, ...withoutPending } = produced.state;
   return pending.remaining === 1
     ? withState(produced, withoutPending)

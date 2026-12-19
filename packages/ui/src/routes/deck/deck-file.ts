@@ -75,6 +75,8 @@ export interface DeckFileLine {
   readonly name: string;
   /** The bracketed id, or null when the line was written without one. */
   readonly id: string | null;
+  /** Optional Arena/Moxfield parenthesized set code, used only to break ties between printings. */
+  readonly setCode?: string;
 }
 
 /** A list, parsed but not yet resolved against any pool. */
@@ -84,6 +86,8 @@ export interface DeckFileDocument {
   readonly lines: readonly DeckFileLine[];
   /** The basic lands the list counted out, or null when it named none. */
   readonly basics: readonly SavedDeckBasic[] | null;
+  /** Sideboard card count skipped because the Constructed builder holds main deck only. */
+  readonly sideboardCount?: number;
 }
 
 export type DeckFileParse =
@@ -208,28 +212,65 @@ const CARD_LINE = /^(\d+)\s*[xX]?\s+(.+?)(?:\s*\[([^\]]+)\])?$/u;
 
 const HEADER_LINE = /^([A-Za-z][A-Za-z ]*):\s*(.*)$/u;
 
+const MAIN_SECTION_LINE = /^(?:deck|main|mainboard|maindeck|main deck)(?:\s*\(\d+\))?:?$/iu;
+
+const SIDEBOARD_SECTION_LINE = /^(?:sideboard|side)(?:\s*\(\d+\))?:?$/iu;
+
+const SIDEBOARD_PREFIX = /^SB:\s*(.+)$/iu;
+
+/**
+ * Optional Arena / Moxfield printing suffix at the end of a card name, e.g.
+ * `Lightning Bolt (M11) 149` or `Lightning Bolt (M11) 149 *F*`.
+ */
+const PRINTING_SUFFIX =
+  /^(.+?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+[A-Za-z0-9★†-]+(?:\s+\*[A-Za-z]+\*)?)?$/u;
+
+function stripPrintingSuffix(written: string): { readonly name: string; readonly setCode?: string } {
+  const match = PRINTING_SUFFIX.exec(written);
+  if (match === null) return { name: written };
+  const name = (match[1] ?? '').trim();
+  const setCode = match[2]?.trim();
+  if (name === '' || setCode === undefined || setCode === '') return { name: written };
+  return { name, setCode };
+}
+
 /**
  * Text to a document, or a refusal naming the line it could not read.
  *
- * Blank lines and `#` comments are dropped. Everything else is a header or a
- * card line, and anything that is neither stops the parse: a list is a claim
- * about a whole deck, so a line nobody can read means the deck on the page would
- * not be the deck in the file.
+ * Blank lines and `#` or `//` comments are dropped. Mainboard (`Deck`,
+ * `Mainboard`) and sideboard (`Sideboard`, `SB:`) markers are recognized so
+ * lists exported from MTGO, Arena, and deck sites import cleanly; sideboard
+ * cards are counted and reported as skipped rather than silently mixed into the
+ * main deck. Everything else is a `Name:` header or a card line, and anything
+ * that is neither stops the parse.
  */
 export function parseDeckFile(text: string): DeckFileParse {
   const lines: DeckFileLine[] = [];
   const basics = new Map<BasicLandType, number>();
   let name: string | null = null;
   let sawBasic = false;
+  let inSideboard = false;
+  let sideboardCount = 0;
   const rows = text.split(/\r?\n/u);
   for (let index = 0; index < rows.length; index += 1) {
     const row = (rows[index] ?? '').trim();
-    if (row === '' || row.startsWith('#')) continue;
+    if (row === '' || row.startsWith('#') || row.startsWith('//')) continue;
     const number = index + 1;
-    const card = CARD_LINE.exec(row);
+    if (MAIN_SECTION_LINE.test(row)) {
+      inSideboard = false;
+      continue;
+    }
+    if (SIDEBOARD_SECTION_LINE.test(row)) {
+      inSideboard = true;
+      continue;
+    }
+    const sbPrefixed = SIDEBOARD_PREFIX.exec(row);
+    const isSideboardLine = inSideboard || sbPrefixed !== null;
+    const candidate = sbPrefixed === null ? row : (sbPrefixed[1] ?? '').trim();
+    const card = CARD_LINE.exec(candidate);
     if (card === null) {
       const header = HEADER_LINE.exec(row);
-      if (header !== null && header[1]?.trim().toLowerCase() === NAME_HEADER) {
+      if (!isSideboardLine && header !== null && header[1]?.trim().toLowerCase() === NAME_HEADER) {
         const value = (header[2] ?? '').trim();
         if (value !== '') name = value;
         continue;
@@ -242,20 +283,32 @@ export function parseDeckFile(text: string): DeckFileParse {
       };
     }
     const count = Number.parseInt(card[1] ?? '', 10);
-    const written = (card[2] ?? '').trim();
+    const rawName = (card[2] ?? '').trim();
     if (count <= 0) {
       return {
         ok: false,
-        message: `Line ${String(number)} plays ${String(count)} copies of “${written}”. Delete the line instead.`,
+        message: `Line ${String(number)} plays ${String(count)} copies of “${rawName}”. Delete the line instead.`,
       };
     }
+    if (isSideboardLine) {
+      sideboardCount += count;
+      continue;
+    }
+    const id = card[3]?.trim() ?? null;
+    const stripped = id === null ? stripPrintingSuffix(rawName) : { name: rawName };
+    const written = stripped.name;
     const basic = BASIC_NAMES.get(written.toLowerCase());
     if (basic !== undefined) {
       sawBasic = true;
       basics.set(basic, (basics.get(basic) ?? 0) + count);
       continue;
     }
-    lines.push({ count, name: written, id: card[3]?.trim() ?? null });
+    lines.push({
+      count,
+      name: written,
+      id,
+      ...(stripped.setCode === undefined ? {} : { setCode: stripped.setCode }),
+    });
   }
   if (lines.length === 0 && !sawBasic) {
     return { ok: false, message: 'That list names no cards. Paste a decklist, or open a file.' };
@@ -264,7 +317,15 @@ export function parseDeckFile(text: string): DeckFileParse {
     color,
     count: basics.get(BASIC_LAND_FOR_COLOR[color]) ?? 0,
   })).filter((entry) => entry.count > 0);
-  return { ok: true, document: { name, lines, basics: sawBasic ? counted : null } };
+  return {
+    ok: true,
+    document: {
+      name,
+      lines,
+      basics: sawBasic ? counted : null,
+      ...(sideboardCount > 0 ? { sideboardCount } : {}),
+    },
+  };
 }
 
 /** Every card in the pool that answers to a name, case ignored. */
@@ -305,7 +366,12 @@ export function resolveDeckFile(
     const byId = line.id === null ? undefined : held.get(line.id);
     let card = byId;
     if (byId === undefined) {
-      const candidates = named.get(line.name.toLowerCase()) ?? [];
+      const allCandidates = named.get(line.name.toLowerCase()) ?? [];
+      const setCode = line.setCode?.toLowerCase();
+      const candidates =
+        allCandidates.length > 1 && setCode !== undefined
+          ? allCandidates.filter((entry) => entry.set.code.toLowerCase() === setCode)
+          : allCandidates;
       if (candidates.length > 1) {
         ambiguous.push(line.name);
         continue;
@@ -369,6 +435,7 @@ export function resolveDeckFile(
 export function resolutionNotes(
   renamed: readonly DeckFileRename[],
   matchedByName: readonly string[],
+  sideboardCount = 0,
 ): readonly string[] {
   const notes: string[] = [];
   if (matchedByName.length > 0) {
@@ -380,6 +447,9 @@ export function resolutionNotes(
     notes.push(
       `This set calls “${rename.wrote}” ${rename.nowCalled} now; the id says they are the same card.`,
     );
+  }
+  if (sideboardCount > 0) {
+    notes.push(`Skipped ${countPhrase(sideboardCount)} from the sideboard (main deck only).`);
   }
   return notes;
 }

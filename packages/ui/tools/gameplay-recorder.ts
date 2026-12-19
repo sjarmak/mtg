@@ -44,6 +44,7 @@ import type {
   ObservedGameCapture,
 } from '@mtg/netplay';
 import { greedyBot } from '@mtg/sim/bot';
+import { strongBot } from '@mtg/sim/strong';
 import { boardSeatOrNull } from '../src/routes/play/board-seat';
 import { EVENT_LOG_SCHEMA_VERSION } from '../src/routes/replay/log-schema';
 import type { GameRecord, StepRecord } from '../src/routes/replay/log-schema';
@@ -167,13 +168,20 @@ function kernelGameOf(capture: BrowserGameCapture, sets: readonly SetIdentitySou
       return card === undefined ? [] : [card];
     }),
   });
-  const seatOf = (seat: { readonly kind: 'human' | 'bot'; readonly name: string }): Seat =>
-    seat.kind === 'human' ? humanSeat(seat.name) : botSeat(greedyBot(seat.name));
+  const decks = [deckOf(wire.decks[0]), deckOf(wire.decks[1])] as const;
+  const seatOf = (index: 0 | 1): Seat => {
+    const { kind, name } = wire.seats[index];
+    if (kind === 'human') return humanSeat(name);
+    if (wire.botPolicy !== 'strong') return botSeat(greedyBot(name));
+    return botSeat(
+      strongBot(name, { ownDeck: decks[index].cards, opponentPool: decks[index === 0 ? 1 : 0].cards }),
+    );
+  };
   return {
     source: 'browser-kernel',
     format: wire.format,
-    setup: { ...wire.setup, decks: [deckOf(wire.decks[0]), deckOf(wire.decks[1])] },
-    seats: [seatOf(wire.seats[0]), seatOf(wire.seats[1])],
+    setup: { ...wire.setup, decks },
+    seats: [seatOf(0), seatOf(1)],
     choices: wire.choices,
     claimed: wire.result,
   };

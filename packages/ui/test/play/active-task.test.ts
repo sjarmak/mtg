@@ -218,6 +218,7 @@ function pressable(zone: string): readonly string[] {
   if (region === null) return [];
   const keys = within(region)
     .queryAllByRole('button')
+    .filter((node) => attr(node, 'aria-disabled') !== 'true' && attr(node, 'disabled') === null)
     .map(slotKey)
     .filter((key): key is string => key !== null);
   return [...new Set(keys)];
@@ -342,9 +343,11 @@ describe('a pending choice as the active task', () => {
       .find((node) => slotKey(node) === lash);
     if (face === undefined) throw new Error('the card the question named is not pressable');
     fireEvent.click(face);
-
-    // An index into the decision's own options, which is what every press on
-    // this surface submits. The option it indexes is the discard of that card.
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(face);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     const submitted: unknown = onChoose.mock.calls[0]?.[0];
     expect(typeof submitted).toBe('number');
     const chosen = legalActions(state)[submitted as number];

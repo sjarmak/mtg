@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 import { CardSchema, parseCard } from '@mtg/dsl';
 import type { Card, CardInput } from '@mtg/dsl';
-import { remindedBlocks } from '../src/index';
+import { lineSegments, oracleBlocks, remindedBlocks } from '../src/index';
 
 function auraWithKeywords(): Card {
   return CardSchema.parse({
@@ -54,6 +54,17 @@ function keywordedCreature(): Card {
 }
 
 describe('remindedBlocks finds the keyword row by matching, not position', () => {
+  it('preserves a source-authored grouped keyword row and its roman boundary', () => {
+    const card = parseCard({ ...keywordedCreature(), printedKeywordReminders: ['vigilanceAfterFlying'] });
+    expect(remindedBlocks(card)).toEqual([
+      {
+        kind: 'rules',
+        roman: 'Flying, vigilance ',
+        text: "Flying, vigilance (Attacking doesn't cause this creature to tap.)",
+      },
+    ]);
+  });
+
   it('derives the Overload reminder from the structured alternate casting profile', () => {
     const card = parseCard({
       id: 'rtr-downsize-overload-reminder',
@@ -259,6 +270,43 @@ describe('remindedBlocks finds the keyword row by matching, not position', () =>
         roman: 'Indestructible',
         text: 'Indestructible (Damage and effects that say "destroy" don\'t destroy this artifact.)',
       },
+    ]);
+  });
+
+  it('keeps trailing rules text after an inline parenthetical reminder roman', () => {
+    const card = parseCard({
+      id: 'test-proliferate-draw',
+      name: 'Fog Bank',
+      kind: 'instant',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 45 },
+      colors: ['U'],
+      manaCost: { generic: 2, U: 1 },
+      effects: [
+        { kind: 'proliferate', printedReminder: true },
+        { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } },
+      ],
+    } satisfies CardInput);
+    const [block] = oracleBlocks(card);
+    if (block === undefined) throw new Error('expected a rules block');
+    expect(block.kind).toBe('rules');
+
+    const segments = lineSegments(block, block.text);
+    expect(segments).toEqual([
+      { text: 'Proliferate. ', italic: false },
+      {
+        text: '(Choose any number of permanents and/or players, then give each another counter of each kind already there.) ',
+        italic: true,
+      },
+      { text: 'Draw a card.', italic: false },
+    ]);
+    expect(segments.map((segment) => segment.text).join('')).toBe(block.text);
+
+    // Wrapped line containing the end of the reminder and the trailing roman sentence.
+    const wrapped = lineSegments(block, 'already there.) Draw a card.', 16);
+    expect(wrapped).toEqual([
+      { text: 'already there.) ', italic: true },
+      { text: 'Draw a card.', italic: false },
     ]);
   });
 });

@@ -168,6 +168,15 @@ export const LIGHT_TOKENS = `
   --mtg-negative: oklch(0.540 0.150 27);
   --mtg-pending: oklch(0.640 0.086 78);
 
+  --mtg-status-neutral: oklch(0.29654771 0.01560988 264.30227627);
+  --mtg-status-neutral-ink: oklch(0.95428578 0.00743938 260.73153755);
+  --mtg-status-negative: oklch(0.30821692 0.03680215 5.80315554);
+  --mtg-status-negative-ink: oklch(0.94542462 0.02744808 14.88008514);
+  --mtg-status-positive: oklch(0.33212790 0.02926431 178.57218012);
+  --mtg-status-positive-ink: oklch(0.91768794 0.03178649 166.20328235);
+  --mtg-status-pending: oklch(0.33605794 0.03145770 86.68718705);
+  --mtg-status-pending-ink: oklch(0.90657676 0.07035706 90.34494776);
+
   --mtg-ready: oklch(0.600 0.140 60);
   --mtg-ready-soft: oklch(0.600 0.140 60 / 0.42);
   --mtg-ready-lift: brightness(1.06) saturate(1.08);
@@ -281,6 +290,15 @@ export const DARK_TOKENS = `
   --mtg-positive: oklch(0.740 0.104 152);
   --mtg-negative: oklch(0.712 0.140 27);
   --mtg-pending: oklch(0.782 0.088 78);
+
+  --mtg-status-neutral: oklch(0.29654771 0.01560988 264.30227627);
+  --mtg-status-neutral-ink: oklch(0.95428578 0.00743938 260.73153755);
+  --mtg-status-negative: oklch(0.30821692 0.03680215 5.80315554);
+  --mtg-status-negative-ink: oklch(0.94542462 0.02744808 14.88008514);
+  --mtg-status-positive: oklch(0.33212790 0.02926431 178.57218012);
+  --mtg-status-positive-ink: oklch(0.91768794 0.03178649 166.20328235);
+  --mtg-status-pending: oklch(0.33605794 0.03145770 86.68718705);
+  --mtg-status-pending-ink: oklch(0.90657676 0.07035706 90.34494776);
 
   --mtg-ready: oklch(0.840 0.100 60);
   --mtg-ready-soft: oklch(0.840 0.100 60 / 0.38);

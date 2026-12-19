@@ -2,9 +2,11 @@
 /** Human-play prompts for M13's bounded top-library decisions. */
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { BASIC_LANDS } from '@mtg/dsl';
 import { scenario, type Decision } from '@mtg/kernel';
 import { buildPrompt } from '../../src/routes/play/prompt';
 import { promptPanel } from '../../src/routes/play/rail';
+import { ActionSchema } from '../../src/routes/replay/log-schema';
 
 const STATE = scenario().state;
 const NAMES = ['You', 'Bot'] as const;
@@ -87,6 +89,51 @@ describe('top-library play prompts', () => {
       expect(prompt.choices[0]?.label).toContain('pile 2:');
     }
     if (decision.kind === 'topLibraryPile') expect(prompt.choices[0]?.oids).toEqual(['o1']);
+  });
+
+  it('names both taken cards and the exact bottom order on the legal rail', () => {
+    const { state } = scenario({
+      libraries: [BASIC_LANDS.slice(0, 4), []],
+    });
+    const cards = state.players[0].library;
+    const [plains, island, swamp, mountain] = cards;
+    const take = {
+      type: 'selectFromTopLibrary',
+      player: 0,
+      chosen: plains!,
+      alsoChosen: [swamp!],
+      rest: [mountain!, island!],
+    } as const;
+    const prompt = buildPrompt(
+      state,
+      {
+        kind: 'topLibrarySelect',
+        player: 0,
+        cards,
+        eligible: cards,
+        complete: true,
+        options: [take, { ...take, rest: [island!, mountain!] }],
+      },
+      NAMES,
+    );
+    expect(prompt.headline).toBe('Choose two cards');
+    expect(prompt.choices[0]?.oids).toEqual([plains, swamp, mountain, island]);
+    const chosen: unknown[] = [];
+    const panel = render(promptPanel(prompt, (choice) => chosen.push(choice), 0));
+    try {
+      fireEvent.click(
+        panel.getByRole('button', { name: 'Take Plains, Swamp; put on bottom in order: Island, Mountain' }),
+      );
+      fireEvent.click(
+        panel.getByRole('button', { name: 'Take Plains, Swamp; put on bottom in order: Mountain, Island' }),
+      );
+      expect(chosen).toEqual([1, 0]);
+    } finally {
+      panel.unmount();
+    }
+    expect(ActionSchema.parse(take)).toEqual(take);
+    const single = { type: take.type, player: 0, chosen: plains, rest: [swamp] };
+    expect(ActionSchema.parse(single)).toEqual(single);
   });
 
   it('offers keeping or shuffling as named choices with no card identities', () => {

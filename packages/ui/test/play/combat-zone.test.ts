@@ -26,12 +26,15 @@ import { createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { exampleCard } from '@mtg/dsl';
+import { BASIC_LANDS, exampleCard, parseCard } from '@mtg/dsl';
 import type { GameSession, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import {
+  beginTrace,
   botSeat,
   humanSeat,
+  moveObject,
   pendingDecision,
+  reduce,
   scenario,
   simpleAgent,
   lookupObject,
@@ -267,8 +270,9 @@ describe('what a screen reader gets when the drawing took over', () => {
     // The blocker moved into the seam beside its attacker (below), and the seam
     // holds both seats' cards in one row, so it keeps a visible badge: that is
     // what says which card in the tray is the one that answered.
-    expect(screen.getByText('BLK')).toBeTruthy();
-    expect(screen.getByLabelText(`Blocking your ${RAIDER.name}.`)).toBeTruthy();
+    expect(screen.getByRole('img', { name: `Blocking your ${RAIDER.name}.` })).toBeTruthy();
+    const blocker = nodeOf(bodyNode().querySelector(".mtg-mark[data-mark='blocking']"), 'the blocking mark');
+    expect(blocker.getAttribute('data-silent')).toBeNull();
   });
 
   /**
@@ -502,5 +506,159 @@ describe('an attack is built by clicking and submitted once', () => {
     // the filter that builds the declaration finds nothing to put in it. What
     // comes back is the empty declaration's index, never a neighboring set.
     expect(attackChoice(session.state, decision, new Set(['no-such-object']))).toBe(0);
+  });
+});
+
+describe('an animated land through kernel state and combat', () => {
+  const forest = BASIC_LANDS.find((card) => card.name === 'Forest')!;
+  const awakenerDruid = parseCard({
+    kind: 'creature',
+    id: 'm11-awakener-druid-test',
+    name: 'Awakener Druid',
+    rarity: 'uncommon',
+    set: { code: 'M11', collectorNumber: 163 },
+    manaCost: { generic: 2, G: 1 },
+    colors: ['G'],
+    subtypes: ['Human', 'Druid'],
+    power: 1,
+    toughness: 1,
+    abilities: [
+      {
+        kind: 'triggered',
+        condition: 'selfEnters',
+        effects: [
+          {
+            kind: 'animateLandWhileSourceOnBattlefield',
+            power: 4,
+            toughness: 5,
+            colors: ['G'],
+            subtypes: ['Treefolk'],
+            target: { kind: 'targetPermanent', filter: { cardTypes: ['land'], subtypes: ['Forest'] } },
+          },
+        ],
+      },
+    ],
+  });
+
+  function resolveAwakener(): {
+    readonly state: GameState;
+    readonly druid: ObjectId;
+    readonly animatedForest: ObjectId;
+    readonly plainForest: ObjectId;
+  } {
+    let state = scenario({
+      battlefield: [
+        { card: forest, controller: 0, summoningSick: false },
+        { card: forest, controller: 0, summoningSick: false },
+        { card: forest, controller: 0, summoningSick: false },
+        { card: forest, controller: 0, summoningSick: false },
+        { card: DRAKE, controller: 1, summoningSick: false },
+      ],
+      hands: [[awakenerDruid], []],
+      step: 'precombatMain',
+      active: 0,
+      turn: 4,
+    }).state;
+    const plainForest = state.battlefield[0]!;
+    const animatedForest = state.battlefield[1]!;
+    const druidHand = state.players[0].hand[0]!;
+    for (const oid of [plainForest, ...state.battlefield.slice(2, 4)]) {
+      state = reduce(state, { type: 'activateManaAbility', player: 0, oid, color: 'G' }).state;
+    }
+    state = reduce(state, {
+      type: 'castSpell',
+      player: 0,
+      oid: druidHand,
+      targets: [],
+    }).state;
+    state = reduce(state, { type: 'passPriority', player: 0 }).state;
+    state = reduce(state, { type: 'passPriority', player: 1 }).state;
+    const druid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Awakener Druid',
+    );
+    if (druid === undefined) throw new Error('Awakener Druid did not enter');
+    const triggerDecision = pendingDecision(state);
+    if (triggerDecision?.kind !== 'triggerTargets') {
+      throw new Error('Awakener Druid trigger did not ask for targets');
+    }
+    state = reduce(state, {
+      type: 'chooseTriggerTargets',
+      player: 0,
+      oid: triggerDecision.oid,
+      targets: [{ kind: 'permanent', oid: animatedForest }],
+    }).state;
+    state = reduce(state, { type: 'passPriority', player: 0 }).state;
+    state = reduce(state, { type: 'passPriority', player: 1 }).state;
+    return { state, druid, animatedForest, plainForest };
+  }
+
+  it('places the animated Forest in the creature row with 4/5 and returns it when the Druid leaves', () => {
+    const { state, druid, animatedForest, plainForest } = resolveAwakener();
+    render(h(PlayView, { session: seated(state), viewer: VIEWER, names: NAMES, onChoose: () => undefined }));
+
+    const target = `[data-permanent-key='${animatedForest}']`;
+    const animatedSlot = nodeOf(
+      bodyNode().querySelector(`.mtg-board__spells ${target}`),
+      'animated forest slot',
+    );
+    expect(bodyNode().querySelector(`.mtg-lands ${target}`)).toBeNull();
+    expect(bodyNode().querySelector(`.mtg-lands [data-permanent-key='${plainForest}']`)).not.toBeNull();
+    expect(animatedSlot.querySelector(':scope > .mtg-card')?.getAttribute('data-size')).toBe('board');
+    expect(animatedSlot.querySelector('.mtg-card__pt')?.textContent).toBe('4/5');
+    expect(screen.getByRole('button', { name: /Forest.*Produces green mana\. 4\/5\./ })).toBeTruthy();
+
+    cleanup();
+    const afterDeparture = moveObject(beginTrace(state), druid, 'graveyard').state;
+    render(
+      h(PlayView, {
+        session: seated(afterDeparture),
+        viewer: VIEWER,
+        names: NAMES,
+        onChoose: () => undefined,
+      }),
+    );
+    const reverted = nodeOf(bodyNode().querySelector(`.mtg-lands ${target}`), 'ordinary forest slot');
+    expect(reverted.querySelector(':scope > .mtg-card')?.getAttribute('data-size')).toBe('art');
+    expect(reverted.querySelector('.mtg-card__pt')).toBeNull();
+  });
+
+  it('lifts an animated Forest into the combat zone when attacking or blocking', () => {
+    const { state: live, animatedForest: targetLand } = resolveAwakener();
+    const foe = oidOf(live, DRAKE.name, 1);
+
+    const attackingState: GameState = {
+      ...live,
+      turn: { ...live.turn, step: 'declareBlockers' },
+      combat: {
+        ...live.combat,
+        attacks: [{ oid: targetLand, defender: 1 }],
+        blocks: [{ attacker: targetLand, blockers: [foe] }],
+      },
+    };
+    render(h(Board, boardPosition(attackingState, VIEWER, NAMES)));
+    const band = nodeOf(bodyNode().querySelector(`[aria-label='${COMBAT_ZONE_LABEL}']`), 'combat band');
+    expect(band.querySelector(`[data-permanent-key='${targetLand}']`)).not.toBeNull();
+    expect(band.querySelector(`[data-permanent-key='${targetLand}'] .mtg-card__pt`)?.textContent).toBe('4/5');
+    expect(bodyNode().querySelector(`.mtg-board__spells [data-permanent-key='${targetLand}']`)).toBeNull();
+
+    cleanup();
+    const blockingState: GameState = {
+      ...live,
+      turn: { ...live.turn, active: 1, step: 'combatDamage' },
+      combat: {
+        ...live.combat,
+        attacks: [{ oid: foe, defender: 0 }],
+        blocks: [{ attacker: foe, blockers: [targetLand] }],
+      },
+    };
+    render(h(Board, boardPosition(blockingState, VIEWER, NAMES)));
+    const blockBand = nodeOf(
+      bodyNode().querySelector(`[aria-label='${COMBAT_ZONE_LABEL}']`),
+      'combat band blocking',
+    );
+    expect(blockBand.querySelector(`[data-permanent-key='${targetLand}']`)).not.toBeNull();
+    expect(blockBand.querySelector(`[data-permanent-key='${targetLand}'] .mtg-card__pt`)?.textContent).toBe(
+      '4/5',
+    );
   });
 });

@@ -129,7 +129,7 @@ describe('transforming double-faced creatures', () => {
     ]);
     const after = getObject(done.state, oid);
     expect(after.incarnation).toBe(before.incarnation);
-    expect(after.battlefieldTimestamp).toBe(before.battlefieldTimestamp);
+    expect(after.battlefieldTimestamp).toBeGreaterThan(before.battlefieldTimestamp!);
     expect(after.damage).toBe(1);
     expect(after.summoningSick).toBe(true);
     const face = characteristicsOf(done.state, oid);

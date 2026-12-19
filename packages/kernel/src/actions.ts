@@ -7,8 +7,21 @@
  * actually leave open. That is the seam the bots and the future LLM referee
  * plug into: the kernel enumerates, the agent picks, the kernel mutates.
  */
-import { adventureFaceOf, splitSpellFaceOf, type Card, type Color } from '@mtg/dsl';
+import {
+  adventureFaceOf,
+  fusedSplitSpellFaceOf,
+  modalBackFaceOf,
+  splitRoomFaceOf,
+  splitSpellFaceOf,
+  type BasicLandType,
+  type Card,
+  type CastableCard,
+  type Color,
+  type CounterKind,
+  type GrantableKeyword,
+} from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
+import type { DamageRecipient } from './replacement-effects';
 import type {
   CastingCostChoice,
   CombatDefender,
@@ -22,15 +35,37 @@ export type { CastingCostChoice } from './state';
 /** Hostile-input ceiling; current Oracle names fit comfortably inside it. */
 export const MAX_CARD_NAME_LENGTH = 256;
 
-/** A spell face announcement; `true` denotes Adventure, indexes denote split halves. */
-export type CastFaceChoice = true | 0 | 1;
+/** A spell face announcement: Adventure, modal DFC back face, split half, or fused split. */
+export type CastFaceChoice = true | 'modalBack' | 0 | 1 | 'both';
 
-export function castFaceOf(card: Card, choice: CastFaceChoice | undefined) {
-  return choice === undefined
-    ? null
-    : choice === true
-      ? adventureFaceOf(card)
-      : splitSpellFaceOf(card, choice);
+export function actionCastFace(action: {
+  readonly adventure?: true;
+  readonly modalBack?: true;
+  readonly splitFace?: 0 | 1 | 'both';
+}): CastFaceChoice | undefined {
+  if (action.splitFace !== undefined) return action.splitFace;
+  if (action.adventure === true) return true;
+  if (action.modalBack === true) return 'modalBack';
+  return undefined;
+}
+
+export function castFaceFields(face: CastFaceChoice | undefined): {
+  readonly adventure?: true;
+  readonly modalBack?: true;
+  readonly splitFace?: 0 | 1 | 'both';
+} {
+  if (face === undefined) return {};
+  if (face === true) return { adventure: true };
+  if (face === 'modalBack') return { modalBack: true };
+  return { splitFace: face };
+}
+
+export function castFaceOf(card: Card, choice: CastFaceChoice | undefined): CastableCard | null {
+  if (choice === undefined) return null;
+  if (choice === true) return adventureFaceOf(card);
+  if (choice === 'modalBack') return modalBackFaceOf(card);
+  if (choice === 'both') return fusedSplitSpellFaceOf(card);
+  return splitSpellFaceOf(card, choice) ?? splitRoomFaceOf(card, choice);
 }
 
 export interface ConvokePayment {
@@ -60,7 +95,43 @@ export interface AttackerOrdering {
 
 export type Action =
   | { readonly type: 'passPriority'; readonly player: PlayerId }
+  | {
+      readonly type: 'activateMomir';
+      readonly player: PlayerId;
+      readonly x: number;
+      readonly discard: ObjectId;
+    }
+  | {
+      readonly type: 'activateJhoira';
+      readonly player: PlayerId;
+      readonly kind: 'instant' | 'sorcery';
+      readonly discard: ObjectId;
+    }
+  | { readonly type: 'suspendCard'; readonly player: PlayerId; readonly oid: ObjectId }
+  | { readonly type: 'foretellCard'; readonly player: PlayerId; readonly oid: ObjectId }
+  | { readonly type: 'castMorph'; readonly player: PlayerId; readonly oid: ObjectId }
+  | { readonly type: 'turnFaceUp'; readonly player: PlayerId; readonly oid: ObjectId }
+  | {
+      readonly type: 'unlockDoor';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly door: 0 | 1;
+    }
+  | {
+      readonly type: 'activateNinjutsu';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly returnAttacker: ObjectId;
+    }
+  | {
+      readonly type: 'answerEntryRevealSubtype';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly reveal: boolean;
+    }
+  | { readonly type: 'chooseTriggerNext'; readonly player: PlayerId; readonly position: number }
   | { readonly type: 'chooseCommanderReturn'; readonly player: PlayerId; readonly returnToCommand: boolean }
+  | { readonly type: 'chooseExert'; readonly player: PlayerId; readonly exert: boolean }
   | {
       readonly type: 'playLand';
       readonly player: PlayerId;
@@ -72,9 +143,12 @@ export type Action =
       readonly player: PlayerId;
       readonly oid: ObjectId;
       readonly adventure?: true;
-      readonly splitFace?: 0 | 1;
+      readonly modalBack?: true;
+      readonly splitFace?: 0 | 1 | 'both';
       /** Parallel to the card's effect list; `null` where an effect needs no target. */
       readonly targets: readonly (Target | null)[];
+      /** Untapped permanents tapped as an additional cost to cast this spell. */
+      readonly tappedPermanents?: readonly ObjectId[];
       /**
        * CR 601.2b: the value announced for this cost's {X}, chosen as the
        * spell is cast. Absent rather than `undefined` for a cost with no X
@@ -124,8 +198,21 @@ export type Action =
       readonly sacrifices?: readonly ObjectId[];
       /** Cards chosen and paid as this spell's additional discard cost. */
       readonly discards?: readonly ObjectId[];
+      readonly exiles?: readonly ObjectId[];
+      /** Cards revealed from hand as this spell's additional reveal cost. */
+      readonly reveals?: readonly ObjectId[];
+      /** Cards exiled from graveyard as this spell's additional cost. */
+      readonly exiledFromGraveyard?: readonly ObjectId[];
       /** Creatures tapped to pay specific pips, not to produce mana. */
       readonly convoke?: readonly ConvokePayment[];
+      readonly kicked?: number;
+      readonly replicate?: number;
+      readonly buyback?: true;
+      readonly lifePaid?: readonly Color[];
+      /** CR 702.66: cards from the caster's graveyard exiled to pay for generic mana. */
+      readonly delve?: readonly ObjectId[];
+      /** CR 702.126: untapped artifacts tapped to pay for generic mana. */
+      readonly improvise?: readonly ObjectId[];
     }
   | {
       /** Begins a cast whose plural targets are collected in linear stages. */
@@ -133,13 +220,18 @@ export type Action =
       readonly player: PlayerId;
       readonly oid: ObjectId;
       readonly adventure?: true;
-      readonly splitFace?: 0 | 1;
+      readonly modalBack?: true;
+      readonly splitFace?: 0 | 1 | 'both';
       readonly targets: readonly (Target | null)[];
       readonly x?: number;
       readonly mode?: number;
       readonly castingCost?: CastingCostChoice;
       readonly sacrifices?: readonly ObjectId[];
       readonly discards?: readonly ObjectId[];
+      readonly kicked?: number;
+      readonly replicate?: number;
+      readonly buyback?: true;
+      readonly lifePaid?: readonly Color[];
     }
   | {
       /** Adds one member to the current plural slot, or finishes it with null. */
@@ -164,12 +256,80 @@ export type Action =
       readonly abilityIndex?: number;
       /** Fixed quantity produced; omitted for the ordinary one-mana spelling and legacy actions. */
       readonly amount?: number;
+      readonly taps?: readonly ObjectId[];
+      readonly sacrifices?: readonly ObjectId[];
     }
   | {
       /** Chooses the color produced by an ordinary stack-using mana effect as it resolves. */
       readonly type: 'chooseManaColor';
       readonly player: PlayerId;
       readonly color: ManaColor;
+    }
+  | {
+      /** Names the color of a resolving "protection from the color of your choice" grant. */
+      readonly type: 'chooseProtectionColor';
+      readonly player: PlayerId;
+      readonly color: Color;
+    }
+  | {
+      /** Names the basic land type for a resolving basic-land-type override. */
+      readonly type: 'chooseBasicLandType';
+      readonly player: PlayerId;
+      readonly landType: BasicLandType;
+    }
+  | {
+      /** Names the keyword of a resolving "gains your choice of ..." grant. */
+      readonly type: 'chooseGrantKeyword';
+      readonly player: PlayerId;
+      readonly keyword: GrantableKeyword;
+    }
+  | {
+      /** CR 702.52: either draw normally (`oid: null`) or dredge the named graveyard card. */
+      readonly type: 'chooseDredge';
+      readonly player: PlayerId;
+      readonly oid: ObjectId | null;
+    }
+  | {
+      /** Names the source a resolving "a source of your choice" damage redirect applies to. */
+      readonly type: 'chooseDamageSource';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+    }
+  | {
+      readonly type: 'chooseTapOrUntap';
+      readonly player: PlayerId;
+      readonly choice: 'tap' | 'untap' | 'decline';
+    }
+  | {
+      readonly type: 'adjustCounterKind';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly counter: CounterKind;
+      readonly direction: 'add' | 'remove';
+    }
+  | {
+      readonly type: 'payEnergy';
+      readonly player: PlayerId;
+      readonly amount: number;
+    }
+  | {
+      readonly type: 'payXReveal';
+      readonly player: PlayerId;
+      readonly x: number;
+    }
+  | {
+      /** CR 702.122a: activate a Vehicle's Crew N ability by tapping other untapped creatures you control. */
+      readonly type: 'crewVehicle';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly crewOids: readonly ObjectId[];
+      /** Alternative crew payment: remove a loyalty counter from a planeswalker you control (Heart of Kiran). */
+      readonly loyaltySourceOid?: ObjectId;
+    }
+  | {
+      readonly type: 'chooseLinkedExileCreature';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
     }
   | {
       /**
@@ -207,6 +367,8 @@ export type Action =
        * the number back out of `StackEntry.x` at resolution.
        */
       readonly x?: number;
+      /** Printed Phyrexian pips paid with 2 life each instead of colored mana. */
+      readonly lifePaid?: readonly Color[];
       /**
        * The permanents `cost.sacrificeOther` or `cost.sacrificeMatching` eats, chosen by the activating
        * player (CR 601.2g). Empty when the cost names none, which is every
@@ -243,6 +405,7 @@ export type Action =
        * nothing new.
        */
       readonly discards?: readonly ObjectId[];
+      readonly exiledFromGraveyard?: readonly ObjectId[];
     }
   | {
       /**
@@ -297,6 +460,21 @@ export type Action =
       readonly player: PlayerId;
       readonly oid: ObjectId;
       readonly accept: boolean;
+    }
+  | {
+      /**
+       * CR 702.94a: reveal a miracle card as it is drawn as its owner's first
+       * card of the turn, or leave it hidden.
+       *
+       * Asked before anything is put on the stack, so declining reveals nothing
+       * and costs nothing; revealing puts the linked trigger on the stack, and
+       * the cast itself is a later, separate answer (`castSpell` for the
+       * miracle cost, or `declineFreeCast`).
+       */
+      readonly type: 'answerMiracleReveal';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly reveal: boolean;
     }
   | {
       /**
@@ -439,6 +617,7 @@ export type Action =
       readonly type: 'selectFromTopLibrary';
       readonly player: PlayerId;
       readonly chosen: ObjectId | null;
+      readonly alsoChosen?: readonly ObjectId[];
       readonly rest: readonly ObjectId[];
     }
   | {
@@ -464,6 +643,7 @@ export type Action =
       readonly type: 'searchLibrary';
       readonly player: PlayerId;
       readonly found: ObjectId | null;
+      readonly answer?: 'accept' | 'decline';
     }
   | {
       /** Assigns one found card to the `one` arm of a split search destination. */
@@ -497,6 +677,16 @@ export type Action =
       readonly type: 'chooseFromBattlefield';
       readonly player: PlayerId;
       readonly chosen: ObjectId;
+    }
+  | {
+      /**
+       * CR 702.95a's "you may pair": the soulbond creature's controller pairs it
+       * with `partner`, or with `null` declines. A recorded choice like any
+       * other, so a replay spends it as an index and never re-decides it.
+       */
+      readonly type: 'chooseSoulbondPair';
+      readonly player: PlayerId;
+      readonly partner: ObjectId | null;
     }
   | {
       /** CR 701.30: one controlled creature token copied by a resolving Populate instruction. */
@@ -586,6 +776,27 @@ export type Action =
       readonly oid: ObjectId;
     }
   | {
+      readonly type: 'chooseOptionalSacrifice';
+      readonly player: PlayerId;
+      readonly oid: ObjectId | null;
+    }
+  | {
+      readonly type: 'choosePermanentToKeep';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+    }
+  | {
+      readonly type: 'assignPermanentToPile';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly pile: 0 | 1;
+    }
+  | {
+      readonly type: 'chooseSacrificePile';
+      readonly player: PlayerId;
+      readonly pile: 0 | 1;
+    }
+  | {
       /** Select the next canonical member of a resolving group untap, or stop. */
       readonly type: 'choosePermanentToUntap';
       readonly player: PlayerId;
@@ -668,11 +879,29 @@ export type Action =
       readonly pay: boolean;
     }
   | {
+      readonly type: 'chooseEntryLandSacrifice';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly sacrifices: readonly ObjectId[] | null;
+    }
+  | {
       /** The player fixed by this permanent's as-enters choice. */
       readonly type: 'chooseEntryPlayer';
       readonly player: PlayerId;
       readonly oid: ObjectId;
       readonly chosen: PlayerId;
+    }
+  | {
+      readonly type: 'chooseEntryCreatureType';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly creatureType: string;
+    }
+  | {
+      readonly type: 'chooseEntryBasicLandType';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly basicLandType: BasicLandType;
     }
   | {
       /** The two distinct colors fixed by this permanent's as-enters choice. */
@@ -686,7 +915,14 @@ export type Action =
       readonly type: 'allocateDamagePrevention';
       readonly player: PlayerId;
       readonly sourceOid: ObjectId;
+      /** A redirect shield divides its pool among recipients, so its slots name theirs (Harm's Way). */
+      readonly recipient?: DamageRecipient;
       readonly amount: number;
+    }
+  | {
+      readonly type: 'answerResolutionChoice';
+      readonly player: PlayerId;
+      readonly option: string;
     }
   | { readonly type: 'concede'; readonly player: PlayerId };
 

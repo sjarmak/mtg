@@ -26,7 +26,7 @@ import type { MatchRun } from './match-run';
 import { finishRun, shardIndices } from './match-run';
 import type { MatchSpec, ResolvedMatchSpec } from './match';
 import { resolveMatchSpec } from './match';
-import { recordPoolEvent } from './pool-census';
+import { recordPoolDrain, recordPoolEvent } from './pool-census';
 import { defaultSimWorkers, insideTestWorker } from './pool-size';
 import type { WorkerMessage, WorkerTask } from './worker';
 
@@ -347,6 +347,13 @@ export async function createSimPool(options: SimPoolOptions = {}): Promise<SimPo
       if (pooled.task !== null) failJob(pooled.task.job, error);
     }
     await Promise.all(live.map((pooled) => pooled.worker.terminate()));
+    recordPoolDrain(process.env, {
+      id: census.id,
+      at: Date.now(),
+      pid: census.pid,
+      workers: census.workers,
+      stated: census.stated,
+    });
   }
 
   return {

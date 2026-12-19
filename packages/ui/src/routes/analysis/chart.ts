@@ -23,11 +23,17 @@ import type { ReactElement, ReactNode } from 'react';
 import { renderCopy } from '../../copy';
 import { SampleNote } from './evidence';
 import type { SampleSize } from './evidence';
+import { downlevelModernColors, needsColorDownlevel } from '../../styles/color-compat';
 import { ANALYSIS_CSS } from './styles';
+
+let cachedCompatAnalysisSheet: string | undefined;
 
 /** Mount once per analysis surface, above the panels. */
 export function AnalysisStyles(): ReactElement {
-  return createElement('style', { 'data-mtg-ui': 'analysis' }, ANALYSIS_CSS);
+  const sheet = needsColorDownlevel()
+    ? (cachedCompatAnalysisSheet ??= downlevelModernColors(ANALYSIS_CSS))
+    : ANALYSIS_CSS;
+  return createElement('style', { 'data-mtg-ui': 'analysis' }, sheet);
 }
 
 /** Marks are one hue unless the value's meaning is a state. */

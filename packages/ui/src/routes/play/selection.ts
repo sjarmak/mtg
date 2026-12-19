@@ -82,7 +82,9 @@ import type { CombatTotals } from './combat-totals';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Action, Choice, Decision, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
-import { castStage } from './cast';
+import type { AvatarDrop } from '../../board/hand-drag';
+import type { CardArt } from '../../card/ArtSlot';
+import { castStage, targetKey } from './cast';
 import type { CastPick, CastPlan, CastTargetStage } from './cast';
 import { castPanel } from './cast-panel';
 import { unfoldedName } from './choice-button';
@@ -93,6 +95,8 @@ import { defaultChoice } from './default-action';
 import { focusedNode } from './focus';
 import type { FocusableNode } from './focus';
 import { useHandChoice } from './hand-choice';
+import { useJhoiraChoice } from './jhoira-panel';
+import { useLibraryChoice } from './scry-panel';
 import { NOTHING_ORDERED, clearedOrder, orderChoice, orderPlan, withPress } from './order';
 import type { OrderBlocker, OrderGroup, OrderPlan, Ordering } from './order';
 import type { OrderConfirm } from './order-panel';
@@ -140,7 +144,7 @@ interface StagedSelection {
   /** Clears answers held by the staged flow whenever its object opens or closes. */
   readonly reset: () => void;
   /** Draws the staged flow in the same card-local slot as an ordinary picker. */
-  readonly render: (key: string, dismiss: () => void) => ReactNode;
+  readonly render: (key: string, dismiss: () => void, cardName: string) => ReactNode;
 }
 
 export interface EnumeratedSelectionInput {
@@ -212,6 +216,10 @@ export function useEnumeratedSelection(input: EnumeratedSelectionInput): Enumera
       return;
     }
     if (choices.length === 1) {
+      if (only.kind === 'activateAbility') {
+        open(key, 'menu');
+        return;
+      }
       choose(only.index);
       return;
     }
@@ -239,13 +247,19 @@ export function useEnumeratedSelection(input: EnumeratedSelectionInput): Enumera
 
   function pickerFor(key: string, cardName: string): ReactNode {
     if (picking === null || picking.key !== key || openKey !== key) return null;
-    if (staged?.has(key) === true) return staged.render(key, dismiss);
+    if (staged?.has(key) === true) return staged.render(key, dismiss, cardName);
     const choices = byObject.get(key) ?? [];
     if (choices.length < (picking.via === 'menu' ? 1 : 2)) return null;
-    return pickerPanel(cardName, choices, (index) => {
-      dismiss();
-      onChoose(index);
-    });
+    return pickerPanel(
+      cardName,
+      choices,
+      (index) => {
+        dismiss();
+        onChoose(index);
+      },
+      dismiss,
+      key,
+    );
   }
 
   return { openKey, choose, select, activate, openMenu, dismiss, pickerFor };
@@ -271,8 +285,10 @@ export interface SelectionInput {
    * kernel is asking it.
    */
   readonly stepPlans?: ReadonlyMap<string, StepPlan> | undefined;
+  readonly sourceArt?: (key: string) => CardArt | null;
   readonly compactTargets?: boolean;
   readonly touch?: boolean;
+  readonly phone?: boolean;
   readonly indexedHandChoices?: boolean | undefined;
   /**
    * What the kernel is asking, or null when it is asking nothing.
@@ -477,14 +493,21 @@ export interface TableSelection {
    * open and whenever the open one has reached its payment.
    */
   readonly targeting: TargetControl | null;
+  /** A mandatory target walk owns one picker, not the generic ask flyout too. */
+  readonly targetPicker?: ReactNode;
   readonly targetBar?: ReactNode;
   readonly handChoice?: ReactNode;
+  readonly handChoiceAnchor?: string | undefined;
+  readonly libraryChoice?: ReactNode;
+  readonly paying?: boolean;
   /**
    * A decision-wide walk (`./steps.ts`), drawn in the ask column in place of
    * the flat list, or null. The rail reads it; `targeting` already lights the
    * board for it.
    */
   readonly stepping?: RailStepping | undefined;
+  /** Dragging a qualifying hand card onto the ready avatar button (e.g. Momir). */
+  readonly avatarDrop?: AvatarDrop | undefined;
 }
 
 /** What the ask column needs from the stepwise walks. */
@@ -516,8 +539,16 @@ interface OpenSteps {
 export function useTableSelection(input: SelectionInput): TableSelection {
   const { decisions, byObject, castPlans, decision, state, names, onChoose } = input;
   const handChoice = useHandChoice(decision, state, input.indexedHandChoices === true, onChoose);
+  const scryChoice = useLibraryChoice(decision, state, input.sourceArt, onChoose);
+  const jhoiraChoice = useJhoiraChoice(decision, state, names, input.sourceArt, onChoose);
+  const libraryChoice = scryChoice ?? jhoiraChoice;
   const stepPlans = input.stepPlans ?? NO_STEP_PLANS;
   const [stepping, setStepping] = useState<OpenSteps | null>(null);
+  const [memberTarget, setMemberTarget] = useState<{
+    readonly decisions: number;
+    readonly family: string;
+    readonly key: string;
+  } | null>(null);
   const [declaring, setDeclaring] = useState<OpenDeclaration | null>(null);
   const [ordering, setOrdering] = useState<OpenOrder | null>(null);
   // What a staged cast has been aimed at so far, oldest answer first. Empty
@@ -575,7 +606,8 @@ export function useTableSelection(input: SelectionInput): TableSelection {
   // one decision-wide walk the kernel is asking. Its answers are read only when
   // they were given against this decision and this family, so a walk never
   // inherits another's picks.
-  const decisionWalk = [...stepPlans.values()].find((plan) => plan.source === null);
+  const decisionWalk =
+    libraryChoice !== null ? undefined : [...stepPlans.values()].find((plan) => plan.source === null);
   const walkPlan =
     (openKey === null ? undefined : stepPlans.get(objectFamily(openKey))) ??
     (openPlan === undefined ? decisionWalk : undefined);
@@ -587,11 +619,16 @@ export function useTableSelection(input: SelectionInput): TableSelection {
       ? stepping.picks
       : NO_PICKS;
   const walkStage = walkPlan === undefined ? null : stepStage(walkPlan, walkPicks);
+  const decisionTargets = walkPlan?.source === null && walkStage?.steps.includes('Targets') === true;
   const inlineWalk =
-    (input.compactTargets === true && walkStage?.steps.includes('Targets') === true) ||
-    (input.touch === true && walkStage?.kind === 'ask' && walkStage.cardCount !== undefined);
-  const inlineCast = input.compactTargets === true && openStage?.steps.includes('targets') === true;
-  const plural = input.compactTargets === true && decision?.kind === 'pluralTargets' ? decision : null;
+    walkPlan?.source === null ||
+    walkPlan?.options[0]?.kind === 'activateMomir' ||
+    walkPlan?.options[0]?.kind === 'activateJhoira' ||
+    walkStage?.steps.includes('Targets') === true ||
+    (walkStage?.kind === 'ask' &&
+      (walkStage.cardCount !== undefined || walkStage.candidates.some((member) => member.target !== null)));
+  const inlineCast = openStage?.kind === 'pay' || openStage?.kind === 'targets';
+  const plural = decision?.kind === 'pluralTargets' ? decision : null;
   const pluralMoves =
     plural?.options.flatMap((option, index) =>
       option.type === 'choosePluralTarget'
@@ -610,9 +647,29 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     return stepPanel({
       plan,
       stage,
+      sourceArt: plan.source === null ? null : input.sourceArt?.(plan.source),
+      cardChoices:
+        memberTarget?.decisions === decisions && memberTarget.family === plan.family && stage.kind === 'ask'
+          ? new Set(
+              stage.candidates
+                .filter((member) => targetKey(member.target) === memberTarget.key)
+                .map((member) => member.key),
+            )
+          : undefined,
       onPress: (member) => {
         if (stage.kind !== 'ask') return;
-        setWalk(plan, withMember(walkPicks, stage, member));
+        setMemberTarget(null);
+        const next = withMember(walkPicks, stage, member);
+        if (plan.options[0]?.kind === 'activateMomir' || plan.options[0]?.kind === 'activateJhoira') {
+          const answer = stepStage(plan, next);
+          if (answer?.kind === 'confirm') {
+            setStepping(null);
+            dismiss?.();
+            onChoose(answer.option.index);
+            return;
+          }
+        }
+        setWalk(plan, next);
       },
       onDone: (facet) => {
         const next: readonly StepPick[] = [...walkPicks, { facet, kind: 'done' }];
@@ -888,13 +945,36 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     const members = ask === null ? [] : [...ask.candidates, ...(ask.facet.kind === 'set' ? ask.chosen : [])];
     const press = (matches: (target: Target) => boolean): void => {
       if (ask === null) return;
-      const member = memberFor(ask, matches);
+      const chosen =
+        ask.facet.kind === 'set'
+          ? ask.chosen.find((member) => member.target !== null && matches(member.target))
+          : undefined;
+      const alternatives = ask.candidates.filter(
+        (member) => member.target !== null && matches(member.target),
+      );
+      if (chosen === undefined && alternatives.length > 1) {
+        setMemberTarget({ decisions, family: plan.family, key: targetKey(alternatives[0]!.target) });
+        return;
+      }
+      const member = chosen ?? memberFor(ask, matches);
       if (member === null) return;
-      setWalk(plan, withMember(walkPicks, ask, member));
+      setMemberTarget(null);
+      const next = withMember(walkPicks, ask, member);
+      if (
+        ask.facet.id === 'discard' &&
+        (plan.options[0]?.kind === 'activateMomir' || plan.options[0]?.kind === 'activateJhoira')
+      ) {
+        const answer = stepStage(plan, next);
+        if (answer?.kind === 'confirm') {
+          enumerated.choose(answer.option.index);
+          return;
+        }
+      }
+      setWalk(plan, next);
     };
     return {
       ...matchingTargets(plan.source ?? plan.family, members, press),
-      ...(ask?.cardCount === undefined
+      ...(ask?.facet.kind !== 'set'
         ? {}
         : {
             selected: new Set(
@@ -909,6 +989,13 @@ export function useTableSelection(input: SelectionInput): TableSelection {
   /** The ask column's half: the decision-wide walk's panel, and the launchers. */
   function railStepping(): RailStepping {
     const launchers = new Map<number, StepLauncher>();
+    if (libraryChoice !== null) {
+      return {
+        panel: null,
+        walked: libraryChoice.walked,
+        launchers,
+      };
+    }
     if (handChoice !== null && decision?.kind === 'mulligan') {
       return {
         panel: null,
@@ -932,7 +1019,7 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     }
     const open = decisionWalk !== undefined && walkPlan === decisionWalk;
     return {
-      panel: open && !inlineWalk ? walkPanel(decisionWalk, null) : null,
+      panel: open && !inlineWalk && !decisionTargets ? walkPanel(decisionWalk, null) : null,
       walked: new Set(
         plural !== null
           ? pluralMoves.map(({ index }) => index)
@@ -944,8 +1031,59 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     };
   }
 
+  const avatarPlans = [...stepPlans.values()].filter(
+    (plan) =>
+      plan.source !== null &&
+      (plan.options[0]?.kind === 'activateMomir' || plan.options[0]?.kind === 'activateJhoira'),
+  );
+  const discardKeysByAvatar = new Map<
+    string,
+    { readonly plan: StepPlan; readonly keys: Map<string, string> }
+  >();
+  const allAvatarDiscardKeys = new Set<string>();
+  for (const plan of avatarPlans) {
+    if (plan.source === null) continue;
+    const keys = new Map<string, string>();
+    for (const option of plan.options) {
+      const discard = option.values.get('discard');
+      if (discard?.kind === 'one' && discard.member.target?.kind === 'card') {
+        keys.set(discard.member.target.oid, discard.member.key);
+        allAvatarDiscardKeys.add(discard.member.target.oid);
+      }
+    }
+    if (keys.size > 0) discardKeysByAvatar.set(plan.source, { plan, keys });
+  }
+  const avatarDrop: AvatarDrop | undefined =
+    allAvatarDiscardKeys.size === 0
+      ? undefined
+      : {
+          cardKeys: allAvatarDiscardKeys,
+          onDrop: (cardKey: string, avatarKey?: string): void => {
+            const target =
+              (avatarKey !== undefined ? discardKeysByAvatar.get(avatarKey) : undefined) ??
+              [...discardKeysByAvatar.values()][0];
+            if (target === undefined || target.plan.source === null) return;
+            const memberKey = target.keys.get(cardKey);
+            if (memberKey === undefined) return;
+            setMemberTarget(null);
+            const picks: readonly StepPick[] = [{ kind: 'member', facet: 'discard', key: memberKey }];
+            const answer = stepStage(target.plan, picks);
+            if (answer?.kind === 'confirm') {
+              enumerated.choose(answer.option.index);
+              return;
+            }
+            enumerated.openMenu(target.plan.source);
+            setStepping({
+              decisions,
+              family: target.plan.family,
+              picks,
+            });
+          },
+        };
+
   return {
     openKey,
+    choose: enumerated.choose,
     select: enumerated.select,
     activate: enumerated.activate,
     openMenu: enumerated.openMenu,
@@ -955,14 +1093,16 @@ export function useTableSelection(input: SelectionInput): TableSelection {
     ordering: orderingControl(),
     targeting: targetControl(),
     handChoice: handChoice?.panel,
+    handChoiceAnchor: handChoice?.anchorKey,
+    libraryChoice: libraryChoice?.panel,
+    paying: openStage?.kind === 'pay',
+    targetPicker: null,
     targetBar:
       plural !== null
         ? pluralTargetPanel(
             nameOf(state, plural.oid),
             pluralTargetPrompt(state, plural),
-            pluralMoves.flatMap(({ target, index, label, detail }) =>
-              target === null ? [] : [{ index, label, detail, kind: 'choosePluralTarget', oids: [] }],
-            ),
+            [],
             pluralMoves.find(({ target }) => target === null)?.index ?? null,
             onChoose,
           )
@@ -972,6 +1112,7 @@ export function useTableSelection(input: SelectionInput): TableSelection {
             ? enumerated.pickerFor(openKey, '')
             : null,
     stepping: railStepping(),
+    avatarDrop,
   };
 }
 

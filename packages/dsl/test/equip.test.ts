@@ -16,7 +16,7 @@
  * and an equip ability prints no effect.
  */
 import { describe, expect, it } from 'vitest';
-import { parseCard, renderOracleText, validateCard } from '@mtg/dsl';
+import { ModelAttachSchema, parseCard, renderOracleText, validateCard } from '@mtg/dsl';
 import type { CardInput, Violation, ViolationCode } from '@mtg/dsl';
 
 const SET = { code: 'XMP', collectorNumber: 1 };
@@ -161,9 +161,49 @@ describe('an equip clause', () => {
     }
   });
 
-  /** The repeatability rule reaches an equip cost like any other activation. */
-  it('refuses a free equip', () => {
-    const free = weapon({
+  /**
+   * Explicit `Equip {0}` (Lightning Greaves) is distinguished from an omitted
+   * activation fee by `attach.explicitZeroCost: true`. Omitted or unmarked zero
+   * fees remain refused, non-equip free activations remain refused, and the
+   * model-facing schema omits the flag so the generator cannot print free Equip.
+   */
+  it('accepts explicit Equip {0} while refusing omitted fees, nonzero explicitZeroCost, and non-equip free activations', () => {
+    const explicitZero = weapon({
+      id: 'tst-lightning-greaves',
+      name: 'Lightning Greaves',
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 0 } },
+          attach: {
+            explicitZeroCost: true,
+            modifications: [
+              { kind: 'grantKeyword', keyword: 'haste' },
+              { kind: 'grantKeyword', keyword: 'shroud' },
+            ],
+          },
+          effects: [],
+        },
+      ],
+    });
+    expect(validateCard(explicitZero)).toEqual([]);
+    expect(renderOracleText(parseCard(explicitZero as CardInput))).toBe(
+      'Equipped creature has haste and shroud.\nEquip {0}',
+    );
+
+    const omittedFee = weapon({
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: {} },
+          attach: { modifications: [{ kind: 'statBonus', power: 2, toughness: 0 }] },
+          effects: [],
+        },
+      ],
+    });
+    expectViolation(omittedFee, 'ABILITY_COST_INVALID');
+
+    const unmarkedZero = weapon({
       abilities: [
         {
           kind: 'activated',
@@ -173,7 +213,55 @@ describe('an equip clause', () => {
         },
       ],
     });
-    expectViolation(free, 'ABILITY_COST_INVALID');
+    expectViolation(unmarkedZero, 'ABILITY_COST_INVALID');
+
+    const nonzeroMarkedZero = weapon({
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 1 } },
+          attach: {
+            explicitZeroCost: true,
+            modifications: [{ kind: 'statBonus', power: 2, toughness: 0 }],
+          },
+          effects: [],
+        },
+      ],
+    });
+    expectViolation(nonzeroMarkedZero, 'EQUIP_ABILITY_INVALID');
+
+    const xMarkedZero = weapon({
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { hasX: true } },
+          attach: {
+            explicitZeroCost: true,
+            modifications: [{ kind: 'statBonus', power: 2, toughness: 0 }],
+          },
+          effects: [],
+        },
+      ],
+    });
+    expectViolation(xMarkedZero, 'EQUIP_ABILITY_INVALID');
+
+    const nonEquipFree = weapon({
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 0 } },
+          effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+        },
+      ],
+    });
+    expectViolation(nonEquipFree, 'ABILITY_COST_INVALID');
+
+    expect(
+      ModelAttachSchema.safeParse({
+        explicitZeroCost: true,
+        modification: { kind: 'statBonus', power: 2, toughness: 0 },
+      }).success,
+    ).toBe(false);
   });
 
   /**

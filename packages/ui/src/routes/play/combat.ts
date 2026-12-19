@@ -98,6 +98,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Action, AttackDeclaration, Choice, Decision, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import { validateAction } from '@mtg/kernel';
 import type { AttackTargeting } from './attack-targets';
+import { triggerHaptic } from '../../haptics';
 import { declarationWords } from './declare';
 import type { Assignment, DeclarationPlan } from './declare';
 import type { DeclarationConfirm } from './declare-panel';
@@ -158,6 +159,8 @@ export interface AttackStaging {
   readonly toggle: (key: string) => void;
   /** Stages every creature the kernel says may attack, and no others. */
   readonly stageAll: () => void;
+  /** Unstages every proposed attacker without touching the kernel. */
+  readonly clear?: () => void;
   /**
    * What confirming submits, or `null` when the kernel is not asking this seat
    * for attackers at all.
@@ -303,16 +306,25 @@ export function useAttackStaging(
       // `eligible` above is empty whenever the decision has more than one — so
       // `rosterPress` (which `press` calls) always assigns outright and never
       // opens a question. That is what keeps a board click a plain toggle.
-      if (subject !== undefined) live.press(subject, 'board');
+      if (subject !== undefined) {
+        triggerHaptic('selection');
+        live.press(subject, 'board');
+      }
     },
     stageAll: (): void => {
       if (live === null) return;
+      triggerHaptic('light');
       const next = new Map<ObjectId, string>();
       for (const subject of live.plan.subjects) {
         const only = subject.candidates[0];
         if (only !== undefined) next.set(subject.oid, only.key);
       }
       live.setAssignment(next);
+    },
+    clear: (): void => {
+      if (live === null) return;
+      triggerHaptic('light');
+      live.setAssignment(new Map());
     },
     confirm: decision === null ? null : attackChoice(session.state, decision, staged),
   };
@@ -411,6 +423,7 @@ export function attackControls(staging: AttackStaging, onChoose: (choice: Choice
         className: 'mtg-combat__button',
         'data-kind': 'confirm',
         onClick: (): void => {
+          triggerHaptic('medium');
           onChoose(confirm);
         },
       },
@@ -432,6 +445,23 @@ export function attackControls(staging: AttackStaging, onChoose: (choice: Choice
           },
         },
         'Attack with all',
+      ),
+    );
+  }
+  if (count > 0 && staging.clear !== undefined) {
+    buttons.push(
+      createElement(
+        'button',
+        {
+          key: 'clear',
+          type: 'button',
+          className: 'mtg-combat__button',
+          'data-kind': 'clear',
+          onClick: (): void => {
+            staging.clear?.();
+          },
+        },
+        'Clear attacks',
       ),
     );
   }
@@ -498,7 +528,10 @@ export function blockControls(staging: BlockStaging | null, onChoose: (choice: C
         // commits at announces the same words the flat list printed on it.
         ...(confirm === null ? { title: NO_BLOCK_CONFIRM_REASON } : { 'aria-label': confirm.name }),
         onClick: (): void => {
-          if (confirm !== null) onChoose(confirm.choice);
+          if (confirm !== null) {
+            triggerHaptic('medium');
+            onChoose(confirm.choice);
+          }
         },
       },
       declarationWords('declareBlockers').confirm(count),
@@ -513,7 +546,10 @@ export function blockControls(staging: BlockStaging | null, onChoose: (choice: C
           type: 'button',
           className: 'mtg-combat__button',
           'data-kind': 'clear',
-          onClick: staging.clear,
+          onClick: (): void => {
+            triggerHaptic('light');
+            staging.clear();
+          },
         },
         CLEAR_BLOCKS_LABEL,
       ),

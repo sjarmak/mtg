@@ -51,11 +51,6 @@
  * everything on it is out of flow, so the rule is scoped to the open one and the
  * resting board this bead is mostly about pays nothing.
  *
- * `BEAT_SEAM_CLEARANCE_REM` is the one number here, and
- * `../../../test/play/beat-motion.browser.test.ts` measures the drawn control
- * against it rather than trusting it: a label that outgrew the reservation would
- * hang over a stack entry, and that is invisible to every structural test.
- *
  * # Under the menus, over the plane
  *
  * Keep Continue above the motion plane (25) so a departing card cannot hide
@@ -121,13 +116,13 @@ ${TABLE} .mtg-beat__continue {
    It is the same declaration the open band two rules down already uses, for the
    same reason stated there: the attackers are in flow and could never have been
    held off by an inset either. */
-${TABLE} .mtg-board__divider[data-combat='false']:has(.mtg-beat) .mtg-stack-seam {
+${TABLE} .mtg-board__divider[data-combat='false'][data-has-beat='true'] .mtg-stack-seam {
   padding-inline-end: ${cssNumber(BEAT_SEAM_CLEARANCE_REM)}rem;
 }
 /* And the attackers give up the same column, out of the content box rather than
    out of an inset, because they are in flow and the stack is not. Outweighs
    ./band.ts's padding shorthand, so being before it in the sheet costs nothing. */
-${TABLE} .mtg-board__divider[data-combat='true']:has(.mtg-beat) {
+${TABLE} .mtg-board__divider[data-combat='true'][data-has-beat='true'] {
   padding-inline-end: ${cssNumber(BEAT_SEAM_CLEARANCE_REM)}rem;
 }
 `;

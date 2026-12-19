@@ -17,15 +17,20 @@ import type { SetOrigin } from '../../lab/set-origin';
 import { LEGACY_CUBE_FORMAT } from '../legacy-cube/model';
 import { PRINTED_DRAFT_UNAVAILABLE_REASON, PRINTED_SEALED_UNAVAILABLE_REASON } from './availability';
 import type { PlayFormat } from './availability';
+import { COMPILED_MOMIR_STEM } from '../../lab/compiled-momir';
+import type { BattleBoxPresetId } from '../../lab/battle-box';
 
 /** One thing a Play section can be played with. */
 export type PlaySource =
+  | { readonly kind: 'compiled-momir'; readonly stem: typeof COMPILED_MOMIR_STEM; readonly name: string }
+  | { readonly kind: 'battle-box'; readonly stem: BattleBoxPresetId; readonly name: string }
   | { readonly kind: 'kernel'; readonly stem: string; readonly name: string; readonly origin: SetOrigin }
   | {
       readonly kind: 'printed';
       readonly stem: `printed:${string}`;
       readonly name: string;
       readonly unavailableReason?: string;
+      readonly nativeEngine?: true;
     }
   | { readonly kind: 'cube'; readonly stem: typeof LEGACY_CUBE_FORMAT; readonly name: string };
 
@@ -42,9 +47,18 @@ export const CUBE_SOURCE_NAME = 'MTGO Legacy Cube';
  * the flat launcher props (a set given without an index) can supply one row.
  */
 export interface StagedSources {
-  readonly kernel: readonly Pick<StagedSetRow, 'stem' | 'name' | 'origin'>[];
+  readonly kernel: readonly (Pick<
+    StagedSetRow,
+    'stem' | 'name' | 'origin' | 'nativeLimitedModes' | 'nativeConstructedInventoryUrl'
+  > &
+    Partial<Pick<StagedSetRow, 'code'>>)[];
   readonly printed: readonly PrintedFormatRow[];
   readonly cube: boolean;
+  readonly localCommander?: boolean;
+  readonly compiledMomir?: string;
+  readonly battleBoxes?: readonly { readonly stem: BattleBoxPresetId; readonly name: string }[];
+  /** Omits all Forge-backed sources, Legacy Cube, and Forge-only formats for external DSL-only builds. */
+  readonly nativeOnly?: boolean;
 }
 
 /** A printed row's kind; the field is optional and absent reads as limited. */
@@ -52,18 +66,27 @@ function printedKind(row: PrintedFormatRow): 'limited' | 'constructed' {
   return row.kind ?? 'limited';
 }
 
-function printedSource(row: PrintedFormatRow, unavailableReason?: string): PlaySource {
+function printedSource(
+  row: PrintedFormatRow,
+  unavailableReason?: string,
+  nativeEngine?: boolean,
+): PlaySource {
   return {
     kind: 'printed',
     stem: `${PRINTED_PREFIX}${row.id}`,
     name: row.name,
     ...(unavailableReason === undefined ? {} : { unavailableReason }),
+    ...(nativeEngine === true ? { nativeEngine: true as const } : {}),
   };
 }
 
-function kernelSources(staged: StagedSources): readonly PlaySource[] {
+function kernelSources(sub: PlayFormat, staged: StagedSources): readonly PlaySource[] {
   return staged.kernel
-    .filter((row) => row.origin === 'custom')
+    .filter(
+      (row) =>
+        row.origin === 'custom' ||
+        ((sub === 'draft' || sub === 'sealed') && row.nativeLimitedModes?.includes(sub) === true),
+    )
     .map((row): PlaySource => ({ kind: 'kernel', stem: row.stem, name: row.name, origin: row.origin }));
 }
 
@@ -100,18 +123,49 @@ function playableFirst(rows: readonly PrintedFormatRow[]): readonly PlaySource[]
 
 export function playSources(sub: PlayFormat, staged: StagedSources): readonly PlaySource[] {
   if (sub === 'commander') {
-    return playableFirst(staged.printed.filter((row) => printedKind(row) === 'constructed' && !isMomir(row)));
+    if (staged.nativeOnly === true) {
+      return staged.localCommander === true
+        ? [{ kind: 'kernel', stem: 'local-commander', name: 'Local Commander', origin: 'custom' }]
+        : [];
+    }
+    const printed = playableFirst(
+      staged.printed.filter((row) => printedKind(row) === 'constructed' && !isMomir(row)),
+    );
+    return staged.localCommander === true
+      ? [{ kind: 'kernel', stem: 'local-commander', name: 'Local Commander', origin: 'custom' }, ...printed]
+      : printed;
   }
-  if (sub === 'momir') return playableFirst(staged.printed.filter(isMomir));
-  const kernel = kernelSources(staged);
+  if (sub === 'momir')
+    return [
+      ...(staged.compiledMomir === undefined
+        ? []
+        : [{ kind: 'compiled-momir', stem: COMPILED_MOMIR_STEM, name: staged.compiledMomir } as const]),
+      ...(staged.nativeOnly === true ? [] : playableFirst(staged.printed.filter(isMomir))),
+    ];
+  if (sub === 'battle-box')
+    return (staged.battleBoxes ?? []).map(
+      (preset): PlaySource => ({ kind: 'battle-box', stem: preset.stem, name: preset.name }),
+    );
+  const kernel = kernelSources(sub, staged);
   if (sub === 'constructed') {
+    const nativeConstructedStems = new Set(
+      staged.kernel
+        .filter((row) => row.origin === 'official' && row.nativeConstructedInventoryUrl !== undefined)
+        // A set's stem is `rtr-2` when two staged builds share a code, so the set's own code
+        // names the printed format it plays natively, with the stem as the fallback.
+        .map((row) => (row.code ?? row.stem).toLocaleLowerCase()),
+    );
     const printed = orderPrintedFormats(
       staged.printed.filter(
-        (row) => printedKind(row) === 'limited' && row.constructedFormatUrl !== undefined,
+        (row) =>
+          printedKind(row) === 'limited' &&
+          row.constructedFormatUrl !== undefined &&
+          (staged.nativeOnly !== true || nativeConstructedStems.has(row.id.toLocaleLowerCase())),
       ),
-    ).map((row) => printedSource(row));
+    ).map((row) => printedSource(row, undefined, nativeConstructedStems.has(row.id.toLocaleLowerCase())));
     return [...kernel, ...printed];
   }
+  if (staged.nativeOnly === true) return kernel;
   const limited = orderPrintedFormats(staged.printed.filter((row) => printedKind(row) === 'limited'));
   const unavailableReason =
     sub === 'draft' ? PRINTED_DRAFT_UNAVAILABLE_REASON : PRINTED_SEALED_UNAVAILABLE_REASON;

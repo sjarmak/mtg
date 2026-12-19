@@ -26,7 +26,7 @@
  */
 import type { Card, Color } from '@mtg/dsl';
 import { COLORS } from '@mtg/dsl';
-import { resolveConfig } from './config';
+import { resolveConfig } from './resolve-config';
 import type { DeckBuildConfig, DeckBuildConfigInput } from './config';
 import { evaluatePool } from './evaluate';
 import type { PoolCard } from './evaluate';
@@ -130,6 +130,7 @@ export function buildFromSpells(
   pool: readonly Card[],
   input: DeckBuildConfigInput = {},
   basics?: BasicLandCounts,
+  retainedLands: readonly Card[] = [],
 ): ManualDeck {
   const config = resolveConfig(input);
   const evaluations: readonly PoolCard[] = evaluatePool(spells, config.weights);
@@ -137,7 +138,7 @@ export function buildFromSpells(
   const manaBase =
     basics === undefined
       ? suggestManaBase(evaluations, colors, pool, config)
-      : buildChosenManaBase(evaluations, basics, pool, config);
+      : buildChosenManaBase(evaluations, basics, pool, config, retainedLands);
   const target = Math.max(0, config.deckSize - manaBase.lands.length);
   const shortfalls: readonly Shortfall[] = [...sizeShortfalls(spells, target), ...manaBase.shortfalls];
   const deck = [...spells, ...manaBase.lands];

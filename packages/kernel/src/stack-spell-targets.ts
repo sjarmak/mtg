@@ -17,7 +17,7 @@ export interface SpellTargetTuple {
   readonly damageAllocations?: Readonly<Record<number, readonly number[]>>;
 }
 
-export interface SpellCopyOptions extends SpellTargetTuple {
+export interface SpellCopyOptions extends Partial<SpellTargetTuple> {
   readonly controller: PlayerId;
 }
 
@@ -86,12 +86,20 @@ export function copySpellOnStack(trace: Trace, originalOid: ObjectId, options?: 
   }
   const oid = copiedSpellObjectId(trace.state.nextId);
   const sourceOid = original.copiedSpell?.sourceOid ?? original.oid;
-  const tuple: SpellTargetTuple = options ?? {
-    targets: original.targets,
-    ...(original.multiTargets === undefined ? {} : { multiTargets: original.multiTargets }),
-    ...(original.damageAllocations === undefined ? {} : { damageAllocations: original.damageAllocations }),
-  };
-  const copied = withTargetTuple(trace.state, original, tuple, options === undefined);
+  const tuple: SpellTargetTuple =
+    options?.targets !== undefined
+      ? {
+          targets: options.targets,
+          ...(options.multiTargets === undefined ? {} : { multiTargets: options.multiTargets }),
+          ...(options.damageAllocations === undefined ? {} : { damageAllocations: options.damageAllocations }),
+        }
+      : {
+          targets: original.targets,
+          ...(original.multiTargets === undefined ? {} : { multiTargets: original.multiTargets }),
+          ...(original.damageAllocations === undefined ? {} : { damageAllocations: original.damageAllocations }),
+        };
+  const hasExplicitTuple = options?.targets !== undefined;
+  const copied = withTargetTuple(trace.state, original, tuple, !hasExplicitTuple);
   const entry: StackEntry = {
     ...copied,
     oid,
@@ -168,6 +176,18 @@ export function changeSpellTargetsOnStack(
 ): Trace {
   const before = trace.state.stack.find((entry) => entry.oid === oid);
   if (before === undefined || before.ability !== null) throw new Error(`${oid} is not a spell on the stack`);
+  return changeStackEntryTargetsOnStack(trace, player, oid, tuple);
+}
+
+/** Replaces one stack spell or ability's target tuple and reports only genuinely new targets. */
+export function changeStackEntryTargetsOnStack(
+  trace: Trace,
+  player: PlayerId,
+  oid: ObjectId,
+  tuple: SpellTargetTuple,
+): Trace {
+  const before = trace.state.stack.find((entry) => entry.oid === oid);
+  if (before === undefined) throw new Error(`${oid} is not on the stack`);
   const after = withTargetTuple(trace.state, before, tuple);
   const targets = newlyAcquiredTargets(trace.state, before, after);
   const changed = withState(trace, {

@@ -37,6 +37,7 @@ import type { StackItem } from '../../src/board/StackZone';
 import { GAME_LOG_LABEL } from '../../src/log/GameLog';
 import type { LogNames } from '../../src/log/narrate';
 import { dealMirrorGame } from '../../src/routes/play/deal';
+import { PlayView } from '../../src/routes/play/PlayView';
 import {
   INFO_EMPTY,
   PLAY_RAIL_LABEL,
@@ -95,6 +96,60 @@ function rail(stack: readonly StackItem[] = []): void {
 }
 
 describe('the play rail is a tabbed context panel', () => {
+  it('opens the requested reader from the compact dock', () => {
+    render(
+      h(PlayView, {
+        session: session(),
+        viewer: 0,
+        names: SEATS,
+        onChoose: () => undefined,
+        autoPass: DEFAULT_AUTO_PASS,
+        onAutoPass: () => undefined,
+        onYield: () => undefined,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open card reader' }));
+    expect(screen.queryByText(INFO_EMPTY)).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open game log' }));
+    expect(screen.queryByRole('region', { name: GAME_LOG_LABEL })).not.toBeNull();
+    expect(screen.queryByText(INFO_EMPTY)).toBeNull();
+  });
+
+  it('keeps exit in Game rather than beside the current decision', () => {
+    rail();
+    expect(screen.queryByRole('link', { name: 'Exit game' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+    expect(screen.getByRole('link', { name: 'Exit game' })).not.toBeNull();
+  });
+
+  it('requires confirmation to concede and lets the player cancel', () => {
+    const played = session();
+    const conceded: boolean[] = [];
+    render(
+      h(PlayRail, {
+        entries: [],
+        events: played.events,
+        names: NAMES,
+        viewer: 0,
+        onConcede: () => conceded.push(true),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concede game…' }));
+    expect(conceded).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concede game…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm concede' }));
+    expect(conceded).toEqual([true]);
+  });
+
+  it('shows the full card face in the stack reader', () => {
+    rail(entries());
+    fireEvent.click(screen.getByRole('button', { name: /^Stack/ }));
+    const list = query(screen.getByRole('region', { name: PLAY_RAIL_LABEL }), '.mtg-rail-stack');
+    expect(list.querySelector('.mtg-card[data-size="full"]')).not.toBeNull();
+  });
+
   it('opens on the log, which is what the rail was before it had tabs', () => {
     rail();
     // The log's named region, which is the panel rather than the section around

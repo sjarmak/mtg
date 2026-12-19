@@ -34,7 +34,7 @@ export type UiMode = (typeof UI_MODES)[number];
  * literal types and `SubOf` can say which subs belong to which mode.
  */
 export const UI_SUBS = {
-  play: ['constructed', 'draft', 'sealed', 'commander', 'momir'],
+  play: ['constructed', 'draft', 'sealed', 'commander', 'momir', 'battle-box'],
   customize: ['sets', 'decks'],
   cards: ['gallery', 'decks'],
   analysis: ['explorer', 'replay'],
@@ -98,6 +98,7 @@ export const SUB_LABELS: Readonly<Record<UiSub, string>> = {
   sealed: 'Sealed',
   commander: 'Commander',
   momir: 'Momir',
+  'battle-box': 'Battle Box',
   sets: 'Sets',
   decks: 'Decks',
   gallery: 'Gallery',
@@ -201,6 +202,15 @@ function resolveMode(segment: string): { readonly mode: UiMode; readonly sub?: U
   return MODE_ALIASES[segment] ?? { mode: DEFAULT_MODE };
 }
 
+function isNativeApp(): boolean {
+  return typeof (globalThis as { readonly __TAURI__?: unknown }).__TAURI__ !== 'undefined';
+}
+
+function defaultSubFor<M extends UiMode>(mode: M): SubOf<M> {
+  if (mode === 'customize' && isNativeApp()) return 'decks' as SubOf<M>;
+  return DEFAULT_SUBS[mode];
+}
+
 /**
  * `#/analysis/replay?game=3` to a route. Unknown modes resolve to
  * `DEFAULT_MODE`; a retired mode resolves through `MODE_ALIASES` first and
@@ -217,7 +227,7 @@ export function parseHash(hash: string): UiRoute {
   if (isSubOf(resolved.mode, named)) return routeAt(resolved.mode, named, params);
   const implied = resolved.mode === 'play' ? tokenSub(params) : undefined;
   if (isSubOf(resolved.mode, implied)) return routeAt(resolved.mode, implied, params);
-  return routeAt(resolved.mode, DEFAULT_SUBS[resolved.mode], params);
+  return routeAt(resolved.mode, defaultSubFor(resolved.mode), params);
 }
 
 /**

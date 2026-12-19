@@ -109,6 +109,48 @@ describe('standard Treasure token', () => {
   });
 });
 
+describe('restricted Powerstone mana', () => {
+  const effect = {
+    kind: 'addMana',
+    produces: ['C'],
+    amount: 1,
+    spendRestriction: 'notForNonartifactSpells',
+  } as const;
+
+  function creator(mana: object, payment: object = { mana: {}, tapSelf: true }): CardInput {
+    return {
+      ...ritual([]),
+      effects: [
+        {
+          kind: 'createToken',
+          count: 1,
+          token: {
+            name: 'Powerstone',
+            subtypes: ['Powerstone'],
+            abilities: [{ kind: 'activated', cost: payment, effects: [mana] }],
+          },
+        },
+      ],
+    } as CardInput;
+  }
+
+  it('preserves the exact hand-authored Powerstone tap through a card round trip', () => {
+    const card = parseCard(creator(effect));
+    const encoded = serializeCard(card);
+    expect(encoded).toContain('notForNonartifactSpells');
+    expect(parseCard(JSON.parse(encoded))).toEqual(card);
+  });
+
+  it.each([
+    [{ ...effect, produces: ['W'] }, undefined],
+    [{ ...effect, amount: 2 }, undefined],
+    [{ ...effect, distribution: 'fixed' }, undefined],
+    [effect, { mana: { generic: 1 }, tapSelf: true }],
+  ])('refuses a nearby but different mana ability', (mana, payment) => {
+    expect(() => parseCard(creator(mana, payment))).toThrow();
+  });
+});
+
 describe('a mana ability on a card face', () => {
   it('prints Llanowar templating: one tap, one mana', () => {
     const card = mystic([tapFor(['G'])]);
@@ -247,15 +289,37 @@ describe('what a mana ability may not be', () => {
     expect(codesOf(card)).toContain('MANA_ABILITY_INVALID');
   });
 
-  it('refuses a sacrifice in the cost, which the frozen activation payload cannot carry', () => {
-    const card = mystic([
+  it('accepts a lone self-sacrifice mana ability with or without {T}, since the source can pay only once', () => {
+    for (const tapSelf of [true, false]) {
+      const card = mystic([
+        {
+          kind: 'activated',
+          cost: { mana: {}, tapSelf, sacrificeSelf: true },
+          effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+        },
+      ]);
+      expect(codesOf(card), String(tapSelf)).not.toContain('MANA_ABILITY_INVALID');
+    }
+  });
+
+  it('accepts a lone self-sacrifice mana ability with fixed mana cost and refuses one beside a second mana ability', () => {
+    const paid = mystic([
       {
         kind: 'activated',
-        cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
-        effects: [{ kind: 'addMana', produces: ['G'], amount: 1 }],
+        cost: { mana: { R: 1 }, tapSelf: false, sacrificeSelf: true },
+        effects: [{ kind: 'addMana', produces: ['R'], amount: 3 }],
       },
     ]);
-    expect(codesOf(card)).toContain('MANA_ABILITY_INVALID');
+    expect(codesOf(paid)).not.toContain('MANA_ABILITY_INVALID');
+    const second = mystic([
+      {
+        kind: 'activated',
+        cost: { mana: {}, tapSelf: false, sacrificeSelf: true },
+        effects: [{ kind: 'addMana', produces: ['G'], amount: 1 }],
+      },
+      tapFor(['W']),
+    ]);
+    expect(codesOf(second)).toContain('MANA_ABILITY_INVALID');
   });
 
   it('refuses every other chosen or stateful cost the frozen activation payload cannot carry', () => {
@@ -296,7 +360,7 @@ describe('what a mana ability may not be', () => {
     expect(codesOf(land)).toContain('MANA_ABILITY_INVALID');
   });
 
-  it('refuses a trigger that adds mana, because a mana ability never uses the stack', () => {
+  it('accepts a trigger that adds fixed mana, because CR 605.1b makes it an ordinary stack ability', () => {
     const card = mystic([
       {
         kind: 'triggered',
@@ -304,7 +368,18 @@ describe('what a mana ability may not be', () => {
         effects: [{ kind: 'addMana', produces: ['G'], amount: 1 }],
       },
     ]);
-    expect(codesOf(card)).toContain('MANA_ABILITY_INVALID');
+    expect(codesOf(card)).not.toContain('MANA_ABILITY_INVALID');
+  });
+
+  it('accepts a trigger that adds one mana of any color, chosen as it resolves', () => {
+    const card = mystic([
+      {
+        kind: 'triggered',
+        condition: 'selfEnters',
+        effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+      },
+    ]);
+    expect(codesOf(card)).not.toContain('MANA_ABILITY_INVALID');
   });
 
   it('refuses a repeated color, which is a choice between one thing', () => {

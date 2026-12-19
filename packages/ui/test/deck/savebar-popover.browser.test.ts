@@ -99,6 +99,7 @@ function page(): string {
  */
 const MEASURE = stillPage(`(() => {
   const round = (value) => Math.round(value * 100) / 100;
+  document.querySelector('.mtg-builder-tools')?.setAttribute('data-open', 'true');
   const bar = document.querySelector('.mtg-builder__bar');
   const panel = document.querySelector('.mtg-savebar__body');
   const panes = document.querySelector('.mtg-builder__panes');

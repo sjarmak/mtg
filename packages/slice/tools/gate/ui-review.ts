@@ -1,16 +1,13 @@
-/** Mandatory test closure for UI fast-lane batches; types, lint and visual review remain separate. */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { git } from './git';
 import { directReaderTestFiles, relatedTestCommand } from './scope';
 
 const [base, ...extra] = process.argv.slice(2);
 if (base === undefined || extra.length !== 0) {
   throw new Error('Usage: tsx packages/slice/tools/gate/ui-review.ts <last-known-good-base>');
 }
-execFileSync('git', ['merge-base', '--is-ancestor', base, 'HEAD']);
-const files = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACDMRT', base, 'HEAD'], {
-  encoding: 'utf8',
-})
-  .trim()
+git(['merge-base', '--is-ancestor', base, 'HEAD']);
+const files = git(['diff', '--name-only', '--diff-filter=ACDMRT', base, 'HEAD'])
   .split('\n')
   .filter((path) => path !== '');
 if (files.length === 0) throw new Error('UI review requires a nonempty committed batch');

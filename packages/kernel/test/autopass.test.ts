@@ -1176,3 +1176,99 @@ describe('one auto-pass setting per seat', () => {
     expect(overridden.filter((player) => player === 0)).toEqual([]);
   });
 });
+
+describe('beginning of combat stop with instant-speed abilities', () => {
+  const ISLAND = parseCard({
+    kind: 'land',
+    id: 'tst-begin-combat-island',
+    name: 'Island',
+    rarity: 'common',
+    set: { code: 'TST', collectorNumber: 251 },
+    supertypes: ['basic'],
+    basicLandType: 'Island',
+    producesMana: ['U'],
+  });
+
+  const FLYER = exampleCard('slc-windrider-drake');
+
+  const TAPPER = parseCard({
+    kind: 'creature',
+    id: 'tst-begin-combat-tapper',
+    name: 'Test Flyer',
+    rarity: 'uncommon',
+    set: { code: 'TST', collectorNumber: 42 },
+    manaCost: { generic: 4, U: 1 },
+    colors: ['U'],
+    power: 4,
+    toughness: 3,
+    keywords: ['flying'],
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: { generic: 2, U: 1 } },
+        effects: [
+          {
+            kind: 'tapPermanent',
+            target: { kind: 'targetCreature', restriction: { kind: 'withKeyword', keyword: 'flying' } },
+          },
+        ],
+      },
+    ],
+  });
+
+  function beginCombatSession(active: PlayerId, landsTapped: boolean): GameSession {
+    const state = scenario({
+      active,
+      step: 'precombatMain',
+      battlefield: [
+        { card: TAPPER, controller: 0 },
+        { card: ISLAND, controller: 0, tapped: landsTapped },
+        { card: ISLAND, controller: 0, tapped: landsTapped },
+        { card: ISLAND, controller: 0, tapped: landsTapped },
+        { card: FLYER, controller: 1 },
+      ],
+    }).state;
+    return advance(
+      {
+        seats: [humanSeat('You'), botSeat(simpleAgent('mirror'))],
+        state,
+        events: [],
+        result: state.result,
+        pending: null,
+        choices: [],
+        decisions: 0,
+        beat: null,
+        committed: null,
+      },
+      settings(DEFAULT_AUTO_PASS),
+    );
+  }
+
+  it('stops at beginCombat on your turn when you can activate an ability before declaring attackers', () => {
+    const main = beginCombatSession(0, false);
+    expect(main.state.turn.step).toBe('precombatMain');
+    const pass = passIndex(main.pending as Decision);
+    if (pass === null) throw new Error('expected passPriority in precombatMain');
+
+    const combat = choose(main, pass, settings(DEFAULT_AUTO_PASS));
+    expect(combat.state.turn.step).toBe('beginCombat');
+    expect(combat.pending?.kind).toBe('priority');
+    expect(combat.pending?.player).toBe(0);
+    expect(combat.pending?.options.some((option) => option.type === 'activateAbility')).toBe(true);
+  });
+
+  it('stops at beginCombat on the opponent turn when you can activate an ability before attackers', () => {
+    const combat = beginCombatSession(1, false);
+    expect(combat.state.turn.active).toBe(1);
+    expect(combat.state.turn.step).toBe('beginCombat');
+    expect(combat.pending?.kind).toBe('priority');
+    expect(combat.pending?.player).toBe(0);
+    expect(combat.pending?.options.some((option) => option.type === 'activateAbility')).toBe(true);
+  });
+
+  it('still auto-passes through beginCombat into declareAttackers when no instant-speed play is available', () => {
+    const main = beginCombatSession(0, true);
+    expect(main.state.turn.step).toBe('declareAttackers');
+    expect(main.pending?.kind).toBe('declareAttackers');
+  });
+});

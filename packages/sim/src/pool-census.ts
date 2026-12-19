@@ -31,6 +31,9 @@ import { appendFileSync } from 'node:fs';
 /** The environment variable that turns the census on, by naming its file. */
 export const POOL_CENSUS_ENV = 'MTG_SIM_POOL_CENSUS';
 
+/** The environment variable that turns drain recording on, by naming its file. */
+export const POOL_DRAIN_ENV = 'MTG_SIM_POOL_DRAIN';
+
 /** One pool opening or closing, as one line of the census file. */
 export interface PoolCensusRecord {
   readonly event: 'open' | 'close';
@@ -176,5 +179,39 @@ export function recordPoolEvent(
     appendFileSync(path, `${JSON.stringify(record)}\n`);
   } catch (error: unknown) {
     process.stderr.write(`sim pool census could not write to ${path}: ${String(error)}\n`);
+  }
+}
+
+/** One pool's workers all terminated, as one line of the drain file. */
+export interface PoolDrainRecord {
+  /** Matches the census record's id, so a pool's open, close and drain pair up. */
+  readonly id: string;
+  /** `Date.now()` at the event, after every terminate settled. */
+  readonly at: number;
+  readonly pid: number;
+  readonly workers: number;
+  readonly stated: boolean;
+}
+
+/**
+ * Appends one drain record, when drain recording is on.
+ *
+ * A census close is written before the pool terminates its workers, so two
+ * census timelines can overlap without any two processes sharing a core. The
+ * drain record is the evidence that closes that gap: it is written only after
+ * every `terminate` has settled, so a timeline of opens and drains says when a
+ * pool's threads were actually off the machine. It goes to its own file so the
+ * census file keeps holding only open and close records.
+ */
+export function recordPoolDrain(
+  env: Readonly<Record<string, string | undefined>>,
+  record: PoolDrainRecord,
+): void {
+  const path = env[POOL_DRAIN_ENV];
+  if (path === undefined || path === '') return;
+  try {
+    appendFileSync(path, `${JSON.stringify(record)}\n`);
+  } catch (error: unknown) {
+    process.stderr.write(`sim pool drain could not write to ${path}: ${String(error)}\n`);
   }
 }

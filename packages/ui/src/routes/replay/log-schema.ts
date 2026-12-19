@@ -25,9 +25,11 @@
  */
 import { z } from 'zod';
 import {
+  BasicLandTypeSchema,
   CardSchema,
   ColorSchema,
   CounterKindSchema,
+  GrantableKeywordSchema,
   KeywordSchema,
   ManaCostSchema,
   MAX_CHOSEN_X,
@@ -39,6 +41,9 @@ import {
 } from '@mtg/dsl';
 
 export const EVENT_LOG_SCHEMA_VERSION = 'mtg-ui/event-log/10';
+/** Fixed feature floor, independent of future writer version bumps. */
+export const EMBLEM_SOURCE_SCHEMA_VERSION = 'mtg-ui/event-log/10';
+export const ENTRY_LAND_PAYMENT_SCHEMA_VERSION = 'mtg-ui/event-log/10';
 export const READABLE_EVENT_LOG_SCHEMA_VERSIONS = [
   'mtg-ui/event-log/3',
   'mtg-ui/event-log/4',
@@ -58,7 +63,21 @@ const CombatDefenderSchema = z.union([
   z.strictObject({ kind: z.literal('battle'), oid: ObjectIdSchema }),
 ]);
 const CountSchema = z.int().min(0);
-const CastingCostChoiceSchema = z.enum(['mana', 'alternative', 'overload', 'withoutMana']);
+const CastingCostChoiceSchema = z.enum([
+  'mana',
+  'alternative',
+  'overload',
+  'withoutMana',
+  'bestow',
+  'flashback',
+  'grantedFlashback',
+  'retrace',
+  'jumpStart',
+  'escape',
+  'evoke',
+  'miracle',
+  'foretell',
+]);
 
 export const STEP_NAMES = [
   'untap',
@@ -77,7 +96,16 @@ export const STEP_NAMES = [
 ] as const;
 
 const StepSchema = z.enum(STEP_NAMES);
-const ZoneSchema = z.enum(['library', 'hand', 'battlefield', 'graveyard', 'exile', 'stack', 'command']);
+const ZoneSchema = z.enum([
+  'library',
+  'hand',
+  'battlefield',
+  'graveyard',
+  'exile',
+  'stack',
+  'command',
+  'landStation',
+]);
 const ManaColorSchema = z.enum(['W', 'U', 'B', 'R', 'G', 'C']);
 const EndReasonSchema = z.enum([
   'lifeZero',
@@ -87,6 +115,7 @@ const EndReasonSchema = z.enum([
   'concede',
   'turnLimit',
   'commanderDamage',
+  'mandatoryLoop',
 ]);
 const LifeReasonSchema = z.enum(['damage', 'lifelink', 'gainLife', 'lifeLoss']);
 const DestroyReasonSchema = z.enum(['lethalDamage', 'deathtouch', 'zeroToughness', 'destroyEffect']);
@@ -138,7 +167,21 @@ const DamageTargetSchema = z.discriminatedUnion('kind', [
  * three, so a recorded game in which anything was overloaded would have been
  * refused by its own recorder.
  */
-export const CASTING_COST_CHOICES = ['mana', 'alternative', 'overload', 'withoutMana'] as const;
+export const CASTING_COST_CHOICES = [
+  'mana',
+  'alternative',
+  'overload',
+  'withoutMana',
+  'bestow',
+  'flashback',
+  'grantedFlashback',
+  'retrace',
+  'jumpStart',
+  'escape',
+  'evoke',
+  'miracle',
+  'foretell',
+] as const;
 
 /** One of `CASTING_COST_CHOICES`. */
 export type LogCastingCostChoice = (typeof CASTING_COST_CHOICES)[number];
@@ -146,6 +189,40 @@ export type LogCastingCostChoice = (typeof CASTING_COST_CHOICES)[number];
 /** The action alphabet, mirroring `@mtg/kernel`'s `Action`. */
 export const ActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('passPriority'), player: PlayerIdSchema }),
+  z.strictObject({ type: z.literal('suspendCard'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({ type: z.literal('foretellCard'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({ type: z.literal('castMorph'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({ type: z.literal('turnFaceUp'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({
+    type: z.literal('unlockDoor'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    door: z.union([z.literal(0), z.literal(1)]),
+  }),
+  z.strictObject({
+    type: z.literal('activateNinjutsu'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    returnAttacker: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('answerEntryRevealSubtype'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    reveal: z.boolean(),
+  }),
+  z.strictObject({
+    type: z.literal('activateMomir'),
+    player: PlayerIdSchema,
+    x: z.number().int().nonnegative(),
+    discard: z.string(),
+  }),
+  z.strictObject({
+    type: z.literal('activateJhoira'),
+    player: PlayerIdSchema,
+    kind: z.enum(['instant', 'sorcery']),
+    discard: z.string(),
+  }),
   z.strictObject({
     type: z.literal('playLand'),
     player: PlayerIdSchema,
@@ -169,6 +246,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
     host: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseTriggerNext'),
+    player: PlayerIdSchema,
+    position: CountSchema,
   }),
   z.strictObject({
     type: z.literal('chooseEntryTimestampNext'),
@@ -195,6 +277,28 @@ export const ActionSchema = z.discriminatedUnion('type', [
     pay: z.boolean(),
   }),
   z.strictObject({
+    type: z.literal('chooseEntryLandSacrifice'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    sacrifices: z
+      .array(ObjectIdSchema)
+      .length(2)
+      .refine((oids) => oids[0] !== oids[1])
+      .nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('chooseEntryCreatureType'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    creatureType: z.string(),
+  }),
+  z.strictObject({
+    type: z.literal('chooseEntryBasicLandType'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    basicLandType: z.enum(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']),
+  }),
+  z.strictObject({
     type: z.literal('chooseEntryPlayer'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
@@ -211,8 +315,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
     targets: z.array(TargetSlotSchema),
+    tappedPermanents: z.array(ObjectIdSchema).exactOptional(),
     adventure: z.literal(true).exactOptional(),
-    splitFace: z.literal([0, 1]).exactOptional(),
+    modalBack: z.literal(true).exactOptional(),
+    splitFace: z.literal([0, 1, 'both']).exactOptional(),
     /**
      * CR 601.2b's announced X, mirroring `@mtg/kernel`'s `Action['castSpell'].x`
      * (`mtg-bc2.152.6`). Optional rather than a version bump: an old log with no
@@ -250,10 +356,24 @@ export const ActionSchema = z.discriminatedUnion('type', [
     sacrifices: z.array(ObjectIdSchema).exactOptional(),
     /** Cards paid as this spell's additional discard cost. */
     discards: z.array(ObjectIdSchema).exactOptional(),
+    exiles: z.array(ObjectIdSchema).exactOptional(),
+    reveals: z.array(ObjectIdSchema).exactOptional(),
+    exiledFromGraveyard: z.array(ObjectIdSchema).exactOptional(),
     convoke: z
       .array(z.strictObject({ oid: ObjectIdSchema, pip: z.enum(['W', 'U', 'B', 'R', 'G', 'generic']) }))
       .min(1)
       .exactOptional(),
+    kicked: z.int().min(1).exactOptional(),
+    replicate: z.int().min(1).exactOptional(),
+    buyback: z.literal(true).exactOptional(),
+    lifePaid: z
+      .array(z.enum(['W', 'U', 'B', 'R', 'G']))
+      .min(1)
+      .exactOptional(),
+    /** Graveyard cards exiled to pay for generic mana (CR 702.66). */
+    delve: z.array(ObjectIdSchema).min(1).exactOptional(),
+    /** Untapped artifacts tapped to pay for generic mana (CR 702.126). */
+    improvise: z.array(ObjectIdSchema).min(1).exactOptional(),
   }),
   z.strictObject({
     type: z.literal('beginCastSpell'),
@@ -261,12 +381,20 @@ export const ActionSchema = z.discriminatedUnion('type', [
     oid: ObjectIdSchema,
     targets: z.array(TargetSlotSchema),
     adventure: z.literal(true).exactOptional(),
-    splitFace: z.literal([0, 1]).exactOptional(),
+    modalBack: z.literal(true).exactOptional(),
+    splitFace: z.literal([0, 1, 'both']).exactOptional(),
     x: CountSchema.exactOptional(),
     mode: CountSchema.exactOptional(),
     castingCost: CastingCostChoiceSchema.exactOptional(),
     sacrifices: z.array(ObjectIdSchema).exactOptional(),
     discards: z.array(ObjectIdSchema).exactOptional(),
+    kicked: z.int().min(1).exactOptional(),
+    replicate: z.int().min(1).exactOptional(),
+    buyback: z.literal(true).exactOptional(),
+    lifePaid: z
+      .array(z.enum(['W', 'U', 'B', 'R', 'G']))
+      .min(1)
+      .exactOptional(),
   }),
   z.strictObject({
     type: z.literal('choosePluralTarget'),
@@ -287,11 +415,77 @@ export const ActionSchema = z.discriminatedUnion('type', [
     color: ManaColorSchema,
     abilityIndex: CountSchema.exactOptional(),
     amount: CountSchema.exactOptional(),
+    taps: z.array(ObjectIdSchema).exactOptional(),
+    sacrifices: z.array(ObjectIdSchema).exactOptional(),
   }),
   z.strictObject({
     type: z.literal('chooseManaColor'),
     player: PlayerIdSchema,
     color: ManaColorSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseProtectionColor'),
+    player: PlayerIdSchema,
+    color: ColorSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseBasicLandType'),
+    player: PlayerIdSchema,
+    landType: BasicLandTypeSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseGrantKeyword'),
+    player: PlayerIdSchema,
+    keyword: GrantableKeywordSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseDredge'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema.nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('chooseDamageSource'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseTapOrUntap'),
+    player: PlayerIdSchema,
+    choice: z.enum(['tap', 'untap', 'decline']),
+  }),
+  z.strictObject({
+    type: z.literal('adjustCounterKind'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    counter: CounterKindSchema,
+    direction: z.enum(['add', 'remove']),
+  }),
+  z.strictObject({
+    type: z.literal('payEnergy'),
+    player: PlayerIdSchema,
+    amount: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('payXReveal'),
+    player: PlayerIdSchema,
+    x: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('crewVehicle'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    crewOids: z.array(ObjectIdSchema),
+    loyaltySourceOid: ObjectIdSchema.exactOptional(),
+  }),
+  z.strictObject({
+    type: z.literal('chooseLinkedExileCreature'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('answerResolutionChoice'),
+    player: PlayerIdSchema,
+    option: z.string(),
   }),
   z.strictObject({
     type: z.literal('activateAbility'),
@@ -323,6 +517,8 @@ export const ActionSchema = z.discriminatedUnion('type', [
      * present-and-`undefined`.
      */
     discards: z.array(ObjectIdSchema).exactOptional(),
+    /** The graveyard cards `ActivationCost.exileFromGraveyard` exiled as the cost was paid. */
+    exiledFromGraveyard: z.array(ObjectIdSchema).exactOptional(),
     /**
      * CR 601.2b's announced X reached through CR 602.2b, mirroring
      * `@mtg/kernel`'s `Action['activateAbility'].x` (`mtg-nhyv.17`). The
@@ -333,6 +529,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
      * under `exactOptionalPropertyTypes`.
      */
     x: CountSchema.exactOptional(),
+    lifePaid: z.array(ColorSchema).min(1).exactOptional(),
   }),
   z.strictObject({
     type: z.literal('declareAttackers'),
@@ -409,6 +606,13 @@ export const ActionSchema = z.discriminatedUnion('type', [
     oid: ObjectIdSchema,
     accept: z.boolean(),
   }),
+  /** CR 702.94a: reveal a first-drawn miracle card, or leave it hidden. */
+  z.strictObject({
+    type: z.literal('answerMiracleReveal'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    reveal: z.boolean(),
+  }),
   /**
    * CR 601.2c: a spell's "you may", `answerOptionalTrigger`'s shape widened
    * from a triggered ability to a spell (`mtg-bc2.152.4`). `oid` is the spell
@@ -445,6 +649,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
     returnToCommand: z.boolean(),
   }),
   z.strictObject({
+    type: z.literal('chooseExert'),
+    player: PlayerIdSchema,
+    exert: z.boolean(),
+  }),
+  z.strictObject({
     type: z.literal('declineFreeCast'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
@@ -453,6 +662,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('allocateDamagePrevention'),
     player: PlayerIdSchema,
     sourceOid: ObjectIdSchema,
+    recipient: DamageTargetSchema.exactOptional(),
     amount: CountSchema,
   }),
   z.strictObject({
@@ -481,6 +691,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('selectFromTopLibrary'),
     player: PlayerIdSchema,
     chosen: z.union([ObjectIdSchema, z.null()]),
+    alsoChosen: z.array(ObjectIdSchema).length(1).exactOptional(),
     rest: z.array(ObjectIdSchema),
   }),
   z.strictObject({
@@ -505,6 +716,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('searchLibrary'),
     player: PlayerIdSchema,
     found: z.union([ObjectIdSchema, z.null()]),
+    answer: z.enum(['accept', 'decline']).exactOptional(),
   }),
   z.strictObject({
     type: z.literal('chooseSearchDestination'),
@@ -534,6 +746,11 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('chooseFromBattlefield'),
     player: PlayerIdSchema,
     chosen: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseSoulbondPair'),
+    player: PlayerIdSchema,
+    partner: z.union([ObjectIdSchema, z.null()]),
   }),
   z.strictObject({
     type: z.literal('choosePopulateToken'),
@@ -582,6 +799,27 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('sacrificePermanent'),
     player: PlayerIdSchema,
     oid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('chooseOptionalSacrifice'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema.nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('choosePermanentToKeep'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('assignPermanentToPile'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    pile: z.union([z.literal(0), z.literal(1)]),
+  }),
+  z.strictObject({
+    type: z.literal('chooseSacrificePile'),
+    player: PlayerIdSchema,
+    pile: z.union([z.literal(0), z.literal(1)]),
   }),
   z.strictObject({
     type: z.literal('choosePermanentToUntap'),
@@ -681,6 +919,7 @@ export const EventSchema = z.discriminatedUnion('type', [
     multiTargets: z.record(z.string(), z.array(MultiTargetMemberSchema)).exactOptional(),
     damageAllocations: DamageAllocationsSchema.exactOptional(),
     chosenX: z.union([z.int().min(0).max(MAX_CHOSEN_X), z.null()]),
+    fromZone: ZoneSchema.exactOptional(),
   }),
   z.strictObject({
     type: z.literal('spellCopied'),
@@ -729,7 +968,36 @@ export const EventSchema = z.discriminatedUnion('type', [
     condition: z.union([
       TriggerConditionSchema,
       z.enum(STATE_TRIGGER_CONDITIONS),
-      z.enum(['siegeDefeated', 'cascade']),
+      z.enum([
+        'siegeDefeated',
+        'selfBecomesBlocked',
+        'cascade',
+        'reflexiveSacrifice',
+        'livingWeapon',
+        'forMirrodin',
+        'jobSelect',
+        'bushido',
+        'flanking',
+        'soulshift',
+        'mentor',
+        'training',
+        'stonehewer',
+        'persist',
+        'undying',
+        'evoke',
+        'echo',
+        'vanishingTick',
+        'vanishingSacrifice',
+        'suspendTick',
+        'suspendCast',
+        'miracle',
+        'rebound',
+        'haunt',
+        'selfExerted',
+        'cumulativeUpkeep',
+        'exploit',
+        'partnerWith',
+      ]),
     ]),
   }),
   z.strictObject({
@@ -756,6 +1024,33 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('spellCountered'), oid: ObjectIdSchema, by: ObjectIdSchema }),
   z.strictObject({ type: z.literal('abilityCountered'), oid: ObjectIdSchema, by: ObjectIdSchema }),
   z.strictObject({ type: z.literal('freeCastDeclined'), oid: ObjectIdSchema, player: PlayerIdSchema }),
+  z.strictObject({
+    type: z.literal('cardSuspended'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    time: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('cardForetold'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('creatureExploited'),
+    controller: PlayerIdSchema,
+    exploiter: ObjectIdSchema,
+    exploited: ObjectIdSchema,
+    wasToken: z.boolean(),
+    power: z.int(),
+    toughness: z.int(),
+    subtypes: z.array(z.string()),
+  }),
+  z.strictObject({
+    type: z.literal('timeCounterRemoved'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    remaining: CountSchema,
+  }),
   z.strictObject({ type: z.literal('spellFizzled'), oid: ObjectIdSchema }),
   z.strictObject({ type: z.literal('spellDeclined'), oid: ObjectIdSchema, player: PlayerIdSchema }),
   z.strictObject({
@@ -777,6 +1072,7 @@ export const EventSchema = z.discriminatedUnion('type', [
     from: ZoneSchema,
     to: ZoneSchema,
     owner: PlayerIdSchema,
+    identityVisibleTo: PlayerIdSchema.exactOptional(),
     lastKnownController: PlayerIdSchema.exactOptional(),
     attachedSources: z.array(ObjectIdSchema).exactOptional(),
     departingCreaturePower: z.int().exactOptional(),
@@ -821,6 +1117,13 @@ export const EventSchema = z.discriminatedUnion('type', [
     loyalty: z.int().optional(),
     defense: z.int().optional(),
   }),
+  z.strictObject({
+    type: z.literal('countersPlaced'),
+    oid: ObjectIdSchema,
+    counter: CounterKindSchema,
+    count: z.int().positive(),
+    by: PlayerIdSchema,
+  }),
   z.strictObject({ type: z.literal('battleDefeated'), oid: ObjectIdSchema }),
   z.strictObject({
     type: z.literal('counterRemoved'),
@@ -850,8 +1153,8 @@ export const EventSchema = z.discriminatedUnion('type', [
     targetOid: ObjectIdSchema,
     power: z.int(),
     toughness: z.int(),
-    colors: z.array(ColorSchema).min(1),
-    subtypes: z.array(z.string().min(1)).min(1),
+    colors: z.array(ColorSchema),
+    subtypes: z.array(z.string().min(1)),
   }),
   z.strictObject({
     type: z.literal('controlEffectAdded'),
@@ -873,6 +1176,20 @@ export const EventSchema = z.discriminatedUnion('type', [
     targetOid: ObjectIdSchema,
     keyword: KeywordSchema,
     layer: z.string(),
+  }),
+  z.strictObject({ type: z.literal('becameMonstrous'), oid: ObjectIdSchema, count: z.number().int().min(0) }),
+  z.strictObject({ type: z.literal('becameRenowned'), oid: ObjectIdSchema, count: z.number().int().min(0) }),
+  z.strictObject({
+    type: z.literal('protectionGranted'),
+    id: z.string(),
+    targetOid: ObjectIdSchema,
+    color: ColorSchema,
+    layer: z.string(),
+  }),
+  z.strictObject({
+    type: z.literal('playerProtectionGranted'),
+    player: PlayerIdSchema,
+    color: ColorSchema,
   }),
   z.strictObject({
     type: z.literal('keywordAbilityRemoved'),
@@ -922,6 +1239,18 @@ export const EventSchema = z.discriminatedUnion('type', [
     bottom: CountSchema,
   }),
   z.strictObject({
+    type: z.literal('creaturesPaired'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    partner: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('explored'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    land: z.boolean(),
+  }),
+  z.strictObject({
     type: z.literal('cardsSurveilled'),
     player: PlayerIdSchema,
     count: CountSchema,
@@ -946,6 +1275,11 @@ export const EventSchema = z.discriminatedUnion('type', [
     player: PlayerIdSchema,
     amount: CountSchema,
     total: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('monarchChanged'),
+    player: PlayerIdSchema,
+    previous: PlayerIdSchema.nullable(),
   }),
   z.strictObject({
     type: z.literal('cardsDiscarded'),
@@ -997,6 +1331,51 @@ export const EventSchema = z.discriminatedUnion('type', [
     bottomed: z.array(ObjectIdSchema),
   }),
   z.strictObject({ type: z.literal('damageCleared'), turn: z.int() }),
+  z.strictObject({ type: z.literal('cardCycled'), player: PlayerIdSchema, oid: ObjectIdSchema }),
+  z.strictObject({
+    type: z.literal('creatureExerted'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    incarnation: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('energyChanged'),
+    player: PlayerIdSchema,
+    delta: z.int(),
+    total: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('creatureCrewedVehicle'),
+    crewOid: ObjectIdSchema,
+    vehicleOid: ObjectIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('turnedFaceUp'),
+    oid: ObjectIdSchema,
+    controller: PlayerIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('doorUnlocked'),
+    oid: ObjectIdSchema,
+    door: z.union([z.literal(0), z.literal(1)]),
+    controller: PlayerIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('outlastActivated'),
+    oid: ObjectIdSchema,
+    controller: PlayerIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal('cardsExiledFromGraveyard'),
+    player: PlayerIdSchema,
+    count: CountSchema,
+  }),
+  z.strictObject({
+    type: z.literal('lookedAt'),
+    player: PlayerIdSchema,
+    aspect: z.enum(['hand', 'faceDownPermanent']),
+    target: z.union([PlayerIdSchema, ObjectIdSchema]),
+  }),
   z.strictObject({ type: z.literal('playerLost'), player: PlayerIdSchema, reason: EndReasonSchema }),
   z.strictObject({
     type: z.literal('gameEnded'),
@@ -1057,6 +1436,7 @@ export const SeatStateSchema = z.strictObject({
   hand: z.array(ObjectIdSchema),
   library: CountSchema,
   graveyard: z.array(ObjectIdSchema),
+  landStation: z.array(ObjectIdSchema).exactOptional(),
   pool: ManaPoolSchema,
   lost: z.boolean(),
 });
@@ -1076,10 +1456,18 @@ export const StackEntrySchema = z
   .strictObject({
     oid: ObjectIdSchema,
     controller: PlayerIdSchema,
-    /** The physical card whose face this spell or ability uses. */
+    /** The physical card, or the explicitly described command-zone emblem source. */
     card: ObjectIdSchema,
     /** Copiable source values retained for an ability's stack incarnation. */
     sourceCard: CardSchema.optional(),
+    /** Non-card identity; never a member of the game's card-backed object table. */
+    sourceEmblem: z
+      .strictObject({
+        id: ObjectIdSchema,
+        name: z.string().min(1),
+        controller: PlayerIdSchema,
+      })
+      .exactOptional(),
     source: z.union([ObjectIdSchema, z.null()]),
     /** Printed ability slot for an activated ability; absent on spells and legacy logs. */
     abilityIndex: CountSchema.exactOptional(),
@@ -1118,6 +1506,11 @@ export const StackEntrySchema = z
         triggeringDamageAmount: z.int().positive(),
       }),
       z.strictObject({
+        kind: z.literal('opponentLosesLife'),
+        triggeringPlayer: PlayerIdSchema,
+        triggeringLifeLossAmount: z.int().nonnegative(),
+      }),
+      z.strictObject({
         kind: z.enum(TRIGGERING_PLAYER_CONDITIONS),
         triggeringPlayer: PlayerIdSchema,
       }),
@@ -1153,12 +1546,37 @@ export const StackEntrySchema = z
     damageAllocations: DamageAllocationsSchema.optional(),
     /** Layer-derived LKI retained from the spell's paid sacrifice. */
     paidSacrificePower: z.int().optional(),
+    kicked: z.int().optional(),
+    replicate: z.int().optional(),
+    buyback: z.literal(true).optional(),
     paidSacrificeToughness: z.int().optional(),
+    paidSacrificeSubtypes: z.array(z.string()).optional(),
     paidDiscardManaValue: z.int().nonnegative().optional(),
+    paidRevealManaValue: z.int().nonnegative().optional(),
     /** Rules-created Siege defeat marker for an intrinsic ability entry. */
     siegeDefeat: z.literal(true).optional(),
+    reflexiveDestroy: z.literal(true).exactOptional(),
+    commanderTypeScryCount: z.int().min(1).exactOptional(),
   })
   .superRefine((entry, ctx) => {
+    const emblem = entry.sourceEmblem;
+    if (
+      emblem !== undefined &&
+      (entry.source !== emblem.id ||
+        entry.card !== emblem.id ||
+        entry.oid === emblem.id ||
+        entry.controller !== emblem.controller ||
+        entry.abilityIndex === undefined ||
+        entry.sourceCard !== undefined ||
+        entry.copiedFrom !== null ||
+        entry.castingCost !== undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sourceEmblem'],
+        message: 'an emblem source must identify a non-card ability with matching source and controller',
+      });
+    }
     if (entry.source !== null && entry.castingCost !== undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -1191,6 +1609,17 @@ const DecisionKindSchema = z.enum([
   'openingHandAction',
   'priority',
   'manaColor',
+  'protectionColor',
+  'basicLandType',
+  'grantKeyword',
+  'dredge',
+  'damageSource',
+  'tapOrUntap',
+  'adjustCounterKind',
+  'payEnergy',
+  'payXReveal',
+  'linkedExileCreature',
+  'resolutionChoice',
   'declareAttackers',
   'declareBlockers',
   'orderBlockers',
@@ -1210,6 +1639,8 @@ const DecisionKindSchema = z.enum([
   'topLibraryPartition',
   'topLibraryPile',
   'optionalTrigger',
+  // CR 702.94a: the owner of a first-drawn miracle card decides whether to reveal it.
+  'miracleReveal',
   // CR 601.2c, `optionalTrigger`'s shape widened to a spell (`mtg-bc2.152.4`):
   // still a stop inside the settle loop rather than a priority window.
   'may',
@@ -1224,10 +1655,15 @@ const DecisionKindSchema = z.enum([
   'entryCounter',
   'entryAura',
   'entryTimestampOrder',
+  'triggerOrder',
   'entryCharacteristics',
   'entryOptionalCounter',
   'entryPayLife',
+  'entryRevealSubtype',
+  'entryLandSacrifice',
   'entryPlayer',
+  'entryCreatureType',
+  'entryBasicLandType',
   'entryColors',
   // CR 118.8, the same stop addressed to the seat the spell is aimed at rather
   // than to a seat the card names (`mtg-3zjg`).
@@ -1237,6 +1673,7 @@ const DecisionKindSchema = z.enum([
   // holder of priority.
   'legendRule',
   'commanderReturn',
+  'exertChoice',
   'scry',
   'surveil',
   // CR 701.19a, `scry`'s stop with a different question: both pause a
@@ -1250,6 +1687,7 @@ const DecisionKindSchema = z.enum([
   'graveyardChoice',
   'revealedHandChoice',
   'battlefieldChoice',
+  'soulbondPair',
   'populate',
   // CR 701.8a, the third stop `scry.ts` runs. Distinct from `discard` above,
   // which is the CR 514.1 cleanup step: this one is a resolution paused
@@ -1260,6 +1698,9 @@ const DecisionKindSchema = z.enum([
   // than a graveyard). Distinct from every other member: the asked seat is
   // always the effect's target, never the caster.
   'permanentSacrifice',
+  'optionalSacrifice',
+  'permanentToKeep',
+  'permanentPiles',
   'permanentUntap',
   'proliferate',
   'damagePrevention',

@@ -320,7 +320,7 @@ export const PANEL_CSS = `
    * a workspace to divide. Below it the pack row is 390px tall on a landscape
    * phone, and a face at a card's aspect there is four of thirteen visible
    * instead of eight. */
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card {
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card {
     aspect-ratio: ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)};
     max-block-size: none;
     min-block-size: 0;
@@ -433,11 +433,11 @@ export const PANEL_CSS = `
   background: var(--mtg-surface-sunken);
 }
 .mtg-rail__tab {
-  flex: 1 1 0; min-inline-size: 0;
+  flex: 1 1 auto; min-inline-size: 0;
   display: inline-flex; align-items: center; justify-content: center;
   gap: var(--mtg-space-1);
   min-block-size: ${String(WCAG_TARGET_PX)}px;
-  padding: var(--mtg-space-1) var(--mtg-space-2);
+  padding: var(--mtg-space-1);
   font: inherit; ${MICRO_LABEL}
   color: var(--mtg-ink-muted);
   background: transparent; border: 0; border-inline-end: 1px solid var(--mtg-line);
@@ -485,14 +485,13 @@ export const PANEL_CSS = `
   background: var(--mtg-surface-raised);
 }
 .mtg-rail__foot .mtg-btn { inline-size: 100%; min-block-size: ${String(TOUCH_TARGET_PX)}px; }
-.mtg-rail__note { margin: 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); }
 /* The draft's foot is one row: the commit, then where the pick goes (issue 343).
    One row and not two, because the phone pins this foot as a bar whose height
    \`./draft-mobile.ts\` derives from a single button, and a second row would
    slide the bar over the last row of the pack. The commit takes what the
    two-way control leaves and ellipsizes a long name; its accessible name is
    the whole of it either way. */
-.mtg-draft .mtg-rail__foot { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+.mtg-draft .mtg-rail__foot { flex-direction: row; align-items: stretch; }
 /* The commit is a button the size of its label, not a band across the screen
    (the playtester, 2026-11-29): it sits beside where the pick goes, and a long name
    ellipsizes at a cap rather than widening it. */
@@ -510,7 +509,6 @@ export const PANEL_CSS = `
 .mtg-draft__pool-view > .mtg-btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .mtg-draft__pool-view > .mtg-btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; }
 .mtg-draft__poolbox > .mtg-thumbs--pool { padding: var(--mtg-space-2); }
-.mtg-draft .mtg-rail__foot > .mtg-rail__note { flex: 1 0 100%; }
 .mtg-draft__dest { display: flex; flex: 0 0 auto; }
 .mtg-rail__foot .mtg-draft__dest > .mtg-btn {
   inline-size: auto; padding-inline: var(--mtg-space-2); font-size: var(--mtg-text-xs);
@@ -581,13 +579,13 @@ export const PANEL_CSS = `
 }
 .mtg-draft .mtg-thumbs--pack { container-type: inline-size; }
 @container (min-width: 1102px) {
-  .mtg-draft .mtg-thumbs--pack > .mtg-card { --thumb-max: 13.75rem; }
+  .mtg-draft .mtg-thumbs--pack > :is(.mtg-card, .mtg-draft__slot) { --thumb-max: 13.75rem; }
 }
 .mtg-draft .mtg-work__scroll > .mtg-thumbs {
   grid-template-columns: repeat(auto-fit, minmax(var(--thumb-w), 1fr));
   justify-items: center; justify-content: center;
 }
-.mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card {
+.mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card {
   max-inline-size: var(--thumb-max);
   /* A pack face is a fixed piece of cardboard, including when a set imported
      before the generator's zoom-capacity gate carries more words than this
@@ -613,7 +611,7 @@ export const PANEL_CSS = `
    and put every planeswalker's loyalty shield below the trim, and the type
    stayed at 13px inside a rules box four times the area it was sized for. */
 .mtg-rail__body > .mtg-card {
-  width: 100%; --card-w: 100cqw;
+  width: 100%; --card-w: 100cqw; flex: none;
 }
 
 /* ── the page as a screen ──────────────────────────────────────────────── */
@@ -679,58 +677,9 @@ export const PANEL_CSS = `
      of height at any column width, so what this buys is rows of scrolling
      rather than a pack on one screen. The rail still draws whichever card they
      land on at its full width, which is where a card is read. */
-  .mtg-draft .mtg-thumbs { --thumb-w: 7rem; }
-  /* The pack still uses the universal full-card component on a landscape
-     phone, but the grid is a scan surface rather than a reading surface. Give
-     each face two finger-sized rows of the scrollport and let its shared art
-     and rules regions yield inside that height; the rail beside it remains the
-     undistorted reading copy. */
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card {
-    aspect-ratio: auto;
-    block-size: 6rem;
-    min-block-size: 6rem;
+  .mtg-draft .mtg-thumbs { --thumb-w: 8rem; }
+  .mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card {
     --rules-type: var(--mtg-text-xs);
-  }
-  .mtg-draft .mtg-work__scroll > .mtg-thumbs > .mtg-card > [data-region='art'] {
-    flex: 1 1 auto;
-    min-block-size: 1.5rem;
-    aspect-ratio: auto;
-  }
-  /* And the face the rail is showing is measured by the height it has left
-     rather than by the rail's width, because that height is the binding
-     constraint: a 15.25rem card wants about 340px and the rail's body has about
-     290 on a 390px screen.
-
-     \`mtg-aqxi.12\`. The first answer to that was to narrow the card to 11rem so
-     its aspect ratio would fit the height, and it made the panel that exists to
-     be read the least readable thing on the screen. Measured at 844x390 on the
-     flagship's longest card: 176px wide, the name overflowing its bar by 25px so
-     "Everything You Killed" drew as "Everything ...", and 57px of the rules text
-     below the bottom of a box that had no room to grow. A card you have to
-     scroll to read is a card you cannot compare against the twelve in the pack,
-     which is the whole reason the rail draws it.
-
-     So the card keeps the rail's full width and gives up the *aspect ratio*
-     instead. A trading card's proportions are a fact about cardboard; this is a
-     panel. The art window takes what is left after the text box has what it
-     needs (\`flex: 1 1 auto\` against \`flex: 0 0 auto\`), which at 390px means
-     the art becomes a 48px strip and every word is on screen — 254px wide, the
-     name whole, nothing clipped, and the body not scrolling at all. Above
-     \`SCREEN_QUERY\` none of it applies and the face is a card again; the same
-     measurement at 1440x900 comes back identical to before. */
-  .mtg-rail__body > .mtg-card {
-    aspect-ratio: auto; block-size: 100%; min-block-size: 0;
-  }
-  /* A walker's layered frame uses grid rather than flex. Its rules must still
-     claim their full height before the open art takes the remainder. */
-  .mtg-rail__body > .mtg-card[data-size='full']:not([data-presentation='printed-card']):has(.mtg-card__shield) {
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-  }
-  .mtg-rail__body > .mtg-card > [data-region='art'] {
-    flex: 1 1 auto; min-block-size: 0; aspect-ratio: auto;
-  }
-  .mtg-rail__body > .mtg-card > .mtg-card__text {
-    flex: 0 0 auto; min-block-size: 0; aspect-ratio: auto;
   }
   /* A phone gives the pool 30vh instead of the desk's 240px column floor.
      Reserve that room, rather than only capping it: the pack's auto basis

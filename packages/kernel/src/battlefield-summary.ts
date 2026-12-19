@@ -13,15 +13,37 @@ import type { Card } from '@mtg/dsl';
  */
 export function blocksLayerWalkSkip(card: Card): boolean {
   return (
+    (card.kind === 'land' && card.eachLandIsAlsoBasicLandType !== undefined) ||
     (card.kind === 'creature' &&
       (card.characteristicPowerToughness !== undefined || card.levelUp !== undefined)) ||
+    (card.kind === 'enchantment' &&
+      (card.classLevels !== undefined ||
+        card.backgroundGrant !== undefined ||
+        card.aura?.modifications.some((m) => m.kind === 'becomesBasicLandType') === true)) ||
     card.abilities.some(
       (ability) =>
         ability.kind === 'staticBundle' ||
+        (ability.kind === 'staticGameRule' &&
+          (ability.rule === 'aurasOnControlledPermanentsHaveUmbraArmor' ||
+            ability.rule === 'noncreatureNonEquipmentArtifactsAreEquipment')) ||
+        (ability.kind === 'staticPlayerRule' && ability.rule === 'equipmentYouControlHaveEquipZero') ||
         (ability.kind === 'static' &&
           (ability.modification.kind === 'addSubtype' ||
+            ability.modification.kind === 'addChosenBasicLandType' ||
+            ability.modification.kind === 'grantKeywordToCombatPartners' ||
+            ability.modification.kind === 'addChosenCreatureType' ||
+            ability.modification.kind === 'removeKeywordAbility' ||
+            ability.modification.kind === 'statBonusFromLinkedExile' ||
+            ability.modification.kind === 'statBonusOfChosenColor' ||
+            ability.modification.kind === 'becomesArtifactCreature' ||
+            ability.modification.kind === 'notACreature' ||
+            ability.modification.kind === 'statBonusPerSharedCreatureType' ||
             ability.modification.kind === 'grantTriggeredAbility' ||
-            ability.modification.kind === 'grantAnyColorManaAbility')),
+            ability.modification.kind === 'grantActivatedAbility' ||
+            ability.modification.kind === 'grantManaAbility' ||
+            ability.modification.kind === 'grantAnyColorManaAbility' ||
+            ability.modification.kind === 'gainActivatedAbilitiesOfOtherCreaturesWithCounter' ||
+            ability.modification.kind === 'animateOtherNonAuraEnchantments')),
     )
   );
 }
@@ -44,5 +66,11 @@ export function hasRebuiltBattlefield(state: object): boolean {
 
 /** A card that prints a triggered ability, so a trigger scan has to consider it. */
 export function bearsTriggeredAbility(card: Card): boolean {
-  return card.abilities.some((ability) => ability.kind === 'triggered');
+  return (
+    card.abilities.some((ability) => ability.kind === 'triggered') ||
+    (card.kind === 'enchantment' &&
+      (card.classLevels?.some((tier) => tier.abilities.some((ability) => ability.kind === 'triggered')) ===
+        true ||
+        card.backgroundGrant !== undefined))
+  );
 }

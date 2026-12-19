@@ -9,53 +9,91 @@
  * §4).
  */
 import type {
-  Ability,
-  Card,
-  CardFilter,
-  CardKind,
-  CastableCard,
-  Color,
-  CounterKind,
-  Effect,
+  BasicLandType,
+  CardOpeningHandAction,
   EmblemSpec,
   EntryCharacteristicMode,
+  GrantableKeyword,
   GraveyardArrivalGrant,
   GraveyardChoiceControl,
   GraveyardChoiceDestination,
   InstantCard,
   Keyword,
+  KeywordAbility,
   LandCard,
   ManaColor,
+  ManaCost,
   SearchDestinationPlan,
   SearchFilterQuota,
   SorceryCard,
   TargetFilter,
+  TriggeredAbility,
   TriggeringCreatureCondition,
   TriggeringPlayerCondition,
   TriggeringStackObjectCondition,
+} from '@mtg/dsl';
+import {
+  isSplitRoom,
+  sortColors,
+  splitRoomFaceOf,
+  ZERO_MANA_COST,
+  type Ability,
+  type Card,
+  type CardFilter,
+  type CardKind,
+  type CastableCard,
+  type Color,
+  type CounterKind,
+  type CreatureCard,
+  type DelayedCreatureDeathEffect,
+  type Pareto26cTokenProfile,
+  type Effect,
 } from '@mtg/dsl';
 import { MANA_COLORS } from '@mtg/dsl';
 import type { Action } from './actions';
 import type { ContinuousEffect, Counters } from './continuous';
 import type { DamageInstance, DamagePreventionAllocation, DamagePreventionPlan } from './damage-types';
 import type { ObjectId, PlayerId } from './ids';
+import type { ForcedRun } from './mandatory-loop';
 import type { ObjectTable } from './object-table';
 import { PLAYER_IDS } from './ids';
 import type { PendingTrigger } from './triggers';
-import type { ReplacementEffect } from './replacement-effects';
+import type { DamageRecipient, ReplacementEffect } from './replacement-effects';
 import type { DetentionRule } from './detention';
 import type { DamageRetaliationRule } from './damage-retaliation';
 import type { AttackDebuffRule } from './attack-debuff';
 import type { RngState } from './rng';
 
-export type ZoneId = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack' | 'command';
+export type ZoneId =
+  'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack' | 'command' | 'landStation';
 
 /** Counter kinds accepted by an intrinsic as-entry counter replacement. */
-export type EntryCounterKind = Extract<CounterKind, 'plusOnePlusOne' | 'minusOneMinusOne' | 'charge'>;
+export type EntryCounterKind = Extract<
+  CounterKind,
+  | 'plusOnePlusOne'
+  | 'minusOneMinusOne'
+  | 'charge'
+  | 'wish'
+  | 'lore'
+  | 'gem'
+  | 'brick'
+  | 'doom'
+  | 'flood'
+  | 'time'
+  | 'arrowhead'
+>;
 
 /** Mana colors plus colorless; the pool is a counter per kind. */
 export type { ManaColor } from '@mtg/dsl';
 export { MANA_COLORS };
+
+export interface RestrictedManaEntry {
+  readonly color: ManaColor;
+  readonly amount: number;
+  readonly restriction: 'creatureSpells' | 'creatureSpellsOfChosenType';
+  readonly chosenType?: string;
+  readonly cannotBeCountered?: true;
+}
 
 export interface ManaPool {
   readonly W: number;
@@ -64,13 +102,44 @@ export interface ManaPool {
   readonly R: number;
   readonly G: number;
   readonly C: number;
+  readonly restrictedC?: number;
+  readonly hasteC?: number;
+  /** CR 106.6: mana that may be spent only to cast a creature spell of the named subtype. */
+  readonly restrictedCreatureTypes?: readonly { readonly color: ManaColor; readonly subtype: string }[];
+  /** Mana restricted to casting spells or activating abilities of permanents with the named subtype (Smokebraider). */
+  readonly restrictedSubtype?: readonly {
+    readonly subtype: string;
+    readonly color: ManaColor;
+    readonly amount: number;
+  }[];
+  readonly restrictedMana?: readonly RestrictedManaEntry[];
+  /** CR 106.6: mana restricted to casting instant or sorcery spells (Vodalian Arcanist, Jaya Ballard). */
+  readonly restrictedInstantOrSorcery?: Partial<Record<ManaColor, number>>;
+  /** CR 106.6: mana restricted to casting kicked spells (Elfhame Druid). */
+  readonly restrictedKicked?: Partial<Record<ManaColor, number>>;
+  /** CR 106.6: mana carrying a delayed spell-copy trigger when spent to cast a matching spell. */
+  readonly copySpellMana?: readonly {
+    readonly color: ManaColor;
+    readonly spellColor: Color;
+    readonly cardTypes: readonly ('instant' | 'sorcery')[];
+    readonly sourceOid: ObjectId;
+  }[];
+  /** CR 106.6: mana carrying a Path of Ancestry trigger when spent on a creature sharing a type with your commander. */
+  readonly commanderTypeScryMana?: readonly {
+    readonly color: ManaColor;
+    readonly count: number;
+    readonly sourceOid: ObjectId;
+  }[];
 }
 
 /** Remaining private choices while one mana ability distributes a live amount across colors. */
 export interface PendingManaCombination {
   readonly player: PlayerId;
   readonly sourceOid: ObjectId;
+  readonly abilityIndex: number;
+  readonly colors: readonly ManaColor[];
   readonly remaining: number;
+  readonly restrictedSubtype?: string;
 }
 
 export const EMPTY_MANA_POOL: ManaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
@@ -93,6 +162,17 @@ export interface Emblem {
 export interface LinkedExileReference {
   readonly oid: ObjectId;
   readonly linkId: number;
+}
+
+export interface TokenLinkedExileReference {
+  readonly id: number;
+  readonly sourceOid: ObjectId;
+  readonly sourceCard: Card;
+  readonly sourceAbilityIndex: number;
+  readonly controller: PlayerId;
+  readonly card: { readonly oid: ObjectId; readonly incarnation: number } | null;
+  readonly tokens: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  readonly triggered: boolean;
 }
 
 /**
@@ -119,8 +199,14 @@ export type DelayedZoneChange = DelayedZoneChangeBase &
     | {
         readonly from: 'exile';
         readonly destination: 'battlefield';
-        readonly tapped: true;
-        readonly under: 'owner';
+        readonly tapped: boolean;
+        readonly under: 'owner' | 'controller';
+      }
+    | {
+        readonly from: 'graveyard';
+        readonly destination: 'battlefield';
+        readonly tapped: false;
+        readonly under: 'controller';
       }
     | {
         readonly from: 'graveyard';
@@ -130,6 +216,36 @@ export type DelayedZoneChange = DelayedZoneChangeBase &
         readonly counter: CounterKind;
         readonly count: number;
         readonly alsoBecomes: GraveyardArrivalGrant;
+      }
+    | {
+        readonly from: 'graveyard';
+        readonly destination: 'battlefield';
+        readonly tapped: false;
+        readonly under: 'controller';
+        readonly when: 'nextControllerUpkeep';
+        readonly extraTargets?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+      }
+    | {
+        readonly from: 'graveyard';
+        readonly destination: 'battlefield';
+        readonly tapped: false;
+        readonly under: 'controller';
+        readonly transformed: true;
+      }
+    | {
+        readonly from: 'battlefield';
+        readonly destination: 'exile';
+        readonly tapped: false;
+        readonly under: 'owner';
+        readonly when?: 'nextEndStep';
+      }
+    | {
+        readonly from: 'exile';
+        readonly destination: 'battlefield';
+        readonly tapped: false;
+        readonly under: 'owner';
+        readonly when: 'nextControllerUpkeep';
+        readonly grantHaste?: true;
       }
   );
 
@@ -147,6 +263,35 @@ export interface DelayedCounterPlacement {
   readonly count: number;
 }
 
+export interface DelayedCreatureDeath {
+  readonly id: number;
+  readonly sourceOid: ObjectId;
+  readonly sourceCard: Card;
+  readonly sourceAbilityIndex: number;
+  readonly controller: PlayerId;
+  readonly watchedOid: ObjectId;
+  readonly watchedIncarnation: number;
+  readonly delayedEffect: DelayedCreatureDeathEffect;
+  readonly createTokenOnDeath?: { readonly token: Pareto26cTokenProfile; readonly count: number };
+  readonly turn: number;
+}
+
+export interface DelayedCreatureDeathTrigger extends DelayedCreatureDeath {
+  readonly diedController: PlayerId;
+}
+
+export interface DelayedTokenDeparture {
+  readonly id: number;
+  readonly sourceOid: ObjectId;
+  readonly sourceCard: Card;
+  readonly sourceAbilityIndex: number;
+  readonly controller: PlayerId;
+  readonly tokens: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  readonly when: 'nextEndStep' | 'endOfCombat';
+  readonly action: 'sacrifice' | 'exile' | 'destroy';
+  readonly dueTurn: number;
+}
+
 /** One controller-bound copy trigger waiting for the next qualifying cast this turn. */
 export interface DelayedSpellCopy {
   readonly id: number;
@@ -162,6 +307,34 @@ export interface DelayedSpellCopyTrigger extends DelayedSpellCopy {
 }
 
 /**
+ * CR 702.88a: a spell cast from hand with rebound was exiled on resolution and
+ * schedules one optional cast from exile without paying its mana cost at its
+ * controller's next upkeep.
+ */
+export interface DelayedRebound {
+  readonly id: number;
+  readonly oid: ObjectId;
+  /** CR 400.7: the exact exile incarnation created when rebound exiled the spell. */
+  readonly incarnation: number;
+  readonly controller: PlayerId;
+  readonly sourceCard: InstantCard | SorceryCard;
+}
+
+/**
+ * CR 702.99a: an exiled spell card encoded on a specific battlefield creature
+ * incarnation. Whenever that creature deals combat damage to a player, its
+ * controller may cast a copy of the encoded card without paying its mana cost.
+ */
+export interface EncodedCipherLink {
+  readonly id: number;
+  readonly exiledOid: ObjectId;
+  readonly exiledIncarnation: number;
+  readonly hostOid: ObjectId;
+  readonly hostIncarnation: number;
+  readonly sourceCard: InstantCard | SorceryCard;
+}
+
+/**
  * A card (or token) in play. `card` is the DSL record and never changes;
  * everything mutable about the object lives beside it, and everything *derived*
  * (power, toughness, keywords) is computed by the layer system in `layers.ts`
@@ -173,8 +346,102 @@ export interface GameObject {
   readonly card: Card;
   /** Active alternate face while this object is a spell or permanent. */
   readonly faceCard?: CastableCard | LandCard;
+  /** CR 614.1c / Realmwright: chosen basic land type stored on this permanent. */
+  readonly chosenBasicLandType?: BasicLandType;
+  /** Noncopiable CR 702.103 type change, ending on detachment or a zone change. */
+  readonly bestowed?: true;
+  /** CR 702.37 / CR 708 / CR 406.3: true while this spell/permanent (morph) or exiled card (Bomat Courier) is face down. */
+  readonly faceDown?: true;
+  /** CR 702.168 / CR 708.2a: true when this face-down spell/permanent was cast with disguise and has ward {2}. */
+  readonly faceDownWard?: true;
+  /** CR 709.5: unlocked state of left (0) and right (1) doors of a Room permanent on the battlefield. */
+  readonly unlockedDoors?: readonly [boolean, boolean];
+  /** CR 701.60: true while this creature is suspected (has menace and can't block). */
+  readonly suspected?: true;
+  /** CR 701.38: player who goaded this creature until that player's next turn. */
+  readonly goadedUntilNextTurnBy?: PlayerId;
+  /** CR 614.1a: if this permanent would leave the battlefield, exile it instead (Kheru Lich Lord). */
+  readonly exileInsteadOfLeavingBattlefield?: true;
+  readonly timeCounters?: number;
+  readonly suspendHasteFor?: PlayerId;
+  readonly evoked?: true;
+  /** CR 702.30a: true when this permanent entered under its controller's control since their last upkeep. */
+  readonly echoPending?: true;
+  readonly gainedBloodthirst?: number;
   /** Player who resolved this card's Adventure; cleared when it leaves exile. */
   readonly adventureCaster?: PlayerId;
+  readonly flashbackCast?: true;
+  /** CR 702.27a: true while on the stack if this spell's buyback cost was paid. */
+  readonly buybackPaid?: true;
+  /** CR 702.138a: true while on the stack/battlefield if this card was cast using its escape ability. */
+  readonly escaped?: true;
+  /** CR 614.1a: true while on the stack if leaving to graveyard should exile instead (e.g. Jace, Telepath Unbound). */
+  readonly exileIfWouldGoToGraveyard?: true;
+  /** CR 702.34a / CR 601.3: temporary flashback or graveyard-cast permission granted until end of turn. */
+  readonly flashbackGrant?: {
+    readonly turn: number;
+    readonly cost: ManaCost;
+    readonly exileOnlyFromGraveyard?: true;
+  };
+  /** CR 702.88a: true while on the stack if this spell was cast from its controller's hand. */
+  readonly castFromHand?: true;
+  /** CR 608.2h: true while on the stack if this spell was cast from a graveyard. */
+  readonly castFromGraveyard?: true;
+  /** CR 702.143a: foretold face-down card in exile (castable on a later turn for its foretell cost). */
+  readonly foretold?: { readonly owner: PlayerId; readonly turn: number };
+  /** CR 702.143a: true while on the stack/battlefield if this spell was cast for its foretell cost. */
+  readonly wasForetold?: true;
+  /** CR 406: true while on the stack/battlefield if this spell was cast from exile. */
+  readonly castFromExile?: true;
+  /** CR 702.82a: number of permanents devoured as this creature entered the battlefield. */
+  readonly devouredCount?: number;
+  /** CR 702.82a: creature subtypes of each permanent devoured on entry (e.g. Voracious Dragon). */
+  readonly devouredSubtypes?: readonly (readonly string[])[];
+  /** CR 404: tracks cards discarded or put into a graveyard from a library this turn (Ghost of Ramirez DePietro). */
+  readonly putIntoGraveyardFromZoneTurn?: {
+    readonly turn: number;
+    readonly from: 'hand' | 'library';
+  };
+  /** CR 702.110: last creature exploited by this permanent (e.g. Profaner of the Dead). */
+  readonly lastExploited?: {
+    readonly wasToken: boolean;
+    readonly power: number;
+    readonly toughness: number;
+    readonly subtypes: readonly string[];
+  };
+  /** CR 601.2h: true while on the stack if no mana was spent to cast this spell (Nix). */
+  readonly noManaSpentToCast?: true;
+  /** CR 701.31: this permanent became monstrous; a new object after any zone change clears it. */
+  readonly monstrous?: true;
+  /** CR 716.2a: current Class level on the battlefield (defaults to 1 when entering). */
+  readonly classLevel?: number;
+  readonly hastedBySpentMana?: true;
+  /** CR 601.2h: mana colors actually spent to cast this spell (and carried onto the permanent it becomes). */
+  readonly manaColorsSpent?: readonly Color[];
+  readonly exileCastPermission?: { readonly player: PlayerId; readonly turn: number | null };
+  readonly exilePlayPermission?: {
+    readonly player: PlayerId;
+    readonly turn: number | null;
+    readonly castOnly?: true;
+    readonly indefiniteUntilSourceLeaves?: { readonly oid: ObjectId; readonly incarnation: number };
+    /** CR 609.4: castable for as long as the card remains exiled (Gonti, Lord of Luxury). */
+    readonly indefinite?: true;
+    readonly anyManaType?: true;
+    readonly anyColorMana?: true;
+    readonly whileExiled?: true;
+    /** Playable until end of the specified turn number (Cori Mountain Monastery). */
+    readonly throughTurn?: number;
+  };
+  /** CR 601.2 / Havengul Lich: temporary permission to cast this card from a graveyard this turn. */
+  readonly graveyardCastPermission?: {
+    readonly player: PlayerId;
+    readonly turn: number;
+    readonly grantActivatedAbilitiesTo?: ObjectId;
+  };
+  /** True while this exiled card was exiled face down (e.g., Pyxis of Pandemonium). */
+  readonly faceDownInExile?: true;
+  /** Whip of Erebos: exile at next end step, and if it would leave the battlefield exile it instead. */
+  readonly exileOnLeaveOrEndStep?: { readonly turn: number; readonly owner: PlayerId };
   /**
    * Copiable values established as this permanent entered (CR 707.2).
    *
@@ -188,10 +455,27 @@ export interface GameObject {
   readonly chosenPlayer?: PlayerId;
   /** Card name fixed by this battlefield incarnation's as-enters choice. */
   readonly chosenCardName?: string;
+  readonly chosenCreatureType?: string;
+  /** Permanent fixed by this battlefield incarnation's as-enters choice (e.g. Dauntless Bodyguard). */
+  readonly chosenPermanentOid?: ObjectId;
+  readonly chosenPermanentIncarnation?: number;
+  readonly lastKnownChosenPermanentOid?: ObjectId;
+  readonly lastKnownChosenPermanentIncarnation?: number;
+  /** Noncopiable parity fixed by this battlefield incarnation's as-enters choice (Ashling's Prerogative). */
+  readonly chosenParity?: 'odd' | 'even';
+  /** Counter kind that causes this permanent to sacrifice itself when targeted (Makeshift Mannequin). */
+  readonly fragileWhenTargetedCounter?: CounterKind;
+  /** Counter kind that grants an additional basic land type while present on this land (Aquitect's Will). */
+  readonly grantLandTypeWhileCounter?: {
+    readonly counter: CounterKind;
+    readonly landType: BasicLandType;
+  };
   /** Noncopiable colors fixed by this battlefield incarnation's as-entry choice. */
   readonly chosenColors?: readonly Color[];
   /** Copiable values retained for abilities and triggers after departure. */
   readonly lastKnownCopiableCard?: Card;
+  readonly kicked?: number;
+  readonly lastKnownKicked?: number;
   readonly owner: PlayerId;
   readonly controller: PlayerId;
   /** Player currently designated to protect this Battle. Battlefield-only. */
@@ -221,17 +505,38 @@ export interface GameObject {
   /** Exile incarnations this battlefield incarnation linked to itself. */
   readonly linkedExile?: readonly LinkedExileReference[];
   /** Exact exile incarnations to return immediately on this source's departure. */
-  readonly returnFromExileOnDeparture?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  readonly returnFromExileOnDeparture?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly destination?: 'battlefield' | 'hand';
+  }[];
   /** Source-linked exile retained across one battlefield departure for LKI. */
   readonly lastKnownLinkedExile?: readonly LinkedExileReference[];
   /** Capability proving this exact exile incarnation is still source-linked. */
   readonly linkedExileId?: number;
+  /** Player who may play this card for as long as it remains in exile (e.g. Praetor's Grasp). */
+  readonly playableFromExileBy?: PlayerId;
+  /** Creatures this permanent blocked during the current combat (last-known for Cathedral Membrane). */
+  readonly lastKnownBlockedCreatures?: readonly ObjectId[];
+  /** CR 101.2: spell can't be countered while on the stack (Savage Summoning). */
+  readonly cantBeCountered?: true;
+  /** Additional +1/+1 counters granted by a cast-time modifier (Savage Summoning). */
+  readonly entersWithExtraPlusOnePlusOne?: number;
+  /** Last-known +1/+1 counter count captured when leaving the battlefield (Vastwood Hydra). */
+  readonly lastKnownPlusOnePlusOneCounters?: number;
+  /** Last-known charge counter count captured when leaving the battlefield (Ratchet Bomb). */
+  readonly lastKnownChargeCounters?: number;
   readonly token: boolean;
   readonly tapped: boolean;
   readonly summoningSick: boolean;
   readonly damage: number;
+  /** Turn number on which this battlefield incarnation entered the battlefield (CR 603.4). */
+  readonly enteredTurn?: number;
+  /** CR 700.2d: mode indices already chosen on this battlefield incarnation for each modal trigger ability index. */
+  readonly chosenTriggerModes?: Readonly<Record<number, readonly number[]>>;
   /** True once any damage from a deathtouch source has been marked this turn. */
   readonly deathtouched: boolean;
+  readonly cantRegenerateThisTurn?: true;
   /** Counters on the permanent; they change P/T in layer 7d (CR 613.4d). */
   readonly counters: Counters;
   /**
@@ -252,6 +557,22 @@ export interface GameObject {
    * clears damage.
    */
   readonly attachedTo?: ObjectId;
+  /** CR 303.4: player enchanted by a player-targeting Aura (e.g. Curse). Cleared on zone change. */
+  readonly attachedToPlayer?: PlayerId;
+  /**
+   * The creature this one is paired with and the player who controlled both
+   * when they were paired (CR 702.95b), absent while it is unpaired.
+   *
+   * Written on both creatures of a pair, so each names the other. Optional for
+   * `attachedTo`'s reason one field up: an object that was never paired
+   * canonicalizes byte-identically, so no `stateFingerprint`, replay or stored
+   * position moved when the kernel learned soulbond. The controller is part of
+   * the record because CR 702.95e unpairs the creatures when *another player*
+   * gains control of either one, and a derived control change leaves no trace
+   * on the object to compare against. Battlefield status like `tapped`, so CR
+   * 400.7 clears it on every zone change; `pairing.ts` is its one owner.
+   */
+  readonly pair?: { readonly with: ObjectId; readonly controller: PlayerId };
   /**
    * Set while this permanent owes one skipped untap step (CR 302.6's other
    * half): the "it doesn't untap during its controller's next untap step" a
@@ -272,8 +593,15 @@ export interface GameObject {
    * `loyaltyActivatedTurn`.
    */
   readonly skipsNextUntap?: true;
+  readonly skipsUntapOf?: PlayerId;
+  readonly renowned?: true;
+  /** CR 702.104b: whether an opponent paid tribute as this permanent entered the battlefield. */
+  readonly tributePaid?: boolean;
+  readonly controlledSourceUntapHolds?: readonly ControlledSourceUntapHold[];
   /** Turn number this permanent last paid a loyalty cost; reset only by a zone change. */
   readonly loyaltyActivatedTurn?: number;
+  /** Number of loyalty abilities activated on this permanent during `loyaltyActivatedTurn`. */
+  readonly loyaltyActivationsThisTurn?: number;
   /** Ability indexes with a printed once-each-turn limit and their last-used turn. */
   readonly activationLimitedTurns?: Readonly<Record<number, number>>;
   /** Layer-derived characteristics retained across one battlefield departure for LKI. */
@@ -282,14 +610,41 @@ export interface GameObject {
   readonly lastKnownAbilities?: readonly Ability[];
   /** Layer-derived controller retained across one battlefield departure for LKI. */
   readonly lastKnownController?: PlayerId;
+  readonly lastKnownRecurrence?: readonly DeathRecurrence[];
+  /** CR 702.55a: true when this card just entered a graveyard from the battlefield or after resolving with haunt. */
+  readonly lastKnownHaunt?: true;
+  readonly lastKnownSoulshift?: readonly number[];
+  readonly lastKnownAfterlife?: readonly number[];
+  /** CR 702.55b: battlefield incarnation this exiled card is currently haunting. */
+  readonly haunting?: { readonly oid: ObjectId; readonly incarnation: number };
+  /** Marked only on Momir-created tokens when Stonehewer Giant Avatar is active. */
+  readonly momirToken?: true;
+}
+
+export interface DeathRecurrence {
+  readonly keyword: 'persist' | 'undying';
+  readonly hadCounter: boolean;
+}
+
+export interface ControlledSourceUntapHold {
+  readonly sourceOid: ObjectId;
+  readonly sourceIncarnation: number;
+  readonly controller: PlayerId;
 }
 
 export interface SourceCharacteristics {
+  readonly name?: string;
+  readonly cardTypes?: readonly Card['kind'][];
   readonly colors: readonly Color[];
   readonly subtypes: readonly string[];
   /** Layer-6 keywords relevant when this source later deals damage. */
   readonly keywords?: readonly Keyword[];
   readonly infect?: true;
+  readonly wither?: true;
+  /** Counters carried when the source left the battlefield, for last-known-information readers. */
+  readonly counters?: Counters;
+  /** Layer-derived toughness retained on departure for `sourceToughness` LKI readers (CR 608.2h). */
+  readonly toughness?: number;
 }
 
 export type Target =
@@ -302,7 +657,20 @@ export type Target =
 export type DamageAllocations = Readonly<Record<number, readonly number[]>>;
 
 /** Which mutually exclusive CR 601.2f casting price the player announced. */
-export type CastingCostChoice = 'mana' | 'alternative' | 'overload' | 'withoutMana';
+export type CastingCostChoice =
+  | 'mana'
+  | 'alternative'
+  | 'overload'
+  | 'withoutMana'
+  | 'bestow'
+  | 'flashback'
+  | 'grantedFlashback'
+  | 'retrace'
+  | 'jumpStart'
+  | 'escape'
+  | 'evoke'
+  | 'miracle'
+  | 'foretell';
 
 /** A cast or trigger whose plural members and damage shares are being collected. */
 export interface PendingPluralTargets {
@@ -316,7 +684,8 @@ export interface PendingPluralTargets {
   /** Plural slots whose member selection is finished. */
   readonly finishedTargetSlots: readonly number[];
   readonly adventure?: true;
-  readonly splitFace?: 0 | 1;
+  readonly modalBack?: true;
+  readonly splitFace?: 0 | 1 | 'both';
   readonly x?: number;
   readonly mode?: number;
   readonly castingCost?: CastingCostChoice;
@@ -325,6 +694,11 @@ export interface PendingPluralTargets {
   readonly taps?: readonly ObjectId[];
   /** Cards paid by a staged cast or activation's discard cost. */
   readonly discards?: readonly ObjectId[];
+  readonly kicked?: number;
+  readonly replicate?: number;
+  readonly buyback?: true;
+  readonly lifePaid?: readonly Color[];
+  readonly exiledFromGraveyard?: readonly ObjectId[];
 }
 
 /**
@@ -363,7 +737,47 @@ export type TriggerContextKind =
   | 'selfIsDealtDamage';
 
 /** Trigger conditions expanded by the rules rather than written as DSL triggers. */
-export type IntrinsicTriggerCondition = 'siegeDefeated' | 'cascade';
+export type IntrinsicTriggerCondition =
+  | 'siegeDefeated'
+  | 'selfBecomesBlocked'
+  | 'cascade'
+  | 'reflexiveSacrifice'
+  | 'livingWeapon'
+  | 'persist'
+  | 'undying'
+  | 'suspendTick'
+  | 'suspendCast'
+  | 'evoke'
+  | 'echo'
+  | 'vanishingTick'
+  | 'vanishingSacrifice'
+  | 'miracle'
+  | 'rebound'
+  | 'cipher'
+  | 'haunt'
+  | 'selfExerted'
+  | 'replicate'
+  | 'stonehewer'
+  | 'bushido'
+  | 'flanking'
+  | 'soulshift'
+  | 'mentor'
+  | 'training'
+  | 'forMirrodin'
+  | 'jobSelect'
+  | 'afterlife'
+  | 'mobilize'
+  | 'cumulativeUpkeep'
+  | 'exploit'
+  | 'partnerWith';
+
+export interface PendingTriggerOrder {
+  readonly player: PlayerId;
+  readonly before: readonly PendingTrigger[];
+  readonly ordered: readonly PendingTrigger[];
+  readonly remaining: readonly PendingTrigger[];
+  readonly after: readonly PendingTrigger[];
+}
 
 export type TriggerContext =
   | {
@@ -383,7 +797,10 @@ export type TriggerContext =
       readonly triggeringStackObject: ObjectId;
     }
   | {
-      readonly kind: Exclude<TriggeringPlayerCondition, 'selfDealsCombatDamageToPlayer'>;
+      readonly kind: Exclude<
+        TriggeringPlayerCondition,
+        'selfDealsCombatDamageToPlayer' | 'opponentLosesLife'
+      >;
       readonly triggeringPlayer: PlayerId;
       /** Tablet's cast-time intersection, retained before the spell can leave the stack. */
       readonly triggeringSpellChosenColorCount?: number;
@@ -397,7 +814,23 @@ export type TriggerContext =
       /** Final post-replacement amount, retained only when an effect reads it. */
       readonly triggeringDamageAmount?: number;
     }
-  | { readonly kind: 'structured'; readonly triggeringDamageAmount: number }
+  | {
+      readonly kind: 'youGainLife';
+      /** The life actually gained, retained on the damage triggers' amount field. */
+      readonly triggeringDamageAmount: number;
+    }
+  | {
+      readonly kind: 'opponentLosesLife';
+      readonly triggeringPlayer: PlayerId;
+      readonly triggeringLifeLossAmount: number;
+    }
+  | {
+      readonly kind: 'structured';
+      readonly triggeringDamageAmount?: number;
+      readonly triggeringPlayer?: PlayerId;
+      readonly triggeringCreature?: ObjectId;
+      readonly triggeringCreatureIncarnation?: number;
+    }
   | {
       readonly kind: 'selfIsDealtDamage';
       readonly triggeringDamageAmount: number;
@@ -447,8 +880,16 @@ export interface StackEntry {
   /** Per-member shares for plural damage divided as its controller chooses. */
   readonly damageAllocations?: DamageAllocations;
   readonly ability: AbilityOnStack | null;
+  readonly momirX?: number;
+  readonly jhoiraKind?: 'instant' | 'sorcery';
+  readonly stonehewer?: {
+    readonly creatureOid: ObjectId;
+    readonly creatureIncarnation: number;
+    readonly manaValue: number;
+  };
   /** Copiable source card values captured when this ability joined the stack. */
   readonly sourceCard?: Card;
+  readonly emblemTrigger?: TriggeredAbility;
   /**
    * The modal selection (CR 700.2): an index into `modes`, or a bit set for a
    * ranged modal spell; `null` when no choice was announced. Fixed once the stack
@@ -480,10 +921,34 @@ export interface StackEntry {
   readonly sourceCharacteristics: SourceCharacteristics | null;
   /** Layer-derived LKI of the sole permanent sacrificed to cast or activate this object. */
   readonly paidSacrificePower?: number;
+  readonly kicked?: number;
+  /** CR 702.56: number of times a replicate cost was paid for this spell. */
+  readonly replicate?: number;
+  /** CR 702.27a: whether this spell's buyback additional cost was paid. */
+  readonly buyback?: true;
   /** Layer-derived toughness LKI of that same paid permanent. */
   readonly paidSacrificeToughness?: number;
+  /** Exact graveyard incarnation of the sole permanent sacrificed to cast this spell, if it reached a graveyard. */
+  readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
+  /** Layer-derived subtypes of that same paid permanent, for a "was a Human" rider (CR 608.2h). */
+  readonly paidSacrificeSubtypes?: readonly string[];
+  /** Permanent chosen on entry by the ability's source (captured as LKI on activation). */
+  readonly sourceChosenPermanentOid?: ObjectId;
+  readonly sourceChosenPermanentIncarnation?: number;
+  /** Count of untapped permanents tapped to pay an additional cost (e.g. Burn at the Stake). */
+  readonly paidTapCount?: number;
+  /** 1-based ordinal of this spell cast during the current turn (e.g. Second Guess). */
+  readonly castOrderThisTurn?: number;
+  /** Mana restriction rider making this spell uncounterable (e.g. Cavern of Souls). */
+  readonly cannotBeCountered?: true;
   /** Mana value fixed before the sole discarded activation cost leaves hand. */
   readonly paidDiscardManaValue?: number;
+  /** Mana value fixed when the sole card revealed as an additional spell cost is shown. */
+  readonly paidRevealManaValue?: number;
+  /** Printed power of the sole creature card exiled from graveyard as an additional spell cost. */
+  readonly paidExilePower?: number;
+  /** Copiable card of the sole creature card exiled from graveyard as an activation cost. */
+  readonly paidExileCard?: Card;
   /**
    * The battlefield incarnation of an ability's source when it triggered or
    * was activated. A live source-body relation survives only while this equals
@@ -498,14 +963,91 @@ export interface StackEntry {
   readonly sourceLinkedExile?: readonly LinkedExileReference[];
   /** A one-shot delayed zone change resolving through ordinary stack rules. */
   readonly delayedZoneChange?: DelayedZoneChange;
+  readonly tokenLinkedExile?: TokenLinkedExileReference;
   /** CR 310.11b's intrinsic Siege defeat trigger, not printed card text. */
   readonly siegeDefeat?: true;
+  /** CR 714.2b: a Saga chapter triggered ability on the stack (keeps Saga alive under CR 704.5s). */
+  readonly sagaChapter?: true;
   /** Mana value of the spell that caused this Cascade trigger, fixed at cast. */
   readonly cascadeManaValue?: number;
+  /** CR 702.94a's reflexive trigger: the revealed card, by the incarnation that was drawn. */
+  readonly miracle?: PendingMiracle;
+  readonly bloodthirstGrant?: { readonly spell: ObjectId; readonly count: number };
+  readonly livingWeapon?: true;
+  readonly forMirrodin?: true;
+  readonly jobSelect?: true;
+  readonly bushido?: { readonly count: number; readonly incarnation: number };
+  readonly flanking?: { readonly blockerOid: ObjectId; readonly blockerIncarnation: number };
+  readonly soulshift?: { readonly count: number };
+  readonly afterlife?: { readonly count: number };
+  readonly mobilize?: { readonly count: number };
+  readonly mentor?: { readonly sourceIncarnation: number; readonly maxPower: number };
+  readonly training?: { readonly incarnation: number };
+  readonly recurrence?: { readonly counter: EntryCounterKind; readonly incarnation: number };
+  readonly suspendTrigger?: { readonly kind: 'tick' | 'cast'; readonly incarnation: number };
+  readonly evokeSacrifice?: { readonly incarnation: number };
+  readonly echoTrigger?: { readonly incarnation: number; readonly cost: ManaCost };
+  readonly cumulativeUpkeepTrigger?: {
+    readonly incarnation: number;
+    readonly ability: Extract<KeywordAbility, { readonly kind: 'cumulativeUpkeep' }>;
+  };
+  readonly exploitTrigger?: { readonly incarnation: number };
+  readonly partnerWithTrigger?: { readonly incarnation: number; readonly partnerWith: string };
+  readonly wasForetold?: true;
+  readonly castFromExile?: true;
+  readonly vanishingTrigger?: { readonly kind: 'tick' | 'sacrifice'; readonly incarnation: number };
+  /** CR 702.55a: graveyard incarnation of the card that triggered Haunt. */
+  readonly haunt?: { readonly incarnation: number };
+  readonly renownCount?: number;
+  readonly evolveEntered?: {
+    readonly oid?: ObjectId;
+    readonly incarnation?: number;
+    readonly power: number;
+    readonly toughness: number;
+  };
+  /** CR 702.58a: entering creature targeted by Graft N's optional counter move. */
+  readonly graftEntered?: {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  };
+  /** CR 702.86a: Annihilator N attack trigger resolving for the defending player. */
+  readonly annihilator?: { readonly count: number; readonly defendingPlayer: PlayerId };
+  /** CR 702.130a: Afflict N blocked trigger resolving for the defending player. */
+  readonly afflict?: { readonly count: number; readonly defendingPlayer: PlayerId };
+  /** CR 702.21a: Ward [cost] trigger countering an opponent's targeting spell or ability unless paid. */
+  readonly ward?: {
+    readonly mana?: ManaCost;
+    readonly payLife?: number;
+    readonly discardCards?: number;
+    readonly sacrificePermanent?: {
+      readonly kind: 'creature' | 'permanent' | 'nonlandPermanent' | 'food';
+      readonly count: number;
+    };
+    readonly triggeringStackObject: ObjectId;
+  };
+  /** CR 702.56a: Replicate cast trigger copying the spell `copies` times. */
+  readonly replicateTrigger?: { readonly spellOid: ObjectId; readonly copies: number };
   /** A one-shot delayed counter placement resolving through ordinary stack rules. */
   readonly delayedCounterPlacement?: DelayedCounterPlacement;
+  readonly delayedTokenDeparture?: DelayedTokenDeparture;
   /** A one-shot delayed spell-copy trigger resolving through ordinary stack rules. */
   readonly delayedSpellCopy?: DelayedSpellCopyTrigger;
+  /** CR 702.88a: a one-shot delayed rebound trigger resolving at next upkeep. */
+  readonly delayedRebound?: DelayedRebound;
+  /** CR 702.99b: a combat-damage cipher trigger allowing a free copy cast of an encoded card. */
+  readonly encodedCipher?: EncodedCipherLink;
+  /** CR 603.7: a one-shot delayed dies-this-turn trigger resolving on the stack. */
+  readonly delayedCreatureDeath?: DelayedCreatureDeathTrigger;
+  /** CR 603.7a/c: delayed trigger instance from a life-gain-causes-life-loss turn listener (Vizkopa Guildmage). */
+  readonly delayedLifeGainLoss?: { readonly amount: number };
+  readonly delayedDeathLifeGain?: { readonly amount: number };
+  /** CR 702.37 / CR 708: true while this spell on the stack was cast face down. */
+  readonly faceDown?: true;
+  /** CR 614.1a: if this permanent would leave the battlefield, exile it instead (Kheru Lich Lord). */
+  readonly exileInsteadOfLeavingBattlefield?: true;
+  readonly reflexiveDestroy?: true;
+  /** Path of Ancestry delayed scry trigger resolving on the stack. */
+  readonly commanderTypeScryCount?: number;
   /** A copied spell has no card object in a zone, so it retains its copiable card here. */
   readonly copiedSpell?: {
     readonly card: InstantCard | SorceryCard;
@@ -540,12 +1082,19 @@ export interface ResolutionTally {
   readonly graveyardCardsShuffled?: number;
   /** Damage this resolution has dealt, after prevention and CR 614 replacement. */
   readonly damage: number;
+  /** Number of counters removed while paying the activation cost of this ability (storage lands). */
+  readonly removedCounterCount?: number;
   /** Life lost directly this resolution, excluding damage. */
   readonly lifeLost: number;
   /** Permanents actually sacrificed earlier in this resolution. */
   readonly sacrificedPermanents?: number;
   /** Layer-derived LKI when one earlier resolving instruction sacrificed a permanent. */
   readonly sacrificedPermanentPower?: number;
+  /** Layer-derived toughness of that permanent, read at the same moment. */
+  readonly sacrificedPermanentToughness?: number;
+  readonly exiledCardsCast?: number;
+  /** True once a creature card was discarded during the current resolution. */
+  readonly discardedCreatureCard?: true;
 }
 
 /** A resolution that has done nothing yet, and what every unpaused caller passes. */
@@ -564,17 +1113,23 @@ export interface PendingResolutionEffect {
   /** Apply only after this resolution actually sacrificed a permanent. */
   readonly requiresSacrificeThisResolution?: true;
   readonly target: Target | null;
+  readonly targetIncarnation?: number;
   /** Surviving members for a plural slot; see `StackEntry.multiTargets`. */
   readonly multiTarget?: readonly Target[];
   /** Shares paired by index with `multiTarget`. */
   readonly damageAllocation?: readonly number[];
   /** Layer-derived LKI for an amount that reads an earlier creature target. */
   readonly referentToughness?: number;
+  readonly referentPower?: number;
+  readonly referentManaValue?: number;
+  readonly referentController?: PlayerId;
   /** Earlier legal player target retained for a live hand-size reading. */
   readonly referentPlayer?: PlayerId;
   /** Earlier creature target retained when a later cohort says “other.” */
   readonly referentOid?: ObjectId;
   /** Live-or-LKI power retained from the creature that caused this trigger. */
+  readonly triggeringCreature?: ObjectId;
+  readonly triggeringPlayer?: PlayerId;
   readonly triggeringCreaturePower?: number;
   /** Live-or-LKI toughness retained from the creature that caused this trigger. */
   readonly triggeringCreatureToughness?: number;
@@ -592,8 +1147,25 @@ export interface PendingResolutionEffect {
   readonly paidSacrificePower?: number;
   /** Layer-derived toughness LKI retained from a spell or ability's paid sacrifice. */
   readonly paidSacrificeToughness?: number;
+  /** Exact graveyard incarnation of the sole permanent sacrificed to cast this spell. */
+  readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
+  /** Layer-derived subtypes of the permanent sacrificed to activate this ability. */
+  readonly paidSacrificeSubtypes?: readonly string[];
+  /** Permanent chosen on entry by the ability's source (LKI). */
+  readonly sourceChosenPermanentOid?: ObjectId;
+  readonly sourceChosenPermanentIncarnation?: number;
+  readonly triggeringLifeLossAmount?: number;
+  readonly paidTapCount?: number;
+  /** Exact graveyard incarnation of the enchanted permanent that died to trigger this ability. */
+  readonly enchantedGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Mana value retained from a card discarded to pay an activation. */
   readonly paidDiscardManaValue?: number;
+  /** Mana value retained from a card revealed from hand as an additional spell cost. */
+  readonly paidRevealManaValue?: number;
+  /** Printed power retained from a creature card exiled as an additional spell cost. */
+  readonly paidExilePower?: number;
+  /** Copiable card retained from a creature card exiled as an activation cost. */
+  readonly paidExileCard?: Card;
   /** Source values retained only for an effect that creates a delayed record. */
   readonly delayedSourceCard?: Card;
   /** Printed ability index, or zero for an effect on a spell card. */
@@ -614,6 +1186,7 @@ export interface PendingScry {
   readonly player: PlayerId;
   /** Absent preserves the original scry record; Surveil moves the second partition to graveyard. */
   readonly mode?: 'surveil';
+  readonly explore?: true;
   /** The printed scry number, even when the library holds fewer cards. */
   readonly count: number;
   readonly cards: readonly ObjectId[];
@@ -638,10 +1211,17 @@ export interface PendingTopLibrary {
   readonly cards: readonly ObjectId[];
   readonly eligible?: readonly ObjectId[];
   /** Where an unchosen selection window goes; absent means the legacy bottom path. */
-  readonly selectionRest?: 'bottom' | 'graveyard';
+  readonly selectionRest?: 'bottom' | 'graveyard' | 'randomBottom';
   /** The whole selection window was revealed rather than privately looked at. */
   readonly selectionPublic?: true;
+  readonly selectionOwnerOrder?: true;
+  readonly selectionFallback?: 'drawCard' | 'gainFourLife' | 'proliferate';
+  readonly selectionMandatory?: true;
+  readonly selectionTake?: 2;
+  /** Destination for the chosen card(s) when leaving them on top of the library or putting them onto the battlefield instead of hand. */
+  readonly selectionDestination?: 'top' | 'battlefield';
   readonly piles?: readonly [readonly ObjectId[], readonly ObjectId[]];
+  readonly pileChooser?: PlayerId;
   /** Destination for the pile the controller did not choose; absent is graveyard. */
   readonly pileRest?: 'bottom';
   /** Which edge receives an explicitly ordered group. */
@@ -670,6 +1250,7 @@ export interface PendingSpellTargets {
   /** The original spell whose targets are read, changed, or copied. */
   readonly spell: ObjectId;
   readonly operation: 'changeSpellTargets' | 'copySpell';
+  readonly copiesAfter?: number;
   readonly sourceOid: ObjectId;
   /** Copiable source retained only when the resolving spell is itself a copy. */
   readonly sourceCard?: InstantCard | SorceryCard;
@@ -686,18 +1267,38 @@ export interface PendingFreeCast {
   readonly player: PlayerId;
   readonly oid: ObjectId;
   /** Zone the resolving permission expects this exact incarnation to occupy. */
-  readonly from: 'hand' | 'exile';
+  readonly from: 'hand' | 'exile' | 'library' | 'graveyard' | 'command';
   /** Active card face the permission casts; absent means the physical front. */
   readonly card?: CastableCard;
   /** Exiled originals whose transient card copies may be cast in either order. */
   readonly copyCandidates?: readonly PendingCardCopyCast[];
+  /** Jhoira of the Ghitu Avatar offer: choose up to one of the offered spell copies to cast free. */
+  readonly jhoira?: {
+    readonly kind: 'instant' | 'sorcery';
+    readonly offers: readonly PendingCardCopyCast[];
+  };
   /** Exiled original spells from one bounded top-library batch, cast in any order. */
   readonly originalCandidates?: readonly PendingOriginalFreeCast[];
+  /** When set, stops after casting at most one candidate (Expertise cycle, Aetherworks Marvel). */
+  readonly castAtMostOne?: true;
+  /** Library cards looked at alongside this free cast that go to bottom in random order afterward. */
+  readonly bottomRemainingLibrary?: readonly ObjectId[];
   /** Every exact exiled incarnation the same batch must clean up if still present. */
   readonly cleanupExileBatch?: readonly PendingExiledBatchCard[];
   readonly cascade?: { readonly manaValue: number; readonly batch: readonly PendingExiledBatchCard[] };
   /** Whether declining is a legal answer to this permission. */
   readonly optional?: true;
+  /** When set to 1, casting one candidate from `originalCandidates` ends the free-cast offer. */
+  readonly maxCasts?: 1;
+  /** CR 702.94a: the only price offered is the card's miracle cost, ignoring timing. */
+  readonly miracle?: true;
+  /** Descendants' Path: the revealed card goes to the library's bottom unless this cast took it. */
+  readonly bottomIfUncast?: true;
+  readonly exileIfUncast?: true;
+  readonly paid?: true;
+  readonly suspend?: true;
+  /** CR 702.88a: optional free cast from exile created by rebound's upkeep trigger. */
+  readonly rebound?: true;
   readonly sourceOid: ObjectId;
   readonly sourceCard?: InstantCard | SorceryCard;
   readonly controller: PlayerId;
@@ -706,6 +1307,22 @@ export interface PendingFreeCast {
   readonly objectToGraveyard: ObjectId | null;
   readonly tally: ResolutionTally;
   readonly deferredTriggers: readonly PendingTrigger[];
+}
+
+/**
+ * CR 702.94a: a card drawn as its owner's first draw of the turn that may be revealed.
+ *
+ * Kept off the stack until it is revealed, because the question is asked before
+ * any ability exists: a player who declines reveals nothing and no opponent
+ * sees which card was drawn.
+ */
+export interface PendingMiracle {
+  readonly player: PlayerId;
+  readonly oid: ObjectId;
+  /** CR 400.7: the hand incarnation that was drawn; a card that left and returned is another card. */
+  readonly incarnation: number;
+  /** The turn number it was drawn on; the chance does not outlast it. */
+  readonly turn: number;
 }
 
 /** One exiled original and the copiable values fixed when its copy was made. */
@@ -819,6 +1436,11 @@ export interface PendingSearch {
   readonly jaceArchitectOwnersRemaining?: readonly PlayerId[];
   /** Exact castable originals already exiled by earlier searches in that sequence. */
   readonly jaceArchitectExiled?: readonly PendingOriginalFreeCast[];
+  readonly searchersRemaining?: readonly PlayerId[];
+  readonly optional?: true;
+  readonly accepted?: true;
+  readonly castFoundWithoutManaUntilEndOfTurn?: true;
+  readonly nameGate?: 'search' | 'put';
 }
 
 /**
@@ -908,6 +1530,7 @@ export interface PendingGraveyardChoice {
   readonly destination: GraveyardChoiceDestination;
   readonly control?: GraveyardChoiceControl;
   readonly alsoBecomes?: GraveyardArrivalGrant;
+  readonly repeat?: true;
   readonly sourceOid: ObjectId;
   readonly sourceCard?: InstantCard | SorceryCard;
   readonly controller: PlayerId;
@@ -929,6 +1552,49 @@ export interface PendingBattlefieldChoice {
   readonly permanents: readonly PendingPermanentUntapChoice[];
   readonly filter: TargetFilter;
   readonly destination: 'hand';
+  readonly moveAura?: { readonly auraOid: ObjectId; readonly auraIncarnation: number };
+  readonly surveilIfAnotherDesertReturned?: true;
+  readonly sourceIncarnationAtStackCreation?: number;
+  readonly sourceOid: ObjectId;
+  readonly sourceCard?: InstantCard | SorceryCard;
+  readonly controller: PlayerId;
+  readonly remaining: readonly PendingResolutionEffect[];
+  readonly x: number | null;
+  readonly objectToGraveyard: ObjectId | null;
+  readonly tally: ResolutionTally;
+  readonly deferredTriggers: readonly PendingTrigger[];
+}
+
+/**
+ * CR 702.95a's "you may pair": the resolving soulbond ability stopped on its
+ * controller's answer. `partners` is the frozen candidate list (public
+ * battlefield objects the controller controls); the answer names one of them
+ * or declines, and `answerSoulbondPair` rechecks every condition of CR
+ * 702.95c against the board as it is when the answer arrives.
+ */
+export interface PendingSoulbondPair {
+  readonly player: PlayerId;
+  readonly partners: readonly PendingPermanentUntapChoice[];
+  /** The soulbond creature, and the incarnation whose ability is resolving. */
+  readonly sourceOid: ObjectId;
+  readonly sourceIncarnation: number;
+  readonly sourceCard?: InstantCard | SorceryCard;
+  readonly controller: PlayerId;
+  readonly remaining: readonly PendingResolutionEffect[];
+  readonly x: number | null;
+  readonly objectToGraveyard: ObjectId | null;
+  readonly tally: ResolutionTally;
+  readonly deferredTriggers: readonly PendingTrigger[];
+}
+
+export interface PendingPermanentToKeep {
+  readonly player: PlayerId;
+  readonly groups: readonly {
+    readonly cardType: 'artifact' | 'battle' | 'creature' | 'enchantment' | 'land' | 'planeswalker';
+    readonly permanents: readonly PendingPermanentUntapChoice[];
+  }[];
+  readonly affected: readonly PendingPermanentUntapChoice[];
+  readonly kept: readonly ObjectId[];
   readonly sourceOid: ObjectId;
   readonly sourceCard?: InstantCard | SorceryCard;
   readonly controller: PlayerId;
@@ -1003,6 +1669,38 @@ export interface PendingPermanentSacrificeGroup {
   readonly player: PlayerId;
   readonly permanents: readonly ObjectId[];
   readonly count: number;
+}
+
+export interface PendingOptionalSacrifice {
+  readonly player: PlayerId;
+  readonly controller: PlayerId;
+  readonly sourceOid: ObjectId;
+  readonly permanents: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  readonly sourceSnapshot: Card;
+  readonly provenance: PendingResolutionEffect;
+  readonly remaining: readonly PendingResolutionEffect[];
+  readonly x: number | null;
+  readonly objectToGraveyard: ObjectId | null;
+  readonly tally: ResolutionTally;
+  readonly deferredTriggers: readonly PendingTrigger[];
+  readonly sourceCard?: InstantCard | SorceryCard;
+}
+
+export interface PendingPermanentPiles {
+  readonly phase: 'separate' | 'choose';
+  readonly separator: PlayerId;
+  readonly target: PlayerId;
+  readonly permanents: readonly ObjectId[];
+  readonly pileA: readonly ObjectId[];
+  readonly pileB: readonly ObjectId[];
+  readonly sourceOid: ObjectId;
+  readonly sourceCard?: InstantCard | SorceryCard;
+  readonly controller: PlayerId;
+  readonly remaining: readonly PendingResolutionEffect[];
+  readonly x: number | null;
+  readonly objectToGraveyard: ObjectId | null;
+  readonly tally: ResolutionTally;
+  readonly deferredTriggers: readonly PendingTrigger[];
 }
 
 export interface PendingPermanentSacrificeChoice {
@@ -1081,6 +1779,7 @@ export interface PendingCardNameChoice {
   readonly chosen: readonly ChosenCardName[];
   /** Present only for the closed nonland-name opponent-zone exile operation. */
   readonly targetPlayer?: PlayerId;
+  readonly searchedCard?: ObjectId;
   readonly sourceOid: ObjectId;
   readonly sourceCard?: InstantCard | SorceryCard;
   readonly controller: PlayerId;
@@ -1140,6 +1839,8 @@ export interface PendingHandDiscard {
   readonly cards: readonly ObjectId[];
   /** The subset of `cards` the printed filter allows; equal to `cards` when there is none. */
   readonly choosable: readonly ObjectId[];
+  /** Cards in `choosable` that alone satisfy an "unless you/they discard a <type> card" clause. */
+  readonly unlessSingleOids?: readonly ObjectId[];
   readonly revealed: boolean;
   readonly sourceOid: ObjectId;
   readonly sourceCard?: InstantCard | SorceryCard;
@@ -1163,11 +1864,248 @@ export interface PendingResolutionContinuation {
   readonly deferredTriggers: readonly PendingTrigger[];
 }
 
+/** Unified mid-resolution choice envelope for Wave 18H interactive CR rules. */
+export interface PendingResolutionChoice extends PendingResolutionContinuation {
+  readonly player: PlayerId;
+  readonly prompt: string;
+  readonly options: readonly string[];
+  readonly payload:
+    | { readonly kind: 'sacrificeOtherOrExileSelf'; readonly sourceIncarnation: number }
+    | {
+        readonly kind: 'opponentDamageOrSacrifice';
+        readonly amount: number;
+        readonly sourceIncarnation: number;
+      }
+    | {
+        readonly kind: 'payManaPerOtherCreature';
+        readonly genericCost: number;
+        readonly sourceIncarnation: number;
+      }
+    | {
+        readonly kind: 'exilePermanentOrHand';
+        readonly count: number;
+        readonly players: readonly PlayerId[];
+        readonly currentIndex: number;
+        readonly remainingForPlayer: number;
+      }
+    | {
+        readonly kind: 'attachAurasToSelf';
+        readonly sourceIncarnation: number;
+      }
+    | { readonly kind: 'putHandCardOnBottom' }
+    | {
+        readonly kind: 'payLifeOrSacrifice';
+        readonly x: number;
+        readonly creatures: readonly ObjectId[];
+        readonly index: number;
+        readonly unpaid: readonly ObjectId[];
+      }
+    | { readonly kind: 'optionalTopPermanent'; readonly cardOid: ObjectId }
+    | { readonly kind: 'orderedTypeChoice' }
+    | { readonly kind: 'exploitSacrifice'; readonly sourceIncarnation: number }
+    | {
+        readonly kind: 'partnerWithSearch';
+        readonly partnerWith: string;
+        readonly targetPlayer: PlayerId;
+      }
+    | {
+        readonly kind: 'devourEntry';
+        readonly entry: PendingBattlefieldEntry;
+        readonly count: number | 'X';
+        readonly quality?: 'artifact' | 'Food' | 'land';
+        readonly sacrificedCount: number;
+        readonly sacrificedSubtypes: readonly (readonly string[])[];
+      }
+    | {
+        readonly kind: 'cumulativeUpkeepNonMana';
+        readonly sourceIncarnation: number;
+        readonly ageCount: number;
+        readonly ability: Extract<KeywordAbility, { readonly kind: 'cumulativeUpkeep' }>;
+      }
+    | {
+        readonly kind: 'chooseCreatureTypeReturnGraveyard';
+        readonly maxCount: number | 'all';
+      };
+}
+
 /** A stack-using mana effect waiting for its controller to choose one printed color. */
 export interface PendingManaColorChoice extends PendingResolutionContinuation {
   readonly player: PlayerId;
   readonly colors: readonly ManaColor[];
   readonly effect: Extract<Effect, { readonly kind: 'addMana' }>;
+}
+
+export interface PendingTapOrUntap extends PendingResolutionContinuation {
+  readonly oid: ObjectId;
+}
+
+/** One resolving "for each kind of counter on target permanent, add or remove one" choice. */
+export interface PendingCounterKindAdjustment extends PendingResolutionContinuation {
+  readonly oid: ObjectId;
+  readonly targetIncarnation: number;
+  readonly remainingKinds: readonly CounterKind[];
+}
+
+export type PendingPayEnergy = PendingResolutionContinuation &
+  (
+    | {
+        readonly mode: 'optional';
+        readonly cost: number;
+        readonly sourceIncarnation: number;
+        readonly targetOid?: ObjectId;
+        readonly targetIncarnation?: number;
+        readonly onPay:
+          | { readonly kind: 'drawAndLoseLife'; readonly draw: number; readonly life: number }
+          | {
+              readonly kind: 'putCountersOnSelf';
+              readonly counter: CounterKind;
+              readonly count: number;
+              readonly printedPronoun?: 'it' | 'thisCreature';
+            }
+          | {
+              readonly kind: 'createToken';
+              readonly token: {
+                readonly name: string;
+                readonly power: number;
+                readonly toughness: number;
+                readonly colors: readonly Color[];
+                readonly subtypes: readonly string[];
+                readonly keywords?: readonly Keyword[];
+                readonly artifact?: true;
+              };
+            }
+          | {
+              readonly kind: 'pumpSelf';
+              readonly power: number;
+              readonly toughness: number;
+              readonly keyword?: Keyword;
+              readonly printedPronoun?: 'it' | 'thisCreature';
+            }
+          | { readonly kind: 'grantKeywordTarget'; readonly keyword: GrantableKeyword }
+          | { readonly kind: 'cantBlockTarget' }
+          | {
+              readonly kind: 'putCounterOnSelfAndTapTarget';
+              readonly counter: CounterKind;
+              readonly count: number;
+            }
+          | { readonly kind: 'untapCreaturesAndExtraCombat' };
+      }
+    | {
+        readonly mode: 'unlessSacrificeSelf';
+        readonly cost: number;
+        readonly autoDecline: boolean;
+        readonly sourceIncarnation: number;
+      }
+    | {
+        readonly mode: 'anyAmountTargetStat';
+        readonly min: number;
+        readonly max: number;
+        readonly step: number;
+        readonly targetOid: ObjectId;
+        readonly targetIncarnation: number;
+        readonly powerPerEnergy: number;
+        readonly toughnessPerEnergy: number;
+      }
+    | {
+        readonly mode: 'anyAmountTargetDamage';
+        readonly min: number;
+        readonly max: number;
+        readonly step: number;
+        readonly targetOid: ObjectId;
+        readonly targetIncarnation: number;
+      }
+    | {
+        readonly mode: 'targetManaValueGainControl';
+        readonly cost: number;
+        readonly targetOid: ObjectId;
+        readonly targetIncarnation: number;
+      }
+  );
+
+export interface PendingPayXReveal extends PendingResolutionContinuation {
+  readonly maxX: number;
+  readonly subtypes: readonly string[];
+}
+
+/** One resolving "put a creature card with mana value X exiled with source onto the battlefield" choice. */
+export interface PendingLinkedExileCreature extends PendingResolutionContinuation {
+  readonly candidates: readonly ObjectId[];
+  readonly addSubtype: string;
+}
+
+/**
+ * A resolving "protection from the color of your choice" waiting for its controller to name
+ * the color (CR 608.2d). The target `oid` was fixed on the stack and is still the object that
+ * receives the grant once a color is answered; nothing can happen to it in between.
+ */
+export interface PendingProtectionColorChoice extends PendingResolutionContinuation {
+  readonly player: PlayerId;
+  /** The chosen permanent; the resolving source when the grant reaches only the player. */
+  readonly oid: ObjectId;
+  readonly colors: readonly Color[];
+  /**
+   * Who receives the grant once the color is named: the chosen permanent, the controller alone
+   * (CR 702.16j), or the controller and each permanent they control as the effect resolves.
+   */
+  readonly recipients: 'permanent' | 'controller' | 'controllerAndPermanents';
+  readonly protectScope?: Extract<
+    Effect,
+    { readonly kind: 'grantProtectionFromChosenColorUntilEndOfTurn' }
+  >['protectScope'];
+  readonly protectScopeFilter?: Extract<
+    Effect,
+    { readonly kind: 'grantProtectionFromChosenColorUntilEndOfTurn' }
+  >['protectScopeFilter'];
+}
+
+/** CR 305.7 / 608.2d: a resolving "becomes the basic land type of your choice until end of turn" choice. */
+export interface PendingBasicLandTypeChoice extends PendingResolutionContinuation {
+  readonly player: PlayerId;
+  readonly oid: ObjectId;
+  readonly landTypes: readonly BasicLandType[];
+}
+
+/** A resolving "gains your choice of ..." keyword grant waiting for its controller to pick one keyword. */
+export interface PendingGrantKeywordChoice extends PendingResolutionContinuation {
+  readonly player: PlayerId;
+  readonly oid: ObjectId;
+  readonly keywords: readonly GrantableKeyword[];
+}
+
+export interface PendingDredgeCandidate {
+  readonly oid: ObjectId;
+  readonly count: number;
+}
+
+export interface PendingDrawCall {
+  readonly player: PlayerId;
+  readonly count: number;
+}
+
+export type DredgeContinuation =
+  { readonly kind: 'drawStep' } | ({ readonly kind: 'resolution' } & PendingResolutionContinuation);
+
+/** CR 702.52: a draw replacement offering either a normal draw or dredging a graveyard card. */
+export interface PendingDredge {
+  readonly player: PlayerId;
+  readonly candidates: readonly PendingDredgeCandidate[];
+  readonly alreadyApplied: readonly string[];
+  readonly remainingDrawsForPlayer: number;
+  readonly queuedDrawCalls: readonly PendingDrawCall[];
+  readonly continuation: DredgeContinuation;
+}
+
+/**
+ * A resolving "a source of your choice" redirect waiting for its controller to name the source
+ * (CR 608.2d). The recipient the damage goes to was fixed as the spell was cast and is carried
+ * with the continuation; only the source is still open.
+ */
+export interface PendingDamageSourceChoice extends PendingResolutionContinuation {
+  readonly player: PlayerId;
+  readonly sources: readonly ObjectId[];
+  readonly amount: number;
+  readonly to: DamageRecipient;
+  readonly toIncarnation?: number;
 }
 
 /**
@@ -1186,9 +2124,20 @@ export interface PendingRevealedHandChoice extends PendingResolutionContinuation
   readonly owner: PlayerId;
   readonly cards: readonly ObjectId[];
   readonly choosable: readonly ObjectId[];
+  readonly linkToSource?: true;
+  readonly sourceBattlefieldIncarnation?: number;
   readonly outcome:
     | Extract<Effect, { readonly kind: 'chooseFromRevealedHand' }>['outcome']
-    | { readonly kind: 'putOntoBattlefield'; readonly tapped: boolean };
+    | {
+        readonly kind: 'putOntoBattlefield';
+        readonly tapped: boolean;
+        readonly grantHasteUntilEndOfTurn?: true;
+        readonly sacrificeAtNextEndStep?: true;
+      }
+    | {
+        readonly kind: 'putUpToSevenPermanentsOntoBattlefield';
+        readonly chosen: readonly ObjectId[];
+      };
 }
 
 /** The rest of a resolution banked while CR 615.7 asks for a damage allocation. */
@@ -1208,12 +2157,18 @@ export interface PendingDamagePrevention {
   readonly plan: DamagePreventionPlan;
   readonly remainingPlans: readonly DamagePreventionPlan[];
   readonly remainingAmount: number;
-  readonly chosen: readonly { readonly sourceOid: ObjectId; readonly amount: number }[];
+  readonly chosen: readonly {
+    readonly sourceOid: ObjectId;
+    readonly recipient?: DamageRecipient;
+    readonly amount: number;
+  }[];
   readonly allocations: readonly DamagePreventionAllocation[];
   readonly resumePriority: PlayerId | null;
   readonly resolution?: PendingDamageResolution;
   /** Original permanent incarnations to tap after this paused batch is applied. */
   readonly postDamageTaps?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Permanent targets to mark cantBlockThisTurn if actually dealt damage when applied. */
+  readonly postDamageCantBlockSource?: ObjectId;
 }
 
 export type CombatDefender =
@@ -1245,6 +2200,7 @@ export interface CombatState {
   readonly blockDeclarationAuthority?: PlayerId;
   /** Present only when a blocker is assigned to two or more attackers. */
   readonly attackerOrders?: readonly AttackerOrder[];
+  readonly firstStrikeParticipants?: readonly ObjectId[];
   readonly firstStrikeDamageDone: boolean;
   readonly regularDamageDone: boolean;
   /**
@@ -1285,6 +2241,10 @@ export interface CombatState {
    * hashes exactly what it hashed before.
    */
   readonly attacksSettled?: number;
+  /** Attackers still awaiting CR 701.39 exert choice during declareAttackers. */
+  readonly pendingExerts?: readonly ObjectId[];
+  /** Attackers chosen to exert during the current declareAttackers sequence. */
+  readonly exertedThisDeclaration?: readonly ObjectId[];
   /**
    * How many of the creatures that could block have been answered for, while the
    * block is being declared one creature at a time (`legal.ts`'s
@@ -1387,6 +2347,7 @@ export type AwaitKind =
   | 'mulligan'
   | 'openingHandAction'
   | 'attackers'
+  | 'exertChoice'
   | 'blockers'
   | 'blockerOrder'
   | 'attackerOrder'
@@ -1397,11 +2358,22 @@ export type AwaitKind =
   | 'damageAllocation'
   | 'optionalTrigger'
   | 'legendRule'
+  | 'triggerOrder'
   | 'commanderReturn'
   | 'may'
   | 'unless'
   | 'scry'
   | 'manaColor'
+  | 'tapOrUntap'
+  | 'adjustCounterKind'
+  | 'payEnergy'
+  | 'payXReveal'
+  | 'linkedExileCreature'
+  | 'protectionColor'
+  | 'basicLandType'
+  | 'grantKeyword'
+  | 'dredge'
+  | 'damageSource'
   | 'topLibraryOrder'
   | 'topLibraryShuffle'
   | 'topLibrarySelect'
@@ -1463,6 +2435,8 @@ export type AwaitKind =
   | 'graveyardChoice'
   /** A mandatory controlled-permanent choice made during resolution. */
   | 'battlefieldChoice'
+  /** CR 702.95a: the controller's optional pairing, answered with a partner or a decline. */
+  | 'soulbondPair'
   | 'populate'
   /**
    * `sacrificePermanent`, the fifth member of the family `'scry'` opened and
@@ -1483,6 +2457,9 @@ export type AwaitKind =
    * entire required choice is forced.
    */
   | 'permanentSacrifice'
+  | 'optionalSacrifice'
+  | 'permanentToKeep'
+  | 'permanentPiles'
   /** A resolving non-targeted group untap is collecting its optional set. */
   | 'permanentUntap'
   | 'proliferate'
@@ -1497,18 +2474,26 @@ export type AwaitKind =
   | 'entryOptionalCounter'
   /** A permanent replacement offers life payment instead of entering tapped. */
   | 'entryPayLife'
+  | 'entryRevealSubtype'
+  | 'entryLandSacrifice'
   /** A permanent's mandatory as-enters player choice. */
   | 'entryPlayer'
+  | 'entryCreatureType'
+  | 'entryBasicLandType'
   | 'entryColors'
   | 'spellTargets'
   /** A revealed nonland must be cast for zero mana if a legal declaration exists. */
   | 'freeCast'
+  /** CR 702.94a: a first-drawn miracle card may be revealed. */
+  | 'miracleReveal'
   /** CR 615.7: allocation of a finite shield across simultaneous sources. */
   | 'damagePrevention'
   /** CR 201.4 card-name input collected inside a resolving effect. */
   | 'cardName'
   /** A resolving named-card search is collecting its optional cross-zone subset. */
-  | 'namedZoneExile';
+  | 'namedZoneExile'
+  /** Unified interactive resolution choice (sacrifice/pay/order/attach/bottom/etc.). */
+  | 'resolutionChoice';
 
 export interface TurnState {
   readonly number: number;
@@ -1519,12 +2504,106 @@ export interface TurnState {
   /** Consecutive priority passes since the stack last changed. */
   readonly passes: number;
   readonly landsPlayed: number;
+  /** Additional land plays granted to each player for the rest of this turn (CR 305.2). */
+  readonly extraLandPlaysThisTurn?: readonly [number, number];
+  /** Per-turn activation counts keyed by `oid:incarnation:abilityIndex`. */
+  readonly abilityActivationsThisTurn?: Readonly<Record<string, number>>;
+  /** Per-turn resolution counts keyed by `oid:incarnation:abilityIndex`. */
+  readonly abilityResolutionsThisTurn?: Readonly<Record<string, number>>;
+  /** Total damage dealt to each seat this turn (Spinerock Knoll). */
+  readonly damageDealtToPlayersThisTurn?: readonly [number, number];
+  /** Total creatures declared as attackers by each seat this turn (Windbrisk Heights). */
+  readonly attackersDeclaredCountThisTurn?: readonly [number, number];
+  /** Names of spells cast this turn (Twinning Glass). */
+  readonly spellNamesCastThisTurn?: readonly string[];
+  /** Forced single-blocker-to-attacker requirements for this turn (Hunt Down). */
+  readonly forcedBlockerPairs?: readonly { readonly blocker: ObjectId; readonly attacker: ObjectId }[];
+  /** Source oids whose damage is prevented for the rest of this turn (Burrenton Forge-Tender). */
+  readonly preventedSourceOidsThisTurn?: readonly ObjectId[];
+  /** Outcome of the most recent clash for controller triggers (Entangling Trap, Rebellion of the Flamekin). */
+  readonly lastClashWon?: boolean;
+  readonly landsEnteredThisTurnByPlayer?: readonly [number, number];
+  readonly cardsDrawnThisTurn?: readonly [number, number];
+  /** Players who paid {2} to ignore cantSearchLibraries effects until end of turn. */
+  readonly playersIgnoringSearchLock?: readonly PlayerId[];
+  /** Combat damage dealt to players by exact object incarnations this turn (Steel Hellkite). */
+  readonly combatDamageDealtPlayersByObject?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly player: PlayerId;
+  }[];
+  /** Creatures whose damage is prevented for the rest of this turn (Soul Parry). */
+  readonly preventDamageFromCreaturesThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Sources whose damage to a specific player is prevented for the rest of this turn (Auriok Replica). */
+  readonly preventDamageFromSourceToPlayerThisTurn?: readonly {
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+    readonly player: PlayerId;
+  }[];
   /** Life each player actually lost this turn; gains never subtract from it. */
+  /** Players who had a +1/+1 counter placed on a permanent they control this turn. */
+  readonly putPlusOneCounterOnOwnPermanentThisTurn?: readonly PlayerId[];
+  /** Permanents whose activated abilities can't be activated this turn. */
+  readonly lockedActivatedAbilitiesThisTurn?: readonly ObjectId[];
   readonly lifeLostThisTurn: readonly [number, number];
+  /** Life each player lost during the previous turn (First Response, Feast on the Fallen). */
+  readonly previousTurnLifeLost?: readonly [number, number];
+  /** Players who activated at least one loyalty ability this turn (The Chain Veil). */
+  readonly loyaltyActivatedThisTurn?: readonly PlayerId[];
+  /** Life each player actually gained this turn (after replacements). */
+  readonly lifeGainedThisTurn?: readonly [number, number];
+  /** Players whose next creature spell cast this turn gets flash, can't be countered, and enters with +1/+1. */
+  readonly nextCreatureSpellModifiers?: readonly PlayerId[];
+  /** Players whose next spell cast this turn can't be countered. */
+  readonly nextSpellCantBeCountered?: readonly PlayerId[];
   /** Players who actually received one or more damage this turn, after replacement. */
   readonly playersDealtDamageThisTurn: readonly PlayerId[];
+  readonly combatDamageCreaturesByPlayerThisTurn?: readonly {
+    readonly recipient: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+    readonly subtypes: readonly string[];
+  }[];
   /** Exact source incarnations that actually dealt nonzero damage this turn. */
   readonly damageSourcesThisTurn: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Exact source incarnations paired with each player they actually dealt nonzero damage to this turn. */
+  readonly damageSourcesToPlayersThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly player: PlayerId;
+  }[];
+  /** True when this turn was started from `extraTurnSequence.queue` (CR 500.7). */
+  readonly isExtraTurn?: true;
+  /** Blocker-attacker pairs recorded during this turn's declare blockers steps. */
+  readonly blockedPairsThisTurn?: readonly {
+    readonly attackerOid: ObjectId;
+    readonly attackerIncarnation: number;
+    readonly blockerOid: ObjectId;
+    readonly blockerIncarnation: number;
+  }[];
+  /** Temporary combat-damage-to-player draw triggers granted until end of turn. */
+  readonly grantedCombatDrawTriggers?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Delayed end-of-combat triggers tapping & freezing attackers blocked by the listed blockers. */
+  readonly delayedEndOfCombatTapBlockedBy?: readonly {
+    readonly blockers: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  }[];
+  /** Each creature incarnation damaged this turn, paired with the exact source incarnation that damaged it. */
+  readonly damagedBySourceThisTurn?: readonly {
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  readonly damagedThisTurn?: readonly {
     readonly oid: ObjectId;
     readonly incarnation: number;
   }[];
@@ -1539,6 +2618,61 @@ export interface TurnState {
   }[];
   /** Players who successfully cast at least one spell this turn; copies do not enter this set. */
   readonly playersWhoCastSpellThisTurn: readonly PlayerId[];
+  /** CR 603.7a/c: turn-scoped listeners that cause each opponent to lose life whenever `player` gains life. */
+  readonly lifeGainLossListeners?: readonly {
+    readonly player: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+  }[];
+  /** CR 614: turn-scoped damage bonus from sources of a color controlled by `controller` (The Flame of Keld). */
+  readonly damageBonusByColor?: readonly {
+    readonly controller: PlayerId;
+    readonly color: Color;
+    readonly amount: number;
+  }[];
+  /** Cards put into a graveyard from anywhere during the current turn (Garna, the Bloodflame). */
+  readonly graveyardEntriesThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Players whose instant/sorcery spells cast this turn are copied (The Mirari Conjecture). */
+  readonly copyInstantOrSorceryThisTurn?: readonly {
+    readonly id: number;
+    readonly controller: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+  }[];
+  /** Teferi, Hero of Dominaria (+1): untap up to `count` lands at the beginning of the next end step. */
+  readonly delayedUntapLandsAtEndStep?: readonly {
+    readonly controller: PlayerId;
+    readonly count: number;
+  }[];
+  /** CR 603.7: turn-scoped listeners gaining life whenever a creature dies this turn (Death Frenzy). */
+  readonly creatureDeathLifeGainListeners?: readonly {
+    readonly player: PlayerId;
+    readonly amount: number;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+  }[];
+  /** CR 615.1 / 615.7: next damage dealt to `player` this turn is prevented and dealt to that source's controller (Deflecting Palm). */
+  readonly deflectNextDamageShields?: readonly {
+    readonly player: PlayerId;
+    readonly sourceOid: ObjectId;
+    readonly sourceCard: Card;
+  }[];
+  /** Players who cast a noncreature spell this turn (Seeker of Insight). */
+  readonly playersWhoCastNoncreatureSpellThisTurn?: readonly PlayerId[];
+  /** Cards discarded (including cycled) this turn, for Hollow One and Shadow of the Grave. */
+  readonly discardedThisTurn?: readonly {
+    readonly player: PlayerId;
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Controllers whose sources deal double damage this turn (Insult). */
+  readonly doubleDamageControllersThisTurn?: readonly PlayerId[];
+  readonly playersWhoCastInstantOrSorceryThisTurn?: readonly PlayerId[];
+  /** CR 700.6: players who successfully cast at least one historic spell this turn. */
+  readonly playersWhoCastHistoricSpellThisTurn?: readonly PlayerId[];
   /**
    * Spells each seat successfully cast this turn, absent until the first cast.
    *
@@ -1547,6 +2681,8 @@ export interface TurnState {
    * keeps every position in which nobody cast a spell byte-identical.
    */
   readonly spellsCastThisTurn?: readonly [number, number];
+  /** Number of creature spells cast by each seat this turn (CR 603.4, e.g. Vengevine). */
+  readonly creatureSpellsCastThisTurn?: readonly [number, number];
   /**
    * The werewolf reading of the previous turn's casts (CR 603.4): `none` when
    * nobody cast a spell, `twoOrMoreByOnePlayer` when one seat cast two or more.
@@ -1556,11 +2692,144 @@ export interface TurnState {
   readonly previousTurnSpells?: 'none' | 'twoOrMoreByOnePlayer';
   /** Players who declared at least one creature as an attacker this turn. */
   readonly playersWhoAttackedWithCreatureThisTurn: readonly PlayerId[];
+  /** Subtype lists of each distinct creature that dealt combat damage to each player this turn (CR 510; e.g., Admiral Beckett Brass). */
+  readonly combatDamageDealersToPlayerThisTurn?: Readonly<
+    Record<PlayerId, readonly { readonly oid: ObjectId; readonly subtypes: readonly string[] }[]>
+  >;
+  /** Permanents enter the battlefield tapped this turn (e.g. Due Respect). */
+  readonly permanentsEnterTappedThisTurn?: true;
+  /** Nonartifact creatures can't block this turn (e.g. Ruthless Invasion). */
+  readonly nonartifactCreaturesCantBlockThisTurn?: true;
+  /** Seat IDs of controllers/owners for each creature put into a graveyard from the battlefield this turn (e.g. Fresh Meat). */
+  readonly creaturesPutIntoGraveyardThisTurn?: readonly PlayerId[];
+  /** Players whose creatures bounce a defending creature on damage this turn (e.g. Arm with Aether). */
+  readonly bounceOnCreatureDamageThisTurn?: readonly PlayerId[];
+  /** Creature incarnations declared as attackers during the current turn (CR 506.4 / 508.1). */
+  readonly attackedThisTurn?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Creature incarnations declared as blockers during the current turn (CR 509.1). */
+  readonly blockedThisTurn?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Creature incarnations that return to the battlefield tapped when they die this turn (Supernatural Stamina). */
+  readonly deathReturnTappedThisTurn?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Exact creature incarnations exerted this turn (CR 701.39; Combat Celebrant guard). */
+  readonly exertedThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Additional combat phases queued after the current combat phase this turn (CR 500.8). */
+  readonly additionalCombatPhases?: number;
   /** Exact graveyard incarnations that arrived there from the battlefield this turn. */
   readonly battlefieldToGraveyardThisTurn: readonly {
     readonly oid: ObjectId;
     readonly incarnation: number;
   }[];
+  readonly battlefieldDeparturesThisTurn?: readonly {
+    readonly controller: PlayerId;
+    readonly creature: boolean;
+    readonly died: boolean;
+  }[];
+  readonly playersWhoHadLandEnterThisTurn?: readonly PlayerId[];
+  /** Players granted flash timing for all spells for the rest of this turn (Alchemist's Refuge). */
+  readonly castSpellsAsThoughFlashThisTurn?: readonly PlayerId[];
+  /** Creatures that entered the battlefield under each seat's control this turn; absent until the first. */
+  readonly creaturesEnteredThisTurn?: readonly [number, number];
+  /** Seats that gained life this turn. */
+  readonly playersWhoGainedLifeThisTurn?: readonly PlayerId[];
+  /** Seats that searched their library this turn. */
+  readonly playersWhoSearchedLibraryThisTurn?: readonly PlayerId[];
+  /** Per-seat count of cards put into that player's graveyard from anywhere this turn. */
+  readonly cardsPutIntoGraveyardThisTurn?: readonly [number, number];
+  /** Per-seat distinct creature incarnations (`oid:incarnation`) that dealt damage to that player this turn. */
+  readonly creaturesThatDamagedPlayerThisTurn?: readonly [readonly string[], readonly string[]];
+  /** Per-seat count of lands that entered the battlefield under their control this turn. */
+  readonly landsEnteredThisTurn?: readonly [number, number];
+  /** Per-seat count of artifacts that entered the battlefield under their control this turn. */
+  readonly artifactsEnteredThisTurn?: readonly [number, number];
+  /** Permanent incarnations that entered the battlefield this turn (e.g. Oran-Rief, the Vastwood). */
+  readonly permanentsEnteredThisTurn?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Seats that had a noncreature permanent under their control destroyed by an opponent's spell/ability this turn. */
+  readonly playersWithNoncreatureDestroyedByOpponentThisTurn?: readonly PlayerId[];
+  /** Seats that had a creature spell they cast countered by an opponent's spell/ability this turn. */
+  readonly playersWithCreatureSpellCounteredByOpponentThisTurn?: readonly PlayerId[];
+  /** CR 615.12: damage can't be prevented this turn. */
+  readonly damageCantBePreventedThisTurn?: true;
+  /** Seats whose controlled sources deal double damage this turn. */
+  readonly doubleDamageFromPlayerThisTurn?: readonly PlayerId[];
+  /** Controller-relative hexproof shields expiring at cleanup (e.g. Vines of Vastwood). */
+  readonly opponentHexproofUntilEndOfTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly protectedFromPlayer: PlayerId;
+  }[];
+  /** Keywords lost by specific permanent incarnations until cleanup (e.g. Shoal Serpent). */
+  readonly lostKeywordsUntilEndOfTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly keyword:
+      | 'flying'
+      | 'vigilance'
+      | 'haste'
+      | 'trample'
+      | 'deathtouch'
+      | 'lifelink'
+      | 'menace'
+      | 'reach'
+      | 'firstStrike'
+      | 'defender';
+  }[];
+  /** CR 614.1c: until end of turn, if a creature would enter and it wasn't cast, exile it instead. */
+  readonly exileUncastEnteringCreaturesThisTurn?: true;
+  /** CR 615: power ceilings of turn-long combat-damage preventions by creature power. */
+  readonly preventCombatDamageMaxPowerThisTurn?: readonly number[];
+  /** CR 603.7: turn-long listeners causing the controller of a creature dealt damage by `watcher` to lose life on death. */
+  readonly watchCreatureDamageDiesLifeLoss?: readonly {
+    readonly watcherOid: ObjectId;
+    readonly watcherIncarnation: number;
+    readonly lifeLoss: number;
+  }[];
+  /** Damage source→target pairs recorded this turn (for watchCreatureDamageDiesLifeLoss). */
+  readonly damagedByThisTurn?: readonly {
+    readonly targetOid: ObjectId;
+    readonly targetIncarnation: number;
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+  }[];
+  /** Total damage dealt by each source incarnation (`oid:incarnation`) this turn. */
+  readonly sourceDamageDealtThisTurn?: Readonly<Record<string, number>>;
+  /** Creature incarnations declared as attackers in the current combat phase. */
+  readonly attackedThisCombat?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** True once the active player has drawn their first card in this turn's draw step. */
+  readonly firstDrawStepCardDrawnThisTurn?: true;
+  /** CR 101.2 / Skullcrack: players can't gain life this turn. */
+  readonly playersCantGainLifeThisTurn?: true;
+  /** CR 101.2 / Atarka's Command: specific players who can't gain life this turn. */
+  readonly cantGainLifePlayersThisTurn?: readonly PlayerId[];
+  /** CR 702.11c / Lazotep Plating: specific players who have hexproof until end of turn. */
+  readonly hexproofPlayersThisTurn?: readonly PlayerId[];
+  /** CR 615 / Hindervines: prevent combat damage this turn by creatures without this counter. */
+  readonly preventCombatDamageWithoutCounterThisTurn?: CounterKind;
+  /** CR 614.1c / Zameck Guildmage: additional counters on controlled creatures entering this turn. */
+  readonly additionalEntryCountersThisTurn?: readonly {
+    readonly controller: PlayerId;
+    readonly counter: CounterKind;
+    readonly count: number;
+  }[];
+  /** CR 508 / Aurelia: permanents whose "attacks for the first time each turn" trigger has fired this turn. */
+  readonly firstAttackTriggeredThisTurn?: readonly ObjectId[];
+  /** CR 603.7 / Duskmantle Guildmage: opponent graveyard life-loss listeners active this turn. */
+  readonly opponentGraveyardLifeLossThisTurn?: readonly {
+    readonly controller: PlayerId;
+    readonly amount: number;
+  }[];
+  /** CR 101.2 / Aurelia's Fury: players who can't cast noncreature spells this turn. */
+  readonly playersCantCastNoncreatureSpellsThisTurn?: readonly PlayerId[];
+  /** Object IDs of creatures that entered under each seat's control this turn (Ephara). */
+  readonly creaturesEnteredThisTurnOids?: readonly [readonly ObjectId[], readonly ObjectId[]];
+  /** Object IDs of creatures that entered under each seat's control last turn (Ephara). */
+  readonly creaturesEnteredLastTurnOids?: readonly [readonly ObjectId[], readonly ObjectId[]];
+  /** Colors of creatures that entered under each seat's control this turn (Permafrost Trap). */
+  readonly creatureColorsEnteredThisTurn?: readonly [readonly Color[], readonly Color[]];
+  /** Colors of spells cast by each seat this turn (Ricochet Trap). */
+  readonly spellColorsCastThisTurn?: readonly [readonly Color[], readonly Color[]];
   readonly awaiting: AwaitKind | null;
   /** Set with `awaiting`, so the kernel knows who owes the decision. */
   readonly awaitingPlayer: PlayerId | null;
@@ -1573,10 +2842,18 @@ export interface PlayerState {
   readonly life: number;
   /** Absent means no poison counters. */
   readonly poison?: number;
+  /** Absent means no energy counters (CR 107.14 / CR 122.1f). */
+  readonly energy?: number;
   /** Index 0 is the top of the library. */
   readonly library: readonly ObjectId[];
   readonly hand: readonly ObjectId[];
   readonly graveyard: readonly ObjectId[];
+  /**
+   * Battle Box / Danger Room outside-the-game land station for this seat.
+   * Absent in non-Battle-Box games so state fingerprints and replay frames stay
+   * byte-identical when unused.
+   */
+  readonly landStation?: readonly ObjectId[];
   readonly pool: ManaPool;
   readonly lost: boolean;
   readonly attemptedDrawFromEmptyLibrary: boolean;
@@ -1603,6 +2880,8 @@ export interface PlayerState {
    * replay logs and netplay frames it had before the field existed.
    */
   readonly popularity?: number;
+  /** CR 724.1: present and true only on the player who is currently the monarch. */
+  readonly isMonarch?: true;
 }
 
 export interface GameConfig {
@@ -1614,18 +2893,27 @@ export interface GameConfig {
   readonly startingPlayer: PlayerId;
   /** CR 103.8a: the player who goes first skips their first draw step. */
   readonly startingPlayerSkipsFirstDraw: boolean;
+  readonly triggerOrderStops?: readonly [boolean, boolean];
 }
 
 export type GameEndReason =
-  'lifeZero' | 'emptyLibrary' | 'poison' | 'spellOrAbility' | 'concede' | 'turnLimit' | 'commanderDamage';
+  | 'lifeZero'
+  | 'emptyLibrary'
+  | 'poison'
+  | 'spellOrAbility'
+  | 'concede'
+  | 'turnLimit'
+  | 'commanderDamage'
+  /** CR 104.4b, 732.4: only forced decisions repeated a position (`mandatory-loop.ts`). */
+  | 'mandatoryLoop';
 
 /**
  * How a game ended.
  *
- * A draw is `winner === null`, and it arises two ways: nobody lost (the turn
- * cap) or every player still in the game lost at the same time (CR 104.4b).
- * `loser` names the one player who lost and is therefore `null` for both kinds
- * of draw; `players[i].lost` is the per-seat record that separates "everybody
+ * A draw is `winner === null`, and it arises three ways: nobody lost (the turn
+ * cap), a loop of mandatory actions (CR 104.4b, 732.4), or every player still
+ * in the game lost at the same time (CR 104.4a). `loser` names the one player
+ * who lost and is therefore `null` for every kind of draw; `players[i].lost` is the per-seat record that separates "everybody
  * lost" from "nobody lost". `reason` summarizes with the lowest-seat loser's
  * reason — a simultaneous loss can have two different causes, and that detail
  * survives in full as one `playerLost` event per loser.
@@ -1637,7 +2925,7 @@ export interface GameResult {
   readonly endedOnTurn: number;
 }
 
-/** True when the game ended with no winner: the turn cap, or CR 104.4b. */
+/** True when the game ended with no winner: the turn cap, a mandatory loop, or CR 104.4a. */
 export function isDraw(result: GameResult): boolean {
   return result.winner === null;
 }
@@ -1667,6 +2955,16 @@ export interface RegisteredCostModifier {
   /** `null` reduces every spell type; otherwise this is the exact disjunction. */
   readonly cardTypes: readonly CardKind[] | null;
   readonly withKeyword?: Keyword;
+  readonly colorless?: true;
+  readonly minManaValue?: number;
+  readonly historic?: true;
+  readonly subtype?: string;
+  readonly color?: Color;
+  readonly subtypes?: readonly string[];
+  readonly colors?: readonly Color[];
+  readonly eachPlayer?: true;
+  readonly reducesColored?: readonly Color[];
+  readonly perSourceCounter?: 'plusOnePlusOne';
 }
 
 /**
@@ -1704,11 +3002,35 @@ export interface RegisteredCostModifier {
  */
 export type TurnCombatRule =
   | {
+      readonly rule: 'creaturesCantBeBlockedThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject?: undefined;
+    }
+  | {
       readonly rule: 'cantBeBlockedThisTurn';
       /** The ability that imposed it; provenance, the way `ReplacementEffect` keeps one. */
       readonly sourceOid: ObjectId;
       /** The creature the rule constrains. */
       readonly subject: ObjectId;
+    }
+  | {
+      /** CR 509.1b / Legion Loyalist: `subject` can't be blocked by creature tokens this turn. */
+      readonly rule: 'cantBeBlockedByTokensThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** CR 509.1b: `subject` can't be blocked by creatures with power <= `maxPower` this turn (Rhonas's Stalwart). */
+      readonly rule: 'cantBeBlockedByMaxPowerThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+      readonly maxPower: number;
+    }
+  | {
+      readonly rule: 'cantBlockWithoutKeywordThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly keyword: Keyword;
+      readonly subject?: undefined;
     }
   | {
       readonly rule: 'attacksYouThisTurnIfAble';
@@ -1724,8 +3046,25 @@ export type TurnCombatRule =
       readonly subject: ObjectId;
     }
   | {
+      readonly rule: 'canAttackAsThoughNoDefender';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** A CR 508.1c restriction on one creature for the rest of the turn. */
+      readonly rule: 'cantAttackThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
       /** A CR 509.1b restriction on one creature for the rest of the turn. */
       readonly rule: 'cantBlockThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** CR 509.1c: all creatures able to block `subject` this turn do so (Roar of Challenge). */
+      readonly rule: 'mustBeBlockedByAllThisTurn';
       readonly sourceOid: ObjectId;
       readonly subject: ObjectId;
     }
@@ -1734,6 +3073,42 @@ export type TurnCombatRule =
       readonly rule: 'blocksThisTurnIfAble';
       readonly sourceOid: ObjectId;
       readonly subject: ObjectId;
+    }
+  | {
+      readonly rule: 'blocksAttackerThisTurnIfAble';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+      readonly attacker: ObjectId;
+    }
+  | {
+      /** CR 509.1b: `subject` can't block `attacker` for the rest of the turn. */
+      readonly rule: 'cantBlockAttackerThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+      readonly attacker: ObjectId;
+    }
+  | {
+      /** CR 509.1a: each entry adds one to the creature's blocking capacity until cleanup. */
+      readonly rule: 'canBlockAdditionalCreatureThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** CR 509.1a: Give No Ground — creature can block any number of creatures this turn. */
+      readonly rule: 'canBlockAnyNumberThisTurn';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** CR 509.1c: one-turn singular block requirement ("must be blocked this turn if able"). */
+      readonly rule: 'mustBeBlockedThisTurnIfAble';
+      readonly sourceOid: ObjectId;
+      readonly subject: ObjectId;
+    }
+  | {
+      /** CR 508.1d: all creatures controlled by `player` attack this turn if able. */
+      readonly rule: 'creaturesAttackThisTurnIfAble';
+      readonly player: PlayerId;
     };
 
 /**
@@ -1763,7 +3138,50 @@ export type TurnPlayerRule =
       /** The controller whose current creatures receive the rule. */
       readonly player: PlayerId;
       readonly colors: readonly Color[];
+    }
+  | {
+      /**
+       * CR 702.16j protection from one color on a player: sources of that color cannot target the
+       * player or deal damage to them. Fixed when the grant resolves; cleared at cleanup.
+       */
+      readonly rule: 'playerProtectionFromColor';
+      readonly sourceOid: ObjectId;
+      readonly player: PlayerId;
+      readonly color: Color;
     };
+
+export type NextTurnCombatRule =
+  | {
+      readonly rule: 'creaturesAttackPlaneswalkerIfAble';
+      readonly sourceOid: ObjectId;
+      readonly planeswalker: ObjectId;
+      readonly planeswalkerIncarnation: number;
+      readonly player: PlayerId;
+      readonly turn: number;
+    }
+  | {
+      readonly rule: 'creatureAttacksPlaneswalkerIfAble';
+      readonly sourceOid: ObjectId;
+      readonly planeswalker: ObjectId;
+      readonly planeswalkerIncarnation: number;
+      readonly subject: ObjectId;
+      readonly subjectIncarnation: number;
+      readonly after: number;
+    };
+
+/**
+ * The version of the `GameState` shape that a stored snapshot was written in.
+ *
+ * Bump it in the same commit that renames, removes, retypes or newly requires a
+ * field of `GameState` or of anything it holds (an event payload kept in the
+ * state, an object's characteristics, a continuous effect). Adding an optional
+ * field that older snapshots simply lack needs no bump. Changing how the rules
+ * play without changing the shape needs none either: a snapshot at an older
+ * version is replayed from its seed and choices, and is kept only if that replay
+ * lands on the same `stateFingerprint`. A forgotten bump is therefore the one
+ * way a stale snapshot is read as current, so when in doubt, bump.
+ */
+export const STATE_SCHEMA_VERSION = 1;
 
 export interface GameState {
   readonly objects: ObjectTable;
@@ -1797,23 +3215,109 @@ export interface GameState {
   readonly nextLinkedExileId?: number;
   /** One-shot delayed zone changes, in creation order. */
   readonly delayedZoneChanges?: readonly DelayedZoneChange[];
+  readonly tokenLinkedExiles?: readonly TokenLinkedExileReference[];
   /** One-shot delayed counter placements, in creation order. */
   readonly delayedCounterPlacements?: readonly DelayedCounterPlacement[];
+  readonly delayedTokenDepartures?: readonly DelayedTokenDeparture[];
   /** One-shot next-spell copy triggers, all expiring at cleanup. */
   readonly delayedSpellCopies?: readonly DelayedSpellCopy[];
+  /** CR 702.88a: one-shot delayed rebound triggers waiting for their controller's next upkeep. */
+  readonly delayedRebounds?: readonly DelayedRebound[];
+  /** CR 402.2: seats granted no maximum hand size for the rest of the game (e.g. Praetor's Counsel). */
+  readonly noMaximumHandSizePlayers?: readonly PlayerId[];
+  /** CR 614.6: permanent incarnations that exile instead of moving to any other zone on leaving the battlefield. */
+  readonly exileIfLeavesBattlefield?: readonly { readonly oid: ObjectId; readonly incarnation: number }[];
+  /** Last resolution's destroyed-permanent count for follow-up tokens (e.g. Phyrexian Rebirth). */
+  readonly lastDestroyedCount?: number;
+  /** CR 702.99a: exiled spell cards currently encoded onto battlefield creature incarnations. */
+  readonly encodedCiphers?: readonly EncodedCipherLink[];
+  /** CR 402.3 / Enter the Infinite: players with no maximum hand size until their next turn. */
+  readonly noMaxHandSizeUntilNextTurn?: readonly PlayerId[];
+  /** CR 603.7: one-shot delayed dies-this-turn triggers watching specific creature incarnations. */
+  readonly delayedCreatureDeaths?: readonly DelayedCreatureDeath[];
+  /** CR 603.7: one-shot delayed upkeep draws (slowtrips such as Pyknite, Portent). */
+  readonly delayedUpkeepDraws?: readonly { readonly player: PlayerId; readonly count: number }[];
+  /** CR 724.1: the seat that currently holds the monarch designation, absent until claimed. */
+  readonly monarch?: PlayerId;
+  /** CR 730.1: current day/night designation, absent when it is neither day nor night. */
+  readonly dayNight?: 'day' | 'night';
+  /** CR 702.131 / CR 725: players who hold the city's blessing for the rest of the game. */
+  readonly citysBlessing?: readonly PlayerId[];
+  /** CR 700.11: players who descended this turn (a permanent card put into their graveyard from anywhere). */
+  readonly descendedThisTurn?: readonly PlayerId[];
+  /** Brine Elemental: players who skip their next untap step. */
+  readonly skipNextUntapStep?: readonly PlayerId[];
+  /** Blinding Beam: players whose creatures don't untap during their next untap step. */
+  readonly creaturesSkipNextUntapStep?: readonly PlayerId[];
+  /** Mistway Spy: players whose creatures' combat damage to players triggers investigate until EOT. */
+  readonly combatDamageInvestigatesUntilEot?: readonly PlayerId[];
+  /** Palace Jailer: exiled permanents that return to the battlefield when an opponent becomes the monarch. */
+  readonly exiledUntilOpponentBecomesMonarch?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 603.7: one-shot delayed end-step return-transformed triggers (e.g. Loyal Cathar). */
+  readonly delayedEndStepReturnsTransformed?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** Delayed colorless mana queued for a player's next main phase (Scattering Stroke). */
+  readonly delayedMainPhaseColorlessMana?: readonly {
+    readonly player: PlayerId;
+    readonly amount: number;
+  }[];
+  readonly nextTurnCombatRules?: readonly NextTurnCombatRule[];
+  readonly lockedActivatedAbilitiesUntilNextTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly expiresOnPlayer: PlayerId;
+  }[];
+  readonly cantCastNoncreatureUntilNextTurn?: readonly {
+    readonly player: PlayerId;
+    readonly expiresOnPlayer: PlayerId;
+  }[];
+  readonly opponentsUntapAtMostTwoEmblems?: readonly PlayerId[];
+  readonly animateArtifactCombatEmblems?: readonly PlayerId[];
+  readonly sorceryFlashUntilNextTurn?: readonly PlayerId[];
+  /** CR 614.10: seats scheduled to skip their next turn (e.g. Magosi, the Waterveil). */
+  readonly skipNextTurn?: readonly PlayerId[];
+  /** CR 718: pending "control target player during their next turn" queues. */
+  readonly pendingTurnControl?: readonly { readonly target: PlayerId; readonly controller: PlayerId }[];
+  /** CR 718: active turn takeover for the current turn, cleared at turn end. */
+  readonly activeTurnController?: { readonly target: PlayerId; readonly controller: PlayerId };
   /** Extra turns inserted after the current turn, plus the ordinary player that resumes afterward. */
   readonly extraTurnSequence?: {
     readonly queue: readonly PlayerId[];
     readonly resume: PlayerId;
   };
+  /** Delayed end-step returns of Auras attached to their returned creature incarnations (Gift of Immortality). */
+  readonly delayedReturnAuraAtEndStep?: readonly {
+    readonly auraOid: ObjectId;
+    readonly auraIncarnation: number;
+    readonly creatureOid: ObjectId;
+    readonly creatureIncarnation: number;
+    readonly turn: number;
+  }[];
   readonly result: GameResult | null;
+  /** The turn's current run of forced decisions; `mandatory-loop.ts` owns it. */
+  readonly forcedRun?: ForcedRun;
   readonly config: GameConfig;
+  readonly momir?: {
+    readonly pool: readonly Card[];
+    readonly lastActivationTurn?: number;
+    readonly jhoiraPool?: readonly Card[];
+    readonly jhoiraLastActivationTurn?: number;
+    readonly stonehewerPool?: readonly Card[];
+  };
   readonly commander?: {
     readonly cards: readonly [ObjectId, ObjectId];
     readonly casts: readonly [number, number];
     /** Indexed by damaged seat, then commander owner. */
     readonly damage: readonly [readonly [number, number], readonly [number, number]];
     readonly returns: readonly ObjectId[];
+    /** CR 903.4 pre-game color identity per seat; public even when a commander is in a hidden zone. */
+    readonly colorIdentities?: readonly [readonly Color[], readonly Color[]];
     readonly redirect?: {
       readonly oid: ObjectId;
       readonly action: Action;
@@ -1826,12 +3330,28 @@ export interface GameState {
    * ordinary gameplay state keeps no dead phase marker.
    */
   readonly openingHandActionPlayers?: readonly PlayerId[];
+  /** Pending pregame reveal effects (e.g. Chancellor cycle). */
+  readonly openingHandEffects?: readonly {
+    readonly controller: PlayerId;
+    readonly effect: Extract<CardOpeningHandAction, { readonly kind: 'revealForOpeningEffect' }>['effect'];
+  }[];
   /** Present only while a resolution is stopped on CR 701.18. */
   readonly pendingScry?: PendingScry;
   /** Present only while one resolving mana ability still owes color choices. */
   readonly pendingManaCombination?: PendingManaCombination;
   /** Present while an ordinary stack-using mana effect awaits its resolution-time color. */
   readonly pendingManaColorChoice?: PendingManaColorChoice;
+  readonly pendingTapOrUntap?: PendingTapOrUntap;
+  readonly pendingResolutionChoice?: PendingResolutionChoice;
+  readonly pendingCounterKindAdjustment?: PendingCounterKindAdjustment;
+  readonly pendingPayEnergy?: PendingPayEnergy;
+  readonly pendingPayXReveal?: PendingPayXReveal;
+  readonly pendingLinkedExileCreature?: PendingLinkedExileCreature;
+  readonly pendingProtectionColorChoice?: PendingProtectionColorChoice;
+  readonly pendingBasicLandTypeChoice?: PendingBasicLandTypeChoice;
+  readonly pendingGrantKeywordChoice?: PendingGrantKeywordChoice;
+  readonly pendingDredge?: PendingDredge;
+  readonly pendingDamageSourceChoice?: PendingDamageSourceChoice;
   /** Present only for one of the bounded top-library decisions. */
   readonly pendingTopLibrary?: PendingTopLibrary;
   /** Present only while a resolution is stopped on CR 701.19. */
@@ -1850,6 +3370,10 @@ export interface GameState {
   readonly pendingGraveyardChoice?: PendingGraveyardChoice;
   /** Public controlled-permanent candidates for a resolving battlefield choice. */
   readonly pendingBattlefieldChoice?: PendingBattlefieldChoice;
+  /** The soulbond pairing a resolving ability is waiting on. */
+  readonly pendingSoulbondPair?: PendingSoulbondPair;
+  readonly pendingPermanentToKeep?: PendingPermanentToKeep;
+  readonly pendingPermanentPiles?: PendingPermanentPiles;
   /** Present while CR 701.30 waits for one controlled creature token to copy. */
   readonly pendingPopulate?: PendingPopulate;
   /**
@@ -1860,9 +3384,119 @@ export interface GameState {
    * nothing here to conceal from the non-asked seat either.
    */
   readonly pendingPermanentSacrifice?: PendingPermanentSacrifice;
+  readonly pendingOptionalSacrifice?: PendingOptionalSacrifice;
   /** Public battlefield candidates for a resolving non-targeted group untap. */
   readonly pendingPermanentUntap?: PendingPermanentUntap;
   readonly pendingProliferate?: PendingProliferate;
+  /** CR 614.10a: count of skipped upcoming combat phases per player. */
+  readonly skipNextCombatPhases?: Partial<Record<PlayerId, number>>;
+  /** CR 603.7: delayed end-of-combat self-sacrifices keyed by source incarnation. */
+  readonly delayedEndOfCombatSacrifices?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly exileReturnTransformed?: true;
+    readonly controller?: PlayerId;
+  }[];
+  /** CR 508.4 / 603.7: return exiled permanent tapped and attacking at controller's next declare attackers step (Meandering Towershell). */
+  readonly delayedAttackReturns?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+    readonly afterTurn: number;
+  }[];
+  /** CR 603.7: exile permanent at the beginning of controller's next end step (Kheru Lich Lord). */
+  readonly delayedEndOfTurnExiles?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 603.7: turn-scoped watches drawing cards when the watched incarnation deals combat damage. */
+  readonly delayedCombatDamageDrawWatches?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 603.7: turn-scoped watches looting once per player dealt combat damage by one or more creatures you control. */
+  readonly delayedCombatDamageLootWatches?: readonly {
+    readonly controller: PlayerId;
+  }[];
+  /** CR 603.7: delayed end-of-turn return-to-hand triggers for cards in graveyards (HOU Gods). */
+  readonly delayedReturnToHandAtEndStep?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** CR 603.7: delayed end-of-turn return from exile to battlefield under owner's control (Vizier of Deferment). */
+  readonly delayedReturnFromExileAtEndStep?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** CR 603.7: delayed end-of-turn sacrifice triggers (Hazoret's Favor). */
+  readonly delayedSacrificeAtEndStep?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 603.7: delayed end-of-combat destruction of all Equipment attached to watched creatures (Corrosive Ooze). */
+  readonly delayedEndOfCombatDestroyAttachedEquipment?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** CR 603.7: delayed upkeep return to battlefield tapped under owner's control (Phytotitan). */
+  readonly delayedReturnToBattlefieldTappedAtUpkeep?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly owner: PlayerId;
+  }[];
+  /** CR 603.7: delayed game-loss triggers (Glorious End, Pact cycle). */
+  readonly delayedLoseGameRules?: readonly {
+    readonly player: PlayerId;
+    readonly timing: 'yourNextEndStep' | 'yourNextUpkeep';
+    readonly createdTurn: number;
+    readonly unlessPay?: ManaCost;
+  }[];
+  /** Exiled cards playable/castable until end of turn (Oracle's Vault, Hazoret's Undying Fury). */
+  readonly exilePlayableUntilEndOfTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly controller: PlayerId;
+    readonly withoutPayingManaCost?: true;
+    readonly maxManaValue?: number;
+    readonly nonlandOnly?: true;
+  }[];
+  /** Named cards opponents can't cast until the controller's next turn (Comply). */
+  readonly cantCastCardNamesUntilNextTurn?: readonly {
+    readonly cardName: string;
+    readonly opponent: PlayerId;
+    readonly untilTurnOf: PlayerId;
+    readonly createdTurn: number;
+  }[];
+  /** CR 718: queued turn-control grants awaiting the target player's next turn. */
+  readonly pendingTurnControls?: readonly {
+    readonly target: PlayerId;
+    readonly controller: PlayerId;
+  }[];
+  /** CR 718: active turn-control override during the controlled player's turn. */
+  readonly activeTurnControl?: {
+    readonly controlledPlayer: PlayerId;
+    readonly controller: PlayerId;
+  };
+  /** Delayed end-step returns of exiled cards to the battlefield (Glimmerpoint Stag, Argent Sphinx). */
+  readonly delayedEndStepReturns?: readonly {
+    readonly oid: ObjectId;
+    readonly linkId: number;
+    readonly controller: PlayerId;
+  }[];
+  /** Delayed end-step exiles of token copies (Mimic Vat). */
+  readonly delayedEndStepExiles?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Untap locks that hold while a source incarnation remains tapped on the battlefield (Rust Tick). */
+  readonly tappedSourceUntapHolds?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly sourceOid: ObjectId;
+    readonly sourceIncarnation: number;
+  }[];
   /** Present only while a copy-as-entry replacement awaits its choice. */
   readonly pendingEntryCopy?: PendingEntryCopy;
   /** Present only while an as-entry replacement chooses a controlled permanent. */
@@ -1873,10 +3507,22 @@ export interface GameState {
   readonly pendingEntryCharacteristicsChoice?: PendingEntryCharacteristicsChoice;
   /** Present before an optional as-entry counter replacement is answered. */
   readonly pendingEntryOptionalCounterChoice?: PendingEntryOptionalCounterChoice;
+  readonly pendingTriggerOrder?: PendingTriggerOrder;
   /** Present before a pay-life-or-enter-tapped replacement is answered. */
   readonly pendingEntryPayLifeChoice?: PendingEntryPayLifeChoice;
+  /** Present before a reveal-subtype-or-enter-tapped replacement is answered (Secluded Glen). */
+  readonly pendingEntryRevealSubtypeChoice?: {
+    readonly player: PlayerId;
+    readonly entry: PendingBattlefieldEntry;
+    readonly subtype: string;
+  };
+  /** Present while an optional draw-then-discard resolution awaits a yes/no choice (Force Away). */
+  readonly pendingMayLoot?: PendingResolutionContinuation & { readonly player: PlayerId };
+  readonly pendingEntryLandSacrificeChoice?: PendingEntryLandSacrificeChoice;
   /** Present while a permanent chooses a player before entering. */
   readonly pendingEntryPlayerChoice?: PendingEntryPlayerChoice;
+  readonly pendingEntryCreatureTypeChoice?: PendingEntryPlayerChoice;
+  readonly pendingEntryBasicLandTypeChoice?: PendingEntryPlayerChoice;
   /** Present while a permanent chooses a card name before entering. */
   readonly pendingEntryCardNameChoice?: PendingEntryCardNameChoice;
   readonly pendingEntryColorsChoice?: PendingEntryColorsChoice;
@@ -1888,6 +3534,8 @@ export interface GameState {
   readonly pendingPluralTargets?: PendingPluralTargets;
   /** Present while a revealed nonland awaits its complete free-cast declaration. */
   readonly pendingFreeCast?: PendingFreeCast;
+  /** Miracle cards awaiting their owner's reveal answer, first question first. */
+  readonly pendingMiracles?: readonly PendingMiracle[];
   /** Present only while a resolving effect is collecting APNAP card names. */
   readonly pendingCardNameChoice?: PendingCardNameChoice;
   /** Present after a nonland name is chosen while matching cross-zone cards are selected. */
@@ -1974,6 +3622,8 @@ export interface PendingEntryOptionalCounterChoice {
   readonly entry: PendingBattlefieldEntry;
   readonly counter: EntryCounterKind;
   readonly count: number;
+  /** CR 702.104a: true when an opponent is choosing whether to pay tribute. */
+  readonly tribute?: true;
 }
 
 /** A land entry replacement waiting for its controller's bounded life-payment answer. */
@@ -1984,6 +3634,11 @@ export interface PendingEntryPayLifeChoice {
   readonly life: number;
 }
 
+export interface PendingEntryLandSacrificeChoice {
+  readonly player: PlayerId;
+  readonly entry: PendingBattlefieldEntry;
+}
+
 /** A mandatory player choice banked before the permanent changes zones. */
 export interface PendingEntryPlayerChoice {
   readonly player: PlayerId;
@@ -1991,6 +3646,7 @@ export interface PendingEntryPlayerChoice {
   readonly controller: PlayerId;
   readonly tapped: boolean;
   readonly copiedCard: Card | null;
+  readonly auraHost?: ObjectId | null;
 }
 
 /** A mandatory card-name choice banked before the permanent changes zones. */
@@ -2000,6 +3656,7 @@ export interface PendingEntryCardNameChoice {
   readonly controller: PlayerId;
   readonly tapped: boolean;
   readonly copiedCard: Card | null;
+  readonly auraHost?: ObjectId | null;
 }
 
 /** A mandatory exactly-two-color choice banked before the permanent changes zones. */
@@ -2009,6 +3666,8 @@ export interface PendingEntryColorsChoice {
   readonly controller: PlayerId;
   readonly tapped: boolean;
   readonly copiedCard: Card | null;
+  readonly auraHost?: ObjectId | null;
+  readonly pairs?: readonly (readonly [Color, Color])[];
 }
 
 /** One permanent whose as-entry choices are ready to commit with its cohort. */
@@ -2023,12 +3682,30 @@ export interface PendingBattlefieldEntry {
   readonly counterPermanent?: ObjectId;
   readonly chosenPlayer?: PlayerId;
   readonly chosenCardName?: string;
+  readonly chosenCreatureType?: string;
+  /** Permanent fixed by this battlefield incarnation's as-enters choice (e.g. Dauntless Bodyguard). */
+  readonly chosenPermanentOid?: ObjectId;
+  readonly chosenPermanentIncarnation?: number;
+  readonly lastKnownChosenPermanentOid?: ObjectId;
+  readonly lastKnownChosenPermanentIncarnation?: number;
+  /** Noncopiable parity fixed by this battlefield incarnation's as-enters choice (Ashling's Prerogative). */
+  readonly chosenParity?: 'odd' | 'even';
+  readonly chosenBasicLandType?: BasicLandType;
   readonly chosenColors?: readonly Color[];
   readonly characteristicsMode?: EntryCharacteristicMode;
   /** Present, including null, once an optional entry-counter choice is answered. */
   readonly optionalCounter?: { readonly counter: EntryCounterKind; readonly count: number } | null;
+  /** CR 702.104: present once an opponent has decided whether to pay tribute on entry. */
+  readonly tributePaid?: boolean;
+  readonly tributeCounters?: number;
   /** Present once a pay-life-or-enter-tapped replacement has been answered. */
   readonly paidEntryLife?: boolean;
+  /** Present once a reveal-subtype-or-enter-tapped replacement has been answered. */
+  readonly revealedEntryCard?: boolean;
+  /** CR 702.82a: present once Devour entry sacrifices have been chosen. */
+  readonly devouredCount?: number;
+  readonly devouredSubtypes?: readonly (readonly string[])[];
+  readonly paidEntryLands?: boolean;
   /** Undefined for non-Auras, null when CR 303.4g leaves an Aura in its old zone. */
   readonly auraHost?: ObjectId | null;
 }
@@ -2058,8 +3735,76 @@ export interface PendingBattlefieldEntryBatch {
   readonly resolution?: PendingResolutionContinuation;
 }
 
+/**
+ * CR 708.2a: the synthetic characteristics of a face-down creature spell or
+ * permanent (2/2, colorless, no name, no subtypes, no abilities, no mana cost).
+ */
+export const FACE_DOWN_CREATURE_CARD: CreatureCard = {
+  id: 'face-down-creature',
+  name: '',
+  kind: 'creature',
+  artifact: false,
+  manaCost: ZERO_MANA_COST,
+  colors: [],
+  supertypes: [],
+  subtypes: [],
+  power: 2,
+  toughness: 2,
+  keywords: [],
+  abilities: [],
+  effects: [],
+  costReduction: null,
+  rarity: 'common',
+  set: { code: 'TST', collectorNumber: 0 },
+};
+
+/** CR 702.168 / CR 708.2a: synthetic 2/2 colorless face-down creature with ward {2} (Disguise). */
+export const FACE_DOWN_DISGUISED_CREATURE_CARD: CreatureCard = {
+  ...FACE_DOWN_CREATURE_CARD,
+  id: 'face-down-disguised-creature',
+  keywordAbilities: [{ kind: 'ward', mana: { ...ZERO_MANA_COST, generic: 2 } }],
+};
+
+/** CR 702.131 / CR 725: true if `player` has the city's blessing for the rest of the game. */
+export function hasCitysBlessing(state: GameState, player: PlayerId): boolean {
+  return state.citysBlessing?.includes(player) === true;
+}
+
 /** The card values this battlefield incarnation currently copies. */
 export function copiableCardOf(object: GameObject): Card {
+  if (object.faceDown === true) {
+    return object.faceDownWard === true ? FACE_DOWN_DISGUISED_CREATURE_CARD : FACE_DOWN_CREATURE_CARD;
+  }
+  if (object.zone === 'battlefield' && isSplitRoom(object.card) && object.copiableCard === undefined) {
+    const [leftUnlocked, rightUnlocked] = object.unlockedDoors ?? [false, false];
+    const leftFace = splitRoomFaceOf(object.card, 0)!;
+    const rightFace = splitRoomFaceOf(object.card, 1)!;
+    const { splitRoom: _splitRoom, ...shell } = object.card;
+    const abilities = [
+      ...(leftUnlocked ? leftFace.abilities : []),
+      ...(rightUnlocked ? rightFace.abilities : []),
+    ];
+    const colors = sortColors([
+      ...new Set([...(leftUnlocked ? leftFace.colors : []), ...(rightUnlocked ? rightFace.colors : [])]),
+    ]);
+    const manaCost =
+      leftUnlocked && rightUnlocked
+        ? object.card.manaCost
+        : leftUnlocked
+          ? leftFace.manaCost
+          : rightUnlocked
+            ? rightFace.manaCost
+            : ZERO_MANA_COST;
+    const name =
+      leftUnlocked && rightUnlocked
+        ? object.card.name
+        : leftUnlocked
+          ? leftFace.name
+          : rightUnlocked
+            ? rightFace.name
+            : '';
+    return { ...shell, name, colors, manaCost, abilities };
+  }
   return object.copiableCard ?? object.faceCard ?? object.card;
 }
 

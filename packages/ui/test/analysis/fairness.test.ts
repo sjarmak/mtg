@@ -93,7 +93,7 @@ describe('the verdict block', () => {
 
   it('says what would buy the evidence when nothing could be judged', () => {
     panel(SPARSE);
-    expect(screen.getByText(/Not judged is not a pass/)).toBeTruthy();
+    expect(screen.getByText(/Insufficient evidence/)).toBeTruthy();
     expect(screen.getByText(/npm run analyze/)).toBeTruthy();
   });
 });

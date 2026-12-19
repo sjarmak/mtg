@@ -142,7 +142,9 @@ describe('Goblin Battle Jester', () => {
       if (decision?.kind !== 'priority') throw new Error('Jester resolution stalled');
       settled = apply(settled, { type: 'passPriority', player: decision.player });
     }
-    expect(settled.state.turnCombatRules.some((candidate) => candidate.subject === target)).toBe(false);
+    expect(
+      settled.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject === target),
+    ).toBe(false);
   });
 });
 
@@ -200,8 +202,12 @@ describe('Predatory Rampage', () => {
     const arrived = moveObject(beginTrace(current.state), late, 'battlefield');
     current = { state: arrived.state, events: [...current.events, ...arrived.events] };
     expect(lookupObject(current.state.objects, late)?.zone).toBe('battlefield');
-    expect(current.state.turnCombatRules.some((candidate) => candidate.subject === late)).toBe(false);
-    expect(current.state.turnCombatRules.some((candidate) => candidate.subject !== opposing)).toBe(false);
+    expect(
+      current.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject === late),
+    ).toBe(false);
+    expect(
+      current.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject !== opposing),
+    ).toBe(false);
 
     const startedOn = current.state.turn.number;
     for (let guard = 0; guard < 100 && current.state.turn.number === startedOn; guard += 1) {

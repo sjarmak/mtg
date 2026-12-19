@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { printedSourceFingerprint } from '@mtg/draft-export';
 import { evaluateStructuralPrintedCard, STRUCTURAL_PRINTED_EVALUATION_POLICY } from '@mtg/draft-export';
-import type { PreparedPrintedLimitedFormat } from '@mtg/draft-export';
+import type { CardRole, PreparedPrintedLimitedFormat } from '@mtg/draft-export';
 import type { PrintedCardCatalog, PrintedCardCatalogEntry } from '@mtg/printed-card';
 import { sha256Text } from '../routes/analysis/calibration-read';
 
@@ -151,8 +151,15 @@ export function evaluateRankedPrintedCard(
   ratings: PrintedDraftRatings,
   card: PrintedCardCatalogEntry,
   id: string,
+  roles?: ReadonlyMap<string, readonly CardRole[]>,
 ) {
   const structural = evaluateStructuralPrintedCard(card, id);
   const quality = findPrintedDraftQuality(ratings, card.physicalId);
-  return quality === null ? structural : { ...structural, quality };
+  const cardRoles = roles?.get(card.physicalId) ?? roles?.get(card.correctedName);
+  if (quality === null && cardRoles === undefined) return structural;
+  return {
+    ...structural,
+    ...(quality === null ? {} : { quality }),
+    ...(cardRoles === undefined ? {} : { roles: [...cardRoles] }),
+  };
 }

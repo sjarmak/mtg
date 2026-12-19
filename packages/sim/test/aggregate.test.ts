@@ -56,6 +56,7 @@ describe('aggregation', () => {
       spellOrAbility: 0,
       concede: 0,
       turnLimit: 1,
+      mandatoryLoop: 0,
       boardCap: 0,
     });
   });

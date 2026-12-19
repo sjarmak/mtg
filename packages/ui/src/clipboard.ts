@@ -19,6 +19,10 @@ interface ClipboardWriter {
   writeText(text: string): Promise<void>;
 }
 
+interface ClipboardReader {
+  readText(): Promise<string>;
+}
+
 function clipboard(): ClipboardWriter | null {
   const candidate: unknown = (globalThis as { readonly navigator?: unknown }).navigator;
   if (typeof candidate !== 'object' || candidate === null) return null;
@@ -28,9 +32,23 @@ function clipboard(): ClipboardWriter | null {
   return writer as ClipboardWriter;
 }
 
+function clipboardReader(): ClipboardReader | null {
+  const candidate: unknown = (globalThis as { readonly navigator?: unknown }).navigator;
+  if (typeof candidate !== 'object' || candidate === null) return null;
+  const reader: unknown = (candidate as { readonly clipboard?: unknown }).clipboard;
+  if (typeof reader !== 'object' || reader === null) return null;
+  if (typeof (reader as Partial<ClipboardReader>).readText !== 'function') return null;
+  return reader as ClipboardReader;
+}
+
 /** Whether a copy button can do anything on this origin. */
 export function canCopy(): boolean {
   return clipboard() !== null;
+}
+
+/** Whether the browser exposes clipboard reading on this origin. */
+export function canReadClipboard(): boolean {
+  return clipboardReader() !== null;
 }
 
 /** True when the text is on the clipboard; false when it could not be put there. */
@@ -45,5 +63,16 @@ export async function copyText(text: string): Promise<boolean> {
     // the press and the write. Neither is worth an error banner over a link the
     // page is already showing in full.
     return false;
+  }
+}
+
+/** Reads text from the system clipboard on an explicit user press, or null when unavailable/denied. */
+export async function readClipboardText(): Promise<string | null> {
+  const reader = clipboardReader();
+  if (reader === null) return null;
+  try {
+    return await reader.readText();
+  } catch {
+    return null;
   }
 }

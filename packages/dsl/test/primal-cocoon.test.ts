@@ -77,7 +77,7 @@ describe('Primal Cocoon DSL vocabulary', () => {
     expect(renderOracleText(card)).toBe(
       'Enchant creature\n' +
         'At the beginning of your upkeep, put a +1/+1 counter on enchanted creature.\n' +
-        'When enchanted creature attacks or blocks, sacrifice Primal Cocoon.',
+        'When enchanted creature attacks or blocks, sacrifice this Aura.',
     );
     expect(TRIGGER_PRINT_TEMPLATES[ATTACHED_HOST_COMBAT as keyof typeof TRIGGER_PRINT_TEMPLATES]).toBe(
       'When enchanted creature attacks or blocks,',

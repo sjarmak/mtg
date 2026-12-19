@@ -47,6 +47,7 @@
  * same weight as the ones we look at every day, because the weight is not its
  * to choose.
  */
+import { TOKEN_SET_CODE } from '@mtg/dsl';
 import { polygon } from './path';
 
 /**
@@ -82,6 +83,35 @@ const trisigil: SetSealMark = (cx, cy, radius) => {
     polygon([apex, upperRight, upperLeft]),
     polygon([upperRight, right, base]),
     polygon([upperLeft, base, left]),
+  ].join(' ');
+};
+
+/**
+ * The token mark: a diamond with its center left empty, so a token reads as a
+ * token on the battlefield and not as a set called `TKN`.
+ *
+ * A printed token has no set symbol in the sense a card does, and the code
+ * every token card carries is a convention of this repository, not a set
+ * anyone drew. The four corner triangles of an inscribed diamond (vertices at
+ * -90°, 0°, 90° and 180°) are emitted as four closed subpaths meeting only at
+ * the edge midpoints, so the hollow center is an absence rather than a
+ * subtraction, as it is for the trisigil.
+ */
+const tokenMark: SetSealMark = (cx, cy, radius) => {
+  const half = radius / 2;
+  const top: readonly [number, number] = [cx, cy - radius];
+  const right: readonly [number, number] = [cx + radius, cy];
+  const bottom: readonly [number, number] = [cx, cy + radius];
+  const left: readonly [number, number] = [cx - radius, cy];
+  const upperRight: readonly [number, number] = [cx + half, cy - half];
+  const lowerRight: readonly [number, number] = [cx + half, cy + half];
+  const lowerLeft: readonly [number, number] = [cx - half, cy + half];
+  const upperLeft: readonly [number, number] = [cx - half, cy - half];
+  return [
+    polygon([top, upperRight, upperLeft]),
+    polygon([right, lowerRight, upperRight]),
+    polygon([bottom, lowerLeft, lowerRight]),
+    polygon([left, upperLeft, lowerLeft]),
   ].join(' ');
 };
 
@@ -284,7 +314,8 @@ function wordmark(code: string, cx: number, cy: number, radius: number): string 
 }
 
 /**
- * The sets that have a mark of their own. One entry, and that is the point.
+ * The sets that have a mark of their own. Two entries, and the second is not a
+ * set.
  *
  * The flagship keeps the trisigil: the 2026-08-13 decision preserved rather
  * than reversed, now scoped to the set it was always about. Anything else here
@@ -292,8 +323,18 @@ function wordmark(code: string, cx: number, cy: number, radius: number): string 
  * does for a set they care about and not a thing this file does on their
  * behalf — an unlisted set draws its code, which is correct rather than
  * merely available.
+ *
+ * `TKN` is the code every token card carries, and it draws the token mark
+ * (#234, decided 2026-12-17, option 1). The alternative, resolving a token's
+ * seal from the set that created it, needs a second derivation of the token
+ * card id beside `tokenCard`, which is the manifest-versus-renderer drift
+ * `verify:art` exists to catch. Basic lands are unaffected: they carry their
+ * set's real code and resolve it.
  */
-export const SET_SEAL_MARKS: Readonly<Record<string, SetSealMark>> = { XMP: trisigil };
+export const SET_SEAL_MARKS: Readonly<Record<string, SetSealMark>> = {
+  XMP: trisigil,
+  [TOKEN_SET_CODE]: tokenMark,
+};
 
 /**
  * The mark a card's set is printed with, centered on `cx, cy` in a circle of

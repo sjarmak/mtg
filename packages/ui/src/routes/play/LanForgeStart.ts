@@ -52,6 +52,7 @@ export interface LanForgeStartProps {
   readonly content: ContentRef;
   /** The table's rules when the format states any; Commander tables do. */
   readonly rules?: MatchRules;
+  readonly compact?: boolean;
   /** Seats the caller as host at the table this section opened. */
   readonly onStarted: (opened: ObservedTableOpened) => void;
 }
@@ -148,9 +149,15 @@ export function LanForgeStart(props: LanForgeStartProps): ReactElement | null {
   const availability = lanForgeSection(server.running, server.observed, props.format);
   return createElement(
     'section',
-    { className: 'mtg-playsection', 'data-boxed': 'true', 'aria-label': LAN_FORGE_LABEL },
-    createElement('h2', { className: 'mtg-playsection__title' }, LAN_FORGE_LABEL),
-    createElement('p', { className: 'mtg-playsection__blurb' }, LAN_FORGE_BLURB),
+    props.compact === true
+      ? { 'aria-label': LAN_FORGE_LABEL }
+      : { className: 'mtg-playsection', 'data-boxed': 'true', 'aria-label': LAN_FORGE_LABEL },
+    props.compact === true
+      ? null
+      : createElement('h2', { className: 'mtg-playsection__title' }, LAN_FORGE_LABEL),
+    props.compact === true
+      ? null
+      : createElement('p', { className: 'mtg-playsection__blurb' }, LAN_FORGE_BLURB),
     availability.status === 'ready'
       ? createElement(StartForgeTable, {
           base: props.base,

@@ -94,17 +94,26 @@ than admission proof and did not force every card's action to be offered.
 
 ## Constructed pilot decks
 
-`rav-constructed-format-v1.json` ships the Boros Tempo, Golgari Graveyard and
-Selesnya Tokens decks. Every shipped list is exactly 60 cards, passes the
-decklab power floor, contains only admitted RAV printings and completed a
-serial game against the Forge bot.
+`rav-constructed-format-v1.json` ships four decks: the unchanged Boros Tempo,
+Golgari Graveyard and Selesnya Tokens lists plus Dimir Control. The addition
+was built through decklab's handoff provider using the approved ChatGPT
+`openai/gpt-6.1-sol` subscription with no API spend. All four lists have 60
+cards, exactly 24 lands, pass the calibrated conditional color-source floors
+and contain only installed Forge-admitted RAV printings.
+
+Fresh serial Forge games completed for the exact final candidate checksum
+`b2ab0bc81f74461bd8129f67f7852aeddf2f012254e7c8c942ba6e8ed13a1c4f`.
+Requests, answers, artifacts, candidate and receipt are retained under
+`out/constructed-variety/rav/` on ds-5090. No new deck failed this run; the
+earlier Dimir Aqueduct controller failure no longer occurs. No admission,
+bridge or adapter changed.
 
 | Archetype | Result | Forge proof |
 | --- | --- | --- |
-| Boros Tempo | Shipped | Completed, 132 decisions |
-| Dimir Control | Failed | Unreviewed mandatory Dimir Aqueduct land-return choice after 39 decisions |
-| Golgari Graveyard | Shipped | Completed, 212 decisions |
-| Selesnya Tokens | Shipped | Completed, 215 decisions |
+| Boros Tempo | Shipped | Completed, 175 decisions |
+| Dimir Control | Shipped | Completed, 304 decisions |
+| Golgari Graveyard | Shipped | Completed, 227 decisions |
+| Selesnya Tokens | Shipped | Completed, 210 decisions |
 
 Build or rebuild one archetype with the selected account home's `.claude`
 directory and an explicit model ceiling. The name, colors and prompt must match

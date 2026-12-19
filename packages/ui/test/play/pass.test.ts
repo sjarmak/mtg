@@ -152,7 +152,8 @@ describe('the fixed pass button', () => {
       within(rail).queryByRole('button', { name: PASS_LABEL }),
       'the list drew a pass entry beside the fixed button',
     ).toBeNull();
-    // And it dropped exactly one move, so nothing else left the list with it.
-    expect(within(rail).getAllByRole('button')).toHaveLength(decision.options.length - 1);
+    expect(within(rail).getAllByRole('button')).toHaveLength(
+      decision.options.filter((option) => option.type !== 'passPriority' && option.type !== 'concede').length,
+    );
   });
 });

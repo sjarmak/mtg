@@ -41,7 +41,10 @@ describe('Drainpipe Vermin DSL', () => {
   it('refuses an independent payment field outside the exact optional one-effect envelope', () => {
     for (const ability of [
       { ...TRIGGER, optional: undefined },
-      { ...TRIGGER, effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }] },
+      {
+        ...TRIGGER,
+        effects: [...TRIGGER.effects, { kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+      },
     ] as AbilityInput[]) {
       const result = safeParseCard(vermin(ability));
       expect(result.ok).toBe(false);

@@ -16,15 +16,10 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Card, CardInput } from '@mtg/dsl';
 import { parseCard, setBasics } from '@mtg/dsl';
-import {
-  ALL_SETS_LABEL,
-  PreconPicker,
-  chooseTheirsLabel,
-  chooseYoursLabel,
-} from '../../src/routes/play/PreconPicker';
+import { ALL_SETS_LABEL, PreconPicker, viewPlayableDeckLabel } from '../../src/routes/play/PreconPicker';
 import { isMissing, playableVariation } from '../../src/routes/play/playable-deck';
 import type { PlayableDeck } from '../../src/routes/play/playable-deck';
 import type { Variation } from '../../src/routes/deck/workbench/client';
@@ -210,11 +205,19 @@ describe('the picker', () => {
     const alaric = playable();
     const vessari = playable({ id: 'v-vessari', name: 'Vessari, Hero of Hours' });
     pick([WRITTEN, alaric, vessari]);
-    expect(screen.getByRole('button', { name: chooseYoursLabel('Alaric, Hero of Hours') })).toBeTruthy();
-    expect(screen.getByRole('button', { name: chooseTheirsLabel('Alaric, Hero of Hours') })).toBeTruthy();
-    expect(screen.getByRole('button', { name: chooseYoursLabel('Vessari, Hero of Hours') })).toBeTruthy();
-    expect(screen.getByRole('button', { name: chooseTheirsLabel('Vessari, Hero of Hours') })).toBeTruthy();
-    expect(screen.getByRole('button', { name: chooseYoursLabel('The Sky Islands') })).toBeTruthy();
+    for (const label of ['Your deck', 'Opponent deck']) {
+      expect(
+        within(screen.getByLabelText(label))
+          .getAllByRole('option')
+          .map((option) => element(option).textContent),
+      ).toEqual(['The Sky Islands', 'Alaric, Hero of Hours', 'Vessari, Hero of Hours']);
+    }
+    expect(
+      element(screen.getByRole('link', { name: viewPlayableDeckLabel(alaric.name) })).getAttribute('href'),
+    ).toBe('#/customize/decks?open=variation%3Av-alaric');
+    expect(
+      element(screen.getByRole('link', { name: viewPlayableDeckLabel(WRITTEN.name) })).getAttribute('href'),
+    ).toBe('#/customize/decks?open=precon%3Asky-islands');
   });
 
   it('reports each requested deck identity when it is selected', () => {
@@ -231,13 +234,13 @@ describe('the picker', () => {
         onPlay: () => undefined,
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: chooseYoursLabel('Vessari, Hero of Hours') }));
-    fireEvent.click(screen.getByRole('button', { name: chooseTheirsLabel('Alaric, Hero of Hours') }));
+    fireEvent.change(screen.getByLabelText('Your deck'), { target: { value: vessari.id } });
+    fireEvent.change(screen.getByLabelText('Opponent deck'), { target: { value: alaric.id } });
     expect(chosen).toEqual(['v-vessari', 'v-alaric']);
   });
 
-  it('states the matchup across the two kinds', () => {
-    const { container } = render(
+  it('states the selected matchup and keeps inspection separate from seat selection', () => {
+    render(
       h(PreconPicker, {
         decks: [WRITTEN, playable()],
         yourDeckId: WRITTEN.id,
@@ -247,8 +250,31 @@ describe('the picker', () => {
         onPlay: () => undefined,
       }),
     );
-    const line = element(container).querySelector('.mtg-matchup__line');
-    expect(line?.textContent).toBe(['The Sky Islands', 'vs', 'Alaric, Hero of Hours'].join(''));
+    expect(element(screen.getByRole('status', { name: 'Selected matchup' })).textContent).toContain(
+      WRITTEN.name,
+    );
+    expect(
+      within(screen.getByRole('article', { name: WRITTEN.name })).getByRole('button', {
+        name: 'Your deck',
+        pressed: true,
+      }),
+    ).toBeTruthy();
+    expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe(WRITTEN.id);
+    expect((screen.getByLabelText('Opponent deck') as unknown as { value: string }).value).toBe('v-alaric');
+    expect(
+      element(screen.getByRole('link', { name: viewPlayableDeckLabel(WRITTEN.name) })).getAttribute(
+        'aria-pressed',
+      ),
+    ).toBeNull();
+  });
+
+  it('keeps Play unavailable for an incomplete selected list while still allowing browsing', () => {
+    const incomplete = { ...WRITTEN, complete: false };
+    pick([incomplete, playable()]);
+    expect(
+      (screen.getByRole('button', { name: 'Play against bot' }) as unknown as { disabled: boolean }).disabled,
+    ).toBe(true);
+    expect(screen.getByRole('link', { name: viewPlayableDeckLabel(incomplete.name) })).toBeTruthy();
   });
 
   it('badges where each deck came from, because they are different promises', () => {
@@ -309,22 +335,25 @@ describe('the set filter', () => {
     // the playable decks and filter by set if we want."
     renderPicker([WRITTEN_FOR_FILTER, M11]);
     expect(screen.getByRole('heading', { level: 3, name: 'Decks from' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: chooseYoursLabel('An M11 build') })).toBeTruthy();
+    expect(screen.getByRole('link', { name: viewPlayableDeckLabel('An M11 build') })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'XMP' }));
-    expect(screen.queryByRole('button', { name: chooseYoursLabel('An M11 build') })).toBeNull();
-    expect(screen.getByRole('button', { name: chooseYoursLabel('The Sky Islands') })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: viewPlayableDeckLabel('An M11 build') })).toBeNull();
+    expect(screen.getByRole('link', { name: viewPlayableDeckLabel('The Sky Islands') })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: ALL_SETS_LABEL }));
-    expect(screen.getByRole('button', { name: chooseYoursLabel('An M11 build') })).toBeTruthy();
+    expect(screen.getByRole('link', { name: viewPlayableDeckLabel('An M11 build') })).toBeTruthy();
   });
 
   it('keeps a chosen matchup while the row is narrowed away from it', () => {
-    // Filtering is a way to find a deck, not a way to unchoose one: the matchup
-    // line still names both, and pressing Play still deals them.
-    const container = renderPicker([WRITTEN_FOR_FILTER, M11]);
+    // Browsing filters do not change either selection or the available matchups.
+    renderPicker([WRITTEN_FOR_FILTER, M11]);
     fireEvent.click(screen.getByRole('button', { name: 'M11' }));
-    expect(container.querySelector('.mtg-matchup__line')?.textContent).toBe('The Sky IslandsvsAn M11 build');
+    expect((screen.getByLabelText('Your deck') as unknown as { value: string }).value).toBe(
+      WRITTEN_FOR_FILTER.id,
+    );
+    expect((screen.getByLabelText('Opponent deck') as unknown as { value: string }).value).toBe(M11.id);
+    expect(within(screen.getByLabelText('Your deck')).getAllByRole('option')).toHaveLength(2);
   });
 
   it('draws no filter when every deck is from one set', () => {

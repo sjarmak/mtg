@@ -83,6 +83,7 @@ import { identityOf } from './DeckTile';
 import type { StackBox, Strip, StripDensity, StripFacts } from './strips';
 import {
   DECK_STACK_BOX,
+  STRIP_COLUMN_GAP_PX,
   fullColumnWidth,
   fullStackBox,
   openedStack,
@@ -129,6 +130,7 @@ export interface StripColumnsProps<T> {
   readonly factsOf: (member: T) => StripFacts;
   /** The `Strip.key` of the selected copy, if any. */
   readonly selectedKey?: string | undefined;
+  readonly selectedKeys?: ReadonlySet<string>;
   readonly onSelect: (strip: Strip<T>) => void;
   /**
    * Reports pointer or keyboard inspection without selecting or moving a
@@ -167,6 +169,10 @@ export interface StripColumnsProps<T> {
   readonly density?: StripDensity | undefined;
   /** Read-only gallery rows stay whole regardless of column depth. */
   readonly unstacked?: boolean;
+  readonly wrap?: boolean;
+  /** Compact header-only overlap (~32px) for dense touch stacked columns. */
+  readonly compactPitch?: boolean;
+  readonly lands?: ReactNode;
   /** Overridable so a test can measure a box it chose. */
   readonly box?: StackBox | undefined;
   /** Names the whole region for a screen reader. */
@@ -289,7 +295,7 @@ function stripElement<T>(
   props: StripColumnsProps<T>,
   openIndex: number | null,
 ): ReactElement {
-  const selected = props.selectedKey === strip.key;
+  const selected = props.selectedKey === strip.key || props.selectedKeys?.has(strip.key) === true;
   const activate = props.onActivate;
   const menu = props.onMenu;
   const hover = props.onHover;
@@ -297,7 +303,7 @@ function stripElement<T>(
     ? undefined
     : { top: stripTop(index, openIndex !== null && index > openIndex) };
   if (props.density === 'full') {
-    const open = strip.full || selected;
+    const open = strip.full || props.selectedKey === strip.key;
     const gestures: StripFaceGestures = {
       selected,
       open,
@@ -484,7 +490,9 @@ function column<T>(
  * nothing below it walks down the page as a deck fills up.
  */
 export function StripColumns<T>(props: StripColumnsProps<T>): ReactElement {
-  const { room, ref } = useStackRoom();
+  const { room, width, ref } = useStackRoom();
+  const count = props.groups.length + (props.lands === undefined ? 0 : 1);
+  const columns = props.wrap ? Math.max(1, Math.min(count, (width ?? 800) < 500 ? 2 : 4)) : count;
   // At `full` the box is derived from the *width* the pane turns out to have,
   // divided by the columns it is holding: the playtester asked for cards sized so a
   // deck can be read without scrolling, and a named width cannot answer that on
@@ -492,11 +500,39 @@ export function StripColumns<T>(props: StripColumnsProps<T>): ReactElement {
   // `./stack-box.ts` raises it to the pane's height, which is every surface that
   // drew this region before `mtg-rgc.21`.
   const columnWidth =
-    props.density === 'full' ? fullColumnWidth(room?.scrollportWidth ?? null, props.groups.length) : null;
-  const base = columnWidth === null ? (props.box ?? DECK_STACK_BOX) : fullStackBox(columnWidth);
-  const box = room === null ? base : boxFromRoom(base, room);
+    props.density !== 'full'
+      ? null
+      : props.wrap && width !== null
+        ? Math.min(
+            fullColumnWidth(null, columns),
+            Math.floor((width - STRIP_COLUMN_GAP_PX * (columns - 1)) / columns),
+          )
+        : fullColumnWidth(room?.scrollportWidth ?? null, columns);
+  const faceBox = columnWidth === null ? (props.box ?? DECK_STACK_BOX) : fullStackBox(columnWidth);
+  const compactTouchBox =
+    props.compactPitch === true && props.density === 'full'
+      ? {
+          ...faceBox,
+          stripHeight: 32,
+          minPitch: 32,
+          boxHeight: faceBox.faceHeight + 32 * 8,
+        }
+      : faceBox;
+  const base =
+    props.wrap && props.density === 'full'
+      ? {
+          ...compactTouchBox,
+          minPitch: compactTouchBox.stripHeight,
+          boxHeight:
+            props.compactPitch === true
+              ? compactTouchBox.faceHeight + compactTouchBox.stripHeight * 8
+              : compactTouchBox.faceHeight + compactTouchBox.stripHeight * 3,
+        }
+      : compactTouchBox;
+  const box = room === null || props.wrap ? base : boxFromRoom(base, room);
   const style: CSSProperties = {
     '--strip-box': `${String(box.boxHeight)}px`,
+    '--strip-columns': String(Math.max(1, columns)),
     ...(columnWidth === null ? {} : { '--strip-width': `${String(columnWidth)}px` }),
   } as CSSProperties;
   return createElement(
@@ -509,7 +545,10 @@ export function StripColumns<T>(props: StripColumnsProps<T>): ReactElement {
       'aria-label': props.label,
       'data-density': props.density ?? 'compact',
       'data-unstacked': props.unstacked ? 'true' : undefined,
+      'data-wrap': props.wrap ? 'true' : undefined,
+      'data-narrow': width !== null && width < 500 ? 'true' : undefined,
     },
     ...props.groups.map((group) => column(group, props, box, props.groups.length > 1)),
+    props.lands,
   );
 }

@@ -131,7 +131,7 @@ function text(node: unknown): string {
  * with itself whatever the module did.
  */
 function listed(choices: readonly PlayChoice[]): readonly PlayChoice[] {
-  return choices.filter((choice) => choice.kind !== 'passPriority');
+  return choices.filter((choice) => choice.kind !== 'passPriority' && choice.kind !== 'concede');
 }
 
 describe('the legal-move rail survives the rebuild', () => {
@@ -147,19 +147,25 @@ describe('the legal-move rail survives the rebuild', () => {
     expect(screen.queryAllByRole('group', { name: LEGAL_MOVES_LABEL }).length).toBe(1);
   });
 
-  it('holds one entry per enumerated move, so it is the complete list', () => {
+  it('lists every decision move, with Pass fixed and Concede confirmed in Game', () => {
     const session = prioritySession();
     const decision = session.pending;
     if (decision === null) throw new Error('the priority position has no pending decision');
     const prompt = buildPrompt(session.state, decision, NAMES);
-    render(h(PlayView, { session, viewer: 0, names: NAMES, onChoose: vi.fn() }));
+    const onChoose = vi.fn();
+    render(h(PlayView, { session, viewer: 0, names: NAMES, onChoose }));
 
     const entries = within(rail()).getAllByRole('button');
     expect(entries.length).toBe(listed(prompt.choices).length);
     expect(entries.length).toBeGreaterThan(1);
-    // And the pass really was the only thing missing, rather than the filter
-    // covering for a second kind that also stopped being drawn.
-    expect(entries.length).toBe(prompt.choices.length - 1);
+    expect(entries.length).toBe(prompt.choices.length - 2);
+    const concede = prompt.choices.find((choice) => choice.kind === 'concede');
+    expect(concede).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concede game…' }));
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm concede' }));
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(concede?.index);
   });
 
   it('draws every entry as a real button, which is what puts it in the tab order', () => {
@@ -537,7 +543,7 @@ describe('the rail narrows at a combat declaration, and only there', () => {
     render(h(PlayView, { session, viewer: 1, names: SEATS, onChoose: vi.fn() }));
     // Six creatures and one confirm. Linear in the board, where the list it
     // replaced was 2 to the power of it.
-    expect(within(rail()).getAllByRole('button')).toHaveLength(BLOCKERS + 2);
+    expect(within(rail()).getAllByRole('button')).toHaveLength(BLOCKERS + 1);
   });
 
   it('draws every entry as a real button, exactly as the flat list does', () => {

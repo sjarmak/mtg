@@ -64,15 +64,7 @@ import { createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
-import type {
-  AutoPassSettings,
-  BeatSet,
-  GameSession,
-  GameState,
-  PlayerId,
-  Step,
-  TurnSide,
-} from '@mtg/kernel';
+import type { AutoPassSettings, GameSession, GameState, PlayerId, Step, TurnSide } from '@mtg/kernel';
 import {
   createSession,
   DEFAULT_AUTO_PASS,
@@ -89,10 +81,8 @@ import {
 import { PlayRoute } from '../../src/routes/PlayRoute';
 import { dealMirrorGame } from '../../src/routes/play/deal';
 import {
-  beatAnnouncement,
   nodeName,
   PACE_CONTROL_LABEL,
-  PACE_MARK,
   PHASE_BAR_LABEL,
   PhaseBar,
   WATCH_BEATS_LABEL,
@@ -204,11 +194,6 @@ function beatsToggle(): ReturnType<typeof screen.queryByRole> {
   return screen.queryByRole('button', { name: WATCH_BEATS_LABEL });
 }
 
-/** The game's odometer, which is what says a press recorded nothing. */
-function odometer(): string {
-  return textOf(screen.getByText(/choices made/));
-}
-
 /**
  * A finished game, which is the one position that draws no bar but still has a
  * turn to name (`mtg-a1d6`, `mtg-rgc.13`). Built as a session rather than played
@@ -268,44 +253,6 @@ describe('the bar is the kernel turn structure', () => {
       bar.getByRole('button', { name: PACE_CONTROL_LABEL }),
       bar.getByRole('button', { name: 'Game ▾' }),
     ]);
-  });
-
-  it('keeps End combat in view when its strip narrows without a step change', () => {
-    const observed: (() => void)[] = [];
-    const disconnect = vi.fn();
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(callback: () => void) {
-          observed.push(callback);
-        }
-        observe(): void {}
-        disconnect = disconnect;
-      },
-    );
-    try {
-      render(h(PhaseBar, { step: 'endCombat', settings: DEFAULT_AUTO_PASS, onChange: vi.fn() }));
-      const current = nodeFor('endCombat');
-      const strip = closest(current, '.mtg-phasebar__nodes') as { scrollLeft: number };
-      let width = 640;
-      Object.defineProperties(strip, {
-        clientWidth: { get: () => width },
-        scrollWidth: { value: 800 },
-        getBoundingClientRect: { value: () => ({ left: 100, right: 100 + width }) },
-      });
-      Object.defineProperty(current, 'getBoundingClientRect', {
-        value: () => ({ left: 620 - strip.scrollLeft, right: 715 - strip.scrollLeft }),
-      });
-      observed.at(-1)?.();
-      expect(strip.scrollLeft).toBe(0);
-      width = 560;
-      observed.at(-1)?.();
-      expect(strip.scrollLeft).toBe(55);
-      cleanup();
-      expect(disconnect).toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it('draws one node per step, in the order the kernel states them', () => {
@@ -847,130 +794,17 @@ describe('three kinds of mark, in three places', () => {
   });
 });
 
-/**
- * The control at the end of the bar (`mtg-885`).
- *
- * The bead's own constraint: the pause is not a stop and must not fold into
- * `StopSet`. So this is a second setting on the same strip, a plain two-state
- * toggle that writes `BeatSet`, and the assertions below are that it changes the
- * pause, that it changes nothing else, and that the game's record does not
- * notice it happened.
- */
-describe('the combat beats toggle', () => {
-  it('is on the bar, pressed, and says what it is in a word', () => {
+describe('beat markers without a player-facing toggle', () => {
+  it('keeps the markers in the live local game', () => {
     render(h(PlayRoute, { config: dealt().config }));
-    const toggle = beatsToggle();
-    expect(toggle, 'the bar has no beats control').not.toBeNull();
-    expect(closest(toggle, '.mtg-phasebar'), 'the toggle left the bar').not.toBeNull();
-    // Two states, so `aria-pressed` is right here and wrong on a node.
-    expect(attr(toggle, 'aria-pressed')).toBe('true');
-    // WCAG 2.5.3: the drawn word is inside the spoken name.
-    expect(WATCH_BEATS_LABEL).toContain(textOf(queryAll(toggle, '.mtg-phasebar__beats-text')[0]).trim());
-  });
-
-  it('keeps both compact controls identifiable without spending their word width', () => {
-    render(h(PlayRoute, { config: dealt().config }));
-    const beats = beatsToggle();
-    const pace = screen.getByRole('button', { name: PACE_CONTROL_LABEL });
-    expect(beats).not.toBeNull();
-    expect(attr(beats, 'title')).toBe(WATCH_BEATS_LABEL);
-    expect(attr(pace, 'title')).toContain('Table pace:');
-    expect(attr(beats, 'aria-description')).toContain('combat and death pauses');
-    expect(attr(pace, 'aria-description')).toContain('normal speed');
-
-    const paceMark = queryAll(pace, '.mtg-phasebar__pace-mark')[0];
-    expect(textOf(paceMark)).toBe(PACE_MARK);
-    expect(attr(paceMark, 'aria-hidden')).toBe('true');
-    expect(attr(queryAll(beats, '.mtg-phasebar__beats-mark')[0], 'aria-hidden')).toBe('true');
-
-    const sheet = uiStyleSheet();
-    const compact = sheet.match(/\.mtg-phasebar__beats-text,\n\.mtg-phasebar__pace-text \{([^}]*)\}/)?.[1];
-    expect(compact, 'the constrained tier does not remove the control words from layout').toContain(
-      'display: none',
-    );
-    const wide = sheet.match(
-      /@media \(min-width: \d+px\) and \(min-height: [\d.]+rem\) \{[\s\S]*?\.mtg-phasebar__beats-text,\n\s*\.mtg-phasebar__pace-text \{([^}]*)\}/,
-    )?.[1];
-    expect(wide, 'the full-size tier never restores the control words').toContain('display: inline');
-  });
-
-  it('takes the pause off every combat node, and puts it back', () => {
-    render(h(PlayRoute, { config: dealt().config }));
-    // Four nodes for three beats: the damage beat is shown in both damage
-    // steps, because `combatNeedsFirstStrikeStep` decides which of them a given
-    // combat enters and the bar has a step rather than a position.
-    const combat = STEPS.filter((step) => stepShowsBeat(step, DEFAULT_BEATS));
-    expect(combat).toEqual(['declareAttackers', 'declareBlockers', 'firstStrikeDamage', 'combatDamage']);
-
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(attr(beatsToggle(), 'aria-pressed')).toBe('false');
-    for (const step of combat) {
-      expect(beatMarkOf(step), `${step} still claims a pause`).toBeNull();
-      expect(attr(nodeFor(step), 'aria-label')).not.toContain('pauses to show combat');
-      expect(attr(nodeFor(step), 'data-beat')).toBe('false');
-    }
-
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(attr(beatsToggle(), 'aria-pressed')).toBe('true');
-    for (const step of combat) expect(beatMarkOf(step)).not.toBeNull();
-  });
-
-  it('touches no stop, because a pause is not one', () => {
-    render(h(PlayRoute, { config: dealt().config }));
-    const before = STEPS.map((step) => stateOfNode(step));
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(STEPS.map((step) => stateOfNode(step))).toEqual(before);
-  });
-
-  /**
-   * The invariant the whole mechanism rests on: a beat records nothing, so
-   * switching it can add nothing to the choice list. If it could, the game's
-   * record would depend on how fast somebody wanted to watch it, and
-   * `replaySession` would stop reproducing a played game byte for byte.
-   */
-  it('records nothing, so the game odometer does not move', () => {
-    render(h(PlayRoute, { config: dealt().config }));
-    const before = odometer();
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(odometer()).toBe(before);
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(odometer()).toBe(before);
-  });
-
-  it('says what it did, in the bar own live region', () => {
-    render(h(PlayRoute, { config: dealt().config }));
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(textOf(within(bar()).getByRole('status'))).toBe(beatAnnouncement(false));
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    expect(textOf(within(bar()).getByRole('status'))).toBe(beatAnnouncement(true));
-  });
-
-  /**
-   * The same rule the bar itself answers to: a control nobody is listening to is
-   * a screen lying about what it controls. `@mtg/netplay` sets no beats — one
-   * player's pause is the other player's wait — so a remote seat gets the bar
-   * and no toggle.
-   */
-  it('is absent for a caller that does not own the pause', () => {
-    render(settableView());
-    expect(bar()).toBeTruthy();
     expect(beatsToggle()).toBeNull();
+    expect(beatMarkOf('combatDamage')).not.toBeNull();
   });
 
-  it('is drawn for a caller that owns it, and reads the set it was handed', () => {
-    render(settableView({ beats: NO_BEATS, onBeats: vi.fn() }));
-    expect(attr(beatsToggle(), 'aria-pressed')).toBe('false');
+  it('does not mark beats on a table configured without them', () => {
+    render(settableView({ beats: NO_BEATS }));
+    expect(beatsToggle()).toBeNull();
     for (const step of STEPS) expect(beatMarkOf(step)).toBeNull();
-  });
-
-  it('hands back a beat set rather than a stop set', () => {
-    const onBeats = vi.fn();
-    render(settableView({ beats: DEFAULT_BEATS, onBeats }));
-    fireEvent.click(beatsToggle() as Parameters<typeof fireEvent.click>[0]);
-    const emitted = onBeats.mock.calls[0]?.[0] as BeatSet | undefined;
-    if (emitted === undefined) throw new Error('the toggle emitted nothing');
-    expect(emitted.size).toBe(0);
-    expect([...DEFAULT_BEATS].every((beat) => !emitted.has(beat))).toBe(true);
   });
 });
 
@@ -1044,41 +878,6 @@ describe('the bar takes the lane width and only its own height', () => {
    */
   it('draws itself on the mat rather than on the band it sits in', () => {
     expect(rule('.mtg-phasebar')).toContain('background: var(--mtg-mat)');
-  });
-
-  /**
-   * `mtg-rgc.2`'s width answer, and the reason it is not the one that shipped
-   * before: the shortfall used to go sideways, and at 1280x800 on a sealed game
-   * that put three of thirteen nodes off the right-hand edge. A bar whose whole
-   * job is "where you will next be asked, and where your opponent will be"
-   * cannot answer with three nodes scrolled out of sight. So the columns give
-   * before the bar does, and the words give last.
-   *
-   * Equal columns is what that used to mean and `mtg-1i9` is what it cost.
-   * Measured over `../../tools/step-bar.ts` in chrome-headless-shell 151, the
-   * thirteen labels want 779px; equal thirteenths of the 863px the row has at
-   * 1440x900 gave `Begin combat` 65 of the 92 it wanted while `End` used 25 of
-   * its 65, and three names were cut on a row with 84px to spare. The two
-   * narrow viewports are genuinely short - 718 and 495 against 779 - and cut
-   * six and twelve.
-   *
-   * A content basis alone is worse, not better: it takes the same *share* off
-   * every column, so 1280x800 went from six names cut to thirteen. The basis
-   * and the wrap are one change. After both: 0, 0 and 0 cut, on one line at
-   * 1440x900 and two at the others.
-   */
-  it('sizes each step by its own word and wraps rather than clipping', () => {
-    expect(rule('.mtg-phasebar__node')).toContain('flex: 1 1 auto');
-    expect(rule('.mtg-phasebar__steps')).toContain('flex-wrap: wrap');
-    // The ellipsis stays, because a second line is the answer to a short row
-    // and not to a long word: an unwrappable name still has to end somewhere.
-    expect(rule('.mtg-phasebar__text')).toContain('text-overflow: ellipsis');
-    expect(rule('.mtg-phasebar__text')).toContain('overflow: hidden');
-    // A flex item will not shrink below its content without this, so the
-    // ellipsis would never fire and the bar would overflow instead.
-    expect(rule('.mtg-phasebar__name')).toContain('min-width: 0');
-    // And a floor under a column, because thirteen ellipses say nothing.
-    expect(/min-width: ([\d.]+)rem/.exec(rule('.mtg-phasebar__node'))?.[1]).toBeDefined();
   });
 
   /** The things on the bar that must keep their size: a control clipped to an ellipsis is unidentifiable. */
@@ -1182,13 +981,6 @@ describe('the bar takes the lane width and only its own height', () => {
     expect(deskBlock, 'the sheet has no desktop block').not.toBeNull();
     const deskAt = deskBlock?.index ?? -1;
     expect(caps[1]?.index ?? -1, 'the widest cap is outside the desktop block').toBeGreaterThan(deskAt);
-    // And the type goes up with it, in the same block, because a bar whose turn
-    // is legible and whose thirteen names are not has answered half the ask.
-    const type = SHEET.slice(deskAt).match(
-      /\.mtg-phasebar__node,\n(?:\s*\.mtg-phasebar__[a-z]+,\n)*\s*\.mtg-phasebar__beats \{ font-size: ([\d.]+)rem; \}/,
-    );
-    expect(type, 'the desktop block sets no step type').not.toBeNull();
-    expect(Number(type?.[1]) * 16).toBeGreaterThan(11);
   });
 
   /**

@@ -65,6 +65,153 @@ export function isStandardTreasureToken(spec: TokenSpec): boolean {
   return spec.name === 'Treasure' && canonicalJson(spec) === standardTreasureKey;
 }
 
+export const STANDARD_GOLD_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Gold',
+  subtypes: ['Gold'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: {}, sacrificeSelf: true },
+      effects: [{ kind: 'addMana', produces: COLORS, amount: 1 }],
+    },
+  ],
+});
+
+const standardGoldKey = canonicalJson(STANDARD_GOLD_TOKEN);
+
+/** CR 111.10g: Gold artifact token with "Sacrifice this token: Add one mana of any color." */
+export function isStandardGoldToken(spec: TokenSpec): boolean {
+  return spec.name === 'Gold' && canonicalJson(spec) === standardGoldKey;
+}
+
+/** CR 111.10b: Food artifact token with "{2}, {T}, Sacrifice this token: You gain 3 life." */
+export const STANDARD_FOOD_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Food',
+  subtypes: ['Food'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: { generic: 2 }, tapSelf: true, sacrificeSelf: true },
+      effects: [{ kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } }],
+    },
+  ],
+});
+
+const standardFoodKey = canonicalJson(STANDARD_FOOD_TOKEN);
+
+export function isStandardFoodToken(spec: TokenSpec): boolean {
+  if (spec.name !== 'Food') return false;
+  const { entersTapped: _, ...plain } = spec;
+  return canonicalJson(plain) === standardFoodKey;
+}
+
+/** CR 111.10f: Clue artifact token with "{2}, Sacrifice this token: Draw a card." */
+export const STANDARD_CLUE_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Clue',
+  subtypes: ['Clue'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: { generic: 2 }, sacrificeSelf: true },
+      effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+    },
+  ],
+});
+
+const standardClueKey = canonicalJson(STANDARD_CLUE_TOKEN);
+
+export function isStandardClueToken(spec: TokenSpec): boolean {
+  if (spec.name !== 'Clue') return false;
+  const { entersTapped: _, ...plain } = spec;
+  return canonicalJson(plain) === standardClueKey;
+}
+
+/** CR 111.10g: Blood artifact token with "{1}, {T}, Discard a card, Sacrifice this token: Draw a card." */
+export const STANDARD_BLOOD_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Blood',
+  subtypes: ['Blood'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: { generic: 1 }, tapSelf: true, discard: 1, sacrificeSelf: true },
+      effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+    },
+  ],
+});
+
+const standardBloodKey = canonicalJson(STANDARD_BLOOD_TOKEN);
+
+export function isStandardBloodToken(spec: TokenSpec): boolean {
+  if (spec.name !== 'Blood') return false;
+  const { entersTapped: _, ...plain } = spec;
+  return canonicalJson(plain) === standardBloodKey;
+}
+
+/** CR 111.10h: Powerstone artifact token with "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell." */
+export const STANDARD_POWERSTONE_TOKEN: TokenSpec = TokenSpecSchema.parse({
+  name: 'Powerstone',
+  subtypes: ['Powerstone'],
+  abilities: [
+    {
+      kind: 'activated',
+      cost: { mana: {}, tapSelf: true },
+      effects: [{ kind: 'addMana', produces: ['C'], amount: 1, spendRestriction: 'notForNonartifactSpells' }],
+    },
+  ],
+});
+
+const standardPowerstoneKey = canonicalJson(STANDARD_POWERSTONE_TOKEN);
+
+export function isStandardPowerstoneToken(spec: TokenSpec): boolean {
+  if (spec.name !== 'Powerstone') return false;
+  const { entersTapped: _, ...plain } = spec;
+  return canonicalJson(plain) === standardPowerstoneKey;
+}
+
+export function isPredefinedArtifactToken(spec: TokenSpec): boolean {
+  return (
+    isStandardTreasureToken(spec) ||
+    isStandardGoldToken(spec) ||
+    isStandardFoodToken(spec) ||
+    isStandardClueToken(spec) ||
+    isStandardBloodToken(spec) ||
+    isStandardPowerstoneToken(spec)
+  );
+}
+
+function standardEldraziToken(subtype: 'Scion' | 'Spawn', power: number): TokenSpec {
+  return TokenSpecSchema.parse({
+    name: `Eldrazi ${subtype}`,
+    power,
+    toughness: 1,
+    colors: [],
+    subtypes: ['Eldrazi', subtype],
+    keywords: [],
+    quoteAbilities: true,
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: {}, sacrificeSelf: true },
+        effects: [{ kind: 'addMana', produces: ['C'], amount: 1 }],
+      },
+    ],
+  });
+}
+
+export const STANDARD_ELDRAZI_SCION_TOKEN: TokenSpec = standardEldraziToken('Scion', 1);
+export const STANDARD_ELDRAZI_SPAWN_TOKEN: TokenSpec = standardEldraziToken('Spawn', 0);
+
+const standardEldraziScionKey = canonicalJson(STANDARD_ELDRAZI_SCION_TOKEN);
+const standardEldraziSpawnKey = canonicalJson(STANDARD_ELDRAZI_SPAWN_TOKEN);
+
+export function isStandardEldraziScionToken(spec: TokenSpec): boolean {
+  return spec.name === 'Eldrazi Scion' && canonicalJson(spec) === standardEldraziScionKey;
+}
+
+export function isStandardEldraziSpawnToken(spec: TokenSpec): boolean {
+  return spec.name === 'Eldrazi Spawn' && canonicalJson(spec) === standardEldraziSpawnKey;
+}
+
 /**
  * `Trophy Horn` -> `trophy-horn`; a name with no word characters falls back.
  *
@@ -91,10 +238,8 @@ export function tokenSlug(name: string): string {
  * `common` and collector number 0 are bookkeeping the `Card` shape requires
  * rather than claims about the token. Its set is the creating card's when the
  * caller knows it, so a set's tokens carry the set's symbol, and `TKN`
- * otherwise. Supertypes are empty and `TokenSpec` has no field to
- * fill them from, which `packages/kernel/src/sba.ts` relies on when it explains
- * why the legend rule passes a token over. The card id normally comes from the
- * printed name; hand-authored `identity` separates same-named token definitions
+ * otherwise. Supertypes are empty unless the spec says `legendary`. The card id
+ * normally comes from the printed name; hand-authored `identity` separates same-named token definitions
  * without changing that name.
  */
 export function tokenCard(spec: TokenSpec, setCode: string = TOKEN_SET_CODE): Card {
@@ -104,9 +249,10 @@ export function tokenCard(spec: TokenSpec, setCode: string = TOKEN_SET_CODE): Ca
     name: spec.name,
     set: { code: setCode, collectorNumber: 0 },
     colors: [...spec.colors],
-    supertypes: [],
+    supertypes: spec.legendary === true ? ['legendary' as const] : [],
     subtypes: [...spec.subtypes],
     keywords: [...spec.keywords],
+    ...(spec.keywordAbilities === undefined ? {} : { keywordAbilities: [...spec.keywordAbilities] }),
     effects: [],
     abilities: [...tokenAbilities(spec)],
     manaCost: ZERO_MANA_COST,
@@ -116,7 +262,8 @@ export function tokenCard(spec: TokenSpec, setCode: string = TOKEN_SET_CODE): Ca
     return {
       ...shared,
       kind: 'creature',
-      artifact: false,
+      artifact: spec.artifact === true,
+      ...(spec.enchantment === true ? { enchantment: true as const } : {}),
       power: spec.power,
       toughness: spec.toughness,
       ...(spec.characteristicPowerToughness === undefined

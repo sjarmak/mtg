@@ -163,8 +163,9 @@ const MEASURE = `(() => {
       const corner = face.querySelector('.mtg-card__corner');
       const keywords = face.querySelector('.mtg-card__keywords');
       const style = window.getComputedStyle(rules);
-      const hidden = style.display === 'none';
+      const hidden = style.display === 'none' || getComputedStyle(rules.querySelector('.mtg-card__rules-lines')).visibility === 'hidden';
       const rect = rules.getBoundingClientRect();
+      const textRect = rules.querySelector('.mtg-card__rules-lines').getBoundingClientRect();
       const artRect = art.getBoundingClientRect();
       const badgeRect = badge === null ? null : badge.getBoundingClientRect();
       const cornerRect = corner === null ? null : corner.getBoundingClientRect();
@@ -187,8 +188,8 @@ const MEASURE = `(() => {
             const box = range.getBoundingClientRect();
             if (box.width === 0 && box.height === 0) { drawn += text[index]; continue; }
             const inside =
-              box.top >= rect.top - 0.5 && box.bottom <= rect.bottom + 0.5 &&
-              box.left >= rect.left - 0.5 && box.right <= rect.right + 0.5;
+              box.top >= Math.max(rect.top, textRect.top) - 0.5 && box.bottom <= Math.min(rect.bottom, textRect.bottom) + 0.5 &&
+              box.left >= Math.max(rect.left, textRect.left) - 0.5 && box.right <= Math.min(rect.right, textRect.right) + 0.5;
             if (!inside) continue;
             if (
               badgeRect !== null &&
@@ -278,7 +279,7 @@ function at(faces: readonly Face[], width: number): readonly Face[] {
 
 describe('a board face too narrow for a rules box', () => {
   browserIt(
-    'reads its rules off a panel over the picture, clear of the badge and the pips',
+    'reads its rules below the picture, clear of the badge and the pips',
     async () => {
       const cards = subjects(flagship());
       expect(cards.length, 'the flagship fixture holds subjects to measure').toBe(11);
@@ -333,14 +334,9 @@ describe('a board face too narrow for a rules box', () => {
           // is what ran the panel's head into the cost pips.
           expect(face.drawnLines, `${where}: the panel draws one line`).toBe(1);
 
-          // Over the picture, not below it: out of flow, and inside the window
-          // on both block ends.
-          expect(face.position, `${where}: the box is out of the column`).toBe('absolute');
-          expect(face.panelBottom, `${where}: the panel's foot is inside the window`).toBeLessThan(
-            face.artBottom + 0.5,
-          );
-          expect(face.panelTop, `${where}: the panel's head is inside the window`).toBeGreaterThan(
-            face.artTop - 0.5,
+          expect(face.position, `${where}: the box stays in the column`).toBe('static');
+          expect(face.panelTop, `${where}: the panel stays below the art`).toBeGreaterThanOrEqual(
+            face.artBottom - 0.5,
           );
           // And clear of the name above it, which is what the raise off the
           // badge cost the panel at the top of its travel.
@@ -350,11 +346,6 @@ describe('a board face too narrow for a rules box', () => {
           // the arrangement that draws the panel at the window's foot ate one to
           // six characters of the keyword line here.
           expect(face.coveredByBadge, `${where}: the badge covers no character`).toBe(0);
-          if (face.badgeTop !== null) {
-            expect(face.panelBottom, `${where}: the panel stops above the badge`).toBeLessThan(
-              face.badgeTop + 0.5,
-            );
-          }
 
           // And clear of the cost pips, which is the collision the floor exists
           // to prevent and the one `page-overlap.browser.test.ts` found.
@@ -367,20 +358,15 @@ describe('a board face too narrow for a rules box', () => {
             expect(face.firstLine, `${where}: the keyword line is drawn whole`).toBe(face.keywordText);
           }
 
-          // And what it costs the picture, which is the side of the trade the
-          // decision spent.
-          expect(face.occludedShare, `${where}: the panel covers under 40% of the window`).toBeLessThan(0.4);
+          expect(face.occludedShare, `${where}: the panel covers no art`).toBe(0);
           expect(face.panelWidth, `${where}: the panel is the content box's width`).toBeGreaterThan(
             face.faceWidth * 0.85,
           );
         }
 
-        // Under the floor the box goes, and that is the recorded cost of the
-        // band rather than an oversight: a 62px face is a 58.91px content box,
-        // and a line of text does not fit between the pips and the badge there.
         for (const face of below) {
           const where = `${face.card} at ${String(face.faceWidth)}px`;
-          expect(face.display, `${where}: the box is drawn under the panel's floor`).toBe('none');
+          expect(face.display, `${where}: rules paper remains below the text floor`).toBe('block');
           expect(face.drawnCharacters, `${where}: a hidden box draws no character`).toBe(0);
         }
 

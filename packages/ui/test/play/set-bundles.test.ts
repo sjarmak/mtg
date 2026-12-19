@@ -15,7 +15,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_CARDS, setBasics, setTokens } from '@mtg/dsl';
+import { EXAMPLE_CARDS, EXAMPLE_SET, isBasicLand, setBasics, setTokens } from '@mtg/dsl';
+import {
+  nativeLimitedCapabilitySha256,
+  nativeLimitedDocumentDigests,
+  produceNativeLimitedJourney,
+} from '@mtg/dsl-coverage';
 import { encodePng } from '@mtg/raster';
 import { readSetIndex } from '../../src/lab/set-index';
 import type { ResolvedSet, ResolveResult, SetCandidate } from '../../tools/resolve-set';
@@ -114,6 +119,88 @@ function scratch(): string {
 }
 
 describe('staging one bundle per set', () => {
+  it('exposes native Limited only after source-bound journeys replay, and refuses stale or forged receipts', async () => {
+    const root = scratch();
+    const set = writeSet(root, 'qualified', {
+      code: 'AAA',
+      name: 'First Set',
+      origin: 'official',
+      cardIds: EXAMPLE_SET.map((card) => card.id),
+      cards: EXAMPLE_SET,
+      reduction: {
+        collation: {
+          sheets: [
+            {
+              name: 'spells',
+              weights: Object.fromEntries(
+                EXAMPLE_SET.filter((card) => !isBasicLand(card)).map((card) => [card.id, 1]),
+              ),
+            },
+          ],
+          boosters: [{ contents: { spells: 12 }, weight: 1 }],
+        },
+      },
+    });
+    const stage = () => stageSetBundles(library(set), join(root, 'public'), root);
+    expect((await stage()).index.sets[0]?.nativeLimitedModes).toBeUndefined();
+    const matches = [7, 8].map((seed) => produceNativeLimitedJourney(set.json, 'draft', seed));
+    const journeys = matches.map((match) => {
+      const path = `native-limited-evidence/draft/${String(match.seed)}/match.json`;
+      mkdirSync(join(root, 'qualified', 'native-limited-evidence', 'draft', String(match.seed)), {
+        recursive: true,
+      });
+      const bytes = JSON.stringify(match);
+      writeFileSync(join(root, 'qualified', path), bytes);
+      return {
+        seed: match.seed,
+        poolSha256: match.poolSha256,
+        deckSha256: match.deckSha256,
+        evidence: { path, sha256: createHash('sha256').update(bytes).digest('hex') },
+      };
+    });
+    const receipt = {
+      formatVersion: 1,
+      ...nativeLimitedDocumentDigests(set.json),
+      capabilitySha256: nativeLimitedCapabilitySha256(),
+      modes: { draft: { journeys } },
+    };
+    const receiptPath = join(root, 'qualified', 'native-limited-qualification.json');
+    writeFileSync(receiptPath, JSON.stringify(receipt));
+    expect((await stage()).index.sets[0]?.nativeLimitedModes).toEqual(['draft']);
+    writeFileSync(receiptPath, JSON.stringify({ ...receipt, documentSha256: '0'.repeat(64) }));
+    const stale = await stage();
+    expect(stale.index.sets[0]?.nativeLimitedModes).toBeUndefined();
+    expect(stale.refused.join('\n')).toContain('binding');
+    const match = matches[0];
+    const journey = journeys[0];
+    if (match === undefined || journey === undefined) throw new Error('missing first journey');
+    const forged = JSON.stringify({
+      ...match,
+      replay: { ...match.replay, choices: match.replay.choices.slice(0, -1) },
+    });
+    writeFileSync(join(root, 'qualified', journey.evidence.path), forged);
+    writeFileSync(
+      receiptPath,
+      JSON.stringify({
+        ...receipt,
+        modes: {
+          draft: {
+            journeys: [
+              {
+                ...journey,
+                evidence: { ...journey.evidence, sha256: createHash('sha256').update(forged).digest('hex') },
+              },
+              ...journeys.slice(1),
+            ],
+          },
+        },
+      }),
+    );
+    const refused = await stage();
+    expect(refused.index.sets[0]?.nativeLimitedModes).toBeUndefined();
+    expect(refused.refused.join('\n')).toContain('native Limited');
+  }, 120000);
+
   it('reuses cached web rasters after clearing bundles and re-encodes only a changed source', async () => {
     const root = scratch();
     const firstBytes = encodePng({ width: 8, height: 8, data: new Uint8Array(8 * 8 * 4).fill(17) });

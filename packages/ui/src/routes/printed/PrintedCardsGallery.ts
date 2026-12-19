@@ -155,7 +155,7 @@ export function PrintedCardsGallery(props: Props): ReactElement {
     'div',
     { className: 'mtg-page-head' },
     h('h1', null, props.title),
-    h('p', null, props.description),
+    props.description === '' ? null : h('p', null, props.description),
   );
   const params = props.route.params;
   const size = params['size'] === 'compact' ? 'compact' : 'full';

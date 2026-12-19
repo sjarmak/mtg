@@ -40,7 +40,6 @@ describe('RTR #165 Grisly Salvage DSL', () => {
       { ...INPUT.effects[0], filter: { cardTypes: ['creature'] } },
       { ...INPUT.effects[0], rest: 'bottom' },
       { ...INPUT.effects[0], revealAll: undefined },
-      { ...INPUT.effects[0], grislySalvageProfile: undefined },
     ]) {
       const result = safeParseCard({ ...INPUT, effects: [effect] });
       expect(result.ok).toBe(false);

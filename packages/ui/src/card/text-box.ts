@@ -13,5 +13,5 @@
  * read the composition through, and re-exports rather than re-declares so there
  * is exactly one definition of each name.
  */
-export { composeTextBox, lineRuns, oracleBlocks, remindedBlocks } from '@mtg/card-geometry';
-export type { BoxFits, LineRuns, TextBlock } from '@mtg/card-geometry';
+export { composeTextBox, lineRuns, lineSegments, oracleBlocks, remindedBlocks } from '@mtg/card-geometry';
+export type { BoxFits, LineRuns, TextBlock, TextSegment } from '@mtg/card-geometry';

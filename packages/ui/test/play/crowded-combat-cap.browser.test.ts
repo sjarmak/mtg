@@ -59,7 +59,8 @@ const MEASURE = `(() => {
     const box = face.getBoundingClientRect();
     return slot?.getAttribute('data-tapped') === 'true' ? box.height : box.width;
   });
-  const handHead = side.querySelector(".mtg-zone[data-tone='rail'] > .mtg-zone__head");
+  const handZone = side.querySelector(".mtg-zone[data-tone='rail']");
+  const handHead = handZone.querySelector('.mtg-zone__head');
   const divider = document.querySelector('.mtg-board__divider');
   return {
     cap: getComputedStyle(board).getPropertyValue('--hand-face-cap').trim(),
@@ -73,10 +74,8 @@ const MEASURE = `(() => {
     held,
     hand: round(hand),
     board: round(Math.min(...battlefield)),
-    handLabel: handHead === null ? null : {
-      display: getComputedStyle(handHead).display,
-      text: handHead.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
-    },
+    captionShown: handHead.getClientRects().length > 0,
+    handLabel: handZone.getAttribute('aria-label'),
   };
 })()`;
 
@@ -87,7 +86,8 @@ interface Reading {
   readonly held: number;
   readonly hand: number;
   readonly board: number;
-  readonly handLabel: { readonly display: string; readonly text: string } | null;
+  readonly captionShown: boolean;
+  readonly handLabel: string | null;
 }
 
 describe('combat and crowding compose as thumbnail-hand policies', () => {
@@ -154,11 +154,11 @@ describe('combat and crowding compose as thumbnail-hand policies', () => {
               reading.hand / reading.board,
               `${label} combat hand deliberately occupies less than 56/72 of the smallest battlefield face ${detail}`,
             ).toBeLessThanOrEqual(COMBAT_HAND_PX / 72 + 0.01);
-            expect(reading.handLabel?.display, `${label} thumbnail label is drawn ${detail}`).not.toBe(
-              'none',
+            expect(reading.captionShown, `${label} desktop hand has no visible caption ${detail}`).toBe(
+              false,
             );
-            expect(reading.handLabel?.text, `${label} thumbnail label names the mode ${detail}`).toContain(
-              'thumbnail',
+            expect(reading.handLabel, `${label} desktop hand keeps its accessible name ${detail}`).toBe(
+              'your hand',
             );
           }
         }

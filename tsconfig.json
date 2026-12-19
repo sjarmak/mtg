@@ -1,11 +1,11 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@mtg/printed-card/node": ["packages/printed-card/src/node/index.ts"],
-      "@mtg/sim/bot": ["packages/sim/src/greedy-bot.ts"],
-      "@mtg/*": ["packages/*/src/index.ts"]
+      "@mtg/printed-card/node": ["./packages/printed-card/src/node/index.ts"],
+      "@mtg/sim/bot": ["./packages/sim/src/greedy-bot.ts"],
+      "@mtg/sim/strong": ["./packages/sim/src/strong-bot.ts"],
+      "@mtg/*": ["./packages/*/src/index.ts"]
     }
   },
   "include": [

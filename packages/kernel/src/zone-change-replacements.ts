@@ -1,6 +1,7 @@
 /** Live battlefield replacement effects for proposed card zone changes. */
+import { printedCardTypes } from '@mtg/dsl';
 import type { ReplaceableEvent, ReplacementEffect } from './replacement-effects';
-import { abilitiesOf } from './layers';
+import { abilitiesOf, hasCardType } from './layers';
 import { staticPlayerRuleInstances } from './player-rules';
 import type { GameState } from './state';
 import { lookupObject } from './object-table';
@@ -22,17 +23,121 @@ export function zoneChangeReplacementsFor(
   if (object === undefined) return [];
   const isInstantOrSorceryCard =
     object.token === false && (object.card.kind === 'instant' || object.card.kind === 'sorcery');
+  const isNontokenCreatureOrCreatureCard =
+    object.token === false &&
+    (event.from === 'battlefield'
+      ? hasCardType(state, event.oid, 'creature')
+      : printedCardTypes(object.card).includes('creature'));
   const rules = [
     ...(object.token === false
       ? staticPlayerRuleInstances(state, event.owner, 'cardsToGraveyardAreExiled')
+      : []),
+    ...(isNontokenCreatureOrCreatureCard
+      ? staticPlayerRuleInstances(state, event.owner, 'creatureCardsToGraveyardAreExiled')
       : []),
     ...staticPlayerRuleInstances(state, event.owner, 'cardsOrTokensToGraveyardAreExiled'),
     ...(isInstantOrSorceryCard
       ? staticPlayerRuleInstances(state, event.owner, 'instantOrSorceryCardsToGraveyardAreExiled')
       : []),
   ];
-  const staticReplacements: ReplacementEffect[] = rules.map(
-    ({ sourceOid, sourceController, abilityIndex, timestamp }) => {
+  const selfShuffle =
+    event.destination === 'graveyard' &&
+    !object.token &&
+    (event.from === 'battlefield' ? abilitiesOf(state, event.oid) : object.card.abilities).some(
+      (ability) =>
+        ability.kind === 'static' &&
+        ability.scope === 'self' &&
+        ability.modification.kind === 'shuffleIntoLibraryInsteadOfGraveyard',
+    )
+      ? [
+          {
+            id: `self:${event.oid}:${object.incarnation ?? 0}:graveyard-shuffle-into-library`,
+            sourceOid: event.oid,
+            controller: object.owner,
+            timestamp: Number.MAX_SAFE_INTEGER,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: {
+              kind: 'zoneChange' as const,
+              owner: event.owner,
+              from: null,
+              destination: 'graveyard' as const,
+              cardOnly: true,
+              onlyOid: event.oid,
+            },
+            modification: {
+              kind: 'moveToZone' as const,
+              destination: 'library' as const,
+              shuffleIntoLibrary: true as const,
+            },
+          },
+        ]
+      : [];
+  const selfExileOnDie =
+    event.from === 'battlefield' &&
+    event.destination === 'graveyard' &&
+    abilitiesOf(state, event.oid).some(
+      (ability) =>
+        ability.kind === 'static' &&
+        ability.scope === 'self' &&
+        ability.modification.kind === 'exileInsteadOfDying',
+    )
+      ? [
+          {
+            id: `self:${event.oid}:${object.incarnation ?? 0}:exile-instead-of-dying`,
+            sourceOid: event.oid,
+            controller: object.controller,
+            timestamp: Number.MAX_SAFE_INTEGER,
+            duration: 'whileOnBattlefield' as const,
+            selfReplacement: true,
+            trigger: {
+              kind: 'zoneChange' as const,
+              owner: event.owner,
+              from: 'battlefield' as const,
+              destination: 'graveyard' as const,
+              cardOnly: false,
+              onlyOid: event.oid,
+            },
+            modification: {
+              kind: 'moveToZone' as const,
+              destination: 'exile' as const,
+            },
+          },
+        ]
+      : [];
+  const uncastCreatureExile =
+    event.destination === 'battlefield' &&
+    event.from !== 'stack' &&
+    state.turn.exileUncastEnteringCreaturesThisTurn === true &&
+    printedCardTypes(object.card).includes('creature')
+      ? [
+          {
+            id: `turn:uncast-creature-exile:${event.oid}:${object.incarnation ?? 0}`,
+            sourceOid: event.oid,
+            controller: event.owner,
+            timestamp: Number.MAX_SAFE_INTEGER,
+            duration: 'endOfTurn' as const,
+            selfReplacement: false,
+            trigger: {
+              kind: 'zoneChange' as const,
+              owner: event.owner,
+              from: event.from,
+              destination: 'battlefield' as const,
+              cardOnly: false,
+              onlyOid: event.oid,
+            },
+            modification: {
+              kind: 'moveToZone' as const,
+              destination: 'exile' as const,
+            },
+          },
+        ]
+      : [];
+  const staticReplacements: ReplacementEffect[] = [
+    ...selfShuffle,
+    ...selfExileOnDie,
+    ...uncastCreatureExile,
+    ...rules.map(({ sourceOid, sourceController, abilityIndex, timestamp }): ReplacementEffect => {
       const ability = abilitiesOf(state, sourceOid)[abilityIndex];
       const includesTokens =
         ability?.kind === 'staticPlayerRule' && ability.rule === 'cardsOrTokensToGraveyardAreExiled';
@@ -52,15 +157,42 @@ export function zoneChangeReplacementsFor(
         },
         modification: { kind: 'moveToZone', destination: 'exile' },
       };
-    },
-  );
+    }),
+  ];
+  const selfDeathExile: ReplacementEffect[] =
+    event.from === 'battlefield' && event.destination === 'graveyard'
+      ? abilitiesOf(state, event.oid).flatMap((ability, abilityIndex) =>
+          ability.kind === 'static' &&
+          ability.scope === 'self' &&
+          ability.modification.kind === 'exileInsteadOfDying'
+            ? [
+                {
+                  id: `self:${event.oid}:${object.incarnation ?? 0}:${abilityIndex}:exile-instead-of-dying`,
+                  sourceOid: event.oid,
+                  controller: object.controller,
+                  timestamp: object.battlefieldTimestamp ?? 0,
+                  duration: 'whileOnBattlefield' as const,
+                  selfReplacement: true,
+                  trigger: {
+                    kind: 'zoneChange' as const,
+                    owner: event.owner,
+                    from: 'battlefield' as const,
+                    destination: 'graveyard' as const,
+                    cardOnly: false,
+                  },
+                  modification: { kind: 'moveToZone' as const, destination: 'exile' as const },
+                },
+              ]
+            : [],
+        )
+      : [];
   const linked =
     event.from === 'battlefield' && event.destination === 'graveyard'
       ? (state.turn.damageLinkedDeathExileThisTurn ?? []).find(
           (entry) => entry.oid === event.oid && entry.incarnation === (object.incarnation ?? 0),
         )
       : undefined;
-  if (linked === undefined) return staticReplacements;
+  if (linked === undefined) return [...staticReplacements, ...selfDeathExile];
   const linkedReplacement: ReplacementEffect = {
     id: `turn:${linked.sourceOid}:${linked.sourceIncarnation}:${linked.oid}:${linked.incarnation}:graveyard-exile`,
     sourceOid: linked.sourceOid,
@@ -77,5 +209,5 @@ export function zoneChangeReplacementsFor(
     },
     modification: { kind: 'moveToZone', destination: 'exile' },
   };
-  return [...staticReplacements, linkedReplacement];
+  return [...staticReplacements, ...selfDeathExile, linkedReplacement];
 }

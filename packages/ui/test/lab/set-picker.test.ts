@@ -299,7 +299,7 @@ describe('the picker itself', () => {
     expect(setOptionLabel(printed, both)).not.toContain('printed:');
   });
 
-  it('files each option under Custom or Magic, using the platform’s own headings', () => {
+  it('files each option under Custom or Official, using the platform’s own headings', () => {
     // `mtg-tewc.2`. An `<optgroup>` rather than a drawn heading: it costs the
     // closed control no height, which is the whole reason this form of the
     // choice exists, and on a phone it is the system sheet that draws it.
@@ -316,12 +316,27 @@ describe('the picker itself', () => {
     // No `lib: dom` in this workspace, so the tree is walked structurally, the
     // way `../board-marks.test.ts` walks it.
     const groups = query(screen.getByLabelText(SET_PICKER_LABEL), 'optgroup');
-    expect(groups.map((group) => attr(group, 'label'))).toEqual(['Custom', 'Magic']);
+    expect(groups.map((group) => attr(group, 'label'))).toEqual(['Custom', 'Official']);
     expect(groups.map((group) => query(group, 'option').length)).toEqual([1, 1]);
   });
 });
 
 describe('switching sets on the page', () => {
+  it('keeps each set’s origin when the gallery spans the mixed library', async () => {
+    stubFetch({
+      ...TWO_SETS,
+      [SET_INDEX_URL]: index([row({ stem: 'alpha', origin: 'official' }), row({ stem: 'beta' })], 'alpha'),
+    });
+    setHash('#/cards?set=all');
+    render(h(LabApp, { setUrl: 'set.json', setIndexUrl: SET_INDEX_URL, cards: EXAMPLE_CARDS }));
+    await screen.findByText(ALPHA_CARD);
+    await screen.findByText(BETA_CARD);
+    const face = (name: string): unknown =>
+      (screen.getByText(name) as unknown as { closest(selector: string): unknown }).closest('.mtg-card');
+    expect(attr(face(ALPHA_CARD), 'data-origin')).toBe('official');
+    expect(attr(face(BETA_CARD), 'data-origin')).toBeNull();
+  });
+
   it('offers every staged set and opens on the launcher’s choice', async () => {
     stubFetch(TWO_SETS);
     openCards();
@@ -414,9 +429,9 @@ describe('switching sets on the page', () => {
     });
     expect(page().queryByText(new RegExp(PRECON_MISMATCH_TITLE))).toBeNull();
 
-    // The chips above the landing rather than the header's picker, which Play
+    // The selector above the landing rather than the header's picker, which Play
     // no longer draws: the section chooses its own set (`mtg-a982g.5`).
-    fireEvent.click(screen.getByRole('button', { name: 'beta set' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Playing with' }), { target: { value: 'beta' } });
 
     // Waited on the *set*, not on the decks. Beta's cards take a tick to
     // arrive, and while the route says `LOADING_TITLE` it draws no decks and no
@@ -569,7 +584,7 @@ describe('a room is not the set this tab is browsing', () => {
   const ROUTES: Readonly<Record<string, unknown>> = {
     [SET_INDEX_URL]: index(
       [
-        row({ stem: 'alpha', artUrl: 'sets/alpha/art.json' }),
+        row({ stem: 'alpha', artUrl: 'sets/alpha/art.json', origin: 'official' }),
         row({ stem: 'beta', artUrl: 'sets/beta/art.json' }),
       ],
       'alpha',
@@ -625,9 +640,11 @@ describe('a room is not the set this tab is browsing', () => {
     setHash(`#/play?room=${ROOM_TOKEN}`);
     render(h(LabApp, { setUrl: 'set.json', setIndexUrl: SET_INDEX_URL, cards: EXAMPLE_CARDS }));
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Your deck' }));
     await waitFor(() => {
       expect(screen.getAllByRole('img', { name: /^alpha-art / }).length).toBeGreaterThan(0);
     });
+    expect(query(screen.getByRole('main'), '.mtg-card[data-origin="official"]').length).toBeGreaterThan(0);
 
     // Through the hash rather than a control. A seat in a room is the page
     // (`../../src/dev/section-views.ts`), so there is no picker and no chip on
@@ -644,6 +661,8 @@ describe('a room is not the set this tab is browsing', () => {
     const drawn = screen.getAllByRole('img', { name: /^alpha-art / }).map((image) => srcOf(image));
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.every((src) => src.startsWith('alpha-art/'))).toBe(true);
+    // Changing the browsed set must not change the dealt cards' frame either.
+    expect(query(screen.getByRole('main'), '.mtg-card[data-origin="official"]').length).toBeGreaterThan(0);
     expect(screen.queryAllByLabelText(new RegExp(`^${ART_PENDING_LABEL} for `))).toEqual([]);
   });
 });

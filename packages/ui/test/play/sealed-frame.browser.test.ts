@@ -17,8 +17,6 @@
  *    window.
  * 2. **The route's scrollport does not scroll either**, and both panes end
  *    inside it.
- * 3. **A pane's header is above its box**, so the density and grouping controls
- *    stay put however far the cards are driven.
  * 4. **The counts bar sticks against the box above the panes**, not against the
  *    page. That box is capped at two fifths of the frame and scrolls inside
  *    that, and on this screen it holds the whole of what a host has to say --
@@ -87,13 +85,11 @@ function loadSet(): readonly Card[] {
  * tallest thing any host puts on this screen, and the claim in sentence 4 is
  * about the box that has to absorb it.
  *
- * Compact throughout, for the reason the Constructed rig gives: full density is
- * a flat run of faces, and the claim is about which box scrolls.
  */
-function page(cards: readonly Card[]): string {
+function page(cards: readonly Card[], banner = true): string {
   const prefix = deckViewStoreKey('');
   (globalThis as { localStorage?: unknown }).localStorage = {
-    getItem: (key: string): string | null => (key.startsWith(prefix) ? 'compact' : null),
+    getItem: (key: string): string | null => (key.startsWith(prefix) ? 'full' : null),
     setItem: (): void => undefined,
   };
   const build = openSealed(cards, 'lab/test/sealed-frame');
@@ -114,11 +110,13 @@ function page(cards: readonly Card[]): string {
         seed: 'lab/test/sealed-frame',
         source: 'sealed' as const,
         contextNote: 'A sealed pool, mounted by the frame rig.',
-        banner: h(
-          'p',
-          { className: 'mtg-page-note' },
-          'Anyone on this network can join at http://192.168.0.10:8787/#/table/abcdefgh',
-        ),
+        banner: banner
+          ? h(
+              'p',
+              { className: 'mtg-page-note' },
+              'Anyone on this network can join at http://192.168.0.10:8787/#/table/abcdefgh',
+            )
+          : null,
       }),
     }),
   );
@@ -165,8 +163,8 @@ const MEASURE = `(() => {
     panes: panes.length,
     scrolled: round(pool.scrollTop),
     scrollable: round(pool.scrollHeight - pool.clientHeight),
-    poolTop: round(pool.getBoundingClientRect().top),
-    headBottom: round(headBefore.bottom),
+    poolLeft: round(pool.getBoundingClientRect().left),
+    headRight: round(headBefore.right),
     headAfter: round(head.getBoundingClientRect().top),
     headBefore: round(headBefore.top),
     headPosition: getComputedStyle(head).position,
@@ -188,8 +186,8 @@ interface Reading {
   readonly panes: number;
   readonly scrolled: number;
   readonly scrollable: number;
-  readonly poolTop: number;
-  readonly headBottom: number;
+  readonly poolLeft: number;
+  readonly headRight: number;
   readonly headAfter: number;
   readonly headBefore: number;
   readonly headPosition: string;
@@ -209,11 +207,58 @@ const SIZES = [
   { width: 1024, height: 768, framed: true },
   { width: 1440, height: 900, framed: true },
   { width: 1024, height: 640, framed: false },
-  { width: 844, height: 390, framed: false },
+  { width: 844, height: 390, framed: true },
   { width: 390, height: 844, framed: false },
 ] as const;
 
 describe('the sealed builder as a frame', () => {
+  browserIt(
+    'shows four complete pool faces inside the native landscape safe-area budget',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-sealed-landscape-'));
+      const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-sealed-landscape-chrome-'));
+      const chrome = await launchChrome(userDataDir);
+      try {
+        const file = join(directory, 'sealed.html');
+        await writeFile(
+          file,
+          page(loadSet(), false).replace(
+            '</head>',
+            '<style>.mtg-shell{padding:0 47px 34px !important}</style></head>',
+          ),
+          'utf8',
+        );
+        const seen = (await measurePage(
+          chrome.client,
+          file,
+          844,
+          390,
+          `(() => {
+            const shell = getComputedStyle(document.querySelector('.mtg-shell'));
+            const pool = document.querySelector('[data-pane="pool"] .mtg-deck__pane-scroll');
+            const box = pool.getBoundingClientRect();
+            const faces = [...pool.querySelectorAll('.mtg-card')].map(card => card.getBoundingClientRect());
+            return {
+              padding: [shell.paddingTop, shell.paddingRight, shell.paddingBottom, shell.paddingLeft],
+              complete: faces.filter(card => card.width >= 120 && card.top >= box.top && card.bottom <= box.bottom).length,
+            };
+          })()`,
+          'sealed native landscape',
+          '[data-pane="pool"] .mtg-card',
+          true,
+          { mobile: true, pointer: 'coarse' },
+        )) as { readonly complete: number; readonly padding: readonly string[] };
+        expect(seen.padding, 'native landscape safe-area budget').toEqual(['0px', '47px', '34px', '47px']);
+        expect(seen.complete, 'four complete sealed choices above the fold').toBeGreaterThanOrEqual(4);
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+        await rm(userDataDir, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   browserIt(
     'gives each pane its own scrollbars wherever there is room to divide',
     async () => {
@@ -265,10 +310,9 @@ describe('the sealed builder as a frame', () => {
             );
           }
 
-          // Sentence 3.
           expect(seen.headPosition, `${at}: the pool header is positioned again`).toBe('static');
-          expect(seen.headBottom, `${at}: the pool header is inside its own scrollport`).toBeLessThanOrEqual(
-            seen.poolTop + SLACK_PX,
+          expect(seen.headRight, `${at}: controls overlap the card scrollport`).toBeLessThanOrEqual(
+            seen.poolLeft + SLACK_PX,
           );
           expect(seen.scrollable, `${at}: the pool did not overflow its box`).toBeGreaterThan(0);
           expect(seen.scrolled, `${at}: the pool refused to scroll`).toBeGreaterThan(0);

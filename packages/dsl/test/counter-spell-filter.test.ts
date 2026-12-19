@@ -69,6 +69,27 @@ describe('the filter on a counterspell', () => {
     expect(renderOracleText(flashfreeze)).toBe('Counter target red or green spell.');
   });
 
+  it('prints a mana-value bound as a trailing clause (Spell Snare, Disdainful Stroke)', () => {
+    const snare = card([{ kind: 'counterSpell', spellFilter: { manaValue: 2 } }]);
+    expect(validateCard(snare)).toEqual([]);
+    expect(renderOracleText(snare)).toBe('Counter target spell with mana value 2.');
+
+    const stroke = card([{ kind: 'counterSpell', spellFilter: { minManaValue: 4 } }]);
+    expect(validateCard(stroke)).toEqual([]);
+    expect(renderOracleText(stroke)).toBe('Counter target spell with mana value 4 or greater.');
+
+    const typed = card([{ kind: 'counterSpell', spellFilter: { cardTypes: ['creature'], manaValue: 3 } }]);
+    expect(renderOracleText(typed)).toBe('Counter target creature spell with mana value 3.');
+  });
+
+  it('refuses two mana-value bounds on one spell filter', () => {
+    expect(() =>
+      parseCard(
+        instantInput([{ kind: 'counterSpell', spellFilter: { manaValue: 2, minManaValue: 2 } }]) as CardInput,
+      ),
+    ).toThrow();
+  });
+
   /**
    * The containment invariant, asserted on the schema rather than on a comment:
    * the model's union declares no such key, so an answer carrying it is refused

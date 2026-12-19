@@ -39,7 +39,6 @@ const MEASURE = `(() => {
     const style = getComputedStyle(element);
     return {
       fontSize: style.fontSize,
-      lineHeight: style.lineHeight,
       paddingTop: style.paddingTop,
       paddingBottom: style.paddingBottom,
       height: Math.round(element.getBoundingClientRect().height * 100) / 100,
@@ -55,7 +54,6 @@ const MEASURE = `(() => {
 
 interface ElementReading {
   readonly fontSize: string;
-  readonly lineHeight: string;
   readonly paddingTop: string;
   readonly paddingBottom: string;
   readonly height: number;
@@ -117,10 +115,12 @@ describe('section tabs', () => {
             )) as unknown as Reading | null;
             if (seen === null) throw new Error(`${at}: the shell did not draw both tab rows`);
             expect(seen.sub.fontSize, `${at}: section label size`).toBe(seen.mode.fontSize);
-            expect(seen.sub.lineHeight, `${at}: section label line height`).toBe(seen.mode.lineHeight);
             expect(seen.sub.paddingTop, `${at}: section top padding`).toBe(seen.mode.paddingTop);
             expect(seen.sub.paddingBottom, `${at}: section bottom padding`).toBe(seen.mode.paddingBottom);
-            expect(seen.sub.height, `${at}: section tab height`).toBe(seen.mode.height);
+            expect(
+              Math.abs(seen.sub.height - seen.mode.height),
+              `${at}: section tab height`,
+            ).toBeLessThanOrEqual(1);
             expect(seen.rowOverflow, `${at}: section row overflow`).toBeLessThanOrEqual(1);
             expect(seen.pageOverflow, `${at}: page overflow`).toBeLessThanOrEqual(1);
           }

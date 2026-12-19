@@ -96,8 +96,8 @@ window.mtgFaceCenter = () => {
 };
 window.mtgSwitch = async () => {
   await window.mtgFrames();
-  const toggle = [...document.querySelectorAll('button[aria-label^="Ignore for stops:"]')].find(window.mtgVisible);
-  if (toggle === undefined) return 'no switch in the rail';
+  const toggle = [...document.querySelectorAll('.mtg-fullview button[aria-label^="Ignore for stops:"]')].find(window.mtgVisible);
+  if (toggle === undefined) return 'no switch in the reader';
   toggle.scrollIntoView({ block: 'nearest' });
   toggle.click();
   await window.mtgFrames();
@@ -189,14 +189,9 @@ async function closeTab(tab: Tab): Promise<void> {
 async function ignoreLantern(tab: Tab, coarse: boolean): Promise<string> {
   if (!coarse) return String(await evaluate(tab, 'window.mtgKey()'));
   const at = (await evaluate(tab, 'window.mtgFaceCenter()')) as { x: number; y: number };
-  for (const type of ['touchStart', 'touchEnd'] as const) {
-    await tab.client.call(
-      'Input.dispatchTouchEvent',
-      { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x, y: at.y }] },
-      tab.sessionId,
-    );
-    if (type === 'touchStart') await evaluate(tab, 'new Promise(resolve => setTimeout(resolve, 550))');
-  }
+  await tab.client.call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }, tab.sessionId);
+  await evaluate(tab, `new Promise((resolve) => setTimeout(resolve, 650))`);
+  await tab.client.call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, tab.sessionId);
   return String(await evaluate(tab, 'window.mtgSwitch()'));
 }
 

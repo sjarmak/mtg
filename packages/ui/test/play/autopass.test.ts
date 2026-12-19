@@ -270,11 +270,11 @@ describe('full control', () => {
     expandStops();
     keepOpeningHand();
     const opening = textOf(screen.getByText(/legal$/));
-    expect(opening).toBe('2 legal');
+    expect(opening).toBe('1 legal');
 
     fireEvent.click(screen.getByRole('button', { name: 'Full control' }));
 
-    expect(textOf(screen.getByText(/legal$/))).not.toBe('2 legal');
+    expect(textOf(screen.getByText(/legal$/))).not.toBe('1 legal');
     expect(attr(screen.getByRole('button', { name: 'Full control' }), 'aria-pressed')).toBe('false');
   });
 

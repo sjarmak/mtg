@@ -165,7 +165,7 @@ async function pressPoint(session: Session, oid: string): Promise<Point> {
   const found = await evaluate(
     session,
     `(() => {
-      const face = document.querySelector('[data-permanent-key="${oid}"] button.mtg-card');
+      const face = document.querySelector('[data-permanent-key="${oid}"] .mtg-card');
       if (face === null) return { error: 'no pressable face' };
       face.scrollIntoView({ block: 'center', inline: 'center' });
       const box = face.getBoundingClientRect();
@@ -243,6 +243,9 @@ interface Outcome {
   readonly chosen: readonly unknown[];
   readonly castPanels: readonly (string | null)[];
   readonly menus: readonly (string | null)[];
+  readonly fullView: string | null;
+  readonly preview: string | null;
+  readonly rail: string | null;
 }
 
 async function readOutcome(session: Session): Promise<Outcome> {
@@ -253,6 +256,9 @@ async function readOutcome(session: Session): Promise<Outcome> {
       chosen: globalThis.mtgLiveTable.chosen,
       castPanels: [...document.querySelectorAll('.mtg-cast')].map((el) => el.getAttribute('aria-label')),
       menus: [...document.querySelectorAll('.mtg-picker:not(.mtg-cast)')].map((el) => el.getAttribute('aria-label')),
+      fullView: document.querySelector('.mtg-fullview')?.getAttribute('aria-label') ?? null,
+      preview: document.querySelector('.mtg-phone-card')?.textContent ?? null,
+      rail: document.querySelector('.mtg-board')?.getAttribute('data-rail') ?? null,
     }))()`,
   )) as Outcome;
 }
@@ -262,6 +268,7 @@ interface Driven {
   readonly subject: string;
   readonly landMoves: readonly string[];
   readonly spellMoves: readonly string[];
+  readonly dismissed: boolean;
 }
 
 /**
@@ -273,6 +280,10 @@ async function drive(
   width: number,
   height: number,
   device: EmulatedDevice = {},
+  taps = 0,
+  previewAction?: 'Read',
+  zone: 'hand' | 'play' = 'hand',
+  hold = false,
 ): Promise<Driven> {
   const page = await builtPage();
   const directory = await mkdtemp(join(tmpdir(), 'mtg-live-table-'));
@@ -287,7 +298,14 @@ async function drive(
       `({
         land: globalThis.mtgLiveTable.hand('Mountain'),
         spell: globalThis.mtgLiveTable.hand('Lightning Lash'),
-        subject: globalThis.mtgLiveTable.hand(${JSON.stringify(cardName)}),
+        subject: ${
+          zone === 'hand'
+            ? `globalThis.mtgLiveTable.hand(${JSON.stringify(cardName)})`
+            : `
+          [...document.querySelectorAll('.mtg-slot[data-slot="play"][data-permanent-key]')].find(
+            (slot) => slot.querySelector('.mtg-card').getAttribute('aria-label').startsWith(${JSON.stringify(`${cardName}.`)}),
+          )?.getAttribute('data-permanent-key') ?? null`
+        },
       })`,
     )) as { readonly land: string | null; readonly spell: string | null; readonly subject: string | null };
     if (oids.land === null || oids.spell === null || oids.subject === null) {
@@ -301,10 +319,95 @@ async function drive(
       })`,
     )) as { readonly land: readonly string[]; readonly spell: readonly string[] };
     await evaluate(session, RECORD_EVENTS);
-    await doubleClick(session, oids.subject);
+    if (taps < 0) {
+      expect(
+        await evaluate(
+          session,
+          `(() => {
+        const face = document.querySelector('[data-permanent-key="' + CSS.escape(${JSON.stringify(oids.subject)}) + '"] .mtg-card');
+        face.focus();
+        return face.matches('button:not([aria-disabled="true"])') && face.tabIndex === 0 && document.activeElement === face;
+      })()`,
+        ),
+      ).toBe(true);
+      for (const type of ['keyDown', 'keyUp']) {
+        await session.client.call(
+          'Input.dispatchKeyEvent',
+          {
+            type,
+            key: 'Enter',
+            code: 'Enter',
+            text: type === 'keyDown' ? '\r' : '',
+            windowsVirtualKeyCode: 13,
+          },
+          session.sessionId,
+        );
+      }
+      await evaluate(session, 'new Promise(requestAnimationFrame)');
+    } else if (taps === 0) await doubleClick(session, oids.subject);
+    else {
+      await session.client.call('Emulation.setTouchEmulationEnabled', { enabled: true }, session.sessionId);
+      const at = await pressPoint(session, oids.subject);
+      for (let i = 0; i < taps; i += 1) {
+        await session.client.call(
+          'Input.dispatchTouchEvent',
+          { type: 'touchStart', touchPoints: [at] },
+          session.sessionId,
+        );
+        if (hold) {
+          await evaluate(session, 'new Promise(resolve => setTimeout(resolve, 650))');
+          expect((await readOutcome(session)).fullView).toBe(`${cardName}, full card`);
+        }
+        await session.client.call(
+          'Input.dispatchTouchEvent',
+          { type: 'touchEnd', touchPoints: [] },
+          session.sessionId,
+        );
+      }
+      await evaluate(session, 'new Promise(resolve => setTimeout(resolve, 500))');
+    }
     const outcome = await readOutcome(session);
+    if (previewAction === 'Read') {
+      expect(await evaluate(session, `document.activeElement?.matches('.mtg-fullview__close')`)).toBe(true);
+      expect(await evaluate(session, `document.querySelector('.mtg-play').inert`)).toBe(true);
+      await session.client.call(
+        'Input.dispatchKeyEvent',
+        { type: 'keyDown', key: 'Escape' },
+        session.sessionId,
+      );
+      expect(
+        await evaluate(
+          session,
+          `document.activeElement?.closest('[data-permanent-key]')?.dataset.permanentKey`,
+        ),
+      ).toBe(oids.subject);
+      expect((await readOutcome(session)).fullView).toBeNull();
+    }
+    if (taps > 1 && outcome.fullView !== null) {
+      await session.client.call(
+        'Input.dispatchTouchEvent',
+        {
+          type: 'touchStart',
+          touchPoints: [{ x: 5, y: 5 }],
+        },
+        session.sessionId,
+      );
+      await session.client.call(
+        'Input.dispatchTouchEvent',
+        { type: 'touchEnd', touchPoints: [] },
+        session.sessionId,
+      );
+    }
+    const after = await readOutcome(session);
+    expect(after.chosen).toEqual(outcome.chosen);
     await cleanupTarget(chrome.client, session.targetId, session.sessionId).catch(() => undefined);
-    return { outcome, subject: oids.subject, landMoves: moves.land, spellMoves: moves.spell };
+    return {
+      outcome,
+      subject: oids.subject,
+      landMoves: moves.land,
+      spellMoves: moves.spell,
+      dismissed: after.fullView === null,
+    };
   } finally {
     await shutdownChrome(chrome);
     await rm(directory, { recursive: true, force: true });
@@ -321,6 +424,63 @@ function realDoubleClickOn(oid: string): readonly string[] {
 }
 
 describe('a real double click on the live table', () => {
+  browserIt(
+    'plays on tap and reads on hold in both phone orientations',
+    async () => {
+      const device: EmulatedDevice = { mobile: true, pointer: 'coarse' };
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+      ] as const) {
+        const single = await drive('Mountain', width, height, device, 1);
+        expect(single.outcome.chosen).toEqual([1]);
+        expect(single.outcome.fullView).toBeNull();
+        expect(single.outcome.preview).toBeNull();
+        const spell = await drive('Emberflow Raider', width, height, device, 1);
+        expect(spell.outcome.chosen).toEqual([]);
+        expect(spell.outcome.fullView).toBeNull();
+        const { outcome } = await drive('Mountain', width, height, device, 1, undefined, 'hand', true);
+        expect(outcome.chosen).toEqual([]);
+        expect(outcome.fullView).toBe('Mountain, full card');
+        expect(outcome.preview).toBeNull();
+        expect(outcome.rail).toBe('shut');
+      }
+    },
+    180_000,
+  );
+
+  browserIt(
+    'opens the full reader from a phone keyboard on a card without a legal move',
+    async () => {
+      const { outcome } = await drive(
+        'Thornhide Guardian',
+        844,
+        390,
+        { mobile: true, pointer: 'coarse' },
+        -1,
+        'Read',
+      );
+      expect(outcome.chosen).toEqual([]);
+      expect(outcome.fullView).toBe('Thornhide Guardian, full card');
+      expect(outcome.rail).toBe('shut');
+    },
+    180_000,
+  );
+
+  browserIt(
+    'inspects castable and inert hand cards without opening a cast on touch',
+    async () => {
+      const device: EmulatedDevice = { mobile: true, pointer: 'coarse' };
+      for (const name of ['Lightning Lash', 'Thornhide Guardian']) {
+        const { outcome } = await drive(name, 844, 390, device, 1, undefined, 'hand', true);
+        expect(outcome.chosen).toEqual([]);
+        expect(outcome.castPanels).toEqual([]);
+        expect(outcome.fullView).toBe(`${name}, full card`);
+      }
+    },
+    180_000,
+  );
+
   browserIt(
     "plays a land's obvious move, exactly once, at 1440x900",
     async () => {
@@ -363,22 +523,18 @@ describe('a real double click on the live table', () => {
   );
 
   browserIt(
-    'answers the same on a phone-sized coarse-pointer viewport',
+    'reads a battlefield mana source without tapping it',
     async () => {
       const device: EmulatedDevice = { mobile: true, pointer: 'coarse' };
-      const land = await drive('Mountain', 390, 844, device);
-      expect(land.outcome.gestures, 'the phone viewport did not deliver a double click').toEqual(
-        realDoubleClickOn(land.subject),
-      );
-      expect(land.outcome.chosen, 'a double click on a land did not play it exactly once').toEqual([1]);
+      const peek = await drive('Mountain', 844, 390, device, 1, undefined, 'play', true);
+      expect(peek.outcome.chosen).toEqual([]);
+      expect(peek.outcome.fullView).toBe('Mountain, full card');
+      expect(peek.outcome.rail).toBe('shut');
 
-      const spell = await drive('Lightning Lash', 390, 844, device);
-      expect(spell.outcome.gestures, 'the phone viewport did not deliver a double click').toEqual(
-        realDoubleClickOn(spell.subject),
-      );
-      expect(spell.outcome.chosen, 'a double click on a castable card submitted a move').toEqual([]);
-      expect(spell.outcome.castPanels, 'the staged cast did not open').toEqual(['Casting Lightning Lash']);
+      const mana = await drive('Mountain', 844, 390, device, 1, undefined, 'play');
+      expect(mana.outcome.chosen).toHaveLength(1);
+      expect(mana.outcome.fullView).toBeNull();
     },
-    240_000,
+    180_000,
   );
 });

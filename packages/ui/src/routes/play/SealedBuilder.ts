@@ -1,18 +1,6 @@
 /**
  * The sealed deckbuilding screen.
  *
- * Six packs on the left, the deck being built on the right, and a start button
- * that is only live when the deck is legal. The suggestion is loaded on arrival
- * rather than hidden behind a button, because a blank 72-card pool is a worse
- * starting point than a build to argue with, and every card in it can be
- * clicked off.
- *
- * The mana base is offered the same way. It arrives apportioned from the chosen
- * spells and every basic in it can be counted up or down, because how a splash
- * gets paid for is a decision rather than a sum. What the screen never asks
- * anybody to work out is what their base supports: that is arithmetic, and the
- * panel reports it back at them.
- *
  * # Two panes, and they are the Constructed builder's
  *
  * `mtg-aqxi.4`. This screen stacked a toolbar, a deck panel and a pool panel
@@ -29,7 +17,8 @@
  * than a panel beside it, and nothing about it differs between the formats.
  */
 import { plural } from '../../copy';
-import { Fragment, createElement, useEffect, useMemo, useState } from 'react';
+import { BotChoice } from './opponent';
+import { Fragment, createElement, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Color, Card as DslCard } from '@mtg/dsl';
 import type { ManualDeck } from '@mtg/deckbuild';
@@ -38,6 +27,9 @@ import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { BasicsPanel } from '../deck/BasicsPanel';
 import { dslSampleHand, physicalSampleHand } from '../deck/builder-sample-hand';
+import type { SampleHandOpenRequest } from '../deck/SampleHandPanel';
+import { dslSwapCompare, physicalSwapCompare } from '../deck/builder-swap-compare';
+import type { AppliedDslSwap, AppliedPhysicalSwap } from '../deck/builder-swap-compare';
 import { RoleCounts } from '../deck/RoleCounts';
 import type { PrintedCardRoles } from '@mtg/draft-export';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
@@ -45,6 +37,7 @@ import { builderSplitHandle, builderSplitStyle, useBuilderSplit } from '../deck/
 import { builderPaneExpansionControl, builderPaneSwitch, useBuilderPane } from '../deck/builder-panes';
 import { builderScreen } from '../deck/BuilderScreen';
 import { DeckPane, PANE_LIMITED_CARD_VIEWS, usePaneControls } from '../deck/DeckPane';
+import { LimitedPaneControls } from './LimitedPaneControls';
 import { cardGroupingFacts, cardStripFacts } from '../deck/build';
 import { builderCounts, builderCountsLine, poolPaneNote } from '../deck/deck-counts';
 import { deckColorsIndicator } from '../deck/DeckColors';
@@ -81,6 +74,10 @@ import type { DeckViewMode } from '../deck/view-mode';
 import { HistoryButtons } from '../deck/HistoryButtons';
 import type { EditHistoryControls } from '../deck/edit-history';
 import { FoilControl, useDrawFoils } from './foil-preference';
+import { FullCardView } from './full-view';
+import { useDismissable } from './dismiss';
+import type { ContainerNode } from './focus';
+import { useCoarsePointer } from './pointer';
 import type { PositionArt } from './position';
 import { chosenCards } from './sealed';
 import type { SealedBuild } from './sealed';
@@ -118,6 +115,7 @@ export interface PhysicalLimitedBuilderProps<CardType> {
   readonly report: LimitedDeckReport;
   readonly presentation: LimitedCardPresentation<CardType>;
   readonly onToggle: (physicalId: string) => void;
+  readonly onAdd?: (physicalIds: readonly string[]) => void;
   readonly onSuggest: () => void;
   readonly onClear: () => void;
   readonly onAdjustBasic: (name: CanonicalBasicName, delta: number) => void;
@@ -151,14 +149,20 @@ export interface PhysicalLimitedBuilderProps<CardType> {
   readonly cardRoles?: PrintedCardRoles;
   /** Undo and redo over this deck's edits (`../deck/edit-history.ts`); absent draws neither. */
   readonly history?: EditHistoryControls;
+  /** Atomically applies a 1-for-1 swap proposed in the Compare a swap panel. */
+  readonly onApplySwap?: (swap: AppliedPhysicalSwap) => void;
 }
 
 export interface SealedBuilderProps {
+  readonly botChoice?: ReactNode;
   readonly build: SealedBuild;
   /** Undo and redo over this deck's edits (`../deck/edit-history.ts`); absent draws neither. */
   readonly history?: EditHistoryControls;
+  /** Atomically applies a 1-for-1 swap proposed in the Compare a swap panel. */
+  readonly onApplySwap?: (swap: AppliedDslSwap) => void;
   readonly deck: ManualDeck;
   readonly onToggle: (index: number) => void;
+  readonly onAdd?: (indexes: readonly number[]) => void;
   readonly onSuggest: () => void;
   readonly onClear: () => void;
   /** Adds (+1) or cuts (-1) one basic of a color. */
@@ -167,6 +171,8 @@ export interface SealedBuilderProps {
   readonly onSuggestBasics: () => void;
   /** Starts the game. Enabled only when the deck is legal. */
   readonly onPlay: () => void;
+  /** Returns to the Play/Sealed landing screen when hosted on a touch screen whose shell bar is hidden. */
+  readonly onBack?: () => void;
   /**
    * The seed this pool was opened from, shown so the game has a name.
    *
@@ -257,7 +263,7 @@ export const DECK_LABEL = 'Your deck';
  * sealed pane could reach it: the pool is what the suggestion did not play, and
  * the suggestion never plays all of it. A facet can empty it in one press.
  */
-export const EMPTY_SEALED_DECK_NOTE = 'No cards yet. Click a card in the pool to play it.';
+export const EMPTY_SEALED_DECK_NOTE = 'No cards in deck.';
 
 /** Names the cards region inside the deck pane, apart from the pane's own heading. */
 export const DECK_CARDS_LABEL = 'Cards in your deck';
@@ -270,10 +276,10 @@ export function returnToPoolLabel(name: string): string {
 /** Drops the selection without moving anything. */
 export const CLEAR_SELECTION_LABEL = 'Clear selection';
 
-export const EMPTY_SEALED_FILTER_NOTE = 'No card outside your deck matches the colors you have chosen.';
+export const EMPTY_SEALED_FILTER_NOTE = 'No matching cards.';
 
 /** The other way a pool empties, and it is a report rather than a dead end. */
-export const EMPTY_SEALED_POOL_NOTE = 'Every card in this pool is in the deck.';
+export const EMPTY_SEALED_POOL_NOTE = 'Pool empty.';
 
 /**
  * Names the fact carrying the seed, so a test can read it back.
@@ -286,15 +292,6 @@ export const EMPTY_SEALED_POOL_NOTE = 'Every card in this pool is in the deck.';
  * looking for it.
  */
 export const SEED_LABEL = GAME_ID_LABEL;
-
-function counter(label: string, value: string): ReactElement {
-  return createElement(
-    'span',
-    { key: label, className: 'mtg-fact' },
-    createElement('span', { className: 'mtg-fact__label' }, label),
-    createElement('span', { className: 'mtg-fact__value' }, value),
-  );
-}
 
 /**
  * One face, and the copies of it this pane is showing.
@@ -316,6 +313,9 @@ function poolCard(
   mode: DeckViewMode,
   artFor: PositionArt | undefined,
   foils: ReadonlySet<number> | null,
+  selection?: ReadonlySet<string>,
+  onActivate?: (index: number) => void,
+  onMenu?: (index: number) => void,
 ): ReactElement {
   const index = indexes[0];
   if (index === undefined) throw new Error('a card group with no copies in it');
@@ -326,7 +326,7 @@ function poolCard(
     card,
     size: cardDensity(mode),
     art: artFor?.(card) ?? null,
-    selected: chosen,
+    selected: selection?.has(String(index)) ?? chosen,
     // Omitted where the pool took no measurement or the setting is off, which
     // is the third state `../../card/anatomy.ts` argues for: a face with no
     // `data-foil` on it is a face nobody asked the question of.
@@ -335,6 +335,8 @@ function poolCard(
     onSelect: (): void => {
       onToggle(index);
     },
+    ...(onActivate === undefined ? {} : { onActivate: (): void => onActivate(index) }),
+    ...(onMenu === undefined ? {} : { onMenu: (): void => onMenu(index) }),
   });
   return createElement(
     'div',
@@ -419,6 +421,10 @@ function cardPane(props: {
   readonly mode: DeckViewMode;
   readonly grouping: Grouping;
   readonly onToggle: (index: number) => void;
+  readonly selection?: ReadonlySet<string>;
+  readonly onActivate?: (index: number) => void;
+  readonly onMenu?: (index: number) => void;
+  readonly compactPitch?: boolean;
   /** What the pane says when it holds nothing. Required, so no call site forgets one. */
   readonly empty: string;
   readonly artFor?: PositionArt;
@@ -440,17 +446,6 @@ function cardPane(props: {
       createElement('p', { className: 'mtg-prompt__explain' }, props.empty),
     );
   }
-  // Compact draws name strips, the way `poolStrips` does one file over
-  // (`mtg-eeqnj`). Only the pool pane ever reaches this branch with a
-  // non-empty list: the deck pane's own call above returns at the empty
-  // check, since it is only used for its empty state. One strip per position,
-  // uncollapsed even where the full-density face above would merge two
-  // ordinary copies under an `x2` -- a strip is already a grabbable object
-  // per copy, which is the deck pane's own grammar (`../deck/strips.ts`'s docblock),
-  // so a card dealt three times draws three strips rather than one tile
-  // wearing a count. `foil` still rides along per position, the same fact
-  // `poolCard`'s face carries below, so a foil copy still says so once it has
-  // no picture to say it with.
   if (props.mode !== 'full') {
     return createElement(StripColumns<number>, {
       groups: sealedGroups(props.build, props.indexes, props.grouping),
@@ -462,15 +457,37 @@ function cardPane(props: {
           ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
         };
       },
-      density: 'compact',
-      // A click is the pane's whole move -- toggling a pool position into the
-      // deck -- the same as the full-density face's own `onSelect` above.
-      // There is no second gesture to protect here, so no `onActivate` or
-      // `onMenu` is passed.
+      density: 'full',
+      wrap: true,
+      ...(props.compactPitch === true ? { compactPitch: true } : {}),
+      ...(props.selection === undefined
+        ? {}
+        : {
+            selectedKeys: new Set([...props.selection].map((key) => `pool-${key}#1`)),
+          }),
       onSelect: (strip: Strip<number>): void => {
         props.onToggle(strip.member);
       },
+      onActivate: (strip): void => props.onActivate?.(strip.member),
+      ...(props.onMenu === undefined
+        ? {}
+        : { onMenu: (strip: Strip<number>): void => props.onMenu?.(strip.member) }),
       label: props.label,
+      renderFace: (index, gestures) => {
+        const card = props.build.pool[index];
+        if (card === undefined) throw new Error(`sealed pool has no card at index ${String(index)}`);
+        return createElement(Card, {
+          card,
+          size: 'full',
+          art: props.artFor?.(card) ?? null,
+          deferArt: true,
+          selected: gestures.selected,
+          ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
+          onSelect: gestures.onSelect,
+          ...(gestures.onActivate === undefined ? {} : { onActivate: gestures.onActivate }),
+          ...(gestures.onMenu === undefined ? {} : { onMenu: gestures.onMenu }),
+        });
+      },
     });
   }
   // Both densities, one arrangement, which is `../deck/ConstructedBuilder.ts`'s
@@ -489,7 +506,17 @@ function cardPane(props: {
     label: props.label,
     faces: (group) =>
       byCard(props.build, group.members, props.foils).map((copies) =>
-        poolCard(props.build, copies, props.onToggle, props.mode, props.artFor, props.foils),
+        poolCard(
+          props.build,
+          copies,
+          props.onToggle,
+          props.mode,
+          props.artFor,
+          props.foils,
+          props.selection,
+          props.onActivate,
+          props.onMenu,
+        ),
       ),
   });
 }
@@ -538,6 +565,8 @@ function deckStrips(props: {
   readonly selectedKey: string | undefined;
   readonly onSelect: (strip: Strip<number>) => void;
   readonly onToggle: (index: number) => void;
+  readonly onMenu?: (index: number) => void;
+  readonly compactPitch?: boolean;
   readonly artFor?: PositionArt;
 }): ReactElement {
   const cardAt = (index: number): DslCard => {
@@ -554,7 +583,10 @@ function deckStrips(props: {
       // other callers hold a card and could not answer this.
       ...(props.foils === null ? {} : { foil: props.foils.has(index) }),
     }),
-    density: cardDensity(props.density),
+    density: 'full',
+    unstacked: props.density === 'full',
+    wrap: true,
+    ...(props.compactPitch === true ? { compactPitch: true } : {}),
     selectedKey: props.selectedKey,
     onSelect: props.onSelect,
     // The one move this pane has. There is no reverse of it here — a card in
@@ -563,6 +595,9 @@ function deckStrips(props: {
     onActivate: (strip: Strip<number>): void => {
       props.onToggle(strip.member);
     },
+    ...(props.onMenu === undefined
+      ? {}
+      : { onMenu: (strip: Strip<number>): void => props.onMenu?.(strip.member) }),
     label: DECK_CARDS_LABEL,
     renderFace: (index: number, gestures: StripFaceGestures) =>
       createElement(Card, {
@@ -655,6 +690,8 @@ function physicalCards<CardType>(props: {
   readonly selectedId?: string;
   readonly onInspect: (card: PreparedPoolCard<CardType>) => void;
   readonly onToggle: (physicalId: string) => void;
+  readonly selection?: ReadonlySet<string>;
+  readonly onActivate?: (physicalId: string) => void;
   readonly empty: string;
 }): ReactElement {
   if (props.cards.length === 0) {
@@ -664,9 +701,6 @@ function physicalCards<CardType>(props: {
       createElement('p', { className: 'mtg-prompt__explain' }, props.empty),
     );
   }
-  // Compact draws name strips, the way `physicalDeckStrips` already does for
-  // this format's deck pane (`mtg-eeqnj`). Only the pool pane ever reaches
-  // this branch with a non-empty list.
   if (props.mode !== 'full') {
     return createElement(StripColumns<PreparedPoolCard<CardType>>, {
       groups: physicalGroups(props.cards, props.presentation, props.grouping),
@@ -677,21 +711,31 @@ function physicalCards<CardType>(props: {
         colorIdentity: card.facts.colors.join(''),
         copies: 1,
       }),
-      density: 'compact',
-      ...(props.selectedId === undefined ? {} : { selectedKey: `${props.selectedId}#1` }),
-      // Same two gestures the full-density face wires above: a click toggles
-      // the card into or out of the deck, and the right click (or the
-      // context-menu key) opens the inspect panel `onMenu`'s docblock argues
-      // for. `onActivate` absorbs the double click for the same reflow
-      // reason the face's own no-op does.
+      density: 'full',
+      wrap: true,
+      ...(props.selection === undefined
+        ? {}
+        : {
+            selectedKeys: new Set([...props.selection].map((key) => `${key}#1`)),
+          }),
       onSelect: (strip: Strip<PreparedPoolCard<CardType>>): void => {
         props.onToggle(strip.member.physicalId);
       },
-      onActivate: (): void => undefined,
+      onActivate: (strip): void => props.onActivate?.(strip.member.physicalId),
       onMenu: (strip: Strip<PreparedPoolCard<CardType>>): void => {
         props.onInspect(strip.member);
       },
       label: props.label,
+      renderFace: (card, gestures) =>
+        props.presentation.renderFace(card.payload, {
+          physicalId: card.physicalId,
+          size: 'full',
+          selected: gestures.selected,
+          deferArt: true,
+          onSelect: gestures.onSelect,
+          ...(gestures.onActivate === undefined ? {} : { onActivate: gestures.onActivate }),
+          ...(gestures.onMenu === undefined ? {} : { onMenu: gestures.onMenu }),
+        }),
     });
   }
   return createElement(CurveColumns<PreparedPoolCard<CardType>>, {
@@ -711,16 +755,12 @@ function physicalCards<CardType>(props: {
           props.presentation.renderFace(card.payload, {
             physicalId: card.physicalId,
             size: cardDensity(props.mode),
-            selected: props.selectedId === card.physicalId,
+            selected: props.selection?.has(card.physicalId) ?? props.selectedId === card.physicalId,
             deferArt: true,
             onSelect: (): void => {
               props.onToggle(card.physicalId);
             },
-            // Selection already moves this physical card. Keeping an activation
-            // handler makes Card consume the repeat click of a mouse double-click
-            // or touch repeat instead of applying the move to the card that
-            // reflows underneath the pointer.
-            onActivate: (): void => undefined,
+            onActivate: (): void => props.onActivate?.(card.physicalId),
             onMenu: (): void => props.onInspect(card),
           }),
         ),
@@ -747,7 +787,9 @@ function physicalDeckStrips<CardType>(props: {
       colorIdentity: card.facts.colors.join(''),
       copies: 1,
     }),
-    density: cardDensity(props.density),
+    density: 'full',
+    unstacked: props.density === 'full',
+    wrap: true,
     selectedKey: props.selectedKey,
     onSelect: props.onSelect,
     onActivate: (strip) => props.onToggle(strip.member.physicalId),
@@ -779,6 +821,9 @@ interface LimitedPaneView {
 
 interface LimitedPoolView extends LimitedPaneView {
   readonly filter: PoolFilter;
+  readonly selection: ReadonlySet<string>;
+  readonly onSelect: (key: string) => void;
+  readonly onAdd: (keys: readonly string[]) => void;
 }
 
 interface LimitedBuilderSurfaceProps {
@@ -795,6 +840,9 @@ interface LimitedBuilderSurfaceProps {
   readonly onSuggest: () => void;
   readonly onClear: () => void;
   readonly onPlay: () => void;
+  readonly onBack?: () => void;
+  readonly onAdd: (keys: readonly string[]) => void;
+  readonly touchQuick?: boolean;
   readonly offeredGroupings?: readonly Grouping[];
   readonly toolbarExtras?: ReactNode;
   readonly history?: EditHistoryControls;
@@ -807,6 +855,7 @@ interface LimitedBuilderSurfaceProps {
   readonly renderDeck: (view: LimitedPaneView) => ReactElement;
   readonly renderPool: (view: LimitedPoolView) => {
     readonly shown: number;
+    readonly keys: readonly string[];
     readonly body: ReactElement;
   };
   readonly head?: ReactNode;
@@ -817,8 +866,16 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
   const deckControls = usePaneControls('limited-deck', props.offeredGroupings, PANE_LIMITED_CARD_VIEWS);
   const poolControls = usePaneControls('limited-pool', props.offeredGroupings, PANE_LIMITED_CARD_VIEWS);
   const split = useBuilderSplit('sealed');
-  const pane = useBuilderPane();
+  const pane = useBuilderPane('pool');
   const [filter, setFilter] = useState<PoolFilter>(WHOLE_POOL);
+  const [poolSelection, setPoolSelection] = useState<ReadonlySet<string>>(new Set());
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsRef = useRef<ContainerNode | null>(null);
+  useDismissable({
+    open: detailsOpen,
+    within: (): ContainerNode | null => detailsRef.current,
+    onDismiss: (): void => setDetailsOpen(false),
+  });
   const deckView = {
     mode: deckControls.view.mode,
     grouping: deckControls.grouping.grouping,
@@ -827,38 +884,117 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
     mode: poolControls.view.mode,
     grouping: poolControls.grouping.grouping,
     filter,
+    selection: poolSelection,
+    onSelect: (key: string): void => {
+      setPoolSelection((current) => {
+        const next = new Set(current);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+    },
+    onAdd: (keys: readonly string[]): void => {
+      props.onAdd(keys);
+      setPoolSelection(new Set());
+    },
   } as const;
   const pool = props.renderPool(poolView);
+  const selectedPool = pool.keys.filter((key) => poolSelection.has(key));
   const summary = createElement(
     'div',
     { className: 'mtg-toolbar mtg-builder__bar' },
-    // The name of the screen, where the Constructed builder has kept it since
-    // `mtg-i8xl`. No `mtg-builder__counts` beside it: the deck pane's own note
-    // is `builderCountsLine` of the same counts, the two sat one band apart
-    // saying the same sentence, and `mtg-84703` is the reader asking for the
-    // duplicate's row back -- "the '40 of 40 cards - 14 creatures ...' doesnt
-    // need to be at the top it's fine to include next ot the Your deck portion
-    // only".
+    props.onBack === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-limited__back',
+            'aria-label': 'Back to Sealed',
+            onClick: props.onBack,
+          },
+          '‹ Sealed',
+        ),
     props.title === undefined
       ? null
       : createElement('h1', { className: 'mtg-page-title mtg-builder__title' }, props.title),
-    deckColorsIndicator(props.colors),
-    createElement(GameDetails, {
-      details: [
-        { term: GAME_SETUP_LABEL, value: props.contextNote },
-        { term: SEED_LABEL, value: props.seed },
-        ...(props.details ?? []),
-      ],
+    builderPaneSwitch({
+      state: pane,
+      deckLabel: DECK_LABEL,
+      poolLabel: props.poolLabel,
+      deckBadge: `${String(props.counts.cards)}/${String(props.counts.size)}`,
+      poolBadge: String(props.outside),
     }),
     createElement('span', { className: 'mtg-toolbar__spacer' }),
     props.history === undefined ? null : createElement(HistoryButtons, { controls: props.history }),
     createElement(
       'button',
-      { type: 'button', className: 'mtg-btn', onClick: props.onSuggest },
-      'Suggest a build',
+      {
+        type: 'button',
+        className: 'mtg-btn',
+        'aria-label': 'Suggest a build',
+        onClick: (): void => {
+          setDetailsOpen(false);
+          setPoolSelection(new Set());
+          props.onSuggest();
+        },
+      },
+      'Suggest',
     ),
-    createElement('button', { type: 'button', className: 'mtg-btn', onClick: props.onClear }, 'Clear'),
-    props.toolbarExtras ?? null,
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'mtg-btn',
+        onClick: (): void => {
+          setDetailsOpen(false);
+          setPoolSelection(new Set());
+          props.onClear();
+        },
+      },
+      'Clear',
+    ),
+    createElement(
+      'details',
+      {
+        ref: detailsRef,
+        className: 'mtg-limited__details',
+        open: detailsOpen,
+      },
+      createElement(
+        'summary',
+        {
+          onClick: (event: { preventDefault(): void }): void => {
+            event.preventDefault();
+            setDetailsOpen((was) => !was);
+          },
+        },
+        'Details',
+      ),
+      createElement(
+        'div',
+        { className: 'mtg-toolbar' },
+        createElement(GameDetails, {
+          details: [
+            { term: GAME_SETUP_LABEL, value: props.contextNote },
+            { term: SEED_LABEL, value: props.seed },
+            ...(props.details ?? []),
+          ],
+        }),
+        deckColorsIndicator(props.colors),
+        props.toolbarExtras ?? null,
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-limited__details-close',
+            'aria-label': 'Close details',
+            onClick: (): void => setDetailsOpen(false),
+          },
+          'Done',
+        ),
+      ),
+    ),
     createElement(
       'button',
       {
@@ -866,15 +1002,21 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
         className: 'mtg-btn',
         'data-variant': 'primary',
         disabled: !props.legal || props.playDisabled === true,
-        onClick: props.onPlay,
+        onClick: (): void => {
+          setDetailsOpen(false);
+          props.onPlay();
+        },
       },
       props.playLabel,
     ),
-    builderPaneSwitch({ state: pane, deckLabel: DECK_LABEL, poolLabel: props.poolLabel }),
   );
   const builder = createElement(
     'div',
-    { className: 'mtg-play mtg-builder' },
+    {
+      className: 'mtg-play mtg-builder',
+      'data-builder': 'limited',
+      'data-touch-quick': props.touchQuick === true ? 'true' : undefined,
+    },
     createElement(
       'div',
       { className: 'mtg-builder__above' },
@@ -897,8 +1039,15 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
           label: DECK_LABEL,
           note: builderCountsLine(props.counts),
           controls: deckControls,
-          actions: builderPaneExpansionControl({ state: pane, pane: 'deck', label: DECK_LABEL }),
-          above: props.deckAbove,
+          controlContent: createElement(
+            Fragment,
+            null,
+            // The split pane headers scroll on tablets; keep the expand/restore
+            // control above the organize, filter, and land controls in both panes.
+            builderPaneExpansionControl({ state: pane, pane: 'deck', label: DECK_LABEL }),
+            createElement(LimitedPaneControls, { pane: DECK_LABEL, controls: deckControls }),
+          ),
+          tools: createElement('div', { className: 'mtg-limited__deck-tools' }, props.deckAbove),
         },
         props.renderDeck(deckView),
       ),
@@ -909,21 +1058,62 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
           label: props.poolLabel,
           note: poolPaneNote(props.poolSize, props.outside),
           controls: poolControls,
-          actions: builderPaneExpansionControl({
-            state: pane,
-            pane: 'pool',
-            label: props.poolLabel,
-          }),
-          // On the pane's header row rather than a band under it (desktop UI
-          // review, item 6): the pool's cards start one band higher, and the
-          // header wraps it to a line of its own where the row is too narrow.
+          controlContent: createElement(
+            Fragment,
+            null,
+            builderPaneExpansionControl({ state: pane, pane: 'pool', label: props.poolLabel }),
+            createElement(
+              'div',
+              {
+                className: 'mtg-toolbar mtg-limited__pool-actions',
+                'data-has-selection': selectedPool.length > 0 ? 'true' : 'false',
+              },
+              createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn',
+                  'aria-label': 'Add selected',
+                  'data-variant': selectedPool.length > 0 ? 'primary' : undefined,
+                  disabled: selectedPool.length === 0,
+                  onClick: (): void => poolView.onAdd(selectedPool),
+                },
+                `Add ${String(selectedPool.length)}`,
+              ),
+              createElement(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn mtg-limited__select-shown',
+                  disabled: pool.keys.length === 0,
+                  onClick: (): void => setPoolSelection(new Set(pool.keys)),
+                },
+                'Select shown',
+              ),
+              selectedPool.length === 0
+                ? null
+                : createElement(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mtg-btn',
+                      onClick: (): void => setPoolSelection(new Set()),
+                    },
+                    'Deselect',
+                  ),
+            ),
+            createElement(LimitedPaneControls, { pane: props.poolLabel, controls: poolControls }),
+          ),
           tools: createElement(
             'div',
-            { className: 'mtg-toolbar mtg-deck__pane-tools', role: 'group', 'aria-label': 'Narrow the pool' },
+            {
+              className: 'mtg-toolbar mtg-deck__pane-tools mtg-limited__filters',
+              role: 'group',
+              'aria-label': 'Narrow the pool',
+            },
             ...poolFacetButtons({ filter, onFilter: setFilter }),
-            createElement('span', { className: 'mtg-toolbar__spacer' }),
-            counter('showing', `${String(pool.shown)}/${String(props.outside)}`),
             clearFilterButton({ filter, onFilter: setFilter }),
+            createElement('span', { role: 'status' }, `${String(pool.shown)}/${String(props.outside)}`),
           ),
         },
         pool.body,
@@ -940,6 +1130,9 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
   const offered = offeredGroupings(deckFacts);
   const [selectedStrip, setSelectedStrip] = useState<Strip<PreparedPoolCard<CardType>> | null>(null);
   const [inspected, setInspected] = useState<PreparedPoolCard<CardType> | null>(null);
+  const [sampleRequest, setSampleRequest] = useState<SampleHandOpenRequest | null>(null);
+  const inspectSeed = (seed: string, onThePlay: boolean): void =>
+    setSampleRequest((current) => ({ seed, onThePlay, nonce: (current?.nonce ?? 0) + 1 }));
   // Which face of the inspected card is turned up; the front again for the next card.
   const [turned, setTurned] = useState<{ readonly physicalId: string; readonly index: number } | null>(null);
   useEffect((): (() => void) | undefined => {
@@ -1020,8 +1213,14 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
       onSuggest: props.onSuggest,
       onClear: props.onClear,
       onPlay: props.onPlay,
+      onAdd: props.onAdd ?? ((keys): void => keys.forEach(props.onToggle)),
       offeredGroupings: offered,
-      toolbarExtras: props.toolbarExtras,
+      toolbarExtras: createElement(
+        Fragment,
+        null,
+        createElement(BotChoice, { engine: 'forge' }),
+        props.toolbarExtras,
+      ),
       ...(props.history === undefined ? {} : { history: props.history }),
       banner: props.banner,
       notices: problems,
@@ -1030,6 +1229,7 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
         null,
         createElement(BasicsPanel, {
           deck: basicCounts,
+          collapsible: true,
           chosen: true,
           onAdjustBasics: (color, delta): void => props.onAdjustBasic(BASIC_BY_COLOR[color], delta),
           onSuggestBasics: props.onSuggestBasics,
@@ -1052,7 +1252,17 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
               selected,
             }),
           ...(printingOf === undefined ? {} : { printingOf }),
+          openRequest: sampleRequest,
         }),
+        printingOf === undefined
+          ? null
+          : physicalSwapCompare({
+              deck,
+              seed: props.seed,
+              printingOf,
+              ...(props.onApplySwap === undefined ? {} : { onApplySwap: props.onApplySwap }),
+              onInspectSeed: inspectSeed,
+            }),
         selection === null
           ? null
           : deckSelectionBar({
@@ -1094,6 +1304,7 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
         });
         return {
           shown: shown.length,
+          keys: shown.map((card) => card.physicalId),
           body: physicalCards({
             cards: shown,
             label: poolLabel,
@@ -1102,7 +1313,9 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
             presentation,
             ...(inspected === null ? {} : { selectedId: inspected.physicalId }),
             onInspect: inspect,
-            onToggle: props.onToggle,
+            onToggle: view.onSelect,
+            selection: view.selection,
+            onActivate: (id): void => view.onAdd([id]),
             empty: outside.length === 0 ? EMPTY_SEALED_POOL_NOTE : EMPTY_SEALED_FILTER_NOTE,
           }),
         };
@@ -1142,9 +1355,14 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
 
 export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   const { build, deck } = props;
+  const touch = useCoarsePointer();
   // Which copy in the deck pane is under the outline. Transient and per pane;
   // `../DeckRoute.ts` argues why it never goes to storage.
   const [selected, setSelected] = useState<Strip<number> | null>(null);
+  const [inspected, setInspected] = useState<number | null>(null);
+  const [sampleRequest, setSampleRequest] = useState<SampleHandOpenRequest | null>(null);
+  const inspectSeed = (seed: string, onThePlay: boolean): void =>
+    setSampleRequest((current) => ({ seed, onThePlay, nonce: (current?.nonce ?? 0) + 1 }));
   // Every axis in both panes: a sealed pool is DSL cards, and a DSL card
   // carries a rarity. `offeredGroupings` is for the pane whose members cannot
   // answer that, which is a built artifact's over in `../DeckRoute.ts`.
@@ -1161,7 +1379,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   );
   // Indexed once per pool rather than per press: the haystack walks each card's
   // whole effect tree, and the color facets come off the same pass.
-  const entries = useMemo(() => indexPool(build.pool), [build.pool]);
+  const entries = useMemo(() => indexPool(build.pool, props.artFor ?? undefined), [build.pool, props.artFor]);
   const legal = deck.complete;
   const poolLabel = props.poolLabel ?? SEALED_POOL_LABEL;
   const chosenName = (index: number): string => {
@@ -1215,24 +1433,9 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   // copies of one card are two separate things to click.
   const outside = build.pool.map((_card, index) => index).filter((index) => !build.chosen.includes(index));
 
-  // Notes, not blockers. An over-size deck cannot start and says so; a color
-  // short of sources is a deck somebody may mean to play, so it is reported
-  // beside the buttons rather than in place of them.
-  const oversize = deck.deck.length - deck.config.deckSize;
-  const notes: readonly ReactElement[] = [
-    ...(oversize > 0
-      ? [
-          createElement(
-            'li',
-            { key: 'over' },
-            `${plural(oversize, 'card')} too many for a ${String(deck.config.deckSize)}-card deck.`,
-          ),
-        ]
-      : []),
-    ...deck.shortfalls.map((shortfall, index) =>
-      createElement('li', { key: `short-${String(index)}` }, shortfallNote(shortfall)),
-    ),
-  ];
+  const notes: readonly ReactElement[] = deck.shortfalls.map((shortfall, index) =>
+    createElement('li', { key: `short-${String(index)}` }, shortfallNote(shortfall)),
+  );
   const problems =
     notes.length === 0 ? null : createElement('ul', { className: 'mtg-play__notes' }, ...notes);
 
@@ -1241,102 +1444,176 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   // you go looking for, and this one answers a press.
   const keptLine =
     keptNote === null ? null : createElement('p', { className: 'mtg-page-note', role: 'status' }, keptNote);
-  return createElement(LimitedBuilderSurface, {
-    counts,
-    colors: deck.colors,
-    seed: props.seed,
-    contextNote: props.contextNote,
-    poolLabel,
-    poolSize: build.pool.length,
-    outside: outside.length,
-    legal,
-    playLabel,
-    onSuggest: props.onSuggest,
-    onClear: props.onClear,
-    onPlay: props.onPlay,
-    ...(props.history === undefined ? {} : { history: props.history }),
-    toolbarExtras: createElement(
-      Fragment,
-      null,
-      createElement(
-        'button',
-        {
-          type: 'button',
-          className: 'mtg-btn',
-          disabled: deck.deck.length === 0,
-          onClick: keep,
-        },
-        KEEP_DECK_LABEL,
+  const inspectedCard = inspected === null ? undefined : build.pool[inspected];
+  const inspectedInDeck = inspected !== null && build.chosen.includes(inspected);
+  return createElement(
+    Fragment,
+    null,
+    createElement(LimitedBuilderSurface, {
+      counts,
+      colors: deck.colors,
+      seed: props.seed,
+      contextNote: props.contextNote,
+      poolLabel,
+      poolSize: build.pool.length,
+      outside: outside.length,
+      legal,
+      playLabel,
+      onSuggest: props.onSuggest,
+      onClear: props.onClear,
+      onPlay: props.onPlay,
+      ...(props.onBack === undefined ? {} : { onBack: props.onBack }),
+      onAdd: (keys): void => {
+        const indexes = keys.map(Number);
+        if (props.onAdd !== undefined) props.onAdd(indexes);
+        else indexes.forEach(props.onToggle);
+      },
+      touchQuick: touch,
+      ...(props.history === undefined ? {} : { history: props.history }),
+      toolbarExtras: createElement(
+        Fragment,
+        null,
+        props.botChoice,
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            disabled: deck.deck.length === 0,
+            onClick: keep,
+          },
+          KEEP_DECK_LABEL,
+        ),
+        build.foils === null ? null : createElement(FoilControl, { state: foilPreference }),
       ),
-      build.foils === null ? null : createElement(FoilControl, { state: foilPreference }),
-    ),
-    banner: props.banner,
-    notices: createElement(Fragment, null, keptLine, problems),
-    deckAbove: createElement(
-      Fragment,
-      null,
-      createElement(BasicsPanel, {
-        deck,
-        chosen: build.basics !== null,
-        onAdjustBasics: props.onAdjustBasics,
-        onSuggestBasics: props.onSuggestBasics,
-      }),
-      dslSampleHand(deck.deck, props.seed),
-      selection === null
-        ? null
-        : deckSelectionBar({
-            strip: selection,
-            name: chosenName(selection.member),
-            onToggle: props.onToggle,
-            onClear: (): void => setSelected(null),
-          }),
-    ),
-    renderDeck: (view) =>
-      build.chosen.length > 0
-        ? deckStrips({
+      banner: props.banner,
+      notices: createElement(Fragment, null, keptLine, problems),
+      deckAbove: createElement(
+        Fragment,
+        null,
+        createElement(BasicsPanel, {
+          deck,
+          collapsible: true,
+          chosen: build.basics !== null,
+          onAdjustBasics: props.onAdjustBasics,
+          onSuggestBasics: props.onSuggestBasics,
+        }),
+        build.chosen.length > 0 && deck.lands.length === 0
+          ? createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn mtg-limited__auto-lands',
+                'data-variant': 'primary',
+                'aria-label': 'Auto-fill basic lands',
+                onClick: props.onSuggestBasics,
+              },
+              'Auto lands',
+            )
+          : null,
+        dslSampleHand(deck.deck, props.seed, sampleRequest),
+        dslSwapCompare({
+          build,
+          deck,
+          seed: props.seed,
+          ...(props.onApplySwap === undefined ? {} : { onApplySwap: props.onApplySwap }),
+          onInspectSeed: inspectSeed,
+        }),
+        selection === null
+          ? null
+          : deckSelectionBar({
+              strip: selection,
+              name: chosenName(selection.member),
+              onToggle: props.onToggle,
+              onClear: (): void => setSelected(null),
+            }),
+      ),
+      renderDeck: (view) =>
+        build.chosen.length > 0
+          ? deckStrips({
+              build,
+              indexes: build.chosen,
+              grouping: view.grouping,
+              density: view.mode,
+              foils,
+              selectedKey: touch ? undefined : selection?.key,
+              onSelect: touch
+                ? (strip): void => {
+                    props.onToggle(strip.member);
+                  }
+                : setSelected,
+              onToggle: props.onToggle,
+              onMenu: (index): void => setInspected(index),
+              compactPitch: touch,
+              ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+            })
+          : cardPane({
+              build,
+              indexes: build.chosen,
+              label: DECK_CARDS_LABEL,
+              empty: EMPTY_SEALED_DECK_NOTE,
+              mode: view.mode,
+              grouping: view.grouping,
+              onToggle: props.onToggle,
+              onMenu: (index): void => setInspected(index),
+              compactPitch: touch,
+              foils,
+              ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+            }),
+      renderPool: (view) => {
+        const shown = outside.filter((index) => {
+          const entry = entries[index];
+          return entry !== undefined && admits(entry, view.filter);
+        });
+        return {
+          shown: shown.length,
+          keys: shown.map(String),
+          body: cardPane({
             build,
-            indexes: build.chosen,
-            grouping: view.grouping,
-            density: view.mode,
-            foils,
-            selectedKey: selection?.key,
-            onSelect: setSelected,
-            onToggle: props.onToggle,
-            ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-          })
-        : cardPane({
-            build,
-            indexes: build.chosen,
-            label: DECK_CARDS_LABEL,
-            empty: EMPTY_SEALED_DECK_NOTE,
+            indexes: shown,
+            label: poolLabel,
+            empty: outside.length === 0 ? EMPTY_SEALED_POOL_NOTE : EMPTY_SEALED_FILTER_NOTE,
             mode: view.mode,
             grouping: view.grouping,
-            onToggle: props.onToggle,
+            onToggle: touch
+              ? (index): void => view.onAdd([String(index)])
+              : (index): void => view.onSelect(String(index)),
+            ...(touch ? {} : { selection: view.selection }),
+            onActivate: (index): void => view.onAdd([String(index)]),
+            onMenu: (index): void => setInspected(index),
+            compactPitch: touch,
             foils,
             ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
           }),
-    renderPool: (view) => {
-      const shown = outside.filter((index) => {
-        const entry = entries[index];
-        return entry !== undefined && admits(entry, view.filter);
-      });
-      return {
-        shown: shown.length,
-        body: cardPane({
-          build,
-          indexes: shown,
-          label: poolLabel,
-          empty: outside.length === 0 ? EMPTY_SEALED_POOL_NOTE : EMPTY_SEALED_FILTER_NOTE,
-          mode: view.mode,
-          grouping: view.grouping,
-          onToggle: props.onToggle,
-          foils,
-          ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-        }),
-      };
-    },
-    head: props.head,
-    ...(props.title === undefined ? {} : { title: props.title }),
-    ...(props.details === undefined ? {} : { details: props.details }),
-  });
+        };
+      },
+      head: props.head,
+      ...(props.title === undefined ? {} : { title: props.title }),
+      ...(props.details === undefined ? {} : { details: props.details }),
+    }),
+    inspected !== null && inspectedCard !== undefined
+      ? createElement(FullCardView, {
+          card: {
+            key: `sealed-${String(inspected)}`,
+            card: inspectedCard,
+            art: props.artFor?.(inspectedCard) ?? null,
+          },
+          phone: touch,
+          onClose: (): void => setInspected(null),
+          controls: createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              'data-variant': 'primary',
+              onClick: (): void => {
+                props.onToggle(inspected);
+                setInspected(null);
+              },
+            },
+            inspectedInDeck ? 'Remove from deck' : 'Add to deck',
+          ),
+        })
+      : null,
+  );
 }

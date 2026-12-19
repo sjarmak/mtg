@@ -47,7 +47,7 @@ const ZONE_SET = {
   hand: true,
   library: true,
   stack: true,
-} as const satisfies Readonly<Record<Exclude<ZoneId, 'command'>, true>>;
+} as const satisfies Readonly<Record<Exclude<ZoneId, 'command' | 'landStation'>, true>>;
 const ZONE_IDS = Object.freeze(Object.keys(ZONE_SET) as ZoneId[]);
 const CARD_BASE_FEATURES = 12;
 const EFFECT_BUCKETS = 12;
@@ -85,20 +85,36 @@ const ACTION_TYPE_SET = {
   chooseEntryCounterPermanent: true,
   chooseEntryOptionalCounter: true,
   chooseEntryPayLife: true,
+  chooseEntryLandSacrifice: true,
   chooseEntryPlayer: true,
+  chooseEntryCreatureType: true,
+  chooseEntryBasicLandType: true,
   chooseEntryTimestampNext: true,
   chooseFromBattlefield: true,
+  chooseSoulbondPair: true,
   chooseFromGraveyard: true,
   chooseFromRevealedHand: true,
   chooseManaColor: true,
   chooseNamedZoneExile: true,
   chooseOpeningHandAction: true,
+  chooseOptionalSacrifice: true,
   choosePermanentToUntap: true,
   choosePluralTarget: true,
   choosePopulateToken: true,
   chooseProliferate: true,
   chooseSearchDestination: true,
   chooseSpellTargets: true,
+  chooseProtectionColor: true,
+  chooseBasicLandType: true,
+  chooseGrantKeyword: true,
+  chooseDredge: true,
+  chooseDamageSource: true,
+  chooseTapOrUntap: true,
+  adjustCounterKind: true,
+  payEnergy: true,
+  payXReveal: true,
+  crewVehicle: true,
+  chooseLinkedExileCreature: true,
   chooseTopLibraryPile: true,
   chooseTriggerMode: true,
   chooseTriggerTargets: true,
@@ -116,19 +132,43 @@ const ACTION_TYPE_SET = {
   passPriority: true,
   playLand: true,
   sacrificePermanent: true,
+  choosePermanentToKeep: true,
+  assignPermanentToPile: true,
+  chooseSacrificePile: true,
   scry: true,
   surveil: true,
   searchLibrary: true,
   selectFromTopLibrary: true,
   separateTopLibraryPiles: true,
+  answerResolutionChoice: true,
 } as const satisfies Readonly<
-  Record<Exclude<ActionType, 'chooseCommanderReturn' | 'chooseTopLibraryShuffle'>, true>
+  Record<
+    Exclude<
+      ActionType,
+      | 'activateMomir'
+      | 'activateJhoira'
+      | 'answerMiracleReveal'
+      | 'chooseCommanderReturn'
+      | 'chooseExert'
+      | 'chooseTopLibraryShuffle'
+      | 'chooseTriggerNext'
+      | 'suspendCard'
+      | 'foretellCard'
+      | 'castMorph'
+      | 'turnFaceUp'
+      | 'unlockDoor'
+      | 'activateNinjutsu'
+      | 'answerEntryRevealSubtype'
+    >,
+    true
+  >
 >;
 const ACTION_TYPES = Object.freeze(Object.keys(ACTION_TYPE_SET) as ActionType[]);
 export const LEARNED_ACTION_TYPES: readonly ActionType[] = ACTION_TYPES;
 type DecisionKind = Decision['kind'];
 const DECISION_KIND_SET = {
   battlefieldChoice: true,
+  soulbondPair: true,
   cardName: true,
   damagePrevention: true,
   damageAllocation: true,
@@ -142,7 +182,10 @@ const DECISION_KIND_SET = {
   entryCounter: true,
   entryOptionalCounter: true,
   entryPayLife: true,
+  entryLandSacrifice: true,
   entryPlayer: true,
+  entryCreatureType: true,
+  entryBasicLandType: true,
   entryTimestampOrder: true,
   freeCast: true,
   graveyardChoice: true,
@@ -153,12 +196,25 @@ const DECISION_KIND_SET = {
   mulligan: true,
   namedZoneExile: true,
   openingHandAction: true,
+  optionalSacrifice: true,
   optionalTrigger: true,
   orderAttackers: true,
   orderBlockers: true,
   permanentSacrifice: true,
+  permanentToKeep: true,
+  permanentPiles: true,
   permanentUntap: true,
   populate: true,
+  tapOrUntap: true,
+  adjustCounterKind: true,
+  payEnergy: true,
+  payXReveal: true,
+  linkedExileCreature: true,
+  protectionColor: true,
+  basicLandType: true,
+  grantKeyword: true,
+  dredge: true,
+  damageSource: true,
   pluralTargets: true,
   priority: true,
   proliferate: true,
@@ -169,13 +225,27 @@ const DECISION_KIND_SET = {
   searchLibrary: true,
   spellTargets: true,
   topLibraryOrder: true,
+  resolutionChoice: true,
   topLibraryPartition: true,
   topLibraryPile: true,
   topLibrarySelect: true,
   triggerMode: true,
   triggerTargets: true,
   unless: true,
-} as const satisfies Readonly<Record<Exclude<DecisionKind, 'commanderReturn' | 'topLibraryShuffle'>, true>>;
+} as const satisfies Readonly<
+  Record<
+    Exclude<
+      DecisionKind,
+      | 'commanderReturn'
+      | 'entryRevealSubtype'
+      | 'exertChoice'
+      | 'miracleReveal'
+      | 'topLibraryShuffle'
+      | 'triggerOrder'
+    >,
+    true
+  >
+>;
 const DECISION_KINDS = Object.freeze(Object.keys(DECISION_KIND_SET) as DecisionKind[]);
 const ACTION_SOURCE_OFFSET = DECISION_KINDS.length + ACTION_TYPES.length;
 const ACTION_ARRAY_OFFSET = ACTION_SOURCE_OFFSET + CARD_FEATURES;

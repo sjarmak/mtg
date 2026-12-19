@@ -33,6 +33,13 @@
  *
  * jsdom performs no layout, so none of 2 to 5 is measurable there; the harness
  * is `../support/chrome.ts`. Claim 1 is text and runs everywhere.
+ *
+ * Loaded hand regressions, at 1180x820, 820x1180 and 1024x768:
+ *
+ * | state | before | after |
+ * | --- | --- | --- |
+ * | long title, no whole rules line | hidden paper exposes frame | visible paper, hidden partial text |
+ * | 56px thumbnail, strip below art/type | 20.48px | at most 5px trim |
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -49,6 +56,7 @@ import { uiStyleSheet } from '../../src/styles/index';
 import { PHONE_MAX_REM } from '../../src/styles/mobile';
 import { THREE_COLUMN_MIN_WIDTH_PX } from '../../src/styles/board/geometry';
 import { browserIt, launchChrome, measurePage, shutdownChrome } from '../support/chrome';
+import { livePage } from '../support/live-page';
 
 /** The neutral example set, so this file exports with the rest of the lab. */
 const SPELLS = [
@@ -175,6 +183,124 @@ function floorRule(): {
 const TOLERANCE_PX = 0.1;
 
 describe('the hand-face floor reaches the upright tablet and stops there', () => {
+  browserIt(
+    'keeps paper under a loaded hand illustration when no whole rules line fits',
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'mtg-hand-paper-'));
+      const file = join(directory, 'board.html');
+      const entry = new URL('./live-hand-draw-entry.ts', import.meta.url).pathname;
+      await writeFile(file, await livePage(entry, 'Loaded hand paper'), 'utf8');
+      const chrome = await launchChrome(join(directory, 'chrome'));
+      try {
+        for (const [width, height] of [
+          [1180, 820],
+          [820, 1180],
+          [1024, 768],
+          [844, 390],
+        ] as const) {
+          const phone = height === 390;
+          const reading = (await measurePage(
+            chrome.client,
+            file,
+            width,
+            height,
+            `(async () => {
+            const faces = [...document.querySelectorAll('.mtg-slot[data-slot=hand] > .mtg-card')];
+            // Synthetic loaded-art geometry, independent of the local art cache.
+            for (const face of faces) {
+              face.querySelector('.mtg-art').dataset.artState = 'ready';
+              face.querySelector('.mtg-card__name').textContent = 'Sentinel of the Far Northern Mountain Watch';
+              const rules = face.querySelector('[data-region=rules]');
+              rules.style.blockSize = '3px';
+              rules.style.flex = 'none';
+            }
+            await document.fonts.ready;
+            const deadline = performance.now() + 2000;
+            while (faces.some(face => face.querySelector('[data-region=rules]').style.getPropertyValue('--rules-visibility') !== 'hidden') && performance.now() < deadline) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+            return faces.map(face => {
+              const rules = face.querySelector('[data-region=rules]');
+              return {
+                height: rules.getBoundingClientRect().height,
+                visibility: getComputedStyle(rules).visibility,
+                textVisibility: getComputedStyle(rules.querySelector('.mtg-card__rules-lines')).visibility,
+                fittedVisibility: rules.style.getPropertyValue('--rules-visibility'),
+              };
+            });
+          })()`,
+            'loaded hand paper',
+            'body[data-drawn=true]',
+            true,
+            { pointer: 'coarse' },
+          )) as unknown as readonly {
+            readonly height: number;
+            readonly visibility: string;
+            readonly textVisibility: string;
+            readonly fittedVisibility: string;
+          }[];
+          expect(reading.length).toBeGreaterThan(0);
+          for (const face of reading) {
+            if (phone) {
+              expect(face.height, 'the phone hand face has no rules box').toBe(0);
+              continue;
+            }
+            expect(face.height).toBeGreaterThan(0);
+            expect(face.fittedVisibility, 'a short rules panel leaves no whole line').toBe('hidden');
+            expect(face.visibility, 'paper must not become a thick identity-color border').toBe('visible');
+            expect(face.textVisibility, 'a partial line must stay hidden').toBe('hidden');
+          }
+          const thumbnails = await measurePage(
+            chrome.client,
+            file,
+            width,
+            height,
+            `(() => {
+            return [...document.querySelectorAll('.mtg-slot[data-slot=hand]')].map(slot => {
+              // Combat and an open Info panel can leave a thumbnail-sized hand
+              // even on a full-height tablet. Exercise that size on both axes.
+              slot.style.cssText = 'width:56px!important;min-width:56px!important;max-width:56px!important;height:78.22px!important;min-height:0!important';
+              const face = slot.querySelector('.mtg-card');
+              const art = face.querySelector('.mtg-art');
+              art.dataset.artState = 'ready';
+              const style = getComputedStyle(art);
+              return {
+                artRatio: parseFloat(style.width) / parseFloat(style.height),
+                rulesHeight: face.querySelector('[data-region=rules]').getBoundingClientRect().height,
+                pastTrim: art.getBoundingClientRect().bottom - face.getBoundingClientRect().bottom,
+              };
+            });
+          })()`,
+            'tablet hand thumbnails',
+            'body[data-drawn=true]',
+            true,
+            { pointer: 'coarse' },
+          );
+          for (const thumbnail of thumbnails as unknown as readonly {
+            artRatio: number;
+            rulesHeight: number;
+            pastTrim: number;
+          }[]) {
+            if (phone) {
+              expect(thumbnail.rulesHeight, 'phone thumbnail has no rules box').toBe(0);
+              expect(thumbnail.pastTrim, 'phone art fills the face below the title').toBeGreaterThanOrEqual(
+                -4,
+              );
+            } else {
+              expect(thumbnail.artRatio, 'standard thumbnail art').toBeCloseTo(578 / 380, 1);
+              expect(thumbnail.rulesHeight, 'rules paper remains under thumbnail art').toBeGreaterThan(0);
+            }
+            expect(thumbnail.pastTrim, 'thumbnail art stays inside its trim').toBeLessThanOrEqual(0);
+          }
+        }
+      } finally {
+        await shutdownChrome(chrome);
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   it('names a band between the phone and the three-column table', () => {
     const rule = floorRule();
 

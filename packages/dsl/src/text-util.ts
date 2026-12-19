@@ -17,13 +17,42 @@ const NUMBER_WORDS: Readonly<Record<number, string>> = {
   8: 'eight',
   9: 'nine',
   10: 'ten',
+  11: 'eleven',
+  12: 'twelve',
+  13: 'thirteen',
+  14: 'fourteen',
+  15: 'fifteen',
+  16: 'sixteen',
+  17: 'seventeen',
+  18: 'eighteen',
+  19: 'nineteen',
   20: 'twenty',
 };
 
+const TENS_WORDS: readonly string[] = [
+  '',
+  '',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+];
+
 /** Card/token counts with source-attested word forms; other numbers remain digits. */
 export function numberWord(n: number): string {
-  const word = Number.isInteger(n) && n >= 0 ? NUMBER_WORDS[n] : undefined;
-  return word ?? String(n);
+  if (!Number.isInteger(n) || n < 0) return String(n);
+  const word = NUMBER_WORDS[n];
+  if (word !== undefined) return word;
+  if (n > 20 && n < 100) {
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
+    return ones === 0 ? TENS_WORDS[tens]! : `${TENS_WORDS[tens]}-${NUMBER_WORDS[ones]}`;
+  }
+  return String(n);
 }
 
 /** Numbers whose spoken form starts with a vowel take "an". */
@@ -53,7 +82,7 @@ export function withArticle(word: string): string {
 
 /** The article alone, for callers that build the noun phrase themselves. */
 export function articleForWord(word: string): string {
-  return /^[aeiou]/i.test(word) ? 'an' : 'a';
+  return /^[aeiou]/i.test(word) && !/^uni[cfoqstv]/i.test(word) ? 'an' : 'a';
 }
 
 /**
@@ -224,6 +253,26 @@ export function mayClause(sentence: string, cardName: string): string {
   if (sentence.startsWith(targetPlayerMills)) {
     return `you may have target player mill ${sentence.slice(targetPlayerMills.length)}`;
   }
+  const targetPlayerLoses = 'Target player loses ';
+  if (sentence.startsWith(targetPlayerLoses)) {
+    return `you may have target player lose ${sentence.slice(targetPlayerLoses.length)}`;
+  }
+  const thatPlayerLoses = 'That player loses ';
+  if (sentence.startsWith(thatPlayerLoses)) {
+    return `you may have that player lose ${sentence.slice(thatPlayerLoses.length)}`;
+  }
+  const groupAction = /^((?:[A-Z][a-z]+ )?[Cc]reatures you control|[A-Z][a-z]+ you control) (gain|get) /u.exec(
+    sentence,
+  );
+  if (groupAction !== null) {
+    const subject = groupAction[1]!.startsWith('Creatures ')
+      ? `c${groupAction[1]!.slice(1)}`
+      : groupAction[1]!;
+    return `you may have ${subject} ${groupAction[2]} ${sentence.slice(groupAction[0].length)}`;
+  }
+  const becomes = `${cardName.charAt(0).toUpperCase()}${cardName.slice(1)} becomes `;
+  if (sentence.startsWith(becomes))
+    return `you may have ${cardName} become ${sentence.slice(becomes.length)}`;
   const you = 'You ';
   if (sentence.startsWith(you)) return `you may ${sentence.slice(you.length)}`;
   return `you may ${asClause(sentence, cardName)}`;

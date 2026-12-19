@@ -1,13 +1,19 @@
-import type { Effect, TargetedEffect } from '@mtg/dsl';
+import type { Effect, TargetedEffect, TargetSpec } from '@mtg/dsl';
 import {
   canonicalJson,
   hasTarget,
   isLiteralAmount,
   isMultipleTargetSpec,
   isTargetedFight,
+  targetCountChosenX,
+  targetCountDevotionOf,
   targetCountOf,
   targetMinimumOf,
+  targetsAnyNumber,
+  targetsChosenX,
 } from '@mtg/dsl';
+import { devotionAmount } from './amount-evaluation';
+import type { ObjectId, PlayerId } from './ids';
 import { survivingMultipleTargets } from './effects';
 import type { ProtectionSource } from './keyword-abilities';
 import { multipleTargetCandidates } from './target-choices';
@@ -18,9 +24,19 @@ export interface PluralChoice {
   readonly damageAllocations: DamageAllocations;
 }
 
-/** A side-channel target tuple: homogeneous counted targets or an ordered fight pair. */
+function isMoveCounterPair(effect: Effect): boolean {
+  return effect.kind === 'moveCounter' && effect.destination === 'otherTargetSameController';
+}
+
+/** A side-channel target tuple: homogeneous counted targets, ordered fight pair, or player + graveyard cards. */
 export function isPluralTargetEffect(effect: Effect): effect is TargetedEffect {
-  return (hasTarget(effect) && isMultipleTargetSpec(effect.target)) || isTargetedFight(effect);
+  return (
+    (hasTarget(effect) && isMultipleTargetSpec(effect.target)) ||
+    isTargetedFight(effect) ||
+    isMoveCounterPair(effect) ||
+    effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary' ||
+    effect.kind === 'dealDamageToTargetAndControlledCreature'
+  );
 }
 
 export type PluralStage =
@@ -44,9 +60,18 @@ export function shouldStagePluralTargets(
   return hasPluralTargets(effects) && multiTargets === undefined && damageAllocations === undefined;
 }
 
-function allocationTotal(effect: Effect): number | null {
-  if (effect.kind !== 'dealDamage' || effect.division?.kind !== 'asYouChoose') return null;
-  return isLiteralAmount(effect.amount) ? effect.amount : null;
+export function allocationTotal(effect: Effect, x?: number | null): number | null {
+  if (effect.kind === 'dealDamage' && effect.division?.kind === 'asYouChoose') {
+    if (isLiteralAmount(effect.amount)) return effect.amount;
+    if (effect.amount.kind === 'chosenX') return Math.max(0, x ?? 0);
+    return null;
+  }
+  if (effect.kind === 'putCounters' && effect.division?.kind === 'asYouChoose') {
+    if (isLiteralAmount(effect.count)) return effect.count;
+    if (effect.count.kind === 'chosenX') return Math.max(0, x ?? 0);
+    return null;
+  }
+  return null;
 }
 
 export function nextPluralStage(
@@ -58,7 +83,7 @@ export function nextPluralStage(
     if (!pending.finishedTargetSlots.includes(index)) return { kind: 'targets', index };
   }
   for (const index of indexes) {
-    const total = allocationTotal(effects[index] as Effect);
+    const total = allocationTotal(effects[index] as Effect, pending.x);
     if (total === null) continue;
     const members = pending.multiTargets[index] ?? [];
     if ((pending.damageAllocations[index]?.length ?? 0) < members.length) {
@@ -68,10 +93,12 @@ export function nextPluralStage(
   return null;
 }
 
-function minimumMembers(effect: Effect): number {
-  if (isTargetedFight(effect)) return 2;
+function minimumMembers(effect: Effect, x?: number | null): number {
+  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1;
+  if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 1;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;
-  return Math.max(targetMinimumOf(effect.target), allocationTotal(effect) === null ? 0 : 1);
+  return pluralTargetMinimum(effect, x);
 }
 
 function minimumAllocation(total: number, count: number): readonly number[] {
@@ -84,23 +111,35 @@ export function minimumPluralChoice(
   effects: readonly Effect[],
   controller: 0 | 1,
   source: ProtectionSource,
+  x?: number | null,
 ): PluralChoice | null {
   let multiTargets: Readonly<Record<number, readonly Target[]>> = {};
   let damageAllocations: DamageAllocations = {};
   for (const index of pluralTargetIndexes(effects)) {
     const effect = effects[index] as Effect;
-    const count = minimumMembers(effect);
-    const members = isTargetedFight(effect)
-      ? [
-          multipleTargetCandidates(state, effect, controller, source, 0)[0],
-          multipleTargetCandidates(state, effect, controller, source, 1)[0],
-        ].filter((target): target is Target => target !== undefined)
-      : multipleTargetCandidates(state, effect, controller, source).slice(0, count);
+    const count = minimumMembers(effect, x);
+    let members: Target[];
+    if (isTargetedFight(effect) || isMoveCounterPair(effect)) {
+      const first = multipleTargetCandidates(state, effect, controller, source, 0)[0];
+      const second =
+        first === undefined
+          ? undefined
+          : multipleTargetCandidates(state, effect, controller, source, 1, [first])[0];
+      members = [first, second].filter((target): target is Target => target !== undefined);
+    } else {
+      members =
+        effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary' ||
+        effect.kind === 'dealDamageToTargetAndControlledCreature'
+          ? multipleTargetCandidates(state, effect, controller, source, 0).slice(0, 1)
+          : multipleTargetCandidates(state, effect, controller, source).slice(0, count);
+    }
     if (members.length !== count) return null;
     multiTargets = { ...multiTargets, [index]: members };
-    const total = allocationTotal(effect);
-    if (total !== null)
+    const total = allocationTotal(effect, x);
+    if (total !== null) {
+      if (count > total) return null;
       damageAllocations = { ...damageAllocations, [index]: minimumAllocation(total, count) };
+    }
   }
   return { multiTargets, damageAllocations };
 }
@@ -125,10 +164,16 @@ function validateAllocation(
   index: number,
   members: readonly Target[],
   allocations: readonly number[] | undefined,
+  x?: number | null,
 ): string | null {
-  const total = allocationTotal(effect);
+  const total = allocationTotal(effect, x);
   if (total === null)
     return allocations === undefined ? null : `effect ${String(index)} does not allocate damage`;
+  if (members.length === 0 && pluralTargetMinimum(effect, x) === 0) {
+    return allocations === undefined || allocations.length === 0
+      ? null
+      : `effect ${String(index)} needs one allocation per target`;
+  }
   if (allocations?.length !== members.length)
     return `effect ${String(index)} needs one allocation per target`;
   if (allocations.some((amount) => !Number.isSafeInteger(amount) || amount <= 0)) {
@@ -139,6 +184,20 @@ function validateAllocation(
     : `effect ${String(index)} damage allocations must total ${String(total)}`;
 }
 
+export function resolvedTargetCount(
+  state: GameState,
+  spec: TargetSpec,
+  controller: PlayerId,
+  x?: number | null,
+): number | null {
+  if (targetCountChosenX(spec)) return x ?? 0;
+  if (targetCountChosenX(spec)) return Math.max(0, x ?? 0);
+  const devotionColor = targetCountDevotionOf(spec);
+  if (devotionColor !== null) return devotionAmount(state, controller, devotionColor);
+  if (targetsChosenX(spec)) return Math.max(0, x ?? 0);
+  return targetCountOf(spec);
+}
+
 function validateMembers(
   state: GameState,
   effect: Effect,
@@ -146,22 +205,70 @@ function validateMembers(
   members: readonly Target[],
   controller: 0 | 1,
   source: ProtectionSource,
+  excludedOid?: ObjectId,
+  x?: number | null,
 ): string | null {
-  if (isTargetedFight(effect)) {
+  if (isTargetedFight(effect) || isMoveCounterPair(effect)) {
     if (members.length !== 2) return `effect ${String(index)} needs exactly two targets`;
+    if (
+      (isMoveCounterPair(effect) || (isTargetedFight(effect) && effect.target.distinct === true)) &&
+      canonicalJson(members[0]) === canonicalJson(members[1])
+    ) {
+      return `effect ${String(index)} repeats a target`;
+    }
     for (const [position, member] of members.entries()) {
       const candidates = new Set(
-        multipleTargetCandidates(state, effect, controller, source, position).map(canonicalJson),
+        multipleTargetCandidates(state, effect, controller, source, position, members).map(canonicalJson),
       );
       if (!candidates.has(canonicalJson(member))) return `illegal target for effect ${String(index)}`;
     }
     return null;
   }
+  if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') {
+    if (members.length < 1) return `effect ${String(index)} needs a target player`;
+    if (members.length > 1 + effect.upTo) return `effect ${String(index)} has too many targets`;
+    const playerCandidates = new Set(
+      multipleTargetCandidates(state, effect, controller, source, 0).map(canonicalJson),
+    );
+    if (!playerCandidates.has(canonicalJson(members[0]))) return `illegal target for effect ${String(index)}`;
+    const cards = members.slice(1);
+    if (new Set(cards.map(canonicalJson)).size !== cards.length) {
+      return `effect ${String(index)} repeats a target`;
+    }
+    const cardCandidates = new Set(
+      multipleTargetCandidates(state, effect, controller, source, 1, members, excludedOid).map(canonicalJson),
+    );
+    if (cards.some((card) => !cardCandidates.has(canonicalJson(card)))) {
+      return `illegal target for effect ${String(index)}`;
+    }
+    return null;
+  }
+  if (effect.kind === 'dealDamageToTargetAndControlledCreature') {
+    if (members.length < 1) return `effect ${String(index)} needs a target opponent or planeswalker`;
+    if (members.length > 2) return `effect ${String(index)} has too many targets`;
+    const firstCandidates = new Set(
+      multipleTargetCandidates(state, effect, controller, source, 0).map(canonicalJson),
+    );
+    if (!firstCandidates.has(canonicalJson(members[0]))) return `illegal target for effect ${String(index)}`;
+    if (members.length === 2) {
+      const creatureCandidates = new Set(
+        multipleTargetCandidates(state, effect, controller, source, 1, members).map(canonicalJson),
+      );
+      if (!creatureCandidates.has(canonicalJson(members[1]))) {
+        return `illegal target for effect ${String(index)}`;
+      }
+    }
+    return null;
+  }
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target))
     return `effect ${String(index)} is not plural`;
-  const maximum = targetCountOf(effect.target);
-  if (members.length < targetMinimumOf(effect.target)) return `effect ${String(index)} has too few targets`;
-  if (maximum !== null && members.length > maximum) return `effect ${String(index)} has too many targets`;
+  const maximum = resolvedTargetCount(state, effect.target, controller, x);
+  const total = allocationTotal(effect, x);
+  const effectiveMax =
+    maximum === null ? total : total === null ? maximum : Math.min(maximum, total);
+  if (members.length < pluralTargetMinimum(effect, x)) return `effect ${String(index)} has too few targets`;
+  if (effectiveMax !== null && members.length > effectiveMax)
+    return `effect ${String(index)} has too many targets`;
   if (new Set(members.map(canonicalJson)).size !== members.length)
     return `effect ${String(index)} repeats a target`;
   const candidates = new Set(multipleTargetCandidates(state, effect, controller, source).map(canonicalJson));
@@ -181,9 +288,23 @@ export function validatePluralTargets(
   damageAllocations: DamageAllocations | undefined,
   controller: 0 | 1,
   source: ProtectionSource,
+  excludedOid?: ObjectId,
+  x?: number | null,
 ): string | null {
   const indexes = pluralTargetIndexes(effects);
-  const allocations = indexes.filter((index) => allocationTotal(effects[index] as Effect) !== null);
+  const allocations = indexes.filter((index) => {
+    const effect = effects[index] as Effect;
+    if (allocationTotal(effect, x) === null) return false;
+    const members = multiTargets?.[index] ?? [];
+    return members.length > 0 || pluralTargetMinimum(effect, x) > 0;
+  });
+  const optionalEmptyAllocations = new Set(
+    indexes.filter((index) => {
+      const effect = effects[index] as Effect;
+      const members = multiTargets?.[index] ?? [];
+      return allocationTotal(effect, x) !== null && members.length === 0 && pluralTargetMinimum(effect, x) === 0;
+    }),
+  );
   const omitsOnlyOptionalTargets =
     multiTargets === undefined &&
     indexes.every((index) => {
@@ -191,44 +312,68 @@ export function validatePluralTargets(
       return (
         effect !== undefined &&
         !isTargetedFight(effect) &&
+        !isMoveCounterPair(effect) &&
+        effect.kind !== 'shuffleTargetCardsFromGraveyardIntoLibrary' &&
+        effect.kind !== 'dealDamageToTargetAndControlledCreature' &&
         hasTarget(effect) &&
-        targetMinimumOf(effect.target) === 0
+        pluralTargetMinimum(effect, x) === 0
       );
     });
   if (!omitsOnlyOptionalTargets) {
     const keyError = validateKeys(Object.keys(multiTargets ?? {}), indexes, 'multiTargets');
     if (keyError !== null) return keyError;
   }
-  const allocationKeyError = validateKeys(
-    Object.keys(damageAllocations ?? {}),
-    allocations,
-    'damageAllocations',
+  const actualAllocationKeys = Object.keys(damageAllocations ?? {}).filter(
+    (key) => !optionalEmptyAllocations.has(Number(key)),
   );
+  const allocationKeyError = validateKeys(actualAllocationKeys, allocations, 'damageAllocations');
   if (allocationKeyError !== null) return allocationKeyError;
   for (const index of indexes) {
     if (targets[index] !== null && targets[index] !== undefined) return `effect ${String(index)} is plural`;
     const effect = effects[index] as Effect;
     const members = multiTargets?.[index] ?? [];
-    const memberError = validateMembers(state, effect, index, members, controller, source);
+    const memberError = validateMembers(state, effect, index, members, controller, source, excludedOid, x);
     if (memberError !== null) return memberError;
-    const allocationError = validateAllocation(effect, index, members, damageAllocations?.[index]);
+    const allocationError = validateAllocation(effect, index, members, damageAllocations?.[index], x);
     if (allocationError !== null) return allocationError;
   }
   return null;
 }
 
-export function pluralTargetLimit(effect: Effect, candidateCount: number): number {
-  if (isTargetedFight(effect)) return 2;
+export function pluralTargetLimit(
+  state: GameState,
+  effect: Effect,
+  controller: PlayerId,
+  candidateCount: number,
+  x?: number | null,
+): number {
+  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1 + effect.upTo;
+  if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 2;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;
-  const targetLimit = targetCountOf(effect.target) ?? candidateCount;
-  const total = allocationTotal(effect);
+  const targetLimit = resolvedTargetCount(state, effect.target, controller, x) ?? candidateCount;
+  const total = allocationTotal(effect, x);
   return total === null ? targetLimit : Math.min(targetLimit, total);
 }
 
-export function pluralTargetMinimum(effect: Effect): number {
-  if (isTargetedFight(effect)) return 2;
+export function pluralTargetMinimum(effect: Effect, x?: number | null): number {
+  if (isTargetedFight(effect) || isMoveCounterPair(effect)) return 2;
+  if (effect.kind === 'shuffleTargetCardsFromGraveyardIntoLibrary') return 1;
+  if (effect.kind === 'dealDamageToTargetAndControlledCreature') return 1;
   if (!hasTarget(effect) || !isMultipleTargetSpec(effect.target)) return 0;
-  return Math.max(targetMinimumOf(effect.target), allocationTotal(effect) === null ? 0 : 1);
+  if (targetCountChosenX(effect.target)) return x ?? 0;
+  if (
+    effect.kind === 'dealDamage' &&
+    effect.division?.kind === 'asYouChoose' &&
+    !isLiteralAmount(effect.amount) &&
+    effect.amount.kind === 'chosenX' &&
+    targetsAnyNumber(effect.target)
+  ) {
+    return 0;
+  }
+  if (targetsChosenX(effect.target)) return Math.max(0, x ?? 0);
+  if (targetCountChosenX(effect.target)) return Math.max(0, x ?? 0);
+  return Math.max(targetMinimumOf(effect.target), allocationTotal(effect, x) === null ? 0 : 1);
 }
 
 export function damageAllocationRange(

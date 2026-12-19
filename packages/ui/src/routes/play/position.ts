@@ -44,12 +44,19 @@ import type { GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
 import {
   attachmentOf,
   characteristicsOf,
+  controllerOf,
   copiableValuesOf,
   counterCount,
   hasKeyword,
   isCreatureObject,
   isDetained,
   isGameOver,
+  JHOIRA_AVATAR_NAME,
+  MOMIR_AVATAR_NAME,
+  STONEHEWER_AVATAR_NAME,
+  jhoiraAvatarId,
+  momirAvatarId,
+  stonehewerAvatarId,
   powerOf,
   toughnessOf,
   lookupObject,
@@ -58,6 +65,7 @@ import { seatPossessive } from '../../seat';
 import { attachmentNames, describeTarget, nameOf, ownedName } from './naming';
 import type { BoardPermanent, TargetedBy } from '../../board/Battlefield';
 import type { CardArt } from '../../card/ArtSlot';
+import { missingPrintedCardArt, missingPrintedDisplayCard } from '../../card/printed-card-art';
 import type { BoardProps, BoardSide } from '../../board/Board';
 import type { ExileCard } from '../../board/Exile';
 import type { GraveyardCard } from '../../board/Graveyard';
@@ -65,7 +73,12 @@ import type { HandCard } from '../../board/Hand';
 import type { ManaPoolView, PlayerStatusProps } from '../../board/PlayerStatus';
 import type { StackItem } from '../../board/StackZone';
 import { stackModeLabel } from '../../board/stack-mode';
-import type { ArtResolver } from '../../lab/art-manifest';
+import { resolveArtHref, type ArtResolver } from '../../lab/art-manifest';
+import {
+  JHOIRA_AVATAR_ART_URL,
+  MOMIR_AVATAR_ART_URL,
+  STONEHEWER_AVATAR_ART_URL,
+} from '../../lab/compiled-momir';
 import { artCopies } from './art-copies';
 
 /**
@@ -323,7 +336,7 @@ function permanentProps(
     ...(card.kind === 'battle'
       ? {
           defense: counterCount(object.counters, 'defense'),
-          protector: object.protector ?? object.controller,
+          protector: object.protector ?? controllerOf(state, oid),
         }
       : {}),
     ...combatFacts(state, oid, names),
@@ -341,6 +354,7 @@ function permanentProps(
     ...(gained.length === 0 ? {} : { gainedKeywords: gained }),
     ...(targetedBy.length === 0 ? {} : { targetedBy }),
     ...(isDetained(state, oid) ? { detained: true } : {}),
+    ...(controllerOf(state, oid) !== object.owner ? { stolenFrom: names[object.owner] } : {}),
   };
 }
 
@@ -362,8 +376,10 @@ function displaySeatOf(state: GameState, oid: ObjectId): PlayerId | undefined {
   if (object === undefined) return undefined;
   const host = attachmentOf(state, oid);
   return host === undefined
-    ? object.controller
-    : (lookupObject(state.objects, host)?.controller ?? object.controller);
+    ? controllerOf(state, oid)
+    : lookupObject(state.objects, host) !== undefined
+      ? controllerOf(state, host)
+      : controllerOf(state, oid);
 }
 
 /** The controller as a phrase that follows "controlled by". */
@@ -415,13 +431,14 @@ function seatSide(
       : { counters: [{ name: 'poison', amount: player.poison }] }),
   };
   const controlledCount = state.battlefield.filter(
-    (oid) => lookupObject(state.objects, oid)?.controller === seat,
+    (oid) => lookupObject(state.objects, oid) !== undefined && controllerOf(state, oid) === seat,
   ).length;
   const permanents = state.battlefield
     .filter((oid) => displaySeatOf(state, oid) === seat)
     .map((oid) => {
       const permanent = permanentProps(state, oid, names, artOf, aims);
-      const controller = lookupObject(state.objects, oid)?.controller;
+      const controller =
+        lookupObject(state.objects, oid) === undefined ? undefined : controllerOf(state, oid);
       return permanent === null || controller === undefined || controller === seat
         ? permanent
         : { ...permanent, controlledBy: controllerVoice(names, controller) };
@@ -491,9 +508,40 @@ function seatSide(
                   },
                 ],
         };
+  const rawLandStation = state.players[seat].landStation;
+  const landStation =
+    rawLandStation === undefined
+      ? undefined
+      : {
+          label: `${owns} land station`,
+          cards: rawLandStation
+            .map((landOid): HandCard | null => {
+              const card = cardOf(state, landOid);
+              return card === null ? null : { key: landOid, card, art: artOf(landOid, card) };
+            })
+            .filter((entry): entry is HandCard => entry !== null),
+          total: 10,
+        };
   return {
     status,
     ...(commandZone === undefined ? {} : { commandZone }),
+    ...(landStation === undefined ? {} : { landStation }),
+    ...(state.momir === undefined
+      ? {}
+      : {
+          avatars: {
+            label:
+              state.momir.jhoiraPool !== undefined || state.momir.stonehewerPool !== undefined
+                ? `${owns} Avatars`
+                : `${owns} Momir`,
+            cards: [
+              momirAvatar(seat),
+              ...(state.momir.jhoiraPool === undefined ? [] : [jhoiraAvatar(seat)]),
+              ...(state.momir.stonehewerPool === undefined ? [] : [stonehewerAvatar(seat)]),
+            ],
+            compact: true,
+          },
+        }),
     battlefield: { label: `${owns} battlefield`, permanents, count: controlledCount },
     // Only the revealed hand gets a rail. The opposing count already lives in
     // the seat pod, so drawing it again as hatched rectangles spends board space
@@ -505,6 +553,71 @@ function seatSide(
     // `../../board/Board.ts` argues the optionality.
     ...(exile.length === 0 ? {} : { exile: { label: `${owns} exile`, cards: exile } }),
   };
+}
+
+function vanguardAvatar(
+  seat: PlayerId,
+  oid: ObjectId,
+  name: string,
+  artUrl: string,
+  oracleText: string,
+): HandCard {
+  const object = {
+    oid,
+    name,
+    typeLine: 'Vanguard',
+    controller: seat,
+    power: null,
+    toughness: null,
+    tapped: false,
+    attacking: false,
+    damage: 0,
+    counters: {},
+  };
+  const art = missingPrintedCardArt(object);
+  return {
+    key: oid,
+    card: missingPrintedDisplayCard(object),
+    art: {
+      ...art,
+      src: resolveArtHref(artUrl),
+      alt: `${name} illustration`,
+      printedFrame: {
+        ...art.printedFrame!,
+        oracleText,
+      },
+    },
+  };
+}
+
+function momirAvatar(seat: PlayerId): HandCard {
+  return vanguardAvatar(
+    seat,
+    momirAvatarId(seat),
+    MOMIR_AVATAR_NAME,
+    MOMIR_AVATAR_ART_URL,
+    '{X}, Discard a card: Create a token copy of a random creature card with mana value X. Activate only as a sorcery and only once each turn.',
+  );
+}
+
+function jhoiraAvatar(seat: PlayerId): HandCard {
+  return vanguardAvatar(
+    seat,
+    jhoiraAvatarId(seat),
+    JHOIRA_AVATAR_NAME,
+    JHOIRA_AVATAR_ART_URL,
+    '{3}, Discard a card: Copy three random instant or sorcery cards. You may cast one of the copies without paying its mana cost. Activate only as a sorcery and only once each turn.',
+  );
+}
+
+function stonehewerAvatar(seat: PlayerId): HandCard {
+  return vanguardAvatar(
+    seat,
+    stonehewerAvatarId(seat),
+    STONEHEWER_AVATAR_NAME,
+    STONEHEWER_AVATAR_ART_URL,
+    "Whenever a creature token created by Momir or a nontoken creature enters the battlefield under your control, create a token copy of a random Equipment with mana value less than or equal to that creature's mana value and attach it to that creature.",
+  );
 }
 
 /**
@@ -530,8 +643,33 @@ function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly 
   const items: StackItem[] = [];
   for (const entry of state.stack) {
     const source = entry.ability === null ? entry.oid : entry.ability.sourceOid;
-    const card = cardOf(state, source);
-    if (card === null) continue;
+    const emblem = entry.ability === null ? undefined : state.emblems.find(({ id }) => id === source);
+    const card = emblem === undefined ? cardOf(state, source) : null;
+    const face =
+      entry.momirX !== undefined
+        ? {
+            card: null,
+            emblem: { id: source, name: `Momir (X=${String(entry.momirX)})` },
+            ability: true as const,
+          }
+        : entry.jhoiraKind !== undefined
+          ? {
+              card: null,
+              emblem: { id: source, name: `Jhoira (${entry.jhoiraKind})` },
+              ability: true as const,
+            }
+          : entry.stonehewer !== undefined
+            ? {
+                card: null,
+                emblem: { id: source, name: `Stonehewer (MV ≤ ${String(entry.stonehewer.manaValue)})` },
+                ability: true as const,
+              }
+            : emblem !== undefined
+              ? { card: null, emblem: { id: emblem.id, name: emblem.spec.name }, ability: true as const }
+              : card !== null
+                ? { card, art: artOf(source, card) }
+                : null;
+    if (face === null) continue;
     const chosen = entry.targets.filter((target): target is Target => target !== null);
     const targets = chosen.map((target) => describeTarget(state, names, target));
     // The other half of the target mark's condition, read off the same rule
@@ -542,8 +680,6 @@ function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly 
     );
     const base = {
       key: String(entry.oid),
-      card,
-      art: artOf(source, card),
       controller: names[entry.controller],
       ...(entry.ability === null ? {} : { ability: true }),
       ...(onBoard ? { onBoard } : {}),
@@ -553,9 +689,10 @@ function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly 
     // until `mtg-dwlr`, off the same entry field and the same renderer: an
     // activated ability's modes hang off the printed ability the entry names,
     // a spell's off the card.
-    const mode = stackModeLabel(card, entry.mode, entry.ability?.index);
+    const mode = card === null ? null : stackModeLabel(card, entry.mode, entry.ability?.index);
     items.push({
       ...base,
+      ...face,
       ...(mode === null ? {} : { modeLabel: mode }),
       ...(targets.length === 0 ? {} : { targetLabel: `→ ${targets.join(', ')}` }),
     });

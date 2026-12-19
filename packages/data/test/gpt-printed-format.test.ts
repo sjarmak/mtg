@@ -95,7 +95,12 @@ describe('Guildpact printed format sources', () => {
     const admitted = new Set(
       admission.cards.filter((card) => card.review === 'reviewed').map((card) => card.id),
     );
-    expect(constructed.decks.map((deck) => deck.id)).toEqual(['gruul-bloodthirst', 'izzet-replicate']);
+    expect(constructed.decks.map((deck) => deck.id)).toEqual([
+      'gruul-bloodthirst',
+      'izzet-replicate',
+      'orzhov-haunt',
+      'selesnya-convoke',
+    ]);
     for (const deck of constructed.decks) {
       expect(checkStandardDeck(deck, printings)).toEqual({ legal: true, cards: 60, findings: [] });
       expect(deck.cards.every((slot) => admitted.has(slot.physicalId))).toBe(true);

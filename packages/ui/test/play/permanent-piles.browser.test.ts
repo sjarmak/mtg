@@ -103,6 +103,14 @@ const MEASURE = `(() => {
     places: row.children.length,
     faces: readings,
     badges: [...row.querySelectorAll('.mtg-permanent-pile__count')].map((badge) => Number(badge.textContent)),
+    coveredPips: [...row.querySelectorAll('.mtg-permanent-pile__count')].flatMap(badge => {
+      const count = badge.getBoundingClientRect();
+      return [...badge.closest('.mtg-slot').querySelectorAll('.mtg-card__corner .mtg-pip')].filter(pip => {
+        const box = pip.getBoundingClientRect();
+        return Math.min(box.right, count.right) - Math.max(box.left, count.left) > 0.5 &&
+          Math.min(box.bottom, count.bottom) - Math.max(box.top, count.top) > 0.5;
+      }).map(pip => pip.textContent);
+    }),
     scrollX: round(Math.max(0, row.scrollWidth - row.clientWidth)),
     pageOverflowY: round(Math.max(0, document.documentElement.scrollHeight - document.documentElement.clientHeight)),
   };
@@ -118,6 +126,7 @@ interface Reading {
   readonly places: number;
   readonly faces: readonly FaceReading[];
   readonly badges: readonly number[];
+  readonly coveredPips: readonly string[];
   readonly scrollX: number;
   readonly pageOverflowY: number;
 }
@@ -154,6 +163,7 @@ describe('exact-state permanent piles in a crowded played table', () => {
             expect(reading.places, `places at ${at}`).toBe(expectedPlaces);
             expect(reading.faces, `faces at ${at}`).toHaveLength(expectedPlaces);
             expect(reading.badges, `pile counts at ${at}`).toEqual(count < 10 ? [] : [2]);
+            expect(reading.coveredPips, `pile count covers mana cost at ${at}`).toEqual([]);
             expect(reading.scrollX, `horizontal row escape at ${at}`).toBeLessThanOrEqual(1);
             expect(reading.pageOverflowY, `page overflow at ${at}`).toBeLessThanOrEqual(1);
             for (const face of reading.faces) {

@@ -21,6 +21,155 @@
   },
   "decks": [
     {
+      "id": "white-blue-merfolk",
+      "name": "White-Blue Merfolk",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "lrw-printed-v1:0074:b57434d9-6fa5-43a6-98b9-044d2259d699",
+          "name": "Merrow Reejerey",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0086:9e07a38a-2d88-4b01-9634-f24cbc8d96d6",
+          "name": "Silvergill Adept",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0093:e526ebbf-2041-4c3e-9a20-73bbf6f90251",
+          "name": "Tideshaper Mystic",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0057:42ebd6ff-2b1c-4e93-81cc-81998459c5c7",
+          "name": "Deeptread Merrow",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0090:047709e7-c44f-47e4-a9cc-1d941264e454",
+          "name": "Stonybrook Angler",
+          "count": 2
+        },
+        {
+          "physicalId": "lrw-printed-v1:0251:fb1aefaf-1b96-4c08-a73e-98e401655965",
+          "name": "Sygg, River Guide",
+          "count": 3
+        },
+        {
+          "physicalId": "lrw-printed-v1:0031:adfff880-cbf6-4085-bc05-c72658b75f25",
+          "name": "Mirror Entity",
+          "count": 3
+        },
+        {
+          "physicalId": "lrw-printed-v1:0079:ba6b6fc5-5077-4812-b8e9-906783dbaf67",
+          "name": "Ponder",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0034:1c7fffe8-709c-4cb4-bbad-e4a0c35b616a",
+          "name": "Oblivion Ring",
+          "count": 3
+        },
+        {
+          "physicalId": "lrw-printed-v1:0011:a9044585-4d44-42fb-ad7b-e0e224fbc502",
+          "name": "Crib Swap",
+          "count": 2
+        },
+        {
+          "physicalId": "lrw-printed-v1:0062:defb9f0b-195e-4aeb-92c1-8f827ad6724b",
+          "name": "Faerie Trickery",
+          "count": 3
+        },
+        {
+          "physicalId": "lrw-printed-v1:0280:ccec69de-7203-4810-a8ec-8748705ee3a2",
+          "name": "Wanderwine Hub",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0276:2e3c2935-84ee-446d-b247-2f574ea84a8f",
+          "name": "Vivid Creek",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0282:b8e41010-a7d2-4e78-8f7b-502347f8c47d",
+          "name": "Plains",
+          "count": 5
+        },
+        {
+          "physicalId": "lrw-printed-v1:0286:5885738f-a51d-418c-b194-0ba8ef6af556",
+          "name": "Island",
+          "count": 11
+        }
+      ]
+    },
+    {
+      "id": "blue-black-faeries",
+      "name": "Blue-Black Faeries",
+      "commanders": [],
+      "cards": [
+        {
+          "physicalId": "lrw-printed-v1:0108:7d5c2487-5da0-4d9a-beb2-598feeb068a1",
+          "name": "Dreamspoiler Witches",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0089:4e5ba4a9-a282-4d4b-b25a-179e05e458f4",
+          "name": "Spellstutter Sprite",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0078:f252ae53-443c-4a27-b8f0-639a9a2b8598",
+          "name": "Pestermite",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0083:f75fc1eb-09ac-4800-a55d-c0e723f5786b",
+          "name": "Scion of Oona",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0061:f9bdc319-4e06-420b-ba54-6cb994d4e279",
+          "name": "Faerie Harbinger",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0253:ff6b558b-74a5-497d-8be4-474c375d7ca7",
+          "name": "Wydwen, the Biting Gale",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0128:94b4e4d2-2358-48d2-9a2a-3d17afea28f5",
+          "name": "Nameless Inversion",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0110:e0c08701-7038-4d6b-bbf8-056fd8ffb226",
+          "name": "Eyeblight's Ending",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0076:a97cfefa-ade7-49f6-b2aa-1118b9db4935",
+          "name": "Mulldrifter",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0271:9e4afa65-7933-4a64-b50f-a9a9f832b112",
+          "name": "Secluded Glen",
+          "count": 4
+        },
+        {
+          "physicalId": "lrw-printed-v1:0286:5885738f-a51d-418c-b194-0ba8ef6af556",
+          "name": "Island",
+          "count": 10
+        },
+        {
+          "physicalId": "lrw-printed-v1:0290:4f799604-bbbf-4d57-83c8-13a0eafa974e",
+          "name": "Swamp",
+          "count": 10
+        }
+      ]
+    },
+    {
       "id": "five-color-elementals",
       "name": "Five-Color Elementals",
       "commanders": [],
@@ -190,5 +339,5 @@
       ]
     }
   ],
-  "contentSha256": "8acc5b0225acec19f476cc6ff2d6bc0480104435ac124fc4cc6e65fda162d513"
+  "contentSha256": "4bd2ab6b40a094dca18a4314cbad7b17640def79fa98247631f6de1f4ecc14f3"
 }

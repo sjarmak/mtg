@@ -107,7 +107,7 @@
  * the lanes — so the order between them is never drawn.
  */
 import { cssNumber } from '../number';
-import { TABLE } from './geometry';
+import { PLAY, SHORT_VIEWPORT_QUERY, TABLE } from './geometry';
 
 /** Wide enough for `.mtg-choices` to lay its moves out in two columns. */
 const FLYOUT_WIDTH_REM = 26;
@@ -147,11 +147,17 @@ ${TABLE} .mtg-board[data-aiming='true'] .mtg-ask-flyout :is(button, input, selec
 }
 /*
  * The panel inside it keeps its own head and body and loses its box, so the
- * flyout is one bordered thing rather than a border inside a border.
+ * flyout is one bordered thing rather than a border inside a border. The
+ * fixed-position combat damage prompt floats outside the flyout box, so it
+ * keeps its own themed panel surface and the empty flyout wrapper hides its
+ * frame while hosting it.
  */
-${TABLE} .mtg-ask-flyout > .mtg-panel {
+${TABLE} .mtg-ask-flyout > .mtg-panel:where(:not(.mtg-prompt--damage)) {
   border: 0; border-radius: 0; background: transparent;
   flex: 1 1 auto; min-block-size: 0;
+}
+${TABLE} .mtg-ask-flyout:has(> .mtg-prompt--damage) {
+  border: 0; background: transparent; box-shadow: none; overflow: visible;
 }
 /*
  * The move list gives its floor up to the foot in this box, and only in this
@@ -183,4 +189,33 @@ ${TABLE} .mtg-ask-alert__button {
  */
 ${TABLE} .mtg-ask-alert__eyebrow { font-size: var(--mtg-text-xs); font-weight: 700; }
 ${TABLE} .mtg-ask-alert__detail { font-size: var(--mtg-text-xs); }
+/* On the Deep Slate play surface, keep the decision flyout trigger a restrained
+   matte-charcoal control so Pass / Continue remains the sole solid brass primary
+   action on the strip. Use a brass border when the two-line label is visible
+   (desktop/portrait) and a subtle corner dot when compacted to ellipsis (landscape). */
+${PLAY} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button {
+  position: relative;
+  background: var(--mtg-surface-raised);
+  border-color: var(--mtg-accent);
+  color: var(--mtg-ink);
+}
+${PLAY} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button:hover:not(:disabled) {
+  background: var(--mtg-surface-inset);
+  border-color: var(--mtg-accent-hover);
+}
+@media ${SHORT_VIEWPORT_QUERY} {
+  ${PLAY} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button {
+    border-color: var(--mtg-line-strong);
+  }
+  ${PLAY} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button::after {
+    content: '';
+    position: absolute;
+    inset-block-start: var(--mtg-space-1);
+    inset-inline-end: var(--mtg-space-1);
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: var(--mtg-radius-pill);
+    background: var(--mtg-accent);
+  }
+}
 `;

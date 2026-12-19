@@ -26,7 +26,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { PrintedCardCatalog } from '@mtg/printed-card';
 import { serializedPrintedCardCatalogContent } from '@mtg/printed-card';
 import { LegacyCubeRoute } from '../../src/routes/legacy-cube/LegacyCubeRoute';
-import { DRAFT_NEW_LABEL, DRAFT_RESUME_LABEL, DRAFT_RESUME_STALE } from '../../src/routes/draft/DraftChooser';
+import { DRAFT_NEW_LABEL, DRAFT_RESUME_LABEL } from '../../src/routes/draft/DraftChooser';
 import { draftCubeResumeNote } from '../../src/routes/legacy-cube/resume-offer';
 import {
   encodeLegacyCubePicks,
@@ -291,7 +291,9 @@ describe('the cube draft kept across a tab press', () => {
     let resumed: Readonly<Record<string, string>> | null = null;
     render(chooser(catalog, (next) => (resumed = next)));
     expect(screen.getByText(draftCubeResumeNote(1))).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: DRAFT_RESUME_LABEL }));
+    fireEvent.change(screen.getByRole('combobox', { name: DRAFT_RESUME_LABEL }), {
+      target: { value: 'resume' },
+    });
 
     // No `cube` key: the route is already the cube's, and the source stays
     // whatever the hash said it was.
@@ -304,16 +306,16 @@ describe('the cube draft kept across a tab press', () => {
     expect(moved.contentSha256).not.toBe(catalog.contentSha256);
 
     render(chooser(moved, () => undefined));
-    expect(screen.getByText(DRAFT_RESUME_STALE)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/another set/i)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
     expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
   });
 
   it('draws no Continue and no refusal when there is no stored draft', () => {
     render(chooser(catalog, () => undefined));
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
-    expect(screen.queryByText(DRAFT_RESUME_STALE)).toBeNull();
-    expect(screen.getByText(/600 admitted singleton cards/u)).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/another set/i)).toBeNull();
+    expect(screen.queryByText(/600 admitted singleton cards/u)).toBeNull();
   });
 
   it('forgets the stored draft when a new one is dealt over it', () => {
@@ -336,8 +338,8 @@ describe('the cube draft kept across a tab press', () => {
     );
 
     render(chooser(catalog, () => undefined));
-    expect(screen.queryByRole('button', { name: DRAFT_RESUME_LABEL })).toBeNull();
-    expect(screen.queryByText(DRAFT_RESUME_STALE)).toBeNull();
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    expect(screen.queryByText(/another set/i)).toBeNull();
   });
 
   it('binds a Forge-ready resume to its pool mode and admission fingerprint', () => {

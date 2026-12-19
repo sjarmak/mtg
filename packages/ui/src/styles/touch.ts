@@ -153,6 +153,10 @@ const COARSE_TARGETS: readonly { readonly selector: string; readonly note: strin
     note: "the shell's route links; 26.8px",
   },
   {
+    selector: '.mtg-subs__item',
+    note: 'the shell section links; 18.8px on a short screen',
+  },
+  {
     // The step bar, which is where a stop is set. Height only, and that is a
     // trade rather than an oversight: the nodes are `flex: 1 1 0` inside an
     // `overflow-x: auto` strip, so a 44px min-width would make the bar scroll at
@@ -201,10 +205,12 @@ const PRESSABLE =
 export const TOUCH_CSS = `
 /* mtg-yg8: the second input model. A fine pointer reads nothing here but the
    touch-action rule, which describes a gesture it does not make. */
-${PRESSABLE} { touch-action: manipulation; }
+${PRESSABLE}, .mtg-play [data-slot='hand'] > .mtg-card { touch-action: manipulation; }
 @media (pointer: coarse) {
 ${coarseRules()}
-  .mtg-card[data-interactive='true'] {
+  .mtg-btn, .mtg-subs__item { min-inline-size: ${String(TOUCH_TARGET_PX)}px; }
+  .mtg-card[data-interactive='true'],
+  .mtg-play[data-phone-play] :is(.mtg-slot > .mtg-card, .mtg-stack__thumb) {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;

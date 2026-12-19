@@ -248,6 +248,8 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'doublePlusOnePlusOneCountersOnCreaturesYouControl' ||
     ability.modification.kind === 'damageCannotReduceControllerLifeBelow' ||
     ability.modification.kind === 'discardedByOpponentEntersBattlefield' ||
+    ability.modification.kind === 'creaturesYouControlEnterWithPlusOnePlusOneCounterFromGraveyard' ||
+    ability.modification.kind === 'otherCreaturesYouControlEnterWithCountersEqualToPower' ||
     ability.modification.kind === 'preventDamageToSelfAndRemoveCounters' ||
     ability.modification.kind === 'cantAttack' ||
     ability.modification.kind === 'cantBlock' ||
@@ -259,16 +261,75 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'cantBeBlockedByFilter' ||
     ability.modification.kind === 'cantBeBlockedByLowerPowerThanSource' ||
     ability.modification.kind === 'canBlockAnyNumber' ||
+    ability.modification.kind === 'canBlockAdditionalCreature' ||
     ability.modification.kind === 'canAttackAsThoughNoDefender' ||
     ability.modification.kind === 'addSubtype' ||
+    ability.modification.kind === 'becomesArtifactCreature' ||
+    ability.modification.kind === 'notACreature' ||
     ability.modification.kind === 'cantAttackWithoutAnyOf' ||
     ability.modification.kind === 'cantAttackOrBlock' ||
     ability.modification.kind === 'cantAttackOrBlockAlone' ||
     ability.modification.kind === 'preventCombatDamage' ||
+    ability.modification.kind === 'preventDamageToYouFromOpponentSources' ||
     ability.modification.kind === 'grantTriggeredAbility' ||
+    ability.modification.kind === 'grantActivatedAbility' ||
     ability.modification.kind === 'grantAnyColorManaAbility' ||
+    ability.modification.kind === 'grantManaAbility' ||
+    ability.modification.kind === 'gainActivatedAbilitiesOfOtherCreaturesWithCounter' ||
     ability.modification.kind === 'statBonusPer' ||
-    ability.modification.kind === 'statBonusPerColor'
+    ability.modification.kind === 'statBonusPerColor' ||
+    ability.modification.kind === 'addCountersOnControlledPermanents' ||
+    ability.modification.kind === 'addCountersOnYou' ||
+    ability.modification.kind === 'addChosenCreatureType' ||
+    ability.modification.kind === 'statBonusPerSharedCreatureType' ||
+    ability.modification.kind === 'cantAttackUnlessDefendingPlayerControlsLandType' ||
+    ability.modification.kind === 'shuffleIntoLibraryInsteadOfGraveyard' ||
+    ability.modification.kind === 'cantTransform' ||
+    ability.modification.kind === 'cantBeBlockedByMoreThanOne' ||
+    ability.modification.kind === 'addCardType' ||
+    ability.modification.kind === 'hasActivatedAbilitiesOfLinkedExile' ||
+    ability.modification.kind === 'cantHaveCounters' ||
+    ability.modification.kind === 'preventDamagePutMinusOneCounters' ||
+    ability.modification.kind === 'addColorsAndCreatureType' ||
+    ability.modification.kind === 'cantBlockSubtype' ||
+    ability.modification.kind === 'cantBeBlockedByKeyword' ||
+    ability.modification.kind === 'selfDamageCantBePrevented' ||
+    ability.modification.kind === 'doubleDamageToOpponentsAndPreventHalfToYou' ||
+    ability.modification.kind === 'preventCombatDamageToSelfAndExileTopLibrary' ||
+    ability.modification.kind === 'hasActivatedAbilitiesOfExiledCreatureCards' ||
+    ability.modification.kind === 'exileInsteadOfDying' ||
+    ability.modification.kind === 'mayChooseNotToUntap' ||
+    ability.modification.kind === 'gainsActivatedAbilitiesFromAllGraveyardCreatures' ||
+    ability.modification.kind === 'landsWithCounterAreCreatures' ||
+    ability.modification.kind === 'removeKeywordAbility' ||
+    ability.modification.kind === 'assignCombatDamageAsThoughUnblocked' ||
+    ability.modification.kind === 'statBonusFromLinkedExile' ||
+    ability.modification.kind === 'statBonusOfChosenColor' ||
+    ability.modification.kind === 'cantBeBlockedExceptByCount' ||
+    ability.modification.kind === 'preventDamageToYouAndCreaturesYouControl' ||
+    ability.modification.kind === 'reduceActivatedAbilityCost' ||
+    ability.modification.kind === 'doesNotUntap' ||
+    ability.modification.kind === 'opponentsCreaturesEnterTapped' ||
+    ability.modification.kind === 'addDamageFromControlledSources' ||
+    ability.modification.kind === 'cantBlockWithPowerAtMost' ||
+    ability.modification.kind === 'cantBeBlockedExceptByMinBlockers' ||
+    ability.modification.kind === 'cantAttackUnlessDefendingControls' ||
+    ability.modification.kind === 'cantAttackDuringExtraTurns' ||
+    ability.modification.kind === 'grantSacrificeSourceDamageAbility' ||
+    ability.modification.kind === 'nonbasicLandwalk' ||
+    ability.modification.kind === 'cantBeBlockedBySubtypes' ||
+    ability.modification.kind === 'becomesBasicLandType' ||
+    ability.modification.kind === 'ifSelfWouldDiePutOnBottomOfLibrary' ||
+    ability.modification.kind === 'creaturesYouControlEnterAsCopyOfSelf' ||
+    ability.modification.kind === 'subtypeCombatDamageToPlayerMillsInstead' ||
+    ability.modification.kind === 'doesNotUntapDuringUntapStep' ||
+    ability.modification.kind === 'preventDamageToYouFromCreatures' ||
+    ability.modification.kind === 'animateOtherNonAuraEnchantments' ||
+    ability.modification.kind === 'cantBeBlockedExceptBySubtype' ||
+    ability.modification.kind === 'addChosenBasicLandType' ||
+    ability.modification.kind === 'grantKeywordToCombatPartners' ||
+    ability.modification.kind === 'loseAndCantHaveKeyword' ||
+    ability.modification.kind === 'cantBeBlockedExceptByAtLeast'
   ) {
     throw new Error(
       `${card.name}: ${ability.modification.kind} is off the generator's schema and should never reach a recorded fixture`,
@@ -377,6 +438,8 @@ function play(card: Card, ability: Ability): Played {
       throw new Error(`${card.name}: a model-generated card carried a hand-authored-only static bundle`);
     case 'staticActivationRule':
       throw new Error(`${card.name}: a model-generated card carried a hand-authored-only activation rule`);
+    case 'exertOnAttack':
+      throw new Error(`${card.name}: a model-generated card carried a hand-authored-only exert ability`);
   }
 }
 

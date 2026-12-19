@@ -149,7 +149,7 @@ import { describeTarget, nameOf, ownedName, ownedNameLeading } from './naming';
 import { orderPanel } from './order-panel';
 import type { SeatNames } from './position';
 import { TARGET_ARROW } from './prompt';
-import type { PlayChoice, PlayPrompt } from './prompt';
+import type { PlayChoice, PlayPrompt, PromptSearch } from './prompt';
 import type { TriggerYieldControl } from './trigger-yields';
 import type { DeclarationControl, OrderControl, RailStepping } from './selection';
 
@@ -164,8 +164,8 @@ export const CONTINUE_LABEL = 'Continue';
 
 /** Priority offers a mixed bag; grouping keeps a 30-option list readable. */
 const GROUP_ORDER: readonly { readonly title: string; readonly kinds: readonly PlayChoice['kind'][] }[] = [
-  { title: 'Play', kinds: ['playLand', 'castSpell'] },
-  { title: 'Abilities', kinds: ['activateAbility'] },
+  { title: 'Play', kinds: ['playLand', 'castSpell', 'suspendCard', 'foretellCard'] },
+  { title: 'Abilities', kinds: ['activateAbility', 'activateMomir', 'activateJhoira'] },
   { title: 'Mana', kinds: ['activateManaAbility'] },
   { title: 'Combat', kinds: ['declareAttackers', 'declareBlockers', 'orderBlockers'] },
   { title: 'Hand', kinds: ['discard'] },
@@ -409,8 +409,28 @@ function choiceGroupsOf(prompt: PlayPrompt): readonly ChoiceGroup[] {
   const listed = prompt.choices.filter((choice) => !UNLISTED.includes(choice.kind));
   const groups: ChoiceGroup[] = [];
   const placed = new Set<number>();
+
+  // Explicit decision sections (e.g. `In play`, `In your deck`, `All creature types`)
+  // render first in the exact order they appear, preserving relevance ordering.
+  const sectionOrder: string[] = [];
+  const bySection = new Map<string, PlayChoice[]>();
+  for (const choice of listed) {
+    if (choice.section === undefined) continue;
+    let bucket = bySection.get(choice.section);
+    if (bucket === undefined) {
+      bucket = [];
+      bySection.set(choice.section, bucket);
+      sectionOrder.push(choice.section);
+    }
+    bucket.push(choice);
+    placed.add(choice.index);
+  }
+  for (const title of sectionOrder) {
+    groups.push({ title, members: bySection.get(title)! });
+  }
+
   for (const group of GROUP_ORDER) {
-    const members = listed.filter((choice) => group.kinds.includes(choice.kind));
+    const members = listed.filter((choice) => !placed.has(choice.index) && group.kinds.includes(choice.kind));
     if (members.length === 0) continue;
     for (const member of members) placed.add(member.index);
     groups.push({ title: group.title, members });
@@ -613,6 +633,10 @@ function TextAnswer(props: {
   const [value, setValue] = useState('');
   const answer = value.trim();
   const valid = answer.length >= props.input.minLength && answer.length <= props.input.maxLength;
+  const query = answer.toLocaleLowerCase();
+  const suggestions = (props.input.suggestions ?? [])
+    .filter((name) => query.length === 0 || name.toLocaleLowerCase().includes(query))
+    .slice(0, 8);
   return createElement(
     'form',
     {
@@ -646,6 +670,26 @@ function TextAnswer(props: {
       },
     }),
     createElement('button', { type: 'submit', className: 'mtg-btn', disabled: !valid }, 'Choose name'),
+    suggestions.length === 0
+      ? null
+      : createElement(
+          'div',
+          { className: 'mtg-choices__suggestions', role: 'group', 'aria-label': 'Visible card suggestions' },
+          ...suggestions.map((name) =>
+            createElement(
+              'button',
+              {
+                key: name,
+                type: 'button',
+                className: 'mtg-btn mtg-choices__suggestion',
+                onClick: (): void => {
+                  props.onChoose({ type: 'chooseCardName', player: props.input.player, name });
+                },
+              },
+              name,
+            ),
+          ),
+        ),
   );
 }
 
@@ -770,10 +814,155 @@ function triggerYieldGroup(control: TriggerYieldControl): ReactElement {
  * the other site would be two groups with one name — which a screen reader
  * announces as two sets to choose from at a decision that has one.
  */
-function choicesGroup(children: readonly ReactNode[]): ReactElement {
+const SEARCHABLE_CHOICE_MIN = 8;
+
+function promptSearchConfig(
+  prompt: PlayPrompt,
+  declaration: DeclarationControl | null,
+  ordering: OrderControl | null,
+  stepping: RailStepping | null,
+): PromptSearch | null {
+  if (
+    prompt.textInput !== null ||
+    declaration !== null ||
+    ordering !== null ||
+    (stepping?.walked.size ?? 0) > 0
+  ) {
+    return null;
+  }
+  if (prompt.searchable !== undefined && prompt.searchable !== null) return prompt.searchable;
+  const listed = prompt.choices.filter(
+    (choice) => !UNLISTED.includes(choice.kind) && choice.kind !== 'concede',
+  );
+  if (listed.length < SEARCHABLE_CHOICE_MIN) return null;
+  if (listed.some((choice) => GROUPED_KINDS.includes(choice.kind))) return null;
+  return { label: 'Search choices', placeholder: 'Type to search…' };
+}
+
+function matchesSearch(choice: PlayChoice, needle: string): boolean {
+  if (choice.label.toLocaleLowerCase().includes(needle)) return true;
+  return choice.detail !== null && choice.detail.toLocaleLowerCase().includes(needle);
+}
+
+function exactSearchMatch(choices: readonly PlayChoice[], needle: string): PlayChoice | null {
+  for (const choice of choices) {
+    const label = choice.label.trim().toLocaleLowerCase();
+    const stripped = label.replace(/^choose\s+(?:creature\s+type\s+)?/u, '');
+    if (label === needle || stripped === needle) return choice;
+  }
+  return null;
+}
+
+function SearchableChoicesBody(props: {
+  readonly prompt: PlayPrompt;
+  readonly search: PromptSearch;
+  readonly onChoose: (choice: Choice) => void;
+  readonly stepping: RailStepping | null;
+}): ReactElement {
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLocaleLowerCase();
+  const searchableChoices = props.prompt.choices.filter(
+    (choice) => !UNLISTED.includes(choice.kind) && choice.kind !== 'concede',
+  );
+  const filteredChoices =
+    needle.length === 0
+      ? props.prompt.choices
+      : props.prompt.choices.filter(
+          (choice) =>
+            !UNLISTED.includes(choice.kind) && choice.kind !== 'concede' && matchesSearch(choice, needle),
+        );
+  const matchCount =
+    needle.length === 0
+      ? searchableChoices.length
+      : filteredChoices.filter((choice) => choice.kind !== 'concede').length;
+  const filteredPrompt: PlayPrompt =
+    needle.length === 0 ? props.prompt : { ...props.prompt, choices: filteredChoices };
+
+  const submitDirectMatch = (): void => {
+    if (needle.length === 0) return;
+    const candidates = filteredChoices.filter((choice) => choice.kind !== 'concede');
+    const chosen = candidates.length === 1 ? candidates[0] : exactSearchMatch(candidates, needle);
+    if (chosen !== null && chosen !== undefined) props.onChoose(chosen.index);
+  };
+
   return createElement(
     'div',
-    { className: 'mtg-choices', role: 'group', 'aria-label': LEGAL_MOVES_LABEL },
+    { className: 'mtg-choices-searchable' },
+    createElement(
+      'div',
+      { className: 'mtg-choices__search' },
+      createElement('input', {
+        className: 'mtg-input mtg-choices__search-input',
+        type: 'search',
+        'aria-label': props.search.label,
+        placeholder: props.search.placeholder,
+        value: query,
+        autoComplete: 'off',
+        autoCorrect: 'off',
+        spellCheck: false,
+        onChange: (event: { currentTarget: { value: string } }): void => {
+          setQuery(event.currentTarget.value);
+        },
+        onKeyDown: (event: { key: string; preventDefault(): void }): void => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            submitDirectMatch();
+          } else if (event.key === 'Escape' && query.length > 0) {
+            event.preventDefault();
+            setQuery('');
+          }
+        },
+      }),
+      query.length > 0
+        ? createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-choices__search-clear',
+              'aria-label': 'Clear search',
+              onClick: (): void => setQuery(''),
+            },
+            '×',
+          )
+        : null,
+      needle.length > 0
+        ? createElement(
+            'span',
+            { className: 'mtg-choices__search-meta', role: 'status' },
+            matchCount === 0
+              ? 'No matching choices'
+              : `${String(matchCount)} of ${String(searchableChoices.length)}`,
+          )
+        : null,
+    ),
+    createElement(
+      'div',
+      {
+        className: 'mtg-choices mtg-choices--searchable',
+        role: 'group',
+        'aria-label': LEGAL_MOVES_LABEL,
+      },
+      ...(needle.length > 0 && matchCount === 0
+        ? [
+            createElement(
+              'p',
+              { key: 'no-matches', className: 'mtg-choices__note' },
+              `No choices match "${query.trim()}".`,
+            ),
+          ]
+        : railBody(filteredPrompt, props.onChoose, null, null, props.stepping)),
+    ),
+  );
+}
+
+function choicesGroup(children: readonly ReactNode[], searchable = false): ReactElement {
+  return createElement(
+    'div',
+    {
+      className: searchable ? 'mtg-choices mtg-choices--searchable' : 'mtg-choices',
+      role: 'group',
+      'aria-label': LEGAL_MOVES_LABEL,
+    },
     ...children,
   );
 }
@@ -795,6 +984,8 @@ export function promptPanel(
     declaration === null && ordering === null && (stepping?.walked.size ?? 0) === 0
       ? anchoredChoices(prompt)
       : null;
+  const search = anchored === null ? promptSearchConfig(prompt, declaration, ordering, stepping) : null;
+  const sectioned = prompt.choices.some((choice) => choice.section !== undefined);
   return createElement(
     'section',
     { className: 'mtg-panel mtg-prompt' },
@@ -854,7 +1045,16 @@ export function promptPanel(
       // contract at the top of this file is about exactly these two attributes.
       // At a two-way decision it is in the foot below instead, which moves the
       // group without splitting it.
-      anchored === null ? choicesGroup(railBody(prompt, onChoose, declaration, ordering, stepping)) : null,
+      anchored === null
+        ? search !== null
+          ? createElement(SearchableChoicesBody, {
+              prompt,
+              search,
+              onChoose,
+              stepping,
+            })
+          : choicesGroup(railBody(prompt, onChoose, declaration, ordering, stepping), sectioned)
+        : null,
       // The yield, in the scrolling body and never in the anchored foot. It is
       // the one control here that is not an answer to the question, so it is
       // also the one that may fall below a fold: the rule `anchoredChoices`

@@ -37,8 +37,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AbilityInput, Card, MutuallyAssignable } from '@mtg/dsl';
-import { BASIC_LANDS, mana, parseCard } from '@mtg/dsl';
-import type { Action, DeckList } from '@mtg/kernel';
+import { BASIC_LANDS, EXAMPLE_CARDS, mana, parseCard } from '@mtg/dsl';
+import { BATTLE_BOX_LANDS, type Action, type DeckList } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim';
 import {
   ActionSchema,
@@ -607,6 +607,60 @@ describe('the log schema mirrors the kernel action', () => {
     expect(ActionSchema.parse(action)).toEqual(action);
   });
 
+  it('preserves the explicit optional sacrifice answer and the subsequent reflexive trigger', () => {
+    const choice = { type: 'chooseOptionalSacrifice', player: 1, oid: 'creature-1' };
+    const decline = { ...choice, oid: null };
+    const trigger = {
+      type: 'abilityTriggered',
+      player: 1,
+      oid: 'reflexive-1',
+      source: 'source-1',
+      index: 0,
+      condition: 'reflexiveSacrifice',
+    };
+    expect(ActionSchema.parse(JSON.parse(JSON.stringify(choice)))).toEqual(choice);
+    expect(ActionSchema.parse(JSON.parse(JSON.stringify(decline)))).toEqual(decline);
+    expect(EventSchema.parse(JSON.parse(JSON.stringify(trigger)))).toEqual(trigger);
+    for (const malformed of [
+      { type: choice.type, player: 1 },
+      { ...decline, oid: false },
+      { ...choice, player: 2 },
+      { ...choice, target: { kind: 'permanent', oid: 'premature-target' } },
+    ]) {
+      expect(ActionSchema.safeParse(malformed).success, JSON.stringify(malformed)).toBe(false);
+    }
+    expect(EventSchema.safeParse({ ...trigger, condition: 'optionalSacrifice' }).success).toBe(false);
+  });
+
+  it('retains the original card on a reflexive destruction stack entry', () => {
+    const sourceCard = parseCard({
+      kind: 'instant',
+      id: 'source-spell',
+      name: 'Source Spell',
+      manaCost: { generic: 1 },
+      set: { code: 'TST', collectorNumber: 1 },
+      rarity: 'common',
+      effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+    });
+    const entry = {
+      oid: 'reflexive-1',
+      controller: 1,
+      card: 'source-1',
+      source: 'source-1',
+      sourceCard,
+      copiedFrom: null,
+      chosenX: null,
+      mode: null,
+      triggerContext: null,
+      sourceCharacteristics: null,
+      targets: [{ kind: 'permanent', oid: 'chosen-after-sacrifice' }],
+      reflexiveDestroy: true,
+    };
+    expect(StackEntrySchema.parse(JSON.parse(JSON.stringify(entry)))).toEqual(entry);
+    expect(StackEntrySchema.safeParse({ ...entry, reflexiveDestroy: false }).success).toBe(false);
+    expect(StackEntrySchema.safeParse({ ...entry, sourceCard: { kind: 'instant' } }).success).toBe(false);
+  });
+
   it('rejects an untagged object defender in actions and events', () => {
     expect(() =>
       ActionSchema.parse({
@@ -634,5 +688,40 @@ describe('the log schema mirrors the kernel action', () => {
         games: 1,
       }).schema,
     ).toBe('mtg-ui/event-log/3');
+  });
+
+  it('records and parses a Battle Box game with landStation drops and zone transitions', () => {
+    const spellPool = [...EXAMPLE_CARDS, ...EXAMPLE_CARDS];
+    const recorded = recordGame({
+      index: 0,
+      seed: 'replay/battle-box-mirror/1',
+      decks: [
+        { name: 'Box A', cards: spellPool },
+        { name: 'Box B', cards: spellPool },
+      ],
+      landStation: BATTLE_BOX_LANDS,
+      agents: [greedyBot('bb-a'), greedyBot('bb-b')],
+      startingPlayer: 0,
+      maximumTurns: 8,
+    });
+    const opening = recorded.steps[0]?.state;
+    expect(opening?.seats[0].hand).toHaveLength(4);
+    expect(opening?.seats[0].landStation).toHaveLength(10);
+    expect(opening?.seats[1].landStation).toHaveLength(10);
+    const stationMoves = recorded.steps.flatMap((step) =>
+      step.events.filter(
+        (event) =>
+          event.type === 'zoneChanged' && event.from === 'landStation' && event.to === 'battlefield',
+      ),
+    );
+    expect(stationMoves.length).toBeGreaterThan(0);
+    for (const step of recorded.steps) {
+      if (step.action !== null) {
+        expect(ActionSchema.parse(JSON.parse(JSON.stringify(step.action)))).toEqual(step.action);
+      }
+      for (const event of step.events) {
+        expect(EventSchema.parse(JSON.parse(JSON.stringify(event)))).toEqual(event);
+      }
+    }
   });
 });

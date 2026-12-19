@@ -87,16 +87,13 @@ describe('the region that gives before the picture does', () => {
     expect(floor.length, 'the width below which no board face draws a type bar').toBe(1);
   });
 
-  /**
-   * The picture is what the room is spent on, so the window may not be given a
-   * floor of its own in the same breath: two floors that add up to more than the
-   * face is the failure `mtg-bc2.137` found in the rail, where a block too short
-   * for its content painted over the block beneath it.
-   */
-  it('leaves the window as the region that takes the surplus, with no floor of its own', () => {
+  it('keeps pending art fixed and fits rules in the remaining space', () => {
     const sheet = uiStyleSheet();
     expect(sheet).toMatch(
-      /\.mtg-card\[data-size='board'\] > \[data-region='art'\] \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;/,
+      /\.mtg-card\[data-size='board'\] > \[data-region='art'\] \{[^}]*flex: none;[^}]*min-height: 0;[^}]*aspect-ratio: 578 \/ 380;/,
+    );
+    expect(sheet).toMatch(
+      /\.mtg-card\[data-size='board'\] > \[data-region='rules'\] \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;/,
     );
   });
 

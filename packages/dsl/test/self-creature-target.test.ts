@@ -20,6 +20,7 @@ import {
   HAND_AUTHORED_TARGETS,
   legalTargetsFor,
   MODEL_TARGET_KINDS,
+  renderEffect,
   renderOracleText,
   restrictionFitsTargetKind,
   safeParseCard,
@@ -95,6 +96,95 @@ function instantInput(overrides: Record<string, unknown> = {}): Record<string, u
 }
 
 describe("the targeting mode that names the ability's own source", () => {
+  it('retains it after a plain creature entry or death without changing other damage references', () => {
+    for (const condition of ['selfEnters', 'selfDies'] as const)
+      for (const kind of ['anyTarget', 'targetCreature'] as const)
+        for (const amount of [1, 3]) {
+          const ability: AbilityInput = {
+            kind: 'triggered',
+            condition,
+            printedSourceReference: 'thisCreature',
+            effects: [{ kind: 'dealDamage', amount, target: { kind } }],
+          };
+          const event = condition === 'selfEnters' ? 'enters' : 'dies';
+          const target = kind === 'anyTarget' ? 'any target' : 'target creature';
+          const render = (value: AbilityInput) =>
+            renderOracleText(parseCard(creatureInput({ abilities: [value] }) as CardInput));
+          expect(render(ability)).toBe(
+            `When this creature ${event}, it deals ${String(amount)} damage to ${target}.`,
+          );
+          expect(render({ ...ability, condition: 'selfAttacks' })).toBe(
+            `Whenever this creature attacks, this creature deals ${String(amount)} damage to ${target}.`,
+          );
+          expect(render({ ...ability, optional: true })).toBe(
+            `When this creature ${event}, you may have it deal ${String(amount)} damage to ${target}.`,
+          );
+          expect(
+            render({
+              ...ability,
+              effects: [{ kind: 'dealDamage', amount, target: { kind: 'targetPlayer' } }],
+            }),
+          ).toBe(
+            `When this creature ${event}, this creature deals ${String(amount)} damage to target player.`,
+          );
+        }
+  });
+
+  it('renders a creature self-return without changing artifact returns or counter recipients', () => {
+    const effect = { kind: 'returnToHand', target: { kind: 'selfPermanent' } } as const;
+    expect(renderEffect(effect, 'Probe Bear', undefined, 'creature')).toBe(
+      "Return this creature to its owner's hand.",
+    );
+    expect(renderEffect(effect, 'Probe Relic', undefined, 'artifact')).toBe(
+      "Return this permanent to its owner's hand.",
+    );
+    expect(
+      renderEffect(
+        { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfPermanent' } },
+        'Probe Bear',
+        undefined,
+        'creature',
+      ),
+    ).toBe('Put a +1/+1 counter on this permanent.');
+  });
+
+  it('uses it for unconditional literal attack pumps but retains conditional and named-source wording', () => {
+    for (const [power, toughness] of [
+      [0, 2],
+      [2, 0],
+      [1, 1],
+      [3, -3],
+    ] as const) {
+      const ability: AbilityInput = {
+        kind: 'triggered',
+        condition: 'selfAttacks',
+        printedSourceReference: 'thisCreature',
+        effects: [{ kind: 'pumpUntilEndOfTurn', power, toughness, target: { kind: SELF_CREATURE } }],
+      };
+      const sign = (n: number) => (n >= 0 ? `+${String(n)}` : String(n));
+      expect(renderOracleText(parseCard(creatureInput({ abilities: [ability] }) as CardInput))).toBe(
+        `Whenever this creature attacks, it gets ${sign(power)}/${sign(toughness)} until end of turn.`,
+      );
+      const conditional: AbilityInput = {
+        ...ability,
+        interveningIf: {
+          kind: 'countComparison',
+          count: {
+            kind: 'filteredCount',
+            zone: 'battlefield',
+            whose: 'you',
+            filter: { subtypes: ['Dinosaur'] },
+          },
+          comparison: 'GE',
+          threshold: 1,
+        },
+      };
+      expect(renderOracleText(parseCard(creatureInput({ abilities: [conditional] }) as CardInput))).toBe(
+        `Whenever this creature attacks, if you control a Dinosaur, this creature gets ${sign(power)}/${sign(toughness)} until end of turn.`,
+      );
+    }
+  });
+
   it('is a kind the engine knows and the generator may not choose', () => {
     expect(TARGET_KINDS).toContain(SELF_CREATURE);
     expect([...MODEL_TARGET_KINDS]).not.toContain(SELF_CREATURE);

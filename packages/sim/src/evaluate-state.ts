@@ -32,6 +32,14 @@ function sideValue(
 ): number {
   let total = state.players[player].life * config.lifeWeight;
   total += state.players[player].hand.length * config.cardWeight;
+  if (state.commander !== undefined) {
+    const commanderDamageTaken = state.commander.damage[player][opponentOf(player)];
+    total -= commanderDamageTaken * config.lifeWeight * 1.5;
+    const commanderObj = tryObject(state, state.commander.cards[player]);
+    if (commanderObj?.zone === 'command') {
+      total += config.cardWeight;
+    }
+  }
   for (const oid of state.battlefield) {
     if (controllerOf(state, oid) !== player) continue;
     const object = tryObject(state, oid);

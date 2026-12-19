@@ -5,17 +5,20 @@ import {
   isAuraCard,
   printedEntryReplacement,
   type Card,
+  type BasicLandType,
   type Color,
   type EntryCharacteristicMode,
   type LandCard,
 } from '@mtg/dsl';
 import { isLegalAuraEntryHost } from './attach';
-import type { ObjectId, PlayerId } from './ids';
-import { controllerOf, hasCardType, isCreatureObject } from './layers';
+import { opponentOf, type ObjectId, type PlayerId } from './ids';
+import { controllerOf, copiableValuesOf, hasCardType, isCreatureObject } from './layers';
+import { printedCardSubtypes } from './characteristics';
 import type { ReplacementEffect } from './replacement-effects';
 import {
   apnapOrder,
   copiableCardOf,
+  NOTHING_TALLIED,
   type GameObject,
   type GameState,
   type EntryCounterKind,
@@ -25,6 +28,8 @@ import {
 import type { Trace } from './trace';
 import { withState } from './trace';
 import { lookupObject } from './object-table';
+import { devourAbilityOf, devourEligiblePermanents } from './families/pareto26d-commander-keywords';
+import { satisfiesTargetFilter } from './target-filter';
 
 export interface ResolvedEntryChoices {
   readonly modalLandFace?: LandCard;
@@ -32,26 +37,54 @@ export interface ResolvedEntryChoices {
   readonly counterPermanent?: ObjectId;
   readonly chosenPlayer?: PlayerId;
   readonly chosenCardName?: string;
+  readonly chosenCreatureType?: string;
+  readonly chosenBasicLandType?: BasicLandType;
   readonly chosenColors?: readonly Color[];
   readonly characteristicsMode?: EntryCharacteristicMode;
   readonly auraHost?: ObjectId | null;
+  readonly auraHostPlayer?: PlayerId;
   /** Present, including null, once an optional entry-counter choice is answered. */
   readonly optionalCounter?: { readonly counter: EntryCounterKind; readonly count: number } | null;
+  /** CR 702.104: present once an opponent has decided whether to pay tribute on entry. */
+  readonly tributePaid?: boolean;
+  readonly tributeCounters?: number;
   /** Present once a pay-life-or-enter-tapped replacement has been answered. */
   readonly paidEntryLife?: boolean;
+  readonly paidEntryLands?: boolean;
+  /** Present once a reveal-subtype-or-enter-tapped replacement has been answered. */
+  readonly revealedEntryCard?: boolean;
+  /** CR 702.82a: present once Devour entry sacrifices have been chosen. */
+  readonly devouredCount?: number;
+  readonly devouredSubtypes?: readonly (readonly string[])[];
 }
 
 export type EntryChoiceRequest =
   | { readonly kind: 'copy'; readonly creatures: readonly ObjectId[] }
   | { readonly kind: 'counter'; readonly permanents: readonly ObjectId[] }
   | { readonly kind: 'characteristics'; readonly modes: readonly EntryCharacteristicMode[] }
-  | { readonly kind: 'optionalCounter'; readonly counter: EntryCounterKind; readonly count: number }
+  | {
+      readonly kind: 'optionalCounter';
+      readonly counter: EntryCounterKind;
+      readonly count: number;
+      readonly chooser?: PlayerId;
+      readonly tribute?: true;
+    }
   | { readonly kind: 'payLife'; readonly life: number }
+  | { readonly kind: 'revealSubtype'; readonly subtype: string }
+  | { readonly kind: 'landSacrifice' }
   | { readonly kind: 'player' }
   | { readonly kind: 'cardName' }
+  | { readonly kind: 'creatureType' }
+  | { readonly kind: 'basicLandType' }
   | { readonly kind: 'colors'; readonly pairs: readonly (readonly [Color, Color])[] }
   | { readonly kind: 'aura'; readonly permanents: readonly ObjectId[] }
-  | { readonly kind: 'auraUnavailable' };
+  | { readonly kind: 'auraUnavailable' }
+  | {
+      readonly kind: 'devour';
+      readonly count: number | 'X';
+      readonly quality?: 'artifact' | 'Food' | 'land';
+      readonly candidates: readonly ObjectId[];
+    };
 
 export type CommitBattlefieldEntry = (
   trace: Trace,
@@ -80,6 +113,28 @@ export function cardWithEntryCharacteristics(card: Card, mode: EntryCharacterist
   };
 }
 
+export function cardWithCopyException(copied: Card, entering: Card): Card {
+  const replacement = printedEntryReplacement(entering);
+  const except = replacement?.kind === 'entersAsCopyOfCreature' ? replacement.except : undefined;
+  if (except === undefined) return copied;
+  return {
+    ...copied,
+    ...(except.overridePowerToughness !== undefined && copied.kind === 'creature'
+      ? {
+          power: except.overridePowerToughness.power,
+          toughness: except.overridePowerToughness.toughness,
+        }
+      : {}),
+    ...(except.addArtifactType === true && copied.kind === 'creature' ? { artifact: true } : {}),
+    subtypes: [...new Set([...copied.subtypes, ...(except.addSubtypes ?? [])])],
+    abilities: [
+      ...copied.abilities,
+      ...(except.addTriggeredAbilities ?? []),
+      ...(except.addActivatedAbilities ?? []),
+    ],
+  };
+}
+
 function copiedCardWasChosen(resolved: ResolvedEntryChoices): boolean {
   return Object.prototype.hasOwnProperty.call(resolved, 'copiedCard');
 }
@@ -100,15 +155,85 @@ export function entryChoiceFor(
 ): EntryChoiceRequest | null {
   const object = objectAt(state, oid);
   const face = resolved.modalLandFace ?? copiableCardOf(object);
-  if (!copiedCardWasChosen(resolved) && printedEntryReplacement(face)?.kind === 'entersAsCopyOfCreature') {
+  const entryReplacement = printedEntryReplacement(face);
+  if (
+    !copiedCardWasChosen(resolved) &&
+    !object.token &&
+    (face.kind === 'creature' || ('types' in face && Array.isArray(face.types)))
+  ) {
+    for (const candidate of state.battlefield) {
+      const auraObj = lookupObject(state.objects, candidate);
+      if (auraObj?.zone !== 'battlefield' || auraObj.attachedTo === undefined) continue;
+      if (controllerOf(state, candidate) !== controller) continue;
+      const auraCard = copiableValuesOf(state, candidate);
+      if (
+        auraCard.kind === 'enchantment' &&
+        auraCard.aura?.modifications.some(
+          (mod) => mod.kind === 'nontokenControlledCreaturesEnterAsCopyOfHost',
+        )
+      ) {
+        const host = lookupObject(state.objects, auraObj.attachedTo);
+        if (host?.zone === 'battlefield') {
+          return { kind: 'copy', creatures: [host.oid] };
+        }
+      }
+    }
+  }
+  if (!copiedCardWasChosen(resolved) && entryReplacement?.kind === 'entersAsCopyOfCreature') {
+    const copyFilter = entryReplacement.filter;
+    const copyController = entryReplacement.controller;
+    const includeArtifacts = entryReplacement.artifactOrCreature === true;
     return {
       kind: 'copy',
-      creatures: state.battlefield.filter((candidate) => isCreatureObject(state, candidate)),
+      creatures: state.battlefield.filter(
+        (candidate) =>
+          (isCreatureObject(state, candidate) ||
+            (includeArtifacts && hasCardType(state, candidate, 'artifact'))) &&
+          (copyController === undefined ||
+            (copyController === 'you'
+              ? controllerOf(state, candidate) === controller
+              : controllerOf(state, candidate) !== controller)) &&
+          (entryReplacement.anyNonlandPermanent === true
+            ? !hasCardType(state, candidate, 'land')
+            : isCreatureObject(state, candidate)) &&
+          (copyFilter === undefined || satisfiesTargetFilter(state, candidate, copyFilter)),
+      ),
     };
   }
   const current = printedEntryReplacement(resolved.copiedCard ?? face);
   if (resolved.paidEntryLife === undefined && current?.kind === 'payLifeOrEntersTapped') {
     return { kind: 'payLife', life: current.life };
+  }
+  if (resolved.revealedEntryCard === undefined && current?.kind === 'entersTappedUnlessRevealFromHand') {
+    if (
+      current.orControlsSubtype === true &&
+      state.battlefield.some(
+        (candidate) =>
+          controllerOf(state, candidate) === controller &&
+          printedCardSubtypes(lookupObject(state.objects, candidate)?.card ?? face, true).includes(
+            current.subtype,
+          ),
+      )
+    ) {
+      return null;
+    }
+    const hasMatch = state.players[controller].hand.some((cardOid) => {
+      const candidate = lookupObject(state.objects, cardOid);
+      if (candidate === undefined) return false;
+      const subtypes = printedCardSubtypes(candidate.card, true);
+      return (
+        subtypes.includes(current.subtype) ||
+        (current.secondSubtype !== undefined && subtypes.includes(current.secondSubtype))
+      );
+    });
+    const label =
+      current.secondSubtype === undefined
+        ? current.subtype
+        : `${current.subtype} or ${current.secondSubtype}`;
+    return hasMatch ? { kind: 'revealSubtype', subtype: label } : null;
+  }
+  if (resolved.paidEntryLands === undefined && current?.kind === 'sacrificeTwoUntappedLandsOrGraveyard') {
+    return { kind: 'landSacrifice' };
   }
   if (resolved.characteristicsMode === undefined && current?.kind === 'entersAsCharacteristicChoice') {
     return { kind: 'characteristics', modes: current.modes };
@@ -123,8 +248,27 @@ export function entryChoiceFor(
   if (resolved.chosenPlayer === undefined && current?.kind === 'choosePlayer') {
     return { kind: 'player' };
   }
-  if (resolved.chosenCardName === undefined && current?.kind === 'chooseCardName') {
+  if (
+    resolved.chosenCardName === undefined &&
+    (current?.kind === 'chooseCardName' || current?.kind === 'revealOpponentHandChooseNonlandName')
+  ) {
     return { kind: 'cardName' };
+  }
+  if (resolved.chosenCreatureType === undefined && current?.kind === 'chooseCreatureType') {
+    return { kind: 'creatureType' };
+  }
+  if (resolved.chosenColors === undefined && current?.kind === 'entersTappedChooseColor') {
+    const allowed = COLORS.filter((color) => color !== current.exceptColor);
+    return {
+      kind: 'colors',
+      pairs: allowed.map((color) => [color, color] as const),
+    };
+  }
+  if (resolved.chosenColors === undefined && current?.kind === 'chooseColor') {
+    return {
+      kind: 'colors',
+      pairs: COLORS.map((color) => [color, color] as const),
+    };
   }
   if (resolved.chosenColors === undefined && current?.kind === 'chooseTwoColors') {
     return {
@@ -134,13 +278,57 @@ export function entryChoiceFor(
   }
   const entryCard = entryCardOf(object, resolved);
   if (
+    resolved.chosenColors === undefined &&
+    (current?.kind === 'chooseColor' ||
+      (isAuraCard(entryCard) && entryCard.aura.asEntersChooseColor === true))
+  ) {
+    return {
+      kind: 'colors',
+      pairs: COLORS.map((color) => [color, color] as const),
+    };
+  }
+  if (
+    resolved.chosenBasicLandType === undefined &&
+    isAuraCard(entryCard) &&
+    entryCard.aura.asEntersChooseBasicLandType === true
+  ) {
+    return { kind: 'basicLandType' };
+  }
+  if (
     resolved.optionalCounter === undefined &&
     entryCard.keywordAbilities?.some((ability) => ability.kind === 'unleash') === true
   ) {
     return { kind: 'optionalCounter', counter: 'plusOnePlusOne', count: 1 };
   }
+  const tribute = entryCard.keywordAbilities?.find((ability) => ability.kind === 'tribute');
+  if (resolved.tributePaid === undefined && tribute !== undefined) {
+    return {
+      kind: 'optionalCounter',
+      counter: 'plusOnePlusOne',
+      count: tribute.count,
+      chooser: opponentOf(controller),
+      tribute: true,
+    };
+  }
+  const devour = devourAbilityOf(entryCard);
+  if (resolved.devouredCount === undefined && devour !== undefined) {
+    const candidates = devourEligiblePermanents(state, controller, oid, devour.quality);
+    if (candidates.length > 0) {
+      return {
+        kind: 'devour',
+        count: devour.count,
+        ...(devour.quality === undefined ? {} : { quality: devour.quality }),
+        candidates,
+      };
+    }
+  }
   if (resolved.auraHost === undefined && isAuraCard(entryCard)) {
-    const permanents = state.battlefield.filter((host) => isLegalAuraEntryHost(state, entryCard, host));
+    if (entryCard.aura.enchant === 'player' || entryCard.aura.enchant === 'opponent') {
+      return resolved.auraHostPlayer === undefined ? { kind: 'auraUnavailable' } : null;
+    }
+    const permanents = state.battlefield.filter((host) =>
+      isLegalAuraEntryHost(state, entryCard, host, controller),
+    );
     return permanents.length === 0 ? { kind: 'auraUnavailable' } : { kind: 'aura', permanents };
   }
   return null;
@@ -189,17 +377,20 @@ export function awaitEntryChoice(
           copiedCard: item.copiedCard ?? null,
         },
       });
-    case 'optionalCounter':
+    case 'optionalCounter': {
+      const chooser = choice.chooser ?? item.controller;
       return withState(trace, {
         ...trace.state,
-        turn: { ...waiting, awaiting: 'entryOptionalCounter' },
+        turn: { ...waiting, awaiting: 'entryOptionalCounter', awaitingPlayer: chooser },
         pendingEntryOptionalCounterChoice: {
-          player: item.controller,
+          player: chooser,
           entry: item,
           counter: choice.counter,
           count: choice.count,
+          ...(choice.tribute === true ? { tribute: true as const } : {}),
         },
       });
+    }
     case 'payLife':
       return withState(trace, {
         ...trace.state,
@@ -210,6 +401,47 @@ export function awaitEntryChoice(
           life: choice.life,
         },
       });
+    case 'revealSubtype':
+      return withState(trace, {
+        ...trace.state,
+        turn: { ...waiting, awaiting: 'entryRevealSubtype' },
+        pendingEntryRevealSubtypeChoice: {
+          player: item.controller,
+          entry: item,
+          subtype: choice.subtype,
+        },
+      });
+    case 'landSacrifice':
+      return withState(trace, {
+        ...trace.state,
+        turn: { ...waiting, awaiting: 'entryLandSacrifice' },
+        pendingEntryLandSacrificeChoice: { player: item.controller, entry: item },
+      });
+    case 'devour':
+      return withState(trace, {
+        ...trace.state,
+        turn: { ...waiting, awaiting: 'resolutionChoice', awaitingPlayer: item.controller },
+        pendingResolutionChoice: {
+          sourceOid: item.oid,
+          controller: item.controller,
+          remaining: [],
+          x: null,
+          objectToGraveyard: null,
+          tally: NOTHING_TALLIED,
+          deferredTriggers: [],
+          player: item.controller,
+          prompt: 'Devour: choose a permanent to sacrifice or finish',
+          options: ['done', ...choice.candidates.map((id) => `sac:${id}`)],
+          payload: {
+            kind: 'devourEntry',
+            entry: item,
+            count: choice.count,
+            ...(choice.quality === undefined ? {} : { quality: choice.quality }),
+            sacrificedCount: 0,
+            sacrificedSubtypes: [],
+          },
+        },
+      });
     case 'player':
       return withState(trace, {
         ...trace.state,
@@ -217,6 +449,25 @@ export function awaitEntryChoice(
         pendingEntryPlayerChoice: {
           ...common,
           copiedCard: item.copiedCard ?? null,
+        },
+      });
+    case 'creatureType':
+      return withState(trace, {
+        ...trace.state,
+        turn: { ...waiting, awaiting: 'entryCreatureType' },
+        pendingEntryCreatureTypeChoice: {
+          ...common,
+          copiedCard: item.copiedCard ?? null,
+        },
+      });
+    case 'basicLandType':
+      return withState(trace, {
+        ...trace.state,
+        turn: { ...waiting, awaiting: 'entryBasicLandType' },
+        pendingEntryBasicLandTypeChoice: {
+          ...common,
+          copiedCard: item.copiedCard ?? null,
+          ...(item.auraHost === undefined ? {} : { auraHost: item.auraHost }),
         },
       });
     case 'cardName':
@@ -235,6 +486,8 @@ export function awaitEntryChoice(
         pendingEntryColorsChoice: {
           ...common,
           copiedCard: item.copiedCard ?? null,
+          ...(item.auraHost === undefined ? {} : { auraHost: item.auraHost }),
+          pairs: choice.pairs,
         },
       });
     case 'aura':
@@ -256,7 +509,9 @@ export function entryBatchEvaluationState(state: GameState, batch: PendingBattle
   const baselineReplacements = new Set(batch.baselineReplacementIds);
   return markRebuiltBattlefield({
     ...state,
-    battlefield: batch.baselineBattlefield,
+    battlefield: batch.baselineBattlefield.filter(
+      (oid) => lookupObject(state.objects, oid)?.zone === 'battlefield',
+    ),
     continuous: state.continuous.filter((effect) => baselineContinuous.has(effect.id)),
     replacements: state.replacements.filter((effect) => baselineReplacements.has(effect.id)),
   });
@@ -348,7 +603,10 @@ export function continueBattlefieldEntryBatch(trace: Trace, commit: CommitBattle
         player,
         chosen: [],
         remaining: batch.prepared
-          .filter((entry) => entry.auraHost !== null && entry.controller === player)
+          .filter(
+            (entry) =>
+              entry.auraHost !== null && entry.paidEntryLands !== false && entry.controller === player,
+          )
           .map((entry) => entry.oid),
       }));
       current = withState(current, {
@@ -384,6 +642,9 @@ export function continueBattlefieldEntryBatch(trace: Trace, commit: CommitBattle
     });
     const eventStart = current.events.length;
     const byOid = new Map(batch.prepared.map((entry) => [entry.oid, entry]));
+    for (const failed of batch.prepared.filter((entry) => entry.paidEntryLands === false)) {
+      current = commit(current, failed, batch);
+    }
     for (const oid of normalizedGroups.flatMap((group) => group.chosen)) {
       const prepared = byOid.get(oid);
       if (prepared === undefined) throw new Error(`continueBattlefieldEntryBatch: missing ${oid}`);

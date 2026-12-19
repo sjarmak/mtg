@@ -97,7 +97,8 @@ describe('a card you can act on', () => {
     // face is not dimmed, grayed or faded. The difference is that one card is
     // lit, not that the other is spoiled.
     const sheet = uiStyleSheet();
-    expect(sheet).not.toMatch(/\.mtg-card\[data-interactive='false'\]/);
+    const inertRules = [...sheet.matchAll(/\.mtg-card\[data-interactive='false'\][^{}]*\{([^{}]*)\}/g)];
+    for (const [, body] of inertRules) expect(body).not.toMatch(/opacity|filter|grayscale/);
 
     // `mtg-bz2.6` bought one exception and the gate narrowed to it rather than
     // being dropped. While a spell is waiting on a target the cards it cannot be

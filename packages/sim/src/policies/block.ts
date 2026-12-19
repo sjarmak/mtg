@@ -30,10 +30,10 @@
  * middle of a balance run.
  */
 import type { BlockDeclaration, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { canBlock, hasKeyword, powerOf, satisfyMustBeBlocked } from '@mtg/kernel';
+import { canBlock, hasKeyword, opponentOf, powerOf, satisfyMustBeBlocked } from '@mtg/kernel';
 import type { BlockPolicyConfig, CastPolicyConfig, GreedyBotConfig, RacePolicyConfig } from '../config';
 import { boardCreatureValue, resolveExchange } from '../evaluate';
-import { damageThrough } from './combat';
+import { damageThrough, resolveDoubleBlock, topLegalBlockers } from './combat';
 import { assessRace } from './race';
 
 interface BlockCandidate {
@@ -62,6 +62,62 @@ export function blockValue(
   return gain - loss + absorbed * config.absorbDamageWeight;
 }
 
+/**
+ * Exchange value of two blockers gang-blocking one attacker, from the
+ * defender's side. Shared with the attack policy so both sides agree on when a
+ * double-block is worth making.
+ */
+export function doubleBlockValue(
+  state: GameState,
+  attacker: ObjectId,
+  blockerA: ObjectId,
+  blockerB: ObjectId,
+  cast: CastPolicyConfig,
+  config: BlockPolicyConfig,
+): number {
+  const exchange = resolveDoubleBlock(state, attacker, blockerA, blockerB, cast);
+  const gain = exchange.attackerDies ? boardCreatureValue(cast, state, attacker) : 0;
+  const loss =
+    (exchange.blockerADies ? boardCreatureValue(cast, state, blockerA) : 0) +
+    (exchange.blockerBDies ? boardCreatureValue(cast, state, blockerB) : 0);
+  const absorbed =
+    Math.max(0, powerOf(state, attacker)) - damageThrough(state, attacker, [blockerA, blockerB]);
+  return gain - loss + absorbed * config.absorbDamageWeight;
+}
+
+interface DoubleBlockCandidate {
+  readonly blockerA: ObjectId;
+  readonly blockerB: ObjectId;
+  readonly value: number;
+}
+
+function bestDoubleCandidate(
+  state: GameState,
+  attacker: ObjectId,
+  available: readonly ObjectId[],
+  cast: CastPolicyConfig,
+  config: BlockPolicyConfig,
+  requireKill: boolean,
+): DoubleBlockCandidate | null {
+  const pool = topLegalBlockers(state, attacker, available);
+  if (pool.length < 2) return null;
+  let best: DoubleBlockCandidate | null = null;
+  for (let i = 0; i < pool.length; i += 1) {
+    const blockerA = pool[i]!;
+    for (let j = i + 1; j < pool.length; j += 1) {
+      const blockerB = pool[j]!;
+      if (requireKill && !resolveDoubleBlock(state, attacker, blockerA, blockerB, cast).attackerDies) {
+        continue;
+      }
+      const value = doubleBlockValue(state, attacker, blockerA, blockerB, cast, config);
+      if (best === null || value > best.value) {
+        best = { blockerA, blockerB, value };
+      }
+    }
+  }
+  return best;
+}
+
 function sortedByThreat(state: GameState, attackers: readonly ObjectId[]): readonly ObjectId[] {
   return [...attackers].sort((a, b) => powerOf(state, b) - powerOf(state, a));
 }
@@ -72,11 +128,13 @@ function bestCandidate(
   available: readonly ObjectId[],
   cast: CastPolicyConfig,
   config: BlockPolicyConfig,
+  barFor?: (blocker: ObjectId) => number,
 ): BlockCandidate | null {
   let best: BlockCandidate | null = null;
   for (const blocker of available) {
     if (!canBlock(state, blocker, attacker)) continue;
     const value = blockValue(state, attacker, blocker, cast, config);
+    if (barFor !== undefined && value < barFor(blocker)) continue;
     if (best === null || value > best.value) best = { blocker, value };
   }
   return best;
@@ -126,18 +184,35 @@ export function chooseBlocks(
   for (const attacker of ordered) {
     if (available.length === 0) break;
     const menace = hasKeyword(state, attacker, 'menace');
-    const first = bestCandidate(state, attacker, available, cast, block);
-    if (first === null) continue;
     if (!menace) {
-      if (first.value >= minimum) take(attacker, first.blocker);
+      // Racing's block premium prices the cost of losing an attacker for next
+      // turn. A blocker that survives combat pays no such cost, so a zero-risk
+      // free bounce block only needs to clear the base minimum.
+      const single = bestCandidate(state, attacker, available, cast, block, (blocker) =>
+        resolveExchange(state, attacker, blocker).blockerDies
+          ? minimum
+          : Math.min(minimum, block.minimumBlockValue),
+      );
+      const pair = bestDoubleCandidate(state, attacker, available, cast, block, true);
+      const takePair =
+        pair !== null &&
+        ((single === null && pair.value >= minimum) ||
+          (single !== null &&
+            !resolveExchange(state, attacker, single.blocker).attackerDies &&
+            pair.value > single.value + 0.5 &&
+            pair.value >= minimum + 0.5));
+      if (takePair) {
+        take(attacker, pair.blockerA);
+        take(attacker, pair.blockerB);
+      } else if (single !== null) {
+        take(attacker, single.blocker);
+      }
       continue;
     }
-    const rest = available.filter((oid) => oid !== first.blocker);
-    const second = bestCandidate(state, attacker, rest, cast, block);
-    if (second === null) continue;
-    if (first.value + second.value >= minimum + block.menaceBlockPremium) {
-      take(attacker, first.blocker);
-      take(attacker, second.blocker);
+    const pair = bestDoubleCandidate(state, attacker, available, cast, block, false);
+    if (pair !== null && pair.value >= minimum + block.menaceBlockPremium) {
+      take(attacker, pair.blockerA);
+      take(attacker, pair.blockerB);
     }
   }
 
@@ -191,6 +266,10 @@ function chumpBlocks(
   cast: CastPolicyConfig,
 ): readonly ChumpAssignment[] {
   const life = state.players[me].life;
+  const commander = state.commander;
+  const theirCommander = commander?.cards[opponentOf(me)];
+  const commanderRemaining =
+    commander !== undefined ? 21 - commander.damage[me][opponentOf(me)] : Number.POSITIVE_INFINITY;
   const tentative = new Map<ObjectId, ObjectId[]>();
   for (const [attacker, blockers] of assignments) tentative.set(attacker, [...blockers]);
   const spare = [...available].sort(
@@ -198,9 +277,21 @@ function chumpBlocks(
   );
   const chosen: ChumpAssignment[] = [];
 
-  while (spare.length > 0 && incomingDamage(state, ordered, tentative) >= life) {
+  const commanderIncoming = (): number => {
+    if (theirCommander === undefined || !ordered.includes(theirCommander)) return 0;
+    return damageThrough(state, theirCommander, tentative.get(theirCommander) ?? []);
+  };
+  const isLethal = (): boolean =>
+    incomingDamage(state, ordered, tentative) >= life || commanderIncoming() >= commanderRemaining;
+
+  while (spare.length > 0 && isLethal()) {
+    const commanderLethal = commanderIncoming() >= commanderRemaining;
+    const candidates =
+      commanderLethal && theirCommander !== undefined && ordered.includes(theirCommander)
+        ? [theirCommander]
+        : ordered;
     let best: { attacker: ObjectId; blockers: readonly ObjectId[]; reduction: number } | null = null;
-    for (const attacker of ordered) {
+    for (const attacker of candidates) {
       const current = tentative.get(attacker) ?? [];
       const before = damageThrough(state, attacker, current);
       if (before <= 0) continue;
@@ -222,5 +313,5 @@ function chumpBlocks(
     }
   }
 
-  return incomingDamage(state, ordered, tentative) < life ? chosen : [];
+  return !isLethal() ? chosen : [];
 }
