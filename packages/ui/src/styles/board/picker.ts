@@ -44,7 +44,7 @@
  * `declareBlockers` prompt can name one blocker in dozens of assignments and a
  * menu taller than the window has options nobody can press.
  */
-import { cssNumber, MICRO_LABEL } from '../number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import { PLAY_RAIL_REM } from './rail';
 
 /**

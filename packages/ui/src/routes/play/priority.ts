@@ -178,6 +178,8 @@ export interface PriorityFootInput {
   readonly passAt: number | null;
   readonly onPass: () => void;
   readonly onContinue?: (() => void) | undefined;
+  /** Clarifies a reading pause where no response opportunity exists. */
+  readonly continueNote?: string | null;
   /**
    * What the pass key had to say about the last press it could not spend, or
    * null. `pass-key.ts` writes it and scopes it to one decision; this block draws
@@ -235,6 +237,7 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
   const keyNote = input.keyNote ?? null;
   const landNote = input.landNote ?? null;
   const manaNote = input.manaNote ?? null;
+  const continueNote = input.onContinue === undefined ? null : (input.continueNote ?? null);
   const who = priorityHolderText(holder, names);
   const depth = stackDepthText(stackDepth);
   return createElement(
@@ -248,7 +251,12 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
     // Above the button rather than below it, alongside the other clause the ask
     // column cannot give, so a player reading down the column meets it before
     // reaching the control it is about.
-    manaNote === null ? null : createElement('p', { className: 'mtg-priority__mana' }, manaNote),
+    manaNote !== null && input.askCollapsed !== true
+      ? createElement('p', { className: 'mtg-priority__mana' }, manaNote)
+      : null,
+    continueNote !== null && input.askCollapsed !== true
+      ? createElement('p', { className: 'mtg-priority__pause-note', 'data-read-pause': true }, continueNote)
+      : null,
     passButton({
       at: passAt,
       landDrop: landNote !== null,
@@ -256,6 +264,7 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
       stop: input.passStop ?? null,
       onPass,
       onContinue: input.onContinue,
+      continueNote,
       canYield: input.canYield ?? false,
       onYield: input.onYield,
     }),

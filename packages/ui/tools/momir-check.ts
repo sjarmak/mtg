@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import type { Card } from '@mtg/dsl';
+import type { Card, Rarity } from '@mtg/dsl';
 import { canonicalJson, isAttachingAbility, parseCard } from '@mtg/dsl';
 import { botSeat, createSession, replaySession, simpleAgent, stateFingerprint } from '@mtg/kernel';
 import { compileCatalogs } from '../../dsl-coverage/tools/native-catalog';
@@ -53,7 +53,13 @@ export function momirCoverage(rows: readonly Row[]): MomirCoverage {
   const emptyBuckets = Array.from({ length: highest + 1 }, (_, x) => x).filter(
     (x) => (byManaValue[String(x)]?.compiled ?? 0) === 0,
   );
-  return { creatures: creatures.length, compiled: done, share: done / creatures.length, byManaValue, emptyBuckets };
+  return {
+    creatures: creatures.length,
+    compiled: done,
+    share: done / creatures.length,
+    byManaValue,
+    emptyBuckets,
+  };
 }
 
 function rulesOf(card: Card): string {
@@ -74,15 +80,42 @@ export function curatedMomirCurrent(rows: readonly Row[], repoRoot: string): Mom
   return { entries: entries.length, stale };
 }
 
+export interface MomirPrintingMeta {
+  readonly setCode: string;
+  readonly rarity: Rarity;
+}
+
+const PRINTED_PHYSICAL_ID_SET_RE = /^([a-z0-9]{3,5})-printed-v1:/i;
+
+function printingFor(
+  row: Row,
+  printingByName?: ReadonlyMap<string, MomirPrintingMeta>,
+): MomirPrintingMeta | undefined {
+  const fromCatalog =
+    printingByName?.get(row.source.name) ?? printingByName?.get(row.source.faces[0]?.name ?? '');
+  if (fromCatalog !== undefined) return fromCatalog;
+  for (const printing of row.printings) {
+    const match = PRINTED_PHYSICAL_ID_SET_RE.exec(printing.physicalId);
+    if (match?.[1] !== undefined) {
+      return { setCode: match[1].toUpperCase(), rarity: 'uncommon' };
+    }
+  }
+  return undefined;
+}
+
 /** Compiled creatures that can enter as a Momir token: the same entry rules the stager enforces. */
-export function compiledMomirPool(rows: readonly Row[]): Card[] {
+export function compiledMomirPool(
+  rows: readonly Row[],
+  printingByName?: ReadonlyMap<string, MomirPrintingMeta>,
+): Card[] {
   const pool: Card[] = [];
   for (const row of rows.filter((entry) => isCreature(entry) && compiled(entry))) {
+    const printing = printingFor(row, printingByName);
     const card = parseCard({
       ...row.rules,
       id: `momir-${pool.length + 1}`,
-      set: { code: 'MOM', collectorNumber: pool.length + 1 },
-      rarity: 'common',
+      set: { code: printing?.setCode ?? 'CUB', collectorNumber: pool.length + 1 },
+      rarity: printing?.rarity ?? 'common',
     } as never);
     if (
       card.kind === 'creature' &&
@@ -94,20 +127,24 @@ export function compiledMomirPool(rows: readonly Row[]): Card[] {
   }
   if (!pool.some((card) => card.name === 'Dryad Arbor')) {
     const number = pool.length + 1;
-    pool.push(dryadArborCard(`momir-${number}`, { code: 'MOM', collectorNumber: number }));
+    pool.push(dryadArborCard(`momir-${number}`, { code: 'FUT', collectorNumber: 174 }));
   }
   return pool;
 }
 
 /** Compiled instants and sorceries for the Jhoira of the Ghitu Avatar pool. */
-export function compiledJhoiraPool(rows: readonly Row[]): Card[] {
+export function compiledJhoiraPool(
+  rows: readonly Row[],
+  printingByName?: ReadonlyMap<string, MomirPrintingMeta>,
+): Card[] {
   const pool: Card[] = [];
   for (const row of rows.filter((entry) => isInstantOrSorcery(entry) && compiled(entry))) {
+    const printing = printingFor(row, printingByName);
     const card = parseCard({
       ...row.rules,
       id: `jhoira-${pool.length + 1}`,
-      set: { code: 'JHO', collectorNumber: pool.length + 1 },
-      rarity: 'common',
+      set: { code: printing?.setCode ?? 'CUB', collectorNumber: pool.length + 1 },
+      rarity: printing?.rarity ?? 'common',
     } as never);
     if (card.kind === 'instant' || card.kind === 'sorcery') {
       pool.push(card);
@@ -117,14 +154,18 @@ export function compiledJhoiraPool(rows: readonly Row[]): Card[] {
 }
 
 /** Compiled Equipment artifacts with an equip/attaching ability for the Stonehewer Giant Avatar pool. */
-export function compiledStonehewerPool(rows: readonly Row[]): Card[] {
+export function compiledStonehewerPool(
+  rows: readonly Row[],
+  printingByName?: ReadonlyMap<string, MomirPrintingMeta>,
+): Card[] {
   const pool: Card[] = [];
   for (const row of rows.filter((entry) => isEquipment(entry) && compiled(entry))) {
+    const printing = printingFor(row, printingByName);
     const card = parseCard({
       ...row.rules,
       id: `stonehewer-${pool.length + 1}`,
-      set: { code: 'STO', collectorNumber: pool.length + 1 },
-      rarity: 'common',
+      set: { code: printing?.setCode ?? 'CUB', collectorNumber: pool.length + 1 },
+      rarity: printing?.rarity ?? 'common',
     } as never);
     if (
       card.kind === 'artifact' &&
@@ -152,7 +193,8 @@ export function playMomirGames(label: string, pool: readonly Card[], games = GAM
       const first = createSession(setup, seats);
       const again = replaySession(setup, seats, first.choices);
       const made = first.events.filter((event) => event.type === 'tokenCreated').length;
-      if (first.pending !== null || first.state.result === undefined) failures.push(`${label} #${index}: the game did not end`);
+      if (first.pending !== null || first.state.result === undefined)
+        failures.push(`${label} #${index}: the game did not end`);
       else if (made === 0) failures.push(`${label} #${index}: no Momir creature entered`);
       else if (stateFingerprint(first.state) !== stateFingerprint(again.state)) {
         failures.push(`${label} #${index}: replay from the seed diverged`);

@@ -777,6 +777,10 @@ function castingCostWords(
       return 'its evoke cost';
     case 'foretell':
       return 'its foretell cost';
+    case 'madness':
+      return 'its madness cost';
+    case 'disturb':
+      return 'its disturb cost';
     case 'miracle':
       return 'its miracle cost';
     case 'withoutMana':
@@ -1055,6 +1059,8 @@ export function describeAction(action: Action, names: LogNames): string {
       return action.x === 0 ? 'pay nothing' : `pay {${String(action.x)}} and reveal top ${String(action.x)}`;
     case 'crewVehicle':
       return `crew ${names.card(action.oid)}`;
+    case 'saddleMount':
+      return `saddle ${names.card(action.oid)}`;
     case 'chooseLinkedExileCreature':
       return `put ${names.card(action.oid)} onto the battlefield`;
     case 'allocateDamagePrevention':

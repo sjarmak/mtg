@@ -77,6 +77,8 @@ const CastingCostChoiceSchema = z.enum([
   'evoke',
   'miracle',
   'foretell',
+  'madness',
+  'disturb',
 ]);
 
 export const STEP_NAMES = [
@@ -181,6 +183,8 @@ export const CASTING_COST_CHOICES = [
   'evoke',
   'miracle',
   'foretell',
+  'madness',
+  'disturb',
 ] as const;
 
 /** One of `CASTING_COST_CHOICES`. */
@@ -376,6 +380,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
     delve: z.array(ObjectIdSchema).min(1).exactOptional(),
     /** Untapped artifacts tapped to pay for generic mana (CR 702.126). */
     improvise: z.array(ObjectIdSchema).min(1).exactOptional(),
+    kickerBranch: z.enum(['first', 'second', 'both']).exactOptional(),
   }),
   z.strictObject({
     type: z.literal('beginCastSpell'),
@@ -478,6 +483,12 @@ export const ActionSchema = z.discriminatedUnion('type', [
     oid: ObjectIdSchema,
     crewOids: z.array(ObjectIdSchema),
     loyaltySourceOid: ObjectIdSchema.exactOptional(),
+  }),
+  z.strictObject({
+    type: z.literal('saddleMount'),
+    player: PlayerIdSchema,
+    oid: ObjectIdSchema,
+    saddleOids: z.array(ObjectIdSchema),
   }),
   z.strictObject({
     type: z.literal('chooseLinkedExileCreature'),

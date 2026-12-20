@@ -106,6 +106,9 @@ import type { SetOrigin } from '../lab/set-origin';
 import type { UiRoute } from '../app/router';
 import { missingCards } from './cards/MissingCards';
 import type { SetReduction } from '../lab/reduced-notice';
+import { useGeneratedRatingOf } from './draft/DraftPack';
+import { buildDslSetGuide } from './draft/set-guide';
+import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './draft/SetGuideSheet';
 
 /**
  * Where the cards below came from, when the caller knows (`mtg-ihtz`).
@@ -619,7 +622,7 @@ function emptyState(hasCards: boolean): ReactElement {
  * separate spans because only one of them is a live region — the count is what a
  * filter press changes, and the set is not.
  */
-function pageHead(subject: string | null, count: string | null): ReactElement {
+function pageHead(subject: string | null, count: string | null, onOpenSetGuide?: () => void): ReactElement {
   return createElement(
     'div',
     { className: 'mtg-page-head' },
@@ -629,6 +632,18 @@ function pageHead(subject: string | null, count: string | null): ReactElement {
     // carries that to a reader who pressed the button without watching the
     // gallery redraw under it.
     count === null ? null : createElement('span', { className: 'mtg-page-note', role: 'status' }, count),
+    onOpenSetGuide === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-draft__guide-btn',
+            'aria-haspopup': 'dialog',
+            onClick: onOpenSetGuide,
+          },
+          SET_GUIDE_BUTTON_LABEL,
+        ),
   );
 }
 
@@ -697,6 +712,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   // bank costs five rows; `../styles/cards-mobile.ts` draws it open at every
   // other width and never draws the control that would shut it.
   const [bankOpen, setBankOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   // The card open in the viewer, by object rather than by id: an id is unique
   // inside a set and nothing makes it unique across the library.
   const viewer = useCardViewer<DslCard>();
@@ -723,6 +739,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     [pool, routeArt],
   );
   const entries = useMemo(() => indexPool(pool.cards, artFor), [pool, artFor]);
+  const guideRatingOf = useGeneratedRatingOf(source?.status === 'ready' ? pool.cards : undefined);
   // Nothing is drawn over a set that is still coming or that could not be read.
   // The gallery under either of those is the caller's stand-in list, and a
   // gallery is exactly the shape of the thing it is standing in for.
@@ -915,16 +932,30 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
             ),
           );
 
+  const guideSubject = subject(source, librarySets, stem, library?.selected ?? null);
+  const guideCards =
+    stem !== null ? pool.cards.filter((card) => pool.owner.get(card)?.stem === stem) : pool.cards;
+  const canShowGuide = !spanning && guideCards.length > 0 && source?.status === 'ready';
+  const activeGuide =
+    guideOpen && canShowGuide ? buildDslSetGuide(guideSubject ?? 'Set', guideCards, guideRatingOf) : null;
+
   return createElement(
     'div',
     { className: 'mtg-cards' },
     pageHead(
-      subject(source, librarySets, stem, library?.selected ?? null),
+      guideSubject,
       `${visible.length} of ${poolSize} shown`,
+      canShowGuide ? (): void => setGuideOpen(true) : undefined,
     ),
     toolbar,
     missing,
     gallery,
+    activeGuide === null
+      ? null
+      : createElement(SetGuideSheet, {
+          guide: activeGuide,
+          onClose: (): void => setGuideOpen(false),
+        }),
     reading === null ? null : createElement('div', { className: 'mtg-cards__scrim', 'aria-hidden': true }),
     reading === null
       ? null

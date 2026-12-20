@@ -136,6 +136,7 @@ export function availability(
     return format === 'battle-box' && opponent === 'bot'
       ? READY
       : unavailable('Battle Box presets are currently available against the on-device bot.');
+  if (format === 'library') return unavailable('Select an entry from Browse to play.');
   if (format === 'commander') return unavailable(COMMANDER_UNAVAILABLE_REASON);
   if (format === 'momir') return unavailable(MOMIR_UNAVAILABLE_REASON);
   if (format === 'battle-box') return unavailable(BATTLE_BOX_UNAVAILABLE_REASON);

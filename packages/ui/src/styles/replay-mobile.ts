@@ -14,7 +14,7 @@
  */
 import { SHORT_VIEWPORT_QUERY } from './board/geometry';
 import { PHONE_MAX_REM } from './mobile';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { viewScope } from './tokens';
 
 const REPLAY = viewScope('analysis', 'replay');

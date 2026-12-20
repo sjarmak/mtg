@@ -154,7 +154,7 @@ import { sacrificePermanent } from './destruction';
 import { resolveManaProduces } from './mana';
 import { currentSoulbondPartners, pairCandidates, pairCreatures } from './pairing';
 import type { Trace } from './trace';
-import { emit, updatePlayer, withState } from './trace';
+import { emit, putObject, updatePlayer, withState } from './trace';
 import { linkExileToSource } from './source-linked-exile';
 import { collectTriggers, type PendingTrigger } from './triggers';
 import { withTurn } from './turn';
@@ -1831,8 +1831,16 @@ export function discardFromHand(
       current = emit(current, { type: 'replacementApplied', id, event: 'discard' });
     }
     if (outcome.event !== null && outcome.event.kind === 'discard') {
-      current = moveObject(current, oid, outcome.event.destination, fromCycling ? { fromCycling: true } : {});
-      const movedObj = tryObject(current.state, oid);
+      const hasMadness =
+        outcome.event.destination === 'graveyard' &&
+        object.card.keywordAbilities?.some((ability) => ability.kind === 'madness') === true;
+      const dest = hasMadness ? 'exile' : outcome.event.destination;
+      current = moveObject(current, oid, dest, fromCycling ? { fromCycling: true } : {});
+      let movedObj = tryObject(current.state, oid);
+      if (hasMadness && movedObj !== undefined && movedObj.zone === 'exile') {
+        current = withState(current, putObject(current.state, { ...movedObj, madnessExiledBy: player }));
+        movedObj = tryObject(current.state, oid);
+      }
       const existingDiscards = current.state.turn.discardedThisTurn ?? [];
       current = withState(current, {
         ...current.state,

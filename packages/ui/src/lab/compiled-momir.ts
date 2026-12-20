@@ -21,7 +21,7 @@ export const DRYAD_ARBOR_ART_URL =
  */
 export function dryadArborCard(
   id = 'momir-dryad-arbor',
-  set: SetRef = { code: 'MOM', collectorNumber: 0 },
+  set: SetRef = { code: 'FUT', collectorNumber: 174 },
 ): CreatureCard {
   return parseCard({
     id,

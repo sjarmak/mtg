@@ -9,7 +9,7 @@
  * concrete helped and hurt matched seeds with side-by-side inspection, and
  * leaves the saved deck untouched until the player explicitly presses Apply.
  */
-import { createElement, useMemo, useRef, useState } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { plural } from '../../copy';
 import { useDismissable } from '../play/dismiss';
@@ -59,6 +59,12 @@ export interface SwapInOption {
   readonly appliable?: boolean;
 }
 
+export interface SwapCompareOpenRequest {
+  readonly outId: string;
+  readonly inId: string;
+  readonly nonce: number;
+}
+
 export interface SwapComparePanelProps {
   readonly deckCards: readonly SwapCardFacts[];
   readonly outOptions: readonly SwapOutOption[];
@@ -66,6 +72,8 @@ export interface SwapComparePanelProps {
   readonly seed: string;
   readonly onApplySwap?: ((outId: string, inId: string) => void) | undefined;
   readonly onInspectSeed?: ((seed: string, onThePlay: boolean) => void) | undefined;
+  /** Opens the panel directly on a concrete swap pair (e.g. from Last Cuts to 40). */
+  readonly openRequest?: SwapCompareOpenRequest | null;
 }
 
 function formatPct(value: number): string {
@@ -323,6 +331,17 @@ export function SwapComparePanel(props: SwapComparePanelProps): ReactElement {
   const [seed, setSeed] = useState(() => props.seed);
   const [selectedSeed, setSelectedSeed] = useState<string | null>(null);
   const rootRef = useRef<ContainerNode | null>(null);
+  const lastRequestNonce = useRef<number | null>(null);
+  const openRequest = props.openRequest;
+  useEffect(() => {
+    if (openRequest === null || openRequest === undefined) return;
+    if (lastRequestNonce.current === openRequest.nonce) return;
+    lastRequestNonce.current = openRequest.nonce;
+    setOpen(true);
+    setOutId(openRequest.outId);
+    setInId(openRequest.inId);
+    setSelectedSeed(null);
+  }, [openRequest]);
 
   useDismissable({
     open,

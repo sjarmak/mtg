@@ -1,4 +1,4 @@
-import { canonicalJson, type Card } from '@mtg/dsl';
+import { canonicalJson, isBasicLand, type Card } from '@mtg/dsl';
 import { CONSTRUCTED_COPY_LIMIT, CONSTRUCTED_DECK_SIZE, copyExcesses } from '@mtg/deckbuild';
 import type { DeckList, GameSetup } from '@mtg/kernel';
 import { PrintedCardCatalogEntrySchema } from '@mtg/printed-card';
@@ -135,7 +135,7 @@ const QUALIFIED: Readonly<
   rtr: {
     format: 'e7e7e007c9f7782b30aa460cb1f5e2f28c3e10f8fd8cfe173b4a2e131f4fb7c3',
     inventory: '72acc2cc082f36861286a791ac247224723039f8dfe8a52632728a9f49cbc525',
-    cards: '9816d2cd5503941a538d2a88e773e54172e2164c84841f37fe8b57a9daa238d2',
+    cards: 'e0c83156dfe618d5d509a0ae0aa3601cacef0f2e41f7a1a981551b630861c414',
   },
 };
 
@@ -203,4 +203,274 @@ export function nativeConstructedSetup(
     startingPlayer: rollForFirst(seed).winner,
     decks: [resolve(deckIds[0]), resolve(deckIds[1])],
   };
+}
+
+/** Maximum sideboard size for 60+15 Constructed formats (CR 100.4a). */
+export const CONSTRUCTED_SIDEBOARD_MAX_SIZE = 15;
+
+const STANDARD_BASIC_ORACLE_NAMES: ReadonlySet<string> = new Set([
+  'plains',
+  'island',
+  'swamp',
+  'mountain',
+  'forest',
+]);
+
+export const ConstructedSnapshotSlotSchema = z.strictObject({
+  cardId: text,
+  count: z.number(),
+});
+
+export const ConstructedSnapshotDeckSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  formatId: text,
+  name: text,
+  slots: z.array(ConstructedSnapshotSlotSchema).readonly(),
+  sideboard: z.array(ConstructedSnapshotSlotSchema).readonly().optional(),
+});
+export type ConstructedSnapshotDeck = Readonly<z.infer<typeof ConstructedSnapshotDeckSchema>>;
+
+export const HistoricalFormatLegalityPolicySchema = z.strictObject({
+  formatId: text,
+  name: text,
+  snapshotDate: z.string().min(1).optional(),
+  allowedSets: z.array(text).readonly(),
+  allowedCardNames: z.array(text).readonly().optional(),
+  bannedCardNames: z.array(text).readonly(),
+  reprintEquivalence: z.boolean(),
+  legalCardNames: z.array(text).readonly().optional(),
+  minMainboardSize: z.number().int().positive().optional(),
+  maxSideboardSize: z.number().int().nonnegative().optional(),
+  copyLimit: z.number().int().positive().optional(),
+  bo3Verified: z.boolean().optional(),
+});
+export type HistoricalFormatLegalityPolicy = Readonly<z.infer<typeof HistoricalFormatLegalityPolicySchema>>;
+
+export type SnapshotMatchMode = 'bo1' | 'bo3';
+
+export type SnapshotModeStatus =
+  | { readonly ready: true }
+  | { readonly ready: false; readonly code: 'unverified-bo3'; readonly message: string };
+
+export interface SnapshotModeReadiness {
+  readonly bo1: { readonly ready: true };
+  readonly bo3: SnapshotModeStatus;
+}
+
+export type ConstructedSnapshotFindingCode =
+  | 'wrong-format'
+  | 'unsupported-card'
+  | 'banned-card'
+  | 'invalid-count'
+  | 'deck-size'
+  | 'sideboard-size'
+  | 'copy-limit';
+
+export interface ConstructedSnapshotFinding {
+  readonly code: ConstructedSnapshotFindingCode;
+  readonly detail: string;
+}
+
+export interface ConstructedSnapshotDeckList {
+  readonly name: string;
+  readonly cards: readonly Card[];
+  readonly sideboard: readonly Card[];
+}
+
+export type ConstructedSnapshotVerdict =
+  | {
+      readonly ok: true;
+      readonly formatId: string;
+      readonly mainboardCount: number;
+      readonly sideboardCount: number;
+      readonly deck: ConstructedSnapshotDeckList;
+      readonly modeReadiness: SnapshotModeReadiness;
+    }
+  | {
+      readonly ok: false;
+      readonly formatId: string;
+      readonly mainboardCount: number;
+      readonly sideboardCount: number;
+      readonly findings: readonly ConstructedSnapshotFinding[];
+      readonly modeReadiness: SnapshotModeReadiness;
+    };
+
+function normalizeOracleKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+function buildSnapshotModeReadiness(policy: HistoricalFormatLegalityPolicy): SnapshotModeReadiness {
+  return {
+    bo1: { ready: true },
+    bo3:
+      policy.bo3Verified === true
+        ? { ready: true }
+        : {
+            ready: false,
+            code: 'unverified-bo3',
+            message: `Bo3 sideboarding is unverified for ${policy.formatId}; only Game 1 (Bo1) launch is enabled.`,
+          },
+  };
+}
+
+function cardIsBanned(card: Card, bannedKeys: ReadonlySet<string>): boolean {
+  return (
+    bannedKeys.has(normalizeOracleKey(card.name)) || bannedKeys.has(normalizeOracleKey(printedCardName(card)))
+  );
+}
+
+/**
+ * Validates a historical Constructed snapshot deck (60+15 mainboard/sideboard) against an
+ * explicit format policy without altering single-set/dual-set `cardBelongsToFormat` rules.
+ */
+export function validateConstructedSnapshotDeck(
+  cards: ReadonlyMap<string, Card>,
+  policyInput: HistoricalFormatLegalityPolicy,
+  deck: ConstructedSnapshotDeck,
+): ConstructedSnapshotVerdict {
+  const policy = HistoricalFormatLegalityPolicySchema.parse(policyInput);
+  const modeReadiness = buildSnapshotModeReadiness(policy);
+  const findings: ConstructedSnapshotFinding[] = [];
+  if (deck.formatId !== policy.formatId) {
+    findings.push({ code: 'wrong-format', detail: deck.formatId });
+  }
+
+  const allowedSetCodes = new Set(policy.allowedSets.map((code) => code.trim().toLowerCase()));
+  const allowedCardKeys = new Set((policy.allowedCardNames ?? []).map(normalizeOracleKey));
+  const legalReprintKeys = new Set((policy.legalCardNames ?? []).map(normalizeOracleKey));
+  const bannedKeys = new Set(policy.bannedCardNames.map(normalizeOracleKey));
+
+  // Derive the Oracle names present in allowedSets from the provided card pool for reprint equivalence.
+  const allowedPoolKeys = new Set<string>();
+  if (policy.reprintEquivalence) {
+    for (const candidate of cards.values()) {
+      if (allowedSetCodes.has(candidate.set.code.toLowerCase())) {
+        allowedPoolKeys.add(normalizeOracleKey(candidate.name));
+        allowedPoolKeys.add(normalizeOracleKey(printedCardName(candidate)));
+      }
+    }
+  }
+
+  const isCardLegalInPolicy = (card: Card): boolean => {
+    if (allowedSetCodes.has(card.set.code.toLowerCase())) return true;
+    const oracleKey = normalizeOracleKey(card.name);
+    const printedKey = normalizeOracleKey(printedCardName(card));
+    if (allowedCardKeys.has(oracleKey) || allowedCardKeys.has(printedKey)) return true;
+    if (!policy.reprintEquivalence) return false;
+    if (
+      allowedPoolKeys.has(oracleKey) ||
+      allowedPoolKeys.has(printedKey) ||
+      legalReprintKeys.has(oracleKey) ||
+      legalReprintKeys.has(printedKey)
+    ) {
+      return true;
+    }
+    return (
+      allowedSetCodes.size > 0 &&
+      isBasicLand(card) &&
+      !card.supertypes.includes('snow') &&
+      STANDARD_BASIC_ORACLE_NAMES.has(oracleKey)
+    );
+  };
+
+  let runningTotal = 0;
+  const resolveSlots = (slots: readonly { readonly cardId: string; readonly count: number }[]) => {
+    let sectionTotal = 0;
+    const resolved: { readonly card: Card; readonly count: number }[] = [];
+    for (const { cardId, count } of slots) {
+      if (!Number.isSafeInteger(count) || count < 1 || count > 65535 - runningTotal) {
+        findings.push({ code: 'invalid-count', detail: cardId });
+        continue;
+      }
+      runningTotal += count;
+      sectionTotal += count;
+      const card = cards.get(cardId);
+      if (card === undefined || card.id !== cardId) {
+        findings.push({ code: 'unsupported-card', detail: cardId });
+        continue;
+      }
+      if (cardIsBanned(card, bannedKeys)) {
+        findings.push({ code: 'banned-card', detail: card.name });
+        continue;
+      }
+      if (!isCardLegalInPolicy(card)) {
+        findings.push({ code: 'unsupported-card', detail: cardId });
+        continue;
+      }
+      resolved.push({ card, count });
+    }
+    return { sectionTotal, resolved };
+  };
+
+  const main = resolveSlots(deck.slots);
+  const side = resolveSlots(deck.sideboard ?? []);
+  const minMainboard = policy.minMainboardSize ?? CONSTRUCTED_DECK_SIZE;
+  const maxSideboard = policy.maxSideboardSize ?? CONSTRUCTED_SIDEBOARD_MAX_SIZE;
+  const copyLimit = policy.copyLimit ?? CONSTRUCTED_COPY_LIMIT;
+
+  if (main.sectionTotal < minMainboard) {
+    findings.push({ code: 'deck-size', detail: String(main.sectionTotal) });
+  }
+  if (side.sectionTotal > maxSideboard) {
+    findings.push({ code: 'sideboard-size', detail: String(side.sectionTotal) });
+  }
+
+  const displayNames = new Map<string, string>();
+  const combinedNormalized: Card[] = [];
+  for (const { card, count } of [...main.resolved, ...side.resolved]) {
+    const key = normalizeOracleKey(card.name);
+    if (!displayNames.has(key)) displayNames.set(key, card.name);
+    const normalizedCard: Card = key === card.name ? card : { ...card, name: key };
+    for (let i = 0; i < count; i += 1) combinedNormalized.push(normalizedCard);
+  }
+  for (const { name } of copyExcesses(combinedNormalized, copyLimit)) {
+    findings.push({ code: 'copy-limit', detail: displayNames.get(name) ?? name });
+  }
+
+  if (findings.length > 0) {
+    return {
+      ok: false,
+      formatId: policy.formatId,
+      mainboardCount: main.sectionTotal,
+      sideboardCount: side.sectionTotal,
+      findings,
+      modeReadiness,
+    };
+  }
+
+  return {
+    ok: true,
+    formatId: policy.formatId,
+    mainboardCount: main.sectionTotal,
+    sideboardCount: side.sectionTotal,
+    deck: {
+      name: deck.name,
+      cards: main.resolved.flatMap(({ card, count }) => Array<Card>(count).fill(card)),
+      sideboard: side.resolved.flatMap(({ card, count }) => Array<Card>(count).fill(card)),
+    },
+    modeReadiness,
+  };
+}
+
+/** Returns whether a validated snapshot deck can launch in the requested match mode. */
+export function canLaunchSnapshotDeck(
+  verdict: ConstructedSnapshotVerdict,
+  mode: SnapshotMatchMode = 'bo1',
+): boolean {
+  if (!verdict.ok) return false;
+  return mode === 'bo1' ? verdict.modeReadiness.bo1.ready : verdict.modeReadiness.bo3.ready;
+}
+
+/** Enforces snapshot deck legality and mode readiness, refusing unverified Bo3 launches. */
+export function assertLaunchableSnapshotDeck(
+  verdict: ConstructedSnapshotVerdict,
+  mode: SnapshotMatchMode = 'bo1',
+): ConstructedSnapshotDeckList {
+  if (!verdict.ok) {
+    throw new Error(verdict.findings.map(({ code, detail }) => `${code}: ${detail}`).join('; '));
+  }
+  if (mode === 'bo3' && !verdict.modeReadiness.bo3.ready) {
+    throw new Error(`${verdict.modeReadiness.bo3.code}: ${verdict.modeReadiness.bo3.message}`);
+  }
+  return verdict.deck;
 }

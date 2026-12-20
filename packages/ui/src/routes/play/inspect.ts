@@ -73,6 +73,10 @@ export interface InspectedCard {
   readonly stats?: FaceStats;
   /** Current lore counters on a Saga permanent. */
   readonly lore?: number;
+  /** Zone where the inspected card lives, for pairing glanceable tap labels. */
+  readonly zone?: 'play' | 'hand';
+  /** Layer-granted keywords currently active on a battlefield permanent. */
+  readonly gainedKeywords?: readonly string[];
   /** Alternate faces (e.g. front face of a transformed DFC permanent). */
   readonly otherFaces?: readonly DslCard[];
   /**
@@ -115,8 +119,10 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
       key,
       card: permanent.card,
       art: permanent.art ?? null,
+      zone: 'play',
       ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
       ...(lore === undefined ? {} : { lore }),
+      ...(permanent.gainedKeywords === undefined ? {} : { gainedKeywords: permanent.gainedKeywords }),
       ...(permanent.otherFaces === undefined ? {} : { otherFaces: permanent.otherFaces }),
     };
   }
@@ -133,7 +139,14 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
     side.landStation,
   ]) {
     for (const entry of zone?.cards ?? []) {
-      if (entry.key === key) return { key, card: entry.card, art: entry.art ?? null };
+      if (entry.key === key) {
+        return {
+          key,
+          card: entry.card,
+          art: entry.art ?? null,
+          ...(zone === side.hand ? { zone: 'hand' as const } : {}),
+        };
+      }
     }
   }
   for (const entry of side.commandZone?.commanders ?? []) {

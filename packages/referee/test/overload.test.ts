@@ -47,6 +47,8 @@ const EXPECTED: Readonly<Record<CastingCostChoice, string>> = {
   escape: 'using its escape cost',
   evoke: 'using its evoke cost',
   foretell: 'using its foretell cost',
+  madness: 'using its madness cost',
+  disturb: 'using its disturb cost',
   withoutMana: 'using no mana payment',
   miracle: 'using its miracle cost',
 };

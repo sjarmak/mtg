@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "play-library-recent-sets-watchlist",
+  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "sets": [
+    {
+      "id": "ltr",
+      "setCode": "LTR",
+      "name": "The Lord of the Rings: Tales of Middle-earth",
+      "releaseDate": "2023-06-23",
+      "status": "tracked-unbundled",
+      "paretoPriority": "watchlist-only-do-not-detour-2011-2017",
+      "provenance": {
+        "sourceUrl": "https://magic.wizards.com/en/news/announcements/on-june-23-experience-middle-earth-like-never-before",
+        "eventDate": "2023-06-23",
+        "establishes": ["rules"],
+        "retrievedAt": "2026-12-19T20:35:00.000Z",
+        "notes": "Tracked Universes Beyond modern set; kept unbundled until evaluated so 2011–2017 Pareto wins remain primary."
+      }
+    },
+    {
+      "id": "fin",
+      "setCode": "FIN",
+      "name": "Magic: The Gathering — FINAL FANTASY",
+      "releaseDate": "2025-06-13",
+      "status": "tracked-unbundled",
+      "paretoPriority": "watchlist-only-do-not-detour-2011-2017",
+      "provenance": {
+        "sourceUrl": "https://magic.wizards.com/en/news/feature/collecting-final-fantasy",
+        "eventDate": "2025-06-13",
+        "establishes": ["rules"],
+        "retrievedAt": "2026-12-19T20:35:00.000Z",
+        "notes": "Tracked Universes Beyond Standard-legal release; kept unbundled until evaluated."
+      }
+    },
+    {
+      "id": "reality-fracture",
+      "setCode": null,
+      "name": "Reality Fracture",
+      "releaseDate": "2026-10-02",
+      "status": "tracked-unbundled",
+      "paretoPriority": "watchlist-only-do-not-detour-2011-2017",
+      "provenance": {
+        "sourceUrl": "https://mtg.wiki/page/Reality_Fracture",
+        "eventDate": "2026-10-02",
+        "establishes": ["rules"],
+        "retrievedAt": "2026-12-19T20:35:00.000Z",
+        "notes": "Tracked upcoming 2026 release (tabletop release 2026-10-02; digital 2026-09-29); set code pending official preview."
+      }
+    }
+  ]
+}

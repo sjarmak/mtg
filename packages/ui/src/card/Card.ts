@@ -1124,7 +1124,7 @@ function CardFace(props: CardProps): ReactElement {
       },
       nameRun ? createElement('span', { className: 'mtg-card__name-run' }, faceName) : faceName,
     ),
-    doubleFaced ? createElement('span', { 'aria-hidden': true }, '⇄') : null,
+    doubleFaced ? createElement('span', { className: 'mtg-card__dfc', 'aria-hidden': true }, '⇄') : null,
     costOnTitleRow
       ? printedFrame === undefined
         ? printsManaCost(card)

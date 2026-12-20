@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "kind": "play-library-cubes",
+  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "officialCubes": [
+    {
+      "id": "legacy-cube-2021-08",
+      "name": "MTGO Legacy Cube (August 2021)",
+      "provenanceFile": "packages/data/data/legacy-cube-2021-v1.json",
+      "catalogFile": "packages/data/data/legacy-cube-2021-card-catalog-v1.json",
+      "sourceUrl": "https://www.mtgo.com/legacy-cube-cardlist",
+      "lastUpdatedOn": "2021-08-19",
+      "establishes": ["list", "rules"],
+      "cardCount": 600,
+      "packRules": {
+        "seats": 8,
+        "rounds": 3,
+        "packSize": 15
+      },
+      "nativeCompiled": 510,
+      "nativeTotal": 600,
+      "readiness": {
+        "compiled": false,
+        "qualified": false,
+        "bundled": true,
+        "playable": true,
+        "notes": "Existing Forge-admitted route in packages/ui/src/routes/legacy-cube/model.ts (8 seats x 3x15); 510/600 compiled natively (+70 since #715 wave), 90 remaining for native parity."
+      }
+    }
+  ],
+  "communityCandidates": [
+    {
+      "id": "the-pauper-cube",
+      "name": "The Pauper Cube",
+      "creator": "Adam Styborski / Shadowy Cabal of Wizards (thepaupercube)",
+      "sourceUrl": "https://cubecobra.com/cube/list/thepaupercube",
+      "revisionDate": "2026-10-30",
+      "cardCount": 450,
+      "likes": 3495,
+      "numDecks": 13220,
+      "nativeCompiled": 169,
+      "nativeCoveragePct": 37.6,
+      "selected": true,
+      "snapshotFile": "packages/data/data/play-library/pauper-cube-v1.json"
+    },
+    {
+      "id": "spooty-peasant-cube",
+      "name": "The Spooty Peasant Cube - 2026 3.0 Edition",
+      "creator": "Spootyone",
+      "sourceUrl": "https://cubecobra.com/cube/list/spooty",
+      "revisionDate": "2026-10-13",
+      "cardCount": 450,
+      "likes": 302,
+      "numDecks": 487,
+      "nativeCompiled": 135,
+      "nativeCoveragePct": 30,
+      "selected": false
+    },
+    {
+      "id": "jank-diver-peasant-cube",
+      "name": "Jank Diver Peasant Cube",
+      "creator": "JankDiverGaming",
+      "sourceUrl": "https://cubecobra.com/cube/list/jdgp",
+      "revisionDate": "2026-12-06",
+      "cardCount": 360,
+      "likes": 458,
+      "numDecks": 733,
+      "nativeCompiled": 33,
+      "nativeCoveragePct": 9.2,
+      "selected": false
+    }
+  ]
+}

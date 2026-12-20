@@ -79,7 +79,12 @@ import {
 } from './session-controller';
 import { stepBar } from './toolbar';
 import { useStackHold } from './stack-hold';
-import { useReadPace } from './read-pace';
+import {
+  backendStackPresentationKey,
+  LEARNING_FIRST_TIME_NOTE,
+  READ_PAUSE_NO_RESPONSE_NOTE,
+  useReadPace,
+} from './read-pace';
 
 export const OPENING_SESSION_LABEL = 'Opening game…';
 export const SUBMITTING_MOVE_LABEL = 'Submitting move…';
@@ -566,11 +571,23 @@ export function BackendGame(props: BackendGameProps): ReactElement {
     void controller?.submit(passAutomatic);
   }, [openingPending, shownBeat, controller, passAutomatic]);
   const readPace = useReadPace();
-  useStackHold(
+  const topStack = session?.view.stack.at(-1);
+  const stackPresentationKey =
+    !openingPending && shownBeat?.kind === 'stack' && topStack !== undefined
+      ? backendStackPresentationKey(topStack)
+      : null;
+  const stackHold = useStackHold(
     !openingPending && shownBeat?.kind === 'stack' ? shownBeat.key : null,
     readPace.pace,
     onContinue,
+    stackPresentationKey,
   );
+  const stackContinueNote =
+    !openingPending && shownBeat?.kind === 'stack'
+      ? stackHold.learningFirstTime
+        ? LEARNING_FIRST_TIME_NOTE
+        : READ_PAUSE_NO_RESPONSE_NOTE
+      : null;
   const declaredUndo = session?.play?.undo ?? null;
   const undoId =
     state.phase === 'awaiting' &&
@@ -982,6 +999,7 @@ export function BackendGame(props: BackendGameProps): ReactElement {
       passAt: passId === null ? null : 0,
       onPass,
       onContinue: shownBeat === null ? undefined : onContinue,
+      continueNote: shownBeat === null ? null : stackContinueNote,
       keyNote: passKeyNote,
       ...(session.status === 'awaiting' && session.play !== undefined
         ? { canUndo: undoId !== null, onUndo }

@@ -106,7 +106,7 @@
  * the bottom-inline-end corner and this one is absolute at the block-start of
  * the lanes — so the order between them is never drawn.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { PLAY, SHORT_VIEWPORT_QUERY, TABLE } from './geometry';
 
 /** Wide enough for `.mtg-choices` to lay its moves out in two columns. */

@@ -634,6 +634,9 @@ const TARGET_KEYWORD_ABILITY_NAMES: Readonly<Record<KeywordAbility['kind'], stri
   foretell: 'foretell',
   startYourEngines: 'Start your engines!',
   decayed: 'decayed',
+  madness: 'madness',
+  disturb: 'disturb',
+  saddle: 'saddle',
 };
 
 function spellFilterBound(filter: SpellFilter | undefined): string {
@@ -6841,6 +6844,13 @@ function conditionClause(condition: Condition, cardName?: string): string {
       return 'you descended this turn';
     case 'opponentDiscardedThisTurn':
       return 'an opponent discarded a card this turn';
+    case 'sourceIsSaddled':
+      return 'this creature is saddled';
+    case 'kickedWithBranch':
+      if (condition.branch === 'twice') return 'it was kicked twice';
+      return condition.costText !== undefined
+        ? `it was kicked with its ${condition.costText} kicker`
+        : 'it was kicked';
     case 'noCreatureDiedThisTurn':
       return 'no creatures died this turn';
     case 'noCreatureAttackedThisTurn':
@@ -7207,6 +7217,9 @@ function replacementSentence(modification: ReplacementStaticModification, source
     case 'preventCombatDamageToSelfAndExileTopLibrary':
       return `If combat damage would be dealt to ${sourceReference}, prevent that damage and exile that many cards from the top of your library.`;
     case 'exileInsteadOfDying':
+      if (modification.fromAnywhere === true) {
+        return `If ${sourceReference} would be put into a graveyard from anywhere, exile it instead.`;
+      }
       if (modification.withCounters !== undefined) {
         const name = counterName(modification.withCounters.counter);
         const countWord = numberWord(modification.withCounters.count);
@@ -11624,8 +11637,20 @@ function striveCostText(cost: ManaCost, order: readonly Color[] | undefined): st
 
 function kickerRows(card: Card): readonly OracleRow[] {
   if (!isCastable(card) || card.kicker === undefined) return [];
-  const { cost, sacrificeMatching, multi, printedReminder } = card.kicker;
+  const { cost, secondCost, sacrificeMatching, multi, printedReminder } = card.kicker;
   const label = multi === true ? 'Multikicker' : 'Kicker';
+  if (secondCost !== undefined) {
+    const firstText = formatManaCost(cost);
+    const secondText = formatManaCost(secondCost);
+    const reminder = `You may pay an additional ${firstText} and/or ${secondText} as you cast this spell.`;
+    return [
+      plainRow(
+        printedReminder === true
+          ? `${label} ${firstText} and/or ${secondText} (${reminder})`
+          : `${label} ${firstText} and/or ${secondText}`,
+      ),
+    ];
+  }
   if (sacrificeMatching !== undefined) {
     const sacText = sacrificeMatchingText(sacrificeMatching);
     const sacLower = sacText.charAt(0).toLowerCase() + sacText.slice(1);
@@ -12267,6 +12292,9 @@ function abilityRows(card: Card): readonly OracleRow[] {
       ability.kind === 'foretell' ||
       ability.kind === 'startYourEngines' ||
       ability.kind === 'decayed' ||
+      ability.kind === 'madness' ||
+      ability.kind === 'disturb' ||
+      ability.kind === 'saddle' ||
       ability.kind === 'morph') &&
     ability.printedLast === true &&
     !isSpellHauntKeyword(ability);
@@ -12284,7 +12312,10 @@ function abilityRows(card: Card): readonly OracleRow[] {
               ability.kind === 'exploit' ||
               ability.kind === 'foretell' ||
               ability.kind === 'startYourEngines' ||
-              ability.kind === 'decayed') &&
+              ability.kind === 'decayed' ||
+              ability.kind === 'madness' ||
+              ability.kind === 'disturb' ||
+              ability.kind === 'saddle') &&
             ability.printedLast === true &&
             !card.keywordLineGroups!.some((group) =>
               group.some((item) => typeof item !== 'string' && item.kind === ability.kind),
@@ -14597,7 +14628,16 @@ function printedKeywordRow(
       (ability.kind === 'startYourEngines' &&
         ability.printedReminder === true &&
         line === 'Start your engines!') ||
-      (ability.kind === 'decayed' && ability.printedReminder === true && line === 'Decayed'),
+      (ability.kind === 'decayed' && ability.printedReminder === true && line === 'Decayed') ||
+      (ability.kind === 'madness' &&
+        ability.printedReminder === true &&
+        line === formatMadnessLine(ability)) ||
+      (ability.kind === 'disturb' &&
+        ability.printedReminder === true &&
+        line === formatDisturbLine(ability)) ||
+      (ability.kind === 'saddle' &&
+        ability.printedReminder === true &&
+        line === `Saddle ${String(ability.power)}`),
   );
   const partnerSpecial = card.keywordAbilities?.find(
     (ability) =>
@@ -14799,6 +14839,16 @@ export function formatDevourLine(ability: Extract<KeywordAbility, { readonly kin
 /** Renders one CR 702.143a Foretell keyword ability line without reminder text. */
 export function formatForetellLine(ability: Extract<KeywordAbility, { readonly kind: 'foretell' }>): string {
   return ability.explicitZeroCost === true ? 'Foretell {0}' : `Foretell ${formatManaCost(ability.cost)}`;
+}
+
+/** Renders one CR 702.35a Madness keyword ability line without reminder text. */
+export function formatMadnessLine(ability: Extract<KeywordAbility, { readonly kind: 'madness' }>): string {
+  return ability.explicitZeroCost === true ? 'Madness {0}' : `Madness ${formatManaCost(ability.cost)}`;
+}
+
+/** Renders one CR 702.146a Disturb keyword ability line without reminder text. */
+export function formatDisturbLine(ability: Extract<KeywordAbility, { readonly kind: 'disturb' }>): string {
+  return `Disturb ${formatManaCost(ability.cost)}`;
 }
 
 /** One rules line per intrinsic keyword family, with Protection qualities grouped. */
@@ -15073,6 +15123,15 @@ function keywordAbilityLines(abilities: readonly KeywordAbility[]): readonly str
         break;
       case 'decayed':
         lines.push('Decayed');
+        break;
+      case 'madness':
+        lines.push(formatMadnessLine(ability));
+        break;
+      case 'disturb':
+        lines.push(formatDisturbLine(ability));
+        break;
+      case 'saddle':
+        lines.push(`Saddle ${String(ability.power)}`);
         break;
       default:
         assertNever(ability, 'keywordAbilityLines');

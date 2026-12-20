@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import type { ReactElement, RefObject } from 'react';
 import { clockLabel, clockText, PICK_CLOCK_WARNING_SECONDS } from './pick-clock';
 import type { PackSortMode } from './pack-order';
+import { SET_GUIDE_BUTTON_LABEL } from './SetGuideSheet';
 
 interface AdviceJumpTarget {
   querySelector(selector: string): AdviceJumpTarget | null;
@@ -67,6 +68,8 @@ export interface DraftStripProps {
   /** Seconds left on this pick, or null while the clock is off (`./pick-clock.ts`). */
   readonly clock: number | null;
   readonly onToggleClock: () => void;
+  /** Opens the optional Set Guide sheet mid-pack without losing current pick state. */
+  readonly onOpenSetGuide?: () => void;
   /** Optional format-specific strip metadata for Chaos Draft and Supreme Draft. */
   readonly stripMeta?: DraftStripMeta;
 }
@@ -166,6 +169,18 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
             },
           },
           touch ? 'Advice' : 'Review advice',
+        ),
+    props.onOpenSetGuide === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-draft__guide-btn',
+            'aria-haspopup': 'dialog',
+            onClick: props.onOpenSetGuide,
+          },
+          SET_GUIDE_BUTTON_LABEL,
         ),
     !props.hasRatingSource
       ? null

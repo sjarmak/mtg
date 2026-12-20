@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCORE_WEIGHTS, evaluateCard } from '@mtg/deckbuild';
-import { BASIC_LANDS, EXAMPLE_CARDS, EXAMPLE_SET, isLand } from '@mtg/dsl';
+import { BASIC_LANDS, EXAMPLE_CARDS, EXAMPLE_SET, isLand, parseCard } from '@mtg/dsl';
 import {
   RATING_CALIBRATION,
   communityPickOrderRating,
@@ -184,6 +184,53 @@ describe('rateCards', () => {
       expect(rated.find((entry) => entry.card.id === land.id)?.rating).toBe(RATING_MIN);
     }
     expect(rateCards(BASIC_LANDS).map((entry) => entry.rating)).toEqual(BASIC_LANDS.map(() => RATING_MIN));
+  });
+
+  it('scores nonbasic dual and utility lands above zero while keeping basic lands at the floor', () => {
+    const dualLand = parseCard({
+      id: 'slc-test-dual',
+      name: 'Coastal Gate',
+      rarity: 'common',
+      set: { code: 'SLC', collectorNumber: 250 },
+      kind: 'land',
+      supertypes: [],
+      subtypes: [],
+      producesMana: ['W', 'U'],
+      entryReplacement: { kind: 'entersTapped' },
+      abilities: [],
+    });
+    const utilityLand = parseCard({
+      id: 'slc-test-utility',
+      name: 'Spirit Haunt',
+      rarity: 'rare',
+      set: { code: 'SLC', collectorNumber: 251 },
+      kind: 'land',
+      supertypes: [],
+      subtypes: [],
+      producesMana: ['C'],
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 1, W: 1, U: 1 }, tapSelf: true, sacrificeSelf: false },
+          effects: [
+            {
+              kind: 'createToken',
+              count: 1,
+              token: {
+                name: 'Spirit',
+                power: 1,
+                toughness: 1,
+                colors: ['W'],
+                subtypes: ['Spirit'],
+                keywords: ['flying'],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rateCard(dualLand).rating).toBeGreaterThan(1.5);
+    expect(rateCard(utilityLand).rating).toBeGreaterThan(1.0);
   });
 });
 

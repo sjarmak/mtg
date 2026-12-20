@@ -16,7 +16,7 @@
  * change and a life total that shifts sideways as it ticks is a number nobody
  * can watch.
  */
-import { cssNumber, MICRO_LABEL } from '../number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 
 /**
  * How wide the pod column is.

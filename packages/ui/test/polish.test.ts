@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { Shell, subsLabel } from '../src/app/Shell';
 import { UI_MODES, UI_SUBS } from '../src/app/router';
 import { uiStyleSheet } from '../src/styles/index';
-import { MICRO_LABEL } from '../src/styles/number';
+import { MICRO_LABEL } from '@mtg/render-spec';
 import { DARK_TOKENS, LIGHT_TOKENS } from '../src/styles/tokens';
 import { contrastRatio, tokenColor } from './support/oklch';
 import { readDeckArtifact } from '../src/lab/deck-artifact';

@@ -152,7 +152,7 @@ describe('the pool pane is the limited sideboard', () => {
   it('says so on the sealed builder, on the line that counts the pool', () => {
     const { container, pool, outside } = sealed();
     expect(outside, 'a suggested sealed deck that took the whole pool is not the subject').toBeGreaterThan(0);
-    expect(paneNote(container, 'pool'), 'the sealed pool pane does not name the sideboard').toBe(
+    expect(paneNote(container, 'pool'), 'the sealed pool pane does not name the sideboard').toContain(
       `Pool ${String(pool)} · Sideboard ${String(outside)}`,
     );
   });

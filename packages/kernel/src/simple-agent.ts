@@ -717,6 +717,7 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'payXReveal':
         return action.x > 0 ? action.x : 0;
       case 'crewVehicle':
+      case 'saddleMount':
         return 1;
       case 'chooseDredge':
         return action.oid === null ? 1 : 0;

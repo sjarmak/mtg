@@ -114,6 +114,10 @@ function describeCastingCost(castingCost: CastingCostChoice | undefined): string
       return ' using its evoke cost';
     case 'foretell':
       return ' using its foretell cost';
+    case 'madness':
+      return ' using its madness cost';
+    case 'disturb':
+      return ' using its disturb cost';
     case 'withoutMana':
       return ' using no mana payment';
     default:
@@ -239,6 +243,8 @@ export function describeAction(state: GameState, action: Action): string {
       return action.x === 0 ? 'pay nothing' : `pay {${String(action.x)}} and reveal top ${String(action.x)}`;
     case 'crewVehicle':
       return `crew ${nameOf(state, action.oid)}`;
+    case 'saddleMount':
+      return `saddle ${nameOf(state, action.oid)}`;
     case 'chooseLinkedExileCreature':
       return `put ${nameOf(state, action.oid)} onto the battlefield`;
     case 'activateAbility': {

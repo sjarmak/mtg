@@ -237,6 +237,7 @@ export function pushSpell(
   paidExilePower?: number,
   buyback?: true,
   splicedEffects?: readonly Effect[],
+  kickerBranch?: 'first' | 'second' | 'both',
 ): Trace {
   const prior = getObject(trace.state, oid);
   const castFromHand = prior.zone === 'hand' && prior.owner === player;
@@ -308,6 +309,7 @@ export function pushSpell(
         ...(face === undefined ? {} : { faceCard: face }),
         ...(castingCost === 'bestow' ? { bestowed: true as const } : {}),
         ...(kicked === undefined ? {} : { kicked }),
+        ...(kickerBranch === undefined ? {} : { kickerBranch }),
         ...(replicate === undefined ? {} : { replicate }),
         ...(buyback === undefined ? {} : { buyback }),
         ...(manaColorsSpent !== undefined && manaColorsSpent.length > 0
@@ -414,6 +416,7 @@ export function pushSpell(
         ...(wasForetold ? { wasForetold: true as const } : {}),
         ...(castFromExile ? { castFromExile: true as const } : {}),
         ...(kicked === undefined ? {} : { kicked }),
+        ...(kickerBranch === undefined ? {} : { kickerBranch }),
         ...(replicate === undefined ? {} : { replicate }),
         ...(buyback === undefined ? {} : { buyback }),
         sourceCharacteristics: null,
@@ -3302,7 +3305,10 @@ export function resolveTop(trace: Trace): Trace {
     if (object.buybackPaid === true) {
       return moveObject(current, entry.oid, 'hand');
     }
-    return moveObject(current, entry.oid, 'battlefield', { chosenX: entry.x ?? 0 });
+    return moveObject(current, entry.oid, 'battlefield', {
+      chosenX: entry.x ?? 0,
+      ...(entry.castingCost === 'disturb' ? { transformed: true as const } : {}),
+    });
   }
 
   if (entry.castingCost === 'overload') {

@@ -44,7 +44,7 @@
  * tie should win, and being later is what makes that true without inflating a
  * selector.
  */
-import { MICRO_LABEL } from '../number';
+import { MICRO_LABEL } from '@mtg/render-spec';
 
 export const CAST_CSS = `
 .mtg-inline-cast {

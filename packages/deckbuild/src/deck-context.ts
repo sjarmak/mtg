@@ -953,6 +953,8 @@ export function conditionSupply(context: DeckContext, condition: Condition): num
     case 'controlsCommander':
     case 'descendedThisTurn':
     case 'opponentDiscardedThisTurn':
+    case 'sourceIsSaddled':
+    case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
     case 'sourceWasCast':

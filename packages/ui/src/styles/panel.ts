@@ -18,7 +18,7 @@
  * to remove.
  */
 import { CARD_TRIM_MM, FRAME_BAND_MM } from '@mtg/card-geometry';
-import { cssNumber, MICRO_LABEL } from './number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import {
   STACK_BOX_FROM_PANE,
   STACK_BOX_SOURCE_PROPERTY,

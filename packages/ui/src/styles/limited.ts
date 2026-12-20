@@ -1,7 +1,7 @@
 import { FULL_FACE_WIDTH_REM } from '@mtg/card-geometry';
 import { PHONE_MAX_REM } from './mobile';
 import { BUILDER_FRAME_QUERY } from './deck';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { SCREEN_MAX_REM } from './panel';
 import { TOUCH_TARGET_PX } from './touch';
 
@@ -197,6 +197,28 @@ export const LIMITED_CSS = `
     border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
     box-shadow: var(--mtg-shadow-table);
   }
+  [data-builder='limited'] .mtg-last-cuts {
+    flex: none; border-block-end: 0; padding-block: 0;
+  }
+  [data-builder='limited'] .mtg-last-cuts__summary {
+    min-block-size: 30px; padding: 2px 8px; white-space: nowrap;
+    font-size: var(--mtg-text-xs);
+    border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-sm);
+    background: var(--mtg-surface-raised); color: var(--mtg-ink);
+  }
+  [data-builder='limited'] .mtg-last-cuts[data-open='true'] {
+    position: fixed;
+    inset-block-start: auto;
+    inset-block-end: max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
+    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, 0px)) max(var(--mtg-space-2), var(--shell-safe-right, 0px));
+    margin-inline: auto;
+    z-index: 41;
+    max-block-size: 72dvh; overflow-y: auto; overflow-x: hidden;
+    padding: var(--mtg-space-2);
+    background: var(--mtg-surface-raised);
+    border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-md);
+    box-shadow: var(--mtg-shadow-table);
+  }
   [data-builder='limited'] .mtg-swap {
     flex: none; border-block-end: 0; padding-block: 0;
   }
@@ -370,6 +392,7 @@ export const LIMITED_CSS = `
   [data-builder='limited'] .mtg-limited__auto-lands,
   [data-builder='limited'] .mtg-basics-disclosure > summary,
   [data-builder='limited'] .mtg-sample__summary,
+  [data-builder='limited'] .mtg-last-cuts__summary,
   [data-builder='limited'] .mtg-swap__summary,
   [data-builder='limited'] .mtg-limited__back,
   [data-builder='limited'] .mtg-builder__bar > .mtg-btn,

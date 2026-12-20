@@ -1,4 +1,4 @@
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 
 /**
  * How much of itself a card gives up while it is not a legal target.

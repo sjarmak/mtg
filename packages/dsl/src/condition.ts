@@ -958,6 +958,18 @@ export const OpponentDiscardedThisTurnConditionSchema = z.strictObject({
   kind: z.literal('opponentDiscardedThisTurn'),
 });
 
+/** CR 702.171b: true while this Mount permanent is saddled this turn. */
+export const SourceIsSaddledConditionSchema = z.strictObject({
+  kind: z.literal('sourceIsSaddled'),
+});
+
+/** CR 702.33: true when this spell/permanent was kicked with a specific dual-kicker branch or kicked twice. */
+export const KickedWithBranchConditionSchema = z.strictObject({
+  kind: z.literal('kickedWithBranch'),
+  branch: z.enum(['first', 'second', 'twice']),
+  costText: z.string().min(1).max(20).optional(),
+});
+
 /** True if no creatures died during the current turn (Titan Hunter). */
 export const NoCreatureDiedThisTurnConditionSchema = z.strictObject({
   kind: z.literal('noCreatureDiedThisTurn'),
@@ -1315,6 +1327,8 @@ export const ConditionSchema = z.discriminatedUnion('kind', [
   CardLeftYourGraveyardThisTurnConditionSchema,
   TriggeringSpellNoColoredManaSpentConditionSchema,
   TriggeringCreatureHadCountersConditionSchema,
+  SourceIsSaddledConditionSchema,
+  KickedWithBranchConditionSchema,
 ]);
 
 /**

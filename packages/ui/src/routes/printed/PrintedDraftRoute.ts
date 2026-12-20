@@ -12,9 +12,11 @@ import { PrintedCardFace } from '../../card/PrintedCardFace';
 import type { PrintedTokenPrinting } from '@mtg/printed-card';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { DraftPackSurface } from '../draft/DraftPack';
+import type { DraftCardPresentation, DraftCardRating } from '../draft/DraftPack';
+import { buildPrintedSetGuide } from '../draft/set-guide';
+import type { PrintedGuideCard, SetGuideData } from '../draft/set-guide';
 import { packOrderBy, packOrderByColor, packOrderByRating } from '../draft/pack-order';
 import type { PackSortMode } from '../draft/pack-order';
-import type { DraftCardPresentation } from '../draft/DraftPack';
 import { readStored, writeStored } from '../deck/local-store';
 import { mainDeckPositions } from '../draft/pick-split';
 import { PrintedPoolEditor } from './PrintedPoolEditor';
@@ -40,6 +42,8 @@ interface Props {
   readonly draftRatings?: PrintedDraftRatings;
   /** Passed through to the drafted deck's role counts; no draft bot reads them. */
   readonly cardRoles?: PrintedCardRoles;
+  /** Optional offline Set Guide accessible mid-pack without losing pick state. */
+  readonly setGuide?: SetGuideData | (() => SetGuideData);
 }
 const storageKey = (props: Props): string => `mtg.printed.draft:${props.prepared.format.id}:${props.seed}`;
 /** Where this draft's deck and sideboard split is kept (`../draft/pick-split.ts`). */
@@ -185,6 +189,37 @@ function initialState(props: Props): State {
   }
 }
 
+export function printedSetGuideFor(options: {
+  readonly setName: string;
+  readonly setCode: string | null;
+  readonly cards: readonly PrintedGuideCard[];
+  readonly draftRatings?: PrintedDraftRatings;
+  readonly sourceCodes: readonly string[];
+}): SetGuideData {
+  const seventeenLandsMaps = options.sourceCodes
+    .map((code) => seventeenLandsRatingsFor(code))
+    .filter((map): map is NonNullable<typeof map> => map !== undefined);
+  const hasSeventeenLands = seventeenLandsMaps.length > 0;
+  const hasAnyRanking = options.draftRatings !== undefined || hasSeventeenLands;
+  const sourceLabel = hasSeventeenLands ? SEVENTEEN_LANDS_RATING_SOURCE : PRINTED_DRAFT_RATING_SOURCE;
+  const ratingOf = (card: PrintedGuideCard): DraftCardRating | null => {
+    if (!hasAnyRanking) return null;
+    const seventeenLands = seventeenLandsMaps
+      .map((map) => map.get(card.physicalId))
+      .find((rating) => rating !== undefined);
+    const quality =
+      options.draftRatings === undefined
+        ? null
+        : findPrintedDraftQuality(options.draftRatings, card.physicalId);
+    const resolved = resolveCardRating({
+      seventeenLands,
+      communityPickOrder: quality === null ? undefined : communityPickOrderRating(card.physicalId, quality),
+    });
+    return { value: resolved === undefined ? null : ratingValueOf(resolved), source: sourceLabel };
+  };
+  return buildPrintedSetGuide(options.setName, options.setCode, options.cards, ratingOf);
+}
+
 export function PrintedDraftRoute(props: Props): ReactElement {
   return h(DraftEditor, { ...props, key: `${props.prepared.fingerprint}:${props.seed}` });
 }
@@ -272,6 +307,7 @@ function DraftEditor(props: Props): ReactElement {
       onPick: pick,
       onNewDraft: props.onNewDraft,
       splitKey: splitKey(props),
+      ...(props.setGuide === undefined ? {} : { setGuide: props.setGuide }),
     }),
   );
 }

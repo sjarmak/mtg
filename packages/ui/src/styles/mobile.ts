@@ -32,7 +32,7 @@
  */
 import { CARD_TRIM_MM } from '../card/anatomy';
 import { SPOKEN_NOT_DRAWN } from './base';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { FLYOUT_MAX_PERCENT } from './board/ask-flyout';
 import { TRAY_BLOCK_CHROME_PX } from './board/attach';
 import { BEAT_SEAM_CLEARANCE_REM } from './board/beat';
@@ -226,7 +226,11 @@ export const MOBILE_CSS = `
   }
   /* The section row stays at the top and keeps natural pill widths so 6 Play
      sections scroll horizontally rather than shrinking narrower than labels. */
-  .mtg-subs { padding-inline: var(--mtg-space-2); gap: var(--mtg-space-1); }
+  .mtg-subs {
+    padding-inline: max(var(--mtg-space-2), env(safe-area-inset-left)) max(var(--mtg-space-2), env(safe-area-inset-right));
+    gap: var(--mtg-space-1);
+    scroll-padding-inline: var(--mtg-space-2);
+  }
   .mtg-subs__item {
     flex: 1 0 auto; text-align: center;
     padding-inline: var(--mtg-space-2); font-size: var(--mtg-text-xs);
@@ -1129,7 +1133,11 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-ask-alert[data-slot='decision'] { padding-inline: 0; }
   ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button::before { content: '…' / ''; }
   ${TABLE} .mtg-ask-alert[data-slot='decision'] .mtg-ask-alert__button,
-  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo { font-size: var(--mtg-text-lg); }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo:not([data-armed='true']) { font-size: var(--mtg-text-lg); }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-undo[data-armed='true'] {
+    font-size: 0.6875rem; padding-inline: 2px;
+  }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__mana { display: none; }
   /* And a pause's alert on that strip says one word rather than two.
 
      \`./board/ask-flyout.ts\` draws the alert as two stacked words, and a pause's
@@ -1590,10 +1598,10 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-command .mtg-zone:not([data-empty='true']) > .mtg-zone__head {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  ${TABLE} .mtg-command .mtg-zone__body { flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; }
-  ${TABLE} .mtg-command__entry { flex-direction: row; align-items: center; }
-  ${TABLE} .mtg-command__ledger { align-items: flex-start; text-align: start; }
-  ${TABLE} .mtg-command__casts, ${TABLE} .mtg-command__cost { white-space: normal; }
+  ${TABLE} .mtg-command .mtg-zone__body { flex-direction: row; flex-wrap: wrap; align-items: center; overflow-x: hidden; overflow-y: auto; }
+  ${TABLE} .mtg-command__entry { flex-direction: row; align-items: center; min-width: 0; max-width: 100%; }
+  ${TABLE} .mtg-command__ledger { flex: 1 1 0; min-width: 0; align-items: flex-start; text-align: start; }
+  ${TABLE} .mtg-command__casts, ${TABLE} .mtg-command__cost { white-space: normal; overflow-wrap: anywhere; }
   ${TABLE} .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) {
     flex: none; min-width: 0; min-height: 0; aspect-ratio: auto;
     width: ${cssNumber(SHORT_COMMAND_FACE_MIN_REM)}rem;
@@ -1801,7 +1809,7 @@ export const MOBILE_CSS = `
     padding-block: 2px;
   }
   ${PLAY} .mtg-board__divider[data-combat='true'][data-has-entries='true'] {
-    height: max(18%, 5rem);
+    height: clamp(3.25rem, 22%, 4.25rem);
   }
   ${PLAY} .mtg-board__divider[data-combat='true'] .mtg-combat__entry[data-state='staged'] {
     height: 86%;
@@ -2048,7 +2056,7 @@ export const MOBILE_CSS = `
     padding-inline-end: calc(var(--mtg-space-2) + ${cssNumber(TOUCH_TARGET_PX)}px);
   }
   .mtg-play:not([data-command='shut']) .mtg-board__side[data-command-zone='true'] {
-    --side-panel-width: 10.75rem;
+    --side-panel-width: min(10.75rem, 24vw);
   }
   ${PLAY} .mtg-command:not([data-collapsed='true']) > .mtg-command__toggle {
     min-inline-size: 28px; min-block-size: 28px; padding: 2px 6px;
@@ -2056,7 +2064,7 @@ export const MOBILE_CSS = `
   ${PLAY} .mtg-board[data-rail='shut'] .mtg-board__side[data-seat='opponent'] > .mtg-command:not([data-collapsed='true']) > .mtg-command__toggle {
     inset-block-start: auto; inset-block-end: 4px; inset-inline-end: 4px;
   }
-  ${PLAY} .mtg-board[data-rail='shut'] .mtg-board__side[data-seat='opponent'] > .mtg-command[data-collapsed='true'] {
+  ${PLAY} .mtg-board[data-rail='shut'] .mtg-board__side[data-seat='opponent'] > .mtg-command[data-collapsed='true']:has(> .mtg-command__toggle) {
     padding-block-start: calc(${cssNumber(TOUCH_TARGET_PX)}px + var(--mtg-space-1));
   }
   ${PLAY} .mtg-board__side[data-seat='you'] > .mtg-zone[data-tone='rail']:not(:has(.mtg-slot[data-slot='hand']:not([data-empty='true']))) {
@@ -2300,8 +2308,10 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
 .mtg-card[data-phone-face] > [data-region='art'] {
   flex: 1 1 0; min-height: 16px; aspect-ratio: auto;
 }
-.mtg-card[data-phone-face='hand'] > [data-region='title'] { flex-wrap: wrap; }
+.mtg-card[data-phone-face='hand'] > [data-region='title'] { flex-wrap: wrap; gap: 1px; padding: 1px 2px; }
 .mtg-card[data-phone-face='hand'] .mtg-card__name { flex: 1 1 4ch; }
+.mtg-card[data-phone-face='hand'] > [data-region='title']:has(.mtg-card__dfc) .mtg-card__name { flex: 1 1 2.2ch; }
+.mtg-card[data-phone-face='hand'] .mtg-card__dfc { font-size: 0.5rem; line-height: 1; }
 .mtg-card[data-phone-face='hand'] > [data-region='title'] > :is(.mtg-cost, .mtg-card__mana) {
   position: static; margin-inline-start: auto; max-inline-size: 100%;
   flex-wrap: wrap; justify-content: flex-end; gap: 1px;

@@ -29,6 +29,7 @@ interface Element {
   getAttribute(name: string): string | null;
   hasAttribute(name: string): boolean;
   querySelector(selector: string): Element | null;
+  querySelectorAll(selector: string): ArrayLike<Element>;
 }
 
 const asElement = (container: unknown): Element => container as Element;
@@ -118,5 +119,46 @@ describe('command zone', () => {
     expect(asElement(taxed).querySelector('.mtg-zone__empty')?.textContent).toBe(
       'commander in play · cast 1× · tax {2}',
     );
+  });
+
+  it('draws a single compact arrow toggle when both seats carry command zones and constrains panel overflow', () => {
+    const onToggleCommand = vi.fn();
+    const { container, rerender } = render(
+      h(Board, {
+        you: side('You', { label: 'Your command zone', commanders: [general] }),
+        opponent: side('Bot', { label: "Bot's command zone", commanders: [general] }),
+        stack: { entries: [] },
+        commandCollapsed: false,
+        onToggleCommand,
+      }),
+    );
+    const root = asElement(container);
+    const toggles = Array.from(root.querySelectorAll('.mtg-command__toggle'));
+    expect(toggles).toHaveLength(1);
+    expect(toggles[0]?.textContent).toBe('▸');
+    expect(root.querySelector(".mtg-board__side[data-seat='you'] .mtg-command__toggle")).not.toBeNull();
+    expect(root.querySelector(".mtg-board__side[data-seat='opponent'] .mtg-command__toggle")).toBeNull();
+    if (toggles[0] === undefined) throw new Error('expected shared command zone toggle');
+    fireEvent.click(press(toggles[0]));
+    expect(onToggleCommand).toHaveBeenCalledTimes(1);
+
+    rerender(
+      h(Board, {
+        you: side('You', { label: 'Your command zone', commanders: [general] }),
+        opponent: side('Bot', { label: "Bot's command zone", commanders: [general] }),
+        stack: { entries: [] },
+        commandCollapsed: true,
+        onToggleCommand,
+      }),
+    );
+    const collapsedToggles = Array.from(root.querySelectorAll('.mtg-command__toggle'));
+    expect(collapsedToggles).toHaveLength(1);
+    expect(collapsedToggles[0]?.textContent).toBe('◂');
+    const oppCommand = root.querySelector(".mtg-board__side[data-seat='opponent'] .mtg-command");
+    expect(oppCommand?.getAttribute('data-collapsed')).toBe('true');
+    expect(oppCommand?.getAttribute('data-toggle')).toBe('none');
+
+    expect(BOARD_CSS).toContain('min-width: 0; min-height: 0; max-width: 100%; overflow: hidden;');
+    expect(BOARD_CSS).toContain('white-space: normal; overflow-wrap: anywhere;');
   });
 });

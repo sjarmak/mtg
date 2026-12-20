@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "kind": "play-library-commander-pods",
+  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "pods": [
+    {
+      "id": "scd-starter-pod",
+      "name": "Starter Commander Intro Pod",
+      "description": "Accessible 4-deck Starter Commander Decks 2022 table balancing go-wide tokens, evasion flyers, Dragon ramp, and Rakdos goad/aggro.",
+      "verifiedModes": ["1v1"],
+      "pendingModes": ["pod-4p"],
+      "provenance": [
+        {
+          "sourceUrl": "https://magic.wizards.com/en/news/announcements/starter-commander-decks-decklists-2022-10-20",
+          "eventDate": "2022-12-02",
+          "establishes": ["list", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Official Starter Commander Decks 2022 (SCD) decklists; verified 100/100 native compiled."
+        }
+      ],
+      "decks": [
+        {
+          "mtgjsonDeckId": "FirstFlight_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "first-flight",
+          "name": "First Flight",
+          "commanders": ["Isperia, Supreme Judge"],
+          "colors": ["W", "U"],
+          "pace": "Medium / Tempo-Control",
+          "interaction": "Medium (countermagic, Pacifism-style / bounce answers, combat deterrence)",
+          "gamePlan": "Deploy flying threats and deter wide attacks with Isperia card draw.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "TokenTriumph_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "token-triumph",
+          "name": "Token Triumph",
+          "commanders": ["Emmara, Soul of the Accord"],
+          "colors": ["W", "G"],
+          "pace": "Medium / Go-Wide",
+          "interaction": "Low–Medium (disenchant/removal + combat tricks)",
+          "gamePlan": "Generate Soldier/token armies via tap/convoke synergies and anthem finishers.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "DraconicDestruction_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "draconic-destruction",
+          "name": "Draconic Destruction",
+          "commanders": ["Atarka, World Render"],
+          "colors": ["R", "G"],
+          "pace": "Medium–Fast / Stompy",
+          "interaction": "Low–Medium (burn removal & artifact/enchantment sweepers)",
+          "gamePlan": "Accelerate mana with ramp and close games rapidly with double-striking Dragons.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "ChaosIncarnate_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "chaos-incarnate",
+          "name": "Chaos Incarnate",
+          "commanders": ["Kardur, Doomscourge"],
+          "colors": ["B", "R"],
+          "pace": "Fast / Disruptive Aggro",
+          "interaction": "High (spot removal, Chaos Warp, Blasphemous Act, forced-combat goad)",
+          "gamePlan": "Force unfavorable attacks with Kardur and punish creature trades with drain triggers.",
+          "compiledCount": 100,
+          "totalCount": 100
+        }
+      ]
+    },
+    {
+      "id": "golgari-and-friends-pod",
+      "name": "Graveyard, Elves & Tokens Showcase Pod",
+      "description": "Showcases #715 newly closed 100/100 Commander precons (Elven Empire & Plunder the Graves) paired with Starter Commander tribal/token counterweights.",
+      "verifiedModes": ["1v1"],
+      "pendingModes": ["pod-4p"],
+      "provenance": [
+        {
+          "sourceUrl": "https://mtg.wiki/wiki/Kaldheim/Commander_decks",
+          "eventDate": "2021-02-05",
+          "establishes": ["list", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Elven Empire (KHC); verified 100/100 native compiled in #715."
+        },
+        {
+          "sourceUrl": "https://magic.wizards.com/en/articles/archive/feature/commander-anthology-2017-05-29",
+          "eventDate": "2017-06-09",
+          "establishes": ["list", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Plunder the Graves (CMA); verified 100/100 native compiled in #715."
+        },
+        {
+          "sourceUrl": "https://magic.wizards.com/en/news/announcements/starter-commander-decks-decklists-2022-10-20",
+          "eventDate": "2022-12-02",
+          "establishes": ["list", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Grave Danger & Token Triumph (SCD); verified 100/100 native compiled."
+        }
+      ],
+      "decks": [
+        {
+          "mtgjsonDeckId": "ElvenEmpire_KHC",
+          "mtgjsonSetCode": "KHC",
+          "repoFormatId": "commander-precons",
+          "repoDeckId": "elven-empire",
+          "name": "Elven Empire",
+          "commanders": ["Lathril, Blade of the Elves"],
+          "colors": ["B", "G"],
+          "pace": "Medium / Tribal Ramp",
+          "interaction": "Medium (Putrefy, Poison the Cup, Casualties of War, Reclamation Sage)",
+          "gamePlan": "Snowball Elf mana dorks and lords into Lathril token swarms and 10-life drain.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "PlunderTheGraves_CMA",
+          "mtgjsonSetCode": "CMA",
+          "repoFormatId": "commander-precons",
+          "repoDeckId": "plunder-the-graves",
+          "name": "Plunder the Graves",
+          "commanders": ["Meren of Clan Nel Toth"],
+          "colors": ["B", "G"],
+          "pace": "Slow–Medium / Attrition Value",
+          "interaction": "High (sacrifice/edict loops, Shriekmaw, Acidic Slime, Mazirek)",
+          "gamePlan": "Accumulate experience counters via creature deaths and loop ETB/graveyard engines with Meren.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "GraveDanger_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "grave-danger",
+          "name": "Grave Danger",
+          "commanders": ["Gisa and Geralf"],
+          "colors": ["U", "B"],
+          "pace": "Medium / Zombie Tribal",
+          "interaction": "Medium (removal, bounce, counterspells, graveyard recursion)",
+          "gamePlan": "Self-mill Zombies and recast key tribal threats once per turn from the graveyard.",
+          "compiledCount": 100,
+          "totalCount": 100
+        },
+        {
+          "mtgjsonDeckId": "TokenTriumph_SCD",
+          "mtgjsonSetCode": "SCD",
+          "repoFormatId": "scd",
+          "repoDeckId": "token-triumph",
+          "name": "Token Triumph",
+          "commanders": ["Emmara, Soul of the Accord"],
+          "colors": ["W", "G"],
+          "pace": "Medium / Go-Wide",
+          "interaction": "Low–Medium (disenchant/removal + combat tricks)",
+          "gamePlan": "Generate Soldier/token armies via tap/convoke synergies and anthem finishers.",
+          "compiledCount": 100,
+          "totalCount": 100
+        }
+      ]
+    }
+  ]
+}

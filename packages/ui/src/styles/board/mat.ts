@@ -51,7 +51,7 @@
  * and `../views.ts` holds it at the height of its own content. `./fit.ts` takes
  * the extra gap back on the play route, where a gap is a card.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { NARROW_TABLE_QUERY, PLAY } from './geometry';
 import { POD_WIDTH_REM } from './status';
 

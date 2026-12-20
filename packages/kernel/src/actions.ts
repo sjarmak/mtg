@@ -217,6 +217,8 @@ export type Action =
       readonly delve?: readonly ObjectId[];
       /** CR 702.126: untapped artifacts tapped to pay for generic mana. */
       readonly improvise?: readonly ObjectId[];
+      /** CR 702.33: which dual-kicker branch (`Kicker {A} and/or {B}`) was paid. */
+      readonly kickerBranch?: 'first' | 'second' | 'both';
     }
   | {
       /** Begins a cast whose plural targets are collected in linear stages. */
@@ -329,6 +331,13 @@ export type Action =
       readonly crewOids: readonly ObjectId[];
       /** Alternative crew payment: remove a loyalty counter from a planeswalker you control (Heart of Kiran). */
       readonly loyaltySourceOid?: ObjectId;
+    }
+  | {
+      /** CR 702.171a: activate a Mount's Saddle N ability as a sorcery by tapping other untapped creatures you control. */
+      readonly type: 'saddleMount';
+      readonly player: PlayerId;
+      readonly oid: ObjectId;
+      readonly saddleOids: readonly ObjectId[];
     }
   | {
       readonly type: 'chooseLinkedExileCreature';

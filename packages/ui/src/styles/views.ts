@@ -9,7 +9,7 @@
  */
 import { ASK_BAND_ALWAYS, ASK_BANDS, ASK_FIT_STEPS, askFitAttribute, askFitScale } from './ask-fit';
 import { FULL_FACE_WIDTH_REM } from '@mtg/card-geometry';
-import { cssNumber, MICRO_LABEL } from './number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import { SPOKEN_NOT_DRAWN } from './base';
 import { PLAY as PLAY_SCOPE, SHORT_VIEWPORT_QUERY, TABLE } from './board/geometry';
 
@@ -1435,6 +1435,10 @@ const PRIORITY_FOOT = `
 /* Keep the warning for mana that would empty on passing. */
 .mtg-priority__mana {
   margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-ink);
+}
+/* Clarifies a reading pause where Continue resumes play with no response window. */
+.mtg-priority__pause-note {
+  margin: 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted);
 }
 /* And the button itself says it, because a player who has learned where the pass
    is stops reading the column above it. A keyline rather than a fill: the pass is

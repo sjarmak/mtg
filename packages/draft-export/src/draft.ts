@@ -79,6 +79,8 @@ export interface DraftOptions {
   readonly weights?: CardScoreWeights;
   /** Versioned policy used by every automated seat. Defaults to strongest native play. */
   readonly botPolicy?: NativeDraftBotPolicy;
+  /** Optional staged human/community ratings (0..5) keyed by `card.id` to guide bot picks. */
+  readonly ratingOverrides?: ReadonlyMap<string, number>;
   /** Collect the bot's visible pick context and final pools in the shared evidence schema. */
   readonly evidence?: DraftEvidenceRequest | null;
 }
@@ -390,14 +392,45 @@ function ratingsById(ratings: readonly EvaluatorRating[]): ReadonlyMap<string, E
   return byId;
 }
 
-interface PreparedDraft {
+export interface PreparedDraft {
   readonly context: DraftContext;
   readonly seats: number;
   readonly rounds: number;
   readonly ratings: readonly EvaluatorRating[];
 }
 
-function prepareDraft(cards: readonly Card[], options: DraftOptions): PreparedDraft {
+const COLLATION_CACHE_IDS = new WeakMap<PackCollation, number>();
+let nextCollationCacheId = 1;
+
+function collationCacheId(collation: PackCollation | undefined): number {
+  if (collation === undefined) return 0;
+  let id = COLLATION_CACHE_IDS.get(collation);
+  if (id === undefined) {
+    id = nextCollationCacheId;
+    nextCollationCacheId += 1;
+    COLLATION_CACHE_IDS.set(collation, id);
+  }
+  return id;
+}
+
+const RATING_OVERRIDE_CACHE_IDS = new WeakMap<ReadonlyMap<string, number>, number>();
+let nextRatingOverrideCacheId = 1;
+
+function ratingOverridesCacheId(overrides: ReadonlyMap<string, number> | undefined): number {
+  if (overrides === undefined) return 0;
+  let id = RATING_OVERRIDE_CACHE_IDS.get(overrides);
+  if (id === undefined) {
+    id = nextRatingOverrideCacheId;
+    nextRatingOverrideCacheId += 1;
+    RATING_OVERRIDE_CACHE_IDS.set(overrides, id);
+  }
+  return id;
+}
+
+const PREPARED_DRAFT_CACHE = new WeakMap<readonly Card[], Map<string, PreparedDraft>>();
+const MAX_CACHED_PREPARED_DRAFTS_PER_SET = 8;
+
+export function prepareDraft(cards: readonly Card[], options: DraftOptions = {}): PreparedDraft {
   const seats = options.seats ?? DEFAULT_SEATS;
   const rounds = options.packs ?? DEFAULT_PACKS_PER_SEAT;
   assertPodFits(seats, rounds);
@@ -406,26 +439,87 @@ function prepareDraft(cards: readonly Card[], options: DraftOptions): PreparedDr
   if (options.collation !== undefined && options.recipe !== undefined) {
     throw new DraftError("a draft takes either the printing's collation or a booster recipe, not both");
   }
+  const cacheable =
+    options.weights === undefined && options.recipe === undefined && options.evidence === undefined;
+  const seed = options.seed ?? DEFAULT_DRAFT_SEED;
+  const botPolicy = options.botPolicy ?? DEFAULT_NATIVE_DRAFT_BOT_POLICY;
+  const cacheKey = cacheable
+    ? `${seed}\u001f${botPolicy}\u001f${String(seats)}\u001f${String(rounds)}\u001f${String(collationCacheId(options.collation))}\u001f${String(ratingOverridesCacheId(options.ratingOverrides))}`
+    : null;
+  if (cacheKey !== null) {
+    const hit = PREPARED_DRAFT_CACHE.get(cards)?.get(cacheKey);
+    if (hit !== undefined) return hit;
+  }
   const openPack = resolvePackSource(cards, options);
-  return prepareDraftWithRoundSources(
+  const prepared = prepareDraftWithRoundSources(
     cards,
     Array.from({ length: rounds }, () => openPack),
     options,
   );
+  if (cacheKey !== null) {
+    let bySet = PREPARED_DRAFT_CACHE.get(cards);
+    if (bySet === undefined) {
+      bySet = new Map();
+      PREPARED_DRAFT_CACHE.set(cards, bySet);
+    }
+    if (bySet.size >= MAX_CACHED_PREPARED_DRAFTS_PER_SET) {
+      const oldest = bySet.keys().next().value;
+      if (oldest !== undefined) bySet.delete(oldest);
+    }
+    bySet.set(cacheKey, prepared);
+  }
+  return prepared;
+}
+
+const DEFAULT_RATINGS_CACHE = new WeakMap<readonly Card[], readonly EvaluatorRating[]>();
+const DEFAULT_EVALUATIONS_CACHE = new WeakMap<readonly Card[], ReadonlyMap<string, CardEvaluation>>();
+
+function ratingsForCards(cards: readonly Card[], weights?: CardScoreWeights): readonly EvaluatorRating[] {
+  if (weights !== undefined) return rateCards(cards, weights);
+  let cached = DEFAULT_RATINGS_CACHE.get(cards);
+  if (cached === undefined) {
+    cached = rateCards(cards);
+    DEFAULT_RATINGS_CACHE.set(cards, cached);
+  }
+  return cached;
+}
+
+function evaluationsForCards(
+  cards: readonly Card[],
+  weights?: CardScoreWeights,
+): ReadonlyMap<string, CardEvaluation> {
+  const effectiveWeights = weights ?? DEFAULT_SCORE_WEIGHTS;
+  if (weights !== undefined) {
+    return new Map(cards.map((card) => [card.id, evaluateCard(card, effectiveWeights)]));
+  }
+  let cached = DEFAULT_EVALUATIONS_CACHE.get(cards);
+  if (cached === undefined) {
+    cached = new Map(cards.map((card) => [card.id, evaluateCard(card, effectiveWeights)]));
+    DEFAULT_EVALUATIONS_CACHE.set(cards, cached);
+  }
+  return cached;
 }
 
 /** Prepares a pod where each round can open packs from its own pack source (e.g. Chaos Draft). */
 export function prepareDraftWithRoundSources(
   cards: readonly Card[],
   roundSources: readonly PackSource[],
-  options: Pick<DraftOptions, 'seed' | 'seats' | 'weights' | 'botPolicy'>,
+  options: Pick<DraftOptions, 'seed' | 'seats' | 'weights' | 'botPolicy' | 'ratingOverrides'>,
 ): PreparedDraft {
   const seats = options.seats ?? DEFAULT_SEATS;
   const rounds = roundSources.length;
   assertPodFits(seats, rounds);
   if (cards.length === 0) throw new DraftError('cannot draft an empty set');
 
-  const ratings = rateCards(cards, options.weights);
+  const baseRatings = ratingsForCards(cards, options.weights);
+  const overrides = options.ratingOverrides;
+  const ratings =
+    overrides === undefined || overrides.size === 0
+      ? baseRatings
+      : baseRatings.map((entry) => {
+          const overridden = overrides.get(entry.card.id);
+          return overridden === undefined ? entry : { ...entry, rating: overridden };
+        });
   const weights = options.weights ?? DEFAULT_SCORE_WEIGHTS;
   return {
     seats,
@@ -440,7 +534,7 @@ export function prepareDraftWithRoundSources(
         return source(stream);
       },
       ratings: ratingsById(ratings),
-      contextFree: new Map(cards.map((card) => [card.id, evaluateCard(card, weights)])),
+      contextFree: evaluationsForCards(cards, options.weights),
       seed: options.seed ?? DEFAULT_DRAFT_SEED,
       botPolicy: options.botPolicy ?? DEFAULT_NATIVE_DRAFT_BOT_POLICY,
       weights,
@@ -565,11 +659,16 @@ export function runDraft(cards: readonly Card[], options: DraftOptions = {}): Dr
  * A caller appends the chosen card id and calls again, which also validates
  * every earlier choice against the pack it claims to have come from.
  */
-export function runHumanDraft(cards: readonly Card[], options: HumanDraftOptions = {}): HumanDraftProgress {
-  const { humanSeat: seat, picks: log, ...rest } = options;
-  const humanSeat = seat ?? 0;
-  const picks = log ?? [];
-  const progress = runSeatedDraft(cards, { ...rest, humanSeats: [humanSeat], picks: { [humanSeat]: picks } });
+export function runPreparedHumanDraft(
+  prepared: PreparedDraft,
+  options: { readonly humanSeat?: number; readonly picks?: readonly string[] } = {},
+): HumanDraftProgress {
+  const humanSeat = options.humanSeat ?? 0;
+  const picks = options.picks ?? [];
+  const progress = runPreparedSeatedDraft(prepared, {
+    humanSeats: [humanSeat],
+    picks: { [humanSeat]: picks },
+  });
   const owed = progress.owed[0];
   return {
     seed: progress.seed,
@@ -592,6 +691,14 @@ export function runHumanDraft(cards: readonly Card[], options: HumanDraftOptions
           },
     result: progress.result,
   };
+}
+
+export function runHumanDraft(cards: readonly Card[], options: HumanDraftOptions = {}): HumanDraftProgress {
+  const { humanSeat, picks, ...rest } = options;
+  return runPreparedHumanDraft(prepareDraft(cards, rest), {
+    ...(humanSeat === undefined ? {} : { humanSeat }),
+    ...(picks === undefined ? {} : { picks }),
+  });
 }
 
 /** A seat a person can actually sit in, checked before a pack is opened. */
@@ -623,6 +730,43 @@ export function runSeatedDraft(
   return runPreparedSeatedDraft(prepareDraft(cards, options), options);
 }
 
+interface SeatedDraftCheckpoint {
+  readonly states: readonly SeatState[];
+  readonly round: number;
+  readonly pickNumber: number;
+  readonly logIndex: number;
+}
+
+const SEATED_CHECKPOINT_CACHE = new WeakMap<PreparedDraft, Map<string, SeatedDraftCheckpoint>>();
+const MAX_CHECKPOINTS_PER_DRAFT = 64;
+
+function checkpointKey(
+  humanSeats: readonly number[],
+  logs: ReadonlyMap<number, readonly string[]>,
+  upTo: number,
+): string {
+  return `${humanSeats.join(',')}|${humanSeats.map((s) => (logs.get(s) ?? []).slice(0, upTo).join('\u001f')).join('\u001e')}`;
+}
+
+function storeCheckpoint(
+  prepared: PreparedDraft,
+  humanSeats: readonly number[],
+  logs: ReadonlyMap<number, readonly string[]>,
+  checkpoint: SeatedDraftCheckpoint,
+): void {
+  let byDraft = SEATED_CHECKPOINT_CACHE.get(prepared);
+  if (byDraft === undefined) {
+    byDraft = new Map();
+    SEATED_CHECKPOINT_CACHE.set(prepared, byDraft);
+  }
+  const key = checkpointKey(humanSeats, logs, checkpoint.logIndex);
+  if (!byDraft.has(key) && byDraft.size >= MAX_CHECKPOINTS_PER_DRAFT) {
+    const oldest = byDraft.keys().next().value;
+    if (oldest !== undefined) byDraft.delete(oldest);
+  }
+  byDraft.set(key, checkpoint);
+}
+
 /** Replays a prepared pod (single-set or multi-set Chaos) until a human owes a pick or every pack empties. */
 export function runPreparedSeatedDraft(
   prepared: PreparedDraft,
@@ -637,8 +781,22 @@ export function runPreparedSeatedDraft(
     humanSeats.map((seat) => [seat, options.picks?.[seat] ?? []]),
   );
   const picks: Record<number, readonly string[]> = Object.fromEntries(logs);
-  let states = emptySeats(prepared.seats);
-  let logIndex = 0;
+  const minLogLen =
+    humanSeats.length === 0 ? 0 : Math.min(...humanSeats.map((seat) => logs.get(seat)?.length ?? 0));
+  const cachedByDraft = SEATED_CHECKPOINT_CACHE.get(prepared);
+  let hit: SeatedDraftCheckpoint | undefined;
+  if (cachedByDraft !== undefined) {
+    for (let upTo = minLogLen; upTo >= 0; upTo -= 1) {
+      const candidate = cachedByDraft.get(checkpointKey(humanSeats, logs, upTo));
+      if (candidate !== undefined) {
+        hit = candidate;
+        break;
+      }
+    }
+  }
+  let states = hit === undefined ? emptySeats(prepared.seats) : hit.states;
+  let logIndex = hit === undefined ? 0 : hit.logIndex;
+  const startRound = hit === undefined ? 1 : hit.round;
 
   const progressAt = (
     current: readonly SeatState[],
@@ -657,10 +815,18 @@ export function runPreparedSeatedDraft(
     result,
   });
 
-  for (let round = 1; round <= prepared.rounds; round += 1) {
-    states = openRound(states, prepared.context, round);
+  for (let round = startRound; round <= prepared.rounds; round += 1) {
+    const resumingMidRound = hit !== undefined && round === hit.round;
+    if (!resumingMidRound) {
+      states = openRound(states, prepared.context, round);
+    }
     const direction = passDirection(round);
-    for (let pickNumber = 1; states.some((state) => state.pack.cards.length > 0); pickNumber += 1) {
+    for (
+      let pickNumber = hit !== undefined && round === hit.round ? hit.pickNumber : 1;
+      states.some((state) => state.pack.cards.length > 0);
+      pickNumber += 1
+    ) {
+      storeCheckpoint(prepared, humanSeats, logs, { states, round, pickNumber, logIndex });
       // Each person's pick is taken the moment it is logged rather than when
       // the round completes. Two things depend on it: a pick that is not in
       // that seat's pack is refused *while the person who sent it is still
@@ -698,6 +864,13 @@ export function runPreparedSeatedDraft(
       states = passPacks(chosen, direction);
     }
   }
+
+  storeCheckpoint(prepared, humanSeats, logs, {
+    states,
+    round: prepared.rounds + 1,
+    pickNumber: 1,
+    logIndex,
+  });
 
   for (const seat of humanSeats) {
     const extra = (logs.get(seat)?.length ?? 0) - logIndex;

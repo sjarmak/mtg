@@ -30,6 +30,8 @@ interface ElementLike {
   getAttribute(name: string): string | null;
   matches(selector: string): boolean;
   readonly textContent: string | null;
+  scrollLeft: number;
+  clientWidth?: number;
 }
 
 afterEach(cleanup);
@@ -76,7 +78,8 @@ describe('the section row', () => {
       item.getAttribute('href'),
     );
     expect(hrefs).toEqual(UI_SUBS.play.map((sub) => routeHash({ mode: 'play', sub, params })));
-    expect(hrefs[0]).toBe('#/play/constructed?source=tgr');
+    expect(hrefs[0]).toBe('#/play/library?source=tgr');
+    expect(hrefs[1]).toBe('#/play/constructed?source=tgr');
   });
 
   /**
@@ -97,7 +100,8 @@ describe('the section row', () => {
     const hrefs = Array.from(row.querySelectorAll('a.mtg-subs__item')).map((item) =>
       item.getAttribute('href'),
     );
-    expect(hrefs[1]).toBe('#/play/draft?source=xmp&vs=lan');
+    expect(hrefs[1]).toBe('#/play/constructed?source=xmp&vs=lan');
+    expect(hrefs[2]).toBe('#/play/draft?source=xmp&vs=lan');
   });
 
   /** The older spelling of the same param, which a draft bookmark still carries. */
@@ -117,6 +121,18 @@ describe('the section row', () => {
 
   it('draws no per-route sub-navigation of its own beside the row', () => {
     for (const mode of UI_MODES) expect(mount({ mode }).querySelector('.mtg-subnav')).toBeNull();
+  });
+
+  it('resets horizontal scrollLeft when returning to the first section in the strip', () => {
+    const { container, rerender } = render(
+      h(Shell, { mode: 'play', sub: 'sealed', onSelectMode: () => undefined, children: 'body' }),
+    );
+    const nav = (container as unknown as ElementLike).querySelector('nav.mtg-subs');
+    if (nav === null) throw new Error('missing nav.mtg-subs');
+    Object.defineProperty(nav, 'clientWidth', { value: 393, configurable: true });
+    nav.scrollLeft = 48;
+    rerender(h(Shell, { mode: 'play', sub: 'library', onSelectMode: () => undefined, children: 'body' }));
+    expect(nav.scrollLeft).toBe(0);
   });
 });
 

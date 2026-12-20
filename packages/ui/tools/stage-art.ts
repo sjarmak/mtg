@@ -26,11 +26,12 @@
  * pending frame, which is exactly the state that existed before this file. The
  * launcher reports what it could not fetch rather than swallowing it.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cacheImage } from '@mtg/image-cache';
 import type { CacheImageOptions } from '@mtg/image-cache';
 import type { DeckArt, DeckArtifact, DeckArtifactEntry } from '../src/lab/deck-artifact';
+import { publishFile } from './publish-file';
 
 /** Directory under `public/`, and therefore also the URL prefix. */
 export const ART_DIR = 'art';
@@ -133,12 +134,6 @@ function rewrite(entry: DeckArtifactEntry, local: ReadonlyMap<string, string>): 
   return { ...entry, art: staged };
 }
 
-/** Copies out of the cache only when the served file is not already there. */
-function publishFile(from: string, to: string): void {
-  if (existsSync(to)) return;
-  copyFileSync(from, to);
-}
-
 /**
  * Caches every illustration the deck references and returns the deck pointing
  * at the local copies.
@@ -149,7 +144,8 @@ function publishFile(from: string, to: string): void {
  */
 export async function stageDeckArt(deck: DeckArtifact, options: StageArtOptions): Promise<StagedArt> {
   const cache = options.cache ?? cacheImage;
-  const publish = options.publish ?? publishFile;
+  const publish =
+    options.publish ?? ((from: string, to: string) => publishFile(from, to, { ifMissing: true }));
 
   mkdirSync(options.publicDir, { recursive: true });
 

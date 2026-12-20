@@ -111,7 +111,7 @@
  * carrying the whole argument for what a comfortable arrival is. The setting
  * scales the number; it does not replace it, and it cannot reach `GameState`.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { paceCss } from '../../motion/pace';
 
 /**

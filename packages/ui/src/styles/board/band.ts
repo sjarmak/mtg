@@ -98,7 +98,7 @@
  * cards in it. Both are right, and neither needed a second rule.
  */
 import { ARRIVAL_MS, ARRIVAL_RISE_REM } from './arrival';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { paceCss } from '../../motion/pace';
 import { MIN_SLOT_REM } from './fit';
 import { PHONE_MAX_REM, PLAY, SHORT_VIEWPORT_QUERY } from './geometry';

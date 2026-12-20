@@ -335,9 +335,18 @@ export function cleanupTurnEffects(trace: Trace): Trace {
     Object.fromEntries(
       tableEntries(state.objects).map(([oid, object]) => [
         oid,
-        object.damage === 0 && !object.deathtouched && object.cantRegenerateThisTurn === undefined
+        object.damage === 0 &&
+        !object.deathtouched &&
+        object.cantRegenerateThisTurn === undefined &&
+        object.saddledThisTurn === undefined &&
+        object.saddledByOids === undefined
           ? object
-          : (({ cantRegenerateThisTurn: _cleared, ...rest }) => ({
+          : (({
+              cantRegenerateThisTurn: _cleared,
+              saddledThisTurn: _clearedSaddled,
+              saddledByOids: _clearedSaddlers,
+              ...rest
+            }) => ({
               ...rest,
               damage: 0,
               deathtouched: false,

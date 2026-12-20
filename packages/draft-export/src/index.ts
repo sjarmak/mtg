@@ -88,8 +88,10 @@ export {
   DEFAULT_PACKS_PER_SEAT,
   DEFAULT_SEATS,
   passDirection,
+  prepareDraft,
   runDraft,
   runHumanDraft,
+  runPreparedHumanDraft,
   runSeatedDraft,
 } from './draft';
 
@@ -97,6 +99,7 @@ export {
   combineChaosCards,
   DEFAULT_CHAOS_DRAFT_SEED,
   pickRandomChaosPacks,
+  prepareChaosDraft,
   runHumanChaosDraft,
 } from './chaos-draft';
 export type { ChaosDraftOptions, ChaosPackSet } from './chaos-draft';
@@ -144,6 +147,7 @@ export type {
   HumanDraftOptions,
   HumanDraftProgress,
   PassDirection,
+  PreparedDraft,
   SeatedDraftChoice,
   SeatedDraftOptions,
   SeatedDraftProgress,

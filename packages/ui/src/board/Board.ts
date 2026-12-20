@@ -358,6 +358,7 @@ interface NearLane {
 interface CommandToggle {
   readonly collapsed: boolean;
   readonly toggle: () => void;
+  readonly showToggle: boolean;
 }
 
 function side(
@@ -394,7 +395,13 @@ function side(
       ? null
       : createElement(CommandZone, {
           ...props.commandZone,
-          ...(command === null ? {} : { collapsed: command.collapsed, onToggleCollapse: command.toggle }),
+          ...(command === null
+            ? {}
+            : {
+                collapsed: command.collapsed,
+                onToggleCollapse: command.toggle,
+                showToggle: command.showToggle,
+              }),
         }),
     props.libraryTop === undefined ? null : createElement(LibraryTop, props.libraryTop),
     // Between the two zones, which is the whole of `mtg-rgc.6`: the bar is the
@@ -527,7 +534,12 @@ function opponents(table: BoardPod, primary: BoardSide, command: CommandToggle |
       seat,
       status: from.status,
       primary: isPrimary,
-      body: side({ ...from, battlefield: { ...from.battlefield, tile: true } }, 'opponent', null, command),
+      body: side(
+        { ...from, battlefield: { ...from.battlefield, tile: true } },
+        'opponent',
+        null,
+        command === null ? null : { ...command, showToggle: command.showToggle && isPrimary },
+      ),
       zones: zoneStrips(from, 'opponent'),
     });
   const others = table.others.map((other) => tile(other.seat, other.side, false));
@@ -547,10 +559,14 @@ export function Board(props: BoardProps): ReactElement {
   const hasStack = props.stack.entries.length > 0;
   const combat = combatTable({ ...props, stack: createElement(StackZone, props.stack), hasStack });
   const table = props.pod;
-  const command: CommandToggle | null =
+  const youHasCommand = combat.you.commandZone !== undefined;
+  const command: { readonly collapsed: boolean; readonly toggle: () => void } | null =
     props.onToggleCommand === undefined
       ? null
       : { collapsed: props.commandCollapsed === true, toggle: props.onToggleCommand };
+  const yourCommand: CommandToggle | null = command === null ? null : { ...command, showToggle: true };
+  const oppCommand: CommandToggle | null =
+    command === null ? null : { ...command, showToggle: !youHasCommand };
   const avatars =
     props.you.avatars === undefined ? [] : [createElement(AvatarZone, { key: 'you', ...props.you.avatars })];
   const crowded =
@@ -610,8 +626,8 @@ export function Board(props: BoardProps): ReactElement {
       // an attacker against the *defending player*, which is a fact about both
       // halves and about neither.
       table === undefined
-        ? side(combat.opponent, 'opponent', null, command)
-        : opponents(table, combat.opponent, command),
+        ? side(combat.opponent, 'opponent', null, oppCommand)
+        : opponents(table, combat.opponent, oppCommand),
       combat.band,
       side(
         combat.you,
@@ -622,7 +638,7 @@ export function Board(props: BoardProps): ReactElement {
           seamStyle: props.seamStyle,
           handCast: props.handCast ?? null,
         },
-        command,
+        yourCommand,
       ),
       props.askFlyout ?? null,
     ),

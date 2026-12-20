@@ -75,7 +75,7 @@
  * is load-bearing: a flex item defaults to `min-height: auto`, which refuses to
  * shrink below its content, and without it the scroller never engages.
  */
-import { cssNumber, MICRO_LABEL } from '../number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import { PLAY } from './geometry';
 
 /**

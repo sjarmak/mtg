@@ -43,14 +43,16 @@ export function CuratedMomirRoute(
     readonly name: string;
     readonly kind: 'compiled-momir';
     readonly note?: string | null;
+    readonly initialVariant?: MomirVariant;
+    readonly autoStart?: boolean;
+    readonly onExitAutoStart?: () => void;
     readonly artFor: ArtResolver;
   },
 ): ReactElement {
   const botPreference = useOpponent();
-  const [config, setConfig] = useState<PlayConfig | null>(null);
   const hasJhoira = (props.jhoiraCards?.length ?? 0) > 0;
   const hasStonehewer = hasJhoira && (props.stonehewerCards?.length ?? 0) > 0;
-  const [variant, setVariant] = useState<MomirVariant>('momir');
+  const [variant, setVariant] = useState<MomirVariant>(props.initialVariant ?? 'momir');
   const activeVariant: MomirVariant =
     variant === 'mojhosto' && !hasStonehewer
       ? hasJhoira
@@ -60,20 +62,20 @@ export function CuratedMomirRoute(
         ? 'momir'
         : variant;
 
-  const start = () => {
+  const buildConfig = (chosenVariant: MomirVariant): PlayConfig => {
     const policy = botPreference.kind;
-    setConfig({
+    return {
       setup: {
-        seed: `${activeVariant}-${Date.now()}-${Math.random()}`,
+        seed: `${chosenVariant}-${Date.now()}-${Math.random()}`,
         decks: [
           { name: 'You', cards: MOMIR_DECK },
           { name: 'Opponent', cards: MOMIR_DECK },
         ],
         momirPool: props.cards,
-        ...(activeVariant !== 'momir' && props.jhoiraCards !== undefined
+        ...(chosenVariant !== 'momir' && props.jhoiraCards !== undefined
           ? { jhoiraPool: props.jhoiraCards }
           : {}),
-        ...(activeVariant === 'mojhosto' && props.stonehewerCards !== undefined
+        ...(chosenVariant === 'mojhosto' && props.stonehewerCards !== undefined
           ? { stonehewerPool: props.stonehewerCards }
           : {}),
       },
@@ -91,7 +93,15 @@ export function CuratedMomirRoute(
       viewer: 0,
       botPolicy: policy,
       ...(policy === 'strong' ? { botThinks: true } : {}),
-    });
+    };
+  };
+
+  const [config, setConfig] = useState<PlayConfig | null>(() =>
+    props.autoStart === true ? buildConfig(activeVariant) : null,
+  );
+
+  const start = () => {
+    setConfig(buildConfig(activeVariant));
   };
 
   const variants: readonly MomirVariant[] = hasStonehewer
@@ -99,8 +109,7 @@ export function CuratedMomirRoute(
     : hasJhoira
       ? ['momir', 'mojho']
       : ['momir'];
-  const playLabel =
-    variants.length > 1 ? `Play ${VARIANT_LABELS[activeVariant]}` : `Play ${props.name}`;
+  const playLabel = variants.length > 1 ? `Play ${VARIANT_LABELS[activeVariant]}` : `Play ${props.name}`;
 
   const bot =
     config === null
@@ -154,7 +163,14 @@ export function CuratedMomirRoute(
           report: null,
           toolbar: createElement(
             'button',
-            { type: 'button', className: 'mtg-btn', onClick: () => setConfig(null) },
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: () => {
+                setConfig(null);
+                props.onExitAutoStart?.();
+              },
+            },
             `Back to ${VARIANT_LABELS[activeVariant]}`,
           ),
         });

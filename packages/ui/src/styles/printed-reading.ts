@@ -1,5 +1,5 @@
 import { CARD_TRIM_MM } from '@mtg/card-geometry';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { PACK_FIT_QUERY, SCREEN_MAX_REM } from './panel';
 
 /** Full printed cards get a reading-sized face; compact and game cards stay unchanged. */

@@ -85,6 +85,11 @@ export interface PassProps {
   readonly onPass: () => void;
   readonly onContinue?: (() => void) | undefined;
   /**
+   * Clarifies a reading pause where there is no response opportunity so
+   * `Continue` never implies a priority response window.
+   */
+  readonly continueNote?: string | null;
+  /**
    * Whether a yield can be taken at all, which is the badge's own rule: a yield
    * spends the windows this seat would otherwise be asked in, so it needs a pass
    * to spend. Null `at` and `canYield` therefore move together in practice, and
@@ -154,6 +159,7 @@ export function PassControl(props: PassProps): ReactElement {
       : undefined,
   });
 
+  const continueNote = onContinue === undefined ? null : (props.continueNote ?? null);
   const button = createElement(
     'button',
     {
@@ -161,6 +167,9 @@ export function PassControl(props: PassProps): ReactElement {
       className: 'mtg-btn mtg-play__pass',
       'data-variant': 'primary',
       ...(onContinue === undefined ? {} : { 'data-continue': true }),
+      ...(continueNote === null
+        ? {}
+        : { 'aria-description': continueNote, title: continueNote, 'data-read-pause': true }),
       disabled: at === null && onContinue === undefined,
       // An attribute rather than a second class, so `../../styles/board/status.ts`
       // marks it and nothing has to remember to take a class back off.

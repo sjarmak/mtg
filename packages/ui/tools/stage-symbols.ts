@@ -25,12 +25,12 @@
  * Node-only, like everything under `tools/`: `@mtg/image-cache` reaches for
  * `node:fs`, and nothing Vite bundles may import this file.
  */
-import { copyFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { cacheImage, DEFAULT_IMAGE_CACHE_DIR } from '@mtg/image-cache';
 import type { CacheImageOptions } from '@mtg/image-cache';
 import { SCRYFALL_SYMBOL_BASE, SYMBOL_TOKENS, symbolAssetName } from '../src/card/symbols';
 import type { SymbolSet } from '../src/card/symbols';
+import { publishFile } from './publish-file';
 
 export interface StagedSymbols {
   /** The set the page should paint with: `local` when every token is served. */
@@ -55,19 +55,6 @@ export interface StageSymbolsOptions {
 
 /** How many files a complete local set is; the launcher quotes it. */
 export const SYMBOL_COUNT: number = SYMBOL_TOKENS.length;
-
-/**
- * The copy, which also creates the served directory.
- *
- * Unconditional, unlike `stage-art.ts`'s. There the served name carries the
- * URL digest, so a file already at that name is that URL's file; here the
- * served name is the token, so an existing `T.svg` could be left over from a
- * run that was interrupted halfway through writing it.
- */
-function publishFile(from: string, to: string): void {
-  mkdirSync(dirname(to), { recursive: true });
-  copyFileSync(from, to);
-}
 
 /**
  * Caches every rules-text symbol and returns the set the page can paint with.

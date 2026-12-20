@@ -49,7 +49,7 @@
  * minimum and can defeat the row's maximum.
  */
 import { CARD_TRIM_MM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { TRAY_BLOCK_CHROME_PX } from './attach';
 import { MIN_SLOT_WIDTH_REM } from './fit';
 import {

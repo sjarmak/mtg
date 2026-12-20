@@ -6,7 +6,7 @@
  * the selected mode is announced rather than merely darker. Under it, a mode
  * with more than one section draws a second row of the same shape for them.
  */
-import { createContext, createElement } from 'react';
+import { createContext, createElement, useEffect, useRef } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react';
 import { ROUTE_SCOPE_ATTRIBUTE, SUB_SCOPE_ATTRIBUTE } from '../styles/tokens';
 import { DEFAULT_SUBS, MODE_LABELS, PRIMARY_MODES, SUB_LABELS, UI_SUBS, routeHash } from './router';
@@ -281,10 +281,63 @@ function homeMark(
  * level too far in to decide. The section attribute is what a sheet about one
  * section keys on (`viewScope`).
  */
+interface SubNavItemElement {
+  readonly offsetLeft: number;
+  readonly offsetWidth: number;
+}
+
+interface SubNavElement {
+  readonly clientWidth: number;
+  scrollLeft: number;
+  readonly firstElementChild: unknown;
+  querySelector(selector: string): SubNavItemElement | null;
+}
+
+interface SubNavHost {
+  readonly addEventListener?: (type: string, listener: () => void) => void;
+  readonly removeEventListener?: (type: string, listener: () => void) => void;
+  readonly ResizeObserver?: new (callback: () => void) => {
+    observe(target: unknown): void;
+    disconnect(): void;
+  };
+}
+
 export function Shell(props: ShellProps): ReactElement {
   const { mode, onSelectMode } = props;
   const sub: UiSub = props.sub ?? DEFAULT_SUBS[mode];
   const params = props.modeParams ?? {};
+  const subsRef = useRef<SubNavElement | null>(null);
+  useEffect(() => {
+    const nav = subsRef.current;
+    if (nav === null) return undefined;
+    const alignActiveSub = (): void => {
+      if (nav.clientWidth === 0) return;
+      const active = nav.querySelector(".mtg-subs__item[aria-current='page']");
+      if (active === null || (active as unknown) === nav.firstElementChild) {
+        nav.scrollLeft = 0;
+        return;
+      }
+      const left = active.offsetLeft;
+      const right = left + active.offsetWidth;
+      const pad = 8;
+      if (left - pad < nav.scrollLeft) {
+        nav.scrollLeft = Math.max(0, left - pad);
+      } else if (right + pad > nav.scrollLeft + nav.clientWidth) {
+        nav.scrollLeft = right + pad - nav.clientWidth;
+      }
+    };
+    alignActiveSub();
+    const host = globalThis as unknown as SubNavHost;
+    host.addEventListener?.('resize', alignActiveSub);
+    host.addEventListener?.('orientationchange', alignActiveSub);
+    const observer = host.ResizeObserver === undefined ? undefined : new host.ResizeObserver(alignActiveSub);
+    observer?.observe(nav);
+    return (): void => {
+      host.removeEventListener?.('resize', alignActiveSub);
+      host.removeEventListener?.('orientationchange', alignActiveSub);
+      observer?.disconnect();
+    };
+  }, [mode, sub]);
   return createElement(
     'div',
     { className: 'mtg-shell', [ROUTE_SCOPE_ATTRIBUTE]: mode, [SUB_SCOPE_ATTRIBUTE]: sub },
@@ -303,7 +356,11 @@ export function Shell(props: ShellProps): ReactElement {
     ),
     createElement(
       'nav',
-      { className: 'mtg-subs', 'aria-label': subsLabel(mode) },
+      {
+        ref: subsRef as unknown as (node: unknown) => void,
+        className: 'mtg-subs',
+        'aria-label': subsLabel(mode),
+      },
       ...UI_SUBS[mode]
         .filter((item) => !(props.hiddenSubs?.includes(item) ?? false))
         .map((item) => subItem(mode, sub, item, params)),

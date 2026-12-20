@@ -33,7 +33,7 @@ import type { Card as DslCard } from '@mtg/dsl';
 import { Battlefield } from '../../src/board/Battlefield';
 import type { BoardPermanent } from '../../src/board/Battlefield';
 import { ART_REGIONS, ART_WINDOW } from '../../src/card/anatomy';
-import { cssNumber } from '../../src/styles/number';
+import { cssNumber } from '@mtg/render-spec';
 import { uiStyleSheet } from '../../src/styles/index';
 
 afterEach(cleanup);

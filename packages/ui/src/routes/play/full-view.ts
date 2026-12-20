@@ -164,7 +164,7 @@ export function ReadCard({
     null,
     createElement(Card, {
       card: face,
-      art: activeIndex === 0 ? art : null,
+      art: activeIndex === 0 ? art : activeIndex === 1 ? (art?.backArt ?? null) : null,
       size: 'full',
       ...(activeIndex !== 0 || stats === undefined ? {} : { stats }),
       ...(activeIndex !== 0 || lore === undefined ? {} : { lore }),
@@ -181,6 +181,46 @@ export function ReadCard({
   );
 }
 
+interface GuardDocument {
+  addEventListener(
+    type: 'pointerup' | 'click',
+    handler: (event: { preventDefault?: () => void; stopPropagation?: () => void }) => void,
+    options?: boolean | { capture?: boolean; once?: boolean },
+  ): void;
+  removeEventListener(
+    type: 'pointerup' | 'click',
+    handler: (event: { preventDefault?: () => void; stopPropagation?: () => void }) => void,
+    options?: boolean | { capture?: boolean; once?: boolean },
+  ): void;
+}
+
+/**
+ * Closing a modal card reader on `pointerdown` unmounts its scrim before the
+ * browser's follow-up `click` arrives; wait for the matching `pointerup` and
+ * swallow that single tap's `click` so it cannot hit Pass or Cancel beneath.
+ */
+function armBackdropClickGuard(): void {
+  const doc = (globalThis as { readonly document?: unknown }).document as Partial<GuardDocument> | undefined;
+  if (
+    doc === undefined ||
+    doc === null ||
+    typeof doc.addEventListener !== 'function' ||
+    typeof doc.removeEventListener !== 'function'
+  )
+    return;
+  const swallow = (event: { preventDefault?: () => void; stopPropagation?: () => void }): void => {
+    event.preventDefault?.();
+    event.stopPropagation?.();
+  };
+  // Attach immediately because unmounting the scrim on `pointerdown` detaches it
+  // before `pointerup` can bubble to `document`; `{ once: true }` + short timeout
+  // swallows only this tap's follow-up `click`.
+  doc.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => {
+    doc.removeEventListener?.('click', swallow, true);
+  }, 50);
+}
+
 export function FullCardView(props: {
   readonly card: InspectedCard;
   readonly onClose: () => void;
@@ -189,7 +229,15 @@ export function FullCardView(props: {
   readonly controls?: ReactNode;
 }): ReactElement {
   const box = useRef<ContainerNode | null>(null);
-  useDismissable({ open: true, within: (): ContainerNode | null => box.current, onDismiss: props.onClose });
+  const { onClose } = props;
+  const onDismiss = useCallback(
+    (via: 'escape' | 'outside'): void => {
+      if (via === 'outside') armBackdropClickGuard();
+      onClose();
+    },
+    [onClose],
+  );
+  useDismissable({ open: true, within: (): ContainerNode | null => box.current, onDismiss });
   const { card } = props;
   const closeVisible = props.phone === true || props.showClose === true;
   return createElement(
@@ -199,6 +247,20 @@ export function FullCardView(props: {
       role: 'dialog',
       'aria-label': `${card.card.name}, ${FULL_VIEW_SUFFIX}`,
       'aria-modal': props.phone === true ? true : undefined,
+      onKeyDown: (event: { readonly key?: string; stopPropagation?: () => void }): void => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation?.();
+        onClose();
+      },
+      onClick: (event: {
+        readonly target: unknown;
+        readonly currentTarget: unknown;
+        stopPropagation?: () => void;
+      }): void => {
+        if (event.target !== event.currentTarget) return;
+        event.stopPropagation?.();
+        onClose();
+      },
     },
     createElement(
       'div',

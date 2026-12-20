@@ -749,6 +749,8 @@ function checkCondition(condition: Condition, at: string, source: AbilitySourceC
     case 'controlsCommander':
     case 'descendedThisTurn':
     case 'opponentDiscardedThisTurn':
+    case 'sourceIsSaddled':
+    case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
     case 'sourceWasCast':
@@ -4945,7 +4947,15 @@ function checkActivatedAbility(
       !cost.tapSelf &&
       !cost.sacrificeSelf &&
       cost.exileSelf !== true;
-    if (!validHandDiscard && !validHandPutOntoBattlefield) {
+    const validHandExileSelf =
+      cost.exileSelf === true &&
+      !cost.tapSelf &&
+      !cost.sacrificeSelf &&
+      ability.attach === undefined &&
+      ability.loyaltyCost === undefined &&
+      ability.regenerateSelf !== true &&
+      ability.transformSelf !== true;
+    if (!validHandDiscard && !validHandPutOntoBattlefield && !validHandExileSelf) {
       found.push(
         violation(
           'ABILITY_ILLEGAL_ON_CARD_TYPE',
@@ -5339,7 +5349,10 @@ function checkActivatedAbility(
       effect.kind === 'returnSelfFromGraveyardAttachedToTarget' ||
       effect.kind === 'putSelfFromGraveyardOnTopOfLibrary' ||
       effect.kind === 'unearthSelf' ||
-      (effect.kind === 'activatedCardZoneAction' && effect.mode === 'returnSelfFromGraveyard'),
+      (effect.kind === 'activatedCardZoneAction' && effect.mode === 'returnSelfFromGraveyard') ||
+      (effect.kind === 'pareto35cActivatedZoneAction' &&
+        effect.mode === 'returnFromGraveyard' &&
+        effect.who === 'self'),
   );
   if (ability.activationZone === 'graveyard') {
     const cost = ability.cost;

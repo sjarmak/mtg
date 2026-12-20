@@ -120,6 +120,7 @@ export const CAST_CHOICE_STAGES: { readonly [K in CastChoice]: CastStep | null }
   // menu names that exact discriminant; staging one without a question would
   // silently choose a route on the player's behalf.
   castingCost: null,
+  kickerBranch: null,
   // The flat menu names both faces; this panel has one spell and payment per card.
   adventure: null,
   modalBack: null,

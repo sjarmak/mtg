@@ -447,6 +447,10 @@ function castingCostLabelTag(castingCost: Extract<Action, { type: 'castSpell' }>
       return ' — Flashback';
     case 'foretell':
       return ' — Foretell';
+    case 'madness':
+      return ' — Madness';
+    case 'disturb':
+      return ' — Disturb';
     case 'escape':
       return ' — Escape';
     case 'evoke':
@@ -475,6 +479,10 @@ function castingCostDetailTag(castingCost: Extract<Action, { type: 'castSpell' }
       return ' (Flashback)';
     case 'foretell':
       return ' (Foretell)';
+    case 'madness':
+      return ' (Madness)';
+    case 'disturb':
+      return ' (Disturb)';
     case 'escape':
       return ' (Escape)';
     case 'evoke':
@@ -582,6 +590,8 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
       return [action.oid];
     case 'crewVehicle':
       return [action.oid, ...action.crewOids];
+    case 'saddleMount':
+      return [action.oid, ...action.saddleOids];
     case 'payEnergy':
     case 'payXReveal':
       return [];
@@ -798,6 +808,8 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
       return action.x === 0 ? 'Pay nothing' : `Pay {${String(action.x)}} and reveal top ${String(action.x)}`;
     case 'crewVehicle':
       return `Crew ${nameOf(state, action.oid)}`;
+    case 'saddleMount':
+      return `Saddle ${nameOf(state, action.oid)}`;
     case 'chooseLinkedExileCreature':
       return `Put ${nameOf(state, action.oid)} onto the battlefield`;
     case 'chooseNamedZoneExile':

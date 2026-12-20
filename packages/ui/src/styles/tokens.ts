@@ -9,7 +9,7 @@
  * `../app/router` and nothing above it may.
  */
 import { UI_MODES } from '../app/router';
-import { cssBlock, cssSelector } from './number';
+import { cssBlock, cssSelector } from '@mtg/render-spec';
 import { LIGHT_TOKENS, MAT_LIGHT_TOKENS } from '@mtg/render-spec';
 import type { UiMode, UiSub } from '../app/router';
 

@@ -1,7 +1,7 @@
 import { READING_FACE_WIDTH_REM } from '@mtg/card-geometry';
 import { TABLE } from './geometry';
 import { TOUCH_TARGET_PX } from '../touch';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 
 /**
  * The space-economy pair shared by phone and desktop: the hand's fold

@@ -628,6 +628,7 @@ export function selectedCastingManaCost(
   entwined = false,
   extraGenericReduction = 0,
   mode?: number,
+  kickerBranch?: 'first' | 'second' | 'both',
 ): ManaCost {
   const cost = selectedPrintedManaCost(
     state,
@@ -645,6 +646,7 @@ export function selectedCastingManaCost(
     entwined,
     extraGenericReduction,
     mode,
+    kickerBranch,
   );
   const settled = settlePhyrexian(cost, lifePaid) ?? settlePhyrexian(cost) ?? cost;
   return oid !== undefined && canSpendManaOfAnyTypeOnExiledCast(state, player, oid)
@@ -668,6 +670,7 @@ function selectedPrintedManaCost(
   entwined = false,
   extraGenericReduction = 0,
   mode?: number,
+  kickerBranch?: 'first' | 'second' | 'both',
 ): ManaCost {
   const tax =
     oid !== undefined &&
@@ -710,7 +713,18 @@ function selectedPrintedManaCost(
       : undefined;
   const withKicker = (base: ManaCost): ManaCost => {
     const withAdditional = revealOrPayMana === undefined ? base : addManaCost(base, revealOrPayMana, 1);
-    const kickedBase = kicker === undefined ? withAdditional : addManaCost(withAdditional, kicker, kicked);
+    let kickedBase = withAdditional;
+    if (kickerBranch !== undefined && card.kicker !== undefined) {
+      if (kickerBranch === 'first') {
+        kickedBase = addManaCost(withAdditional, card.kicker.cost, 1);
+      } else if (kickerBranch === 'second' && card.kicker.secondCost !== undefined) {
+        kickedBase = addManaCost(withAdditional, card.kicker.secondCost, 1);
+      } else if (kickerBranch === 'both' && card.kicker.secondCost !== undefined) {
+        kickedBase = addManaCost(addManaCost(withAdditional, card.kicker.cost, 1), card.kicker.secondCost, 1);
+      }
+    } else if (kicker !== undefined) {
+      kickedBase = addManaCost(withAdditional, kicker, kicked);
+    }
     const entwinedBase = entwineCost === undefined ? kickedBase : addManaCost(kickedBase, entwineCost, 1);
     const escalatedBase =
       escalateMana === undefined ? entwinedBase : addManaCost(entwinedBase, escalateMana, escalateCount);
@@ -789,6 +803,18 @@ function selectedPrintedManaCost(
     const foretell = card.keywordAbilities?.find((ability) => ability.kind === 'foretell');
     if (foretell?.kind === 'foretell') {
       return effectiveSelectedManaCost(state, player, card, foretell.cost, x, undefined, targetCount, tax);
+    }
+  }
+  if (choice === 'madness') {
+    const madness = card.keywordAbilities?.find((ability) => ability.kind === 'madness');
+    if (madness?.kind === 'madness') {
+      return effectiveSelectedManaCost(state, player, card, madness.cost, x, undefined, targetCount, tax);
+    }
+  }
+  if (choice === 'disturb') {
+    const disturb = card.keywordAbilities?.find((ability) => ability.kind === 'disturb');
+    if (disturb?.kind === 'disturb') {
+      return effectiveSelectedManaCost(state, player, card, disturb.cost, x, undefined, targetCount, tax);
     }
   }
   if (choice === 'flashback' || choice === 'grantedFlashback') {

@@ -384,6 +384,28 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
     printedReminder: z.literal(true).optional(),
     printedLast: z.literal(true).optional(),
   }),
+  /** CR 702.35a: Madness [cost] — if discarded, exile instead and owner may cast for its madness cost. */
+  z.strictObject({
+    kind: z.literal('madness'),
+    cost: ManaCostSchema,
+    explicitZeroCost: z.literal(true).optional(),
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.146a: Disturb [cost] — cast this transforming DFC from your graveyard transformed for its disturb cost. */
+  z.strictObject({
+    kind: z.literal('disturb'),
+    cost: ManaCostSchema,
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.171a: Saddle N — tap any number of other creatures with total power N+ as a sorcery; Mount becomes saddled until EOT. */
+  z.strictObject({
+    kind: z.literal('saddle'),
+    power: z.int().min(1).max(20),
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
 ]);
 
 /** One ordered member of a bundled static keyword-ability grant. */

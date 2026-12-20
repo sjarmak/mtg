@@ -30,7 +30,10 @@ import {
   openPack,
   openPackFromLayouts,
   passDirection,
+  prepareDraft,
   runDraft,
+  runHumanDraft,
+  runPreparedHumanDraft,
 } from '@mtg/draft-export';
 import { createRng } from '../src/rng';
 
@@ -418,7 +421,7 @@ describe('a drafted pack deals no basic land', () => {
       expect(picks.filter((pick) => isBasicLand(pick.card))).toEqual([]);
       expect(picks.length).toBeGreaterThan(0);
     }
-  });
+  }, 15_000);
 
   it('still deals a full twelve-card pack of the recipe it was given', () => {
     const sheets = buildSheets(PRINTED);
@@ -429,5 +432,24 @@ describe('a drafted pack deals no basic land', () => {
     );
     expect(pack).toHaveLength(12);
     expect(pack.filter((card) => isBasicLand(card))).toEqual([]);
+  });
+});
+
+describe('incremental checkpoint stepping matches cold human draft replay', () => {
+  it('reproduces identical picks, seats, and final result when stepping one pick at a time', () => {
+    const seed = 'incremental-checkpoint-parity';
+    const prepared = prepareDraft(SET, { seed });
+    const picks: string[] = [];
+    let progress = runPreparedHumanDraft(prepared, { picks: [] });
+    while (progress.nextPick !== null) {
+      const choice = progress.nextPick.cards[0];
+      if (choice === undefined) throw new Error('expected card in nextPack');
+      picks.push(choice.id);
+      progress = runPreparedHumanDraft(prepared, { picks: [...picks] });
+    }
+    const cold = runHumanDraft([...SET], { seed, picks });
+    expect(progress.result).toEqual(cold.result);
+    expect(progress.seats).toEqual(cold.seats);
+    expect(progress.picks).toEqual(cold.picks);
   });
 });

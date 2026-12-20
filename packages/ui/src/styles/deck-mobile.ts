@@ -23,7 +23,7 @@
  * reason: `./mobile.ts` is what every route shares.
  */
 import { BOTTOM_NAV_REM, PHONE_MAX_REM } from './mobile';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { SCREEN_MAX_REM } from './panel';
 import { viewScope } from './tokens';
 

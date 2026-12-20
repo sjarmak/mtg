@@ -33,7 +33,10 @@ import { ADVISOR_CSS } from './advisor';
 import { downlevelModernColors, needsColorDownlevel } from './color-compat';
 import { PRINTED_READING_CSS } from './printed-reading';
 import { OPENING_ROLL_CSS } from './opening-roll';
+import { PLAY_LIBRARY_CSS } from './play-library';
 import { SAMPLE_HAND_CSS } from './sample-hand';
+import { LAST_CUTS_CSS } from './last-cuts';
+import { SET_GUIDE_CSS } from './set-guide';
 import { SWAP_COMPARE_CSS } from './swap-compare';
 
 /**
@@ -91,6 +94,7 @@ export function uiStyleSheet(): string {
     DECK_CARD_CSS,
     DECK_CSS,
     SAMPLE_HAND_CSS,
+    LAST_CUTS_CSS,
     SWAP_COMPARE_CSS,
     REPLAY_CSS,
     // One route's layout, like the two above it, and after them for the same
@@ -116,12 +120,14 @@ export function uiStyleSheet(): string {
     // places, so it has to be read later.
     DRAFT_MOBILE_CSS,
     DRAFT_REVIEW_CSS,
+    SET_GUIDE_CSS,
     // And the deck route's own, beside the three above it: it re-answers the
     // toolbar and mana-base rows `DECK_CSS` writes for a pane three times this
     // wide, ties with them on specificity, and wins on order.
     DECK_MOBILE_CSS,
     LIMITED_CSS,
     OPENING_ROLL_CSS,
+    PLAY_LIBRARY_CSS,
   ].join('\n');
 }
 

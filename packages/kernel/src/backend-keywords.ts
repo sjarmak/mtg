@@ -15,6 +15,7 @@ import {
   formatCumulativeUpkeepLine,
   formatDevourLine,
   formatForetellLine,
+  formatManaCost,
   formatPartnerLine,
   formatWardLine,
 } from '@mtg/dsl';
@@ -137,6 +138,12 @@ function spellKeywordAbility(ability: KeywordAbility): string {
       return 'start your engines!';
     case 'decayed':
       return 'decayed';
+    case 'madness':
+      return `madness ${formatManaCost(ability.cost).toLowerCase()}`;
+    case 'disturb':
+      return `disturb ${formatManaCost(ability.cost).toLowerCase()}`;
+    case 'saddle':
+      return `saddle ${String(ability.power)}`;
     case 'doubleStrike':
       return 'double strike';
     case 'landwalk':

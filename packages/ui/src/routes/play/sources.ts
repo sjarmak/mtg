@@ -149,6 +149,7 @@ function commanderTableSources(staged: StagedSources): readonly PlaySource[] {
 }
 
 export function playSources(sub: PlayFormat, staged: StagedSources): readonly PlaySource[] {
+  if (sub === 'library') return [];
   if (sub === 'commander') {
     const local: readonly PlaySource[] =
       staged.localCommander === true

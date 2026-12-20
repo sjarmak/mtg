@@ -10,10 +10,20 @@
  * card that once covered the table while a shared screen changed hands left
  * with the shared-screen arm; two human seats survive only as a test fixture.
  */
-import { createElement, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { RenderBoundary } from '../../app/RenderBoundary';
+import { routeHash } from '../../app/router';
 import type { GameplayReport } from '../../net/gameplay';
+import {
+  SAVED_GAME_SCHEMA_VERSION,
+  inferFormatFromSetup,
+  inferSetCodeFromSetup,
+  saveLocalGameRecord,
+  savedGameId,
+  type SavedGameBotPolicy,
+  type SavedGameFormat,
+} from '../../replay/saved-games';
 import type { PositionArt } from './position';
 import { OpeningRollBeat } from './OpeningRoll';
 import { openingRollText, rollForFirst } from './opening-roll';
@@ -38,6 +48,26 @@ export interface LiveGameProps {
   /** Passed straight through to the table; see `PlayView`. */
   readonly artFor?: PositionArt;
   readonly checkpoint?: { readonly key: string; readonly saved: LocalCheckpoint | null };
+  /** Optional set code for local saved-game replay indexing; inferred from deck cards when omitted. */
+  readonly setCode?: string | null;
+  /** Optional format for local saved-game replay indexing; inferred from report/setup when omitted. */
+  readonly format?: SavedGameFormat;
+  /** Optional navigation override when "Watch Replay" is pressed. */
+  readonly onWatchReplay?: (savedGameId: string) => void;
+}
+
+function navigateToSavedReplay(id: string): void {
+  const hash = routeHash({ mode: 'analysis', sub: 'replay', params: { saved: id } });
+  const loc = (globalThis as { readonly location?: { hash?: string } }).location;
+  if (typeof loc === 'object' && loc !== null && typeof loc.hash === 'string') {
+    loc.hash = hash;
+  }
+}
+
+function botPolicyOf(config: PlayConfig): SavedGameBotPolicy {
+  if (config.seats[0].kind === 'human' && config.seats[1].kind === 'human') return 'human';
+  if (config.botPolicy !== undefined) return config.botPolicy;
+  return config.botThinks === true ? 'strong' : 'greedy';
 }
 
 /**
@@ -112,8 +142,70 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
   const [saveWarningDismissed, setSaveWarningDismissed] = useState(false);
   const checkpointKey = props.checkpoint?.key;
   const strong = props.config.botThinks === true;
+  const setCode = props.setCode !== undefined ? props.setCode : inferSetCodeFromSetup(props.config.setup);
+  const format: SavedGameFormat =
+    props.format ?? props.report?.format ?? inferFormatFromSetup(props.config.setup);
+  const replayId = savedGameId(setCode, format, props.config.setup.seed);
+  const botPolicy = botPolicyOf(props.config);
+  const canReplay = session.result !== null || session.choices.length > 0;
+  const watchReplay = useCallback((): void => {
+    saveLocalGameRecord({
+      schemaVersion: SAVED_GAME_SCHEMA_VERSION,
+      id: replayId,
+      setup: props.config.setup,
+      seed: props.config.setup.seed,
+      choices: [...session.choices],
+      setCode,
+      format,
+      timestamp: new Date().toISOString(),
+      result: session.result,
+      viewer: props.config.viewer,
+      names: [names[0], names[1]],
+      botPolicy,
+      turns: session.state.turn.number,
+      decisions: session.decisions,
+      status: session.result === null ? 'saved' : 'finished',
+    });
+    if (props.onWatchReplay !== undefined) {
+      props.onWatchReplay(replayId);
+    } else {
+      navigateToSavedReplay(replayId);
+    }
+  }, [
+    replayId,
+    props.config.setup,
+    props.config.viewer,
+    props.onWatchReplay,
+    session.choices,
+    session.result,
+    session.state.turn.number,
+    session.decisions,
+    setCode,
+    format,
+    names,
+    botPolicy,
+  ]);
   const markDrawn = useCallback(() => {
     drawn.current = session;
+    if (session.result !== null || session.choices.length > 0 || checkpointKey !== undefined) {
+      saveLocalGameRecord({
+        schemaVersion: SAVED_GAME_SCHEMA_VERSION,
+        id: replayId,
+        setup: props.config.setup,
+        seed: props.config.setup.seed,
+        choices: [...session.choices],
+        setCode,
+        format,
+        timestamp: new Date().toISOString(),
+        result: session.result,
+        viewer: props.config.viewer,
+        names: [names[0], names[1]],
+        botPolicy,
+        turns: session.state.turn.number,
+        decisions: session.decisions,
+        status: session.result === null ? 'saved' : 'finished',
+      });
+    }
     if (checkpointKey === undefined) return;
     const { seats: _seats, ...position } = session;
     const failed = !saveCheckpoint(checkpointKey, {
@@ -126,7 +218,22 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
     });
     setSaveFailed(failed);
     if (!failed) setSaveWarningDismissed(false);
-  }, [checkpointKey, session, viewer, rolled, strong, autoPass, watchBeats]);
+  }, [
+    checkpointKey,
+    session,
+    viewer,
+    rolled,
+    strong,
+    autoPass,
+    watchBeats,
+    replayId,
+    props.config.setup,
+    props.config.viewer,
+    setCode,
+    format,
+    names,
+    botPolicy,
+  ]);
   const finishRoll = useCallback((): void => {
     setRolled(true);
   }, []);
@@ -186,6 +293,7 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
         names,
         onChoose: choose,
         onNewGame: props.onNewGame,
+        onWatchReplay: watchReplay,
         beat,
         onContinue: resume,
         // The auto-pass controls belong to whoever holds the session, which is
@@ -215,7 +323,22 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
         onClearIgnoredCard: clearIgnoredCard,
         ...(props.config.boardCap === undefined ? {} : { boardCap: props.config.boardCap }),
         ...(props.toolbar === undefined ? {} : { toolbar: props.toolbar }),
-        ...(props.gameUtilities === undefined ? {} : { gameUtilities: props.gameUtilities }),
+        ...(props.gameUtilities === undefined && !canReplay
+          ? {}
+          : {
+              gameUtilities: createElement(
+                Fragment,
+                null,
+                props.gameUtilities ?? null,
+                canReplay
+                  ? createElement(
+                      'button',
+                      { type: 'button', className: 'mtg-btn', onClick: watchReplay },
+                      'Watch Replay',
+                    )
+                  : null,
+              ),
+            }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
         ...(rollNote === undefined ? {} : { status: rollNote }),
       }),

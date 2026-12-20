@@ -16,10 +16,14 @@ import { useOpponent } from './opponent';
 import { playButton, PlayLanding, type PlayLandingProps } from './PlayLanding';
 import type { PlayConfig } from './use-session';
 
-export interface BattleBoxRouteProps
-  extends Pick<PlayLandingProps, 'sources' | 'selected' | 'onSource' | 'opponent' | 'onOpponent'> {
+export interface BattleBoxRouteProps extends Pick<
+  PlayLandingProps,
+  'sources' | 'selected' | 'onSource' | 'opponent' | 'onOpponent'
+> {
   readonly preset: BattleBoxPreset;
   readonly lands?: readonly Card[];
+  readonly autoStart?: boolean;
+  readonly onExitAutoStart?: () => void;
   readonly artFor: ArtResolver;
 }
 
@@ -56,13 +60,22 @@ export function buildBattleBoxPlayConfig(
 
 export function BattleBoxRoute(props: BattleBoxRouteProps): ReactElement {
   const botPreference = useOpponent();
-  const [config, setConfig] = useState<PlayConfig | null>(null);
   const lands = props.lands ?? BATTLE_BOX_LANDS;
+  const [config, setConfig] = useState<PlayConfig | null>(() => {
+    if (props.autoStart !== true) return null;
+    const seed = `battle-box-${props.preset.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    return buildBattleBoxPlayConfig(props.preset, lands, botPreference.kind, seed);
+  });
 
   // Switching Battle Box presets resets any active game back to the landing.
   useEffect(() => {
-    setConfig(null);
-  }, [props.preset.id]);
+    if (props.autoStart === true) {
+      const seed = `battle-box-${props.preset.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      setConfig(buildBattleBoxPlayConfig(props.preset, lands, botPreference.kind, seed));
+    } else {
+      setConfig(null);
+    }
+  }, [props.preset.id, props.autoStart]);
 
   const start = (): void => {
     const seed = `battle-box-${props.preset.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -89,7 +102,14 @@ export function BattleBoxRoute(props: BattleBoxRouteProps): ReactElement {
           report: null,
           toolbar: createElement(
             'button',
-            { type: 'button', className: 'mtg-btn', onClick: () => setConfig(null) },
+            {
+              type: 'button',
+              className: 'mtg-btn',
+              onClick: () => {
+                setConfig(null);
+                props.onExitAutoStart?.();
+              },
+            },
             `Back to ${props.preset.name}`,
           ),
         });

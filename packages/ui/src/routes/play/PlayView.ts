@@ -86,7 +86,12 @@ import { boardCapPanel, boardCapWarning } from './board-cap';
 import { PlaySurface } from './PlaySurface';
 import { DEFAULT_PACE } from '../../motion/pace';
 import { useStackHold } from './stack-hold';
-import { useReadPace } from './read-pace';
+import {
+  kernelStackPresentationKey,
+  LEARNING_FIRST_TIME_NOTE,
+  READ_PAUSE_NO_RESPONSE_NOTE,
+  useReadPace,
+} from './read-pace';
 import { useHandOrder, withHandOrder } from './hand-order';
 import type { TriggerYield } from './trigger-yields';
 import { triggerYieldControl } from './trigger-yields';
@@ -113,6 +118,7 @@ export interface PlayViewProps {
   /** The remote wire carries hand choices as indices, including prefix steps. */
   readonly indexedHandChoices?: boolean;
   readonly onNewGame?: (() => void) | undefined;
+  readonly onWatchReplay?: (() => void) | undefined;
   readonly status?: ReactNode | undefined;
   /**
    * Who the table is waiting on, when it is not this viewer and the game is not
@@ -368,7 +374,20 @@ export function PlayView(props: PlayViewProps): ReactElement {
   }, [cutMotion, onContinue]);
   const onContinueNow = onContinue === null ? null : continuePress;
   const readPace = useReadPace();
-  useStackHold(beat?.kind === 'stack' ? beat.oid : null, readPace.pace, onContinueNow);
+  const stackPresentationKey =
+    beat?.kind === 'stack' ? kernelStackPresentationKey(beat, session.state) : null;
+  const stackHold = useStackHold(
+    beat?.kind === 'stack' ? beat.oid : null,
+    readPace.pace,
+    onContinueNow,
+    stackPresentationKey,
+  );
+  const stackContinueNote =
+    beat?.kind === 'stack'
+      ? stackHold.learningFirstTime
+        ? LEARNING_FIRST_TIME_NOTE
+        : READ_PAUSE_NO_RESPONSE_NOTE
+      : null;
   const passKeyNote = usePassKey({
     pass: beat !== null ? onContinueNow : passAt === null ? null : onPass,
     decisions: session.decisions,
@@ -522,7 +541,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
       ? capped
         ? boardCapPanel(permanents, cap, session.decisions, props.onNewGame)
         : (props.awaitingName ?? null) === null
-          ? resultPanel(session, names, props.onNewGame)
+          ? resultPanel(session, names, props.onNewGame, props.onWatchReplay)
           : waitingPanel(props.awaitingName ?? '', session.decisions)
       : promptPanel(
           { ...prompt, choices: railChoices },
@@ -613,6 +632,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
           passAt,
           onPass,
           onContinue: beatInRail ? (onContinueNow ?? undefined) : undefined,
+          continueNote: beatInRail ? stackContinueNote : null,
           keyNote: passKeyNote,
           canYield: passAt !== null,
           onYield,
@@ -663,7 +683,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
       if (drawn !== null || key === null) return drawn;
       const offered =
         selection.targeting?.stage.candidates.some(
-          ({ target }) => target?.kind === 'card' && target.oid === key,
+          ({ target }) => (target?.kind === 'card' || target?.kind === 'permanent') && target.oid === key,
         ) === true ||
         (decision !== null && 'cards' in decision && decision.cards.includes(key)) ||
         session.state.pendingFreeCast?.jhoira?.offers.some((offer) => offer.oid === key) === true;

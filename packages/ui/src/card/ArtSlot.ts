@@ -49,6 +49,8 @@ export interface CardArt {
   readonly printedLabel?: string;
   /** Exact accessible description for that printing's visible rules facts. */
   readonly printedDetail?: string;
+  /** Companion artwork for the other face of a double-faced card when flipped. */
+  readonly backArt?: CardArt;
 }
 
 export interface ArtSlotProps {

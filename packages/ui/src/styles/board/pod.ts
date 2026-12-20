@@ -39,7 +39,7 @@
  * `../../../test/play/pod-board.browser.test.ts`; the numbers and what they cost
  * are in that file's docblock.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { CARD_TRIM_MM } from '../../card/anatomy';
 import { playedSlot, TABLE } from './geometry';
 

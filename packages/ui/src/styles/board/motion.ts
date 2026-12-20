@@ -24,7 +24,7 @@
  * less motion is asking not to get. So it is `animation: none`, the same answer
  * `./arrival.ts` gives for the same reason.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { PACE_ATTRIBUTE, PACE_VAR, PACES, paceCss, paceScale } from '../../motion/pace';
 import { MARK_FAST_MS, MARK_MS } from '../../motion/timing';
 

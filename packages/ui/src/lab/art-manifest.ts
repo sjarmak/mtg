@@ -223,6 +223,36 @@ export function selectIllustration<T>(card: DslCard, variants: readonly T[], cop
  */
 const BASIC_LAND_ART_KEY = /^[a-z0-9]+-(plains|island|swamp|mountain|forest)$/;
 
+function dfcAltTitle(alt: string): string {
+  return alt.replace(/\s+illustration.*$/i, '').trim();
+}
+
+function isTransformedBackFaceCard(card: DslCard, entries: readonly ArtManifestEntry[]): boolean {
+  const title = dfcAltTitle(entries[0]?.alt ?? '');
+  const parts = title.split(' // ');
+  if (parts.length < 2) return false;
+  const backName = parts.slice(1).join(' // ').trim().toLocaleLowerCase();
+  const cardName = card.name.trim().toLocaleLowerCase();
+  return backName.length > 0 && cardName === backName;
+}
+
+function dfcFacePair(
+  variants: readonly ArtManifestEntry[],
+): { readonly front: ArtManifestEntry; readonly back: ArtManifestEntry } | null {
+  if (variants.length < 2) return null;
+  const explicitFront = variants.find((entry) => /\bfront face\b/i.test(entry.alt));
+  const explicitBack = variants.find((entry) => /\bback face\b/i.test(entry.alt));
+  if (explicitFront !== undefined && explicitBack !== undefined) {
+    return { front: explicitFront, back: explicitBack };
+  }
+  const first = variants[0];
+  const second = variants[1];
+  if (first !== undefined && second !== undefined && dfcAltTitle(first.alt).includes(' // ')) {
+    return { front: first, back: second };
+  }
+  return null;
+}
+
 export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'custom'): ArtResolver {
   const entries = Object.entries(manifest?.art ?? {});
   const byId = new Map(entries);
@@ -242,6 +272,23 @@ export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'c
         : rotatesIllustrations(card) && card.kind === 'land' && card.basicLandType !== undefined
           ? (basicFallbackByType.get(card.basicLandType.toLowerCase()) ?? [])
           : [];
+    const dfcPair = rotatesIllustrations(card) ? null : dfcFacePair(variants);
+    if (dfcPair !== null) {
+      const flipped = isTransformedBackFaceCard(card, variants);
+      const primary = flipped ? dfcPair.back : dfcPair.front;
+      const secondary = flipped ? dfcPair.front : dfcPair.back;
+      const backArt = {
+        src: resolveArtHref(secondary.href),
+        alt: secondary.alt,
+        ...(origin === 'official' ? { origin: 'official' as const } : {}),
+      };
+      return {
+        src: resolveArtHref(primary.href),
+        alt: primary.alt,
+        ...(origin === 'official' ? { origin: 'official' as const } : {}),
+        backArt,
+      };
+    }
     const entry = selectIllustration(card, variants, copy);
     const src = entry === null ? '' : resolveArtHref(entry.href);
     if (origin === 'official') {

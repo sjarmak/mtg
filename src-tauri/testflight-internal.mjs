@@ -20,7 +20,8 @@
  *   --no-upload          Build and verify the signed arm64 xcarchive without uploading
  *   --no-record-issue    Do not post a delivery comment to GitHub issue #413
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import console from 'node:console';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -35,6 +36,16 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import process from 'node:process';
+import {
+  buildAppleEnv,
+  buildInternalOnlyExportPlistXml,
+  detectDistributionTeamId as detectSharedTeamId,
+  detectHighestBuildInText,
+  readPlistJson as readSharedPlistJson,
+  runCapture as runAppleCapture,
+} from './lib/apple-release.mjs';
+import { runStream as runSharedStream } from './lib/sync.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const APPLE_ISSUE = '413';
@@ -79,7 +90,6 @@ function offloadHeavyAssetsForIos(webDir, appleAssetsDir) {
 // Internal builds read their own snapshot so localized art never changes the shared snapshot the
 // external profile pins. Seed it by copying ~/.mtg-lab/native-snapshot once.
 const DEFAULT_SNAPSHOT = join(homedir(), '.mtg-lab', 'native-snapshot-internal');
-const DEVELOPER_DIR = process.env.DEVELOPER_DIR || '/Applications/Xcode.app/Contents/Developer';
 
 function parseArgs(argv) {
   const opts = {
@@ -116,54 +126,24 @@ function parseArgs(argv) {
 }
 
 function buildEnv(extra = {}) {
-  const cargoBin = join(homedir(), '.cargo', 'bin');
-  const xcodeBin = join(DEVELOPER_DIR, 'usr', 'bin');
-  return {
-    ...process.env,
-    DEVELOPER_DIR,
-    PATH: `${xcodeBin}:${cargoBin}:${process.env.PATH ?? ''}`,
-    CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4',
-    ...extra,
-  };
+  return buildAppleEnv(extra);
 }
 
 function runCapture(cmd, args, { cwd = REPO_ROOT, env = buildEnv() } = {}) {
-  return execFileSync(cmd, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return runAppleCapture(cmd, args, { cwd, env });
 }
 
 function runStream(cmd, args, { cwd = REPO_ROOT, env = buildEnv() } = {}) {
-  const res = spawnSync(cmd, args, { cwd, env, stdio: 'inherit' });
-  if (res.error) throw res.error;
-  if (res.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} exited with code ${String(res.status)}`);
-  }
+  return runSharedStream(cmd, args, { cwd, env });
 }
 
 function detectDistributionTeamId() {
-  const out = runCapture('security', ['find-identity', '-v', '-p', 'codesigning']);
-  const matches = [...out.matchAll(/"Apple Distribution:[^"]+\(([A-Z0-9]{10})\)"/g)].map((m) => m[1]);
-  const unique = [...new Set(matches)];
-  if (unique.length === 1) return unique[0];
-  if (unique.length === 0) {
-    throw new Error(
-      'No valid "Apple Distribution" signing identity found in Keychain. Sign into Xcode or set APPLE_DEVELOPMENT_TEAM.',
-    );
-  }
-  throw new Error(
-    `Multiple Apple Distribution team IDs found (${unique.join(', ')}); pass --team <TEAM_ID> or set APPLE_DEVELOPMENT_TEAM.`,
-  );
+  return detectSharedTeamId({ cwd: REPO_ROOT, env: buildEnv() });
 }
 
 function detectHighestLoggedBuild(shortVersion) {
   const text = runCapture('gh', ['issue', 'view', APPLE_ISSUE, '--repo', GH_REPO, '--comments']);
-  const escaped = shortVersion.replaceAll('.', '\\.');
-  const re = new RegExp(`${escaped}\\s*\\((\\d+)\\)`, 'g');
-  let max = 0;
-  for (const m of text.matchAll(re)) {
-    const n = Number.parseInt(m[1], 10);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return max;
+  return detectHighestBuildInText(text, shortVersion);
 }
 
 function verifyClientReceipt(webRoot, expectedCommit) {
@@ -194,8 +174,7 @@ function verifyClientReceipt(webRoot, expectedCommit) {
 }
 
 function readPlistJson(plistPath) {
-  const json = runCapture('plutil', ['-convert', 'json', '-o', '-', plistPath]);
-  return JSON.parse(json);
+  return readSharedPlistJson(plistPath, { cwd: REPO_ROOT, env: buildEnv() });
 }
 
 function verifyArchive(archivePath, shortVersion, buildNumber) {
@@ -253,27 +232,7 @@ function verifyArchive(archivePath, shortVersion, buildNumber) {
 }
 
 function exportOptionsPlistXml(teamId) {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>method</key>
-    <string>app-store-connect</string>
-    <key>destination</key>
-    <string>upload</string>
-    <key>teamID</key>
-    <string>${teamId}</string>
-    <key>signingStyle</key>
-    <string>automatic</string>
-    <key>manageAppVersionAndBuildNumber</key>
-    <false/>
-    <key>uploadSymbols</key>
-    <true/>
-    <key>testFlightInternalTestingOnly</key>
-    <true/>
-</dict>
-</plist>
-`;
+  return buildInternalOnlyExportPlistXml(teamId);
 }
 
 function main() {

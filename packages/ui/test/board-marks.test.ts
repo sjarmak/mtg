@@ -393,7 +393,7 @@ describe('a counter kind a backend names in its own code', () => {
 describe('planeswalker loyalty', () => {
   it('is a named board mark rather than an invisible counter', () => {
     const loyalty = permanentMarks(permanent({ loyalty: 4 })).find((mark) => mark.key === 'loyalty');
-    expect(loyalty).toMatchObject({ label: 'L4', title: '4 loyalty counters.', tone: 'neutral' });
+    expect(loyalty).toMatchObject({ label: 'Loyalty 4', title: '4 loyalty counters.', tone: 'neutral' });
   });
 });
 

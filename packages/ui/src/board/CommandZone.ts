@@ -48,6 +48,8 @@ export interface CommandZoneProps {
   readonly collapsed?: boolean;
   /** Toggles collapsing/expanding the command zone. Omitted in read-only renders. */
   readonly onToggleCollapse?: () => void;
+  /** Renders the collapse/expand button on this command zone when toggling is shared. */
+  readonly showToggle?: boolean;
 }
 
 /** What the ledger under the card says about the tax already owed. */
@@ -104,30 +106,32 @@ function commander(props: CommandZoneProps, entry: CommanderCard): ReactElement 
 
 export function CommandZone(props: CommandZoneProps): ReactElement {
   const collapsed = props.collapsed === true && props.onToggleCollapse !== undefined;
+  const showToggle = props.onToggleCollapse !== undefined && props.showToggle !== false;
   const ready = props.commanders.some((entry) => entry.playable === true);
-  const toggle =
-    props.onToggleCollapse === undefined
-      ? null
-      : createElement(
-          'button',
-          {
-            type: 'button',
-            className: 'mtg-btn mtg-command__toggle',
-            'aria-expanded': !collapsed,
-            'aria-label': collapsed ? `Expand ${props.label}` : `Collapse ${props.label}`,
-            'data-ready': ready ? 'true' : 'false',
-            onClick: props.onToggleCollapse,
-          },
-          collapsed
-            ? createElement('span', { 'aria-hidden': true }, '◂')
-            : createElement('span', { 'aria-hidden': true }, '▸'),
-          collapsed ? createElement('span', null, 'Cmd') : null,
-        );
+  const toggleLabel = collapsed ? 'Expand command zones' : 'Collapse command zones';
+  const toggle = !showToggle
+    ? null
+    : createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn mtg-command__toggle',
+          'aria-expanded': !collapsed,
+          'aria-label': toggleLabel,
+          title: toggleLabel,
+          'data-ready': ready ? 'true' : 'false',
+          onClick: props.onToggleCollapse,
+        },
+        collapsed
+          ? createElement('span', { 'aria-hidden': true }, '◂')
+          : createElement('span', { 'aria-hidden': true }, '▸'),
+      );
   return createElement(
     'div',
     {
       className: 'mtg-command',
       ...(collapsed ? { 'data-collapsed': 'true' } : {}),
+      ...(collapsed && !showToggle ? { 'data-toggle': 'none' } : {}),
     },
     toggle,
     createElement(Zone, {

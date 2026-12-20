@@ -27,7 +27,7 @@
  * only its land row".
  */
 import { ART_WINDOW, CARD_TRIM_MM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { HOVER_SCALE } from './geometry';
 
 /**

@@ -628,6 +628,12 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
       return right.kind === 'startYourEngines';
     case 'decayed':
       return right.kind === 'decayed';
+    case 'madness':
+      return right.kind === 'madness' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'disturb':
+      return right.kind === 'disturb' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'saddle':
+      return right.kind === 'saddle' && right.power === left.power;
     default:
       return assertNever(left, 'sameKeywordAbility');
   }
@@ -2238,6 +2244,22 @@ export function conditionHolds(
       if (controller === undefined) return false;
       const opp = opponentOf(controller);
       return (context.state.turn.discardedThisTurn ?? []).some((entry) => entry.player === opp);
+    }
+    case 'sourceIsSaddled': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      return obj?.saddledThisTurn === true;
+    }
+    case 'kickedWithBranch': {
+      const obj = lookupObject(context.state.objects, sourceOid);
+      if (obj === undefined) return false;
+      if (condition.branch === 'twice') {
+        return obj.kickerBranch === 'both' || (obj.kicked ?? 0) >= 2;
+      }
+      if (obj.kickerBranch === 'both') return true;
+      if (condition.branch === 'first') {
+        return obj.kickerBranch === 'first' || (obj.kickerBranch === undefined && (obj.kicked ?? 0) >= 1);
+      }
+      return obj.kickerBranch === 'second';
     }
     case 'noCreatureDiedThisTurn':
       return (

@@ -34,6 +34,7 @@ import {
   applyAttackedPumpTrampleEmblems,
   payAttackReturnPermanentCosts,
 } from './families/pareto28a-close-limited';
+import { saddleMount } from './families/pareto35d-mechanics-pack';
 import {
   cardManaValue,
   effectsForActivatedAbility,
@@ -1278,6 +1279,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       action.mode === card.modes.length,
     optionalSacReduction,
     action.mode,
+    action.kickerBranch,
   );
   const spliceOids = action.spliceOids ?? [];
   const splicedEffects: Effect[] = [];
@@ -1594,6 +1596,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidExilePower,
           action.buyback,
           splicedEffects.length > 0 ? splicedEffects : undefined,
+          action.kickerBranch,
         )
       : pushCopiedCardSpell(
           faced,
@@ -2850,6 +2853,10 @@ function applyAction(trace: Trace, action: Action): Trace {
         sourceLinkedExile,
       );
       return retainPriority(pushed, action.player);
+    }
+    case 'saddleMount': {
+      const saddled = saddleMount(trace, action.player, action.oid, action.saddleOids);
+      return retainPriority(saddled, action.player);
     }
     case 'chooseLinkedExileCreature':
       return finishResolution(answerLinkedExileCreatureChoice(trace, action.oid));

@@ -17,6 +17,14 @@ import {
   foretellCostError,
   modalBonusConditionHolds,
 } from './families/pareto26d-commander-keywords';
+import {
+  canCastDisturb,
+  canCastMadness,
+  disturbAbilityOf,
+  madnessAbilityOf,
+  saddleAbilityOf,
+  saddleMountCandidates,
+} from './families/pareto35d-mechanics-pack';
 import type {
   ActivatedAbility,
   BasicLandType,
@@ -2825,6 +2833,8 @@ function castActionsForMode(
                               castingCost === 'escape' ||
                               castingCost === 'evoke' ||
                               castingCost === 'foretell' ||
+                              castingCost === 'madness' ||
+                              castingCost === 'disturb' ||
                               castingCost === 'miracle' ||
                               card.alternativeCost !== undefined ||
                               ((card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -3213,6 +3223,132 @@ function foretellCastOptionsForCard(
     }
   }
   return { items, complete };
+}
+
+/** CR 702.35a: Madness — cast a card exiled via discard for its madness cost (ignoring sorcery timing). */
+function madnessCastOptionsForCard(
+  state: GameState,
+  player: PlayerId,
+  oid: ObjectId,
+  card: CastableCard,
+  cap: number,
+): Enumerated<Action> {
+  const madness = madnessAbilityOf(card);
+  if (madness === undefined) return { items: [], complete: true };
+  const hasX = madness.cost.hasX;
+  const ceiling = hasX ? Math.min(MAX_CHOSEN_X, availableMana(state, player)) : 0;
+  const xValues: readonly (number | undefined)[] = hasX
+    ? Array.from({ length: ceiling + 1 }, (_, index) => index)
+    : [undefined];
+  const items: Action[] = [];
+  let complete = true;
+  for (const x of xValues) {
+    const cost = selectedCastingManaCost(state, player, card, x, 'madness', 0, oid);
+    if (!canPay(state, player, cost, [], card)) continue;
+    for (const mode of modeOptionsFor(card, state, player)) {
+      const actions = castActionsForMode(
+        state,
+        player,
+        oid,
+        card,
+        x,
+        mode,
+        spellEffectsFor(card, mode ?? null, 'ordinary'),
+        cap - items.length,
+        ['madness'],
+      );
+      items.push(...actions.items);
+      if (!actions.complete) complete = false;
+      if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+    }
+  }
+  return { items, complete };
+}
+
+/** CR 702.146a: Disturb — cast a transforming DFC from your graveyard transformed for its disturb cost. */
+function disturbCastOptionsForCard(
+  state: GameState,
+  player: PlayerId,
+  oid: ObjectId,
+  card: CastableCard,
+  cap: number,
+): Enumerated<Action> {
+  if (castTimingError(state, player, oid, card) !== undefined) return { items: [], complete: true };
+  const disturb = disturbAbilityOf(card);
+  if (disturb === undefined) return { items: [], complete: true };
+  const cost = selectedCastingManaCost(state, player, card, undefined, 'disturb', 0, oid);
+  if (!canPay(state, player, cost, [], card)) return { items: [], complete: true };
+  return castActionsForMode(
+    state,
+    player,
+    oid,
+    card,
+    undefined,
+    undefined,
+    spellEffectsFor(card, null, 'ordinary'),
+    cap,
+    ['disturb'],
+  );
+}
+
+/** CR 702.171a: Saddle N — tap any number of other untapped creatures with total power N+ as a sorcery. */
+function saddleMountOptions(state: GameState, player: PlayerId, cap: number): Enumerated<Action> {
+  if (!atSorcerySpeed(state, player)) return { items: [], complete: true };
+  const items: Action[] = [];
+  for (const oid of state.battlefield) {
+    if (controllerOf(state, oid) !== player) continue;
+    const saddle = saddleAbilityOf(state, oid);
+    if (saddle === undefined) continue;
+    const candidates = saddleMountCandidates(state, player, oid);
+    const sorted = [...candidates].sort((a, b) => b.power - a.power);
+    let total = 0;
+    const chosen: ObjectId[] = [];
+    for (const c of sorted) {
+      chosen.push(c.oid);
+      total += c.power;
+      if (total >= saddle.power) break;
+    }
+    if (total >= saddle.power) {
+      if (items.length < cap) {
+        items.push({ type: 'saddleMount', player, oid, saddleOids: chosen });
+      } else {
+        return { items, complete: false };
+      }
+    }
+  }
+  return { items, complete: true };
+}
+
+function validateSaddleMount(
+  state: GameState,
+  player: PlayerId,
+  oid: ObjectId,
+  saddleOids: readonly ObjectId[],
+): string | null {
+  if (!atSorcerySpeed(state, player)) return 'Saddle may only be activated as a sorcery';
+  const mount = tryObject(state, oid);
+  if (mount === undefined || mount.zone !== 'battlefield') return 'Mount is not on the battlefield';
+  if (controllerOf(state, oid) !== player) return 'you do not control that Mount';
+  const saddle = saddleAbilityOf(state, oid);
+  if (saddle === undefined) return 'that permanent does not have saddle';
+  const seen = new Set<ObjectId>();
+  let total = 0;
+  for (const cid of saddleOids) {
+    if (cid === oid) return 'a Mount cannot saddle itself';
+    if (seen.has(cid)) return 'duplicate creature in saddle payment';
+    seen.add(cid);
+    const c = tryObject(state, cid);
+    if (c === undefined || c.zone !== 'battlefield' || c.tapped) {
+      return 'saddling creature must be an untapped creature you control';
+    }
+    if (controllerOf(state, cid) !== player || !isCreatureObject(state, cid)) {
+      return 'saddling creature must be an untapped creature you control';
+    }
+    total += Math.max(0, powerOf(state, cid));
+  }
+  return total >= saddle.power
+    ? null
+    : `total power ${String(total)} is less than saddle ${String(saddle.power)}`;
 }
 
 function graveyardKeywordCastOptionsForCard(
@@ -3666,10 +3802,25 @@ function castOptions(state: GameState, player: PlayerId, cap: number): Enumerate
     if (!options.complete) complete = false;
     if (items.length > cap) return { items: items.slice(0, cap), complete: false };
   }
+  const madnessExiled = state.exile.filter((oid) => canCastMadness(player, getObject(state, oid)));
+  for (const oid of madnessExiled) {
+    const { card } = getObject(state, oid);
+    if (!isCastable(card)) continue;
+    const options = madnessCastOptionsForCard(state, player, oid, card, limit - items.length);
+    items.push(...options.items);
+    if (!options.complete) complete = false;
+    if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+  }
   const { hand, graveyard } = playerOf(state, player);
   for (const oid of graveyardBlocked ? [] : graveyard) {
     const { card, owner } = getObject(state, oid);
     if (owner !== player || !isCastable(card)) continue;
+    if (canCastDisturb(player, getObject(state, oid))) {
+      const options = disturbCastOptionsForCard(state, player, oid, card, limit - items.length);
+      items.push(...options.items);
+      if (!options.complete) complete = false;
+      if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+    }
     if (card.kind === 'instant' || card.kind === 'sorcery') {
       for (const choice of ['flashback', 'grantedFlashback'] as const) {
         if (effectiveFlashbackCost(state, oid, card, choice) === undefined) continue;
@@ -5956,12 +6107,14 @@ function priorityDecision(state: GameState, player: PlayerId, cap: number): Deci
   const casts = castOptions(state, player, cap);
   const activations = activationOptions(state, player, cap);
   const crews = crewVehicleOptions(state, player, cap);
+  const saddles = saddleMountOptions(state, player, cap);
   const options: Action[] = [
     { type: 'passPriority', player },
     ...landOptions(state, player),
     ...casts.items,
     ...activations.items,
     ...crews.items,
+    ...saddles.items,
     ...suspendOptions(state, player),
     ...foretellOptions(state, player),
     ...morphOptions(state, player),
@@ -8701,6 +8854,7 @@ function validateCast(
   improvise?: Extract<Action, { type: 'castSpell' }>['improvise'],
   returnPermanents: readonly ObjectId[] = [],
   spliceOids: readonly ObjectId[] = [],
+  kickerBranch?: 'first' | 'second' | 'both',
 ): string | null {
   const object = tryObject(state, oid);
   const freeCast = castingCost === 'withoutMana';
@@ -8788,6 +8942,10 @@ function validateCast(
     physical.jumpStart === true;
   const fromForetell =
     !freeCast && castingCost === 'foretell' && object !== undefined && canCastForetold(state, player, object);
+  const fromMadness =
+    !freeCast && castingCost === 'madness' && object !== undefined && canCastMadness(player, object);
+  const fromDisturb =
+    !freeCast && castingCost === 'disturb' && object !== undefined && canCastDisturb(player, object);
   const fromEscape =
     castingCost === 'escape' &&
     object?.zone === 'graveyard' &&
@@ -8829,6 +8987,8 @@ function validateCast(
         !fromJumpStart &&
         !fromEscape &&
         !fromForetell &&
+        !fromMadness &&
+        !fromDisturb &&
         !fromGraveyardPermission &&
         !fromLibraryTop &&
         (object.zone !== 'hand' || object.owner !== player) &&
@@ -8858,9 +9018,14 @@ function validateCast(
   if (effectFreeCast?.cascade !== undefined && manaValue(card.manaCost) >= effectFreeCast.cascade.manaValue) {
     return 'Cascade cannot cast a spell without lesser mana value';
   }
-  if (effectFreeCast === undefined) {
+  if (effectFreeCast === undefined && !fromMadness) {
     const timingError = castTimingError(state, player, oid, castingCard);
     if (timingError !== undefined) return timingError;
+  } else if (effectFreeCast === undefined && fromMadness) {
+    const permissionError = castPermissionError(state, player);
+    if (permissionError !== undefined) return permissionError;
+    const restrictionError = cardCastingRestrictionError(state, player, oid, castingCard);
+    if (restrictionError !== undefined) return restrictionError;
   } else {
     const permissionError = castPermissionError(state, player);
     if (permissionError !== undefined) return permissionError;
@@ -8880,9 +9045,13 @@ function validateCast(
           ? card.escape?.mana.hasX === true
           : castingCost === 'foretell'
             ? foretellAbilityOf(card)?.cost.hasX === true
-            : castingCost === 'miracle' && (card.kind === 'instant' || card.kind === 'sorcery')
-              ? card.miracle?.hasX === true
-              : card.manaCost.hasX) ||
+            : castingCost === 'madness'
+              ? madnessAbilityOf(card)?.cost.hasX === true
+              : castingCost === 'disturb'
+                ? disturbAbilityOf(card)?.cost.hasX === true
+                : castingCost === 'miracle' && (card.kind === 'instant' || card.kind === 'sorcery')
+                  ? card.miracle?.hasX === true
+                  : card.manaCost.hasX) ||
     hasGraveyardExileX ||
     hasPayXLife;
   if (selectedHasX && x === undefined) return 'this cost needs an announced X';
@@ -8948,6 +9117,8 @@ function validateCast(
     castingCost !== 'miracle' &&
     castingCost !== 'evoke' &&
     castingCost !== 'foretell' &&
+    castingCost !== 'madness' &&
+    castingCost !== 'disturb' &&
     castingCost !== 'withoutMana'
   ) {
     return 'this spell has an unknown casting-cost choice';
@@ -8973,7 +9144,9 @@ function validateCast(
   if (kicked !== undefined) {
     if (card.kicker === undefined) return 'this spell has no kicker to pay';
     if (!Number.isInteger(kicked) || kicked < 1) return 'a kicker is paid a positive whole number of times';
-    if (kicked > 1 && card.kicker.multi !== true) return 'this kicker can be paid only once';
+    if (kicked > 1 && card.kicker.multi !== true && !(kicked === 2 && card.kicker.secondCost !== undefined)) {
+      return 'this kicker can be paid only once';
+    }
     if (convoke !== undefined) return 'this cast cannot combine kicker with a Convoke payment';
   }
   if (convoke !== undefined && (!spellHasConvoke(state, player, card) || freeCast || convoke.length === 0)) {
@@ -9037,6 +9210,7 @@ function validateCast(
       isEntwinedChoice(card, mode),
       optionalSacReduction,
       mode,
+      kickerBranch,
     );
     if (spliceOids.length > 0) {
       for (const sOid of spliceOids) {
@@ -10557,6 +10731,7 @@ export function validateAction(state: GameState, action: Action): string | null 
         action.improvise,
         action.returnPermanents ?? [],
         action.spliceOids ?? [],
+        action.kickerBranch,
       );
     case 'choosePluralTarget':
       if (decision.kind !== 'pluralTargets') return 'no plural target choice is pending';
@@ -10695,6 +10870,12 @@ export function validateAction(state: GameState, action: Action): string | null 
         return "players can't activate non-mana abilities while a spell with split second is on the stack";
       }
       return validateCrewVehicle(state, action.player, action.oid, action.crewOids, action.loyaltySourceOid);
+    case 'saddleMount':
+      if (decision.kind !== 'priority') return 'you owe a different decision first';
+      if (stackHasSplitSecond(state)) {
+        return "players can't activate non-mana abilities while a spell with split second is on the stack";
+      }
+      return validateSaddleMount(state, action.player, action.oid, action.saddleOids);
     case 'activateAbility':
       if (decision.kind !== 'priority') return 'you owe a different decision first';
       if (stackHasSplitSecond(state)) {

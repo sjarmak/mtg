@@ -1036,9 +1036,10 @@ const HasActivatedAbilitiesOfLinkedExileModificationSchema = z.strictObject({
   kind: z.literal('hasActivatedAbilitiesOfLinkedExile'),
 });
 
-/** CR 614.6: if this permanent would die, exile it instead (optionally with counters). */
+/** CR 614.6: if this permanent would die (or be put into a graveyard from anywhere), exile it instead (optionally with counters). */
 export const ExileInsteadOfDyingModificationSchema = z.strictObject({
   kind: z.literal('exileInsteadOfDying'),
+  fromAnywhere: z.literal(true).optional(),
   withCounters: z
     .strictObject({
       counter: CounterKindSchema,

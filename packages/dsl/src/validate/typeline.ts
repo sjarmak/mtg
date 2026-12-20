@@ -621,6 +621,19 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
   if (ability.kind === 'decayed') {
     return card.kind === 'creature' ? null : '"decayed" is legal only on creature cards (CR 702.147)';
   }
+  if (ability.kind === 'madness') {
+    return card.kind === 'land'
+      ? '"madness" casts a discarded card from exile, and a land is played rather than cast'
+      : null;
+  }
+  if (ability.kind === 'disturb') {
+    return card.kind === 'land'
+      ? '"disturb" casts a card transformed from your graveyard, and a land is played rather than cast'
+      : null;
+  }
+  if (ability.kind === 'saddle') {
+    return card.kind === 'creature' ? null : '"saddle" is legal only on creature cards (CR 702.171)';
+  }
   if (ability.kind === 'ward') {
     if (!isPermanentCard(card)) {
       return `"ward" is a triggered ability of a permanent (CR 702.21a), and ${withArticle(card.kind)} never reaches the battlefield`;

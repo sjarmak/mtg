@@ -34,7 +34,7 @@ export type UiMode = (typeof UI_MODES)[number];
  * literal types and `SubOf` can say which subs belong to which mode.
  */
 export const UI_SUBS = {
-  play: ['constructed', 'draft', 'sealed', 'commander', 'momir', 'battle-box'],
+  play: ['library', 'constructed', 'draft', 'sealed', 'commander', 'momir', 'battle-box'],
   customize: ['sets', 'decks'],
   cards: ['gallery', 'decks'],
   analysis: ['explorer', 'replay'],
@@ -55,7 +55,7 @@ export type RouteAt = { [M in UiMode]: { readonly mode: M; readonly sub: SubOf<M
 
 /** Where a mode lands when the hash names no section. */
 export const DEFAULT_SUBS: { readonly [M in UiMode]: SubOf<M> } = {
-  play: 'constructed',
+  play: 'library',
   customize: 'sets',
   cards: 'gallery',
   analysis: 'explorer',
@@ -93,6 +93,7 @@ export const MODE_LABELS: Readonly<Record<UiMode, string>> = {
  * by the pair.
  */
 export const SUB_LABELS: Readonly<Record<UiSub, string>> = {
+  library: 'Browse',
   constructed: 'Constructed',
   draft: 'Draft',
   sealed: 'Sealed',

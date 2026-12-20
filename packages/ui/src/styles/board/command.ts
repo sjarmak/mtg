@@ -15,7 +15,7 @@
  * child, and the commander is not a hand.
  */
 import { CARD_TRIM_MM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { FACE_COMPLETE_REM, HAND_FACE_MAX_REM } from './hand';
 import { RATIO, TABLE } from './geometry';
 
@@ -58,8 +58,8 @@ ${TABLE} .mtg-avatar[data-compact] .mtg-card__name {
 .mtg-library-top { display: flex; flex-direction: column; min-width: 0; }
 .mtg-library-top .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; }
 ${TABLE} .mtg-library-top .mtg-zone__head { display: flex; }
-.mtg-command { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.mtg-command > .mtg-zone { flex: 1 1 auto; min-height: 0; }
+.mtg-command { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow: hidden; }
+.mtg-command > .mtg-zone { flex: 1 1 auto; min-width: 0; min-height: 0; max-width: 100%; overflow: hidden; }
 .mtg-command:has(> .mtg-command__toggle) .mtg-zone__head { padding-inline-end: 2rem; }
 .mtg-command__toggle {
   position: absolute; inset-block-start: 4px; inset-inline-end: 4px; z-index: 2;
@@ -70,11 +70,12 @@ ${TABLE} .mtg-library-top .mtg-zone__head { display: flex; }
 }
 .mtg-command[data-collapsed='true'] > .mtg-zone { display: none; }
 .mtg-command[data-collapsed='true'] > .mtg-command__toggle {
-  position: static; flex: 1 1 auto; width: 100%; height: 100%; min-block-size: 44px;
-  flex-direction: column; gap: 2px; padding: 4px 2px;
+  position: static; flex: none; align-self: center;
+  width: 100%; min-inline-size: 26px; min-block-size: 40px; height: auto;
+  padding: 6px 2px;
   background: var(--mtg-surface-rail); border-color: var(--mtg-line);
   border-radius: var(--mtg-radius-md); color: var(--mtg-ink);
-  font-size: 0.6875rem; font-weight: 600;
+  font-size: var(--mtg-text-sm); font-weight: 600;
 }
 .mtg-command[data-collapsed='true'] > .mtg-command__toggle[data-ready='true'] {
   border-color: var(--mtg-ready);
@@ -82,9 +83,18 @@ ${TABLE} .mtg-library-top .mtg-zone__head { display: flex; }
   box-shadow: inset 2px 0 0 0 var(--mtg-ready);
 }
 .mtg-play[data-command='shut'] .mtg-board__side[data-command-zone='true']:not(:has(> .mtg-library-top)) {
-  --side-panel-width: 2.75rem;
+  --side-panel-width: 1.875rem;
 }
-.mtg-command .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; overflow: auto; }
+.mtg-play[data-command='shut'] .mtg-board__side[data-command-zone='true']:not(:has(> .mtg-library-top)):has(> .mtg-command[data-toggle='none']) {
+  --side-panel-width: 0px;
+}
+.mtg-command[data-collapsed='true'][data-toggle='none'] { display: none; }
+.mtg-command .mtg-zone__body { flex-direction: column; align-items: center; flex-wrap: nowrap; overflow-x: hidden; overflow-y: auto; }
+.mtg-command .mtg-zone__empty {
+  min-width: 0; max-width: 100%;
+  white-space: normal; overflow-wrap: anywhere;
+  font-size: var(--mtg-text-xs); line-height: 1.25;
+}
 ${TABLE} .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) {
   flex: 1 1 auto;
   width: auto;
@@ -100,17 +110,18 @@ ${TABLE} .mtg-command .mtg-slot[data-slot='hand']:not([data-empty='true']) > .mt
   max-width: 100%;
   aspect-ratio: ${RATIO};
 }
-.mtg-command__entry { display: flex; flex-direction: column; align-items: center; gap: var(--mtg-space-1); flex: 1 1 auto; min-height: 0; }
+.mtg-command__entry { display: flex; flex-direction: column; align-items: center; gap: var(--mtg-space-1); flex: 1 1 auto; min-width: 0; min-height: 0; max-width: 100%; }
 .mtg-command__ledger {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%;
   font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); text-align: center;
 }
 .mtg-command__casts { white-space: nowrap; }
 .mtg-command__cost { color: var(--mtg-ink); white-space: nowrap; }
-${TABLE} .mtg-command .mtg-zone__head { display: flex; gap: var(--mtg-space-1); }
+${TABLE} .mtg-command .mtg-zone__head { display: flex; align-items: center; gap: var(--mtg-space-1); min-width: 0; max-width: 100%; overflow: hidden; }
 ${TABLE} .mtg-command .mtg-zone__label {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+${TABLE} .mtg-command .mtg-zone__count { flex: none; }
 /* Direct on-table avatar trigger(s) (Momir / Jhoira): always 1 tap away without opening the side panel. */
 .mtg-board__side[data-seat='you'][data-has-avatar-action='true'] {
   position: relative;

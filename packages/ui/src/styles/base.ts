@@ -5,7 +5,7 @@
  * for the three modes. Product-register discipline: the same affordance looks
  * the same on every route, so the tool disappears into the task.
  */
-import { MICRO_LABEL } from './number';
+import { MICRO_LABEL } from '@mtg/render-spec';
 import { PLAY } from './board/geometry';
 import { TOUCH_TARGET_PX } from './touch';
 
@@ -174,9 +174,9 @@ const MODES = `
   box-shadow: var(--mtg-shadow-raised); font-weight: 600;
 }
 .mtg-subs {
-  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--mtg-space-1);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--mtg-space-1);
   padding: 6px var(--mtg-space-4);
-  overflow-x: auto; scrollbar-width: none;
+  overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--mtg-space-2);
   border-bottom: 1px solid var(--mtg-line);
   background: transparent;
 }

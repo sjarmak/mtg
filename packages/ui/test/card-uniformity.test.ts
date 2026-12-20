@@ -56,7 +56,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CARD_TRIM_MM, NAME_FIT_STEPS, nameFitScale } from '../src/card/anatomy';
-import { cssNumber } from '../src/styles/number';
+import { cssNumber } from '@mtg/render-spec';
 import { uiStyleSheet } from '../src/styles/index';
 
 const SHEET = uiStyleSheet();

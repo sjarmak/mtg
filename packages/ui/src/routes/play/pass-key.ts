@@ -54,6 +54,7 @@ export interface KeyPress {
 export interface KeyHost {
   addEventListener(type: 'keydown', handler: (event: KeyPress) => void): void;
   removeEventListener(type: 'keydown', handler: (event: KeyPress) => void): void;
+  querySelector?: (selector: string) => unknown;
 }
 
 /** Elements that answer these keys themselves; a shortcut must not double them. */
@@ -145,6 +146,7 @@ export function usePassKey(input: PassKeyInput): string | null {
       if (event.key !== ' ' && event.key !== 'Enter') return;
       if (event.repeat === true || event.altKey === true) return;
       if (event.ctrlKey === true || event.metaKey === true) return;
+      if ((host.querySelector?.('.mtg-fullview, .mtg-zone-dialog[open]') ?? null) !== null) return;
       if (insideControl(event.target) && (event.key === 'Enter' || !isInteractiveCard(event.target))) return;
       // Space scrolls the page otherwise, which on a table bounded by the
       // viewport moves the board out from under the person who just passed —

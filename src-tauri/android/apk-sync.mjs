@@ -11,7 +11,6 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -27,6 +26,7 @@ import process from 'node:process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { ensureGhAuthenticated, runStream, sha256File } from '../lib/sync.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GH_REPO = 'sjarmak/mtg-lab';
@@ -46,31 +46,6 @@ Options:
   --out <path>   Destination APK path for pull (default: out/android/${ASSET_APK_NAME})
   --tag <tag>    GitHub Release tag (default: ${DEFAULT_TAG})
   -h, --help     Show this help text`;
-
-function sha256File(path) {
-  const hash = createHash('sha256');
-  hash.update(readFileSync(path));
-  return hash.digest('hex');
-}
-
-function runStream(cmd, args, opts = {}) {
-  const res = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
-  if (res.error) throw res.error;
-  if (res.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} exited with code ${String(res.status)}`);
-  }
-}
-
-function ensureGhAuthenticated() {
-  try {
-    execFileSync('gh', ['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (err) {
-    throw new Error(
-      `GitHub CLI (gh) must be installed and authenticated to access ${GH_REPO}: run \`gh auth login\``,
-      { cause: err },
-    );
-  }
-}
 
 function readTauriVersion() {
   const conf = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
@@ -93,7 +68,7 @@ function pushApk(apkPath, tag) {
   if (!existsSync(apkPath)) {
     throw new Error(`Signed APK not found at ${apkPath}. Run \`npm run native:android:apk\` first.`);
   }
-  ensureGhAuthenticated();
+  ensureGhAuthenticated(GH_REPO);
 
   const workTmp = mkdtempSync(join(tmpdir(), 'taproom-apk-push-'));
   try {
@@ -145,7 +120,7 @@ function pushApk(apkPath, tag) {
 }
 
 function pullApk(outPath, tag) {
-  ensureGhAuthenticated();
+  ensureGhAuthenticated(GH_REPO);
   const workTmp = mkdtempSync(join(tmpdir(), 'taproom-apk-pull-'));
   try {
     console.log(`Downloading ${ASSET_APK_NAME} from ${GH_REPO} release "${tag}"...`);

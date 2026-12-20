@@ -22,7 +22,7 @@ import { SealedChooser } from '../play/SealedChooser';
 import { PrintedCardsGallery } from './PrintedCardsGallery';
 import type { PrintedFormatState } from './use-printed-format';
 import { PrintedSealedRoute } from './PrintedSealedRoute';
-import { PrintedDraftRoute } from './PrintedDraftRoute';
+import { PrintedDraftRoute, printedSetGuideFor } from './PrintedDraftRoute';
 import { newSeed } from '../play/seed';
 import { PrintedDeckLibrary } from './PrintedDeckLibrary';
 import { PrintedSavedSessions } from './PrintedSavedSessions';
@@ -127,6 +127,19 @@ export function PrintedFormatRoute(props: Props): ReactElement {
       ...(rarities[card.physicalId] === undefined ? {} : { rarity: rarities[card.physicalId] }),
     })),
   );
+  const sourceCodes = prepared.format.sources.map((source) => source.code);
+  const buildGuide = (
+    guideCards = printedCards,
+    title = prepared.format.name,
+    code = sourceCodes[0] ?? null,
+  ) =>
+    printedSetGuideFor({
+      setName: title,
+      setCode: code,
+      cards: guideCards,
+      ...(draftRatings === undefined ? {} : { draftRatings }),
+      sourceCodes,
+    });
   if (props.page === 'decks') {
     return h(PrintedDeckLibrary, {
       key: prepared.fingerprint,
@@ -145,6 +158,7 @@ export function PrintedFormatRoute(props: Props): ReactElement {
     return seed === undefined
       ? h(DraftChooser, {
           onNew: onNewDraft,
+          setGuide: () => buildGuide(),
           after: h(PrintedSavedSessions, {
             key: prepared.format.id,
             prepared,
@@ -158,6 +172,7 @@ export function PrintedFormatRoute(props: Props): ReactElement {
           ...(cardRoles === undefined ? {} : { cardRoles }),
           seed,
           onNewDraft,
+          setGuide: () => buildGuide(),
           ...(props.backend === undefined ? {} : { backend: props.backend }),
           printedCards,
           tokens,
@@ -183,5 +198,6 @@ export function PrintedFormatRoute(props: Props): ReactElement {
     description: availability.play.status === 'supported' ? '' : availability.play.reason,
     route: props.route,
     onSetParams: props.onSetParams,
+    setGuide: () => buildGuide(cards, props.title, props.sourceCode ?? sourceCodes[0] ?? null),
   });
 }

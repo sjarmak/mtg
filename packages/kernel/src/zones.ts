@@ -1676,6 +1676,7 @@ function commitMoveObject(
   delete reset.copiableCard;
   const departingKicked = from === 'battlefield' ? object.kicked : undefined;
   delete reset.kicked;
+  delete reset.kickerBranch;
   delete reset.lastKnownKicked;
   delete reset.manaColorsSpent;
   delete reset.chosenPlayer;
@@ -1793,6 +1794,9 @@ function commitMoveObject(
       ? { copiableCard: enteringCard }
       : {}),
     ...(from === 'stack' && entering && object.kicked !== undefined ? { kicked: object.kicked } : {}),
+    ...(from === 'stack' && entering && object.kickerBranch !== undefined
+      ? { kickerBranch: object.kickerBranch }
+      : {}),
     ...(from === 'stack' && entering && object.castFromHand === true ? { castFromHand: true as const } : {}),
     ...(from === 'stack' && entering && object.wasForetold === true ? { wasForetold: true as const } : {}),
     ...(from === 'stack' && entering && object.castFromExile === true

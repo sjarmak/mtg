@@ -41,7 +41,7 @@
  * still a child of the slot rather than of the face.
  */
 import { CARD_TRIM_MM, COMPACT_FACE_WIDTH_REM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { HOVER_SCALE, PLAY, TABLE, playedPlace } from './geometry';
 
 /** A slot holds one compact face, so it is that face's width. */
@@ -694,5 +694,42 @@ ${playedPlace(STATUS_SCROLL_ROW)} {
 .mtg-slot:has(.mtg-mark[data-mark='stolen']) > .mtg-card {
   outline: 2px dashed var(--mtg-ready);
   outline-offset: 1px;
+}
+/* Minimal glanceable board/hand cues pinned to the bottom-left corner, clear of
+   top-left name, top-right mana cost, bottom-right P/T, and right status strip. */
+.mtg-slot__cues {
+  position: absolute;
+  inset-inline-start: 2px;
+  inset-block-end: 2px;
+  z-index: 3;
+  pointer-events: none;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  max-inline-size: calc(100% - 4px);
+  overflow: hidden;
+}
+.mtg-slot[data-tapped='true'] > .mtg-slot__cues {
+  inset-block-end: calc(${TAPPED_FACE_INSET} + 2px);
+}
+.mtg-cue {
+  flex: none;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklab, currentColor 28%, transparent);
+  background: var(--mtg-status-neutral);
+  color: var(--mtg-status-neutral-ink);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.mtg-cue[data-tone='positive'] {
+  background: var(--mtg-status-positive);
+  color: var(--mtg-status-positive-ink);
+}
+.mtg-cue[data-tone='pending'] {
+  background: var(--mtg-status-pending);
+  color: var(--mtg-status-pending-ink);
 }
 `;

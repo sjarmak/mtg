@@ -1917,6 +1917,8 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     case 'controlsCommander':
     case 'descendedThisTurn':
     case 'opponentDiscardedThisTurn':
+    case 'sourceIsSaddled':
+    case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
     case 'sourceWasCast':

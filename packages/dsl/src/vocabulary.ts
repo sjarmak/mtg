@@ -154,6 +154,9 @@ export const KEYWORD_ABILITY_KINDS = [
   'foretell',
   'startYourEngines',
   'decayed',
+  'madness',
+  'disturb',
+  'saddle',
 ] as const;
 
 /**

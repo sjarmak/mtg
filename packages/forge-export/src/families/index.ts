@@ -112,8 +112,21 @@ import { pareto32cCloseJouCdaForge } from './pareto32c-close-jou-cda';
 import { pareto32bTokenActivatedForge } from './pareto32b-token-activated';
 import { pareto33aClassicStandardUnlocksForge } from './pareto33a-classic-standard-unlocks';
 import { pareto33bCombatStaticForge } from './pareto33b-combat-static';
-
 import { pareto33cSearchModalForge } from './pareto33c-search-modal';
+import { pareto34aTriggerStepForge } from './pareto34a-trigger-step';
+
+import { pareto34bAttachmentAuraForge } from './pareto34b-attachment-aura';
+import { pareto34cTriggerEntryForge } from './pareto34c-trigger-entry';
+
+import { pareto34dModalEquipmentForge } from './pareto34d-modal-equipment';
+
+import { pareto35aTriggerEventsForge } from './pareto35a-trigger-events';
+
+import { pareto35bTokenCreateForge } from './pareto35b-token-create';
+
+import { pareto35cAbilityActivatedForge } from './pareto35c-ability-activated';
+
+import { pareto35dMechanicsPackForge } from './pareto35d-mechanics-pack';
 
 export const FORGE_FAMILIES = [
   exileHandsAndGraveyardsForge,
@@ -209,6 +222,14 @@ export const FORGE_FAMILIES = [
   pareto33aClassicStandardUnlocksForge,
   pareto33bCombatStaticForge,
   pareto33cSearchModalForge,
+  pareto34aTriggerStepForge,
+  pareto34bAttachmentAuraForge,
+  pareto34cTriggerEntryForge,
+  pareto34dModalEquipmentForge,
+  pareto35aTriggerEventsForge,
+  pareto35bTokenCreateForge,
+  pareto35cAbilityActivatedForge,
+  pareto35dMechanicsPackForge,
 ] as const;
 
 type Family = (typeof FORGE_FAMILIES)[number];

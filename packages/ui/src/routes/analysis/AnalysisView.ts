@@ -16,10 +16,11 @@
  * replayed one line are one piece of evidence, and every confidence interval
  * below is computed over the distinct count for exactly that reason.
  */
-import { createElement } from 'react';
+import { createElement, useCallback, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { UiRoute, UiRouter } from '../../app/router';
 import { renderCopy } from '../../copy';
+import { safeFilenameStem, shareOrDownloadFile } from '../../export-file';
 import { ArchetypePanel } from './archetypes';
 import { AnalysisStyles, Stat } from './chart';
 import { RARITY_ANY, CardPerformancePanel } from './card-performance';
@@ -38,6 +39,14 @@ import { REFERENCE_CODES } from './calibration-model';
 import type { CalibrationState, ReferenceCode, RetuneState } from './calibration-model';
 import { EVIDENCE_SECTION_LABEL, EvidencePanel } from './evidence-panel';
 import type { EvidenceState } from './evidence-record';
+import {
+  LocalSetAnalysisPanel,
+  buildAnalysisExportCsv,
+  buildAnalysisExportJson,
+  computeLocalSetAnalysis,
+  type LocalPlayedGameSummary,
+  type LocalSetSubject,
+} from './local-set-analysis';
 import type { AnalysisRun, RunGate, SetDocument } from './model';
 
 /**
@@ -123,6 +132,19 @@ export interface AnalysisSurfaceProps {
   readonly onSetParams: (params: Readonly<Record<string, string>>) => void;
   /** Where a run document would come from, shown when there are none. */
   readonly sourceHint?: string;
+  /** Loaded set cards for client-side fallback analysis when no sweep is staged. */
+  readonly localSet?: LocalSetSubject | null;
+  /** Locally played/saved games for the currently selected set. */
+  readonly localGames?: readonly LocalPlayedGameSummary[];
+  /** Navigate to `#/analysis/replay?saved=<id>` for a local game. */
+  readonly onWatchReplay?: (savedGameId: string) => void;
+  /** Optional hook to intercept Export Analysis downloads/shares (useful in tests). */
+  readonly onExportAnalysis?: (payload: {
+    readonly format: 'json' | 'csv';
+    readonly filename: string;
+    readonly content: string;
+    readonly mimeType: string;
+  }) => void;
 }
 
 /**
@@ -491,6 +513,22 @@ function nonRunState(state: AnalysisRunsState, sourceHint: string | undefined): 
 
 export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
   const section = sectionFromRoute(props.route);
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const localGames = props.localGames ?? [];
+  const localAnalysis = useMemo(
+    () =>
+      (props.localSet === null || props.localSet === undefined) && localGames.length === 0
+        ? null
+        : computeLocalSetAnalysis(
+            props.localSet ?? {
+              code: props.subjectKey ?? 'LOCAL',
+              name: props.subjectKey ?? 'Local set',
+              cards: [],
+            },
+            localGames,
+          ),
+    [props.localSet, localGames, props.subjectKey],
+  );
   const calibration = props.calibration ?? { status: 'absent' };
   const retune =
     calibration.status === 'ready'
@@ -507,11 +545,74 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
     createElement('h1', { className: 'mtg-page-title' }, 'Set analysis'),
     calibration.status === 'ready'
       ? createElement('span', { className: 'mtg-page-note' }, calibration.artifact.subject.name)
-      : null,
+      : localAnalysis !== null
+        ? createElement(
+            'span',
+            { className: 'mtg-page-note' },
+            `${localAnalysis.set.code} · ${localAnalysis.set.name}`,
+          )
+        : null,
   );
   const navigation = subnav(section, (next) => {
     props.onSetParams({ section: next });
   });
+
+  const triggerExport = useCallback(
+    (format: 'json' | 'csv', runView: AnalysisRunView | null): void => {
+      const code = runView?.run.set.code ?? localAnalysis?.set.code ?? props.subjectKey ?? 'set';
+      const stem = safeFilenameStem(`${code}-analysis`);
+      const filename = `${stem}.${format}`;
+      const mimeType = format === 'json' ? 'application/json' : 'text/csv';
+      const content =
+        format === 'json'
+          ? buildAnalysisExportJson({ runView, localAnalysis })
+          : buildAnalysisExportCsv({ runView, localSubject: props.localSet ?? null, localAnalysis });
+      if (props.onExportAnalysis !== undefined) {
+        props.onExportAnalysis({ format, filename, content, mimeType });
+        setExportNote(`Exported ${filename}`);
+        return;
+      }
+      void shareOrDownloadFile({
+        filename,
+        content,
+        mimeType,
+        title: `${code} Analysis (${format.toUpperCase()})`,
+      }).then((outcome) => {
+        if (outcome === 'shared') setExportNote(`Shared ${filename}`);
+        else if (outcome === 'downloaded') setExportNote(`Downloaded ${filename}`);
+        else if (outcome === 'unavailable') setExportNote('Export is not available in this browser.');
+      });
+    },
+    [localAnalysis, props.localSet, props.onExportAnalysis, props.subjectKey],
+  );
+
+  const exportControls = (runView: AnalysisRunView | null): ReactElement =>
+    createElement(
+      'div',
+      { className: 'mtg-toolbar', 'aria-label': 'Export analysis' },
+      createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          onClick: () => triggerExport('json', runView),
+        },
+        'Export Analysis (JSON)',
+      ),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          onClick: () => triggerExport('csv', runView),
+        },
+        'Export Analysis (CSV)',
+      ),
+      exportNote === null
+        ? null
+        : createElement('span', { className: 'mtg-page-note', role: 'status' }, exportNote),
+    );
+
   if (section === 'calibration') {
     const requested = props.route.params['reference'];
     const referenceCode: ReferenceCode = REFERENCE_CODES.find((code) => code === requested) ?? 'M11';
@@ -546,6 +647,33 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
   }
   const blocked = nonRunState(props.runs, props.sourceHint);
   if (blocked !== null) {
+    const canFallback =
+      localAnalysis !== null &&
+      (props.runs.status === 'absent' || (props.runs.status === 'ready' && props.runs.runs.length === 0));
+    if (canFallback) {
+      return createElement(
+        'div',
+        { className: 'mtg-analysis' },
+        createElement(AnalysisStyles, null),
+        pageHead,
+        createElement(
+          'div',
+          { className: 'mtg-toolbar' },
+          createElement(
+            'span',
+            { className: 'mtg-page-note' },
+            'Client-side set analysis (no staged simulation sweep for this set)',
+          ),
+          createElement('span', { className: 'mtg-toolbar__spacer' }),
+          exportControls(null),
+        ),
+        navigation,
+        createElement(LocalSetAnalysisPanel, {
+          analysis: localAnalysis,
+          ...(props.onWatchReplay === undefined ? {} : { onWatchReplay: props.onWatchReplay }),
+        }),
+      );
+    }
     return createElement('div', null, createElement(AnalysisStyles, null), pageHead, navigation, blocked);
   }
   const views = props.runs.status === 'ready' ? props.runs.runs : [];
@@ -579,6 +707,7 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
       { className: 'mtg-page-note' },
       `${current.run.set.code} · ${current.run.set.name}`,
     ),
+    exportControls(current),
   );
 
   return createElement(
@@ -632,6 +761,11 @@ export function analysisView(
   evidence: EvidenceState = { status: 'absent' },
   subjectKey: string | null = null,
   sourceHint?: string,
+  local?: {
+    readonly localSet?: LocalSetSubject | null;
+    readonly localGames?: readonly LocalPlayedGameSummary[];
+    readonly onWatchReplay?: (savedGameId: string) => void;
+  },
 ): (router: UiRouter) => ReactNode {
   return (router: UiRouter): ReactNode =>
     createElement(AnalysisSurface, {
@@ -644,5 +778,8 @@ export function analysisView(
       route: router.route,
       onSetParams: router.setParams,
       ...(sourceHint === undefined ? {} : { sourceHint }),
+      ...(local?.localSet === undefined ? {} : { localSet: local.localSet }),
+      ...(local?.localGames === undefined ? {} : { localGames: local.localGames }),
+      ...(local?.onWatchReplay === undefined ? {} : { onWatchReplay: local.onWatchReplay }),
     });
 }

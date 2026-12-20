@@ -42,6 +42,8 @@ import { gameplayReport } from '../net/gameplay';
 import { LiveGame } from './play/LiveGame';
 import { PlayChooser } from './play/PlayChooser';
 import type { SealedStart } from './play/PlayChooser';
+import { PlayLibrary } from './play/PlayLibrary';
+import type { PlayLibraryProps } from './play/PlayLibrary';
 import type { PlaySource } from './play/sources';
 import { LAN_UNWIRED_REASON, READY } from './play/availability';
 import type { AvailabilityFacts, Opponent, PlayFormat } from './play/availability';
@@ -280,6 +282,9 @@ export interface PlayRouteProps {
    * token, a room token, a pinned seed.
    */
   readonly landing?: number;
+  readonly sealedStart?: SealedStart['kind'];
+  readonly onClearSealedStart?: () => void;
+  readonly library?: PlayLibraryProps;
 }
 
 /**
@@ -397,6 +402,9 @@ function body(props: PlayRouteProps, built: BuiltOffer): ReactElement {
       report: gameplayReport('constructed'),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
     });
+  }
+  if (props.sub === 'library' && props.library !== undefined) {
+    return createElement(PlayLibrary, props.library);
   }
   const set = props.set;
   if (set === null || set === undefined) return emptyState(hint);
@@ -579,6 +587,8 @@ function builder(
         ...(props.sources === undefined ? {} : { sources: props.sources }),
         ...(props.selectedSource === undefined ? {} : { selectedSource: props.selectedSource }),
         ...(props.onSource === undefined ? {} : { onSource: props.onSource }),
+        ...(props.sealedStart === undefined ? {} : { sealedStart: props.sealedStart }),
+        ...(props.onClearSealedStart === undefined ? {} : { onClearSealedStart: props.onClearSealedStart }),
       }),
   });
 }

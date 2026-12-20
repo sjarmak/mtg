@@ -853,9 +853,11 @@ function checkTransformingCreature(card: Card, context: CardValidationContext): 
     found.push(
       violation('TRANSFORM_INVALID', 'backFace', 'a transforming creature has no other alternate layout'),
     );
-  const hasDaybound = (card.keywordAbilities ?? []).some((kw) => kw.kind === 'daybound');
+  const hasDayboundOrDisturb = (card.keywordAbilities ?? []).some(
+    (kw) => kw.kind === 'daybound' || kw.kind === 'disturb',
+  );
   if (
-    !hasDaybound &&
+    !hasDayboundOrDisturb &&
     !card.abilities.some(
       (ability) =>
         isSelfTransformAbility(ability) ||

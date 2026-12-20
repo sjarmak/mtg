@@ -30,7 +30,7 @@
  *     inside themselves.
  */
 import { HAND_ACROSS, HAND_GAP } from './board/hand';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { viewScope } from './tokens';
 
 /** The scope: the replay viewer's shell and nothing else. */

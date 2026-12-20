@@ -390,6 +390,14 @@ export interface GameObject {
   readonly castFromGraveyard?: true;
   /** CR 702.143a: foretold face-down card in exile (castable on a later turn for its foretell cost). */
   readonly foretold?: { readonly owner: PlayerId; readonly turn: number };
+  /** CR 702.35a: card discarded into exile via Madness (castable by this player for its madness cost). */
+  readonly madnessExiledBy?: PlayerId;
+  /** CR 702.171b: true while this Mount permanent is saddled until end of turn. */
+  readonly saddledThisTurn?: true;
+  /** CR 702.171: creatures that saddled this Mount this turn. */
+  readonly saddledByOids?: readonly ObjectId[];
+  /** CR 702.33: which dual-kicker branch was paid when this spell/permanent was cast. */
+  readonly kickerBranch?: 'first' | 'second' | 'both';
   /** CR 702.143a: true while on the stack/battlefield if this spell was cast for its foretell cost. */
   readonly wasForetold?: true;
   /** CR 406: true while on the stack/battlefield if this spell was cast from exile. */
@@ -685,7 +693,9 @@ export type CastingCostChoice =
   | 'escape'
   | 'evoke'
   | 'miracle'
-  | 'foretell';
+  | 'foretell'
+  | 'madness'
+  | 'disturb';
 
 /** A cast or trigger whose plural members and damage shares are being collected. */
 export interface PendingPluralTargets {

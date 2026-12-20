@@ -67,7 +67,7 @@
 import type { CardEvaluation, CardScoreWeights } from '@mtg/deckbuild';
 import { DEFAULT_SCORE_WEIGHTS, evaluateCard } from '@mtg/deckbuild';
 import type { Card } from '@mtg/dsl';
-import { isLand } from '@mtg/dsl';
+import { isBasicLand } from '@mtg/dsl';
 import { evaluationPickPercentile } from './absolute-rating';
 
 /** Bottom of Draftmancer's rating band. */
@@ -338,7 +338,7 @@ export function rateCard(card: Card, weights: CardScoreWeights = DEFAULT_SCORE_W
  * Lands take the floor, for the reason the header gives.
  */
 export function ratingOfEvaluation(evaluation: CardEvaluation, weights: CardScoreWeights): number {
-  if (isLand(evaluation.card)) return RATING_MIN;
+  if (isBasicLand(evaluation.card)) return RATING_MIN;
   return round(RATING_MIN + evaluationPickPercentile(evaluation, weights) * (RATING_MAX - RATING_MIN));
 }
 

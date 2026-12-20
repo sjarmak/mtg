@@ -131,6 +131,10 @@ const NOT_OUR_WORDS: readonly { readonly prefix: string; readonly why: string }[
     why: "the Kaladesh / Aether Revolt play admission's generated evidence, which names Forge's own ability-API classes verbatim (DBRaiseDead is Forge's SVar name for Dark Intimations' graveyard-return clause, not ours) — no other installed format's coverage happens to reach that name, so this is the first admission to carry the string",
   },
   {
+    prefix: 'packages/metrics/data/community-limited-ratings-v1.json',
+    why: 'ingested official card names from Draftsim and CubeCobra/Draftmancer community ratings (for example Freyalise, Ghoulraiser, Hellraiser, and Sunrise), kept verbatim to join against set card names',
+  },
+  {
     prefix: 'packages/slice/test/spelling.test.ts',
     why: 'the word list itself, matched by path so a future file of the same basename elsewhere is still checked',
   },

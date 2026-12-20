@@ -390,6 +390,8 @@ function objectsIn(action: Action): readonly ObjectId[] {
         ...action.crewOids,
         ...(action.loyaltySourceOid === undefined ? [] : [action.loyaltySourceOid]),
       ];
+    case 'saddleMount':
+      return [action.oid, ...action.saddleOids];
     case 'payEnergy':
     case 'payXReveal':
       return [];
@@ -691,7 +693,11 @@ function describeAction(state: GameState, action: Action): string {
                               ? 'evoke cost'
                               : action.castingCost === 'foretell'
                                 ? 'foretell cost'
-                                : 'no mana payment'
+                                : action.castingCost === 'madness'
+                                  ? 'madness cost'
+                                  : action.castingCost === 'disturb'
+                                    ? 'disturb cost'
+                                    : 'no mana payment'
         }`;
   switch (action.type) {
     case 'passPriority':
@@ -828,6 +834,8 @@ function describeAction(state: GameState, action: Action): string {
       return action.x === 0 ? 'Pay nothing' : `Pay {${String(action.x)}} and reveal top ${String(action.x)}`;
     case 'crewVehicle':
       return `Crew ${named(action.oid)}`;
+    case 'saddleMount':
+      return `Saddle ${named(action.oid)}`;
     case 'chooseLinkedExileCreature':
       return `Put ${named(action.oid)} onto the battlefield`;
     default:

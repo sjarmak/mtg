@@ -40,7 +40,7 @@
  * its height only because this block is last. `./index.ts` owns that order and
  * says so.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { RATIO } from './geometry';
 
 /**

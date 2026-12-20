@@ -91,6 +91,7 @@ import type { CardArt } from '../card/ArtSlot';
 import type { FaceStats } from '../card/Card';
 import { CardSlot } from './CardSlot';
 import type { SlotFace } from './CardSlot';
+import { glanceCuesFor } from './glance-cues';
 import { counterKind } from './counter-kind';
 import { markNode } from './Mark';
 import type { BoardMark } from './Mark';
@@ -855,7 +856,7 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
   if (permanent.loyalty !== undefined) {
     marks.push({
       key: 'loyalty',
-      label: `L${String(permanent.loyalty)}`,
+      label: `Loyalty ${String(permanent.loyalty)}`,
       title: `${String(permanent.loyalty)} loyalty counter${permanent.loyalty === 1 ? '' : 's'}.`,
       tone: 'neutral',
     });
@@ -863,7 +864,7 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
   if (permanent.defense !== undefined) {
     marks.push({
       key: 'defense',
-      label: `D${String(permanent.defense)}`,
+      label: `Defense ${String(permanent.defense)}`,
       title: `${String(permanent.defense)} defense counter${permanent.defense === 1 ? '' : 's'}.`,
       tone: 'neutral',
     });
@@ -920,6 +921,16 @@ export function permanentNode(
   const picker = props.pickerFor?.(permanent.key, permanent.card.name) ?? null;
   const footnote = attachmentFootnote(permanent);
   const lore = permanent.lore ?? (isSagaCard(permanent.card) ? permanent.namedCounters?.['lore'] : undefined);
+  const cues =
+    face === 'art'
+      ? []
+      : glanceCuesFor({
+          card: permanent.card,
+          zone: 'play',
+          art: permanent.art,
+          lore,
+          gainedKeywords: permanent.gainedKeywords,
+        });
   return createElement(CardSlot, {
     key: permanent.key,
     kind: 'play',
@@ -937,6 +948,7 @@ export function permanentNode(
     ...(footnote === undefined ? {} : { footnote }),
     ...(anchored.length === 0 ? {} : { marks: anchored.map(markNode) }),
     ...(status.length === 0 ? {} : { status: status.map(markNode) }),
+    ...(cues.length === 0 ? {} : { cues }),
     ...(picker === null ? {} : { picker }),
     ...(cover === undefined ? {} : { cover }),
     ...(onSelect === undefined

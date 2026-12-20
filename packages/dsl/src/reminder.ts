@@ -984,6 +984,32 @@ function decayedLineReminder(line: string): KeywordReminder | null {
     gloss: "(This creature can't block. When it attacks, sacrifice it at end of combat.)",
   };
 }
+
+function madnessLineReminder(line: string): KeywordReminder | null {
+  if (!/^Madness (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(If you discard this card, discard it into exile. When you do, cast it for its madness cost or put it into your graveyard.)',
+  };
+}
+
+function disturbLineReminder(line: string): KeywordReminder | null {
+  if (!/^Disturb (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss: '(You may cast this card from your graveyard transformed for its disturb cost.)',
+  };
+}
+
+function saddleLineReminder(line: string): KeywordReminder | null {
+  const match = /^Saddle (\d+)$/u.exec(line);
+  if (!match) return null;
+  return {
+    keyword: line,
+    gloss: `(Tap any number of other creatures you control with total power ${match[1]} or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)`,
+  };
+}
 const MIRACLE_REMINDER_TEXT =
   "(You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)";
 
@@ -1090,6 +1116,9 @@ export function abilityLineReminder(
     foretellLineReminder(line) ??
     startYourEnginesLineReminder(line) ??
     decayedLineReminder(line) ??
+    madnessLineReminder(line) ??
+    disturbLineReminder(line) ??
+    saddleLineReminder(line) ??
     (line === 'Evolve' ? { keyword: line, gloss: EVOLVE_REMINDER_TEXT } : null) ??
     (line === 'Haunt'
       ? {

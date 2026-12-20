@@ -37,9 +37,11 @@ function validateJourney(set: ResolvedSet, mode: NativeLimitedMode, journey: Nat
 
 export const SELF_QUALIFYING_CODES: ReadonlySet<string> = new Set([
   'AVR',
+  'BNG',
   'DOM',
   'GTC',
   'ISD',
+  'JOU',
   'KTK',
   'LRW',
   'M10',
@@ -47,6 +49,7 @@ export const SELF_QUALIFYING_CODES: ReadonlySet<string> = new Set([
   'M12',
   'M13',
   'M14',
+  'M15',
   'MBS',
   'NPH',
   'ORI',

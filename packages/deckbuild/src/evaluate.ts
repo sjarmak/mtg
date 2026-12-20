@@ -48,6 +48,7 @@ import {
   hasTarget,
   isAttachingAbility,
   isAuraCard,
+  isBasicLand,
   isCreature,
   isCreatureTokenSpec,
   isGrantableKeywordAbilityKind,
@@ -2300,6 +2301,9 @@ export const EFFECT_PRICING: EffectPricingTable = {
   returnFromGraveyardMaxManaValueX: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
   putGraveyardCardOnTopOfLibrary: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   createTokenExtended: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  createTokenGeneralized: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  createTokenCopyGeneralized: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  tokenKeywordGeneralized: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   createTokenCopyAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
   spellCompositeTokenAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
   tokenKeywordAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
@@ -2309,6 +2313,19 @@ export const EFFECT_PRICING: EffectPricingTable = {
   activatedPermanentManipulation: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
   activatedCardZoneAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   activatedManaExtended: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  budgetedModalAction: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  equipmentTokenAndAttach: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  equipmentHostAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  equipmentCombatPayoff: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  modalBodyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  chooseTargetSpellAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  pareto35cActivatedBuff: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  pareto35cActivatedDamageShield: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  pareto35cActivatedZoneAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto35cActivatedControlAndCounter: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  addActivatedMana: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  backupTargetCreature: { base: 0.8, perUnit: 0.5, magnitude: (e) => e.amount },
+  kickedDualEntryBonus: { base: 0.7, perUnit: 0.4, magnitude: (e) => e.counters },
   adaptSelf: { base: 0.6, perUnit: 0.4, magnitude: (e) => e.count },
   upgradeSelfCharacteristics: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pumpSelfEitherWayUntilEndOfTurn: { base: 0.5, perUnit: 0.0, magnitude: () => 1 },
@@ -2377,6 +2394,20 @@ export const EFFECT_PRICING: EffectPricingTable = {
   winOrLoseGameAction: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
   conditionalStepOrEventAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   selfTransformOrStatChangeAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  stepConditionalAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  stepActivePlayerAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  stepOptionalCostAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  stepBoardAndResourceAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  delayedStepTriggerAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  entryOptionalCostAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  entryCastFromGraveyardFree: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  entryRevealTopPickToHand: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  entryHandDisruptionAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  entryExileTopFreeCast: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  entryControlDurationAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  entryBoardSweepOrMultiTargetAction: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  entryZoneOrLibraryAction: { base: 1.6, perUnit: 0.0, magnitude: () => 1 },
+  entryAdversaryMultiPayAction: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
   tapBlockedByAtEndOfCombat: { base: 0.75, perUnit: 0.0, magnitude: () => 1 },
   grantTriggeredAbilityUntilEndOfTurn: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
   becomeBasicLandType: { base: 0.25, perUnit: 0.0, magnitude: () => 1 },
@@ -2875,6 +2906,19 @@ export const EFFECT_PRICING: EffectPricingTable = {
   dealDamageEachCreatureAndPlaneswalker: { base: 2.8, perUnit: 0.0, magnitude: () => 1 },
   dealDamageEqualToControlledCreatures: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
   bounceTargetAndControllerLosesLife: { base: 2.2, perUnit: 0.0, magnitude: () => 1 },
+  auraTapHostAndSecondary: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  auraHostTriggerAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  auraBreathOfFury: { base: 3.0, perUnit: 0.0, magnitude: () => 1 },
+  auraShiftingShadow: { base: 2.0, perUnit: 0.0, magnitude: () => 1 },
+  auraAddManaEqualToHostManaCost: { base: 2.5, perUnit: 0.0, magnitude: () => 1 },
+  auraReturnSelfAndPutCountersOnHost: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  auraEnchantedPlayerAction: { base: 1.8, perUnit: 0.0, magnitude: () => 1 },
+  auraHostCombatOrUtilityAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  auraModalHostAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  auraGraveyardOrZoneReturnAction: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  triggerOptionalSacrificeOrCostAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  triggerCompoundSelfAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  triggerEventRefAction: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
 };
 
 /**
@@ -5139,6 +5183,42 @@ function permanentTextBody(components: readonly ScoreComponent[]): number {
   return Math.max(0, text);
 }
 
+function nonbasicLandFixingValue(card: Extract<Card, { readonly kind: 'land' }>): number {
+  if (isBasicLand(card)) return 0;
+  const colored = new Set<Color>(card.producesMana.filter((c): c is Color => c !== 'C'));
+  let anyColor = false;
+  for (const ability of card.abilities) {
+    if (ability.kind !== 'activated') continue;
+    for (const effect of ability.effects) {
+      if (effect.kind === 'addMana') {
+        if (Array.isArray(effect.produces)) {
+          for (const color of effect.produces) {
+            if (color !== 'C') colored.add(color);
+          }
+        } else {
+          anyColor = true;
+        }
+      } else if (effect.kind === 'activatedManaExtended') {
+        anyColor = true;
+      }
+    }
+  }
+  const colorCount = anyColor ? COLORS.length : colored.size;
+  let value =
+    colorCount >= 5 ? 2.4 : colorCount >= 3 ? 2.0 : colorCount === 2 ? 1.4 : colorCount === 1 ? 0.3 : 0;
+  if (card.entryReplacement?.kind === 'entersTapped' && value > 0) value = Math.max(0, value - 0.35);
+  return value;
+}
+
+function nonManaAbilities(
+  card: Extract<Card, { readonly kind: 'land' }>,
+): Extract<Card, { readonly kind: 'land' }> {
+  const filtered = card.abilities.filter(
+    (ability) => !(ability.kind === 'activated' && ability.effects.every((e) => e.kind === 'addMana')),
+  );
+  return filtered.length === card.abilities.length ? card : { ...card, abilities: filtered };
+}
+
 export function evaluateCard(
   card: Card,
   weights: CardScoreWeights,
@@ -5277,8 +5357,14 @@ export function evaluateCard(
       }
       break;
     }
-    case 'land':
+    case 'land': {
+      if (!isBasicLand(card)) {
+        pushIfNonZero(components, 'manaFixing', nonbasicLandFixingValue(card));
+        const utility = cardAbilitiesValue(nonManaAbilities(card), weights, context);
+        pushIfNonZero(components, 'abilities', utility);
+      }
       break;
+    }
     default:
       return assertNever(card, 'evaluateCard');
   }

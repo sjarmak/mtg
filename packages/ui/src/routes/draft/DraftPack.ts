@@ -32,7 +32,13 @@
 import { createElement, Fragment, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
-import { evaluatorRating, rateBuildAround, ratingValueOf, resolveCardRating } from '@mtg/draft-export';
+import {
+  communityPickOrderRating,
+  evaluatorRating,
+  rateBuildAround,
+  ratingValueOf,
+  resolveCardRating,
+} from '@mtg/draft-export';
 import type { EvaluatorRating, SeventeenLandsRating } from '@mtg/draft-export';
 import { Card } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
@@ -61,6 +67,11 @@ import {
   SEVENTEEN_LANDS_RATING_SOURCE,
   seventeenLandsRatingsByNameFor,
 } from '../../lab/seventeen-lands-ratings';
+import {
+  communityRatingsForSet,
+  findCommunityCardRating,
+  type CommunitySetRatings,
+} from '../../lab/community-ratings';
 import { usePickClock, usePickClockSwitch } from './pick-clock';
 import { DraftStrip } from './DraftStrip';
 import type { DraftStripMeta } from './DraftStrip';
@@ -76,6 +87,11 @@ import {
 } from './DraftPool';
 import type { PickDestination } from './pick-split';
 import type { PositionArt } from '../play/position';
+import { FORMAT_STRENGTH_LABEL, formatStrengthCue, POOL_FIT_LABEL, poolFitCue } from './pick-cues';
+import type { PoolFitCue } from './pick-cues';
+import { buildDslSetGuide } from './set-guide';
+import type { SetGuideData } from './set-guide';
+import { SetGuideSheet } from './SetGuideSheet';
 
 export interface DraftCardPresentation<CardType> {
   readonly keyOf: (card: CardType) => string;
@@ -172,6 +188,8 @@ interface DraftPackContent<CardType> {
     readonly card: (card: CardType) => ReactNode;
     readonly sections: readonly RailSection[];
   };
+  /** Optional offline Set Guide accessible mid-pack without losing current pick state. */
+  readonly setGuide?: SetGuideData | (() => SetGuideData);
 }
 
 interface LocalPackControls<CardType> {
@@ -382,6 +400,44 @@ function ratingLine(rating: DraftCardRating | null): ReactElement {
 }
 
 /**
+ * Separated Strength vs Fit cue panel in the rail and full-card inspect sheet.
+ * Preserves the exact `ratingLine` sentence for format strength, and adds an
+ * independent "Fit with your picks" row for candidate pack cards.
+ */
+function pickCuesPanel(options: {
+  readonly rating: DraftCardRating | null | undefined;
+  readonly fit: PoolFitCue | null;
+}): ReactElement | null {
+  const showStrength = options.rating !== undefined;
+  const showFit = options.fit !== null;
+  if (!showStrength && !showFit) return null;
+  return createElement(
+    'div',
+    { className: 'mtg-draft__cue-panel', 'aria-label': 'Pick cues' },
+    showStrength
+      ? createElement(
+          'div',
+          { className: 'mtg-draft__cue-row', 'data-cue': 'strength' },
+          createElement('span', { className: 'mtg-draft__cue-label' }, FORMAT_STRENGTH_LABEL),
+          ratingLine(options.rating),
+        )
+      : null,
+    showFit
+      ? createElement(
+          'div',
+          { className: 'mtg-draft__cue-row', 'data-cue': 'fit', 'data-fit': options.fit.level },
+          createElement(
+            'span',
+            { className: 'mtg-draft__cue-label' },
+            `${POOL_FIT_LABEL}: ${options.fit.badge}`,
+          ),
+          createElement('p', { className: 'mtg-draft__cue-reason' }, options.fit.reason),
+        )
+      : null,
+  );
+}
+
+/**
  * Three facts this line keeps apart: the set stages no ranking at all, the set
  * stages one and it ranks this card, and the set stages one that misses this
  * card. The third used to print as the first, which told the reader the whole
@@ -501,6 +557,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // pointing at the next card reads its front and not the back of the last.
   const [turned, setTurned] = useState<{ readonly key: string; readonly index: number } | null>(null);
   const [inspected, setInspected] = useState<InspectedTarget | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const ratingsSwitch = useDraftRatingsSwitch();
   const packSort = useDraftPackSort();
   const { presentation } = props;
@@ -601,7 +658,19 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   // which is exactly the complaint the playtester raised against a preview that
   // "consumes space without consistently providing value". So pointing fills an
   // empty panel and never empties a full one.
+  const poolFacts = useMemo(
+    () => props.pool.map((card) => presentation.groupingFactsOf(card)),
+    [props.pool, presentation],
+  );
+  const fitFor = (card: CardType): PoolFitCue => poolFitCue(presentation.groupingFactsOf(card), poolFacts);
+  const activeGuide =
+    guideOpen && props.setGuide !== undefined
+      ? typeof props.setGuide === 'function'
+        ? props.setGuide()
+        : props.setGuide
+      : null;
   const reading = drafted ?? chosen ?? hovered;
+  const readingIsPackCard = drafted === null && reading !== null;
   const readingFaces = reading === null ? [] : (presentation.facesOf?.(reading) ?? []);
   const turnedIndex =
     reading !== null &&
@@ -675,7 +744,11 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                       size: 'full',
                       faceIndex: turnedIndex,
                     }),
-                    ratingOf === undefined || !ratingsSwitch.enabled ? null : ratingLine(ratingOf(reading)),
+                    pickCuesPanel({
+                      rating:
+                        ratingOf === undefined || !ratingsSwitch.enabled ? undefined : ratingOf(reading),
+                      fit: readingIsPackCard ? fitFor(reading) : null,
+                    }),
                     createElement(FaceFlip, {
                       cardName: presentation.nameOf(reading),
                       faces: readingFaces,
@@ -807,9 +880,11 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       : createElement(
           Fragment,
           null,
-          ratingOf === undefined || !ratingsSwitch.enabled
-            ? null
-            : ratingLine(ratingOf(activeInspected.card)),
+          pickCuesPanel({
+            rating:
+              ratingOf === undefined || !ratingsSwitch.enabled ? undefined : ratingOf(activeInspected.card),
+            fit: activeInspected.kind === 'pack' ? fitFor(activeInspected.card) : null,
+          }),
           activeInspected.kind === 'pack'
             ? createElement(
                 'button',
@@ -885,6 +960,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
           touch,
           clock,
           onToggleClock: (): void => clockSwitch.setEnabled(!clockSwitch.enabled),
+          ...(props.setGuide === undefined ? {} : { onOpenSetGuide: (): void => setGuideOpen(true) }),
         }),
     createElement(
       'div',
@@ -942,7 +1018,10 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                     sortMode: activeSortMode,
                   })
                   .map(({ card, index }, slot) => {
-                    const rating = ratingsSwitch.enabled ? (ratingOf?.(card) ?? null) : null;
+                    const showStrength = ratingOf !== undefined && ratingsSwitch.enabled;
+                    const rating = showStrength ? ratingOf(card) : null;
+                    const strengthCue = showStrength ? formatStrengthCue(rating) : null;
+                    const fit = fitFor(card);
                     return createElement(
                       'div',
                       {
@@ -969,15 +1048,32 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                           );
                         },
                       }),
-                      ratingOf === undefined || !ratingsSwitch.enabled
-                        ? null
-                        : createElement(
-                            'span',
-                            { className: 'mtg-draft__grade', title: ratingText(rating) },
-                            rating === null || rating.value === null
-                              ? 'Unranked'
-                              : `${rating.value.toFixed(1)}/5`,
-                          ),
+                      createElement(
+                        'div',
+                        { className: 'mtg-draft__cues' },
+                        strengthCue === null
+                          ? null
+                          : createElement(
+                              'span',
+                              {
+                                className: 'mtg-draft__grade',
+                                'data-cue': 'strength',
+                                'data-tier': strengthCue.tier,
+                                title: `${FORMAT_STRENGTH_LABEL}: ${strengthCue.reason}`,
+                              },
+                              strengthCue.badge,
+                            ),
+                        createElement(
+                          'span',
+                          {
+                            className: 'mtg-draft__fit',
+                            'data-cue': 'fit',
+                            'data-fit': fit.level,
+                            title: `${POOL_FIT_LABEL}: ${fit.reason}`,
+                          },
+                          fit.badge,
+                        ),
+                      ),
                     );
                   }),
               ),
@@ -1117,6 +1213,12 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
         foot: commitRow,
       }),
     ),
+    activeGuide === null
+      ? null
+      : createElement(SetGuideSheet, {
+          guide: activeGuide,
+          onClose: (): void => setGuideOpen(false),
+        }),
     fullViewOverlay,
   );
 }
@@ -1127,64 +1229,101 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
  * Shared by the pack screen and `./DraftReview.ts`, so a review states the
  * number the pack showed and under the same source.
  */
+type BuildAroundCache = ReadonlyMap<
+  string,
+  { readonly typical: EvaluatorRating; readonly buildAround: number }
+>;
+
+const MODULE_BUILD_AROUND_CACHE = new WeakMap<readonly DslCard[], BuildAroundCache>();
+const MODULE_SEVENTEEN_LANDS_CACHE = new WeakMap<
+  readonly DslCard[],
+  ReadonlyMap<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>
+>();
+const MODULE_COMMUNITY_CACHE = new WeakMap<
+  readonly DslCard[],
+  ReadonlyMap<string, CommunitySetRatings | undefined>
+>();
+
+function seventeenLandsForCards(
+  cards: readonly DslCard[],
+): ReadonlyMap<string, ReadonlyMap<string, SeventeenLandsRating> | undefined> {
+  const cached = MODULE_SEVENTEEN_LANDS_CACHE.get(cards);
+  if (cached !== undefined) return cached;
+  const sets = new Map<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>();
+  for (const item of cards) {
+    const code = item.set.code.toUpperCase();
+    if (!sets.has(code)) sets.set(code, seventeenLandsRatingsByNameFor(code));
+  }
+  MODULE_SEVENTEEN_LANDS_CACHE.set(cards, sets);
+  return sets;
+}
+
+function communityForCards(cards: readonly DslCard[]): ReadonlyMap<string, CommunitySetRatings | undefined> {
+  const cached = MODULE_COMMUNITY_CACHE.get(cards);
+  if (cached !== undefined) return cached;
+  const sets = new Map<string, CommunitySetRatings | undefined>();
+  for (const item of cards) {
+    const code = item.set.code.toUpperCase();
+    if (!sets.has(code)) sets.set(code, communityRatingsForSet(code));
+  }
+  MODULE_COMMUNITY_CACHE.set(cards, sets);
+  return sets;
+}
+
+function buildAroundForCards(cards: readonly DslCard[]): BuildAroundCache {
+  const cached = MODULE_BUILD_AROUND_CACHE.get(cards);
+  if (cached !== undefined) return cached;
+  const map = new Map(
+    rateBuildAround(cards).map((entry) => [
+      entry.card.id,
+      {
+        typical: evaluatorRating(entry.card, entry.score, entry.typical),
+        buildAround: entry.buildAround,
+      },
+    ]),
+  );
+  MODULE_BUILD_AROUND_CACHE.set(cards, map);
+  return map;
+}
+
 export function useGeneratedRatingOf(
   cards: readonly DslCard[] | undefined,
 ): ((card: DslCard) => DraftCardRating) | undefined {
-  // `rateBuildAround` is a scan of the whole staged set, and the switch's
-  // contract is that off computes nothing (`./rating-switch.ts`). So the map is
-  // built lazily, on the first `ratingOf` call rather than up front here: while
-  // the switch stays off `DraftPackSurface` never calls it, and this closure
-  // never runs `rateBuildAround` at all. `useRef` rather than `useMemo`, because the point
-  // is to *not* run on every `cards` change — only on first read of whichever
-  // set is current — and a ref survives the read without re-triggering it.
-  const ratedRef = useRef<{
-    readonly cards: readonly DslCard[];
-    readonly map: Map<string, { readonly typical: EvaluatorRating; readonly buildAround: number }>;
-    readonly seventeenLandsBySet: Map<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>;
-  } | null>(null);
   return useMemo(() => {
     if (cards === undefined) return undefined;
     return (card: DslCard): DraftCardRating => {
-      let current = ratedRef.current;
-      if (current === null || current.cards !== cards) {
-        const sets = new Map<string, ReadonlyMap<string, SeventeenLandsRating> | undefined>();
-        for (const item of cards) {
-          const code = item.set.code.toUpperCase();
-          if (!sets.has(code)) sets.set(code, seventeenLandsRatingsByNameFor(code));
-        }
-        current = {
-          cards,
-          map: new Map(
-            rateBuildAround(cards).map((entry) => [
-              entry.card.id,
-              {
-                typical: evaluatorRating(entry.card, entry.score, entry.typical),
-                buildAround: entry.buildAround,
-              },
-            ]),
-          ),
-          seventeenLandsBySet: sets,
-        };
-        ratedRef.current = current;
-      }
       const code = card.set.code.toUpperCase();
-      const slMap = current.seventeenLandsBySet.get(code);
+      const slMap = seventeenLandsForCards(cards).get(code);
       const seventeenLands = slMap?.get(card.name.trim().toLowerCase());
-      // The pool is the set, so it *has* a ranking; a card it does not hold is
-      // that card unranked, and `null` would say the whole set is (`ratingText`).
-      // Resolved through `resolveCardRating` (ADR-0005 section 2's ladder).
-      const rated = current.map.get(card.id);
+      if (seventeenLands !== undefined) {
+        const resolved = resolveCardRating({ seventeenLands });
+        return {
+          value: resolved === undefined ? null : ratingValueOf(resolved),
+          source: SEVENTEEN_LANDS_RATING_SOURCE,
+          buildAround: null,
+        };
+      }
+      const community = communityForCards(cards).get(code);
+      if (community !== undefined) {
+        const quality = findCommunityCardRating(code, card.name);
+        const resolved = resolveCardRating({
+          ...(quality === undefined
+            ? {}
+            : { communityPickOrder: communityPickOrderRating(card.id, quality) }),
+        });
+        return {
+          value: quality === undefined || resolved === undefined ? null : ratingValueOf(resolved),
+          source: community.source,
+          buildAround: null,
+        };
+      }
+      const rated = buildAroundForCards(cards).get(card.id);
       const resolved = resolveCardRating({
-        ...(seventeenLands === undefined ? {} : { seventeenLands }),
         ...(rated === undefined ? {} : { evaluator: rated.typical }),
       });
-      const source =
-        resolved?.source === 'seventeen-lands'
-          ? SEVENTEEN_LANDS_RATING_SOURCE
-          : GENERATED_DRAFT_RATING_SOURCE;
       return {
         value: resolved === undefined ? null : ratingValueOf(resolved),
-        source,
+        source: GENERATED_DRAFT_RATING_SOURCE,
         buildAround: rated?.buildAround ?? null,
       };
     };
@@ -1193,10 +1332,16 @@ export function useGeneratedRatingOf(
 
 /** Executable-set adapter for the representation-neutral draft screen. */
 export function DraftPack(props: DraftPackProps): ReactElement {
-  const { cards, ...surfaceProps } = props;
+  const { cards, setGuide, ...surfaceProps } = props;
   const ratingOf = useGeneratedRatingOf(cards);
+  const fallbackGuide =
+    setGuide ??
+    (cards !== undefined && cards.length > 0
+      ? (): SetGuideData => buildDslSetGuide(cards[0]?.set.code ?? 'Set', cards, ratingOf)
+      : undefined);
   return createElement(DraftPackSurface<DslCard>, {
     ...surfaceProps,
+    ...(fallbackGuide === undefined ? {} : { setGuide: fallbackGuide }),
     presentation: dslPresentation(props.artFor, ratingOf),
   });
 }

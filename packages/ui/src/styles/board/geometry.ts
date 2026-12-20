@@ -16,7 +16,7 @@
  * `mtg-l4w0` — by the rail's own default state.
  */
 import { CARD_TRIM_MM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { routeScope, viewScope } from '../tokens';
 
 /**

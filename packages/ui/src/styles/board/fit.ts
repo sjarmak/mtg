@@ -108,7 +108,7 @@
  * 10px walk expressed as one flex rule.
  */
 import { CARD_TRIM_MM } from '../../card/anatomy';
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { RATIO, TABLE } from './geometry';
 import { ASK_PERCENT, PLAY_ASK_REM, PLAY_RAIL_REM, RAIL_WIDTH_VAR } from './rail';
 import { POD_WIDTH_REM } from './status';

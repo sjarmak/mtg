@@ -68,6 +68,8 @@ import { Card } from '../card/Card';
 import type { FaceStats } from '../card/Card';
 import { ZoomPanel } from '../card/ZoomPanel';
 import type { CardArt } from '../card/ArtSlot';
+import { glanceCueStrip } from './glance-cues';
+import type { GlanceCue } from './glance-cues';
 
 export const CardSlotPhonePlay = createContext(false);
 
@@ -138,6 +140,8 @@ export interface CardSlotProps {
   readonly marks?: ReactNode;
   /** Visible status facts beside the face; targeting and silent marks stay anchored. */
   readonly status?: ReactNode;
+  /** Minimal glanceable board/hand cues (e.g. flying, next Saga chapter), capped at 2. */
+  readonly cues?: readonly GlanceCue[];
   /** A control covering the resting face, used by a permanent pile opener. */
   readonly cover?: ReactNode;
 }
@@ -462,6 +466,9 @@ export function CardSlot(props: CardSlotProps): ReactElement {
       ...(props.pointed === true ? { 'data-pointed': true } : {}),
     },
     createElement(Card, face),
+    props.face === 'art' || props.cues === undefined || props.cues.length === 0
+      ? null
+      : glanceCueStrip(props.cues, props.kind),
     props.picked === true
       ? createElement('span', { className: 'mtg-slot__picked', 'aria-hidden': true }, '✓')
       : null,

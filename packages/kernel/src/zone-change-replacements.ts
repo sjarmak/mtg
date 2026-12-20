@@ -160,30 +160,32 @@ export function zoneChangeReplacementsFor(
     }),
   ];
   const selfDeathExile: ReplacementEffect[] =
-    event.from === 'battlefield' && event.destination === 'graveyard'
-      ? abilitiesOf(state, event.oid).flatMap((ability, abilityIndex) =>
-          ability.kind === 'static' &&
-          ability.scope === 'self' &&
-          ability.modification.kind === 'exileInsteadOfDying'
-            ? [
-                {
-                  id: `self:${event.oid}:${object.incarnation ?? 0}:${abilityIndex}:exile-instead-of-dying`,
-                  sourceOid: event.oid,
-                  controller: object.controller,
-                  timestamp: object.battlefieldTimestamp ?? 0,
-                  duration: 'whileOnBattlefield' as const,
-                  selfReplacement: true,
-                  trigger: {
-                    kind: 'zoneChange' as const,
-                    owner: event.owner,
-                    from: 'battlefield' as const,
-                    destination: 'graveyard' as const,
-                    cardOnly: false,
+    event.destination === 'graveyard'
+      ? (event.from === 'battlefield' ? abilitiesOf(state, event.oid) : object.card.abilities).flatMap(
+          (ability, abilityIndex) =>
+            ability.kind === 'static' &&
+            ability.scope === 'self' &&
+            ability.modification.kind === 'exileInsteadOfDying' &&
+            (event.from === 'battlefield' || ability.modification.fromAnywhere === true)
+              ? [
+                  {
+                    id: `self:${event.oid}:${object.incarnation ?? 0}:${abilityIndex}:exile-instead-of-dying`,
+                    sourceOid: event.oid,
+                    controller: object.controller,
+                    timestamp: object.battlefieldTimestamp ?? 0,
+                    duration: 'whileOnBattlefield' as const,
+                    selfReplacement: true,
+                    trigger: {
+                      kind: 'zoneChange' as const,
+                      owner: event.owner,
+                      from: ability.modification.fromAnywhere === true ? null : ('battlefield' as const),
+                      destination: 'graveyard' as const,
+                      cardOnly: false,
+                    },
+                    modification: { kind: 'moveToZone' as const, destination: 'exile' as const },
                   },
-                  modification: { kind: 'moveToZone' as const, destination: 'exile' as const },
-                },
-              ]
-            : [],
+                ]
+              : [],
         )
       : [];
   const linked =

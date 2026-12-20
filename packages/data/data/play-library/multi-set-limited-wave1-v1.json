@@ -1,0 +1,458 @@
+{
+  "schemaVersion": 1,
+  "kind": "play-library-multi-set-limited",
+  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "formats": [
+    {
+      "id": "som-mbs-nph",
+      "name": "Scars of Mirrodin Block (NPH-MBS-SOM)",
+      "formatFile": "packages/data/data/play-library/som-mbs-nph-limited-format-v1.json",
+      "sets": ["SOM", "MBS", "NPH"],
+      "draftOrder": ["nph-draft", "mbs-draft", "som-draft"],
+      "sealedBoosters": ["nph-draft", "nph-draft", "mbs-draft", "mbs-draft", "som-draft", "som-draft"],
+      "provenance": [
+        {
+          "sourceUrl": "https://mtg.wtf/limited_format/nph/draft",
+          "eventDate": "2011-05-13",
+          "establishes": ["collation", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Official 8-seat draft pack order: NPH-MBS-SOM (New Phyrexia, Mirrodin Besieged, Scars of Mirrodin)"
+        },
+        {
+          "sourceUrl": "https://mtg.wtf/limited_format/nph/sealed",
+          "eventDate": "2011-05-13",
+          "establishes": ["collation", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Official sealed pool recipe: 2x NPH + 2x MBS + 2x SOM"
+        },
+        {
+          "sourceUrl": "https://github.com/taw/magic-sealed-data",
+          "eventDate": "2011-05-13",
+          "establishes": ["collation"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Weighted booster sheets (basic, common balanceColors, uncommon, rare_mythic, foil; 31:9 non-foil/foil split) verified 1:1"
+        }
+      ],
+      "sheetsVerifiedAgainstTaw": true,
+      "collationSummary": [
+        {
+          "productId": "nph-draft",
+          "boosterWeights": [31, 9],
+          "sheets": [
+            {
+              "name": "basic",
+              "cardCount": 10,
+              "totalWeight": 10,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "common",
+              "cardCount": 60,
+              "totalWeight": 60,
+              "foil": false,
+              "balanceColors": true
+            },
+            {
+              "name": "foil",
+              "cardCount": 175,
+              "totalWeight": 33600,
+              "foil": true,
+              "balanceColors": false
+            },
+            {
+              "name": "rareMythic",
+              "cardCount": 45,
+              "totalWeight": 80,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "uncommon",
+              "cardCount": 60,
+              "totalWeight": 60,
+              "foil": false,
+              "balanceColors": false
+            }
+          ]
+        },
+        {
+          "productId": "mbs-draft",
+          "boosterWeights": [31, 9],
+          "sheets": [
+            {
+              "name": "basic",
+              "cardCount": 10,
+              "totalWeight": 10,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "common",
+              "cardCount": 60,
+              "totalWeight": 60,
+              "foil": false,
+              "balanceColors": true
+            },
+            {
+              "name": "foil",
+              "cardCount": 155,
+              "totalWeight": 11200,
+              "foil": true,
+              "balanceColors": false
+            },
+            {
+              "name": "rareMythic",
+              "cardCount": 45,
+              "totalWeight": 80,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "uncommon",
+              "cardCount": 40,
+              "totalWeight": 40,
+              "foil": false,
+              "balanceColors": false
+            }
+          ]
+        },
+        {
+          "productId": "som-draft",
+          "boosterWeights": [31, 9],
+          "sheets": [
+            {
+              "name": "basic",
+              "cardCount": 20,
+              "totalWeight": 20,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "common",
+              "cardCount": 101,
+              "totalWeight": 101,
+              "foil": false,
+              "balanceColors": true
+            },
+            {
+              "name": "foil",
+              "cardCount": 249,
+              "totalWeight": 29040,
+              "foil": true,
+              "balanceColors": false
+            },
+            {
+              "name": "rareMythic",
+              "cardCount": 68,
+              "totalWeight": 121,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "uncommon",
+              "cardCount": 60,
+              "totalWeight": 60,
+              "foil": false,
+              "balanceColors": false
+            }
+          ]
+        }
+      ],
+      "readiness": {
+        "compiled": true,
+        "qualified": false,
+        "bundled": false,
+        "playable": false,
+        "compiledPrintings": 579,
+        "totalPrintings": 579,
+        "missingCards": [],
+        "notes": "579/579 printings (NPH 175/175 + MBS 155/155 + SOM 249/249) compile 100% natively; each individual set (som, mbs, nph) is already native-qualified and Forge-admitted, while the combined som-mbs-nph multi-set bundle awaits staging/qualification receipt."
+      }
+    },
+    {
+      "id": "akh-hou",
+      "name": "Amonkhet / Hour of Devastation (HOU-HOU-AKH)",
+      "formatFile": "packages/data/data/akh-hou/akh-hou-limited-format-v1.json",
+      "sets": ["AKH", "HOU", "MP2"],
+      "draftOrder": ["hou-draft", "hou-draft", "akh-draft"],
+      "sealedBoosters": ["hou-draft", "hou-draft", "hou-draft", "hou-draft", "akh-draft", "akh-draft"],
+      "provenance": [
+        {
+          "sourceUrl": "https://mtg.wtf/limited_format/hou/draft",
+          "eventDate": "2017-07-14",
+          "establishes": ["collation", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Official 8-seat draft pack order: HOU-HOU-AKH"
+        },
+        {
+          "sourceUrl": "https://mtg.wtf/limited_format/hou/sealed",
+          "eventDate": "2017-07-14",
+          "establishes": ["collation", "rules"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Official sealed pool recipe: 4x HOU + 2x AKH"
+        },
+        {
+          "sourceUrl": "https://github.com/taw/magic-sealed-data",
+          "eventDate": "2017-07-14",
+          "establishes": ["collation"],
+          "retrievedAt": "2026-12-19T20:35:00.000Z",
+          "notes": "Weighted booster sheets (including MP2 Masterpiece foil_or_masterpiece_1_in_129 slot, 31:9 split) verified 1:1"
+        }
+      ],
+      "sheetsVerifiedAgainstTaw": true,
+      "collationSummary": [
+        {
+          "productId": "akh-draft",
+          "boosterWeights": [31, 9],
+          "sheets": [
+            {
+              "name": "basic",
+              "cardCount": 20,
+              "totalWeight": 20,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "common",
+              "cardCount": 101,
+              "totalWeight": 101,
+              "foil": false,
+              "balanceColors": true
+            },
+            {
+              "name": "foilOrMasterpiece1In129",
+              "cardCount": 299,
+              "totalWeight": 842160,
+              "foil": true,
+              "balanceColors": false
+            },
+            {
+              "name": "rareMythic",
+              "cardCount": 68,
+              "totalWeight": 121,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "uncommon",
+              "cardCount": 80,
+              "totalWeight": 80,
+              "foil": false,
+              "balanceColors": false
+            }
+          ]
+        },
+        {
+          "productId": "hou-draft",
+          "boosterWeights": [31, 9],
+          "sheets": [
+            {
+              "name": "basic",
+              "cardCount": 15,
+              "totalWeight": 15,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "common",
+              "cardCount": 70,
+              "totalWeight": 70,
+              "foil": false,
+              "balanceColors": true
+            },
+            {
+              "name": "foilOrMasterpiece1In129",
+              "cardCount": 223,
+              "totalWeight": 1183200,
+              "foil": true,
+              "balanceColors": false
+            },
+            {
+              "name": "rareMythic",
+              "cardCount": 54,
+              "totalWeight": 96,
+              "foil": false,
+              "balanceColors": false
+            },
+            {
+              "name": "uncommon",
+              "cardCount": 60,
+              "totalWeight": 60,
+              "foil": false,
+              "balanceColors": false
+            }
+          ]
+        }
+      ],
+      "readiness": {
+        "compiled": false,
+        "qualified": false,
+        "bundled": true,
+        "playable": true,
+        "compiledPrintings": 502,
+        "totalPrintings": 522,
+        "missingCards": [
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "HOU",
+            "name": "Unesh, Criosphinx Sovereign",
+            "blockers": ["trigger.event"]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "HOU",
+            "name": "Apocalypse Demon",
+            "blockers": [
+              "clause: Tap this creature unless you sacrifice another creature.",
+              "dsl: power: Invalid input: expected number, received NaN; toughness: Invalid input: expected number, received NaN"
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "HOU",
+            "name": "Nicol Bolas, God-Pharaoh",
+            "blockers": [
+              "clause: Each opponent exiles two cards from their hand.",
+              "clause: Exile each nonland permanent your opponents control.",
+              "clause: Nicol Bolas deals 7 damage to target opponent, creature an opponent controls, or planeswalker an opponent controls."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "HOU",
+            "name": "Samut, the Tested",
+            "blockers": [
+              "clause: Up to one target creature gains double strike until end of turn.",
+              "source: planeswalker rendered text"
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "HOU",
+            "name": "Abandoned Sarcophagus",
+            "blockers": [
+              "clause: If a card that has a cycling ability would be put into your graveyard from anywhere and it wasn't cycled, exile it instead.",
+              "clause: You may cast spells that have a cycling ability from your graveyard."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "MP2",
+            "name": "Desolation Angel",
+            "blockers": ["clause: If it was kicked, destroy all lands instead."]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "MP2",
+            "name": "Blood Moon",
+            "blockers": ["clause: Nonbasic lands are Mountains."]
+          },
+          {
+            "productId": "akh-hou:limited:hou-draft",
+            "setCode": "MP2",
+            "name": "Through the Breach",
+            "blockers": [
+              "clause: Splice onto Arcane {2}{R}{R} (As you cast an Arcane spell, you may reveal this card from your hand and pay its splice cost.",
+              "clause: That creature gains haste."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Approach of the Second Sun",
+            "blockers": [
+              "clause: If this spell was cast from your hand and you've cast another spell named Approach of the Second Sun this game, you win the game."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Aven Mindcensor",
+            "blockers": [
+              "clause: If an opponent would search a library, that player searches the top four cards of that library instead."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "MP2",
+            "name": "Aven Mindcensor",
+            "blockers": [
+              "clause: If an opponent would search a library, that player searches the top four cards of that library instead."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Gideon of the Trials",
+            "blockers": [
+              "clause: Until your next turn, prevent all damage target permanent would deal.",
+              "clause: You get an emblem with \"As long as you control a Gideon planeswalker, you can't lose the game and your opponents can't win the game.\"",
+              "source: planeswalker rendered text"
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Gideon's Intervention",
+            "blockers": [
+              "clause: Prevent all damage that would be dealt to you and permanents you control by sources with the chosen name.",
+              "clause: Your opponents can't cast spells with the chosen name.",
+              "dsl: abilities: chooseCardName and exactly one chosen-name static rule must be printed together"
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Vizier of Many Faces",
+            "blockers": [
+              "clause: You may have this creature enter as a copy of any creature on the battlefield, except if this creature was embalmed, the token has no mana cost, it's white, and it's a Zombie in addition to its other types."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Liliana, Death's Majesty",
+            "blockers": [
+              "clause: That creature is a black Zombie in addition to its other colors and types.",
+              "source: planeswalker rendered text"
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "AKH",
+            "name": "Nissa, Steward of Elements",
+            "blockers": ["cost.variable"]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "MP2",
+            "name": "Containment Priest",
+            "blockers": ["clause: If a nontoken creature would enter and it wasn't cast, exile it instead."]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "MP2",
+            "name": "Counterbalance",
+            "blockers": ["trigger.event"]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "MP2",
+            "name": "Divert",
+            "blockers": [
+              "clause: Change the target of target spell with a single target unless that spell's controller pays {2}."
+            ]
+          },
+          {
+            "productId": "akh-hou:limited:akh-draft",
+            "setCode": "MP2",
+            "name": "Chain Lightning",
+            "blockers": ["clause: Then that player or that permanent's controller may pay {R}{R}."]
+          }
+        ],
+        "notes": "Bundled and Forge-admitted in printed-formats-v1.json; native compiler reaches 502/522 product printings (akh-draft 287/299, hou-draft 215/223), with 20 uncompiled AKH/HOU/MP2 printings remaining for native qualification."
+      }
+    }
+  ]
+}

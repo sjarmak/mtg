@@ -2,6 +2,8 @@ import { createElement, Fragment, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { SetOrigin } from '../../lab/set-origin';
 import { playButton, savedRunSelect } from '../play/PlayLanding';
+import type { SetGuideData } from './set-guide';
+import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './SetGuideSheet';
 
 export const DRAFT_SET_LABEL = 'Draft';
 export const DRAFT_NEW_LABEL = 'New draft';
@@ -34,6 +36,7 @@ export interface DraftChooserProps {
   readonly onStartChaos?: (packs: readonly [string, string, string]) => void;
   readonly onRandomChaos?: () => void;
   readonly onStartSupreme?: () => void;
+  readonly setGuide?: SetGuideData | (() => SetGuideData);
   readonly after?: ReactElement | null;
 }
 
@@ -57,9 +60,13 @@ export function DraftChooser({
   onStartChaos,
   onRandomChaos,
   onStartSupreme,
+  setGuide,
   after,
 }: DraftChooserProps): ReactElement {
   const [chaosOpen, setChaosOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const resolvedGuide =
+    guideOpen && setGuide !== undefined ? (typeof setGuide === 'function' ? setGuide() : setGuide) : null;
   const options = chaosOptions ?? [];
   const [packs, setPacks] = useState<readonly [string, string, string]>(() =>
     initialChaosPacks(options, defaultChaosStem),
@@ -115,11 +122,29 @@ export function DraftChooser({
             },
             DRAFT_SUPREME_LABEL,
           ),
+      setGuide === undefined
+        ? null
+        : createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-draft__guide-btn',
+              'aria-haspopup': 'dialog',
+              onClick: (): void => setGuideOpen(true),
+            },
+            SET_GUIDE_BUTTON_LABEL,
+          ),
       offer?.kind === 'offer'
         ? savedRunSelect(DRAFT_RESUME_LABEL, [{ value: 'resume', label: offer.note }], offer.onResume)
         : null,
       after ?? null,
     ),
+    resolvedGuide === null
+      ? null
+      : createElement(SetGuideSheet, {
+          guide: resolvedGuide,
+          onClose: (): void => setGuideOpen(false),
+        }),
     canChaos && chaosOpen
       ? createElement(
           'section',

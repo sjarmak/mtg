@@ -19,7 +19,7 @@
  * and a stack are things you hold, not places on the table, and Magic Online
  * agrees by drawing the hand outside both bands entirely.
  */
-import { MICRO_LABEL } from '../number';
+import { MICRO_LABEL } from '@mtg/render-spec';
 import { TABLE } from './geometry';
 
 export const ZONE_CSS = `

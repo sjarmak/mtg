@@ -11,6 +11,8 @@ import { StripColumns } from '../deck/StripColumns';
 import { CenteredCardViewer, useCardViewer } from '../deck/CardPreview';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import type { UiRoute } from '../../app/router';
+import type { SetGuideData } from '../draft/set-guide';
+import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from '../draft/SetGuideSheet';
 const COLORS = ['White', 'Blue', 'Black', 'Red', 'Green', 'Colorless', 'Multicolor'];
 const COLOR_CODES = ['W', 'U', 'B', 'R', 'G'];
 const TYPES = ['Creature', 'Planeswalker', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
@@ -30,6 +32,7 @@ interface Props {
   readonly description: string;
   readonly route: UiRoute;
   readonly onSetParams: (params: Readonly<Record<string, string>>) => void;
+  readonly setGuide?: SetGuideData | (() => SetGuideData);
 }
 
 function select(
@@ -88,6 +91,7 @@ export function matchesPrintedCard(card: GalleryCard, params: UiRoute['params'])
 
 export function PrintedCardsGallery(props: Props): ReactElement {
   const [bankOpen, setBankOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [faces, setFaces] = useState<Readonly<Record<string, number>>>({});
   // Read-only, like the generated-set gallery (`../CardsRoute.ts`): a card opens
   // at reading size in the deckbuilder's viewer and nothing else.
@@ -151,11 +155,29 @@ export function PrintedCardsGallery(props: Props): ReactElement {
       ),
     });
   };
+  const activeGuide =
+    guideOpen && props.setGuide !== undefined
+      ? typeof props.setGuide === 'function'
+        ? props.setGuide()
+        : props.setGuide
+      : null;
   const head = h(
     'div',
     { className: 'mtg-page-head' },
     h('h1', null, props.title),
     props.description === '' ? null : h('p', null, props.description),
+    props.setGuide === undefined
+      ? null
+      : h(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-draft__guide-btn',
+            'aria-haspopup': 'dialog',
+            onClick: () => setGuideOpen(true),
+          },
+          SET_GUIDE_BUTTON_LABEL,
+        ),
   );
   const params = props.route.params;
   const size = params['size'] === 'compact' ? 'compact' : 'full';
@@ -293,6 +315,9 @@ export function PrintedCardsGallery(props: Props): ReactElement {
             `Show ${String(Math.min(more, GALLERY_PAGE))} more`,
           ),
         ),
+    activeGuide === null
+      ? null
+      : h(SetGuideSheet, { guide: activeGuide, onClose: () => setGuideOpen(false) }),
     reading === null ? null : printedViewer(reading),
   );
 }

@@ -28,8 +28,8 @@
  *
  * Node-only, like everything under `tools/`.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DEFAULT_IMAGE_CACHE_DIR, cacheImage } from '@mtg/image-cache';
 import type { CacheImageOptions, CachedImage } from '@mtg/image-cache';
 import { parsePrintedPresentationIndex, parsePrintedPresentationShard } from '@mtg/printed-card';
@@ -38,6 +38,7 @@ import { PRINTED_FORMAT_INDEX_URL, PrintedFormatIndexSchema } from '../src/lab/p
 import { presentationShardUrl } from '../src/lab/printed-presentation-source';
 import type { SetOrigin } from '../src/lab/set-origin';
 import type { SetCandidate } from './resolve-set';
+import { publishFile } from './publish-file';
 import { identityOf } from './stage-set-bundles';
 
 export interface StagedSetIcons {
@@ -164,11 +165,6 @@ export function libraryIconRoster(
       return [];
     }
   });
-}
-
-function publishFile(from: string, to: string): void {
-  mkdirSync(dirname(to), { recursive: true });
-  copyFileSync(from, to);
 }
 
 export function parentIconCode(code: string): string | null {

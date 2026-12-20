@@ -105,6 +105,12 @@ const RowSchema = z.object({
   preconUrl: z.string().min(1).optional(),
   /** Absent unless a staged Commander matchup table is bundled with this set. */
   commanderTableUrl: z.string().min(1).optional(),
+  /** Absent unless a per-set Explorer analysis sweep document is bundled with this set. */
+  analysisUrl: z.string().min(1).optional(),
+  /** Absent unless a per-set statistics JSONL replay log is bundled with this set. */
+  replayUrl: z.string().min(1).optional(),
+  /** Absent unless a per-set reference calibration artifact is bundled with this set. */
+  calibrationUrl: z.string().min(1).optional(),
 });
 
 const SetIndexSchema = z

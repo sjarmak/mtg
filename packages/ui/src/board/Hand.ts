@@ -18,6 +18,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
 import { CardSlot } from './CardSlot';
+import { glanceCuesFor } from './glance-cues';
 import { useHandDrag } from './hand-drag';
 import type { AvatarDrop, HandMove } from './hand-drag';
 import { Zone } from './Zone';
@@ -112,6 +113,7 @@ function revealed(props: HandProps, entry: HandCard): ReactElement {
   const onActivate = inert ? undefined : props.onActivate;
   const onMenu = inert ? undefined : props.onMenu;
   const picker = props.pickerFor?.(entry.key, entry.card.name) ?? null;
+  const cues = glanceCuesFor({ card: entry.card, zone: 'hand', art: entry.art });
   return createElement(CardSlot, {
     key: entry.key,
     kind: 'hand',
@@ -123,6 +125,7 @@ function revealed(props: HandProps, entry: HandCard): ReactElement {
     // two Mountains draws two identical faces, and without this the only handle
     // on either of them is a name they share.
     permanentKey: entry.key,
+    ...(cues.length === 0 ? {} : { cues }),
     ...(props.pointed?.has(entry.key) === true ? { pointed: true } : {}),
     ...(picker === null ? {} : { picker }),
     ...(onSelect === undefined

@@ -17,17 +17,19 @@ import {
   DraftError,
   draftedPool,
   pickRandomChaosPacks,
-  runHumanChaosDraft,
-  runHumanDraft,
+  prepareChaosDraft,
+  prepareDraft,
   runHumanSupremeDraft,
+  runPreparedHumanDraft,
 } from '@mtg/draft-export';
-import type { ChaosPackSet } from '@mtg/draft-export';
+import type { ChaosPackSet, PreparedDraft } from '@mtg/draft-export';
 import { renderCopy } from '../copy';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
 import { DraftGame, kernelSplitKey, SupremeDraftGame } from './draft/DraftGame';
 import type { DeckSetRef } from './deck/library';
 import { DraftPack } from './draft/DraftPack';
+import { buildDslSetGuide } from './draft/set-guide';
 import { DraftChooser } from './draft/DraftChooser';
 import type { ChaosSetOption, DraftOffer } from './draft/DraftChooser';
 import { draftResumeNote } from './draft/DraftChooser';
@@ -43,12 +45,32 @@ import {
 import type { DraftRouteParams } from './draft/params';
 import type { PositionArt } from './play/position';
 import { newSeed } from './play/seed';
+import { stagedRatingByNameForSet } from '../lab/community-ratings';
 
 export { encodeChaosPacks, encodePickLog } from './draft/params';
 export type { DraftMode, DraftRouteParams } from './draft/params';
 export type { ChaosSetOption } from './draft/DraftChooser';
 
 const CURRENT_CHAOS_STEM = 'current';
+
+function buildStagedRatingOverrides(
+  cards: readonly DslCard[] | null,
+): ReadonlyMap<string, number> | undefined {
+  if (cards === null || cards.length === 0) return undefined;
+  const lookupCache = new Map<string, ReturnType<typeof stagedRatingByNameForSet>>();
+  const overrides = new Map<string, number>();
+  for (const card of cards) {
+    const code = card.set.code.toUpperCase();
+    let staged = lookupCache.get(code);
+    if (!lookupCache.has(code)) {
+      staged = stagedRatingByNameForSet(code);
+      lookupCache.set(code, staged);
+    }
+    const rating = staged?.ratingOfName(card.name);
+    if (rating !== undefined) overrides.set(card.id, rating);
+  }
+  return overrides.size > 0 ? overrides : undefined;
+}
 
 export type DraftSetState =
   | { readonly status: 'loading' }
@@ -97,9 +119,10 @@ function useDraftOffer(
   set: DraftSetState,
   onSetParams: (params: Readonly<Record<string, string>>) => void,
   sheets: PackCollation | null,
+  activeDraft: boolean,
 ): DraftOffer {
   return useMemo((): DraftOffer => {
-    if (set.status !== 'ready') return { kind: 'none' };
+    if (activeDraft || set.status !== 'ready') return { kind: 'none' };
     const session = readDraftSession();
     if (session === null) return { kind: 'none' };
     const resumed = resumeDraft(session, set.cards, sheets ?? undefined);
@@ -117,7 +140,7 @@ function useDraftOffer(
         });
       },
     };
-  }, [set, onSetParams, sheets]);
+  }, [activeDraft, set, onSetParams, sheets]);
 }
 
 function empty(title: string, message: string): ReactElement {
@@ -155,11 +178,13 @@ function composeChaosArt(
   };
 }
 
+type PreparedOutcome =
+  { readonly ok: true; readonly prepared: PreparedDraft } | { readonly ok: false; readonly message: string };
+
 export function DraftRoute(props: DraftRouteProps): ReactElement {
   const [fallbackSeed] = useState(() => newSeed('lab/draft'));
   const collation = props.collation ?? { kind: 'none' };
   const sheets: PackCollation | null = collation.kind === 'ready' ? collation.collation : null;
-  const deal = sheets === null ? {} : { collation: sheets };
   const notes = collation.kind === 'unusable' ? [`${COLLATION_UNUSABLE_TITLE}: ${collation.message}`] : [];
   const withNotes = (body: ReactElement): ReactElement =>
     notes.length === 0
@@ -176,7 +201,134 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           ),
           body,
         );
-  const offer = useDraftOffer(props.set, props.onSetParams, sheets);
+  const hasSeed = props.params.seed !== undefined && props.params.seed !== '';
+  const offer = useDraftOffer(props.set, props.onSetParams, sheets, hasSeed);
+  const inputs = useMemo(
+    () => (hasSeed ? readDraftInputs(props.params, fallbackSeed) : null),
+    [hasSeed, props.params, fallbackSeed],
+  );
+  const standardCards = props.set.status === 'ready' ? props.set.cards : null;
+  const standardRatingOverrides = useMemo(() => buildStagedRatingOverrides(standardCards), [standardCards]);
+  const standardActive =
+    inputs !== null &&
+    inputs.ok &&
+    inputs.mode !== SUPREME_DRAFT_MODE &&
+    !(inputs.mode === CHAOS_DRAFT_MODE && inputs.packs !== undefined);
+  const inputSeed = inputs !== null && inputs.ok ? inputs.seed : '';
+  const inputBotPolicy = inputs !== null && inputs.ok ? inputs.botPolicy : DEFAULT_NATIVE_DRAFT_BOT_POLICY;
+  const standardSeed = standardActive ? inputSeed : '';
+  const preparedStandard = useMemo((): PreparedOutcome | null => {
+    if (!standardActive || standardCards === null || standardSeed === '') return null;
+    try {
+      return {
+        ok: true,
+        prepared: prepareDraft(standardCards, {
+          ...(sheets === null ? {} : { collation: sheets }),
+          seed: standardSeed,
+          botPolicy: inputBotPolicy,
+          ...(standardRatingOverrides === undefined ? {} : { ratingOverrides: standardRatingOverrides }),
+        }),
+      };
+    } catch (cause: unknown) {
+      return { ok: false, message: cause instanceof Error ? cause.message : String(cause) };
+    }
+  }, [standardActive, standardCards, sheets, standardSeed, inputBotPolicy, standardRatingOverrides]);
+  const standardPackIds = useMemo((): readonly string[] => {
+    if (preparedStandard === null || !preparedStandard.ok) return [];
+    return runPreparedHumanDraft(preparedStandard.prepared).nextPick?.cards.map((card) => card.id) ?? [];
+  }, [preparedStandard]);
+  const standardPicks = inputs !== null && inputs.ok ? inputs.picks : undefined;
+  const standardDraftState = useMemo(() => {
+    if (preparedStandard === null || !preparedStandard.ok) return null;
+    try {
+      return {
+        ok: true as const,
+        draft: runPreparedHumanDraft(preparedStandard.prepared, {
+          ...(standardPicks === undefined ? {} : { picks: standardPicks }),
+        }),
+      };
+    } catch (cause: unknown) {
+      return {
+        ok: false as const,
+        message: cause instanceof DraftError ? cause.message : String(cause),
+      };
+    }
+  }, [preparedStandard, standardPicks]);
+
+  const chaosState = props.chaosSets;
+  const chaosPackList =
+    inputs !== null && inputs.ok && inputs.mode === CHAOS_DRAFT_MODE ? inputs.packs : undefined;
+  const chaosSeed = chaosPackList !== undefined ? inputSeed : '';
+  const chaosBundle = useMemo(() => {
+    if (chaosPackList === undefined || chaosSeed === '') return null;
+    if (chaosState?.status === 'loading' || chaosState?.status === 'failed') return null;
+    const loadedByStem = new Map<string, LoadedChaosSet>();
+    if (chaosState?.status === 'ready') {
+      for (const entry of chaosState.sets) loadedByStem.set(entry.stem, entry);
+    }
+    if (standardCards !== null) {
+      const currentEntry: LoadedChaosSet = {
+        stem: props.defaultChaosStem ?? CURRENT_CHAOS_STEM,
+        name: props.setRef?.name ?? 'Current set',
+        cards: standardCards,
+        ...(sheets === null ? {} : { collation: sheets }),
+        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      };
+      if (!loadedByStem.has(currentEntry.stem)) loadedByStem.set(currentEntry.stem, currentEntry);
+      if (!loadedByStem.has(CURRENT_CHAOS_STEM)) loadedByStem.set(CURRENT_CHAOS_STEM, currentEntry);
+    }
+    const resolvedSets: LoadedChaosSet[] = [];
+    for (const stem of chaosPackList) {
+      const entry = loadedByStem.get(stem);
+      if (entry === undefined) return { kind: 'missing-set' as const, stem };
+      resolvedSets.push(entry);
+    }
+    const chaosPackSets: readonly ChaosPackSet[] = resolvedSets.map((entry) => ({
+      id: entry.stem,
+      name: entry.name,
+      cards: entry.cards,
+      ...(entry.collation === undefined ? {} : { collation: entry.collation }),
+    }));
+    const combinedCards = combineChaosCards(chaosPackSets);
+    const chaosArtFor = composeChaosArt(resolvedSets, props.artFor);
+    const chaosRatingOverrides = buildStagedRatingOverrides(combinedCards);
+    try {
+      const prepared = prepareChaosDraft(chaosPackSets, {
+        seed: chaosSeed,
+        botPolicy: inputBotPolicy,
+        ...(chaosRatingOverrides === undefined ? {} : { ratingOverrides: chaosRatingOverrides }),
+      });
+      return { kind: 'ready' as const, resolvedSets, combinedCards, chaosArtFor, prepared };
+    } catch (cause: unknown) {
+      return { kind: 'error' as const, message: cause instanceof DraftError ? cause.message : String(cause) };
+    }
+  }, [
+    chaosPackList,
+    chaosState,
+    standardCards,
+    props.defaultChaosStem,
+    props.setRef,
+    sheets,
+    props.artFor,
+    chaosSeed,
+    inputBotPolicy,
+  ]);
+  const chaosDraftState = useMemo(() => {
+    if (chaosBundle?.kind !== 'ready') return null;
+    try {
+      return {
+        ok: true as const,
+        draft: runPreparedHumanDraft(chaosBundle.prepared, {
+          ...(standardPicks === undefined ? {} : { picks: standardPicks }),
+        }),
+      };
+    } catch (cause: unknown) {
+      return {
+        ok: false as const,
+        message: cause instanceof DraftError ? cause.message : String(cause),
+      };
+    }
+  }, [chaosBundle, standardPicks]);
   const effectiveChaosOptions: readonly ChaosSetOption[] =
     props.chaosOptions !== undefined && props.chaosOptions.length > 0
       ? props.chaosOptions
@@ -260,7 +412,9 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   };
 
   // No seed is no draft: show the Draft chooser (Standard, Chaos Draft, Supreme Draft).
-  if (props.params.seed === undefined || props.params.seed === '') {
+  if (!hasSeed || inputs === null) {
+    const readyCards = props.set.status === 'ready' ? props.set.cards : null;
+    const guideName = props.setRef?.name ?? readyCards?.[0]?.set.code ?? 'Set';
     return withNotes(
       createElement(
         'div',
@@ -277,12 +431,14 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
               }
             : {}),
           onStartSupreme: startSupreme,
+          ...(readyCards !== null && readyCards.length > 0
+            ? { setGuide: (): ReturnType<typeof buildDslSetGuide> => buildDslSetGuide(guideName, readyCards) }
+            : {}),
         }),
       ),
     );
   }
 
-  const inputs = readDraftInputs(props.params, fallbackSeed);
   if (!inputs.ok) {
     return createElement('div', null, empty('The draft link is invalid', inputs.message));
   }
@@ -306,7 +462,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
     let supreme;
     try {
       supreme = runHumanSupremeDraft(props.set.cards, {
-        ...deal,
+        ...(sheets === null ? {} : { collation: sheets }),
         seed: inputs.seed,
         picks: inputs.picks,
       });
@@ -377,7 +533,6 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   // --- Chaos Draft (Pack 1 / Pack 2 / Pack 3 from any native Limited sets) ---
   if (inputs.mode === CHAOS_DRAFT_MODE && inputs.packs !== undefined) {
     const chaosPacks = inputs.packs;
-    const chaosState = props.chaosSets;
     if (chaosState?.status === 'loading') {
       return createElement(
         'div',
@@ -388,57 +543,17 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
     if (chaosState?.status === 'failed') {
       return createElement('div', null, empty('Chaos Draft packs could not be read', chaosState.message));
     }
-
-    const loadedByStem = new Map<string, LoadedChaosSet>();
-    if (chaosState?.status === 'ready') {
-      for (const entry of chaosState.sets) loadedByStem.set(entry.stem, entry);
+    if (chaosBundle?.kind === 'missing-set') {
+      return createElement(
+        'div',
+        null,
+        empty(
+          'Chaos Draft set not available',
+          `Could not find native Limited set "${chaosBundle.stem}" for Chaos Draft.`,
+        ),
+      );
     }
-    if (props.set.status === 'ready') {
-      const currentEntry: LoadedChaosSet = {
-        stem: props.defaultChaosStem ?? CURRENT_CHAOS_STEM,
-        name: props.setRef?.name ?? 'Current set',
-        cards: props.set.cards,
-        ...(sheets === null ? {} : { collation: sheets }),
-        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-      };
-      if (!loadedByStem.has(currentEntry.stem)) loadedByStem.set(currentEntry.stem, currentEntry);
-      if (!loadedByStem.has(CURRENT_CHAOS_STEM)) loadedByStem.set(CURRENT_CHAOS_STEM, currentEntry);
-    }
-
-    const resolvedSets: LoadedChaosSet[] = [];
-    for (const stem of chaosPacks) {
-      const entry = loadedByStem.get(stem);
-      if (entry === undefined) {
-        return createElement(
-          'div',
-          null,
-          empty(
-            'Chaos Draft set not available',
-            `Could not find native Limited set "${stem}" for Chaos Draft.`,
-          ),
-        );
-      }
-      resolvedSets.push(entry);
-    }
-
-    const chaosPackSets: readonly ChaosPackSet[] = resolvedSets.map((entry) => ({
-      id: entry.stem,
-      name: entry.name,
-      cards: entry.cards,
-      ...(entry.collation === undefined ? {} : { collation: entry.collation }),
-    }));
-    const combinedCards = combineChaosCards(chaosPackSets);
-    const chaosArtFor = composeChaosArt(resolvedSets, props.artFor);
-
-    let chaosDraft;
-    try {
-      chaosDraft = runHumanChaosDraft(chaosPackSets, {
-        seed: inputs.seed,
-        picks: inputs.picks,
-        botPolicy: inputs.botPolicy,
-      });
-    } catch (cause: unknown) {
-      const message = cause instanceof DraftError ? cause.message : String(cause);
+    if (chaosBundle?.kind === 'error') {
       return createElement(
         'div',
         null,
@@ -446,10 +561,22 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           inputs.picks.length === 0
             ? 'These sets cannot fill Chaos Draft packs'
             : 'The Chaos Draft transcript does not match its seed',
-          message,
+          chaosBundle.message,
         ),
       );
     }
+    if (chaosBundle?.kind !== 'ready' || chaosDraftState === null) {
+      return createElement('div', null, empty('Opening Chaos packs…', 'Preparing Chaos Draft packs.'));
+    }
+    if (!chaosDraftState.ok) {
+      return createElement(
+        'div',
+        null,
+        empty('The Chaos Draft transcript does not match its seed', chaosDraftState.message),
+      );
+    }
+    const { resolvedSets, combinedCards, chaosArtFor } = chaosBundle;
+    const chaosDraft = chaosDraftState.draft;
 
     if (chaosDraft.result !== null) {
       const lineup = resolvedSets.map((entry) => entry.name).join(' / ');
@@ -502,32 +629,21 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
     );
   }
 
-  let fresh;
-  try {
-    fresh = runHumanDraft(props.set.cards, {
-      ...deal,
-      seed: inputs.seed,
-      botPolicy: inputs.botPolicy,
-    });
-  } catch (cause: unknown) {
-    const message = cause instanceof Error ? cause.message : String(cause);
-    return createElement('div', null, empty('This set cannot fill draft packs', message));
+  if (preparedStandard !== null && !preparedStandard.ok) {
+    return createElement('div', null, empty('This set cannot fill draft packs', preparedStandard.message));
   }
-  const packIds = fresh.nextPick?.cards.map((card) => card.id) ?? [];
-  let draft = fresh;
-  if (inputs.picks.length > 0) {
-    try {
-      draft = runHumanDraft(props.set.cards, {
-        ...deal,
-        seed: inputs.seed,
-        picks: inputs.picks,
-        botPolicy: inputs.botPolicy,
-      });
-    } catch (cause: unknown) {
-      const message = cause instanceof DraftError ? cause.message : String(cause);
-      return createElement('div', null, empty('The draft transcript does not match its seed', message));
-    }
+  if (standardDraftState === null) {
+    return createElement('div', null, empty('Reading set.json…', 'Preparing draft packs.'));
   }
+  if (!standardDraftState.ok) {
+    return createElement(
+      'div',
+      null,
+      empty('The draft transcript does not match its seed', standardDraftState.message),
+    );
+  }
+  const packIds = standardPackIds;
+  const draft = standardDraftState.draft;
 
   if (draft.result !== null) {
     return withNotes(

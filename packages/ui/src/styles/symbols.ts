@@ -24,7 +24,7 @@
  * contributes nothing to it.
  */
 import { COLOR_IDENTITIES } from './tokens';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { SYMBOL_BOX_EM, SYMBOL_MARGIN_EM } from '../card/symbols';
 
 const BOX = `${cssNumber(SYMBOL_BOX_EM)}em`;

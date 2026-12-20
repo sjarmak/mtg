@@ -14,7 +14,7 @@
  * that those three travel together.
  */
 import { FULL_FACE_WIDTH_REM } from '@mtg/card-geometry';
-import { cssNumber, MICRO_LABEL } from './number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import { SCREEN_QUERY, SPLIT_THICKNESS_PX } from './panel';
 import { BOTTOM_NAV_REM, PHONE_MAX_REM } from './mobile';
 import { STACK_BOX_FROM_PANE, STACK_BOX_SOURCE_PROPERTY } from './stack-box';

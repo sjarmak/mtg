@@ -30,6 +30,7 @@
     "native:ios:localize-art": "tsx src-tauri/localize-snapshot-art.mjs",
     "native:ios:sim-sync": "tsx src-tauri/sim-sync.mjs",
     "native:ios:testflight": "tsx src-tauri/testflight-internal.mjs",
+    "native:ios:feedback:pull": "tsx src-tauri/testflight-feedback-pull.mjs",
     "native:android:apk": "tsx src-tauri/android/build-apk.ts",
     "native:android:pull": "node src-tauri/android/apk-sync.mjs pull",
     "native:android:push": "node src-tauri/android/apk-sync.mjs push",

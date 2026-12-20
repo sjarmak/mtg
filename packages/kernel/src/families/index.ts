@@ -124,6 +124,14 @@ import {
 } from './pareto33a-classic-standard-unlocks';
 import { pareto33bCombatStaticExecution } from './pareto33b-combat-static';
 import { pareto33cSearchModalExecution } from './pareto33c-search-modal';
+import { pareto34aTriggerStepExecution } from './pareto34a-trigger-step';
+import { pareto34bAttachmentAuraExecution } from './pareto34b-attachment-aura';
+import { pareto34cTriggerEntryExecution } from './pareto34c-trigger-entry';
+import { pareto34dModalEquipmentExecution } from './pareto34d-modal-equipment';
+import { pareto35aTriggerEventsExecution } from './pareto35a-trigger-events';
+import { pareto35bTokenCreateExecution } from './pareto35b-token-create';
+import { pareto35cAbilityActivatedExecution } from './pareto35c-ability-activated';
+import { pareto35dMechanicsPackExecution } from './pareto35d-mechanics-pack';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -222,6 +230,14 @@ const buildEffectExecution = () => ({
   ...pareto33aClassicStandardUnlocksExecution,
   ...pareto33bCombatStaticExecution,
   ...pareto33cSearchModalExecution,
+  ...pareto34aTriggerStepExecution,
+  ...pareto34bAttachmentAuraExecution,
+  ...pareto34cTriggerEntryExecution,
+  ...pareto34dModalEquipmentExecution,
+  ...pareto35aTriggerEventsExecution,
+  ...pareto35bTokenCreateExecution,
+  ...pareto35cAbilityActivatedExecution,
+  ...pareto35dMechanicsPackExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {

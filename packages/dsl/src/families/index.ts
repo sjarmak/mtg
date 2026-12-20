@@ -122,6 +122,14 @@ import { pareto32bTokenActivatedFamily } from './pareto32b-token-activated';
 import { pareto33aClassicStandardUnlocksFamily } from './pareto33a-classic-standard-unlocks';
 import { pareto33bCombatStaticFamily } from './pareto33b-combat-static';
 import { pareto33cSearchModalFamily } from './pareto33c-search-modal';
+import { pareto34aTriggerStepFamily } from './pareto34a-trigger-step';
+import { pareto34bAttachmentAuraFamily } from './pareto34b-attachment-aura';
+import { pareto34cTriggerEntryFamily } from './pareto34c-trigger-entry';
+import { pareto34dModalEquipmentFamily } from './pareto34d-modal-equipment';
+import { pareto35aTriggerEventsFamily } from './pareto35a-trigger-events';
+import { pareto35bTokenCreateFamily } from './pareto35b-token-create';
+import { pareto35cAbilityActivatedFamily } from './pareto35c-ability-activated';
+import { pareto35dMechanicsPackFamily } from './pareto35d-mechanics-pack';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -222,6 +230,14 @@ export const EFFECT_FAMILIES = [
   pareto33aClassicStandardUnlocksFamily,
   pareto33bCombatStaticFamily,
   pareto33cSearchModalFamily,
+  pareto34aTriggerStepFamily,
+  pareto34bAttachmentAuraFamily,
+  pareto34cTriggerEntryFamily,
+  pareto34dModalEquipmentFamily,
+  pareto35aTriggerEventsFamily,
+  pareto35bTokenCreateFamily,
+  pareto35cAbilityActivatedFamily,
+  pareto35dMechanicsPackFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;

@@ -70,7 +70,7 @@
  * uppercase, so `polish.test.ts`'s pairing of uppercase with weight and faint ink
  * has nothing to say about it.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { TABLE } from './geometry';
 
 /**

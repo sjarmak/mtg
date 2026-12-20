@@ -1085,6 +1085,7 @@ export function resultPanel(
   session: SessionView,
   names: SeatNames,
   onNewGame?: (() => void) | undefined,
+  onWatchReplay?: (() => void) | undefined,
 ): ReactElement {
   const result = session.result;
   // `mtg-zwk`: this line used to print the kernel's own enum, so the last thing
@@ -1108,11 +1109,28 @@ export function resultPanel(
       'div',
       { className: 'mtg-panel__body' },
       createElement('p', { className: 'mtg-prompt__explain' }, outcome),
-      onNewGame === undefined
+      onNewGame === undefined && onWatchReplay === undefined
         ? null
-        : // Chrome, not a legal move: the kernel did not enumerate this one, so
-          // it takes the button vocabulary rather than the move list's.
-          createElement('button', { type: 'button', className: 'mtg-btn', onClick: onNewGame }, 'New game'),
+        : createElement(
+            'div',
+            { className: 'mtg-toolbar' },
+            onNewGame === undefined
+              ? null
+              : // Chrome, not a legal move: the kernel did not enumerate this one, so
+                // it takes the button vocabulary rather than the move list's.
+                createElement(
+                  'button',
+                  { type: 'button', className: 'mtg-btn', onClick: onNewGame },
+                  'New game',
+                ),
+            onWatchReplay === undefined
+              ? null
+              : createElement(
+                  'button',
+                  { type: 'button', className: 'mtg-btn', onClick: onWatchReplay },
+                  'Watch Replay',
+                ),
+          ),
     ),
   );
 }

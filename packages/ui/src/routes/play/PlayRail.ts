@@ -58,6 +58,7 @@ import { ContextRail } from '../../panel/ContextRail';
 import type { RailSection } from '../../panel/ContextRail';
 import type { StackItem } from '../../board/StackZone';
 import { Card } from '../../card/Card';
+import { glanceCueReadout, glanceCuesFor } from '../../board/glance-cues';
 import { ReadCard } from './full-view';
 import { ManaPips } from '../../card/ManaPips';
 import type { InspectedCard } from './inspect';
@@ -304,6 +305,17 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
                 { className: 'mtg-rail-info__face' },
                 createElement(ReadCard, { key: inspected.key, inspected }),
               ),
+              inspected.faceDown === true
+                ? null
+                : glanceCueReadout(
+                    glanceCuesFor({
+                      card: inspected.card,
+                      zone: inspected.zone ?? 'play',
+                      art: inspected.art,
+                      lore: inspected.lore,
+                      gainedKeywords: inspected.gainedKeywords,
+                    }),
+                  ),
               props.ignore === undefined || props.ignore === null
                 ? null
                 : ignoreToggle(props.ignore, inspected.card.name),

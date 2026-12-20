@@ -370,6 +370,10 @@ export type CastingRestriction = z.infer<typeof CastingRestrictionSchema>;
 
 export const KickerSchema = z.strictObject({
   cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'a kicker cost cannot contain X' }),
+  /** CR 702.33a: optional second kicker cost for `Kicker {A} and/or {B}` cards (e.g. Archangel of Wrath, Battlemages, Volvers). */
+  secondCost: ManaCostSchema.refine((cost) => !cost.hasX, {
+    message: 'a kicker cost cannot contain X',
+  }).optional(),
   nonManaCost: z.strictObject({ tapMatching: TapMatchingSchema }).optional(),
   /** CR 702.33a: optional non-mana sacrifice kicker cost (e.g. Kicker—Sacrifice a creature). */
   sacrificeMatching: SacrificeMatchingSchema.optional(),

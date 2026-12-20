@@ -9,7 +9,7 @@
  * `null` is what the art slot turns into the labeled frame.
  */
 import { describe, expect, it } from 'vitest';
-import { basicLand, EXAMPLE_CARDS } from '@mtg/dsl';
+import { basicLand, EXAMPLE_CARDS, parseCard } from '@mtg/dsl';
 import {
   ART_MANIFEST_VERSION,
   artResolver,
@@ -171,5 +171,94 @@ describe('rotation is for basic lands only', () => {
 
     const resolveDirect = artResolver(withDirect.manifest);
     expect(resolveDirect(slcForest, 1)).toEqual({ src: 'art/direct-slc.png', alt: 'direct hit' });
+  });
+
+  it('resolves front/back DFC art in both unflipped and transformed states', () => {
+    const dfc = parseCard({
+      id: 'isd-182',
+      name: 'Gatstaf Shepherd',
+      rarity: 'uncommon',
+      set: { code: 'ISD', collectorNumber: 182 },
+      kind: 'creature',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      supertypes: [],
+      subtypes: ['Human', 'Werewolf'],
+      power: 2,
+      toughness: 2,
+      keywords: [],
+      effects: [],
+      abilities: [
+        { kind: 'activated', cost: { mana: { generic: 4, G: 1 } }, transformSelf: true, effects: [] },
+      ],
+      backFace: {
+        kind: 'creature',
+        name: 'Gatstaf Howler',
+        colors: ['G'],
+        supertypes: [],
+        subtypes: ['Werewolf'],
+        power: 3,
+        toughness: 3,
+        keywords: ['menace'],
+        effects: [],
+        abilities: [],
+      },
+    });
+    const backOnly = parseCard({
+      id: 'isd-182',
+      name: 'Gatstaf Howler',
+      rarity: 'uncommon',
+      set: { code: 'ISD', collectorNumber: 182 },
+      kind: 'creature',
+      manaCost: { G: 1 },
+      colors: ['G'],
+      supertypes: [],
+      subtypes: ['Werewolf'],
+      power: 3,
+      toughness: 3,
+      keywords: ['menace'],
+      effects: [],
+      abilities: [],
+    });
+    const parsed = readArtManifest(
+      {
+        formatVersion: ART_MANIFEST_VERSION,
+        art: {
+          'isd-182': [
+            {
+              href: 'sets/dka/art/front.jpg',
+              alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, front face',
+            },
+            {
+              href: 'sets/dka/art/back.jpg',
+              alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, back face',
+            },
+          ],
+        },
+      },
+      'art.json',
+    );
+    if (!parsed.ok) throw new Error(parsed.message);
+    const resolve = artResolver(parsed.manifest, 'official');
+    expect(resolve(dfc)).toEqual({
+      src: 'sets/dka/art/front.jpg',
+      alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, front face',
+      origin: 'official',
+      backArt: {
+        src: 'sets/dka/art/back.jpg',
+        alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, back face',
+        origin: 'official',
+      },
+    });
+    expect(resolve(backOnly)).toEqual({
+      src: 'sets/dka/art/back.jpg',
+      alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, back face',
+      origin: 'official',
+      backArt: {
+        src: 'sets/dka/art/front.jpg',
+        alt: 'Gatstaf Shepherd // Gatstaf Howler illustration, ISD #182, front face',
+        origin: 'official',
+      },
+    });
   });
 });

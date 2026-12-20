@@ -37,7 +37,7 @@ import { BASIC_LANDS, EXAMPLE_CARDS } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import { Battlefield } from '../../src/board/Battlefield';
 import { CARD_TRIM_MM } from '../../src/card/anatomy';
-import { cssNumber } from '../../src/styles/number';
+import { cssNumber } from '@mtg/render-spec';
 import { ROUTE_SCOPE_ATTRIBUTE } from '../../src/styles/tokens';
 import { GlobalStyles, uiStyleSheet } from '../../src/styles/index';
 

@@ -12,9 +12,9 @@ import {
   DEFAULT_PACKS_PER_SEAT,
   prepareDraftWithRoundSources,
   resolvePackSource,
-  runPreparedSeatedDraft,
+  runPreparedHumanDraft,
 } from './draft';
-import type { HumanDraftProgress } from './draft';
+import type { HumanDraftProgress, PreparedDraft } from './draft';
 import { DraftError } from './errors';
 import type { NativeDraftBotPolicy } from './native-draft-bot';
 import { createRng, nextBelow } from './rng';
@@ -35,6 +35,7 @@ export interface ChaosDraftOptions {
   readonly seats?: number;
   readonly weights?: CardScoreWeights;
   readonly botPolicy?: NativeDraftBotPolicy;
+  readonly ratingOverrides?: ReadonlyMap<string, number>;
   readonly humanSeat?: number;
   readonly picks?: readonly string[];
 }
@@ -98,14 +99,10 @@ export function pickRandomChaosPacks<T>(
   return shuffled;
 }
 
-/**
- * Replays a Chaos Draft pod where round `i` opens boosters from `packSets[i - 1]`
- * using that set's own `PackCollation` (or rarity recipe when uncollated).
- */
-export function runHumanChaosDraft(
+export function prepareChaosDraft(
   packSets: readonly ChaosPackSet[],
-  options: ChaosDraftOptions = {},
-): HumanDraftProgress {
+  options: Omit<ChaosDraftOptions, 'humanSeat' | 'picks'> = {},
+): PreparedDraft {
   if (packSets.length === 0) {
     throw new DraftError('a Chaos Draft requires at least one pack set');
   }
@@ -119,38 +116,27 @@ export function runHumanChaosDraft(
     });
   });
   const combined = combineChaosCards(packSets);
-  const prepared = prepareDraftWithRoundSources(combined, roundSources, {
+  return prepareDraftWithRoundSources(combined, roundSources, {
     seed: options.seed ?? DEFAULT_CHAOS_DRAFT_SEED,
     ...(options.seats === undefined ? {} : { seats: options.seats }),
     ...(options.weights === undefined ? {} : { weights: options.weights }),
     ...(options.botPolicy === undefined ? {} : { botPolicy: options.botPolicy }),
+    ...(options.ratingOverrides === undefined ? {} : { ratingOverrides: options.ratingOverrides }),
   });
-  const humanSeat = options.humanSeat ?? 0;
-  const picks = options.picks ?? [];
-  const progress = runPreparedSeatedDraft(prepared, {
-    humanSeats: [humanSeat],
-    picks: { [humanSeat]: picks },
+}
+
+/**
+ * Replays a Chaos Draft pod where round `i` opens boosters from `packSets[i - 1]`
+ * using that set's own `PackCollation` (or rarity recipe when uncollated).
+ */
+export function runHumanChaosDraft(
+  packSets: readonly ChaosPackSet[],
+  options: ChaosDraftOptions = {},
+): HumanDraftProgress {
+  const { humanSeat, picks, ...prepareOptions } = options;
+  const prepared = prepareChaosDraft(packSets, prepareOptions);
+  return runPreparedHumanDraft(prepared, {
+    ...(humanSeat === undefined ? {} : { humanSeat }),
+    ...(picks === undefined ? {} : { picks }),
   });
-  const owed = progress.owed[0];
-  return {
-    seed: progress.seed,
-    humanSeat,
-    picks,
-    seats: progress.seats,
-    rounds: progress.rounds,
-    directions: progress.directions,
-    ratings: progress.ratings,
-    botPolicy: progress.botPolicy,
-    nextPick:
-      owed === undefined
-        ? null
-        : {
-            round: owed.round,
-            pickNumber: owed.pickNumber,
-            packSize: owed.packSize,
-            openedBy: owed.openedBy,
-            cards: owed.cards,
-          },
-    result: progress.result,
-  };
 }

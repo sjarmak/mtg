@@ -67,7 +67,7 @@ import {
   outlineClipPath,
 } from '../card/anatomy';
 import { TYPE_BAND_NEVER, TYPE_BANDS } from '../card/type-line';
-import { cssNumber, MICRO_LABEL } from './number';
+import { cssNumber, MICRO_LABEL } from '@mtg/render-spec';
 import { COLOR_IDENTITIES } from './tokens';
 
 /**
@@ -770,6 +770,10 @@ const BOARD_FACE = `
   display: block;
   overflow: hidden; text-overflow: ellipsis;
 }
+.mtg-card[data-size='board'] .mtg-card__dfc {
+  font-size: clamp(0.45rem, 11cqw, 0.625rem);
+  line-height: 1;
+}
 /* The one field an ellipsis would falsify, so it is never given the chance:
    flex: none and no overflow rule, whatever the name and type line have to do.
    It is out of flow on this face (.mtg-card__stats below), so what this sizes is
@@ -1284,6 +1288,12 @@ const FACE = `
   font-weight: 700;
   line-height: var(--mtg-leading-tight);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mtg-card__dfc {
+  flex: none;
+  font-size: 0.72em;
+  line-height: 1;
+  opacity: 0.75;
 }
 /* The type line is the one printed field with no length limit — "Legendary
    Artifact Creature — Golem" — and it takes one line at every size rather than

@@ -66,9 +66,17 @@ import type { CardsLibrary, CardsLibrarySet, CardsSource } from '../routes/Cards
 import { useShelfPresence } from '../routes/play/built-decks';
 import { DeckRoute } from '../routes/DeckRoute';
 import type { DeckState } from '../routes/DeckRoute';
+import { DEFAULT_NATIVE_DRAFT_BOT_POLICY } from '@mtg/draft-export';
 import { DraftRoute } from '../routes/DraftRoute';
 import type { ChaosSetOption, ChaosSetsState, DraftSetState, LoadedChaosSet } from '../routes/DraftRoute';
-import { CHAOS_DRAFT_MODE, readChaosPacks } from '../routes/draft/params';
+import {
+  CHAOS_DRAFT_MODE,
+  SUPREME_DRAFT_MODE,
+  encodeChaosPacks,
+  encodePickLog,
+  readChaosPacks,
+} from '../routes/draft/params';
+import { clearDraftSession, readDraftSession } from '../routes/draft/draft-session';
 import { httpObservedBackend } from '../net/backend-gateway';
 import { useGatewayReadiness } from '../net/gateway-readiness';
 import { parsePrintedTokenPrintings, type PrintedTokenPrinting } from '@mtg/printed-card';
@@ -119,9 +127,17 @@ import type { LocalCheckpoint } from '../routes/play/local-checkpoint';
 import { forgeFormatId, movedPlaySource, playSources, resolvePlaySource } from '../routes/play/sources';
 import type { ForgeSource } from '../routes/play/sources';
 import { CuratedMomirRoute, useCompiledMomir } from '../routes/play/CuratedMomirRoute';
-import { compiledMomirName } from '../lab/compiled-momir';
+import { COMPILED_MOMIR_STEM, compiledMomirName } from '../lab/compiled-momir';
+import type { MomirVariant } from '../lab/compiled-momir';
 import { BattleBoxRoute, useCompiledBattleBox } from '../routes/play/BattleBoxRoute';
 import { battleBoxPresetChipName } from '../lab/battle-box';
+import { PlayLibrary } from '../routes/play/PlayLibrary';
+import type {
+  PlayLibraryDeviceSnapshot,
+  PlayLibraryLaunchTarget,
+  PlayLibraryResume,
+} from '../routes/play/play-library-model';
+import { readSealedSession } from '../routes/play/sealed-session';
 import { preconMatchRules } from '../routes/printed/precon-match';
 import { useTableServer } from '../net/invite';
 import { DEFAULT_TABLE_BASE } from '../routes/PlayRoute';
@@ -158,6 +174,15 @@ import { readReduction, reducedNoticeText } from '../lab/reduced-notice';
 import type { SetReduction } from '../lab/reduced-notice';
 import { readStagedCollation } from '../lab/staged-collation';
 import type { StagedCollation } from '../lab/staged-collation';
+import { safeFilenameStem, shareOrDownloadFile } from '../export-file';
+import {
+  exportEventLogJson,
+  exportSavedGameReplayJson,
+  listSavedGameRecords,
+  readSavedGameRecord,
+  reconstructSavedGameEventLog,
+  summarizeSavedGame,
+} from '../replay/saved-games';
 import { readSetIndex, selectedRow } from '../lab/set-index';
 import type { SetIndex, StagedSetRow } from '../lab/set-index';
 import { setDisplayName, setKindFact } from '../lab/set-label';
@@ -1065,20 +1090,20 @@ async function loadAnalysis(url: string): Promise<AnalysisRunsState> {
 }
 
 function useAnalysis(url: string | undefined): AnalysisRunsState {
-  const [state, setState] = useState<AnalysisRunsState>(
-    url === undefined ? { status: 'absent' } : { status: 'loading' },
-  );
+  const [read, setRead] = useState<{ readonly url: string; readonly state: AnalysisRunsState } | null>(null);
   useEffect(() => {
     if (url === undefined) return undefined;
     let live = true;
+    setRead({ url, state: { status: 'loading' } });
     void loadAnalysis(url).then((next) => {
-      if (live) setState(next);
+      if (live) setRead({ url, state: next });
     });
     return () => {
       live = false;
     };
   }, [url]);
-  return state;
+  if (url === undefined) return { status: 'absent' };
+  return read?.url === url ? read.state : { status: 'loading' };
 }
 
 /**
@@ -1240,6 +1265,9 @@ interface SetSources {
   readonly setUrl: string | undefined;
   readonly artUrl: string | undefined;
   readonly preconUrl: string | undefined;
+  readonly analysisUrl: string | undefined;
+  readonly replayUrl: string | undefined;
+  readonly calibrationUrl: string | undefined;
   /** True while the index is still loading, so nothing is fetched or dealt yet. */
   readonly pending: boolean;
   /** The selected row, or null when nothing indexed this page. */
@@ -1248,22 +1276,38 @@ interface SetSources {
 
 function setSources(index: SetIndexState, stem: string | null, props: LabAppProps): SetSources {
   if (index.status === 'loading') {
-    return { setUrl: undefined, artUrl: undefined, preconUrl: undefined, pending: true, row: null };
+    return {
+      setUrl: undefined,
+      artUrl: undefined,
+      preconUrl: undefined,
+      analysisUrl: undefined,
+      replayUrl: undefined,
+      calibrationUrl: undefined,
+      pending: true,
+      row: null,
+    };
   }
   if (index.status !== 'ready') {
     return {
       setUrl: props.setUrl,
       artUrl: props.artUrl,
       preconUrl: props.preconUrl,
+      analysisUrl: props.analysisUrl,
+      replayUrl: props.replayUrl,
+      calibrationUrl: props.calibrationUrl,
       pending: false,
       row: null,
     };
   }
   const row = selectedRow(index.index, stem);
+  const isDefault = row.stem === index.index.selected;
   return {
     setUrl: row.setUrl,
     artUrl: row.artUrl,
     preconUrl: row.preconUrl,
+    analysisUrl: row.analysisUrl ?? (isDefault ? props.analysisUrl : undefined),
+    replayUrl: row.replayUrl ?? (isDefault ? props.replayUrl : undefined),
+    calibrationUrl: row.calibrationUrl ?? props.calibrationUrl,
     pending: false,
     row,
   };
@@ -1481,7 +1525,6 @@ function useNativeConstructed(
 }
 
 export function LabApp(props: LabAppProps): ReactElement {
-  const analysis = useAnalysis(props.analysisUrl);
   const evidence = useEvidence(props.evidenceUrl);
   const setIndex = useSetIndex(props.setIndexUrl);
   const legacyCube = useLegacyCube(props.legacyCubeUrl, props.legacyCubeTokensUrl);
@@ -1766,7 +1809,11 @@ export function LabApp(props: LabAppProps): ReactElement {
                 })
               )
                 throw new Error(`This device could not save the ${nativeLabel} match.`);
-              const params = { ...sourceRouter.route.params, [NATIVE_MATCH_PARAM]: id };
+              const params: Record<string, string> = {
+                ...sourceRouter.route.params,
+                [NATIVE_MATCH_PARAM]: id,
+              };
+              delete params['autoplay'];
               const key = nativeMatchCheckpointKey(nativeSourceKey, id, deckIds, config.setup.seed);
               setNativeGame({
                 key: JSON.stringify([
@@ -1778,7 +1825,7 @@ export function LabApp(props: LabAppProps): ReactElement {
                 config,
                 checkpoint: { key, saved: null },
               });
-              sourceRouter.setParams({ [NATIVE_MATCH_PARAM]: id });
+              sourceRouter.setParams({ [NATIVE_MATCH_PARAM]: id, autoplay: '' });
               return;
             }
             const key = localCheckpointKey(nativeSourceKey, deckIds[0], deckIds[1], config.setup.seed);
@@ -1797,6 +1844,19 @@ export function LabApp(props: LabAppProps): ReactElement {
           },
         }
       : undefined;
+  const autoplayNative = sourceRouter.route.params['autoplay'] === '1';
+  useEffect(() => {
+    if (!autoplayNative || nativeLaunch === undefined || nativeMatchId !== undefined) return;
+    const available = nativeLaunch.availableDeckIds;
+    const deck0 =
+      yourNativeId !== undefined && available.includes(yourNativeId) ? yourNativeId : available[0];
+    const deck1 =
+      theirNativeId !== undefined && available.includes(theirNativeId)
+        ? theirNativeId
+        : (available.find((id) => id !== deck0) ?? deck0);
+    if (deck0 === undefined || deck1 === undefined) return;
+    nativeLaunch.onPlay([deck0, deck1]);
+  }, [autoplayNative, nativeLaunch, nativeMatchId, yourNativeId, theirNativeId]);
   // Asked once, here rather than in the cell, because the answer decides whether
   // the network column is live at all and the cell that would ask is the one the
   // answer draws (`../routes/play/OpponentChoice.ts` mounts the open column's
@@ -2010,9 +2070,19 @@ export function LabApp(props: LabAppProps): ReactElement {
     showsDefaultSet || dealtSetName === null || browsedSetName === null
       ? null
       : { belongsTo: dealtSetName, showing: browsedSetName };
-  const fetchedRunLog = useReplayLog(showsDefaultSet ? props.replayUrl : undefined);
-  const runLog: AnalysisLogState =
-    logSets === null || props.replayUrl === undefined ? fetchedRunLog : { status: 'elsewhere', ...logSets };
+  const fetchedAnalysis = useAnalysis(
+    cubeSelected || printed.selected || sources.pending ? undefined : sources.analysisUrl,
+  );
+  const analysis: AnalysisRunsState = sources.pending ? { status: 'loading' } : fetchedAnalysis;
+  const hasRowReplayUrl = sources.row?.replayUrl !== undefined;
+  const fetchedRunLog = useReplayLog(
+    cubeSelected || printed.selected || sources.pending ? undefined : sources.replayUrl,
+  );
+  const runLog: AnalysisLogState = sources.pending
+    ? { status: 'loading' }
+    : hasRowReplayUrl || logSets === null || props.replayUrl === undefined
+      ? fetchedRunLog
+      : { status: 'elsewhere', ...logSets };
 
   // The staged set when there is one, the example cards otherwise, so the Play
   // tab always has something to deal — but as a state, so the Play tab can tell
@@ -2097,7 +2167,7 @@ export function LabApp(props: LabAppProps): ReactElement {
       : source,
   );
   const calibration = useCalibration(
-    props.calibrationUrl,
+    sources.pending ? undefined : sources.calibrationUrl,
     stagedSet.code,
     stagedSet.fingerprint,
     stagedSet.state.status,
@@ -2384,6 +2454,14 @@ export function LabApp(props: LabAppProps): ReactElement {
           },
         },
         ...(router.route.params['seed'] === undefined ? {} : { seed: router.route.params['seed'] }),
+        ...(router.route.params['start'] === 'new' ||
+        router.route.params['start'] === 'pack-wars' ||
+        router.route.params['start'] === 'resume'
+          ? {
+              sealedStart: router.route.params['start'],
+              onClearSealedStart: () => router.setParams({ start: '' }),
+            }
+          : {}),
         ...(router.route.params['table'] === undefined ? {} : { table: router.route.params['table'] }),
         // `?room=` is the same kind of address one phase earlier: a seat in a
         // room, where both players cut a deck out of their own sealed pool
@@ -2423,6 +2501,14 @@ export function LabApp(props: LabAppProps): ReactElement {
         set: draftSet,
         params: {
           ...(router.route.params['seed'] === undefined ? {} : { seed: router.route.params['seed'] }),
+          ...(router.route.params['start'] === 'new' ||
+          router.route.params['start'] === 'pack-wars' ||
+          router.route.params['start'] === 'resume'
+            ? {
+                sealedStart: router.route.params['start'],
+                onClearSealedStart: () => router.setParams({ start: '' }),
+              }
+            : {}),
           ...(router.route.params['picks'] === undefined ? {} : { picks: router.route.params['picks'] }),
           ...(router.route.params['bot'] === undefined ? {} : { bot: router.route.params['bot'] }),
           ...(router.route.params['view'] === undefined ? {} : { view: router.route.params['view'] }),
@@ -2477,6 +2563,18 @@ export function LabApp(props: LabAppProps): ReactElement {
     // it as its `games` section. Both are four-state and neither is flattened.
     analysis: (router) => {
       const native = isNativeApp();
+      const localSet =
+        !cubeSelected && !printed.selected && stagedSet.state.status === 'ready'
+          ? {
+              code: stagedSet.code ?? sources.row?.code ?? 'SET',
+              name: playSetName ?? sources.row?.name ?? 'Set',
+              cards: stagedSet.state.cards,
+            }
+          : null;
+      const localGames = listSavedGameRecords(
+        subjectKey !== null && subjectKey !== '' ? { setCode: subjectKey } : undefined,
+      ).map(summarizeSavedGame);
+      const hasLocalFallback = localSet !== null || localGames.length > 0;
       const hasRuns = analysis.status === 'ready' && analysis.runs.length > 0;
       const hasOtherData =
         calibration.status === 'ready' || evidence.status === 'ready' || runLog.status === 'ready';
@@ -2488,7 +2586,7 @@ export function LabApp(props: LabAppProps): ReactElement {
         runLog.status === 'failed';
       const isLoading =
         analysis.status === 'loading' || calibration.status === 'loading' || evidence.status === 'loading';
-      if (!hasRuns && !hasOtherData && !hasFailure) {
+      if (!hasRuns && !hasOtherData && !hasFailure && !hasLocalFallback) {
         if (native) {
           return isLoading
             ? analysisEmptyPage('Reading set report…', 'One moment.')
@@ -2501,10 +2599,35 @@ export function LabApp(props: LabAppProps): ReactElement {
             : analysisEmptyPage('Nothing measured yet', WEB_ANALYSIS_HINT);
         }
       }
+      const localOptions = {
+        localSet,
+        localGames,
+        onWatchReplay: (id: string) => {
+          router.navigate({ mode: 'analysis', sub: 'replay', params: { saved: id } });
+        },
+      };
       const view =
         native && analysis.status !== 'loading'
-          ? analysisView(analysis, runLog, calibration, retune, evidence, subjectKey, NATIVE_ANALYSIS_HINT)
-          : analysisView(analysis, runLog, calibration, retune, evidence, subjectKey);
+          ? analysisView(
+              analysis,
+              runLog,
+              calibration,
+              retune,
+              evidence,
+              subjectKey,
+              NATIVE_ANALYSIS_HINT,
+              localOptions,
+            )
+          : analysisView(
+              analysis,
+              runLog,
+              calibration,
+              retune,
+              evidence,
+              subjectKey,
+              undefined,
+              localOptions,
+            );
       return view(router);
     },
     // `#/replay?game=&seq=` is the whole of where you are in a game: the frame
@@ -2512,36 +2635,81 @@ export function LabApp(props: LabAppProps): ReactElement {
     // decision is a link to the same decision tomorrow.
     replay: (router) => {
       const native = isNativeApp();
-      if (native && events.status === 'elsewhere') {
-        if (fetchedEvents.status === 'ready') {
-          return createElement(
-            'div',
-            { className: 'mtg-empty' },
-            createElement('span', { className: 'mtg-empty__title' }, 'The recorded game is of another set'),
-            createElement(
-              'span',
-              { className: 'mtg-empty__body' },
-              `The bundled recording is of ${events.belongsTo}, and this tab is showing ${events.showing}. Choose ${events.belongsTo} in the set picker to watch it.`,
-            ),
-          );
-        }
-        return createElement(ReplayViewer, {
-          state: { status: 'absent' },
-          route: router.route,
-          onSetParams: router.setParams,
-          sourceHint: NATIVE_REPLAY_HINT,
-          ...(artFor === null ? {} : { artFor }),
-        });
+      const savedSummaries = listSavedGameRecords().map(summarizeSavedGame);
+      const activeSavedId = router.route.params['saved'] ?? null;
+      const effectiveState: ReplayState =
+        reconstructedSavedReplay !== null
+          ? reconstructedSavedReplay
+          : native && events.status === 'elsewhere' && fetchedEvents.status !== 'ready'
+            ? { status: 'absent' }
+            : events;
+      const onSelectSaved = (id: string | null): void => {
+        setReplayExportNote(null);
+        router.setParams({ saved: id ?? '', game: '0', seq: '0' });
+      };
+      const onExportReplay =
+        effectiveState.status === 'ready'
+          ? (): void => {
+              const gameParam = Number.parseInt(router.route.params['game'] ?? '0', 10);
+              const gameIdx = Number.isInteger(gameParam) ? gameParam : 0;
+              const content =
+                savedRouteRecord !== null
+                  ? exportSavedGameReplayJson(savedRouteRecord)
+                  : exportEventLogJson(effectiveState.log, gameIdx);
+              const stem = safeFilenameStem(
+                savedRouteRecord !== null
+                  ? `${savedRouteRecord.setCode ?? 'game'}-${savedRouteRecord.format}-replay`
+                  : `${effectiveState.log.games[gameIdx]?.seed ?? 'replay'}-replay`,
+              );
+              const filename = `${stem}.json`;
+              void shareOrDownloadFile({
+                filename,
+                content,
+                mimeType: 'application/json',
+                title: 'Game Replay JSON',
+              }).then((outcome) => {
+                if (outcome === 'shared') setReplayExportNote(`Shared ${filename}`);
+                else if (outcome === 'downloaded') setReplayExportNote(`Downloaded ${filename}`);
+                else if (outcome === 'unavailable')
+                  setReplayExportNote('Export is not available in this browser.');
+              });
+            }
+          : undefined;
+
+      if (
+        reconstructedSavedReplay === null &&
+        native &&
+        events.status === 'elsewhere' &&
+        fetchedEvents.status === 'ready' &&
+        savedSummaries.length === 0
+      ) {
+        return createElement(
+          'div',
+          { className: 'mtg-empty' },
+          createElement('span', { className: 'mtg-empty__title' }, 'The recorded game is of another set'),
+          createElement(
+            'span',
+            { className: 'mtg-empty__body' },
+            `The bundled recording is of ${events.belongsTo}, and this tab is showing ${events.showing}. Choose ${events.belongsTo} in the set picker to watch it.`,
+          ),
+        );
       }
       return createElement(ReplayViewer, {
-        state: events,
+        state: effectiveState,
         route: router.route,
         onSetParams: router.setParams,
         ...(native ? { sourceHint: NATIVE_REPLAY_HINT } : {}),
-        // The same resolver the Play and Cards tabs get. Without it every face
-        // in a recorded game draws the labeled pending frame while the same
-        // permanent, live, is painted.
         ...(artFor === null ? {} : { artFor }),
+        ...(savedSummaries.length > 0
+          ? {
+              savedGames: savedSummaries,
+              selectedSavedId: activeSavedId === '' ? null : activeSavedId,
+              hasStagedLog: events.status === 'ready',
+              onSelectSaved,
+            }
+          : {}),
+        ...(onExportReplay === undefined ? {} : { onExportReplay }),
+        ...(replayExportNote === null ? {} : { exportNote: replayExportNote }),
       });
     },
     // The staged set rather than the example cards, so the tab shows the set
@@ -2646,6 +2814,241 @@ export function LabApp(props: LabAppProps): ReactElement {
     });
   };
 
+  const playLibraryView = (router: UiRouter): ReactElement => {
+    const snapshot: PlayLibraryDeviceSnapshot = {
+      stagedSets: setIndex.status === 'ready' ? setIndex.index.sets : [],
+      printedFormats: printedRows,
+      compiledMomir,
+      compiledBattleBox,
+      commanderTable: props.commanderTable ?? null,
+      hasLegacyCube: props.nativeOnly !== true && props.legacyCubeUrl !== undefined,
+      nativeOnly: props.nativeOnly === true,
+      lanAvailable: true,
+      qualifiedConstructedFormats: NATIVE_CONSTRUCTED_FORMATS,
+      fallbackCards:
+        stagedSet.state.status === 'ready' || stagedSet.state.status === 'absent'
+          ? stagedSet.state.cards
+          : props.cards,
+      fallbackSetReady: stagedSet.state.status === 'ready',
+      fallbackSetName: playSetName,
+      fallbackSetCode: sources.row?.code ?? stagedSet.code,
+      fallbackPrecons: precons.status === 'ready' ? precons.file : null,
+      draftSession: readDraftSession(),
+      sealedSession: readSealedSession(),
+      chaosStems: chaosOptions.map((option) => option.stem),
+    };
+    const launchFromLibrary = (target: PlayLibraryLaunchTarget, opponentChoice: 'bot' | 'lan'): void => {
+      switch (target.kind) {
+        case 'native-constructed':
+          router.navigate({
+            mode: 'play',
+            sub: 'constructed',
+            params: {
+              source: target.sourceStem,
+              deck: target.deckId,
+              [AGAINST_PARAM]: target.opponentDeckId,
+              ...(opponentChoice === 'lan'
+                ? { vs: 'lan' }
+                : {
+                    autoplay: '1',
+                    ...(target.seed === undefined ? {} : { seed: target.seed }),
+                  }),
+            },
+          });
+          return;
+        case 'precon':
+          router.navigate({
+            mode: 'play',
+            sub: 'constructed',
+            params: {
+              ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}),
+              deck: target.deckId,
+              [AGAINST_PARAM]: target.opponentDeckId,
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              ...(opponentChoice === 'lan' ? { vs: 'lan' } : {}),
+            },
+          });
+          return;
+        case 'draft':
+          if (opponentChoice === 'lan') {
+            router.navigate({
+              mode: 'play',
+              sub: 'draft',
+              params: { ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}), vs: 'lan' },
+            });
+            return;
+          }
+          clearDraftSession();
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: {
+              ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}),
+              seed: target.seed ?? newSeed('lab/draft'),
+              bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+            },
+          });
+          return;
+        case 'chaos-draft':
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: {
+              mode: CHAOS_DRAFT_MODE,
+              packs: encodeChaosPacks(target.packs),
+              seed: target.seed ?? newSeed('lab/chaos'),
+              bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+            },
+          });
+          return;
+        case 'supreme-draft':
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: {
+              ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}),
+              mode: SUPREME_DRAFT_MODE,
+              seed: target.seed ?? newSeed('lab/supreme'),
+              bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+            },
+          });
+          return;
+        case 'sealed':
+          router.navigate({
+            mode: 'play',
+            sub: 'sealed',
+            params: {
+              ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}),
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              ...(opponentChoice === 'lan' ? { vs: 'lan' } : { start: 'new' }),
+            },
+          });
+          return;
+        case 'pack-wars':
+          router.navigate({
+            mode: 'play',
+            sub: 'sealed',
+            params: {
+              ...(target.sourceStem.length > 0 ? { source: target.sourceStem } : {}),
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              start: 'pack-wars',
+            },
+          });
+          return;
+        case 'commander-1v1':
+          router.navigate({
+            mode: 'play',
+            sub: 'commander',
+            params: {
+              source: 'local-commander',
+              commander: target.commanderId,
+              seed: target.seed ?? newSeed('commander'),
+            },
+          });
+          return;
+        case 'printed-commander':
+          router.navigate({
+            mode: 'play',
+            sub: 'commander',
+            params: {
+              source: target.sourceStem,
+              deck: target.deckId,
+              [AGAINST_PARAM]: target.opponentDeckId,
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              ...(opponentChoice === 'lan' ? { vs: 'lan' } : {}),
+            },
+          });
+          return;
+        case 'momir':
+          router.navigate({
+            mode: 'play',
+            sub: 'momir',
+            params: {
+              source: COMPILED_MOMIR_STEM,
+              variant: target.variant,
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              start: '1',
+            },
+          });
+          return;
+        case 'battle-box':
+          router.navigate({
+            mode: 'play',
+            sub: 'battle-box',
+            params: {
+              source: target.presetId,
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              start: '1',
+            },
+          });
+          return;
+        case 'cube-draft':
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: {
+              source: LEGACY_CUBE_FORMAT,
+              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              ...(opponentChoice === 'lan' ? { vs: 'lan' } : {}),
+            },
+          });
+          return;
+        case 'unavailable':
+          return;
+      }
+    };
+    const resumeFromLibrary = (resume: PlayLibraryResume): void => {
+      switch (resume.target.kind) {
+        case 'native-match':
+          router.navigate({
+            mode: 'play',
+            sub: 'constructed',
+            params: {
+              source: resume.target.sourceStem,
+              deck: resume.target.deckId,
+              [AGAINST_PARAM]: resume.target.opponentDeckId,
+              [NATIVE_MATCH_PARAM]: resume.target.matchId,
+            },
+          });
+          return;
+        case 'draft-session': {
+          const savedDraft = readDraftSession();
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: {
+              ...(resume.target.sourceStem.length > 0 ? { source: resume.target.sourceStem } : {}),
+              ...(savedDraft === null
+                ? {}
+                : {
+                    seed: savedDraft.seed,
+                    picks: encodePickLog([...savedDraft.picks]),
+                    bot: savedDraft.botPolicy,
+                  }),
+            },
+          });
+          return;
+        }
+        case 'sealed-session':
+          router.navigate({
+            mode: 'play',
+            sub: 'sealed',
+            params: {
+              ...(resume.target.sourceStem.length > 0 ? { source: resume.target.sourceStem } : {}),
+              start: 'resume',
+            },
+          });
+          return;
+      }
+    };
+    return createElement(PlayLibrary, {
+      snapshot,
+      ...(chaosOptions.length > 0 ? { chaosOptions } : {}),
+      onLaunch: launchFromLibrary,
+      onResume: resumeFromLibrary,
+    });
+  };
+
   /**
    * Which body the Play page draws: the section's landing, or the thing the
    * section dealt.
@@ -2659,6 +3062,9 @@ export function LabApp(props: LabAppProps): ReactElement {
    */
   const playView = (router: UiRouter): ReactElement => {
     const sub = playSub(router.route);
+    if (sub === 'library' && !routeSeats(router.route)) {
+      return playLibraryView(router);
+    }
     const taken = routeTakesThePage(router.route);
     const localNativeGame = savedNativeGame ?? (nativeGame?.key === nativeGameKey ? nativeGame : null);
     if (nativeEligible && savedNativeGame?.older === true) {
@@ -2747,6 +3153,11 @@ export function LabApp(props: LabAppProps): ReactElement {
     }
     if (playSource.kind === 'compiled-momir') {
       const opponents = playOpponentProps(router);
+      const requestedVariant = router.route.params['variant'];
+      const initialVariant: MomirVariant | undefined =
+        requestedVariant === 'momir' || requestedVariant === 'mojho' || requestedVariant === 'mojhosto'
+          ? requestedVariant
+          : undefined;
       return compiledMomir === null
         ? momirNotice()
         : createElement(CuratedMomirRoute, {
@@ -2757,6 +3168,13 @@ export function LabApp(props: LabAppProps): ReactElement {
               : { stonehewerCards: compiledMomir.stonehewerCards }),
             name: compiledMomirName(compiledMomir),
             kind: 'compiled-momir',
+            ...(initialVariant === undefined ? {} : { initialVariant }),
+            ...(router.route.params['start'] === '1'
+              ? {
+                  autoStart: true,
+                  onExitAutoStart: () => router.setParams({ start: '', variant: '' }),
+                }
+              : {}),
             artFor: compiledMomirArtFor,
             sources: chipSources,
             selected: playSource.stem,
@@ -2773,6 +3191,12 @@ export function LabApp(props: LabAppProps): ReactElement {
         : createElement(BattleBoxRoute, {
             preset,
             lands: compiledBattleBox.lands,
+            ...(router.route.params['start'] === '1'
+              ? {
+                  autoStart: true,
+                  onExitAutoStart: () => router.setParams({ start: '' }),
+                }
+              : {}),
             artFor: compiledBattleBoxArtFor,
             sources: chipSources,
             selected: playSource.stem,
@@ -2839,6 +3263,30 @@ export function LabApp(props: LabAppProps): ReactElement {
         : body;
     return taken ? content : landingFrame(router, playSource, content, lanPlay === undefined);
   };
+
+  const [replayExportNote, setReplayExportNote] = useState<string | null>(null);
+  const savedRouteId =
+    sourceRouter.route.mode === 'analysis' && sourceRouter.route.sub === 'replay'
+      ? (sourceRouter.route.params['saved'] ?? null)
+      : null;
+  const savedRouteRecord = useMemo(
+    () => (savedRouteId === null || savedRouteId === '' ? null : readSavedGameRecord(savedRouteId)),
+    [savedRouteId],
+  );
+  const reconstructedSavedReplay: ReplayState | null = useMemo(() => {
+    if (savedRouteId === null || savedRouteId === '') return null;
+    if (savedRouteRecord === null) {
+      return { status: 'failed', message: `Saved game "${savedRouteId}" was not found on this device.` };
+    }
+    try {
+      return { status: 'ready', log: reconstructSavedGameEventLog(savedRouteRecord) };
+    } catch (cause: unknown) {
+      return {
+        status: 'failed',
+        message: `Could not reconstruct saved replay: ${cause instanceof Error ? cause.message : String(cause)}`,
+      };
+    }
+  }, [savedRouteId, savedRouteRecord]);
 
   // Which body a section draws.
   const views: UiViews = {

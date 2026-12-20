@@ -32,6 +32,8 @@ import { dslSampleHand, physicalSampleHand } from '../deck/builder-sample-hand';
 import type { SampleHandOpenRequest } from '../deck/SampleHandPanel';
 import { dslSwapCompare, physicalSwapCompare } from '../deck/builder-swap-compare';
 import type { AppliedDslSwap, AppliedPhysicalSwap } from '../deck/builder-swap-compare';
+import type { SwapCompareOpenRequest } from '../deck/SwapComparePanel';
+import { dslLastCuts, physicalLastCuts } from '../deck/LastCutsPanel';
 import { RoleCounts } from '../deck/RoleCounts';
 import type { PrintedCardRoles } from '@mtg/draft-export';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
@@ -1197,8 +1199,11 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
   const [selectedStrip, setSelectedStrip] = useState<Strip<PreparedPoolCard<CardType>> | null>(null);
   const [inspected, setInspected] = useState<PreparedPoolCard<CardType> | null>(null);
   const [sampleRequest, setSampleRequest] = useState<SampleHandOpenRequest | null>(null);
+  const [swapRequest, setSwapRequest] = useState<SwapCompareOpenRequest | null>(null);
   const inspectSeed = (seed: string, onThePlay: boolean): void =>
     setSampleRequest((current) => ({ seed, onThePlay, nonce: (current?.nonce ?? 0) + 1 }));
+  const compareSwapPair = (outId: string, inId: string): void =>
+    setSwapRequest((current) => ({ outId, inId, nonce: (current?.nonce ?? 0) + 1 }));
   // Which face of the inspected card is turned up; the front again for the next card.
   const [turned, setTurned] = useState<{ readonly physicalId: string; readonly index: number } | null>(null);
   useEffect((): (() => void) | undefined => {
@@ -1323,12 +1328,23 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
         }),
         printingOf === undefined
           ? null
+          : physicalLastCuts({
+              deck,
+              printingOf,
+              ...(presentation.ratingOf === undefined ? {} : { ratingOf: presentation.ratingOf }),
+              targetDeckSize: report.minimumDeckSize,
+              onApplySuggestion: props.onSuggest,
+              onCompareSwap: compareSwapPair,
+            }),
+        printingOf === undefined
+          ? null
           : physicalSwapCompare({
               deck,
               seed: props.seed,
               printingOf,
               ...(props.onApplySwap === undefined ? {} : { onApplySwap: props.onApplySwap }),
               onInspectSeed: inspectSeed,
+              openRequest: swapRequest,
             }),
         selection === null
           ? null
@@ -1455,8 +1471,11 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   const [selected, setSelected] = useState<Strip<number> | null>(null);
   const [inspected, setInspected] = useState<number | null>(null);
   const [sampleRequest, setSampleRequest] = useState<SampleHandOpenRequest | null>(null);
+  const [swapRequest, setSwapRequest] = useState<SwapCompareOpenRequest | null>(null);
   const inspectSeed = (seed: string, onThePlay: boolean): void =>
     setSampleRequest((current) => ({ seed, onThePlay, nonce: (current?.nonce ?? 0) + 1 }));
+  const compareSwapPair = (outId: string, inId: string): void =>
+    setSwapRequest((current) => ({ outId, inId, nonce: (current?.nonce ?? 0) + 1 }));
   // Every axis in both panes: a sealed pool is DSL cards, and a DSL card
   // carries a rarity. `offeredGroupings` is for the pane whose members cannot
   // answer that, which is a built artifact's over in `../DeckRoute.ts`.
@@ -1608,12 +1627,20 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
             )
           : null,
         dslSampleHand(deck.deck, props.seed, sampleRequest),
+        dslLastCuts({
+          build,
+          deck,
+          ...(generatedRatingOf === undefined ? {} : { ratingOf: generatedRatingOf }),
+          onApplySuggestion: props.onSuggest,
+          onCompareSwap: compareSwapPair,
+        }),
         dslSwapCompare({
           build,
           deck,
           seed: props.seed,
           ...(props.onApplySwap === undefined ? {} : { onApplySwap: props.onApplySwap }),
           onInspectSeed: inspectSeed,
+          openRequest: swapRequest,
         }),
         selection === null
           ? null

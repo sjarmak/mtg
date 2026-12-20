@@ -32,7 +32,7 @@
  */
 import { LOYALTY_SHIELD_FLAT } from '@mtg/render-spec';
 import { BOTTOM_NAV_REM } from './mobile';
-import { cssNumber } from './number';
+import { cssNumber } from '@mtg/render-spec';
 import { TOUCH_TARGET_PX } from './touch';
 
 /**

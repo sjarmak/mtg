@@ -170,6 +170,10 @@ export interface PlayChooserProps {
    * mount.
    */
   readonly landing?: number;
+  /** Optional direct-launch start for Sealed / Pack Wars / Resume when arriving from Browse. */
+  readonly sealedStart?: SealedStart['kind'];
+  /** Called when leaving a direct-launched Sealed / Pack Wars session. */
+  readonly onClearSealedStart?: () => void;
 }
 
 export const PLAY_DECKS_LABEL = 'Preconstructed decks';
@@ -226,6 +230,7 @@ function lanKind(sub: PlayFormat): LanKind | null {
       return 'room';
     case 'draft':
       return 'draft';
+    case 'library':
     case 'commander':
     case 'momir':
     case 'battle-box':
@@ -290,6 +295,7 @@ function botColumn(
       });
     case 'draft':
       return props.draft ?? null;
+    case 'library':
     case 'commander':
     case 'momir':
     case 'battle-box':
@@ -298,11 +304,20 @@ function botColumn(
 }
 
 export function PlayChooser(props: PlayChooserProps): ReactElement {
-  const [started, setStarted] = useState<SealedStart | null>(null);
+  const resume = useResume(props.set, props.collation, props.landing);
+  const resolveStart = useCallback(
+    (kind: SealedStart['kind'] | undefined): SealedStart | null => {
+      if (kind === undefined || props.sub !== 'sealed') return null;
+      if (kind === 'new') return { kind: 'new' };
+      if (kind === 'pack-wars') return { kind: 'pack-wars' };
+      return resume.kind === 'offer' ? resume.start : null;
+    },
+    [props.sub, resume],
+  );
+  const [started, setStarted] = useState<SealedStart | null>(() => resolveStart(props.sealedStart));
   const [playing, setPlaying] = useState(false);
   const [opponent, onOpponent] = useOpponent(props.opponent, props.onOpponent);
-  const resume = useResume(props.set, props.collation, props.landing);
-  const { onPlayingChange } = props;
+  const { onPlayingChange, onClearSealedStart } = props;
   // Stable across renders because `PreconGame` reads it in an effect dependency
   // list: a fresh function every render re-runs that effect every render.
   const report = useCallback(
@@ -312,6 +327,10 @@ export function PlayChooser(props: PlayChooserProps): ReactElement {
     },
     [onPlayingChange],
   );
+  useEffect(() => {
+    const next = resolveStart(props.sealedStart);
+    if (next !== null) setStarted((current) => current ?? next);
+  }, [props.sealedStart, resolveStart]);
   // The press of the mark, obeyed. `started` is the only thing between this
   // screen and the builder, so putting the screen back is putting it to null.
   const landing = props.landing;
@@ -325,7 +344,8 @@ export function PlayChooser(props: PlayChooserProps): ReactElement {
   const leaveSealed = useCallback((): void => {
     setStarted(null);
     report(false);
-  }, [report]);
+    onClearSealedStart?.();
+  }, [report, onClearSealedStart]);
   if (started !== null) return props.sealed(started, report, leaveSealed);
   return createElement(PlayLanding, {
     setKind: 'kernel',

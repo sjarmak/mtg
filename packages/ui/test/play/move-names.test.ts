@@ -561,6 +561,8 @@ function actionFacts(state: GameState, action: Action): string {
       return `payXReveal|${String(action.x)}`;
     case 'crewVehicle':
       return `crewVehicle|${fact(action.oid)}|${facts(action.crewOids)}`;
+    case 'saddleMount':
+      return `saddleMount|${fact(action.oid)}|${facts(action.saddleOids)}`;
     case 'chooseLinkedExileCreature':
       return `chooseLinkedExileCreature|${fact(action.oid)}`;
     case 'answerResolutionChoice':

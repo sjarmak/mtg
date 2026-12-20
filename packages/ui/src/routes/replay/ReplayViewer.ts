@@ -94,6 +94,23 @@ export type ReplayState =
    */
   | { readonly status: 'elsewhere'; readonly belongsTo: string; readonly showing: string };
 
+export interface SavedReplayEntry {
+  readonly id: string;
+  readonly seed: string;
+  readonly setCode: string | null;
+  readonly format: string;
+  readonly timestamp: string;
+  readonly status: 'saved' | 'finished';
+  readonly seats: readonly [
+    { readonly name: string; readonly deck: string },
+    { readonly name: string; readonly deck: string },
+  ];
+  readonly turns: number;
+  readonly decisions: number;
+  readonly winner: 0 | 1 | null;
+  readonly resultLabel: string;
+}
+
 export interface ReplayViewerProps {
   readonly state: ReplayState;
   readonly route: UiRoute;
@@ -112,6 +129,18 @@ export interface ReplayViewerProps {
    * illustration a permanent draws is settled in `./frame.ts`.
    */
   readonly artFor?: PositionArt;
+  /** Locally persisted saved and finished native-kernel games available offline. */
+  readonly savedGames?: readonly SavedReplayEntry[];
+  /** Currently selected saved game id, or null when viewing a staged log. */
+  readonly selectedSavedId?: string | null;
+  /** Whether a build-time staged log is also available beside saved games. */
+  readonly hasStagedLog?: boolean;
+  /** Called when the user picks a saved game (or null to return to the staged log). */
+  readonly onSelectSaved?: (id: string | null) => void;
+  /** Called when the user clicks "Export Replay" to download or share JSON. */
+  readonly onExportReplay?: () => void;
+  /** Brief status message after an export action. */
+  readonly exportNote?: string | null;
 }
 
 const DEFAULT_HINT =
@@ -130,6 +159,94 @@ function emptyState(title: string, body: string): ReactElement {
     { className: 'mtg-empty' },
     createElement('span', { className: 'mtg-empty__title' }, title),
     createElement('span', { className: 'mtg-empty__body' }, renderCopy(body)),
+  );
+}
+
+function savedGameLabel(entry: SavedReplayEntry): string {
+  const prefix = [entry.setCode ?? 'Custom', entry.format].join(' · ');
+  return `${prefix} — ${entry.seats[0].deck} vs ${entry.seats[1].deck} (${entry.resultLabel})`;
+}
+
+function savedGamesBar(
+  entries: readonly SavedReplayEntry[],
+  setFilter: string,
+  formatFilter: string,
+  selectedSavedId: string | null,
+  hasStagedLog: boolean,
+  onSetFilter: (value: string) => void,
+  onFormatFilter: (value: string) => void,
+  onSelect: (id: string | null) => void,
+): ReactElement {
+  const sets = [
+    ...new Set(entries.map((entry) => entry.setCode).filter((code): code is string => code !== null)),
+  ].sort();
+  const formats = [...new Set(entries.map((entry) => entry.format))].sort();
+  const filtered = entries.filter(
+    (entry) =>
+      (setFilter === '' || entry.setCode === setFilter) &&
+      (formatFilter === '' || entry.format === formatFilter),
+  );
+
+  return createElement(
+    'div',
+    { className: 'mtg-toolbar', 'aria-label': 'Saved and recent games' },
+    createElement(
+      'label',
+      { className: 'mtg-field' },
+      createElement('span', { className: 'mtg-field__label' }, 'Set'),
+      createElement(
+        'select',
+        {
+          className: 'mtg-select',
+          'aria-label': 'Filter saved games by set',
+          value: setFilter,
+          onChange: (event: { target: { value: string } }) => onSetFilter(event.target.value),
+        },
+        createElement('option', { key: 'all-sets', value: '' }, 'All sets'),
+        ...sets.map((code) => createElement('option', { key: code, value: code }, code)),
+      ),
+    ),
+    createElement(
+      'label',
+      { className: 'mtg-field' },
+      createElement('span', { className: 'mtg-field__label' }, 'Format'),
+      createElement(
+        'select',
+        {
+          className: 'mtg-select',
+          'aria-label': 'Filter saved games by format',
+          value: formatFilter,
+          onChange: (event: { target: { value: string } }) => onFormatFilter(event.target.value),
+        },
+        createElement('option', { key: 'all-formats', value: '' }, 'All formats'),
+        ...formats.map((format) => createElement('option', { key: format, value: format }, format)),
+      ),
+    ),
+    createElement(
+      'label',
+      { className: 'mtg-field' },
+      createElement('span', { className: 'mtg-field__label' }, 'Saved / Recent'),
+      createElement(
+        'select',
+        {
+          className: 'mtg-select',
+          'aria-label': 'Saved games',
+          value: selectedSavedId ?? '',
+          onChange: (event: { target: { value: string } }) => {
+            const picked = event.target.value;
+            onSelect(picked === '' ? null : picked);
+          },
+        },
+        createElement(
+          'option',
+          { key: 'staged', value: '' },
+          hasStagedLog ? 'Staged build-time log' : `Choose a saved game (${String(filtered.length)})`,
+        ),
+        ...filtered.map((entry) =>
+          createElement('option', { key: entry.id, value: entry.id }, savedGameLabel(entry)),
+        ),
+      ),
+    ),
   );
 }
 
@@ -174,7 +291,27 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
   const log = state.status === 'ready' ? state.log : null;
 
   const [playing, setPlaying] = useState(false);
+  const [setFilter, setSetFilter] = useState('');
+  const [formatFilter, setFormatFilter] = useState('');
   const rail = useRailCollapse();
+  const savedGames = props.savedGames ?? [];
+  const selectedSavedId = props.selectedSavedId ?? null;
+  const hasSavedBar = savedGames.length > 0 && props.onSelectSaved !== undefined;
+  const savedBar = hasSavedBar
+    ? savedGamesBar(
+        savedGames,
+        setFilter,
+        formatFilter,
+        selectedSavedId,
+        props.hasStagedLog ?? false,
+        setSetFilter,
+        setFormatFilter,
+        (id) => {
+          setPlaying(false);
+          props.onSelectSaved?.(id);
+        },
+      )
+    : null;
   const setParams = useRef(onSetParams);
   useEffect(() => {
     setParams.current = onSetParams;
@@ -238,21 +375,106 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
   const ceiling = useMemo(() => (game === null ? 20 : lifeCeilingOf(game)), [game]);
 
   if (log === null || game === null || names === null) {
-    switch (state.status) {
-      case 'loading':
-        return emptyState('Loading the replay', 'Reading the event log.');
-      case 'absent':
-        return emptyState('No replay recorded yet', hint);
-      case 'elsewhere':
-        return emptyState(
-          'The recorded game is of another set',
-          `This lab recorded a game of ${state.belongsTo}, and this tab is showing ${state.showing}. Choose ${state.belongsTo} in the set picker to watch it, or run \`npm run play\` on ${state.showing} to record a game of its own.`,
-        );
-      case 'failed':
-        return emptyState('That event log could not be read', state.message);
-      case 'ready':
-        return emptyState('That event log holds no games', hint);
-    }
+    const emptyBody = (() => {
+      switch (state.status) {
+        case 'loading':
+          return emptyState('Loading the replay', 'Reading the event log.');
+        case 'absent':
+          return emptyState('No replay recorded yet', hint);
+        case 'elsewhere':
+          return emptyState(
+            'The recorded game is of another set',
+            `This lab recorded a game of ${state.belongsTo}, and this tab is showing ${state.showing}. Choose ${state.belongsTo} in the set picker to watch it, or run \`npm run play\` on ${state.showing} to record a game of its own.`,
+          );
+        case 'failed':
+          return emptyState('That event log could not be read', state.message);
+        case 'ready':
+          return emptyState('That event log holds no games', hint);
+      }
+    })();
+    if (savedBar === null) return emptyBody;
+    const filteredSaved = savedGames.filter(
+      (entry) =>
+        (setFilter === '' || entry.setCode === setFilter) &&
+        (formatFilter === '' || entry.format === formatFilter),
+    );
+    return createElement(
+      'div',
+      { className: 'mtg-replay' },
+      savedBar,
+      filteredSaved.length === 0
+        ? emptyBody
+        : createElement(
+            'section',
+            { className: 'mtg-panel', 'aria-label': 'Saved games list' },
+            createElement(
+              'div',
+              { className: 'mtg-panel__head' },
+              createElement('span', { className: 'mtg-panel__title' }, 'Saved & recent games'),
+              createElement(
+                'span',
+                { className: 'mtg-panel__note' },
+                `${String(filteredSaved.length)} games`,
+              ),
+            ),
+            createElement(
+              'div',
+              { className: 'mtg-panel__body' },
+              createElement(
+                'div',
+                { className: 'mtg-scroll' },
+                createElement(
+                  'table',
+                  { className: 'mtg-table' },
+                  createElement(
+                    'thead',
+                    null,
+                    createElement(
+                      'tr',
+                      null,
+                      createElement('th', { key: 'set' }, 'Set'),
+                      createElement('th', { key: 'fmt' }, 'Format'),
+                      createElement('th', { key: 'match' }, 'Match'),
+                      createElement('th', { key: 'res' }, 'Result'),
+                      createElement('th', { key: 'act' }, 'Action'),
+                    ),
+                  ),
+                  createElement(
+                    'tbody',
+                    null,
+                    ...filteredSaved.map((entry) =>
+                      createElement(
+                        'tr',
+                        { key: entry.id },
+                        createElement('td', { key: 'set' }, entry.setCode ?? 'Custom'),
+                        createElement('td', { key: 'fmt' }, entry.format),
+                        createElement(
+                          'td',
+                          { key: 'match' },
+                          `${entry.seats[0].deck} vs ${entry.seats[1].deck}`,
+                        ),
+                        createElement('td', { key: 'res' }, entry.resultLabel),
+                        createElement(
+                          'td',
+                          { key: 'act' },
+                          createElement(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'mtg-btn',
+                              onClick: () => props.onSelectSaved?.(entry.id),
+                            },
+                            'Watch Replay',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+    );
   }
   const step = game.steps[seq];
   if (step === undefined) {
@@ -277,6 +499,16 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
       describeResult(game.result, names),
     ),
     createElement('span', { className: 'mtg-toolbar__spacer' }),
+    props.exportNote === null || props.exportNote === undefined
+      ? null
+      : createElement('span', { className: 'mtg-page-note', role: 'status' }, props.exportNote),
+    props.onExportReplay === undefined
+      ? null
+      : createElement(
+          'button',
+          { type: 'button', className: 'mtg-btn', onClick: props.onExportReplay },
+          'Export Replay',
+        ),
     // The file the log came from and the name of the game it holds, folded
     // shut. Both were printed in full beside the transport, which put a
     // filename and a seed in the chrome of a surface whose subject is a game.
@@ -349,6 +581,7 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
       'data-replay-game': String(gameIndex),
       'data-replay-seq': String(seq),
     },
+    savedBar,
     head,
     transport,
     caption,

@@ -16,7 +16,7 @@ import { CANONICAL_BASIC_NAMES } from '@mtg/limited';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import type { SealedBuild } from '../play/sealed';
 import { SwapComparePanel } from './SwapComparePanel';
-import type { SwapInOption, SwapOutOption } from './SwapComparePanel';
+import type { SwapCompareOpenRequest, SwapInOption, SwapOutOption } from './SwapComparePanel';
 import { dslSwapFacts, printedSwapFacts } from './swap-compare';
 import type { SwapCardFacts } from './swap-compare';
 
@@ -97,6 +97,7 @@ export interface DslSwapCompareProps {
   readonly seed: string;
   readonly onApplySwap?: (swap: AppliedDslSwap) => void;
   readonly onInspectSeed?: (seed: string, onThePlay: boolean) => void;
+  readonly openRequest?: SwapCompareOpenRequest | null;
 }
 
 /** Swap comparator for a kernel Sealed/Draft build. */
@@ -230,6 +231,7 @@ export function dslSwapCompare(props: DslSwapCompareProps): ReactElement {
             props.onApplySwap?.({ out, in: incoming });
           },
     onInspectSeed: props.onInspectSeed,
+    ...(props.openRequest === undefined ? {} : { openRequest: props.openRequest }),
   });
 }
 
@@ -239,6 +241,7 @@ export interface PhysicalSwapCompareProps<CardType> {
   readonly printingOf: (card: CardType) => PrintedCardCatalogEntry;
   readonly onApplySwap?: (swap: AppliedPhysicalSwap) => void;
   readonly onInspectSeed?: (seed: string, onThePlay: boolean) => void;
+  readonly openRequest?: SwapCompareOpenRequest | null;
 }
 
 /** Swap comparator for a physical Limited build (printed Sealed/Draft/Cube). */
@@ -337,5 +340,6 @@ export function physicalSwapCompare<CardType>(props: PhysicalSwapCompareProps<Ca
             props.onApplySwap?.({ out, in: incoming });
           },
     onInspectSeed: props.onInspectSeed,
+    ...(props.openRequest === undefined ? {} : { openRequest: props.openRequest }),
   });
 }

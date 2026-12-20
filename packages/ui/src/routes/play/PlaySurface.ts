@@ -151,7 +151,7 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
         );
   function inspectInRail(event: { target: unknown; currentTarget: unknown }): void {
     if (inspectedKey(event.target) === null) return;
-    props.table.selection.dismiss();
+    if (props.table.selection.targeting === null) props.table.selection.dismiss();
     rail.expand();
     inspection.onInspect(event);
     if (coarse) {

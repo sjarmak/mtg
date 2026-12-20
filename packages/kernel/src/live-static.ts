@@ -319,6 +319,22 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
       const opp = opponentOf(controllerOf(state, source));
       return (state.turn.discardedThisTurn ?? []).some((entry) => entry.player === opp);
     }
+    case 'sourceIsSaddled': {
+      const obj = lookupObject(state.objects, source);
+      return obj?.saddledThisTurn === true;
+    }
+    case 'kickedWithBranch': {
+      const obj = lookupObject(state.objects, source);
+      if (obj === undefined) return false;
+      if (condition.branch === 'twice') {
+        return obj.kickerBranch === 'both' || (obj.kicked ?? 0) >= 2;
+      }
+      if (obj.kickerBranch === 'both') return true;
+      if (condition.branch === 'first') {
+        return obj.kickerBranch === 'first' || (obj.kickerBranch === undefined && (obj.kicked ?? 0) >= 1);
+      }
+      return obj.kickerBranch === 'second';
+    }
     case 'noCreatureDiedThisTurn':
       return (
         !(state.turn.battlefieldDeparturesThisTurn ?? []).some((d) => d.creature && d.died) &&

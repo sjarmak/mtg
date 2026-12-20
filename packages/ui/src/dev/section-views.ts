@@ -36,7 +36,7 @@ export function playSub(route: UiRoute): PlayFormat {
  * rules variant rather than by the page.
  */
 export function playPrintedPage(sub: PlayFormat): PrintedPage {
-  return sub === 'momir' || sub === 'battle-box' ? 'constructed' : sub;
+  return sub === 'library' || sub === 'momir' || sub === 'battle-box' ? 'constructed' : sub;
 }
 
 export interface PlayOpponentProps {

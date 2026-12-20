@@ -36,7 +36,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as anatomy from '../src/card/anatomy';
-import { cssBlock, cssNumber, cssSelector } from '../src/styles/number';
+import { cssBlock, cssNumber, cssSelector } from '@mtg/render-spec';
 import { uiStyleSheet } from '../src/styles/index';
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');

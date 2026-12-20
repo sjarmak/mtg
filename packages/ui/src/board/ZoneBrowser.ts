@@ -174,6 +174,26 @@ export function ZoneBrowser(props: ZoneBrowserProps): ReactElement {
             ref: (node: unknown): void => {
               dialog.current = node as ZoneDialog | null;
             },
+            onKeyDown: (event: {
+              readonly key?: string;
+              preventDefault?: () => void;
+              stopPropagation?: () => void;
+            }): void => {
+              if (event.key !== 'Escape') return;
+              // Never let Escape inside a zone browser escape to PlayView and clear an active cast/target choice.
+              event.stopPropagation?.();
+              if (actionKey !== null) {
+                event.preventDefault?.();
+                setActionKey(null);
+                return;
+              }
+              if (inspectExpanded) {
+                event.preventDefault?.();
+                setInspectExpanded(false);
+                return;
+              }
+              close();
+            },
             onCancel: (event: { preventDefault: () => void }): void => {
               if (actionKey !== null) {
                 event.preventDefault();

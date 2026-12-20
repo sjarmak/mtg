@@ -114,6 +114,7 @@ const ACTION_TYPE_SET = {
   payEnergy: true,
   payXReveal: true,
   crewVehicle: true,
+  saddleMount: true,
   chooseLinkedExileCreature: true,
   chooseTopLibraryPile: true,
   chooseTriggerMode: true,

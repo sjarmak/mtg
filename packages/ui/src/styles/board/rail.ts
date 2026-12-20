@@ -86,7 +86,7 @@
  * an opened one is floored, capped at the same 30% a rail block was, and scrolls
  * inside itself, so a forty-card graveyard cannot push a pod off the mat.
  */
-import { cssNumber } from '../number';
+import { cssNumber } from '@mtg/render-spec';
 import { TOUCH_TARGET_PX, WCAG_TARGET_PX } from '../touch';
 import { PHONE_MAX_REM, PLAY, TABLE } from './geometry';
 
@@ -569,6 +569,30 @@ ${TABLE} .mtg-rail--play > .mtg-rail__body > .mtg-rail__empty { padding: var(--m
 /* Over your own face-down card in the reader: which of its two faces this is
    (../../routes/play/PlayRail.ts, issue 354). */
 .mtg-rail-info__note { margin: 0; padding: var(--mtg-space-2) var(--mtg-space-2) 0; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted); }
+.mtg-rail-cues {
+  margin: var(--mtg-space-1) 0 0;
+  padding: 0 var(--mtg-space-2);
+  list-style: none;
+  display: grid;
+  gap: var(--mtg-space-1);
+}
+.mtg-rail-cues__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mtg-space-1);
+  padding: var(--mtg-space-1);
+  border: 1px solid var(--mtg-line);
+  border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-surface-inset);
+  font-size: var(--mtg-text-xs);
+}
+.mtg-rail-cues__badge {
+  flex: none;
+}
+.mtg-rail-cues__label {
+  color: var(--mtg-ink);
+  line-height: 1.3;
+}
 .mtg-rail-stack { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--mtg-space-1); }
 /* Top-first down the column, which is resolution order: the entry that resolves
    next is the one at the top of the box, matching the strip on the seam and the

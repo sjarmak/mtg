@@ -490,6 +490,12 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return 'Start your engines!';
     case 'decayed':
       return 'Decayed';
+    case 'madness':
+      return `Madness:${forgeManaCost(ability.cost)}`;
+    case 'disturb':
+      return `Disturb:${forgeManaCost(ability.cost)}`;
+    case 'saddle':
+      return `Saddle:${String(ability.power)}`;
   }
 }
 

@@ -95,7 +95,7 @@ describe('parseHash', () => {
     expect(parseHash('#/').mode).toBe(DEFAULT_MODE);
     expect(parseHash('#/nonsense').mode).toBe(DEFAULT_MODE);
     expect(parseHash('#/cards/extra/segments')).toEqual(routeAt('cards', 'gallery'));
-    expect(parseHash('#/play/nonsense')).toEqual(routeAt('play', 'constructed'));
+    expect(parseHash('#/play/nonsense')).toEqual(routeAt('play', 'library'));
   });
 
   it('reads params and tolerates a missing hash marker', () => {
@@ -125,8 +125,8 @@ describe('parseHash', () => {
     expect(parseHash('#/design')).toEqual(routeAt('customize', 'sets'));
     expect(parseHash('#/sets')).toEqual(routeAt('customize', 'sets'));
     expect(parseHash('#/replay?game=g')).toEqual(routeAt('analysis', 'replay', { game: 'g' }));
-    expect(parseHash('#/home')).toEqual(routeAt('play', 'constructed'));
-    expect(parseHash('#/more')).toEqual(routeAt('play', 'constructed'));
+    expect(parseHash('#/home')).toEqual(routeAt('play', 'library'));
+    expect(parseHash('#/more')).toEqual(routeAt('play', 'library'));
   });
 
   // And reads them only. An alias that round-trips is a second name for a
@@ -216,7 +216,7 @@ describe('App', () => {
       }),
     );
     await waitFor(() => {
-      expect(screen.getByText('play:constructed')).toBeTruthy();
+      expect(screen.getByText('play:library')).toBeTruthy();
     });
     expect(screen.getByText('the flagship set')).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'View mode' });
@@ -362,7 +362,7 @@ describe('moving between sections', () => {
     setHash('#/play?source=tgr');
     render(h(App, { views: COUNTED }));
     await waitFor(() => {
-      expect(screen.getByText('landing:0 at constructed')).toBeTruthy();
+      expect(screen.getByText('landing:0 at library')).toBeTruthy();
     });
     fireEvent.click(screen.getByRole('button', { name: 'to draft' }));
     await waitFor(() => {
@@ -371,7 +371,7 @@ describe('moving between sections', () => {
     expect(currentHash()).toBe('#/play/draft?source=tgr');
     fireEvent.click(screen.getByRole('button', { name: 'land' }));
     await waitFor(() => {
-      expect(screen.getByText('landing:1 at constructed')).toBeTruthy();
+      expect(screen.getByText('landing:1 at library')).toBeTruthy();
     });
     expect(currentHash()).toBe('#/play?source=tgr');
   });

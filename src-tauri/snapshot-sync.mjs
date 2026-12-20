@@ -9,9 +9,8 @@
  *   npm run native:snapshot:pull [-- --snapshot <dir>] [--tag snapshot-latest]
  *   npm run native:snapshot:push [-- --snapshot <dir>] [--tag snapshot-latest]
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { createHash } from 'node:crypto';
 import process from 'node:process';
 import {
   existsSync,
@@ -26,6 +25,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { ensureGhAuthenticated, runStream, sha256File } from './lib/sync.mjs';
 
 const GH_REPO = 'sjarmak/mtg-lab';
 const DEFAULT_TAG = 'snapshot-latest';
@@ -45,31 +45,6 @@ Options:
   --tag <tag>       GitHub Release tag (default: snapshot-latest)
   -h, --help        Show this help text`;
 
-function sha256File(path) {
-  const hash = createHash('sha256');
-  hash.update(readFileSync(path));
-  return hash.digest('hex');
-}
-
-function runStream(cmd, args, opts = {}) {
-  const res = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
-  if (res.error) throw res.error;
-  if (res.status !== 0) {
-    throw new Error(`${cmd} ${args.join(' ')} exited with code ${String(res.status)}`);
-  }
-}
-
-function ensureGhAuthenticated() {
-  try {
-    execFileSync('gh', ['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch (err) {
-    throw new Error(
-      `GitHub CLI (gh) must be installed and authenticated to access ${GH_REPO}: run \`gh auth login\``,
-      { cause: err },
-    );
-  }
-}
-
 function pushSnapshot(snapshotDir, tag) {
   const manifestPath = join(snapshotDir, 'assets.json');
   const resourcesPath = join(snapshotDir, 'resources');
@@ -78,7 +53,7 @@ function pushSnapshot(snapshotDir, tag) {
       `Snapshot is incomplete at ${snapshotDir} (need assets.json and resources/). Run \`npm run native:ios:localize-art -- --snapshot "${snapshotDir}"\` first.`,
     );
   }
-  ensureGhAuthenticated();
+  ensureGhAuthenticated(GH_REPO);
 
   const workTmp = mkdtempSync(join(tmpdir(), 'taproom-snap-push-'));
   try {
@@ -119,7 +94,7 @@ function pushSnapshot(snapshotDir, tag) {
 }
 
 function pullSnapshot(snapshotDir, tag) {
-  ensureGhAuthenticated();
+  ensureGhAuthenticated(GH_REPO);
   const workTmp = mkdtempSync(join(tmpdir(), 'taproom-snap-pull-'));
   try {
     console.log(`Downloading ${TARBALL_NAME} from ${GH_REPO} release "${tag}"...`);

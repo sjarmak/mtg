@@ -1,6 +1,8 @@
 /** A finished draft pool through the existing manual builder and Play table. */
-import { createElement, useCallback, useMemo, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
+import { z } from 'zod';
+import { COLORS } from '@mtg/dsl';
 import type { Card, Color } from '@mtg/dsl';
 import type { PackCollation } from '@mtg/deckbuild';
 import { buildDeck, buildFromSpells, spellCount } from '@mtg/deckbuild';
@@ -26,6 +28,7 @@ import {
 } from '../play/sealed';
 import type { SealedBuild, SealedSwap } from '../play/sealed';
 import { useEditHistory } from '../deck/edit-history';
+import { readStored, writeStored } from '../deck/local-store';
 import type { PlayConfig } from '../play/use-session';
 import { dslPresentation, useGeneratedRatingOf } from './DraftPack';
 import { DraftReview, REVIEW_PICKS_LABEL } from './DraftReview';
@@ -69,6 +72,85 @@ export function kernelSplitKey(seed: string): string {
   return `kernel:${seed}`;
 }
 
+export function draftBuildStorageKey(seed: string): string {
+  return `mtg.draft.build:${kernelSplitKey(seed)}`;
+}
+
+const StoredDraftBasicsSchema = z
+  .object({
+    W: z.number().int().min(0),
+    U: z.number().int().min(0),
+    B: z.number().int().min(0),
+    R: z.number().int().min(0),
+    G: z.number().int().min(0),
+  })
+  .partial()
+  .strict();
+
+const StoredDraftBuildSchema = z.object({
+  version: z.literal(1),
+  poolIds: z.array(z.string()),
+  chosen: z.array(z.number().int().min(0)),
+  basics: StoredDraftBasicsSchema.nullable(),
+});
+
+function hasMatchingPoolIds(pool: readonly Card[], storedIds: readonly string[]): boolean {
+  return pool.length === storedIds.length && pool.every((card, index) => card.id === storedIds[index]);
+}
+
+function readStoredDraftBuild(seed: string, pool: readonly Card[], set: readonly Card[]): SealedBuild | null {
+  const raw = readStored(draftBuildStorageKey(seed));
+  if (raw === null) return null;
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = StoredDraftBuildSchema.safeParse(parsedJson);
+  if (!parsed.success || !hasMatchingPoolIds(pool, parsed.data.poolIds)) return null;
+  const seen = new Set<number>();
+  const chosen: number[] = [];
+  for (const index of parsed.data.chosen) {
+    if (index < 0 || index >= pool.length || seen.has(index)) return null;
+    seen.add(index);
+    chosen.push(index);
+  }
+  const basics =
+    parsed.data.basics === null
+      ? null
+      : (Object.fromEntries(COLORS.map((color) => [color, parsed.data.basics![color] ?? 0])) as Record<
+          Color,
+          number
+        >);
+  return { pool, chosen, basics, set, foils: null };
+}
+
+function persistDraftBuild(seed: string, build: SealedBuild): void {
+  writeStored(
+    draftBuildStorageKey(seed),
+    JSON.stringify({
+      version: 1,
+      poolIds: build.pool.map((card) => card.id),
+      chosen: build.chosen,
+      basics: build.basics,
+    }),
+  );
+}
+
+function buildDraftGameUtilities(onRematch: () => void, onReturnToBuilder: () => void): ReactElement {
+  return createElement(
+    Fragment,
+    null,
+    createElement('button', { type: 'button', className: 'mtg-btn', onClick: onRematch }, 'Rematch'),
+    createElement(
+      'button',
+      { type: 'button', className: 'mtg-btn', onClick: onReturnToBuilder },
+      'Back to draft deckbuilding',
+    ),
+  );
+}
+
 function seatPool(draft: HumanDraftProgress, seat: number): readonly Card[] {
   const found = draft.seats[seat];
   if (found === undefined) throw new Error(`the draft has no seat ${String(seat)}`);
@@ -102,6 +184,8 @@ export function legalBotDraftDeck(
 
 function initialBuild(draft: HumanDraftProgress, set: readonly Card[]): SealedBuild {
   const pool = seatPool(draft, draft.humanSeat);
+  const restored = readStoredDraftBuild(draft.seed, pool, set);
+  if (restored !== null) return restored;
   // A drafted pool is a seat's picks rather than a pack of dealt slots: the
   // draft loop hands back cards and keeps no record of which sheet each pick
   // came off. So this build declines the question the way a remote room's does.
@@ -123,13 +207,11 @@ export function DraftGame(props: DraftGameProps): ReactElement {
   const { value: build, edit: setBuild } = history;
   const [playing, setPlaying] = useState<PlayConfig | null>(null);
   const gameCountRef = useRef(0);
+  const opponentDeckRef = useRef<{ readonly key: string; readonly deck: readonly Card[] } | null>(null);
   const deck = useMemo(() => deckFor(build), [build]);
-  const opponentSeat = props.draft.seats.find((seat) => seat.seat !== props.draft.humanSeat);
-  if (opponentSeat === undefined) throw new Error('the draft has no bot seat');
-  const opponentDeck = useMemo(
-    () => legalBotDraftDeck(draftedPool(opponentSeat), props.set),
-    [opponentSeat, props.set],
-  );
+  useEffect(() => {
+    persistDraftBuild(props.draft.seed, build);
+  }, [props.draft.seed, build.chosen, build.basics, build]);
 
   const onToggle = useCallback(
     (index: number): void => setBuild((current) => toggle(current, index)),
@@ -146,7 +228,12 @@ export function DraftGame(props: DraftGameProps): ReactElement {
   );
   const onSuggestBasics = useCallback((): void => setBuild(resuggestBasics), [setBuild]);
   const ratingOf = useGeneratedRatingOf(props.set);
+  const hasReview = useMemo(
+    () => (props.draft.seats[props.draft.humanSeat]?.picks ?? []).some((pick) => pick.offered !== undefined),
+    [props.draft],
+  );
   const reviewRows = useMemo(() => {
+    if (props.reviewing !== true) return null;
     const inputs = reviewInputsOf(props.draft.seats[props.draft.humanSeat]?.picks ?? []);
     return inputs === null
       ? null
@@ -154,18 +241,29 @@ export function DraftGame(props: DraftGameProps): ReactElement {
           ...(ratingOf === undefined ? {} : { ratingOf }),
           rarityOf: (card) => card.rarity,
         });
-  }, [props.draft, ratingOf]);
+  }, [props.reviewing, props.draft, ratingOf]);
   const onPlay = useCallback((): void => {
+    const cacheKey = props.draft.seed;
+    let botDeck: readonly Card[];
+    if (opponentDeckRef.current !== null && opponentDeckRef.current.key === cacheKey) {
+      botDeck = opponentDeckRef.current.deck;
+    } else {
+      const opponentSeat = props.draft.seats.find((seat) => seat.seat !== props.draft.humanSeat);
+      if (opponentSeat === undefined) throw new Error('the draft has no bot seat');
+      botDeck = legalBotDraftDeck(draftedPool(opponentSeat), props.set);
+      opponentDeckRef.current = { key: cacheKey, deck: botDeck };
+    }
     gameCountRef.current += 1;
     const round = gameCountRef.current;
     const seed =
       round === 1
         ? `${props.draft.seed}/game`
         : `${props.draft.seed}/game-${String(round)}-${Date.now().toString(36)}`;
-    setPlaying(dealDraftGame(deck.deck, opponentDeck, { seed, opponent: opponent.kind }).config);
-  }, [deck.deck, opponentDeck, props.draft.seed, opponent.kind]);
+    setPlaying(dealDraftGame(deck.deck, botDeck, { seed, opponent: opponent.kind }).config);
+  }, [deck.deck, props.draft, props.set, opponent.kind]);
 
   if (playing !== null) {
+    const controls = buildDraftGameUtilities(onPlay, (): void => setPlaying(null));
     return createElement(
       'div',
       { className: 'mtg-play-route' },
@@ -173,11 +271,8 @@ export function DraftGame(props: DraftGameProps): ReactElement {
         config: playing,
         report: gameplayReport('draft'),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-        toolbar: createElement(
-          'button',
-          { type: 'button', className: 'mtg-btn', onClick: (): void => setPlaying(null) },
-          'Back to draft deckbuilding',
-        ),
+        toolbar: controls,
+        gameUtilities: controls,
       }),
     );
   }
@@ -219,7 +314,7 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     source: 'draft',
     // A draft whose picks kept their packs can be read back. Older picks built
     // without one (`DraftPick.offered`) simply offer no review.
-    ...(reviewRows === null || onReview === undefined
+    ...(!hasReview || onReview === undefined
       ? {}
       : {
           // The builder's host-chrome box rather than its toolbar, which is the
@@ -254,6 +349,8 @@ export interface SupremeDraftGameProps {
 
 function initialSupremeBuild(supreme: SupremeDraftProgress, set: readonly Card[]): SealedBuild {
   const pool = supreme.pool;
+  const restored = readStoredDraftBuild(supreme.seed, pool, set);
+  if (restored !== null) return restored;
   const split = mainDeckPositions(
     kernelSplitKey(supreme.seed),
     pool.map((card) => card.id),
@@ -271,16 +368,11 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
   const { value: build, edit: setBuild } = history;
   const [playing, setPlaying] = useState<PlayConfig | null>(null);
   const gameCountRef = useRef(0);
+  const opponentDeckRef = useRef<{ readonly key: string; readonly deck: readonly Card[] } | null>(null);
   const deck = useMemo(() => deckFor(build), [build]);
-  const opponentDeck = useMemo(() => {
-    const botPool = runSupremeDraftBot(props.set, {
-      seed: `${props.supreme.seed}/opponent`,
-      packs: props.supreme.totalPacks,
-      picksPerPack: props.supreme.picksPerPack,
-      ...(props.collation === undefined ? {} : { collation: props.collation }),
-    });
-    return legalBotDraftDeck(botPool, props.set);
-  }, [props.set, props.supreme.seed, props.supreme.totalPacks, props.supreme.picksPerPack, props.collation]);
+  useEffect(() => {
+    persistDraftBuild(props.supreme.seed, build);
+  }, [props.supreme.seed, build.chosen, build.basics, build]);
 
   const onToggle = useCallback(
     (index: number): void => setBuild((current) => toggle(current, index)),
@@ -297,7 +389,12 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
   );
   const onSuggestBasics = useCallback((): void => setBuild(resuggestBasics), [setBuild]);
   const ratingOf = useGeneratedRatingOf(props.set);
+  const hasReview = useMemo(
+    () => (props.supreme.picked as readonly DraftPick[]).some((pick) => pick.offered !== undefined),
+    [props.supreme.picked],
+  );
   const reviewRows = useMemo(() => {
+    if (props.reviewing !== true) return null;
     const inputs = reviewInputsOf(props.supreme.picked as readonly DraftPick[]);
     return inputs === null
       ? null
@@ -305,18 +402,41 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
           ...(ratingOf === undefined ? {} : { ratingOf }),
           rarityOf: (card) => card.rarity,
         });
-  }, [props.supreme.picked, ratingOf]);
+  }, [props.reviewing, props.supreme.picked, ratingOf]);
   const onPlay = useCallback((): void => {
+    const cacheKey = `${props.supreme.seed}/${String(props.supreme.totalPacks)}/${String(props.supreme.picksPerPack)}`;
+    let botDeck: readonly Card[];
+    if (opponentDeckRef.current !== null && opponentDeckRef.current.key === cacheKey) {
+      botDeck = opponentDeckRef.current.deck;
+    } else {
+      const botPool = runSupremeDraftBot(props.set, {
+        seed: `${props.supreme.seed}/opponent`,
+        packs: props.supreme.totalPacks,
+        picksPerPack: props.supreme.picksPerPack,
+        ...(props.collation === undefined ? {} : { collation: props.collation }),
+      });
+      botDeck = legalBotDraftDeck(botPool, props.set);
+      opponentDeckRef.current = { key: cacheKey, deck: botDeck };
+    }
     gameCountRef.current += 1;
     const round = gameCountRef.current;
     const seed =
       round === 1
         ? `${props.supreme.seed}/game`
         : `${props.supreme.seed}/game-${String(round)}-${Date.now().toString(36)}`;
-    setPlaying(dealDraftGame(deck.deck, opponentDeck, { seed, opponent: opponent.kind }).config);
-  }, [deck.deck, opponentDeck, props.supreme.seed, opponent.kind]);
+    setPlaying(dealDraftGame(deck.deck, botDeck, { seed, opponent: opponent.kind }).config);
+  }, [
+    deck.deck,
+    props.set,
+    props.supreme.seed,
+    props.supreme.totalPacks,
+    props.supreme.picksPerPack,
+    props.collation,
+    opponent.kind,
+  ]);
 
   if (playing !== null) {
+    const controls = buildDraftGameUtilities(onPlay, (): void => setPlaying(null));
     return createElement(
       'div',
       { className: 'mtg-play-route' },
@@ -324,11 +444,8 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
         config: playing,
         report: gameplayReport('draft'),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-        toolbar: createElement(
-          'button',
-          { type: 'button', className: 'mtg-btn', onClick: (): void => setPlaying(null) },
-          'Back to draft deckbuilding',
-        ),
+        toolbar: controls,
+        gameUtilities: controls,
       }),
     );
   }
@@ -360,7 +477,7 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
     poolLabel: 'Drafted pool',
     playLabel: PLAY_DRAFTED_DECK_LABEL,
     source: 'draft',
-    ...(reviewRows === null || onReview === undefined
+    ...(!hasReview || onReview === undefined
       ? {}
       : {
           banner: createElement(

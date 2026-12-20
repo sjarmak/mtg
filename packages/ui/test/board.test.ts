@@ -32,7 +32,7 @@ import { StackZone } from '../src/board/StackZone';
 import { Zone } from '../src/board/Zone';
 import { Card } from '../src/card/Card';
 import { BOARD_REGIONS, CARD_TRIM_MM, COMPACT_FACE_WIDTH_REM, PIP_GLYPHS } from '../src/card/anatomy';
-import { cssNumber } from '../src/styles/number';
+import { cssNumber } from '@mtg/render-spec';
 import { GlobalStyles, uiStyleSheet } from '../src/styles/index';
 
 afterEach(cleanup);
