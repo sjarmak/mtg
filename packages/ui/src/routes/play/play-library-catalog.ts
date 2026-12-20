@@ -1,12 +1,20 @@
 /**
  * Builds the browsable Play Library catalog from staged on-device inventory
- * paired with structured metadata for the 30 Constructed formats, 20 qualified
- * Limited sets, Commander, Momir/MoJho/MoJhoSto, Battle Box, and Quick Modes.
+ * paired with documented historical Standard & Modern tournament cohorts,
+ * 30 Set Theme Constructed formats, 20 qualified Limited sets, Commander,
+ * Momir/MoJho/MoJhoSto, Battle Box, and Quick Modes.
  */
 import type { Color } from '@mtg/dsl';
 import { BEN_STARK_BATTLE_BOX_STEM, TAPROOM_BATTLE_BOX_STEM } from '../../lab/battle-box';
 import { COMPILED_MOMIR_STEM } from '../../lab/compiled-momir';
 import type { MomirVariant } from '../../lab/compiled-momir';
+import {
+  historicalDeckDisplayName,
+  isHistoricalCohortPlayable,
+  isHistoricalDeckPlayable,
+  type CompiledHistoricalCohort,
+  type CompiledHistoricalDeck,
+} from '../../lab/historical-decks';
 import type { StagedSetRow } from '../../lab/set-index';
 import { listNativeMatches } from '../printed/native-saved-decks';
 import { draftResumeNote } from '../draft/DraftChooser';
@@ -18,6 +26,7 @@ import {
   type PlayLibraryDeviceSnapshot,
   type PlayLibraryEntry,
   type PlayLibraryEra,
+  type PlayLibraryMissingCardSummary,
   type PlayLibraryStatus,
   type PlayLibraryStyle,
 } from './play-library-model';
@@ -35,7 +44,6 @@ interface ConstructedFormatCatalogSpec {
   readonly name: string;
   readonly releaseDate: string;
   readonly era: PlayLibraryEra;
-  readonly featuredClassic?: boolean;
   readonly blurb: string;
   readonly styles: readonly PlayLibraryStyle[];
   readonly decks: readonly ConstructedDeckSpec[];
@@ -74,9 +82,8 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'ISD',
     name: 'Innistrad',
     releaseDate: '2011-09-30',
-    era: '2011–2017 Classics',
-    featuredClassic: true,
-    blurb: '2011–2013 ISD–RTR era: graveyard recursion, flashback spells, and Spirits vs Zombies.',
+    era: '2013 ISD–RTR',
+    blurb: 'Innistrad set theme decks: graveyard recursion, flashback spells, and Spirits vs Zombies.',
     styles: ['Aggro', 'Control', 'Midrange', 'Combo'],
     decks: [
       { id: 'blue-black-zombies', name: 'Blue-Black Zombies', style: 'Midrange', colors: ['U', 'B'] },
@@ -96,10 +103,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'KTK',
     name: 'Khans of Tarkir',
     releaseDate: '2014-09-26',
-    era: '2011–2017 Classics',
-    featuredClassic: true,
+    era: '2014 THS–KTK',
     blurb:
-      '2014 THS–KTK Standard classic: five three-color clans collide across Jeskai tempo, Mardu aggro, Abzan grind, and Sultai delve.',
+      'Khans of Tarkir clan theme decks: Jeskai prowess, Mardu raid, Abzan outlast, Sultai delve, and Temur ferocious.',
     styles: ['Aggro', 'Midrange', 'Control'],
     decks: [
       { id: 'jeskai-prowess', name: 'Jeskai Prowess', style: 'Aggro', colors: ['U', 'R', 'W'] },
@@ -115,7 +121,6 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     name: 'Rise of the Eldrazi',
     releaseDate: '2010-04-23',
     era: 'Classic',
-    featuredClassic: true,
     blurb: 'Big-mana Magic with Eldrazi Spawn ramp, level-up threats, and sweeping late-game spells.',
     styles: ['Ramp', 'Control', 'Midrange'],
     decks: [
@@ -136,10 +141,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'RTR',
     name: 'Return to Ravnica',
     releaseDate: '2012-10-05',
-    era: '2011–2017 Classics',
-    featuredClassic: true,
+    era: '2013 ISD–RTR',
     blurb:
-      '2013 ISD–RTR Standard classic: Rakdos haste aggression tests Selesnya token populate across five guild decks.',
+      'Return to Ravnica guild theme decks: Rakdos haste aggression tests Selesnya token populate across five guilds.',
     styles: ['Aggro', 'Midrange', 'Control'],
     decks: [
       { id: 'black-red-unleash', name: 'Rakdos Unleash', style: 'Aggro', colors: ['B', 'R'] },
@@ -155,7 +159,6 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     name: 'Lorwyn',
     releaseDate: '2007-10-12',
     era: 'Classic',
-    featuredClassic: true,
     blurb: 'Classic tribal synergies: Flash Faeries, Merfolk lords, Evoke Elementals, and durable Treefolk.',
     styles: ['Control', 'Aggro', 'Midrange'],
     decks: [
@@ -181,9 +184,8 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     name: 'Amonkhet / Hour of Devastation',
     releaseDate: '2017-07-14',
     era: '2011–2017 Classics',
-    featuredClassic: true,
     blurb:
-      '2016–2017 KLD–AKH Standard classic: aggressive Exert curves test White-Black Zombies, -1/-1 counters, and Blue-Green ramp.',
+      'Amonkhet block theme decks: aggressive Exert curves test White-Black Zombies, -1/-1 counters, and Blue-Green ramp.',
     styles: ['Aggro', 'Midrange', 'Ramp'],
     decks: [
       { id: 'red-white-exert', name: 'Red-White Exert', style: 'Aggro', colors: ['R', 'W'] },
@@ -203,9 +205,8 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     name: 'Kaladesh / Aether Revolt',
     releaseDate: '2017-01-20',
     era: '2011–2017 Classics',
-    featuredClassic: true,
     blurb:
-      '2016–2017 KLD–AKH Standard classic: Energy engines, Vehicles, and Revolt triggers across eight tuned archetypes.',
+      'Kaladesh block theme decks: Energy engines, Vehicles, and Revolt triggers across eight tuned archetypes.',
     styles: ['Aggro', 'Midrange', 'Combo'],
     decks: [
       { id: 'red-white-vehicles', name: 'Red-White Vehicles', style: 'Aggro', colors: ['R', 'W'] },
@@ -260,10 +261,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'THS',
     name: 'Theros',
     releaseDate: '2013-09-27',
-    era: '2011–2017 Classics',
-    featuredClassic: true,
+    era: '2014 THS–KTK',
     blurb:
-      '2014 THS–KTK Standard classic: Heroic enchantment bursts face off against Monstrosity, Minotaurs, and Devotion control.',
+      'Theros set theme decks: Heroic enchantment bursts face off against Monstrosity, Minotaurs, and Devotion control.',
     styles: ['Aggro', 'Control', 'Midrange'],
     decks: [
       { id: 'red-white-heroic', name: 'Red-White Heroic', style: 'Aggro', colors: ['R', 'W'] },
@@ -281,7 +281,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'BNG',
     name: 'Born of the Gods',
     releaseDate: '2014-02-07',
-    era: '2011–2017 Classics',
+    era: '2014 THS–KTK',
     blurb: 'Inspired untap engines, Minotaur tribal pressure, Tribute monsters, and Green-White Heroic.',
     styles: ['Aggro', 'Midrange'],
     decks: [
@@ -296,7 +296,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'JOU',
     name: 'Journey into Nyx',
     releaseDate: '2014-05-02',
-    era: '2011–2017 Classics',
+    era: '2014 THS–KTK',
     blurb: 'Constellation enchantment engines clash with fast Blue-Red and Red-White Heroic.',
     styles: ['Aggro', 'Midrange'],
     decks: [
@@ -322,7 +322,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'GTC',
     name: 'Gatecrash',
     releaseDate: '2013-02-01',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Relentless Boros Battalion and Gruul Bloodrush test Orzhov Extort and Simic Evolve.',
     styles: ['Aggro', 'Midrange', 'Control'],
     decks: [
@@ -337,7 +337,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'DGM',
     name: "Dragon's Maze / Gatecrash / Return to Ravnica",
     releaseDate: '2013-05-03',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Full Ravnica block guild clash across nine tuned guild archetypes.',
     styles: ['Aggro', 'Control', 'Midrange'],
     decks: [
@@ -357,7 +357,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'DKA',
     name: 'Dark Ascension / Innistrad',
     releaseDate: '2012-02-03',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Expanded Innistrad block matchups featuring Undying, tribal Lords, and haunting Spirits.',
     styles: ['Aggro', 'Control', 'Midrange'],
     decks: [
@@ -373,7 +373,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'AVR',
     name: 'Avacyn Restored',
     releaseDate: '2012-05-04',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Soulbond combat math and White-Blue Blink tempo against Black-Red Sacrifice.',
     styles: ['Aggro', 'Control', 'Midrange'],
     decks: [
@@ -388,9 +388,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'SOM',
     name: 'Scars of Mirrodin',
     releaseDate: '2010-10-01',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb:
-      '2011 ZEN–NPH Caw-Blade era: Metalcraft artifact density faces poison counters and Proliferate attrition.',
+      'Scars of Mirrodin set theme decks: Metalcraft artifact density faces poison counters and Proliferate attrition.',
     styles: ['Aggro', 'Control', 'Combo'],
     decks: [
       { id: 'white-blue-metalcraft', name: 'White-Blue Metalcraft', style: 'Aggro', colors: ['W', 'U'] },
@@ -404,9 +404,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'MBS',
     name: 'Mirrodin Besieged',
     releaseDate: '2011-02-04',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb:
-      '2011 ZEN–NPH Caw-Blade era: Battle Cry Mirran aggro pushes against Phyrexian Infect and Proliferate.',
+      'Mirrodin Besieged set theme decks: Battle Cry Mirran aggro pushes against Phyrexian Infect and Proliferate.',
     styles: ['Aggro', 'Control', 'Combo'],
     decks: [
       { id: 'red-white-battle-cry', name: 'Red-White Battle Cry', style: 'Aggro', colors: ['R', 'W'] },
@@ -421,10 +421,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'NPH',
     name: 'New Phyrexia',
     releaseDate: '2011-05-13',
-    era: '2011–2017 Classics',
-    featuredClassic: true,
+    era: '2011 Caw-Blade',
     blurb:
-      '2011 ZEN–NPH Caw-Blade era: Phyrexian mana, Splicer golems, and razor-sharp Artifacts vs Infect clashes.',
+      'New Phyrexia set theme decks: Phyrexian mana, Splicer golems, and razor-sharp Artifacts vs Infect clashes.',
     styles: ['Aggro', 'Control', 'Combo'],
     decks: [
       { id: 'red-white-artifacts', name: 'Red-White Artifacts', style: 'Aggro', colors: ['R', 'W'] },
@@ -444,9 +443,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'ZEN',
     name: 'Zendikar',
     releaseDate: '2009-10-02',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb:
-      '2011 ZEN–NPH Caw-Blade era: Landfall velocity, Kor equipment synergies, Allies, and Vampire aggression.',
+      'Zendikar set theme decks: Landfall velocity, Kor equipment synergies, Allies, and Vampire aggression.',
     styles: ['Aggro', 'Midrange', 'Ramp'],
     decks: [
       { id: 'kor-armory', name: 'Kor Armory', style: 'Aggro', colors: ['W'] },
@@ -461,9 +460,9 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'WWK',
     name: 'Worldwake / Zendikar',
     releaseDate: '2010-02-05',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb:
-      '2011 ZEN–NPH Caw-Blade era: Landfall blitz and Ally chains meet White-Blue Fliers and Black-Red Aggro.',
+      'Worldwake set theme decks: Landfall blitz and Ally chains meet White-Blue Fliers and Black-Red Aggro.',
     styles: ['Aggro', 'Midrange'],
     decks: [
       { id: 'white-blue-fliers', name: 'White-Blue Fliers', style: 'Aggro', colors: ['W', 'U'] },
@@ -541,7 +540,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'M11',
     name: 'Magic 2011',
     releaseDate: '2010-07-16',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Iconic Titans and tight core-set combat across Flyers, Control, Sacrifice, and Ramp.',
     styles: ['Aggro', 'Control', 'Ramp'],
     decks: [
@@ -571,7 +570,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'M13',
     name: 'Magic 2013',
     releaseDate: '2012-07-13',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Exalted solo attackers, Red-White tokens, Flyers, and Blue-Black Control.',
     styles: ['Aggro', 'Control', 'Midrange'],
     decks: [
@@ -603,7 +602,7 @@ const CONSTRUCTED_FORMATS: readonly ConstructedFormatCatalogSpec[] = [
     code: 'M15',
     name: 'Magic 2015',
     releaseDate: '2014-07-18',
-    era: '2011–2017 Classics',
+    era: '2014 THS–KTK',
     blurb: 'Convoke swarm boards, Black-Red Attrition, Lifegain synergies, and Red-Green Monsters.',
     styles: ['Aggro', 'Midrange', 'Ramp'],
     decks: [
@@ -621,7 +620,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'ISD',
     name: 'Innistrad',
     releaseDate: '2011-09-30',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     featuredClassic: true,
     blurb: 'All-Time Draft Classic: self-mill Spider Spawning, Burning Vengeance, and double-faced horror.',
     cardsPerPack: 15,
@@ -639,7 +638,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'KTK',
     name: 'Khans of Tarkir',
     releaseDate: '2014-09-26',
-    era: '2011–2017 Classics',
+    era: '2014 THS–KTK',
     featuredClassic: true,
     blurb: 'All-Time Draft Classic: Morph mind games, five-color wedge fixing, and Delve payoffs.',
     cardsPerPack: 15,
@@ -681,7 +680,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'RTR',
     name: 'Return to Ravnica',
     releaseDate: '2012-10-05',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     featuredClassic: true,
     blurb:
       'All-Time Draft Classic: Five Ravnica guilds (Azorius, Izzet, Rakdos, Golgari, Selesnya) with crisp guildgates.',
@@ -705,7 +704,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'AVR',
     name: 'Avacyn Restored',
     releaseDate: '2012-05-04',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Miracles, Soulbond pairs, and Angels in a high-impact solo-set Limited environment.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -715,7 +714,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'GTC',
     name: 'Gatecrash',
     releaseDate: '2013-02-01',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Fast, punchy guild combat featuring Boros, Gruul, Orzhov, Dimir, and Simic.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -736,7 +735,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'M11',
     name: 'Magic 2011',
     releaseDate: '2010-07-16',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Primeval Titan era core set Limited with Scry and classic two-color bread-and-butter gameplay.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -756,7 +755,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'M13',
     name: 'Magic 2013',
     releaseDate: '2012-07-13',
-    era: '2011–2017 Classics',
+    era: '2013 ISD–RTR',
     blurb: 'Beloved core-set Limited format driven by Exalted, Ring equipment, and balanced color pairs.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -776,7 +775,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'MBS',
     name: 'Mirrodin Besieged',
     releaseDate: '2011-02-04',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Infect poison racing vs Metalcraft artifact synergy in Mirrodin Besieged.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -786,7 +785,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'NPH',
     name: 'New Phyrexia',
     releaseDate: '2011-05-13',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Phyrexian mana splashes, Golem tokens, and high-tension Infect decks.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -806,7 +805,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'SOM',
     name: 'Scars of Mirrodin',
     releaseDate: '2010-10-01',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Artifact-dense Limited with Metalcraft payoffs, Myr mana ramp, and Infect.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -816,7 +815,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'THS',
     name: 'Theros',
     releaseDate: '2013-09-27',
-    era: '2011–2017 Classics',
+    era: '2014 THS–KTK',
     blurb: 'Bestow Voltron monsters, Heroic triggers, and Devotion finishers.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -836,7 +835,7 @@ const LIMITED_SETS: readonly LimitedFormatCatalogSpec[] = [
     code: 'ZEN',
     name: 'Zendikar',
     releaseDate: '2009-10-02',
-    era: '2011–2017 Classics',
+    era: '2011 Caw-Blade',
     blurb: 'Hyper-aggressive Landfall racing and Ally synergies.',
     cardsPerPack: 15,
     boosterSlots: STANDARD_15_SLOTS,
@@ -915,6 +914,535 @@ function statusOf(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Historical Standard & Modern Classics Tournament Entries
+// ---------------------------------------------------------------------------
+
+interface CuratedTournamentMatchupSpec {
+  readonly id: string;
+  readonly cohortId: string;
+  readonly title: string;
+  readonly eventLabel: string;
+  readonly blurb: string;
+  readonly featuredClassic: boolean;
+  readonly formatCode: string;
+  readonly primaryDeckId: string;
+  readonly opponentDeckId: string;
+  readonly eventIdFilter?: string;
+}
+
+const CURATED_HISTORICAL_MATCHUPS: readonly CuratedTournamentMatchupSpec[] = [
+  {
+    id: 'historical:pt-ktk-2014:finals',
+    cohortId: 'pt-ktk-2014',
+    title: 'PT Khans of Tarkir 2014 Finals',
+    eventLabel: 'Pro Tour Khans of Tarkir · 2014-10-12',
+    blurb:
+      'Authentic THS–KTK Standard Top 8 showdown: Ari Lax’s Siege Rhino Abzan Midrange faces Shaun McLaren’s Mantis Rider Jeskai Tempo (all 8 Top 8 60+15 lists included).',
+    featuredClassic: true,
+    formatCode: 'PT KTK',
+    primaryDeckId: 'pt-ktk-2014-247645',
+    opponentDeckId: 'pt-ktk-2014-247650',
+  },
+  {
+    id: 'historical:pt-ktk-2014:ascendancy-vs-control',
+    cohortId: 'pt-ktk-2014',
+    title: 'PT KTK 2014 — Ascendancy vs UB Control',
+    eventLabel: 'Pro Tour Khans of Tarkir Top 8 · 2014-10-12',
+    blurb:
+      'Lee Shi Tian’s Jeskai Ascendancy combo engine tests Ivan Floch’s Pearl Lake Ancient UB Control in the 2014 Pro Tour Top 8.',
+    featuredClassic: true,
+    formatCode: 'PT KTK',
+    primaryDeckId: 'pt-ktk-2014-247643',
+    opponentDeckId: 'pt-ktk-2014-247649',
+  },
+  {
+    id: 'historical:gp-miami-2013:finals',
+    cohortId: 'gp-miami-2013',
+    title: 'GP Miami 2013 Finals — Jund vs Reanimator',
+    eventLabel: 'Grand Prix Miami · 2013-06-30',
+    blurb:
+      'Peak ISD–RTR Standard: Reid Duke’s Thragtusk & Huntmaster Jund Midrange battles Josh McClain’s Unburial Rites Reanimator (all complete GP Miami Top 8 lists included).',
+    featuredClassic: true,
+    formatCode: 'GP MIA',
+    primaryDeckId: 'gp-miami-2013-230045',
+    opponentDeckId: 'gp-miami-2013-230039',
+  },
+  {
+    id: 'historical:gp-miami-2013:junk-vs-hexproof',
+    cohortId: 'gp-miami-2013',
+    title: 'GP Miami 2013 — Junk vs Bant Hexproof',
+    eventLabel: 'Grand Prix Miami Top 8 · 2013-06-30',
+    blurb:
+      'Brad Nelson’s Junk Midrange races Valentin Mackl’s Geist of Saint Traft Bant Hexproof in the 2013 ISD–RTR semifinals.',
+    featuredClassic: true,
+    formatCode: 'GP MIA',
+    primaryDeckId: 'gp-miami-2013-230040',
+    opponentDeckId: 'gp-miami-2013-230041',
+  },
+  {
+    id: 'historical:caw-blade-2011:pt-paris-finals',
+    cohortId: 'caw-blade-2011',
+    title: 'PT Paris 2011 Finals — Caw-Blade vs Boros',
+    eventLabel: 'Pro Tour Paris · 2011-02-13',
+    blurb:
+      'Ben Stark’s Hall of Fame Mystic Caw Go (Jace, Stoneforge Mystic, Squadron Hawk) squares off against Paul Rietzl’s Steppe Lynx Boros Landfall.',
+    featuredClassic: true,
+    formatCode: 'PT PAR',
+    primaryDeckId: 'pt-paris-2011-209238',
+    opponentDeckId: 'pt-paris-2011-209239',
+    eventIdFilter: 'pt-paris-2011',
+  },
+  {
+    id: 'historical:caw-blade-2011:gp-dallas-finals',
+    cohortId: 'caw-blade-2011',
+    title: 'GP Dallas 2011 Finals — Caw-Blade vs RUG',
+    eventLabel: 'Grand Prix Dallas–Fort Worth · 2011-04-10',
+    blurb:
+      'David Shiels’s champion Caw-Blade faces Orrin Beasley’s Lotus Cobra & Inferno Titan RUG Control from the GP Dallas Top 8.',
+    featuredClassic: true,
+    formatCode: 'GP DFW',
+    primaryDeckId: 'gp-dallas-2011-211343',
+    opponentDeckId: 'gp-dallas-2011-211344',
+    eventIdFilter: 'gp-dallas-2011',
+  },
+  {
+    id: 'historical:caw-blade-2011:nph-caw-vs-twin',
+    cohortId: 'caw-blade-2011',
+    title: '2011 Post-NPH — Caw-Blade vs Splinter Twin',
+    eventLabel: 'ZEN–NPH Standard · 2011-06-15',
+    blurb:
+      'Peak pre-ban New Phyrexia Standard: Paulo Vitor Damo da Rosa’s Batterskull Caw-Blade battles Brendan Hurst’s Deceiver Exarch + Splinter Twin combo.',
+    featuredClassic: true,
+    formatCode: 'NPH ST',
+    primaryDeckId: 'nph-jun-2011-212694',
+    opponentDeckId: 'nph-jun-2011-212699',
+  },
+];
+
+function inferStyleFromArchetype(archetype: string): PlayLibraryStyle {
+  const lower = archetype.toLocaleLowerCase();
+  if (
+    lower.includes('twin') ||
+    lower.includes('ascendancy') ||
+    lower.includes('reanimator') ||
+    lower.includes('infect') ||
+    lower.includes('storm') ||
+    lower.includes('scapeshift') ||
+    lower.includes('bloom') ||
+    lower.includes('sunny') ||
+    lower.includes('pod') ||
+    lower.includes('quest') ||
+    lower.includes('fauna')
+  ) {
+    return 'Combo';
+  }
+  if (lower.includes('tron') || lower.includes('ramp') || lower.includes('big red')) return 'Ramp';
+  if (
+    lower.includes('control') ||
+    lower.includes('caw') ||
+    lower.includes('blade') ||
+    lower.includes('tezz') ||
+    lower.includes('moon')
+  ) {
+    return 'Control';
+  }
+  if (
+    lower.includes('aggro') ||
+    lower.includes('burn') ||
+    lower.includes('boros') ||
+    lower.includes('affinity') ||
+    lower.includes('vampire') ||
+    lower.includes('rdw') ||
+    lower.includes('red deck') ||
+    lower.includes('merfolk') ||
+    lower.includes('hexproof') ||
+    lower.includes('eldrazi')
+  ) {
+    return 'Aggro';
+  }
+  return 'Midrange';
+}
+
+function cohortEra(cohort: CompiledHistoricalCohort): PlayLibraryEra {
+  if (cohort.format === 'modern') return 'Modern 2012–2016';
+  switch (cohort.id) {
+    case 'caw-blade-2011':
+      return '2011 Caw-Blade';
+    case 'gp-miami-2013':
+      return '2013 ISD–RTR';
+    case 'pt-ktk-2014':
+      return '2014 THS–KTK';
+    case 'worlds-xxvi-2020':
+      return 'Recent & Upcoming';
+    default:
+      return '2011–2017 Classics';
+  }
+}
+
+function cohortFormatCode(cohort: CompiledHistoricalCohort): string {
+  switch (cohort.id) {
+    case 'caw-blade-2011':
+      return '2011 ST';
+    case 'gp-miami-2013':
+      return 'GP MIA';
+    case 'pt-ktk-2014':
+      return 'PT KTK';
+    case 'worlds-xxvi-2020':
+      return 'WC20';
+    case 'pt-rtr-2012-modern':
+      return 'PT RTR';
+    case 'pt-bng-2014-modern':
+      return 'PT BNG';
+    case 'pt-frf-2015-modern':
+      return 'PT FRF';
+    case 'gp-la-2016-modern':
+      return 'GP LA';
+    default:
+      return cohort.format === 'modern' ? 'MOD' : 'STD';
+  }
+}
+
+function toHistoricalDeckOption(deck: CompiledHistoricalDeck): PlayLibraryDeckOption {
+  return {
+    id: deck.id,
+    name: historicalDeckDisplayName(deck),
+    archetype: deck.archetype,
+    player: deck.player,
+    placement: deck.placement,
+    eventDate: deck.eventDate,
+    sourceUrl: deck.sourceUrl,
+    style: inferStyleFromArchetype(deck.archetype),
+    colors: deck.colors,
+    main: deck.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+    sideboard: deck.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+  };
+}
+
+function topMissingSummaryOf(cohort: CompiledHistoricalCohort): readonly PlayLibraryMissingCardSummary[] {
+  return cohort.topMissingCards.map((card) => ({
+    name: card.name,
+    count: card.totalCopies,
+    decksBlocked: card.decksBlocked,
+    reason: card.reason,
+    blockers: card.blockers,
+  }));
+}
+
+function buildHistoricalTournamentEntries(snapshot: PlayLibraryDeviceSnapshot): readonly PlayLibraryEntry[] {
+  const bundle = snapshot.compiledHistoricalDecks;
+  if (bundle === undefined || bundle === null) return [];
+
+  const entries: PlayLibraryEntry[] = [];
+  const cohortById = new Map(bundle.cohorts.map((cohort) => [cohort.id, cohort]));
+  const curatedCohortIds = new Set<string>();
+
+  // 1. Featured curated matchups for qualified cohorts
+  for (const spec of CURATED_HISTORICAL_MATCHUPS) {
+    const cohort = cohortById.get(spec.cohortId);
+    if (cohort === undefined) continue;
+    const pool = cohort.decks.filter(
+      (deck) =>
+        isHistoricalDeckPlayable(deck) &&
+        (spec.eventIdFilter === undefined || deck.eventId === spec.eventIdFilter),
+    );
+    const allPlayable = cohort.decks.filter(isHistoricalDeckPlayable);
+    const selectableDecks = pool.length >= 2 ? pool : allPlayable;
+    if (selectableDecks.length < 2) continue;
+
+    const primary = selectableDecks.find((deck) => deck.id === spec.primaryDeckId) ?? selectableDecks[0]!;
+    const opponent =
+      selectableDecks.find((deck) => deck.id === spec.opponentDeckId && deck.id !== primary.id) ??
+      selectableDecks.find((deck) => deck.id !== primary.id) ??
+      selectableDecks[1]!;
+
+    curatedCohortIds.add(cohort.id);
+    const format = cohort.format === 'modern' ? 'Modern Classics' : 'Standard (Historical)';
+    const era = cohortEra(cohort);
+    const styles = [
+      ...new Set([inferStyleFromArchetype(primary.archetype), inferStyleFromArchetype(opponent.archetype)]),
+    ];
+    const colors = [...new Set([...primary.colors, ...opponent.colors])];
+    const deckOptions = selectableDecks.map(toHistoricalDeckOption);
+
+    entries.push({
+      id: spec.id,
+      title: spec.title,
+      subtitle: `${primary.player} (${primary.archetype}) vs ${opponent.player} (${opponent.archetype}) · ${String(selectableDecks.length)} tournament lists`,
+      eventLabel: spec.eventLabel,
+      blurb: spec.blurb,
+      featuredClassic: spec.featuredClassic,
+      shelf: spec.featuredClassic
+        ? 'classic'
+        : cohort.format === 'modern'
+          ? 'modern-classics'
+          : 'standard-historical',
+      format,
+      styles,
+      era,
+      mode: 'Constructed',
+      formatCode: spec.formatCode,
+      colors: colors.length > 0 ? colors : ['W', 'U', 'B', 'R', 'G'],
+      engine: 'kernel',
+      lanSupported: false,
+      lanReason: 'Historical tournament snapshots play offline against the native bot.',
+      status: statusOf(true, true, true, ''),
+      provenance: {
+        source: `${cohort.name} (${cohort.eraLabel})`,
+        sourceUrl: primary.sourceUrl,
+        event: spec.eventLabel,
+        player: `${primary.player} (#${primary.placement}) vs ${opponent.player} (#${opponent.placement})`,
+        placement: `#${primary.placement} vs #${opponent.placement}`,
+        date: primary.eventDate,
+        rulesNote: `${cohort.banlistNotes} · 60+15 documented lists · Game 1 (Bo1) offline launch`,
+        formatLabel: format,
+      },
+      contents: {
+        kind: 'decklist',
+        deckName: historicalDeckDisplayName(primary),
+        main: primary.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+        sideboard: primary.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+        opponentDeckName: historicalDeckDisplayName(opponent),
+        opponentMain: opponent.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+        opponentSideboard: opponent.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+        formatId: cohort.id,
+        deckId: primary.id,
+        opponentDeckId: opponent.id,
+        deckOptions,
+      },
+      launch: {
+        kind: 'historical-match',
+        cohortId: cohort.id,
+        deckId: primary.id,
+        opponentDeckId: opponent.id,
+      },
+    });
+  }
+
+  // 2. Full cohort entries on Standard (Historical) and Modern Classics shelves
+  for (const cohort of bundle.cohorts) {
+    const playableDecks = cohort.decks.filter(isHistoricalDeckPlayable);
+    const incompleteDecks = cohort.decks.filter((deck) => !isHistoricalDeckPlayable(deck));
+    const format = cohort.format === 'modern' ? 'Modern Classics' : 'Standard (Historical)';
+    const shelf = cohort.format === 'modern' ? 'modern-classics' : 'standard-historical';
+    const era = cohortEra(cohort);
+    const formatCode = cohortFormatCode(cohort);
+    const styles = [...new Set(cohort.decks.map((deck) => inferStyleFromArchetype(deck.archetype)))];
+
+    if (isHistoricalCohortPlayable(cohort)) {
+      const [first, second] = playableDecks;
+      if (first !== undefined && second !== undefined) {
+        const colors = [...new Set([...first.colors, ...second.colors])];
+        entries.push({
+          id: `historical-cohort:${cohort.id}`,
+          title: cohort.name,
+          subtitle: `${String(playableDecks.length)}/${String(cohort.totalDecks)} complete 60+15 tournament lists · ${cohort.eraLabel}`,
+          eventLabel: `${cohort.eraLabel} · ${cohort.eventDate}`,
+          blurb: `${cohort.banlistNotes} Browse and pit any two qualified ${cohort.name} lists against each other offline.`,
+          featuredClassic: !curatedCohortIds.has(cohort.id),
+          shelf,
+          format,
+          styles: styles.length > 0 ? styles : ['Midrange'],
+          era,
+          mode: 'Constructed',
+          formatCode,
+          colors: colors.length > 0 ? colors : ['W', 'U', 'B', 'R', 'G'],
+          engine: 'kernel',
+          lanSupported: false,
+          lanReason: 'Historical tournament snapshots play offline against the native bot.',
+          status: statusOf(true, true, true, ''),
+          provenance: {
+            source: `${cohort.name} (MTGTop8 / Official Archive)`,
+            sourceUrl: cohort.sourceUrl,
+            event: cohort.name,
+            player: `${String(playableDecks.length)} Top 8 / Metagame pilots`,
+            date: cohort.eventDate,
+            rulesNote: `${cohort.banlistNotes} · 60+15 lists · Bo1 verified, Bo3 sideboarding pending`,
+            formatLabel: format,
+          },
+          ...(incompleteDecks.length > 0
+            ? {
+                missingSummary: {
+                  completeDecks: playableDecks.length,
+                  totalDecks: cohort.totalDecks,
+                  topMissingCards: topMissingSummaryOf(cohort),
+                },
+              }
+            : {}),
+          contents: {
+            kind: 'decklist',
+            deckName: historicalDeckDisplayName(first),
+            main: first.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            sideboard: first.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            opponentDeckName: historicalDeckDisplayName(second),
+            opponentMain: second.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            opponentSideboard: second.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            formatId: cohort.id,
+            deckId: first.id,
+            opponentDeckId: second.id,
+            deckOptions: playableDecks.map(toHistoricalDeckOption),
+          },
+          launch: {
+            kind: 'historical-match',
+            cohortId: cohort.id,
+            deckId: first.id,
+            opponentDeckId: second.id,
+          },
+        });
+      }
+      // If a playable cohort ALSO has incomplete decks, record an honest non-launchable archive note
+      if (incompleteDecks.length > 0) {
+        const topNames = cohort.topMissingCards
+          .slice(0, 3)
+          .map((card) => `${card.name} (${String(card.decksBlocked)}d)`)
+          .join(', ');
+        entries.push({
+          id: `historical-incomplete:${cohort.id}`,
+          title: `${cohort.name} — Incomplete Lists`,
+          subtitle: `${String(incompleteDecks.length)} of ${String(cohort.totalDecks)} lists awaiting missing cards`,
+          eventLabel: `${cohort.eraLabel} · Incomplete Archive`,
+          blurb: `Tracked partial lists from ${cohort.name}. Top missing cards: ${topNames || 'see blockers'}.`,
+          featuredClassic: false,
+          shelf,
+          format,
+          styles: styles.length > 0 ? styles : ['Midrange'],
+          era,
+          mode: 'Constructed',
+          formatCode,
+          colors: ['W', 'U', 'B', 'R', 'G'],
+          engine: 'kernel',
+          lanSupported: false,
+          lanReason: 'Incomplete lists cannot be launched until every card compiles natively.',
+          status: statusOf(
+            false,
+            false,
+            false,
+            `${String(incompleteDecks.length)} deck(s) in ${cohort.name} are missing compiled cards (${topNames || 'see blockers'}). No cards are substituted.`,
+            'tracked-preview',
+            `Incomplete · ${String(playableDecks.length)}/${String(cohort.totalDecks)} complete`,
+          ),
+          provenance: {
+            source: `${cohort.name} Archive`,
+            sourceUrl: cohort.sourceUrl,
+            event: cohort.name,
+            date: cohort.eventDate,
+            rulesNote:
+              'Strict zero-substitution archive: partial lists stay unlaunchable until 75/75 compile.',
+            formatLabel: format,
+          },
+          missingSummary: {
+            completeDecks: playableDecks.length,
+            totalDecks: cohort.totalDecks,
+            topMissingCards: topMissingSummaryOf(cohort),
+          },
+          contents: {
+            kind: 'decklist',
+            deckName: historicalDeckDisplayName(incompleteDecks[0]!),
+            main: incompleteDecks[0]!.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            sideboard: incompleteDecks[0]!.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+            deckId: incompleteDecks[0]!.id,
+            deckOptions: incompleteDecks.map(toHistoricalDeckOption),
+          },
+          launch: {
+            kind: 'unavailable',
+            reason: `Incomplete archive (${String(playableDecks.length)}/${String(cohort.totalDecks)} complete): missing ${topNames || 'uncompiled cards'}.`,
+          },
+        });
+      }
+    } else {
+      // Incomplete cohort (< 2 complete decks) — tracked honestly with missing counts & top blockers
+      const [first, second] = cohort.decks;
+      const topBlockers = cohort.topMissingCards
+        .slice(0, 4)
+        .map((card) => `${card.name} (${String(card.decksBlocked)}d)`)
+        .join(', ');
+      const mainNote =
+        cohort.completeMainDecks > 0
+          ? ` · ${String(cohort.completeMainDecks)}/${String(cohort.totalDecks)} mainboard complete`
+          : '';
+      const pill =
+        cohort.completeFullDecks === 0 && cohort.completeMainDecks === 0
+          ? `Tracked · 0/${String(cohort.totalDecks)} complete`
+          : `Partial · ${String(cohort.completeFullDecks)}/${String(cohort.totalDecks)} complete`;
+      const reason = `${cohort.name}: ${String(cohort.completeFullDecks)}/${String(cohort.totalDecks)} full 60+15 decks compiled natively${mainNote}. Top missing cards: ${topBlockers || 'catalog gaps'}.`;
+      const colors = [...new Set(cohort.decks.flatMap((deck) => deck.colors))];
+
+      entries.push({
+        id: `historical-archive:${cohort.id}`,
+        title: cohort.name,
+        subtitle: `${String(cohort.completeFullDecks)}/${String(cohort.totalDecks)} complete${mainNote} · ${String(cohort.topMissingCards.length)} tracked blockers`,
+        eventLabel: `${cohort.eraLabel} · ${cohort.eventDate}`,
+        blurb: `${cohort.banlistNotes} Tracked honestly with exact 60+15 lists and missing-card blockers; launch unlocks only when 75/75 compile natively.`,
+        featuredClassic: false,
+        shelf,
+        format,
+        styles: styles.length > 0 ? styles : ['Midrange'],
+        era,
+        mode: 'Constructed',
+        formatCode,
+        colors: colors.length > 0 ? colors : ['W', 'U', 'B', 'R', 'G'],
+        engine: 'kernel',
+        lanSupported: false,
+        lanReason: 'Archive cohort is missing compiled cards and cannot be launched.',
+        status: statusOf(false, false, false, reason, 'tracked-preview', pill),
+        provenance: {
+          source: `${cohort.name} (MTGTop8 Archive)`,
+          sourceUrl: cohort.sourceUrl,
+          event: cohort.name,
+          player:
+            first !== undefined && second !== undefined
+              ? `${first.player} (#${first.placement}), ${second.player} (#${second.placement}), +${String(Math.max(0, cohort.totalDecks - 2))} more`
+              : `${String(cohort.totalDecks)} pilots`,
+          date: cohort.eventDate,
+          rulesNote: `${cohort.banlistNotes} · Tracked archive — zero silent card substitution`,
+          formatLabel: format,
+        },
+        missingSummary: {
+          completeDecks: cohort.completeFullDecks,
+          totalDecks: cohort.totalDecks,
+          topMissingCards: topMissingSummaryOf(cohort),
+        },
+        contents:
+          first !== undefined
+            ? {
+                kind: 'decklist',
+                deckName: historicalDeckDisplayName(first),
+                main: first.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+                sideboard: first.sideboard.map((slot) => ({ name: slot.name, count: slot.count })),
+                ...(second === undefined
+                  ? {}
+                  : {
+                      opponentDeckName: historicalDeckDisplayName(second),
+                      opponentMain: second.mainboard.map((slot) => ({ name: slot.name, count: slot.count })),
+                      opponentSideboard: second.sideboard.map((slot) => ({
+                        name: slot.name,
+                        count: slot.count,
+                      })),
+                      opponentDeckId: second.id,
+                    }),
+                formatId: cohort.id,
+                deckId: first.id,
+                deckOptions: cohort.decks.map(toHistoricalDeckOption),
+              }
+            : {
+                kind: 'pool',
+                summary: `${cohort.name} tracked tournament archive.`,
+                breakdown: [
+                  { label: 'Complete 60+15 decks', count: cohort.completeFullDecks },
+                  { label: 'Total tracked decks', count: cohort.totalDecks },
+                ],
+              },
+        launch: {
+          kind: 'unavailable',
+          reason,
+        },
+      });
+    }
+  }
+
+  return entries;
+}
+
 function buildConstructedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly PlayLibraryEntry[] {
   const entries: PlayLibraryEntry[] = [];
   const readMatches = snapshot.nativeMatches ?? listNativeMatches;
@@ -970,11 +1498,12 @@ function buildConstructedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly 
     entries.push({
       id: `constructed:${spec.id}`,
       title: `${spec.name} (${spec.code})`,
-      subtitle: `${primaryDeck.name} vs ${secondaryDeck.name} · ${String(spec.decks.length)} decks`,
-      eventLabel: 'Standard Matchup · Game 1 (Bo1)',
+      subtitle: `${primaryDeck.name} vs ${secondaryDeck.name} · ${String(spec.decks.length)} set theme decks`,
+      eventLabel: 'Set Theme Decks · Game 1 (Bo1)',
       blurb: spec.blurb,
-      featuredClassic: spec.featuredClassic === true,
-      shelf: spec.featuredClassic === true ? 'classic' : 'constructed',
+      featuredClassic: false,
+      shelf: 'set-theme',
+      format: 'Set Theme Decks',
       styles: spec.styles,
       era: spec.era,
       mode: 'Constructed',
@@ -990,13 +1519,13 @@ function buildConstructedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly 
       status,
       provenance: {
         source: nativeBundled
-          ? `Native Constructed Bundle · ${spec.code}`
+          ? `Native Set Theme Decks · ${spec.code}`
           : forgePlayable
-            ? `Printed Constructed · ${spec.code}`
-            : `Native Constructed Catalog · ${spec.code}`,
+            ? `Printed Set Theme Decks · ${spec.code}`
+            : `Native Set Theme Catalog · ${spec.code}`,
         date: spec.releaseDate,
-        rulesNote: 'Game 1 only; no sideboarding · 60-card Constructed · 20 starting life',
-        formatLabel: `${spec.name} Constructed`,
+        rulesNote: 'Game 1 only; no sideboarding · 60-card Set Theme Constructed · 20 starting life',
+        formatLabel: `${spec.name} Set Theme Decks`,
       },
       contents: {
         kind: 'decklist',
@@ -1031,10 +1560,11 @@ function buildConstructedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly 
       entries.push({
         id: `constructed:${spec.id}:${unqualified.id}`,
         title: `${spec.name} · ${unqualified.name}`,
-        subtitle: `${spec.code} Constructed · Compiled deck pending parity`,
+        subtitle: `${spec.code} Set Theme Deck · Compiled deck pending parity`,
         blurb: `Compiled card list for ${unqualified.name} in ${spec.name}, awaiting full seeded parity qualification.`,
         featuredClassic: false,
-        shelf: 'constructed',
+        shelf: 'set-theme',
+        format: 'Set Theme Decks',
         styles: [unqualified.style],
         era: spec.era,
         mode: 'Constructed',
@@ -1055,7 +1585,7 @@ function buildConstructedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly 
           source: `Compiled Deck Catalog · ${spec.code}`,
           date: spec.releaseDate,
           rulesNote: 'Compiled · Awaiting parity pin before native play',
-          formatLabel: `${spec.name} Constructed`,
+          formatLabel: `${spec.name} Set Theme Decks`,
         },
         contents: {
           kind: 'decklist',
@@ -1125,6 +1655,7 @@ function buildLimitedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Play
       blurb: spec.blurb,
       featuredClassic: spec.featuredClassic === true,
       shelf: spec.featuredClassic === true ? 'classic' : 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: spec.era,
       mode: 'Draft',
@@ -1185,6 +1716,7 @@ function buildLimitedEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Play
       blurb: `Open six ${spec.name} boosters, tune your curve and lands, and battle a sealed opponent.`,
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: spec.era,
       mode: 'Sealed',
@@ -1234,6 +1766,7 @@ function buildCustomAndFallbackEntries(snapshot: PlayLibraryDeviceSnapshot): rea
       blurb: `Draft ${row.name} (${String(row.cardCount)} cards) offline against 7 bots.`,
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: 'Recent & Upcoming',
       mode: 'Draft',
@@ -1264,6 +1797,7 @@ function buildCustomAndFallbackEntries(snapshot: PlayLibraryDeviceSnapshot): rea
       blurb: `Open six boosters of ${row.name} and build a 40-card deck offline.`,
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: 'Recent & Upcoming',
       mode: 'Sealed',
@@ -1299,6 +1833,7 @@ function buildCustomAndFallbackEntries(snapshot: PlayLibraryDeviceSnapshot): rea
         blurb: `Draft ${label} (${String(snapshot.fallbackCards?.length ?? 0)} cards) offline against 7 bots.`,
         featuredClassic: false,
         shelf: 'limited',
+        format: 'Limited',
         styles: ['Limited'],
         era: 'Recent & Upcoming',
         mode: 'Draft',
@@ -1329,6 +1864,7 @@ function buildCustomAndFallbackEntries(snapshot: PlayLibraryDeviceSnapshot): rea
       blurb: `Open a 6-pack sealed pool from ${label} and play against the bot.`,
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: 'Recent & Upcoming',
       mode: 'Sealed',
@@ -1386,7 +1922,8 @@ function buildCustomAndFallbackEntries(snapshot: PlayLibraryDeviceSnapshot): rea
         subtitle: `Preconstructed matchup · ${String(file.decks.length)} decks`,
         blurb: first.plan,
         featuredClassic: false,
-        shelf: 'constructed',
+        shelf: 'set-theme',
+        format: 'Set Theme Decks',
         styles: ['Aggro', 'Midrange'],
         era: 'Recent & Upcoming',
         mode: 'Constructed',
@@ -1443,6 +1980,7 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       blurb: `Pilot ${deckA.commander.name} in 100-card singleton Commander against ${deckB.commander.name}.`,
       featuredClassic: false,
       shelf: 'commander',
+      format: 'Commander',
       styles: ['Midrange', 'Ramp'],
       era: 'Commander',
       mode: 'Commander 1v1',
@@ -1487,6 +2025,7 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       blurb: 'Command zone, commander tax, and 40 life in 1v1 singleton play.',
       featuredClassic: false,
       shelf: 'commander',
+      format: 'Commander',
       styles: ['Midrange', 'Ramp'],
       era: 'Commander',
       mode: 'Commander 1v1',
@@ -1531,6 +2070,7 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     blurb: 'First Flight, Grave Danger, Chaos Incarnate, Draconic Destruction, and Token Triumph.',
     featuredClassic: false,
     shelf: 'commander',
+    format: 'Commander',
     styles: ['Aggro', 'Control', 'Midrange'],
     era: 'Commander',
     mode: 'Commander 1v1',
@@ -1600,6 +2140,7 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     blurb: 'Full 4-seat Commander pod rotation with shared stack priority and multiplayer combat.',
     featuredClassic: false,
     shelf: 'commander',
+    format: 'Commander',
     styles: ['Multiplayer'],
     era: 'Commander',
     mode: 'Commander 1v1',
@@ -1709,6 +2250,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       blurb: item.blurb,
       featuredClassic: item.variant === 'mojhosto',
       shelf: 'quick',
+      format: 'Quick Modes',
       styles: ['Vanguard'],
       era: 'Quick Pickup',
       mode: 'Quick Mode',
@@ -1785,6 +2327,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       blurb: item.preset?.description ?? item.fallbackDescription,
       featuredClassic: false,
       shelf: 'quick',
+      format: 'Quick Modes',
       styles: ['Midrange', 'Control'],
       era: 'Quick Pickup',
       mode: 'Quick Mode',
@@ -1839,6 +2382,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     blurb: 'Open Pack 1, Pack 2, and Pack 3 from three different sets in one unpredictable pod draft.',
     featuredClassic: false,
     shelf: 'quick',
+    format: 'Quick Modes',
     styles: ['Limited'],
     era: 'Quick Pickup',
     mode: 'Quick Mode',
@@ -1885,6 +2429,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       'Solo high-power speed draft: open 18 packs, keep 2 cards from each, and build a 40-card powerhouse.',
     featuredClassic: false,
     shelf: 'quick',
+    format: 'Quick Modes',
     styles: ['Limited'],
     era: 'Quick Pickup',
     mode: 'Quick Mode',
@@ -1932,6 +2477,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
       'Crack a single booster unseen, shuffle in 15 basic lands, and jump straight into combat in one tap.',
     featuredClassic: false,
     shelf: 'quick',
+    format: 'Quick Modes',
     styles: ['Limited'],
     era: 'Quick Pickup',
     mode: 'Quick Mode',
@@ -1972,6 +2518,7 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     blurb: 'Iconic Legacy staples, power synergies, and 3-pack cube drafting against Forge bots.',
     featuredClassic: false,
     shelf: 'limited',
+    format: 'Limited',
     styles: ['Limited', 'Combo'],
     era: 'Classic',
     mode: 'Draft',
@@ -2018,8 +2565,8 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
   return entries;
 }
 
-export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
-  return [
+export function buildTrackedModernEntries(hasHistoricalBundle = false): readonly PlayLibraryEntry[] {
+  const entries: PlayLibraryEntry[] = [
     {
       id: 'tracked:ltr',
       title: 'The Lord of the Rings: Tales of Middle-earth (LTR)',
@@ -2027,6 +2574,7 @@ export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
       blurb: 'Tracked upcoming release: Amass Orcs, Food tokens, and The Ring Tempts You mechanics.',
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited', 'Midrange'],
       era: 'Recent & Upcoming',
       mode: 'Draft',
@@ -2069,6 +2617,7 @@ export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
         'Tracked upcoming Universes Beyond set bringing iconic summons, job equipment, and saga chapters.',
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited', 'Combo'],
       era: 'Recent & Upcoming',
       mode: 'Draft',
@@ -2115,6 +2664,7 @@ export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
         'Upcoming set tracked in the release pipeline ahead of catalog ingestion and native qualification.',
       featuredClassic: false,
       shelf: 'limited',
+      format: 'Limited',
       styles: ['Limited'],
       era: 'Recent & Upcoming',
       mode: 'Draft',
@@ -2149,14 +2699,18 @@ export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
         reason: 'Reality Fracture is Tracked · Not Bundled on this device.',
       },
     },
-    {
+  ];
+
+  if (!hasHistoricalBundle) {
+    entries.push({
       id: 'tracked:worlds-xxvi-2020',
       title: 'Worlds XXVI 2020',
       subtitle: 'World Championship Standard Showcase · Tracked Matchups',
       blurb:
         'Historic 2020 World Championship Constructed decks tracked for future native compilation and parity.',
       featuredClassic: false,
-      shelf: 'constructed',
+      shelf: 'standard-historical',
+      format: 'Standard (Historical)',
       styles: ['Aggro', 'Control', 'Combo', 'Ramp'],
       era: 'Recent & Upcoming',
       mode: 'Constructed',
@@ -2192,17 +2746,22 @@ export function buildTrackedModernEntries(): readonly PlayLibraryEntry[] {
         kind: 'unavailable',
         reason: 'Worlds XXVI 2020 is Tracked · Not Bundled on this device.',
       },
-    },
-  ];
+    });
+  }
+
+  return entries;
 }
 
 export function buildPlayLibraryCatalog(snapshot: PlayLibraryDeviceSnapshot): readonly PlayLibraryEntry[] {
+  const hasHistoricalBundle =
+    snapshot.compiledHistoricalDecks !== undefined && snapshot.compiledHistoricalDecks !== null;
   return [
-    ...buildConstructedEntries(snapshot),
+    ...buildHistoricalTournamentEntries(snapshot),
     ...buildLimitedEntries(snapshot),
+    ...buildConstructedEntries(snapshot),
     ...buildCustomAndFallbackEntries(snapshot),
     ...buildCommanderEntries(snapshot),
     ...buildQuickModeEntries(snapshot),
-    ...buildTrackedModernEntries(),
+    ...buildTrackedModernEntries(hasHistoricalBundle),
   ];
 }

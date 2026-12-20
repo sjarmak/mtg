@@ -27,6 +27,7 @@ import {
   DEFAULT_PLAY_LIBRARY_FILTERS,
   matchesPlayLibraryFilters,
   PLAY_LIBRARY_ERAS,
+  PLAY_LIBRARY_FORMATS,
   PLAY_LIBRARY_MODES,
   PLAY_LIBRARY_STYLES,
 } from './play-library-model';
@@ -35,6 +36,7 @@ import type {
   PlayLibraryEntry,
   PlayLibraryEraFilter,
   PlayLibraryFilters,
+  PlayLibraryFormatFilter,
   PlayLibraryLaunchTarget,
   PlayLibraryModeFilter,
   PlayLibraryResume,
@@ -59,14 +61,18 @@ export interface PlayLibraryProps {
 }
 
 const SHELF_LABELS: Readonly<Record<Exclude<PlayLibraryEntry['shelf'], 'classic'>, string>> = {
-  constructed: 'Constructed Matchups',
+  'standard-historical': 'Standard (Historical)',
+  'modern-classics': 'Modern Classics',
+  'set-theme': 'Set Theme Decks',
   limited: 'Draft & Sealed Sets',
   commander: 'Commander',
   quick: 'Quick Modes & Vanguard',
 };
 
 const SHELF_ORDER: readonly Exclude<PlayLibraryEntry['shelf'], 'classic'>[] = [
-  'constructed',
+  'standard-historical',
+  'modern-classics',
+  'set-theme',
   'limited',
   'commander',
   'quick',
@@ -95,12 +101,13 @@ function libraryCard(entry: PlayLibraryEntry, onOpen: (entry: PlayLibraryEntry) 
       entry.resume === undefined ? null : h('span', { className: 'mtg-lib-resume-pill' }, 'Resume'),
       deckColorPips(entry.colors),
     ),
+    entry.eventLabel === undefined ? null : h('p', { className: 'mtg-lib-card__event' }, entry.eventLabel),
     h('h3', { className: 'mtg-lib-card__title' }, entry.title),
     h('p', { className: 'mtg-lib-card__subtitle' }, entry.subtitle),
     h(
       'div',
       { className: 'mtg-lib-card__meta' },
-      h('span', { className: 'mtg-lib-tag' }, entry.mode),
+      h('span', { className: 'mtg-lib-tag' }, entry.format),
       h('span', { className: 'mtg-lib-tag' }, entry.era),
       entry.styles[0] === undefined ? null : h('span', { className: 'mtg-lib-tag' }, entry.styles[0]),
     ),
@@ -120,6 +127,7 @@ function featuredDeckNames(
   const baseTheirName = entry.contents.opponentDeckName;
   if (baseTheirName === undefined) return null;
   if (
+    entry.launch.kind !== 'historical-match' &&
     entry.launch.kind !== 'native-constructed' &&
     entry.launch.kind !== 'precon' &&
     entry.launch.kind !== 'printed-commander'
@@ -404,6 +412,7 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
   };
 
   const hasActiveFilter =
+    filters.format !== 'All' ||
     filters.style !== 'All' ||
     filters.era !== 'All' ||
     filters.mode !== 'All' ||
@@ -545,11 +554,14 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
       h(
         'section',
         { className: 'mtg-lib-filters', 'aria-label': 'Library filters' },
-        filterRow<PlayLibraryStyleFilter>('Play style', PLAY_LIBRARY_STYLES, filters.style, (style) =>
-          setFilters((prev) => ({ ...prev, style })),
+        filterRow<PlayLibraryFormatFilter>('Format', PLAY_LIBRARY_FORMATS, filters.format, (format) =>
+          setFilters((prev) => ({ ...prev, format })),
         ),
         filterRow<PlayLibraryEraFilter>('Era', PLAY_LIBRARY_ERAS, filters.era, (era) =>
           setFilters((prev) => ({ ...prev, era })),
+        ),
+        filterRow<PlayLibraryStyleFilter>('Play style', PLAY_LIBRARY_STYLES, filters.style, (style) =>
+          setFilters((prev) => ({ ...prev, style })),
         ),
         filterRow<PlayLibraryModeFilter>('Supported mode', PLAY_LIBRARY_MODES, filters.mode, (mode) =>
           setFilters((prev) => ({ ...prev, mode })),
@@ -616,7 +628,7 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
                     h(
                       'span',
                       { className: 'mtg-lib-shelf__caption' },
-                      '2011–2017 Standard matchups & All-Time Draft Classics',
+                      'Documented 2011–2017 Pro Tour & GP Classics + All-Time Draft Classics',
                     ),
                   ),
                   h(

@@ -1,5 +1,6 @@
 import { createElement as h } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 
 export interface DeckSelectOption {
   readonly id: string;
@@ -7,7 +8,7 @@ export interface DeckSelectOption {
   readonly disabled?: boolean;
 }
 
-/** Native controls keep platform picking and keyboard type-ahead for short deck lists. */
+/** Dark in-app option sheet keeping accessible combobox semantics for short deck lists. */
 export function deckSelect(
   label: string,
   value: string,
@@ -18,21 +19,16 @@ export function deckSelect(
     'label',
     { className: 'mtg-field' },
     label,
-    h(
-      'select',
-      {
-        className: 'mtg-select',
-        value,
-        onChange: (event: { target: { value: string } }) => change(event.target.value),
-      },
-      decks.map((deck) =>
-        h(
-          'option',
-          { key: deck.id, value: deck.id, disabled: deck.disabled === true && deck.id !== value },
-          deck.name,
-        ),
-      ),
-    ),
+    h(OptionSheetSelect, {
+      label,
+      value,
+      options: decks.map((deck) => ({
+        value: deck.id,
+        label: deck.name,
+        ...(deck.disabled === true && deck.id !== value ? { disabled: true } : {}),
+      })),
+      onChange: change,
+    }),
   );
 }
 

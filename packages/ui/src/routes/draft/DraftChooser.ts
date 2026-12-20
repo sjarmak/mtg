@@ -1,5 +1,6 @@
 import { createElement, Fragment, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import type { SetOrigin } from '../../lab/set-origin';
 import { playButton, savedRunSelect } from '../play/PlayLanding';
 import type { SetGuideData } from './set-guide';
@@ -171,19 +172,14 @@ export function DraftChooser({
                 'label',
                 { key: slot, className: 'mtg-field mtg-chaos-setup__slot' },
                 createElement('span', { className: 'mtg-chaos-setup__label' }, `Pack ${String(slot + 1)}`),
-                createElement(
-                  'select',
-                  {
-                    className: 'mtg-select mtg-chaos-setup__select',
-                    'aria-label': `Pack ${String(slot + 1)} set`,
-                    value: packs[slot],
-                    onChange: (event: { currentTarget: { value: string } }): void =>
-                      setPack(slot, event.currentTarget.value),
-                  },
-                  ...options.map((opt) =>
-                    createElement('option', { key: opt.stem, value: opt.stem }, opt.name),
-                  ),
-                ),
+                createElement(OptionSheetSelect, {
+                  label: `Pack ${String(slot + 1)} set`,
+                  title: `Pack ${String(slot + 1)}`,
+                  className: 'mtg-chaos-setup__select',
+                  value: packs[slot],
+                  options: options.map((opt) => ({ value: opt.stem, label: opt.name })),
+                  onChange: (stem: string): void => setPack(slot, stem),
+                }),
               ),
             ),
           ),

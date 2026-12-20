@@ -13,6 +13,7 @@
  */
 import { createElement, useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import { readStored, writeStored } from '../deck/local-store';
 
 export type OpponentKind = 'greedy' | 'strong';
@@ -45,30 +46,28 @@ export function useOpponent(): OpponentHandle {
 export function BotChoice(
   props: { readonly engine: 'kernel'; readonly opponent: OpponentHandle } | { readonly engine: 'forge' },
 ): ReactElement {
+  const label = props.engine === 'kernel' ? 'Bot' : 'Bot · Forge engine';
   return createElement(
     'label',
     {
       className: 'mtg-field',
     },
-    props.engine === 'kernel' ? 'Bot' : 'Bot · Forge engine',
-    createElement(
-      'select',
-      {
-        className: 'mtg-select',
-        value: props.engine === 'kernel' ? props.opponent.kind : 'forge',
-        disabled: props.engine === 'forge',
-        onChange: (event: { target: { value: string } }): void => {
-          const kind = event.target.value;
-          if (props.engine === 'kernel' && (kind === 'strong' || kind === 'greedy'))
-            props.opponent.setKind(kind);
-        },
+    label,
+    createElement(OptionSheetSelect, {
+      label,
+      value: props.engine === 'kernel' ? props.opponent.kind : 'forge',
+      disabled: props.engine === 'forge',
+      options:
+        props.engine === 'kernel'
+          ? [
+              { value: 'strong', label: 'Strong', detail: 'Looks ahead' },
+              { value: 'greedy', label: 'Greedy', detail: 'Instant moves' },
+            ]
+          : [{ value: 'forge', label: 'Forge (default)' }],
+      onChange: (kind: string): void => {
+        if (props.engine === 'kernel' && (kind === 'strong' || kind === 'greedy'))
+          props.opponent.setKind(kind);
       },
-      ...(props.engine === 'kernel'
-        ? [
-            createElement('option', { key: 'strong', value: 'strong' }, 'Strong'),
-            createElement('option', { key: 'greedy', value: 'greedy' }, 'Greedy'),
-          ]
-        : [createElement('option', { key: 'forge', value: 'forge' }, 'Forge (default)')]),
-    ),
+    }),
   );
 }

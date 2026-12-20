@@ -25,11 +25,11 @@
  */
 import type { ObjectMove, PlayDefender, TableView } from '@mtg/engine';
 
-/** One player or planeswalker an attacker may be sent at, keyed stably across renders. */
+/** One player, planeswalker, or battle an attacker may be sent at, keyed stably across renders. */
 export interface AttackDefender {
   readonly key: string;
   readonly label: string;
-  readonly kind: 'player' | 'planeswalker';
+  readonly kind: 'player' | 'planeswalker' | 'battle';
 }
 
 /** The picker the combat band draws, and what it is showing. */

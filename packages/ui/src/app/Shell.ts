@@ -319,7 +319,7 @@ export function Shell(props: ShellProps): ReactElement {
       }
       const left = active.offsetLeft;
       const right = left + active.offsetWidth;
-      const pad = 8;
+      const pad = 16;
       if (left - pad < nav.scrollLeft) {
         nav.scrollLeft = Math.max(0, left - pad);
       } else if (right + pad > nav.scrollLeft + nav.clientWidth) {

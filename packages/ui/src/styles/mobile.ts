@@ -182,27 +182,49 @@ export const MOBILE_CSS = `
      to basically take up the full landscape screen". */
   .mtg-modes {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 3;
-    display: flex; justify-content: space-between; gap: 0;
+    display: flex; justify-content: space-around; gap: 0;
+    max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none;
     padding: 0; padding-block-end: env(safe-area-inset-bottom);
     padding-inline-start: env(safe-area-inset-left);
     padding-inline-end: env(safe-area-inset-right);
-    border-radius: 0; border-top: 1px solid var(--mtg-line);
-    background: var(--mtg-surface-rail);
+    border: 0; border-radius: 0; border-top: 1px solid var(--mtg-line);
+    background: color-mix(in oklch, var(--mtg-surface-rail) 94%, var(--mtg-surface-page));
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
+  .mtg-modes::-webkit-scrollbar { display: none; }
   .mtg-modes__item {
-    flex: 1 1 0; min-width: 0;
+    flex: 1 0 auto; min-width: 0; white-space: nowrap;
     display: flex; align-items: center; justify-content: center;
-    border-radius: 0; padding-inline: var(--mtg-space-1);
-    font-size: var(--mtg-text-sm);
+    border: 0; border-radius: 0;
+    padding-inline: var(--mtg-space-2);
+    font-size: var(--mtg-text-xs); font-weight: 500;
   }
   /* The pressed key reads as a lit tab here rather than as a raised one: a
      shadow under a control sitting on the edge of the glass has nothing to cast
      onto, and the desktop's \`--mtg-shadow-raised\` drew a gray smear. */
   .mtg-modes__item[aria-current='page'] {
+    background: color-mix(in oklch, var(--mtg-accent-soft) 55%, transparent);
+    border-color: transparent;
     box-shadow: inset 0 2px 0 0 var(--mtg-accent);
+    font-weight: 600;
+  }
+  /* Ensure every route header clears the notch / Dynamic Island on portrait phones. */
+  .mtg-shell__bar {
+    padding-block-start: max(var(--mtg-space-2), env(safe-area-inset-top));
+    padding-block-end: var(--mtg-space-2);
+    padding-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left));
+    padding-inline-end: max(var(--mtg-space-3), env(safe-area-inset-right));
+  }
+  .mtg-shell__notice {
+    padding-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left));
+    padding-inline-end: max(var(--mtg-space-3), env(safe-area-inset-right));
   }
   /* And the page ends above it rather than under it. */
-  .mtg-shell__main { padding-block-end: ${BOTTOM_NAV_SPACE}; }
+  .mtg-shell__main {
+    padding-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left));
+    padding-inline-end: max(var(--mtg-space-3), env(safe-area-inset-right));
+    padding-block-end: ${BOTTOM_NAV_SPACE};
+  }
   @media (orientation: portrait) {
     .mtg-shell__main:has(.mtg-roster) {
       margin-block-end: ${BOTTOM_NAV_SPACE}; padding-block-end: var(--mtg-space-1);
@@ -224,16 +246,17 @@ export const MOBILE_CSS = `
     }
     .mtg-roster__meter { inline-size: 20px; }
   }
-  /* The section row stays at the top and keeps natural pill widths so 6 Play
-     sections scroll horizontally rather than shrinking narrower than labels. */
+  /* The section row stays at the top as a clean underline tab strip and keeps
+     natural widths so 7 Play sections scroll horizontally rather than shrinking
+     narrower than their labels (never "Se..."). */
   .mtg-subs {
     padding-inline: max(var(--mtg-space-2), env(safe-area-inset-left)) max(var(--mtg-space-2), env(safe-area-inset-right));
-    gap: var(--mtg-space-1);
-    scroll-padding-inline: var(--mtg-space-2);
+    gap: 0;
+    scroll-padding-inline: max(var(--mtg-space-2), env(safe-area-inset-left)) max(var(--mtg-space-2), env(safe-area-inset-right));
   }
   .mtg-subs__item {
-    flex: 1 0 auto; text-align: center;
-    padding-inline: var(--mtg-space-2); font-size: var(--mtg-text-xs);
+    flex: 0 0 auto; text-align: center;
+    padding-inline: var(--mtg-space-3); font-size: var(--mtg-text-xs);
   }
   /* The reflow itself is scoped to \`TABLE\` rather than to \`PLAY\`, which is
      where \`mtg-dcxg.1\` found it.
@@ -259,7 +282,8 @@ export const MOBILE_CSS = `
   .mtg-shell${TABLE} { overflow: hidden; }
   .mtg-shell${TABLE} .mtg-shell__bar {
     min-width: 0;
-    padding-block-start: max(var(--mtg-space-3), env(safe-area-inset-top));
+    padding-block-start: max(var(--mtg-space-2), env(safe-area-inset-top));
+    padding-block-end: var(--mtg-space-2);
     padding-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left));
     padding-inline-end: max(var(--mtg-space-3), env(safe-area-inset-right));
   }
@@ -730,18 +754,15 @@ export const MOBILE_CSS = `
     display: none;
   }
 }
-@media not all and (max-width: ${String(PHONE_MAX_REM)}rem) {
-  .mtg-shell {
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  }
-}
 @media ${SHORT_VIEWPORT_QUERY} and (orientation: landscape) and (pointer: coarse) {
   .mtg-shell {
     --camera-depth: max(env(safe-area-inset-left), env(safe-area-inset-right), env(safe-area-inset-top));
     --shell-camera-inset: var(--camera-depth);
+    --shell-safe-top: env(safe-area-inset-top, 0px);
     --shell-safe-left: var(--shell-camera-inset);
     --shell-safe-right: var(--shell-camera-inset);
-    --popover-safe-top: 0px;
+    --shell-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --popover-safe-top: env(safe-area-inset-top, 0px);
     --popover-safe-left: max(env(safe-area-inset-left, 0px), var(--camera-depth));
     --popover-safe-right: max(env(safe-area-inset-right, 0px), var(--camera-depth));
     --popover-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -760,11 +781,14 @@ export const MOBILE_CSS = `
   }
   /* Extend surfaces edge-to-edge while keeping controls clear of the camera side and curved far edge. */
   .mtg-shell:not(:has(.mtg-board)) {
-    padding: 6px 0 env(safe-area-inset-bottom) 0;
+    padding: max(6px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom) 0;
   }
-  .mtg-shell:not(:has(.mtg-board)) > :is(.mtg-shell__bar, .mtg-subs, .mtg-shell__main) {
+  .mtg-shell:not(:has(.mtg-board)) > :is(.mtg-shell__bar, .mtg-subs, .mtg-shell__notice, .mtg-shell__main) {
     padding-inline-start: max(var(--mtg-space-3), var(--shell-safe-left));
     padding-inline-end: max(var(--mtg-space-3), var(--shell-safe-right));
+  }
+  .mtg-shell:not(:has(.mtg-board)) > .mtg-shell__bar {
+    padding-block-start: var(--mtg-space-1);
   }
   .mtg-prompt__warning,
   .mtg-board-cap-note {
@@ -831,7 +855,10 @@ export const MOBILE_CSS = `
      \`./panel.ts\` makes on a screen. 12px above and below a 48px control is 24
      of a 390px viewport spent on air; 4px is 8. Measured: 100.38 -> 73 from the
      two labels, 73 -> 57 from this. */
-  .mtg-shell__bar { padding-block: var(--mtg-space-1); }
+  .mtg-shell__bar {
+    padding-block-start: max(var(--mtg-space-1), var(--shell-safe-top));
+    padding-block-end: var(--mtg-space-1);
+  }
   /* And the picker is a finger-sized target rather than a 30px one.
 
      \`./touch.ts\`'s \`COARSE_TARGETS\` floors the controls a table draws and
@@ -2342,7 +2369,7 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
 .mtg-card[data-phone-face] > .mtg-card__stats:has(> .mtg-card__shield) {
   filter: drop-shadow(0 0 1px var(--mtg-ink-inverse));
 }
-.mtg-fullview__close { position: absolute; inset: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) auto auto; min-block-size: 44px; }
+.mtg-fullview__close { position: absolute; inset: max(4px, env(safe-area-inset-top)) max(4px, var(--shell-safe-right, env(safe-area-inset-right))) auto auto; min-block-size: 44px; }
 .mtg-fullview__card > .mtg-rail__ignore { min-block-size: 44px; }
 @supports (top: anchor(--phone-target-steps top)) {
   .mtg-play[data-phone-play] .mtg-board[data-has-steps='true'] { position: relative; }
@@ -2496,10 +2523,10 @@ ${PLAY} .mtg-play[data-opening-hand='true'] .mtg-prompt__foot .mtg-choice:first-
     grid-column: 1 / -1; padding: var(--mtg-space-1) var(--mtg-space-2) 2px;
   }
 }
-/* iPad / coarse tablet full-screen play table (portrait & landscape).
+/* iPad / coarse tablet full-screen play table (portrait & landscape, including iPad mini).
    Matches phone play behavior: once a board is live, hide top nav bars and
    respect system safe-area insets so battlefields, Priority moves, and hand breathe. */
-@media (min-width: 48.0625rem) and (min-height: 36.0625rem) and (pointer: coarse) {
+@media (min-width: 40.0625rem) and (min-height: 36.0625rem) and (pointer: coarse) {
   .mtg-shell${PLAY}:has(.mtg-board) > :is(.mtg-shell__bar, .mtg-subs, .mtg-shell__notice),
   ${PLAY} .mtg-shell__main:has(.mtg-board) :is(.mtg-page-title, .mtg-page-note, .mtg-toolbar:not(.${TRANSPORT_CLASS})) {
     display: none;

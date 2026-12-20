@@ -1,5 +1,5 @@
 import { FULL_FACE_WIDTH_REM } from '@mtg/card-geometry';
-import { PHONE_MAX_REM } from './mobile';
+import { BOTTOM_NAV_REM, PHONE_MAX_REM } from './mobile';
 import { BUILDER_FRAME_QUERY } from './deck';
 import { cssNumber } from '@mtg/render-spec';
 import { SCREEN_MAX_REM } from './panel';
@@ -165,7 +165,7 @@ export const LIMITED_CSS = `
     position: fixed;
     inset-block-start: auto;
     inset-block-end: max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
-    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, 0px)) max(var(--mtg-space-2), var(--shell-safe-right, 0px));
+    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, env(safe-area-inset-left, 0px))) max(var(--mtg-space-2), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
     margin-inline: auto;
     z-index: 40;
     inline-size: min(26rem, calc(100vw - 2 * var(--mtg-space-2)));
@@ -188,7 +188,7 @@ export const LIMITED_CSS = `
     position: fixed;
     inset-block-start: auto;
     inset-block-end: max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
-    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, 0px)) max(var(--mtg-space-2), var(--shell-safe-right, 0px));
+    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, env(safe-area-inset-left, 0px))) max(var(--mtg-space-2), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
     margin-inline: auto;
     z-index: 40;
     max-block-size: 68dvh; overflow: auto;
@@ -210,7 +210,7 @@ export const LIMITED_CSS = `
     position: fixed;
     inset-block-start: auto;
     inset-block-end: max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
-    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, 0px)) max(var(--mtg-space-2), var(--shell-safe-right, 0px));
+    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, env(safe-area-inset-left, 0px))) max(var(--mtg-space-2), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
     margin-inline: auto;
     z-index: 41;
     max-block-size: 72dvh; overflow-y: auto; overflow-x: hidden;
@@ -232,7 +232,7 @@ export const LIMITED_CSS = `
     position: fixed;
     inset-block-start: auto;
     inset-block-end: max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
-    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, 0px)) max(var(--mtg-space-2), var(--shell-safe-right, 0px));
+    inset-inline: max(var(--mtg-space-2), var(--shell-safe-left, env(safe-area-inset-left, 0px))) max(var(--mtg-space-2), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
     margin-inline: auto;
     z-index: 41;
     max-block-size: 76dvh; overflow-y: auto; overflow-x: hidden;
@@ -259,6 +259,12 @@ export const LIMITED_CSS = `
   }
   [data-builder='limited'] .mtg-builder__bar > .mtg-limited__back { flex: 0 0 auto; }
   [data-builder='limited'] .mtg-limited__details > summary { padding-inline: var(--mtg-space-2); }
+  [data-builder='limited'] .mtg-basics-disclosure[open] > .mtg-manabar,
+  [data-builder='limited'] .mtg-sample[data-open='true'],
+  [data-builder='limited'] .mtg-last-cuts[data-open='true'],
+  [data-builder='limited'] .mtg-swap[data-open='true'] {
+    inset-block-end: calc(${String(BOTTOM_NAV_REM)}rem + var(--mtg-space-2) + env(safe-area-inset-bottom, 0px));
+  }
   .mtg-builder-screen:has([data-builder='limited']) .mtg-work__scroll {
     scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
     padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
@@ -271,6 +277,7 @@ export const LIMITED_CSS = `
   }
   .mtg-builder[data-builder='limited'] {
     flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: 2px;
+    padding-inline-start: max(0px, calc(var(--shell-camera-inset, 0px) - var(--shell-safe-left, 0px)));
     padding-inline-end: max(0px, calc(var(--shell-camera-inset, 0px) - var(--shell-safe-right, 0px)));
   }
   [data-builder='limited'] .mtg-builder__above { flex: none; gap: 2px; }

@@ -245,7 +245,7 @@ ${TILE} .mtg-board__spells {
 }
 .mtg-combat__targets-ask {
   flex: 1 0 100%; text-align: center;
-  font-size: var(--mtg-text-xs); color: var(--mtg-accent-ink);
+  font-size: var(--mtg-text-xs); color: var(--mtg-ink);
 }
 .mtg-combat__target { display: inline-flex; gap: var(--mtg-space-1); align-items: baseline; }
 .mtg-combat__target[aria-checked='true'] {

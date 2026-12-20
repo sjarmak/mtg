@@ -16,6 +16,11 @@ import {
   type CompiledBattleBox,
 } from '../src/lab/battle-box';
 import {
+  COMPILED_HISTORICAL_DECKS_FILE,
+  CompiledHistoricalDecksSchema,
+  type CompiledHistoricalDecks,
+} from '../src/lab/historical-decks';
+import {
   CURATED_MOMIR_FILE,
   CuratedMomirSchema,
   MOMIR_BASICS,
@@ -34,6 +39,7 @@ interface ClientBuildOptions {
   readonly curatedMomir?: CuratedMomir;
   readonly compiledMomir?: CompiledMomir;
   readonly compiledBattleBox?: CompiledBattleBox;
+  readonly compiledHistoricalDecks?: CompiledHistoricalDecks;
   /** Optional display title override for external builds (`<title>`, web manifest, and top-bar mark). */
   readonly appTitle?: string;
   /** Optional SVG markup override for `client-icon.svg` in external builds. */
@@ -237,6 +243,13 @@ export async function buildClient(options: ClientBuildOptions): Promise<void> {
             : {
                 [COMPILED_BATTLE_BOX_FILE]: Buffer.from(
                   JSON.stringify(CompiledBattleBoxSchema.parse(options.compiledBattleBox)),
+                ),
+              }),
+          ...(options.compiledHistoricalDecks === undefined
+            ? {}
+            : {
+                [COMPILED_HISTORICAL_DECKS_FILE]: Buffer.from(
+                  JSON.stringify(CompiledHistoricalDecksSchema.parse(options.compiledHistoricalDecks)),
                 ),
               }),
         },

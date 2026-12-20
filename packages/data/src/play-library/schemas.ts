@@ -114,6 +114,15 @@ export const HistoricalStandardWave1Schema = z.strictObject({
 });
 export type HistoricalStandardWave1 = z.infer<typeof HistoricalStandardWave1Schema>;
 
+export const HistoricalModernWave1Schema = z.strictObject({
+  schemaVersion: z.literal(1),
+  kind: z.literal('play-library-historical-modern'),
+  generatedAt: z.iso.datetime(),
+  highestQualifiedCohortId: NonemptyString.nullable(),
+  cohorts: z.array(HistoricalStandardCohortSchema).min(1),
+});
+export type HistoricalModernWave1 = z.infer<typeof HistoricalModernWave1Schema>;
+
 export const MultiSetLimitedEntrySchema = z.strictObject({
   id: NonemptyString,
   name: NonemptyString,

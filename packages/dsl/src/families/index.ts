@@ -26,7 +26,9 @@
  * modules (`targets`, `card-filter`, ...).
  */
 import type { core, ZodLiteral, ZodNumber, ZodObject, ZodString, ZodType } from 'zod';
+import type { CounterKind, CounterKindSchema } from '../counters';
 import type { TargetSpec, TargetSpecSchema } from '../targets';
+import type { Color, ColorSchema } from '../vocabulary';
 import type { EffectKindListings, EffectKindRules, EffectRenderContext } from './family';
 import { adjustEachCounterKindFamily } from './adjust-each-counter-kind';
 import { castCopiesOfCardsExiledFamily } from './cast-copies-of-exiled-cards';
@@ -130,6 +132,20 @@ import { pareto35aTriggerEventsFamily } from './pareto35a-trigger-events';
 import { pareto35bTokenCreateFamily } from './pareto35b-token-create';
 import { pareto35cAbilityActivatedFamily } from './pareto35c-ability-activated';
 import { pareto35dMechanicsPackFamily } from './pareto35d-mechanics-pack';
+import { pareto36aTriggerEventFamily } from './pareto36a-trigger-event';
+import { pareto36bTokenCreateFamily } from './pareto36b-token-create';
+import { pareto36cAbilityActivatedFamily } from './pareto36c-ability-activated';
+import { pareto36dAuraStepEntryFamily } from './pareto36d-aura-step-entry';
+import { pareto37aTopBlockersFamily } from './pareto37a-top-blockers';
+import { pareto37cClassicMatchupsFamily } from './pareto37c-classic-matchups';
+import { pareto37bTokenAbilityFamily } from './pareto37b-token-ability';
+import { pareto37dModernClassicsFamily } from './pareto37d-modern-classics';
+import { pareto38cAttachmentAuraFamily } from './pareto38c-attachment-aura';
+import { pareto38aTriggerEventFamily } from './pareto38a-trigger-event';
+import { pareto38bTokenCreateFamily } from './pareto38b-token-create';
+import { pareto39aTriggerEntryFamily } from './pareto39a-trigger-entry';
+import { pareto39bTriggerStepFamily } from './pareto39b-trigger-step';
+import { pareto39cChoiceModalFamily } from './pareto39c-choice-modal';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -238,6 +254,20 @@ export const EFFECT_FAMILIES = [
   pareto35bTokenCreateFamily,
   pareto35cAbilityActivatedFamily,
   pareto35dMechanicsPackFamily,
+  pareto36aTriggerEventFamily,
+  pareto36bTokenCreateFamily,
+  pareto36cAbilityActivatedFamily,
+  pareto36dAuraStepEntryFamily,
+  pareto37aTopBlockersFamily,
+  pareto37cClassicMatchupsFamily,
+  pareto37bTokenAbilityFamily,
+  pareto37dModernClassicsFamily,
+  pareto38cAttachmentAuraFamily,
+  pareto38aTriggerEventFamily,
+  pareto38bTokenCreateFamily,
+  pareto39aTriggerEntryFamily,
+  pareto39bTriggerStepFamily,
+  pareto39cChoiceModalFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;
@@ -318,12 +348,72 @@ type ExactFieldTargetFamilyDeclaration<Field extends string, T> = FamilyDeclarat
     : never
   : never;
 
+type ExactTwoFieldsFamilyDeclaration<
+  FieldA extends string,
+  TypeA,
+  FieldB extends string,
+  TypeB,
+> = FamilyDeclarationItem extends infer D
+  ? D extends { readonly schema: ZodType<infer E> }
+    ? [Exclude<keyof E, 'kind'>] extends [FieldA | FieldB]
+      ? [FieldA | FieldB] extends [Exclude<keyof E, 'kind'>]
+        ? E extends { readonly [P in FieldA]: infer ValueA }
+          ? E extends { readonly [P in FieldB]: infer ValueB }
+            ? [ValueA] extends [TypeA]
+              ? [TypeA] extends [ValueA]
+                ? [ValueB] extends [TypeB]
+                  ? [TypeB] extends [ValueB]
+                    ? D
+                    : never
+                  : never
+                : never
+              : never
+            : never
+          : never
+        : never
+      : never
+    : never
+  : never;
+
+type ExactPowerToughnessTargetFamilyDeclaration = FamilyDeclarationItem extends infer D
+  ? D extends { readonly schema: ZodType<infer E> }
+    ? [Exclude<keyof E, 'kind'>] extends ['power' | 'toughness' | 'target']
+      ? ['power' | 'toughness' | 'target'] extends [Exclude<keyof E, 'kind'>]
+        ? E extends {
+            readonly power: infer P;
+            readonly toughness: infer To;
+            readonly target: infer Tg;
+          }
+          ? [P] extends [number]
+            ? [number] extends [P]
+              ? [To] extends [number]
+                ? [number] extends [To]
+                  ? [Tg] extends [TargetSpec]
+                    ? [TargetSpec] extends [Tg]
+                      ? D
+                      : never
+                    : never
+                  : never
+                : never
+              : never
+            : never
+          : never
+        : never
+      : never
+    : never
+  : never;
+
 type CountOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'count', number>;
 type AmountOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'amount', number>;
 type SubtypeOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'subtype', string>;
+type CounterOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'counter', CounterKind>;
+type ColorOnlyFamilyDeclaration = ExactOneFieldFamilyDeclaration<'color', Color>;
 type AmountTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'amount', number>;
 type CountTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'count', number>;
 type SubtypeTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'subtype', string>;
+type CounterTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'counter', CounterKind>;
+type CountCounterFamilyDeclaration = ExactTwoFieldsFamilyDeclaration<'count', number, 'counter', CounterKind>;
+type PowerToughnessTargetFamilyDeclaration = ExactPowerToughnessTargetFamilyDeclaration;
 
 /** Family effect kinds whose schema carries only `{ kind, count: number }`. */
 export type CountOnlyFamilyEffectKind = KindOfDeclaration<CountOnlyFamilyDeclaration>;
@@ -331,12 +421,22 @@ export type CountOnlyFamilyEffectKind = KindOfDeclaration<CountOnlyFamilyDeclara
 export type AmountOnlyFamilyEffectKind = KindOfDeclaration<AmountOnlyFamilyDeclaration>;
 /** Family effect kinds whose schema carries only `{ kind, subtype: string }`. */
 export type SubtypeOnlyFamilyEffectKind = KindOfDeclaration<SubtypeOnlyFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, counter: CounterKind }`. */
+export type CounterOnlyFamilyEffectKind = KindOfDeclaration<CounterOnlyFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, color: Color }`. */
+export type ColorOnlyFamilyEffectKind = KindOfDeclaration<ColorOnlyFamilyDeclaration>;
 /** Family effect kinds whose schema carries only `{ kind, amount: number, target: TargetSpec }`. */
 export type AmountTargetFamilyEffectKind = KindOfDeclaration<AmountTargetFamilyDeclaration>;
 /** Family effect kinds whose schema carries only `{ kind, count: number, target: TargetSpec }`. */
 export type CountTargetFamilyEffectKind = KindOfDeclaration<CountTargetFamilyDeclaration>;
 /** Family effect kinds whose schema carries only `{ kind, subtype: string, target: TargetSpec }`. */
 export type SubtypeTargetFamilyEffectKind = KindOfDeclaration<SubtypeTargetFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, counter: CounterKind, target: TargetSpec }`. */
+export type CounterTargetFamilyEffectKind = KindOfDeclaration<CounterTargetFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, count: number, counter: CounterKind }`. */
+export type CountCounterFamilyEffectKind = KindOfDeclaration<CountCounterFamilyDeclaration>;
+/** Family effect kinds whose schema carries only `{ kind, power: number, toughness: number, target: TargetSpec }`. */
+export type PowerToughnessTargetFamilyEffectKind = KindOfDeclaration<PowerToughnessTargetFamilyDeclaration>;
 
 type CompactedFamilyDeclaration =
   | ZeroFieldFamilyDeclaration
@@ -344,9 +444,14 @@ type CompactedFamilyDeclaration =
   | CountOnlyFamilyDeclaration
   | AmountOnlyFamilyDeclaration
   | SubtypeOnlyFamilyDeclaration
+  | CounterOnlyFamilyDeclaration
+  | ColorOnlyFamilyDeclaration
   | AmountTargetFamilyDeclaration
   | CountTargetFamilyDeclaration
-  | SubtypeTargetFamilyDeclaration;
+  | SubtypeTargetFamilyDeclaration
+  | CounterTargetFamilyDeclaration
+  | CountCounterFamilyDeclaration
+  | PowerToughnessTargetFamilyDeclaration;
 
 type CompactedFamilyEffectKind =
   | ZeroFieldFamilyEffectKind
@@ -354,9 +459,14 @@ type CompactedFamilyEffectKind =
   | CountOnlyFamilyEffectKind
   | AmountOnlyFamilyEffectKind
   | SubtypeOnlyFamilyEffectKind
+  | CounterOnlyFamilyEffectKind
+  | ColorOnlyFamilyEffectKind
   | AmountTargetFamilyEffectKind
   | CountTargetFamilyEffectKind
-  | SubtypeTargetFamilyEffectKind;
+  | SubtypeTargetFamilyEffectKind
+  | CounterTargetFamilyEffectKind
+  | CountCounterFamilyEffectKind
+  | PowerToughnessTargetFamilyEffectKind;
 
 type PayloadFamilyEffectSchema = SchemaOf<Exclude<FamilyDeclarationItem, CompactedFamilyDeclaration>>;
 type ZeroFieldFamilyEffectSchema = ZodObject<{ kind: ZodLiteral<ZeroFieldFamilyEffectKind> }, core.$strict>;
@@ -376,6 +486,14 @@ type SubtypeOnlyFamilyEffectSchema = ZodObject<
   { kind: ZodLiteral<SubtypeOnlyFamilyEffectKind>; subtype: ZodString },
   core.$strict
 >;
+type CounterOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<CounterOnlyFamilyEffectKind>; counter: typeof CounterKindSchema },
+  core.$strict
+>;
+type ColorOnlyFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<ColorOnlyFamilyEffectKind>; color: typeof ColorSchema },
+  core.$strict
+>;
 type AmountTargetFamilyEffectSchema = ZodObject<
   { kind: ZodLiteral<AmountTargetFamilyEffectKind>; amount: ZodNumber; target: typeof TargetSpecSchema },
   core.$strict
@@ -388,13 +506,35 @@ type SubtypeTargetFamilyEffectSchema = ZodObject<
   { kind: ZodLiteral<SubtypeTargetFamilyEffectKind>; subtype: ZodString; target: typeof TargetSpecSchema },
   core.$strict
 >;
+type CounterTargetFamilyEffectSchema = ZodObject<
+  {
+    kind: ZodLiteral<CounterTargetFamilyEffectKind>;
+    counter: typeof CounterKindSchema;
+    target: typeof TargetSpecSchema;
+  },
+  core.$strict
+>;
+type CountCounterFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<CountCounterFamilyEffectKind>; count: ZodNumber; counter: typeof CounterKindSchema },
+  core.$strict
+>;
+type PowerToughnessTargetFamilyEffectSchema = ZodObject<
+  {
+    kind: ZodLiteral<PowerToughnessTargetFamilyEffectKind>;
+    power: ZodNumber;
+    toughness: ZodNumber;
+    target: typeof TargetSpecSchema;
+  },
+  core.$strict
+>;
 /**
  * Collapses uniform-shape family schemas (`{ kind }`, `{ kind, target }`, `{ kind, count }`,
- * `{ kind, amount }`, `{ kind, subtype }`, and their `+ target` variants) into single TypeScript
- * union constituents while keeping the runtime Zod option array untouched. TypeScript's
- * `removeSubtypes` throws TS2590 once a union exceeds 1,001 object constituents; collapsing
- * uniform-shape variants preserves exact `kind` checking, excess-property checking, and
- * `EffectOf<K>` narrowing while keeping `Effect` well below that ceiling.
+ * `{ kind, amount }`, `{ kind, subtype }`, `{ kind, counter }`, `{ kind, color }`,
+ * `{ kind, count, counter }`, `{ kind, power, toughness, target }`, and `+ target` variants)
+ * into single TypeScript union constituents while keeping the runtime Zod option array untouched.
+ * TypeScript's `removeSubtypes` throws TS2590 once a union exceeds 1,001 object constituents;
+ * collapsing uniform-shape variants preserves exact `kind` checking, excess-property checking,
+ * and `EffectOf<K>` narrowing while keeping `Effect` well below that ceiling.
  */
 type CompactFamilyEffectSchema =
   | PayloadFamilyEffectSchema
@@ -403,9 +543,14 @@ type CompactFamilyEffectSchema =
   | CountOnlyFamilyEffectSchema
   | AmountOnlyFamilyEffectSchema
   | SubtypeOnlyFamilyEffectSchema
+  | CounterOnlyFamilyEffectSchema
+  | ColorOnlyFamilyEffectSchema
   | AmountTargetFamilyEffectSchema
   | CountTargetFamilyEffectSchema
-  | SubtypeTargetFamilyEffectSchema;
+  | SubtypeTargetFamilyEffectSchema
+  | CounterTargetFamilyEffectSchema
+  | CountCounterFamilyEffectSchema
+  | PowerToughnessTargetFamilyEffectSchema;
 
 type FamilyDeclarationByKind = {
   readonly [D in FamilyDeclarationItem as KindOfDeclaration<D>]: D;
@@ -421,9 +566,23 @@ export type FamilyEffect =
   | { readonly kind: CountOnlyFamilyEffectKind; readonly count: number }
   | { readonly kind: AmountOnlyFamilyEffectKind; readonly amount: number }
   | { readonly kind: SubtypeOnlyFamilyEffectKind; readonly subtype: string }
+  | { readonly kind: CounterOnlyFamilyEffectKind; readonly counter: CounterKind }
+  | { readonly kind: ColorOnlyFamilyEffectKind; readonly color: Color }
   | { readonly kind: AmountTargetFamilyEffectKind; readonly amount: number; readonly target: TargetSpec }
   | { readonly kind: CountTargetFamilyEffectKind; readonly count: number; readonly target: TargetSpec }
-  | { readonly kind: SubtypeTargetFamilyEffectKind; readonly subtype: string; readonly target: TargetSpec };
+  | { readonly kind: SubtypeTargetFamilyEffectKind; readonly subtype: string; readonly target: TargetSpec }
+  | {
+      readonly kind: CounterTargetFamilyEffectKind;
+      readonly counter: CounterKind;
+      readonly target: TargetSpec;
+    }
+  | { readonly kind: CountCounterFamilyEffectKind; readonly count: number; readonly counter: CounterKind }
+  | {
+      readonly kind: PowerToughnessTargetFamilyEffectKind;
+      readonly power: number;
+      readonly toughness: number;
+      readonly target: TargetSpec;
+    };
 export type FamilyEffectKind = RawFamilyEffect['kind'];
 
 type FamilyEffectByKind = {

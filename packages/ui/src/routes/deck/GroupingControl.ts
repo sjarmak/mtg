@@ -27,6 +27,7 @@
  */
 import { createElement, useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import { readStored, writeStored } from './local-store';
 import { DEFAULT_GROUPING, GROUPINGS, groupingLabel, parseGrouping } from './grouping';
 import type { Grouping } from './grouping';
@@ -105,20 +106,19 @@ export function GroupingControl(props: GroupingControlProps): ReactElement {
     'label',
     { className: 'mtg-deck__group' },
     createElement('span', { className: 'mtg-deck__group-label' }, GROUPING_LABEL),
-    createElement(
-      'select',
-      {
-        className: 'mtg-select mtg-deck__group-select',
-        value: state.grouping,
-        'aria-label': `${pane}, ${GROUPING_LABEL}`,
-        onChange: (event: { target: { value: string } }): void => {
-          const next = parseGrouping(event.target.value);
-          if (next !== null) state.setGrouping(next);
-        },
+    createElement(OptionSheetSelect, {
+      className: 'mtg-deck__group-select',
+      label: `${pane}, ${GROUPING_LABEL}`,
+      title: GROUPING_LABEL,
+      value: state.grouping,
+      options: GROUPINGS.filter((grouping) => offered.includes(grouping)).map((grouping) => ({
+        value: grouping,
+        label: groupingLabel(grouping),
+      })),
+      onChange: (nextValue: string): void => {
+        const next = parseGrouping(nextValue);
+        if (next !== null) state.setGrouping(next);
       },
-      ...GROUPINGS.filter((grouping) => offered.includes(grouping)).map((grouping) =>
-        createElement('option', { key: grouping, value: grouping }, groupingLabel(grouping)),
-      ),
-    ),
+    }),
   );
 }

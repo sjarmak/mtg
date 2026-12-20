@@ -24,6 +24,7 @@
  */
 import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import { OpponentChoice } from './OpponentChoice';
 import { CommanderPoolChoice, hasCompactPools, SourceChoice } from './SourceChoice';
 import type { AvailabilityFacts, Opponent, PlayFormat, SetKind } from './availability';
@@ -116,19 +117,13 @@ export function savedRunSelect(
   onSelect: (value: string) => void,
 ): ReactElement | null {
   if (options.length === 0) return null;
-  return createElement(
-    'select',
-    {
-      className: 'mtg-select',
-      'aria-label': label,
-      value: '',
-      onChange: (event: { currentTarget: { value: string } }) => onSelect(event.currentTarget.value),
-    },
-    createElement('option', { value: '', disabled: true }, label),
-    ...options.map((option) =>
-      createElement('option', { key: option.value, value: option.value }, option.label),
-    ),
-  );
+  return createElement(OptionSheetSelect, {
+    label,
+    placeholder: label,
+    value: '',
+    options,
+    onChange: onSelect,
+  });
 }
 
 export interface PlayLandingProps {

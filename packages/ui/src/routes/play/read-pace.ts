@@ -1,5 +1,6 @@
 import { createElement, useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import type { ObjectView } from '@mtg/engine';
 import type { Beat, GameState } from '@mtg/kernel';
 import { readStored, writeStored } from '../deck/local-store';
@@ -94,22 +95,15 @@ export function ReadPaceControl({ pace, setPace }: ReadPacePreference): ReactEle
     'label',
     { className: 'mtg-field' },
     'Card read time',
-    createElement(
-      'select',
-      {
-        className: 'mtg-select',
-        value: pace,
-        'aria-label': 'Card read time',
-        'aria-description':
-          'How long bot spells and abilities stay on the stack before an automatic pass. Learning set pauses only on the first unfamiliar card, face, or mode in a run. Continue ends the reading pause sooner and does not add a response window.',
-        onChange: (event: { target: { value: string } }): void => {
-          const next = event.target.value;
-          if (isReadPace(next)) setPace(next);
-        },
+    createElement(OptionSheetSelect, {
+      label: 'Card read time',
+      value: pace,
+      ariaDescription:
+        'How long bot spells and abilities stay on the stack before an automatic pass. Learning set pauses only on the first unfamiliar card, face, or mode in a run. Continue ends the reading pause sooner and does not add a response window.',
+      options: Object.entries(READ_PACE_LABELS).map(([value, label]) => ({ value, label })),
+      onChange: (next: string): void => {
+        if (isReadPace(next)) setPace(next);
       },
-      ...Object.entries(READ_PACE_LABELS).map(([value, label]) =>
-        createElement('option', { key: value, value }, label),
-      ),
-    ),
+    }),
   );
 }

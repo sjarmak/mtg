@@ -10,6 +10,7 @@ import {
 import {
   CommanderPodsWave1Schema,
   CubesWave1Schema,
+  HistoricalModernWave1Schema,
   HistoricalStandardWave1Schema,
   MultiSetLimitedWave1Schema,
   PauperCubeSnapshotSchema,
@@ -43,13 +44,23 @@ describe('Wave 1 Play Library collections and provenance', () => {
 
     const gpMiami = byId.get('gp-miami-2013')!;
     expect(gpMiami.summary.totalDecks).toBe(8);
-    expect(gpMiami.summary.completeMainDecks).toBe(7);
-    expect(gpMiami.summary.completeFullDecks).toBe(6);
+    expect(gpMiami.summary.completeMainDecks).toBe(8);
+    expect(gpMiami.summary.completeFullDecks).toBe(8);
+    expect(gpMiami.summary.complete60Plus15Decks).toBe(8);
+    expect(gpMiami.summary.highestCompleteMatchupQualified).toBe(true);
 
     const cawBlade = byId.get('caw-blade-2011')!;
     expect(cawBlade.priorityTier).toBe('primary-2011-2017');
     expect(cawBlade.summary.totalDecks).toBe(26);
-    expect(cawBlade.summary.complete60Plus15Decks).toBe(11);
+    expect(cawBlade.summary.completeFullDecks).toBe(26);
+    expect(cawBlade.summary.complete60Plus15Decks).toBe(25);
+    expect(cawBlade.summary.highestCompleteMatchupQualified).toBe(true);
+
+    const worlds = byId.get('worlds-xxvi-2020')!;
+    expect(worlds.summary.totalDecks).toBe(9);
+    expect(worlds.summary.completeFullDecks).toBe(0);
+    expect(worlds.summary.highestCompleteMatchupQualified).toBe(false);
+    expect(worlds.summary.topMissingCards.length).toBeGreaterThan(0);
 
     for (const cohort of doc.cohorts) {
       expect(cohort.provenance.length).toBeGreaterThan(0);
@@ -73,6 +84,90 @@ describe('Wave 1 Play Library collections and provenance', () => {
         expect(deck.nativeStatus.compiledSideboard + missingSb).toBe(sbTotal);
         expect(deck.nativeStatus.completeFull).toBe(missingMain === 0 && missingSb === 0);
       }
+    }
+  });
+
+  it('validates Historical Modern Classics (2012–2016) Top 8 cohorts, provenance URLs, and 32/32 readiness', () => {
+    const doc = HistoricalModernWave1Schema.parse(readJson('play-library/historical-modern-wave1-v1.json'));
+    expect(doc.highestQualifiedCohortId).toBe('gp-la-2016-modern');
+    expect(doc.cohorts.map((cohort) => cohort.id)).toEqual([
+      'pt-rtr-2012-modern',
+      'pt-bng-2014-modern',
+      'pt-frf-2015-modern',
+      'gp-la-2016-modern',
+    ]);
+
+    const archetypes = new Set<string>();
+    for (const cohort of doc.cohorts) {
+      expect(cohort.decks).toHaveLength(8);
+      expect(cohort.summary.totalDecks).toBe(8);
+      expect(cohort.summary.completeMainDecks).toBe(8);
+      expect(cohort.summary.completeFullDecks).toBe(8);
+      expect(cohort.summary.complete60Plus15Decks).toBe(8);
+      expect(cohort.summary.highestCompleteMatchupQualified).toBe(true);
+      expect(cohort.summary.topMissingCards).toEqual([]);
+      expect(cohort.provenance.length).toBeGreaterThan(0);
+      for (const entry of cohort.provenance) {
+        expect(entry.sourceUrl).toMatch(/^https:\/\/www\.mtgtop8\.com\/event\?e=\d+&f=MO$/u);
+      }
+      for (const deck of cohort.decks) {
+        archetypes.add(deck.archetype);
+        expect(deck.sourceUrl).toMatch(/^https:\/\/www\.mtgtop8\.com\/event\?e=\d+&d=\d+&f=MO$/u);
+        const mainTotal = deck.mainboard.reduce((sum, slot) => sum + slot.count, 0);
+        const sbTotal = deck.sideboard.reduce((sum, slot) => sum + slot.count, 0);
+        expect(mainTotal).toBe(deck.expectedMainCount);
+        expect(sbTotal).toBe(deck.expectedSideboardCount);
+        const missingMain = deck.nativeStatus.missingCards
+          .filter((card) => card.zone === 'mainboard')
+          .reduce((sum, card) => sum + card.count, 0);
+        const missingSb = deck.nativeStatus.missingCards
+          .filter((card) => card.zone === 'sideboard')
+          .reduce((sum, card) => sum + card.count, 0);
+        expect(deck.nativeStatus.compiledMain + missingMain).toBe(mainTotal);
+        expect(deck.nativeStatus.compiledSideboard + missingSb).toBe(sbTotal);
+        expect(deck.nativeStatus.completeFull).toBe(missingMain === 0 && missingSb === 0);
+        expect(deck.nativeStatus.completeFull).toBe(true);
+      }
+    }
+
+    const supplement = readJson('play-library/historical-modern-catalog-v1.json') as {
+      readonly schemaVersion: number;
+      readonly kind: string;
+      readonly contentSha256: string;
+      readonly cards: readonly {
+        readonly name: string;
+        readonly setCode: string;
+        readonly rarity: string;
+        readonly art?: { readonly images?: readonly { readonly uris?: Readonly<Record<string, string>> }[] };
+      }[];
+    };
+    expect(supplement.schemaVersion).toBe(1);
+    expect(supplement.kind).toBe('play-library-supplemental-catalog');
+    expect(supplement.contentSha256).toMatch(/^[0-9a-f]{64}$/u);
+    expect(supplement.cards.length).toBeGreaterThan(0);
+    const names = supplement.cards.map((card) => card.name);
+    expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    for (const card of supplement.cards) {
+      expect(card.setCode).toMatch(/^[A-Z0-9]{3,5}$/u);
+      expect(['common', 'uncommon', 'rare', 'mythic']).toContain(card.rarity);
+      expect(card.art?.images?.[0]?.uris?.['art_crop']).toMatch(
+        /^https:\/\/cards\.scryfall\.io\/art_crop\//u,
+      );
+    }
+
+    // Covers iconic Modern Classics archetypes across the four Pro Tour / GP Top 8 cohorts
+    const joined = [...archetypes].join(' | ');
+    for (const expected of [
+      'Jund',
+      'Affinity',
+      'Burn',
+      'UrzaTron',
+      'Infect',
+      'Twin',
+      'Scapeshift',
+      'Abzan',
+    ]) {
+      expect(joined).toContain(expected);
     }
   });
 

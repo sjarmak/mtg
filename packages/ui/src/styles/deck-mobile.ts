@@ -67,13 +67,16 @@ export const DECK_MOBILE_CSS = `
   ${DECKS} .mtg-manabar > .mtg-toolbar__spacer { display: none; }
 }
 @media (max-width: ${String(PHONE_MAX_REM)}rem) and (min-height: ${cssNumber(SCREEN_MAX_REM + 1 / 16)}rem) {
-  /* An open deck ends above the tab row. \`./mobile.ts\` keeps that clearance
-     on \`.mtg-shell__main\` at this width, and \`./panel.ts\`'s frame rule,
-     which is more specific, replaced it with plain padding, so the frame ran
-     to the foot of the glass and the last row of the list scrolled to a stop
-     under the tabs. Any open deck, on any tab: Customize's and Play's. Not on
-     a short screen, where \`./panel.ts\` hides the bar and the tab row with it. */
+  /* An open deck ends above the tab row and keeps inline safe-area clearance.
+     \`./mobile.ts\` keeps that clearance on \`.mtg-shell__main\` at this width,
+     and \`./panel.ts\`'s frame rule, which is more specific, replaced it with
+     plain padding, so the frame ran to the foot of the glass and the last row
+     of the list scrolled to a stop under the tabs. Any open deck, on any tab:
+     Customize's and Play's. Not on a short screen, where \`./panel.ts\` hides
+     the bar and the tab row with it. */
   .mtg-shell:has(.mtg-deck-screen.mtg-screen) > .mtg-shell__main {
+    padding-inline-start: max(var(--mtg-space-3), env(safe-area-inset-left, 0px));
+    padding-inline-end: max(var(--mtg-space-3), env(safe-area-inset-right, 0px));
     padding-block-end: calc(var(--mtg-space-3) + ${BOTTOM_NAV_SPACE});
   }
 }

@@ -12,6 +12,12 @@ import {
 } from './battle-box';
 import { COMPILED_MOMIR_STEM, type MomirVariant } from './compiled-momir';
 import type { CommanderTable } from './commander-table';
+import {
+  HISTORICAL_SOURCE_PREFIX,
+  isHistoricalCohortPlayable,
+  isHistoricalDeckPlayable,
+  type CompiledHistoricalCohort,
+} from './historical-decks';
 import { NATIVE_CONSTRUCTED_FORMATS } from './native-constructed';
 import type { NativeLimitedMode } from './native-limited-qualification';
 import type { StagedSetRow } from './set-index';
@@ -997,7 +1003,82 @@ export function adaptQuickPlayLimitedEntries(input: QuickPlayLimitedInput = {}):
   ];
 }
 
+export interface HistoricalCohortAdapterInput {
+  readonly cohorts?: readonly CompiledHistoricalCohort[];
+  readonly bundled?: boolean;
+}
+
+/**
+ * Builds Play Library contract entries for documented historical Standard and Modern
+ * tournament cohorts, keeping partial/incomplete archives explicitly unlaunchable.
+ */
+export function adaptHistoricalCohortEntries(
+  input: HistoricalCohortAdapterInput = {},
+): readonly PlayLibraryEntry[] {
+  const modeSupport = createPlayLibraryModeSupport({
+    modes: ['1v1', 'bo1', 'bo3', 'bot'],
+    verifiedModes: ['1v1', 'bo1', 'bot'],
+  });
+  const bundledBundle = input.bundled ?? true;
+
+  return (input.cohorts ?? []).map((cohort) => {
+    const playableDecks = cohort.decks.filter(isHistoricalDeckPlayable);
+    const hasMatchup = isHistoricalCohortPlayable(cohort);
+    const first = playableDecks[0] ?? cohort.decks[0];
+    const second = playableDecks[1] ?? cohort.decks[1] ?? first;
+    const formatTitle = cohort.format === 'modern' ? 'Modern Classics' : 'Standard (Historical)';
+    const topMissing = cohort.topMissingCards
+      .slice(0, 3)
+      .map((card) => `${card.name} (${String(card.decksBlocked)}d)`)
+      .join(', ');
+
+    const missingReason = !hasMatchup
+      ? `${cohort.name}: ${String(cohort.completeFullDecks)}/${String(cohort.totalDecks)} complete 60+15 lists compiled natively${topMissing.length > 0 ? `; top blockers: ${topMissing}` : ''}.`
+      : !bundledBundle
+        ? `${cohort.name} is compiled, but its offline historical deck bundle is not staged on this device.`
+        : undefined;
+
+    return {
+      collectionId: `historical-${cohort.format}:${cohort.id}`,
+      title: cohort.name,
+      subtitle: `${formatTitle} · ${cohort.eraLabel} · ${String(cohort.completeFullDecks)}/${String(cohort.totalDecks)} complete`,
+      category: 'constructed',
+      target: {
+        route: 'constructed',
+        inputIds: {
+          formatId: cohort.id,
+          tableStem: `${HISTORICAL_SOURCE_PREFIX}${cohort.id}`,
+          ...(first === undefined ? {} : { deckId: first.id }),
+          ...(second === undefined ? {} : { opposingDeckId: second.id }),
+        },
+      },
+      provenance: {
+        sourceUrl: cohort.sourceUrl,
+        eventDate: cohort.eventDate,
+        establishes: ['list', 'results'],
+        rulesNotes: `${cohort.banlistNotes} Bo1 verified; Bo3 sideboarding pending.`,
+      },
+      modeSupport,
+      readiness: derivePlayLibraryReadiness({
+        compiled: hasMatchup,
+        qualified: hasMatchup,
+        bundled: bundledBundle && hasMatchup,
+        modeSupport,
+        ...(missingReason === undefined
+          ? {}
+          : {
+              blockingReasonOverride: {
+                code: hasMatchup ? 'not-bundled' : 'not-compiled',
+                message: missingReason,
+              },
+            }),
+      }),
+    };
+  });
+}
+
 export interface StarterPlayLibraryInput {
+  readonly historicalCohorts?: HistoricalCohortAdapterInput;
   readonly constructed?: ConstructedPinAdapterInput;
   readonly limited?: LimitedAdapterInput;
   readonly commander?: CommanderAdapterInput;
@@ -1007,11 +1088,12 @@ export interface StarterPlayLibraryInput {
 }
 
 /**
- * Builds the combined starter Play Library catalog across Constructed, Limited, Commander,
- * Battle Box, Momir/MoJho/MoJhoSto, and Chaos/Supreme/Pack Wars.
+ * Builds the combined starter Play Library catalog across Historical Tournament Cohorts,
+ * Constructed, Limited, Commander, Battle Box, Momir/MoJho/MoJhoSto, and Chaos/Supreme/Pack Wars.
  */
 export function buildStarterPlayLibrary(input: StarterPlayLibraryInput = {}): readonly PlayLibraryEntry[] {
   return [
+    ...(input.historicalCohorts === undefined ? [] : adaptHistoricalCohortEntries(input.historicalCohorts)),
     ...adaptConstructedFormatEntries(input.constructed),
     ...adaptLimitedFormatEntries(input.limited),
     ...adaptCommanderEntries(input.commander),

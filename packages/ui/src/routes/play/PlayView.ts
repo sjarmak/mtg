@@ -61,6 +61,7 @@ import { stepPlansFor } from './steps';
 import type { CastPlan } from './cast';
 import { attackControls, blockControls, useAttackStaging } from './combat';
 import { beatOnBoard } from './beat-motion';
+import { summarizePlayableChoices } from './ask-flyout';
 import type { AskSlot } from './ask-flyout';
 import { askOpensItself } from './ask-opens';
 import { ownedName } from './naming';
@@ -571,7 +572,11 @@ export function PlayView(props: PlayViewProps): ReactElement {
         ? capped || (props.awaitingName ?? null) === null
           ? { kind: 'report' }
           : { kind: 'idle' }
-        : { kind: 'decision', count: prompt.choices.length };
+        : {
+            kind: 'decision',
+            count: prompt.choices.length,
+            summary: summarizePlayableChoices(prompt.choices),
+          };
   const stepText = describeStep(session.state, names);
 
   /*

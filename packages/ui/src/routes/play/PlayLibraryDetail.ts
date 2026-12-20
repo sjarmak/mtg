@@ -7,6 +7,7 @@
  */
 import { createElement as h, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
+import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import { readNativeConstructedInventory } from '../../lab/native-constructed';
 import type { NativeConstructedInventory } from '../../lab/native-constructed';
 import { deckColorPips } from '../deck/DeckCard';
@@ -135,6 +136,7 @@ function ctaLabel(entry: PlayLibraryEntry, opponent: Opponent): string {
       return `Play ${entry.title}`;
     case 'cube-draft':
       return 'Draft Legacy Cube';
+    case 'historical-match':
     case 'native-constructed':
     case 'precon':
       return 'Play Match';
@@ -215,9 +217,11 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
       yourName: yourInv?.name ?? yourOpt?.name ?? contents.deckName,
       yourMain,
       yourSideboard,
+      yourMeta: yourOpt,
       theirName: theirInv?.name ?? theirOpt?.name ?? contents.opponentDeckName,
       theirMain,
       theirSideboard,
+      theirMeta: theirOpt,
       loading: inventoryLoading,
     };
   }, [entry.contents, loadedInventory, inventoryLoading, selectedDeckId, selectedOpponentDeckId]);
@@ -225,6 +229,7 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
   const effectiveLaunch = useMemo((): PlayLibraryLaunchTarget => {
     if (!entry.status.playable) return entry.launch;
     if (
+      entry.launch.kind === 'historical-match' ||
       entry.launch.kind === 'native-constructed' ||
       entry.launch.kind === 'precon' ||
       entry.launch.kind === 'printed-commander'
@@ -315,6 +320,7 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
         h(
           'div',
           { className: 'mtg-lib-detail__tags', 'aria-label': 'Classification tags' },
+          h('span', { className: 'mtg-lib-tag' }, entry.format),
           h('span', { className: 'mtg-lib-tag' }, entry.mode),
           h('span', { className: 'mtg-lib-tag' }, entry.era),
           ...entry.styles.map((style) => h('span', { key: style, className: 'mtg-lib-tag' }, style)),
@@ -326,11 +332,51 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
           h(
             'dl',
             { className: 'mtg-lib-detail__facts' },
+            ...(entry.provenance.event === undefined
+              ? []
+              : [
+                  h('dt', { key: 'event-dt' }, 'Event'),
+                  h('dd', { key: 'event-dd' }, entry.provenance.event),
+                ]),
+            ...(resolvedDecklists?.yourMeta?.player !== undefined
+              ? [
+                  h('dt', { key: 'pilot-dt' }, 'Pilot'),
+                  h(
+                    'dd',
+                    { key: 'pilot-dd' },
+                    resolvedDecklists.theirMeta?.player !== undefined
+                      ? `${resolvedDecklists.yourMeta.player} (#${resolvedDecklists.yourMeta.placement ?? '?'}) vs ${resolvedDecklists.theirMeta.player} (#${resolvedDecklists.theirMeta.placement ?? '?'})`
+                      : `${resolvedDecklists.yourMeta.player} (#${resolvedDecklists.yourMeta.placement ?? '?'})`,
+                  ),
+                ]
+              : entry.provenance.player === undefined
+                ? []
+                : [
+                    h('dt', { key: 'pilot-dt' }, 'Pilot'),
+                    h('dd', { key: 'pilot-dd' }, entry.provenance.player),
+                  ]),
             h('dt', null, 'Source'),
             h('dd', null, entry.provenance.source),
-            ...(entry.provenance.date === undefined
+            ...((resolvedDecklists?.yourMeta?.sourceUrl ?? entry.provenance.sourceUrl) === undefined
               ? []
-              : [h('dt', { key: 'date-dt' }, 'Release'), h('dd', { key: 'date-dd' }, entry.provenance.date)]),
+              : [
+                  h('dt', { key: 'url-dt' }, 'Record'),
+                  h(
+                    'dd',
+                    { key: 'url-dd' },
+                    resolvedDecklists?.yourMeta?.sourceUrl ?? entry.provenance.sourceUrl,
+                  ),
+                ]),
+            ...((resolvedDecklists?.yourMeta?.eventDate ?? entry.provenance.date) === undefined
+              ? []
+              : [
+                  h('dt', { key: 'date-dt' }, entry.provenance.event === undefined ? 'Release' : 'Date'),
+                  h(
+                    'dd',
+                    { key: 'date-dd' },
+                    resolvedDecklists?.yourMeta?.eventDate ?? entry.provenance.date,
+                  ),
+                ]),
             h('dt', null, 'Rules'),
             h('dd', null, entry.provenance.rulesNote),
             h('dt', null, 'Readiness'),
@@ -359,6 +405,44 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
               ),
             ),
           ),
+          entry.missingSummary === undefined
+            ? null
+            : h(
+                'div',
+                { className: 'mtg-lib-detail__missing', 'aria-label': 'Missing cards and blockers' },
+                h(
+                  'p',
+                  { className: 'mtg-lib-detail__hint' },
+                  `Native qualification progress: ${String(entry.missingSummary.completeDecks)}/${String(entry.missingSummary.totalDecks)} complete 60+15 tournament lists (zero card substitution).`,
+                ),
+                entry.missingSummary.topMissingCards.length === 0
+                  ? null
+                  : h(
+                      'ul',
+                      { className: 'mtg-lib-detail__slots' },
+                      ...entry.missingSummary.topMissingCards
+                        .slice(0, 8)
+                        .map((card) =>
+                          h(
+                            'li',
+                            { key: card.name, className: 'mtg-lib-detail__slot' },
+                            h(
+                              'span',
+                              { className: 'mtg-lib-detail__slot-count' },
+                              card.decksBlocked !== undefined
+                                ? `${String(card.decksBlocked)}d`
+                                : `${String(card.count)}×`,
+                            ),
+                            h('span', { className: 'mtg-lib-detail__slot-name' }, card.name),
+                            h(
+                              'span',
+                              { className: 'mtg-lib-detail__slot-cat' },
+                              `${String(card.count)} copies · ${card.reason}`,
+                            ),
+                          ),
+                        ),
+                    ),
+              ),
         ),
         h(
           'div',
@@ -412,37 +496,23 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
                   'label',
                   { className: 'mtg-field' },
                   'Your deck',
-                  h(
-                    'select',
-                    {
-                      className: 'mtg-select',
-                      'aria-label': 'Your deck',
-                      value: selectedDeckId,
-                      onChange: (event: { target: { value: string } }) =>
-                        setSelectedDeckId(event.target.value),
-                    },
-                    ...deckOptions.map((option) =>
-                      h('option', { key: option.id, value: option.id }, option.name),
-                    ),
-                  ),
+                  h(OptionSheetSelect, {
+                    label: 'Your deck',
+                    value: selectedDeckId,
+                    options: deckOptions.map((option) => ({ value: option.id, label: option.name })),
+                    onChange: (value: string) => setSelectedDeckId(value),
+                  }),
                 ),
                 h(
                   'label',
                   { className: 'mtg-field' },
                   'Opponent deck',
-                  h(
-                    'select',
-                    {
-                      className: 'mtg-select',
-                      'aria-label': 'Opponent deck',
-                      value: selectedOpponentDeckId,
-                      onChange: (event: { target: { value: string } }) =>
-                        setSelectedOpponentDeckId(event.target.value),
-                    },
-                    ...deckOptions.map((option) =>
-                      h('option', { key: option.id, value: option.id }, option.name),
-                    ),
-                  ),
+                  h(OptionSheetSelect, {
+                    label: 'Opponent deck',
+                    value: selectedOpponentDeckId,
+                    options: deckOptions.map((option) => ({ value: option.id, label: option.name })),
+                    onChange: (value: string) => setSelectedOpponentDeckId(value),
+                  }),
                 ),
                 h(
                   'button',
@@ -467,25 +537,19 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
                     'label',
                     { key: slot, className: 'mtg-field' },
                     `Pack ${String(slot + 1)}`,
-                    h(
-                      'select',
-                      {
-                        className: 'mtg-select',
-                        'aria-label': `Chaos Pack ${String(slot + 1)}`,
-                        value: chaosPacks[slot],
-                        onChange: (event: { target: { value: string } }) => {
-                          const value = event.target.value;
-                          setChaosPacks((prev) => [
-                            slot === 0 ? value : prev[0],
-                            slot === 1 ? value : prev[1],
-                            slot === 2 ? value : prev[2],
-                          ]);
-                        },
+                    h(OptionSheetSelect, {
+                      label: `Chaos Pack ${String(slot + 1)}`,
+                      title: `Pack ${String(slot + 1)}`,
+                      value: chaosPacks[slot],
+                      options: chaosChoices.map((option) => ({ value: option.stem, label: option.name })),
+                      onChange: (value: string) => {
+                        setChaosPacks((prev) => [
+                          slot === 0 ? value : prev[0],
+                          slot === 1 ? value : prev[1],
+                          slot === 2 ? value : prev[2],
+                        ]);
                       },
-                      ...chaosChoices.map((option) =>
-                        h('option', { key: option.stem, value: option.stem }, option.name),
-                      ),
-                    ),
+                    }),
                   ),
                 ),
               )

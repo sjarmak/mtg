@@ -132,46 +132,75 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
       '×',
     ),
     h(
-      'select',
-      {
-        className: `mtg-select mtg-format-select__native ${props.selectClassName ?? ''}`,
-        'aria-label': props.label,
-        title: 'Open native format picker',
-        onFocus: dismiss,
-        value: selectionShown ? props.selected : '',
-        disabled: shown.length === 0,
-        onChange: (event: { target: { value: string } }) => choose(event.target.value),
-      },
-      selectionShown
-        ? null
-        : h(
-            'option',
-            { value: '', disabled: true },
-            shown.length === 0 ? 'No matching formats' : 'Choose a format',
-          ),
-      ...GROUP_ORDER.flatMap((group) => {
-        const rows = shown.filter((option) => option.group === group);
-        return rows.length === 0
-          ? []
-          : [
-              h(
-                'optgroup',
-                { key: group, label: group },
-                ...rows.map((option) =>
-                  h(
-                    'option',
-                    {
-                      key: option.value,
-                      value: option.value,
-                      disabled: option.disabled,
-                      'aria-disabled': option.disabled === true ? true : undefined,
-                    },
-                    option.label,
+      'span',
+      { className: 'mtg-format-select__trigger' },
+      h(
+        'select',
+        {
+          className: `mtg-select mtg-format-select__native ${props.selectClassName ?? ''}`,
+          'aria-label': props.label,
+          title: 'Open format list',
+          onMouseDown: (event: { preventDefault(): void }) => {
+            if (shown.length === 0) return;
+            event.preventDefault();
+            input.current?.focus();
+            setOpen((was) => !was);
+          },
+          onFocus: dismiss,
+          value: selectionShown ? props.selected : '',
+          disabled: shown.length === 0,
+          onChange: (event: { target: { value: string } }) => choose(event.target.value),
+        },
+        selectionShown
+          ? null
+          : h(
+              'option',
+              { value: '', disabled: true },
+              shown.length === 0 ? 'No matching formats' : 'Choose a format',
+            ),
+        ...GROUP_ORDER.flatMap((group) => {
+          const rows = shown.filter((option) => option.group === group);
+          return rows.length === 0
+            ? []
+            : [
+                h(
+                  'optgroup',
+                  { key: group, label: group },
+                  ...rows.map((option) =>
+                    h(
+                      'option',
+                      {
+                        key: option.value,
+                        value: option.value,
+                        disabled: option.disabled,
+                        'aria-disabled': option.disabled === true ? true : undefined,
+                      },
+                      option.label,
+                    ),
                   ),
                 ),
-              ),
-            ];
-      }),
+              ];
+        }),
+      ),
+      shown.length === 0
+        ? null
+        : h('span', {
+            className: 'mtg-sheet-select__hit',
+            'aria-hidden': true,
+            onPointerDown: (event: { pointerType?: string; preventDefault(): void }) => {
+              if (event.pointerType === 'mouse') event.preventDefault();
+            },
+            onClick: (event: { preventDefault(): void; stopPropagation(): void }) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (open) {
+                dismiss();
+              } else {
+                input.current?.focus();
+                reveal();
+              }
+            },
+          }),
     ),
     h(
       'span',

@@ -194,6 +194,7 @@
 import { createElement, useCallback, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { useDismissable } from './dismiss';
+import type { PlayChoice } from './prompt';
 
 /** The accessible name of the box the panel is drawn in. */
 export const ASK_FLYOUT_LABEL = 'Current ask';
@@ -234,10 +235,71 @@ export const ASK_ALERT_STATUS_LABEL = 'Ask alert';
  */
 export type AskSlot =
   | { readonly kind: 'halt' }
-  | { readonly kind: 'decision'; readonly count: number }
+  | { readonly kind: 'decision'; readonly count: number; readonly summary?: string }
   | { readonly kind: 'report' }
   | { readonly kind: 'idle' }
   | { readonly kind: 'board' };
+
+const CASTABLE_KINDS: ReadonlySet<PlayChoice['kind']> = new Set([
+  'castSpell',
+  'beginCastSpell',
+  'suspendCard',
+  'foretellCard',
+  'castMorph',
+]);
+
+const ABILITY_KINDS: ReadonlySet<PlayChoice['kind']> = new Set([
+  'activateAbility',
+  'activateMomir',
+  'activateJhoira',
+  'activateNinjutsu',
+  'turnFaceUp',
+  'unlockDoor',
+]);
+
+/**
+ * Concise player-facing summary of legal moves for the collapsed ask alert,
+ * grouping combinatorial payment/target permutations by unique source card so
+ * the strip shows actionable counts (e.g. "3 castable · 2 abilities") instead
+ * of raw enumerated totals like "33 moves".
+ */
+export function summarizePlayableChoices(choices: readonly PlayChoice[]): string {
+  const actionable = choices.filter((choice) => choice.kind !== 'passPriority' && choice.kind !== 'concede');
+  if (actionable.length === 0) return 'Pass only';
+
+  if (actionable.some((choice) => choice.kind === 'declareAttackers')) return 'Declare attackers';
+  if (actionable.some((choice) => choice.kind === 'declareBlockers')) return 'Declare blockers';
+  if (actionable.some((choice) => choice.kind === 'orderBlockers')) return 'Order blockers';
+  if (actionable.some((choice) => choice.kind === 'keepHand' || choice.kind === 'mulligan')) {
+    return 'Keep or mulligan';
+  }
+  if (actionable.every((choice) => choice.kind === 'discard')) return 'Discard';
+
+  const castable = new Set<string>();
+  const abilities = new Set<string>();
+  const lands = new Set<string>();
+  const mana = new Set<string>();
+
+  for (const choice of actionable) {
+    const source = choice.oids[0] ?? `idx:${String(choice.index)}`;
+    if (CASTABLE_KINDS.has(choice.kind)) castable.add(source);
+    else if (ABILITY_KINDS.has(choice.kind)) abilities.add(source);
+    else if (choice.kind === 'playLand') lands.add(source);
+    else if (choice.kind === 'activateManaAbility') mana.add(source);
+  }
+
+  const parts: string[] = [];
+  if (castable.size > 0) parts.push(`${String(castable.size)} castable`);
+  if (abilities.size > 0) {
+    parts.push(abilities.size === 1 ? '1 ability' : `${String(abilities.size)} abilities`);
+  }
+  if (lands.size > 0) {
+    parts.push(lands.size === 1 ? '1 land' : `${String(lands.size)} lands`);
+  }
+  if (parts.length > 0) return parts.join(' · ');
+  if (mana.size > 0) return `${String(mana.size)} mana`;
+  return actionable.length === 1 ? '1 choice' : `${String(actionable.length)} choices`;
+}
 
 /**
  * Whether the column and its strip have nothing to carry for this slot.
@@ -287,7 +349,7 @@ function alertWords(slot: AskSlot, coarse: boolean): readonly [eyebrow: string, 
   if (askIsQuiet(slot)) return null;
   if (slot.kind === 'halt') return ['Paused', coarse ? 'Continue' : 'Press Space'];
   if (slot.kind === 'report') return ['Game over', 'Result'];
-  return ['Your move', slot.count === 1 ? '1 move' : `${String(slot.count)} moves`];
+  return ['Your move', slot.summary ?? (slot.count === 1 ? '1 move' : `${String(slot.count)} moves`)];
 }
 
 export interface AskFlyoutInput {

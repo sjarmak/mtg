@@ -110,7 +110,7 @@ import {
   readNativeMatch,
   saveNativeMatch,
 } from '../routes/printed/native-saved-decks';
-import { dealNativeConstructedGame } from '../routes/play/deal';
+import { dealDeckMatch, dealNativeConstructedGame } from '../routes/play/deal';
 import { useOpponent, type OpponentKind } from '../routes/play/opponent';
 import { LiveGame } from '../routes/play/LiveGame';
 import type { PlayConfig } from '../routes/play/use-session';
@@ -131,6 +131,13 @@ import { COMPILED_MOMIR_STEM, compiledMomirName } from '../lab/compiled-momir';
 import type { MomirVariant } from '../lab/compiled-momir';
 import { BattleBoxRoute, useCompiledBattleBox } from '../routes/play/BattleBoxRoute';
 import { battleBoxPresetChipName } from '../lab/battle-box';
+import {
+  HISTORICAL_SOURCE_PREFIX,
+  historicalCohortById,
+  resolveHistoricalDeckList,
+  type CompiledHistoricalDecks,
+} from '../lab/historical-decks';
+import { useCompiledHistoricalDecks } from '../routes/play/use-historical-decks';
 import { PlayLibrary } from '../routes/play/PlayLibrary';
 import type {
   PlayLibraryDeviceSnapshot,
@@ -210,6 +217,8 @@ export interface LabAppProps {
   readonly cards: readonly DslCard[];
   readonly compiledMomirUrl?: string;
   readonly compiledBattleBoxUrl?: string;
+  readonly compiledHistoricalDecksUrl?: string;
+  readonly compiledHistoricalDecks?: CompiledHistoricalDecks | null;
   readonly nativeTableArtUrl?: string;
   /**
    * URL of a set document to deal sealed packs from, staged by `npm run play`.
@@ -1571,6 +1580,19 @@ export function LabApp(props: LabAppProps): ReactElement {
   const printedRows = printedFormatRows(printedIndex);
   const compiledMomir = useCompiledMomir(props.compiledMomirUrl);
   const compiledBattleBox = useCompiledBattleBox(props.compiledBattleBoxUrl);
+  const fetchedHistoricalDecks = useCompiledHistoricalDecks(
+    props.compiledHistoricalDecks === undefined ? props.compiledHistoricalDecksUrl : undefined,
+  );
+  const compiledHistoricalDecks =
+    props.compiledHistoricalDecks !== undefined ? props.compiledHistoricalDecks : fetchedHistoricalDecks;
+  const historicalSourceParam = sourceRouter.route.params['source'] ?? null;
+  const historicalCohortId =
+    sourceRouter.route.mode === 'play' &&
+    sourceRouter.route.sub === 'constructed' &&
+    historicalSourceParam !== null &&
+    historicalSourceParam.startsWith(HISTORICAL_SOURCE_PREFIX)
+      ? historicalSourceParam.slice(HISTORICAL_SOURCE_PREFIX.length)
+      : null;
   const linkedStem =
     sourceRouter.route.params['cube'] === LEGACY_CUBE_FORMAT
       ? LEGACY_CUBE_FORMAT
@@ -1898,7 +1920,8 @@ export function LabApp(props: LabAppProps): ReactElement {
     localCommander !== null ||
     playSource?.kind === 'commander-table' ||
     playSource?.kind === 'compiled-momir' ||
-    playSource?.kind === 'battle-box';
+    playSource?.kind === 'battle-box' ||
+    historicalCohortId !== null;
   const baseTableArtFor = useArt(
     tableArtNeeded ? (props.nativeTableArtUrl ?? commanderArtUrl) : undefined,
     'custom',
@@ -1995,6 +2018,62 @@ export function LabApp(props: LabAppProps): ReactElement {
     () => withArtMapFallback(tableArtFor, compiledBattleBox?.art, 'official', compiledBattleBoxArtByName),
     [tableArtFor, compiledBattleBox?.art, compiledBattleBoxArtByName],
   );
+  const compiledHistoricalArtByName = useMemo(() => {
+    if (compiledHistoricalDecks?.art === undefined) return null;
+    const byName: Record<string, string> = {};
+    for (const card of compiledHistoricalDecks.cards) {
+      const uri = compiledHistoricalDecks.art[card.id];
+      if (uri === undefined || uri.length === 0) continue;
+      const key = card.name.trim().toLocaleLowerCase();
+      if (byName[key] === undefined) byName[key] = uri;
+    }
+    return byName;
+  }, [compiledHistoricalDecks]);
+  const compiledHistoricalArtFor = useMemo(
+    () =>
+      withArtMapFallback(tableArtFor, compiledHistoricalDecks?.art, 'official', compiledHistoricalArtByName),
+    [tableArtFor, compiledHistoricalDecks?.art, compiledHistoricalArtByName],
+  );
+  const historicalMatchView = useMemo(() => {
+    if (historicalCohortId === null) return null;
+    if (compiledHistoricalDecks === null) return { status: 'loading' as const };
+    const cohort = historicalCohortById(compiledHistoricalDecks, historicalCohortId);
+    if (cohort === undefined) {
+      return {
+        status: 'failed' as const,
+        message: `Historical tournament cohort "${historicalCohortId}" is not staged on this device.`,
+      };
+    }
+    const deckParam = sourceRouter.route.params['deck'];
+    const againstParam = sourceRouter.route.params[AGAINST_PARAM];
+    if (deckParam === undefined || againstParam === undefined) {
+      return {
+        status: 'failed' as const,
+        message: `Select both tournament decks from ${cohort.name} in the Play Library before launching.`,
+      };
+    }
+    try {
+      const yours = resolveHistoricalDeckList(compiledHistoricalDecks, deckParam);
+      const theirs = resolveHistoricalDeckList(compiledHistoricalDecks, againstParam);
+      const seed = sourceRouter.route.params['seed'] ?? `historical/${historicalCohortId}`;
+      const dealt = dealDeckMatch(yours.list, theirs.list, {
+        seed,
+        opponent: kernelOpponent.kind,
+        youName: yours.list.name,
+        opponentName: theirs.list.name,
+      });
+      return {
+        status: 'ready' as const,
+        key: `${historicalCohortId}:${deckParam}:${againstParam}:${seed}:${kernelOpponent.kind}`,
+        config: dealt.config,
+      };
+    } catch (cause: unknown) {
+      return {
+        status: 'failed' as const,
+        message: cause instanceof Error ? cause.message : String(cause),
+      };
+    }
+  }, [historicalCohortId, compiledHistoricalDecks, sourceRouter.route.params, kernelOpponent.kind]);
   const sources = setSources(setIndex, cubeSelected || printed.selected ? null : chosenStem, props);
   /**
    * Pressing a chip: the set this section plays, and nothing the last one left
@@ -2820,6 +2899,7 @@ export function LabApp(props: LabAppProps): ReactElement {
       printedFormats: printedRows,
       compiledMomir,
       compiledBattleBox,
+      compiledHistoricalDecks,
       commanderTable: props.commanderTable ?? null,
       hasLegacyCube: props.nativeOnly !== true && props.legacyCubeUrl !== undefined,
       nativeOnly: props.nativeOnly === true,
@@ -2839,6 +2919,19 @@ export function LabApp(props: LabAppProps): ReactElement {
     };
     const launchFromLibrary = (target: PlayLibraryLaunchTarget, opponentChoice: 'bot' | 'lan'): void => {
       switch (target.kind) {
+        case 'historical-match':
+          router.navigate({
+            mode: 'play',
+            sub: 'constructed',
+            params: {
+              source: `${HISTORICAL_SOURCE_PREFIX}${target.cohortId}`,
+              deck: target.deckId,
+              [AGAINST_PARAM]: target.opponentDeckId,
+              seed: target.seed ?? newSeed(`historical/${target.cohortId}`),
+              autoplay: '1',
+            },
+          });
+          return;
         case 'native-constructed':
           router.navigate({
             mode: 'play',
@@ -3064,6 +3157,33 @@ export function LabApp(props: LabAppProps): ReactElement {
     const sub = playSub(router.route);
     if (sub === 'library' && !routeSeats(router.route)) {
       return playLibraryView(router);
+    }
+    if (sub === 'constructed' && historicalMatchView !== null) {
+      if (historicalMatchView.status === 'loading') {
+        return createElement(
+          'section',
+          null,
+          createElement('p', { role: 'status' }, 'Loading historical tournament decks…'),
+          playButton('Back to Play Library', null, () => router.navigate({ mode: 'play', sub: 'library' })),
+        );
+      }
+      if (historicalMatchView.status === 'failed') {
+        return createElement(
+          'section',
+          null,
+          createElement('p', { role: 'alert' }, historicalMatchView.message),
+          playButton('Back to Play Library', null, () => router.navigate({ mode: 'play', sub: 'library' })),
+        );
+      }
+      return createElement(LiveGame, {
+        key: historicalMatchView.key,
+        config: historicalMatchView.config,
+        report: null,
+        artFor: compiledHistoricalArtFor,
+        toolbar: playButton('Back to Play Library', null, () =>
+          router.navigate({ mode: 'play', sub: 'library' }),
+        ),
+      });
     }
     const taken = routeTakesThePage(router.route);
     const localNativeGame = savedNativeGame ?? (nativeGame?.key === nativeGameKey ? nativeGame : null);

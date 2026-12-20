@@ -131,6 +131,14 @@ const NOT_OUR_WORDS: readonly { readonly prefix: string; readonly why: string }[
     why: "the Kaladesh / Aether Revolt play admission's generated evidence, which names Forge's own ability-API classes verbatim (DBRaiseDead is Forge's SVar name for Dark Intimations' graveyard-return clause, not ours) — no other installed format's coverage happens to reach that name, so this is the first admission to carry the string",
   },
   {
+    prefix: 'packages/data/data/play-library/historical-modern-wave1-v1.json',
+    why: 'provenance-pinned third-party Modern tournament decklists kept verbatim as published (Second Sunrise is a real printed Magic card name, and `-rise` is an ending this gate cannot tell from a British stem)',
+  },
+  {
+    prefix: 'packages/data/data/play-library/historical-modern-catalog-v1.json',
+    why: 'checksum-pinned Scryfall card records and Oracle text for supplemental Modern Classics staples kept verbatim as published so card names and rules text stay exact',
+  },
+  {
     prefix: 'packages/metrics/data/community-limited-ratings-v1.json',
     why: 'ingested official card names from Draftsim and CubeCobra/Draftmancer community ratings (for example Freyalise, Ghoulraiser, Hellraiser, and Sunrise), kept verbatim to join against set card names',
   },
@@ -233,6 +241,7 @@ const AMERICAN_ISE = new Set([
   'reprise',
   'revise',
   'rise',
+  'sunrise',
   'supervise',
   'surmise',
   'surprise',

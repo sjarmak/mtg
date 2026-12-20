@@ -132,6 +132,23 @@ import { pareto35aTriggerEventsExecution } from './pareto35a-trigger-events';
 import { pareto35bTokenCreateExecution } from './pareto35b-token-create';
 import { pareto35cAbilityActivatedExecution } from './pareto35c-ability-activated';
 import { pareto35dMechanicsPackExecution } from './pareto35d-mechanics-pack';
+import { pareto36aTriggerEventExecution } from './pareto36a-trigger-event';
+import { pareto36bTokenCreateExecution } from './pareto36b-token-create';
+import { pareto36cAbilityActivatedExecution } from './pareto36c-ability-activated';
+import { pareto36dAuraStepEntryExecution } from './pareto36d-aura-step-entry';
+import { pareto37aTopBlockersExecution } from './pareto37a-top-blockers';
+import { pareto37bTokenAbilityExecution } from './pareto37b-token-ability';
+import { pareto37cClassicMatchupsExecution } from './pareto37c-classic-matchups';
+import {
+  pareto37dModernClassicsExecution,
+  pareto37dModernClassicsStepHooks,
+} from './pareto37d-modern-classics';
+import { pareto38cAttachmentAuraExecution } from './pareto38c-attachment-aura';
+import { pareto38aTriggerEventExecution } from './pareto38a-trigger-event';
+import { pareto38bTokenCreateExecution } from './pareto38b-token-create';
+import { pareto39aTriggerEntryExecution } from './pareto39a-trigger-entry';
+import { pareto39bTriggerStepExecution } from './pareto39b-trigger-step';
+import { pareto39cChoiceModalExecution } from './pareto39c-choice-modal';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -238,6 +255,20 @@ const buildEffectExecution = () => ({
   ...pareto35bTokenCreateExecution,
   ...pareto35cAbilityActivatedExecution,
   ...pareto35dMechanicsPackExecution,
+  ...pareto36aTriggerEventExecution,
+  ...pareto36bTokenCreateExecution,
+  ...pareto36cAbilityActivatedExecution,
+  ...pareto36dAuraStepEntryExecution,
+  ...pareto37aTopBlockersExecution,
+  ...pareto37cClassicMatchupsExecution,
+  ...pareto37bTokenAbilityExecution,
+  ...pareto37dModernClassicsExecution,
+  ...pareto38cAttachmentAuraExecution,
+  ...pareto38aTriggerEventExecution,
+  ...pareto38bTokenCreateExecution,
+  ...pareto39aTriggerEntryExecution,
+  ...pareto39bTriggerStepExecution,
+  ...pareto39cChoiceModalExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
@@ -275,13 +306,14 @@ export function familyStepEntryHooks(): StepEntryHooks {
   stepEntryHooks ??= {
     ...loyaltyEmblemStepHooks,
     untap: [...pareto28cSuspendRingLandsStepHooks.untap],
-    upkeep: [...pareto22aBattleboxStepHooks.upkeep],
+    upkeep: [...pareto22aBattleboxStepHooks.upkeep, ...(pareto37dModernClassicsStepHooks.upkeep ?? [])],
     endCombat: [...pareto28cSuspendRingLandsStepHooks.endCombat],
     end: [
       ...pareto22aBattleboxStepHooks.end,
       ...pareto23cTokensMonarchStepHooks.end,
       ...(pareto31aCubePreconsStepHooks.end ?? []),
       ...(pareto33aClassicStandardUnlocksStepHooks.end ?? []),
+      ...(pareto37dModernClassicsStepHooks.end ?? []),
     ],
   };
   return stepEntryHooks;

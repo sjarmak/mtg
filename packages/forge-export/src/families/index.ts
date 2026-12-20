@@ -128,6 +128,29 @@ import { pareto35cAbilityActivatedForge } from './pareto35c-ability-activated';
 
 import { pareto35dMechanicsPackForge } from './pareto35d-mechanics-pack';
 
+import { pareto36aTriggerEventForge } from './pareto36a-trigger-event';
+import { pareto36bTokenCreateForge } from './pareto36b-token-create';
+import { pareto36cAbilityActivatedForge } from './pareto36c-ability-activated';
+import { pareto36dAuraStepEntryForge } from './pareto36d-aura-step-entry';
+
+import { pareto37cClassicMatchupsForge } from './pareto37c-classic-matchups';
+
+import { pareto37aTopBlockersForge } from './pareto37a-top-blockers';
+
+import { pareto37dModernClassicsForge } from './pareto37d-modern-classics';
+
+import { pareto37bTokenAbilityForge } from './pareto37b-token-ability';
+
+import { pareto38cAttachmentAuraForge } from './pareto38c-attachment-aura';
+
+import { pareto38aTriggerEventForge } from './pareto38a-trigger-event';
+
+import { pareto38bTokenCreateForge } from './pareto38b-token-create';
+
+import { pareto39aTriggerEntryForge } from './pareto39a-trigger-entry';
+import { pareto39bTriggerStepForge } from './pareto39b-trigger-step';
+import { pareto39cChoiceModalForge } from './pareto39c-choice-modal';
+
 export const FORGE_FAMILIES = [
   exileHandsAndGraveyardsForge,
   chooseFromRevealedHandForge,
@@ -230,6 +253,20 @@ export const FORGE_FAMILIES = [
   pareto35bTokenCreateForge,
   pareto35cAbilityActivatedForge,
   pareto35dMechanicsPackForge,
+  pareto36aTriggerEventForge,
+  pareto36bTokenCreateForge,
+  pareto36cAbilityActivatedForge,
+  pareto36dAuraStepEntryForge,
+  pareto37cClassicMatchupsForge,
+  pareto37aTopBlockersForge,
+  pareto37dModernClassicsForge,
+  pareto37bTokenAbilityForge,
+  pareto38cAttachmentAuraForge,
+  pareto38aTriggerEventForge,
+  pareto38bTokenCreateForge,
+  pareto39aTriggerEntryForge,
+  pareto39bTriggerStepForge,
+  pareto39cChoiceModalForge,
 ] as const;
 
 type Family = (typeof FORGE_FAMILIES)[number];

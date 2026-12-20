@@ -93,11 +93,11 @@
  * unchanged, so `table.ts`'s click wiring needed no change either: what changed
  * is only where the click's answer is written down.
  */
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Action, AttackDeclaration, Choice, Decision, GameState, ObjectId, PlayerId } from '@mtg/kernel';
 import { validateAction } from '@mtg/kernel';
-import type { AttackTargeting } from './attack-targets';
+import type { AttackDefender, AttackTargeting } from './attack-targets';
 import { triggerHaptic } from '../../haptics';
 import { declarationWords } from './declare';
 import type { Assignment, DeclarationPlan } from './declare';
@@ -276,19 +276,32 @@ function attackerDecisionOf(session: StagingSession, viewer: PlayerId): Attacker
  * caller of this file's `toggle` or `stageAll` can reach a `null` control through
  * a key `eligible` said was live.
  */
+function defenderKindOf(key: string): AttackDefender['kind'] {
+  if (key.startsWith('player:')) return 'player';
+  if (key.startsWith('battle:')) return 'battle';
+  return 'planeswalker';
+}
+
 export function useAttackStaging(
   session: StagingSession,
   viewer: PlayerId,
   declaration: DeclarationControl | null,
 ): AttackStaging {
+  const [pickedState, setPickedState] = useState<{
+    readonly decisions: number;
+    readonly key: string | null;
+  } | null>(null);
   const decision = attackerDecisionOf(session, viewer);
-  const eligible = new Set<string>(
-    decision === null || decision.defenders.length !== 1 ? [] : decision.eligible.map(String),
-  );
   const live =
     decision === null || declaration === null || declaration.plan.kind !== 'declareAttackers'
       ? null
       : declaration;
+  const multiDefender = decision !== null && decision.defenders.length > 1;
+  const eligible = new Set<string>(
+    decision === null || decision.defenders.length === 0 || (multiDefender && live === null)
+      ? []
+      : decision.eligible.map(String),
+  );
   // A key that is no longer eligible is dropped rather than carried: the
   // enumeration is the authority on what may attack, and a stale key would make
   // `attackChoice` null for a set the player believes they staged.
@@ -296,28 +309,68 @@ export function useAttackStaging(
     live === null ? [] : [...live.assignment.keys()].map(String).filter((key) => eligible.has(key)),
   );
 
+  let targets: AttackTargeting | undefined;
+  if (multiDefender && live !== null) {
+    const options: readonly AttackDefender[] = (live.plan.subjects[0]?.candidates ?? []).map((candidate) => ({
+      key: candidate.key,
+      label: candidate.label,
+      kind: defenderKindOf(candidate.key),
+    }));
+    if (options.length > 1) {
+      const defaultTarget =
+        options.find((option) => option.kind === 'player')?.key ?? options[0]?.key ?? null;
+      const chosen =
+        pickedState !== null && pickedState.decisions === session.decisions ? pickedState.key : null;
+      const picked =
+        chosen !== null && options.some((option) => option.key === chosen) ? chosen : defaultTarget;
+      const counts = new Map<string, number>();
+      for (const [oid, value] of live.assignment) {
+        if (!eligible.has(String(oid))) continue;
+        const targetKey = typeof value === 'string' ? value : value[0];
+        if (targetKey !== undefined) counts.set(targetKey, (counts.get(targetKey) ?? 0) + 1);
+      }
+      targets = {
+        options,
+        picked,
+        pick: (key: string): void => {
+          triggerHaptic('selection');
+          setPickedState({ decisions: session.decisions, key });
+        },
+        counts,
+      };
+    }
+  }
+
   return {
     eligible,
     staged,
     toggle: (key: string): void => {
       if (live === null || !eligible.has(key)) return;
       const subject = live.plan.subjects.find((one) => String(one.oid) === key);
-      // Every subject here has exactly one candidate — its one defender, since
-      // `eligible` above is empty whenever the decision has more than one — so
-      // `rosterPress` (which `press` calls) always assigns outright and never
-      // opens a question. That is what keeps a board click a plain toggle.
-      if (subject !== undefined) {
-        triggerHaptic('selection');
-        live.press(subject, 'board');
+      if (subject === undefined) return;
+      triggerHaptic('selection');
+      if (targets !== undefined) {
+        if (staged.has(key)) {
+          live.assign(subject.oid, null, 'board');
+        } else if (targets.picked !== null) {
+          live.assign(subject.oid, targets.picked, 'board');
+        }
+        return;
       }
+      // Single-defender subjects have exactly one candidate, so `press` toggles directly.
+      live.press(subject, 'board');
     },
     stageAll: (): void => {
       if (live === null) return;
       triggerHaptic('light');
       const next = new Map<ObjectId, string>();
+      const targetKey = targets?.picked ?? null;
       for (const subject of live.plan.subjects) {
-        const only = subject.candidates[0];
-        if (only !== undefined) next.set(subject.oid, only.key);
+        const chosen =
+          targetKey !== null && subject.candidates.some((candidate) => candidate.key === targetKey)
+            ? targetKey
+            : subject.candidates[0]?.key;
+        if (chosen !== undefined) next.set(subject.oid, chosen);
       }
       live.setAssignment(next);
     },
@@ -326,7 +379,13 @@ export function useAttackStaging(
       triggerHaptic('light');
       live.setAssignment(new Map());
     },
-    confirm: decision === null ? null : attackChoice(session.state, decision, staged),
+    confirm:
+      decision === null
+        ? null
+        : multiDefender
+          ? (live?.confirm?.choice ?? null)
+          : attackChoice(session.state, decision, staged),
+    ...(targets === undefined ? {} : { targets }),
   };
 }
 

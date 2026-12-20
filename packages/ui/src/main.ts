@@ -25,6 +25,7 @@ import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from './dev/LabApp';
 import { COMPILED_MOMIR_FILE } from './lab/compiled-momir';
 import { COMPILED_BATTLE_BOX_FILE } from './lab/battle-box';
+import { COMPILED_HISTORICAL_DECKS_FILE } from './lab/historical-decks';
 import { NATIVE_TABLE_ART } from './lab/native-table-art';
 import { SET_INDEX_URL } from './lab/set-index';
 import { PRINTED_FORMAT_INDEX_URL } from './lab/printed-format';
@@ -81,6 +82,7 @@ mount(
     printedFormatIndexUrl: PRINTED_FORMAT_INDEX_URL,
     compiledMomirUrl: COMPILED_MOMIR_FILE,
     compiledBattleBoxUrl: COMPILED_BATTLE_BOX_FILE,
+    compiledHistoricalDecksUrl: COMPILED_HISTORICAL_DECKS_FILE,
     nativeTableArtUrl: NATIVE_TABLE_ART,
     // Staged by `npm run lab`; absent until something builds a deck, which the
     // Deck tab says rather than showing an empty page.

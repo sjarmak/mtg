@@ -5,21 +5,34 @@
  * "playable on this device") distinct so no surface conflates staged files with
  * qualified native rules or shows a dead-end Play CTA.
  *
- * Designed as a clean internal adapter boundary so upstream catalog/collection
- * contracts can drop straight into `buildPlayLibraryCatalog` without touching UI
- * components.
+ * Separates real formats cleanly — Standard (Historical), Modern Classics,
+ * Set Theme Decks, Commander, Limited, and Quick Modes — plus era filters so
+ * authentic Tournament Classics lead the Play Library ahead of set theme decks.
  */
 import type { Card } from '@mtg/dsl';
 import type { PreconFile } from '@mtg/deckbuild';
 import type { BattleBoxPresetId, CompiledBattleBox } from '../../lab/battle-box';
 import type { CommanderTable } from '../../lab/commander-table';
 import type { CompiledMomir, MomirVariant } from '../../lab/compiled-momir';
+import type { CompiledHistoricalDecks } from '../../lab/historical-decks';
 import type { PrintedFormatRow } from '../../lab/printed-format';
 import type { StagedSetRow } from '../../lab/set-index';
 import type { DraftSession } from '../draft/draft-session';
 import type { NativeMatchEntry } from '../printed/native-saved-decks';
 import type { PlayableDeck } from './playable-deck';
 import type { SealedSession } from './sealed-session';
+
+export const PLAY_LIBRARY_FORMATS = [
+  'All',
+  'Standard (Historical)',
+  'Modern Classics',
+  'Set Theme Decks',
+  'Commander',
+  'Limited',
+  'Quick Modes',
+] as const;
+export type PlayLibraryFormatFilter = (typeof PLAY_LIBRARY_FORMATS)[number];
+export type PlayLibraryFormat = Exclude<PlayLibraryFormatFilter, 'All'>;
 
 export const PLAY_LIBRARY_STYLES = [
   'All',
@@ -37,6 +50,10 @@ export type PlayLibraryStyle = Exclude<PlayLibraryStyleFilter, 'All'>;
 
 export const PLAY_LIBRARY_ERAS = [
   'All',
+  '2011 Caw-Blade',
+  '2013 ISD–RTR',
+  '2014 THS–KTK',
+  'Modern 2012–2016',
   '2011–2017 Classics',
   'Classic',
   'Recent & Upcoming',
@@ -57,7 +74,8 @@ export const PLAY_LIBRARY_MODES = [
 export type PlayLibraryModeFilter = (typeof PLAY_LIBRARY_MODES)[number];
 export type PlayLibraryMode = Exclude<PlayLibraryModeFilter, 'All'>;
 
-export type PlayLibraryShelfKind = 'classic' | 'constructed' | 'limited' | 'commander' | 'quick';
+export type PlayLibraryShelfKind =
+  'classic' | 'standard-historical' | 'modern-classics' | 'set-theme' | 'limited' | 'commander' | 'quick';
 
 export type PlayLibraryStatusKind =
   'playable' | 'compiled-unqualified' | 'qualified-not-bundled' | 'pod-pending' | 'tracked-preview';
@@ -78,6 +96,10 @@ export interface PlayLibraryStatus {
 
 export interface PlayLibraryProvenance {
   readonly source: string;
+  readonly sourceUrl?: string;
+  readonly event?: string;
+  readonly player?: string;
+  readonly placement?: string;
   readonly date?: string;
   readonly rulesNote: string;
   readonly formatLabel: string;
@@ -89,9 +111,29 @@ export interface PlayLibraryDeckSlot {
   readonly category?: string;
 }
 
+export interface PlayLibraryMissingCardSummary {
+  readonly name: string;
+  readonly count: number;
+  readonly zone?: 'mainboard' | 'sideboard';
+  readonly decksBlocked?: number;
+  readonly reason: 'uncompiled' | 'absent-from-catalog';
+  readonly blockers?: readonly string[];
+}
+
+export interface PlayLibraryMissingSummary {
+  readonly completeDecks: number;
+  readonly totalDecks: number;
+  readonly topMissingCards: readonly PlayLibraryMissingCardSummary[];
+}
+
 export interface PlayLibraryDeckOption {
   readonly id: string;
   readonly name: string;
+  readonly archetype?: string;
+  readonly player?: string;
+  readonly placement?: string;
+  readonly eventDate?: string;
+  readonly sourceUrl?: string;
   readonly style?: PlayLibraryStyle;
   readonly colors?: readonly string[];
   readonly main?: readonly PlayLibraryDeckSlot[];
@@ -134,6 +176,14 @@ export type PlayLibraryContents =
     };
 
 export type PlayLibraryLaunchTarget =
+  | {
+      readonly kind: 'historical-match';
+      readonly cohortId: string;
+      readonly deckId: string;
+      readonly opponentDeckId: string;
+      readonly seed?: string;
+      readonly replaySeed?: true;
+    }
   | {
       readonly kind: 'native-constructed';
       readonly formatId: string;
@@ -235,8 +285,10 @@ export interface PlayLibraryEntry {
   readonly blurb: string;
   readonly featuredClassic: boolean;
   readonly shelf: PlayLibraryShelfKind;
+  readonly format: PlayLibraryFormat;
   readonly styles: readonly PlayLibraryStyle[];
   readonly era: PlayLibraryEra;
+  readonly eraTags?: readonly PlayLibraryEra[];
   readonly mode: PlayLibraryMode;
   readonly formatCode?: string;
   readonly colors: readonly string[];
@@ -245,12 +297,14 @@ export interface PlayLibraryEntry {
   readonly lanReason?: string;
   readonly status: PlayLibraryStatus;
   readonly provenance: PlayLibraryProvenance;
+  readonly missingSummary?: PlayLibraryMissingSummary;
   readonly contents: PlayLibraryContents;
   readonly resume?: PlayLibraryResume;
   readonly launch: PlayLibraryLaunchTarget;
 }
 
 export interface PlayLibraryFilters {
+  readonly format: PlayLibraryFormatFilter;
   readonly style: PlayLibraryStyleFilter;
   readonly era: PlayLibraryEraFilter;
   readonly mode: PlayLibraryModeFilter;
@@ -259,6 +313,7 @@ export interface PlayLibraryFilters {
 }
 
 export const DEFAULT_PLAY_LIBRARY_FILTERS: PlayLibraryFilters = {
+  format: 'All',
   style: 'All',
   era: 'All',
   mode: 'All',
@@ -271,6 +326,7 @@ export interface PlayLibraryDeviceSnapshot {
   readonly printedFormats: readonly PrintedFormatRow[];
   readonly compiledMomir: CompiledMomir | null;
   readonly compiledBattleBox: CompiledBattleBox | null;
+  readonly compiledHistoricalDecks?: CompiledHistoricalDecks | null;
   readonly commanderTable: CommanderTable | null;
   readonly hasLegacyCube: boolean;
   readonly nativeOnly: boolean;
@@ -288,21 +344,56 @@ export interface PlayLibraryDeviceSnapshot {
   readonly chaosStems?: readonly string[];
 }
 
+const GOLDEN_ERA_SUB_ERAS: ReadonlySet<PlayLibraryEra> = new Set([
+  '2011 Caw-Blade',
+  '2013 ISD–RTR',
+  '2014 THS–KTK',
+  'Modern 2012–2016',
+  '2011–2017 Classics',
+]);
+
+export function matchesPlayLibraryEra(entry: PlayLibraryEntry, eraFilter: PlayLibraryEraFilter): boolean {
+  if (eraFilter === 'All') return true;
+  if (entry.era === eraFilter) return true;
+  if (entry.eraTags?.includes(eraFilter) === true) return true;
+  if (eraFilter === '2011–2017 Classics' && GOLDEN_ERA_SUB_ERAS.has(entry.era)) return true;
+  return false;
+}
+
 export function matchesPlayLibraryFilters(entry: PlayLibraryEntry, filters: PlayLibraryFilters): boolean {
   if (!filters.showTracked && !entry.status.playable) return false;
+  if (filters.format !== 'All' && entry.format !== filters.format) return false;
   if (filters.style !== 'All' && !entry.styles.includes(filters.style)) return false;
-  if (filters.era !== 'All' && entry.era !== filters.era) return false;
+  if (!matchesPlayLibraryEra(entry, filters.era)) return false;
   if (filters.mode !== 'All' && entry.mode !== filters.mode) return false;
   const q = filters.query.trim().toLocaleLowerCase();
   if (q.length > 0) {
+    const deckNames =
+      entry.contents.kind === 'decklist'
+        ? [
+            entry.contents.deckName,
+            entry.contents.opponentDeckName ?? '',
+            ...(entry.contents.deckOptions?.flatMap((option) => [
+              option.name,
+              option.player ?? '',
+              option.archetype ?? '',
+            ]) ?? []),
+          ]
+        : [];
     const haystack = [
       entry.title,
       entry.subtitle,
+      entry.eventLabel ?? '',
       entry.blurb,
+      entry.format,
+      entry.era,
       entry.formatCode ?? '',
       entry.provenance.source,
+      entry.provenance.event ?? '',
+      entry.provenance.player ?? '',
       entry.provenance.formatLabel,
       ...entry.styles,
+      ...deckNames,
     ]
       .join(' ')
       .toLocaleLowerCase();

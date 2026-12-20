@@ -233,15 +233,22 @@ function assignmentOf(action: Action): Assignment | null {
 }
 
 function defenderKey(defender: CombatDefender): AssignmentKey {
-  return typeof defender === 'number' ? `player:${String(defender)}` : `planeswalker:${defender.oid}`;
+  if (typeof defender === 'number') return `player:${String(defender)}`;
+  return `${defender.kind}:${defender.oid}`;
 }
 
 function defenderOf(key: AssignmentKey): CombatDefender | null {
   if (key === 'player:0') return 0;
   if (key === 'player:1') return 1;
-  if (!key.startsWith('planeswalker:')) return null;
-  const oid = key.slice('planeswalker:'.length);
-  return oid.length === 0 ? null : { kind: 'planeswalker', oid };
+  if (key.startsWith('planeswalker:')) {
+    const oid = key.slice('planeswalker:'.length);
+    return oid.length === 0 ? null : { kind: 'planeswalker', oid };
+  }
+  if (key.startsWith('battle:')) {
+    const oid = key.slice('battle:'.length);
+    return oid.length === 0 ? null : { kind: 'battle', oid };
+  }
+  return null;
 }
 
 /** The declaration an assignment is, as the kernel's own action. */
@@ -390,6 +397,9 @@ function candidateLabel(state: GameState, names: SeatNames, key: AssignmentKey):
   if (key.startsWith('player:')) return key === 'player:1' ? names[1] : names[0];
   if (key.startsWith('planeswalker:')) {
     return targetName(state, names, key.slice('planeswalker:'.length));
+  }
+  if (key.startsWith('battle:')) {
+    return targetName(state, names, key.slice('battle:'.length));
   }
   return targetName(state, names, key);
 }

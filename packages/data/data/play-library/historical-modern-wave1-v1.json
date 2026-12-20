@@ -1,0 +1,4912 @@
+{
+  "schemaVersion": 1,
+  "kind": "play-library-historical-modern",
+  "generatedAt": "2026-12-20T06:11:16.852Z",
+  "highestQualifiedCohortId": "gp-la-2016-modern",
+  "cohorts": [
+    {
+      "id": "pt-rtr-2012-modern",
+      "name": "Pro Tour Return to Ravnica 2012 Top 8 (Modern)",
+      "eraLabel": "Modern 2012–2016",
+      "priorityTier": "primary-2011-2017",
+      "sets": ["8ED", "MRD", "RAV", "TSP", "LRW", "SHM", "ALA", "ZEN", "SOM", "ISD", "RTR"],
+      "banlistNotes": "October 2012 Modern (post-RTR release). Bloodbraid Elf, Deathrite Shaman, and Second Sunrise were legal; Bloodbraid Elf was banned January 2013 and Second Sunrise April 2013.",
+      "provenance": [
+        {
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "retrievedAt": "2026-12-20T04:24:21.908Z",
+          "notes": "Pro Tour Return to Ravnica 2012 Top 8 (Modern) via MTGTop8"
+        }
+      ],
+      "summary": {
+        "totalDecks": 8,
+        "completeMainDecks": 8,
+        "completeFullDecks": 8,
+        "complete60Plus15Decks": 8,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
+      },
+      "decks": [
+        {
+          "id": "pt-rtr-2012-221862",
+          "name": "PT RTR 2012 #1 — Stanislav Cifka (Sunny Side Up)",
+          "archetype": "Sunny Side Up",
+          "player": "Stanislav Cifka",
+          "placement": "1",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221862&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Sleight of Hand",
+              "count": 3
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Second Sunrise",
+              "count": 4
+            },
+            {
+              "name": "Reshape",
+              "count": 4
+            },
+            {
+              "name": "Pyrite Spellbomb",
+              "count": 1
+            },
+            {
+              "name": "Lotus Bloom",
+              "count": 4
+            },
+            {
+              "name": "Gitaxian Probe",
+              "count": 1
+            },
+            {
+              "name": "Faith's Reward",
+              "count": 4
+            },
+            {
+              "name": "Elsewhere Flask",
+              "count": 4
+            },
+            {
+              "name": "Conjurer's Bauble",
+              "count": 4
+            },
+            {
+              "name": "Chromatic Star",
+              "count": 4
+            },
+            {
+              "name": "Chromatic Sphere",
+              "count": 4
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 2
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 2
+            },
+            {
+              "name": "Island",
+              "count": 7
+            },
+            {
+              "name": "Hallowed Fountain",
+              "count": 1
+            },
+            {
+              "name": "Ghost Quarter",
+              "count": 4
+            },
+            {
+              "name": "Silence",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Grapeshot",
+              "count": 1
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 1
+            },
+            {
+              "name": "Echoing Truth",
+              "count": 4
+            },
+            {
+              "name": "Silence",
+              "count": 2
+            },
+            {
+              "name": "Pithing Needle",
+              "count": 2
+            },
+            {
+              "name": "Nihil Spellbomb",
+              "count": 1
+            },
+            {
+              "name": "Leyline of Sanctity",
+              "count": 4
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221864",
+          "name": "PT RTR 2012 #2 — Yuuya Watanabe (Jund)",
+          "archetype": "Jund",
+          "player": "Yuuya Watanabe",
+          "placement": "2",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221864&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Deathrite Shaman",
+              "count": 4
+            },
+            {
+              "name": "Dark Confidant",
+              "count": 4
+            },
+            {
+              "name": "Bloodbraid Elf",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Twilight Mire",
+              "count": 2
+            },
+            {
+              "name": "Treetop Village",
+              "count": 4
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 1
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 2
+            },
+            {
+              "name": "Marsh Flats",
+              "count": 2
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Blood Crypt",
+              "count": 1
+            },
+            {
+              "name": "Blackcleave Cliffs",
+              "count": 4
+            },
+            {
+              "name": "Liliana of the Veil",
+              "count": 4
+            },
+            {
+              "name": "Victim of Night",
+              "count": 2
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 3
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 3
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 1
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 3
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Slaughter Games",
+              "count": 3
+            },
+            {
+              "name": "Pyroclasm",
+              "count": 2
+            },
+            {
+              "name": "Olivia Voldaren",
+              "count": 2
+            },
+            {
+              "name": "Jund Charm",
+              "count": 1
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 2
+            },
+            {
+              "name": "Batterskull",
+              "count": 2
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221859",
+          "name": "PT RTR 2012 #3-4 — David Ochoa (Jund)",
+          "archetype": "Jund",
+          "player": "David Ochoa",
+          "placement": "3-4",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221859&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Liliana of the Veil",
+              "count": 4
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 3
+            },
+            {
+              "name": "Terminate",
+              "count": 2
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 2
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 2
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Geralf's Messenger",
+              "count": 3
+            },
+            {
+              "name": "Deathrite Shaman",
+              "count": 4
+            },
+            {
+              "name": "Dark Confidant",
+              "count": 4
+            },
+            {
+              "name": "Bloodbraid Elf",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Urborg, Tomb of Yawgmoth",
+              "count": 1
+            },
+            {
+              "name": "Twilight Mire",
+              "count": 1
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Raging Ravine",
+              "count": 4
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 2
+            },
+            {
+              "name": "Marsh Flats",
+              "count": 4
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Blood Crypt",
+              "count": 1
+            },
+            {
+              "name": "Blackcleave Cliffs",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Slaughter Games",
+              "count": 3
+            },
+            {
+              "name": "Pyroclasm",
+              "count": 1
+            },
+            {
+              "name": "Olivia Voldaren",
+              "count": 1
+            },
+            {
+              "name": "Obstinate Baloth",
+              "count": 1
+            },
+            {
+              "name": "Jund Charm",
+              "count": 2
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 1
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 3
+            },
+            {
+              "name": "Batterskull",
+              "count": 2
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221858",
+          "name": "PT RTR 2012 #3-4 — Shi Tian Lee (Scapeshift)",
+          "archetype": "Scapeshift",
+          "player": "Shi Tian Lee",
+          "placement": "3-4",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221858&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Telling Time",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Search for Tomorrow",
+              "count": 4
+            },
+            {
+              "name": "Scapeshift",
+              "count": 4
+            },
+            {
+              "name": "Repeal",
+              "count": 2
+            },
+            {
+              "name": "Remand",
+              "count": 4
+            },
+            {
+              "name": "Izzet Charm",
+              "count": 3
+            },
+            {
+              "name": "Electrolyze",
+              "count": 1
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 3
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 3
+            },
+            {
+              "name": "Sakura-Tribe Elder",
+              "count": 4
+            },
+            {
+              "name": "Valakut, the Molten Pinnacle",
+              "count": 2
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 4
+            },
+            {
+              "name": "Steam Vents",
+              "count": 4
+            },
+            {
+              "name": "Mountain",
+              "count": 2
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 2
+            },
+            {
+              "name": "Island",
+              "count": 3
+            },
+            {
+              "name": "Halimar Depths",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 3
+            },
+            {
+              "name": "Flooded Grove",
+              "count": 2
+            },
+            {
+              "name": "Breeding Pool",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Wurmcoil Engine",
+              "count": 1
+            },
+            {
+              "name": "Volcanic Fallout",
+              "count": 2
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 3
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 3
+            },
+            {
+              "name": "Obstinate Baloth",
+              "count": 2
+            },
+            {
+              "name": "Nature's Claim",
+              "count": 1
+            },
+            {
+              "name": "Beast Within",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 1
+            },
+            {
+              "name": "Electrolyze",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221860",
+          "name": "PT RTR 2012 #5-8 — Pedro Carvalho (Affinity)",
+          "archetype": "Affinity",
+          "player": "Pedro Carvalho",
+          "placement": "5-8",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221860&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Welding Jar",
+              "count": 2
+            },
+            {
+              "name": "Thoughtcast",
+              "count": 4
+            },
+            {
+              "name": "Springleaf Drum",
+              "count": 4
+            },
+            {
+              "name": "Mox Opal",
+              "count": 4
+            },
+            {
+              "name": "Cranial Plating",
+              "count": 4
+            },
+            {
+              "name": "Vault Skirge",
+              "count": 4
+            },
+            {
+              "name": "Steel Overseer",
+              "count": 4
+            },
+            {
+              "name": "Signal Pest",
+              "count": 4
+            },
+            {
+              "name": "Ornithopter",
+              "count": 4
+            },
+            {
+              "name": "Memnite",
+              "count": 4
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 3
+            },
+            {
+              "name": "Arcbound Ravager",
+              "count": 3
+            },
+            {
+              "name": "Island",
+              "count": 2
+            },
+            {
+              "name": "Inkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Glimmervoid",
+              "count": 2
+            },
+            {
+              "name": "Darksteel Citadel",
+              "count": 4
+            },
+            {
+              "name": "Blinkmoth Nexus",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Unified Will",
+              "count": 1
+            },
+            {
+              "name": "Sword of Light and Shadow",
+              "count": 1
+            },
+            {
+              "name": "Steelshaper's Gift",
+              "count": 1
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 1
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 3
+            },
+            {
+              "name": "Hurkyl's Recall",
+              "count": 1
+            },
+            {
+              "name": "Favorable Winds",
+              "count": 1
+            },
+            {
+              "name": "Etched Champion",
+              "count": 3
+            },
+            {
+              "name": "Dismember",
+              "count": 2
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221863",
+          "name": "PT RTR 2012 #5-8 — Eduardo Sajgalik (Caw-Blade)",
+          "archetype": "Caw-Blade",
+          "player": "Eduardo Sajgalik",
+          "placement": "5-8",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221863&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Sword of Feast and Famine",
+              "count": 1
+            },
+            {
+              "name": "Spell Snare",
+              "count": 4
+            },
+            {
+              "name": "Path to Exile",
+              "count": 4
+            },
+            {
+              "name": "Mana Leak",
+              "count": 4
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 2
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Restoration Angel",
+              "count": 4
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 4
+            },
+            {
+              "name": "Geist of Saint Traft",
+              "count": 3
+            },
+            {
+              "name": "Tectonic Edge",
+              "count": 4
+            },
+            {
+              "name": "Seachrome Coast",
+              "count": 4
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 1
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Mutavault",
+              "count": 2
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 1
+            },
+            {
+              "name": "Island",
+              "count": 4
+            },
+            {
+              "name": "Hallowed Fountain",
+              "count": 3
+            },
+            {
+              "name": "Eiganjo Castle",
+              "count": 1
+            },
+            {
+              "name": "Celestial Colonnade",
+              "count": 4
+            },
+            {
+              "name": "Arid Mesa",
+              "count": 1
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 3
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Aven Mindcensor",
+              "count": 2
+            },
+            {
+              "name": "Annul",
+              "count": 2
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 1
+            },
+            {
+              "name": "Threads of Disloyalty",
+              "count": 2
+            },
+            {
+              "name": "Supreme Verdict",
+              "count": 2
+            },
+            {
+              "name": "Stony Silence",
+              "count": 1
+            },
+            {
+              "name": "Rest in Peace",
+              "count": 1
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 1
+            },
+            {
+              "name": "Negate",
+              "count": 2
+            },
+            {
+              "name": "Disenchant",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221857",
+          "name": "PT RTR 2012 #5-8 — Kelvin Chew (Infect Combo)",
+          "archetype": "Infect Combo",
+          "player": "Kelvin Chew",
+          "placement": "5-8",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221857&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Vines of Vastwood",
+              "count": 4
+            },
+            {
+              "name": "Sleight of Hand",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 3
+            },
+            {
+              "name": "Rancor",
+              "count": 3
+            },
+            {
+              "name": "Might of Old Krosa",
+              "count": 4
+            },
+            {
+              "name": "Groundswell",
+              "count": 4
+            },
+            {
+              "name": "Gitaxian Probe",
+              "count": 3
+            },
+            {
+              "name": "Apostle's Blessing",
+              "count": 2
+            },
+            {
+              "name": "Noble Hierarch",
+              "count": 4
+            },
+            {
+              "name": "Ichorclaw Myr",
+              "count": 2
+            },
+            {
+              "name": "Glistener Elf",
+              "count": 4
+            },
+            {
+              "name": "Blighted Agent",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Pendelhaven",
+              "count": 2
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Island",
+              "count": 1
+            },
+            {
+              "name": "Inkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Forest",
+              "count": 2
+            },
+            {
+              "name": "Breeding Pool",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Spellskite",
+              "count": 4
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 4
+            },
+            {
+              "name": "Negate",
+              "count": 2
+            },
+            {
+              "name": "Dismember",
+              "count": 2
+            },
+            {
+              "name": "Creeping Corrosion",
+              "count": 3
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-rtr-2012-221861",
+          "name": "PT RTR 2012 #5-8 — Willy Edel (Jund)",
+          "archetype": "Jund",
+          "player": "Willy Edel",
+          "placement": "5-8",
+          "eventId": "pt-rtr-2012",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=3652&d=221861&f=MO",
+          "eventDate": "2012-10-21",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Thoughtseize",
+              "count": 3
+            },
+            {
+              "name": "Maelstrom Pulse",
+              "count": 1
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Jund Charm",
+              "count": 3
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 3
+            },
+            {
+              "name": "Dismember",
+              "count": 2
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 2
+            },
+            {
+              "name": "Thrun, the Last Troll",
+              "count": 1
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 4
+            },
+            {
+              "name": "Dark Confidant",
+              "count": 4
+            },
+            {
+              "name": "Bloodbraid Elf",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Twilight Mire",
+              "count": 3
+            },
+            {
+              "name": "Treetop Village",
+              "count": 4
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Raging Ravine",
+              "count": 2
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 1
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Blood Crypt",
+              "count": 2
+            },
+            {
+              "name": "Blackcleave Cliffs",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Wurmcoil Engine",
+              "count": 1
+            },
+            {
+              "name": "Slaughter Games",
+              "count": 2
+            },
+            {
+              "name": "Rakdos Charm",
+              "count": 2
+            },
+            {
+              "name": "Phyrexian Metamorph",
+              "count": 2
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 3
+            },
+            {
+              "name": "Bituminous Blast",
+              "count": 1
+            },
+            {
+              "name": "Batterskull",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pt-bng-2014-modern",
+      "name": "Pro Tour Born of the Gods 2014 Top 8 (Modern)",
+      "eraLabel": "Modern 2012–2016",
+      "priorityTier": "primary-2011-2017",
+      "sets": ["8ED", "MRD", "RAV", "TSP", "LRW", "SHM", "ALA", "ZEN", "SOM", "ISD", "RTR", "THS", "BNG"],
+      "banlistNotes": "February 2014 Modern (post-Deathrite Shaman ban, Wild Nacatl & Bitterblossom unban). Birthing Pod and Splinter Twin were legal.",
+      "provenance": [
+        {
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "retrievedAt": "2026-12-20T04:24:21.908Z",
+          "notes": "Pro Tour Born of the Gods 2014 Top 8 (Modern) via MTGTop8"
+        }
+      ],
+      "summary": {
+        "totalDecks": 8,
+        "completeMainDecks": 8,
+        "completeFullDecks": 8,
+        "complete60Plus15Decks": 8,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
+      },
+      "decks": [
+        {
+          "id": "pt-bng-2014-238473",
+          "name": "PT BNG 2014 #1 — Shaun McLaren (UWr Control)",
+          "archetype": "UWr Control",
+          "player": "Shaun McLaren",
+          "placement": "1",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238473&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Arid Mesa",
+              "count": 3
+            },
+            {
+              "name": "Celestial Colonnade",
+              "count": 4
+            },
+            {
+              "name": "Hallowed Fountain",
+              "count": 2
+            },
+            {
+              "name": "Island",
+              "count": 2
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Sacred Foundry",
+              "count": 1
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Steam Vents",
+              "count": 2
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 2
+            },
+            {
+              "name": "Tectonic Edge",
+              "count": 4
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 1
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 1
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 3
+            },
+            {
+              "name": "Electrolyze",
+              "count": 3
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Lightning Helix",
+              "count": 4
+            },
+            {
+              "name": "Mana Leak",
+              "count": 4
+            },
+            {
+              "name": "Path to Exile",
+              "count": 3
+            },
+            {
+              "name": "Remand",
+              "count": 2
+            },
+            {
+              "name": "Spell Snare",
+              "count": 1
+            },
+            {
+              "name": "Sphinx's Revelation",
+              "count": 2
+            },
+            {
+              "name": "Ajani Vengeant",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Anger of the Gods",
+              "count": 1
+            },
+            {
+              "name": "Celestial Purge",
+              "count": 1
+            },
+            {
+              "name": "Counterflux",
+              "count": 1
+            },
+            {
+              "name": "Crucible of Worlds",
+              "count": 1
+            },
+            {
+              "name": "Izzet Staticaster",
+              "count": 1
+            },
+            {
+              "name": "Logic Knot",
+              "count": 1
+            },
+            {
+              "name": "Porphyry Nodes",
+              "count": 2
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 2
+            },
+            {
+              "name": "Stony Silence",
+              "count": 2
+            },
+            {
+              "name": "Threads of Disloyalty",
+              "count": 1
+            },
+            {
+              "name": "Timely Reinforcements",
+              "count": 1
+            },
+            {
+              "name": "Wear // Tear",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238469",
+          "name": "PT BNG 2014 #2 — Jacob Wilson (Melira Pod)",
+          "archetype": "Melira Pod",
+          "player": "Jacob Wilson",
+          "placement": "2",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238469&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Forest",
+              "count": 3
+            },
+            {
+              "name": "Gavony Township",
+              "count": 3
+            },
+            {
+              "name": "Godless Shrine",
+              "count": 1
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 2
+            },
+            {
+              "name": "Razorverge Thicket",
+              "count": 3
+            },
+            {
+              "name": "Swamp",
+              "count": 1
+            },
+            {
+              "name": "Temple Garden",
+              "count": 1
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Woodland Cemetery",
+              "count": 1
+            },
+            {
+              "name": "Birds of Paradise",
+              "count": 4
+            },
+            {
+              "name": "Eternal Witness",
+              "count": 1
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 4
+            },
+            {
+              "name": "Linvala, Keeper of Silence",
+              "count": 1
+            },
+            {
+              "name": "Melira, Sylvok Outcast",
+              "count": 1
+            },
+            {
+              "name": "Murderous Redcap",
+              "count": 2
+            },
+            {
+              "name": "Noble Hierarch",
+              "count": 3
+            },
+            {
+              "name": "Orzhov Pontiff",
+              "count": 1
+            },
+            {
+              "name": "Qasali Pridemage",
+              "count": 1
+            },
+            {
+              "name": "Ranger of Eos",
+              "count": 1
+            },
+            {
+              "name": "Reveillark",
+              "count": 1
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 1
+            },
+            {
+              "name": "Shriekmaw",
+              "count": 1
+            },
+            {
+              "name": "Spellskite",
+              "count": 1
+            },
+            {
+              "name": "Viscera Seer",
+              "count": 1
+            },
+            {
+              "name": "Voice of Resurgence",
+              "count": 2
+            },
+            {
+              "name": "Wall of Roots",
+              "count": 2
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 2
+            },
+            {
+              "name": "Birthing Pod",
+              "count": 4
+            },
+            {
+              "name": "Chord of Calling",
+              "count": 3
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Scavenging Ooze",
+              "count": 1
+            },
+            {
+              "name": "Voice of Resurgence",
+              "count": 1
+            },
+            {
+              "name": "Entomber Exarch",
+              "count": 1
+            },
+            {
+              "name": "Harmonic Sliver",
+              "count": 1
+            },
+            {
+              "name": "Kataki, War's Wage",
+              "count": 1
+            },
+            {
+              "name": "Obstinate Baloth",
+              "count": 1
+            },
+            {
+              "name": "Path to Exile",
+              "count": 2
+            },
+            {
+              "name": "Sin Collector",
+              "count": 1
+            },
+            {
+              "name": "Slaughter Pact",
+              "count": 2
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 4
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238472",
+          "name": "PT BNG 2014 #3-4 — Patrick Dickmann (RUG Twin)",
+          "archetype": "RUG Twin",
+          "player": "Patrick Dickmann",
+          "placement": "3-4",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238472&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Breeding Pool",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Hinterland Harbor",
+              "count": 2
+            },
+            {
+              "name": "Island",
+              "count": 2
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 2
+            },
+            {
+              "name": "Deceiver Exarch",
+              "count": 3
+            },
+            {
+              "name": "Pestermite",
+              "count": 3
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 2
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 2
+            },
+            {
+              "name": "Electrolyze",
+              "count": 1
+            },
+            {
+              "name": "Flame Slash",
+              "count": 2
+            },
+            {
+              "name": "Gitaxian Probe",
+              "count": 2
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Remand",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Splinter Twin",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Scavenging Ooze",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 2
+            },
+            {
+              "name": "Batterskull",
+              "count": 1
+            },
+            {
+              "name": "Combust",
+              "count": 1
+            },
+            {
+              "name": "Counterflux",
+              "count": 1
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "Dispel",
+              "count": 1
+            },
+            {
+              "name": "Engineered Explosives",
+              "count": 1
+            },
+            {
+              "name": "Nature's Claim",
+              "count": 1
+            },
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Spellskite",
+              "count": 1
+            },
+            {
+              "name": "Sword of Feast and Famine",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238474",
+          "name": "PT BNG 2014 #3-4 — Anssi Alkio (Twin Exarch)",
+          "archetype": "Twin Exarch",
+          "player": "Anssi Alkio",
+          "placement": "3-4",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238474&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Desolate Lighthouse",
+              "count": 1
+            },
+            {
+              "name": "Island",
+              "count": 5
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 3
+            },
+            {
+              "name": "Mountain",
+              "count": 2
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 3
+            },
+            {
+              "name": "Tectonic Edge",
+              "count": 1
+            },
+            {
+              "name": "Deceiver Exarch",
+              "count": 4
+            },
+            {
+              "name": "Kiki-Jiki, Mirror Breaker",
+              "count": 1
+            },
+            {
+              "name": "Pestermite",
+              "count": 2
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Spellskite",
+              "count": 1
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 2
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 2
+            },
+            {
+              "name": "Dispel",
+              "count": 1
+            },
+            {
+              "name": "Electrolyze",
+              "count": 2
+            },
+            {
+              "name": "Izzet Charm",
+              "count": 1
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Peek",
+              "count": 1
+            },
+            {
+              "name": "Remand",
+              "count": 3
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Spell Snare",
+              "count": 1
+            },
+            {
+              "name": "Splinter Twin",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Dispel",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 3
+            },
+            {
+              "name": "Batterskull",
+              "count": 2
+            },
+            {
+              "name": "Blood Moon",
+              "count": 2
+            },
+            {
+              "name": "Flame Slash",
+              "count": 2
+            },
+            {
+              "name": "Grim Lavamancer",
+              "count": 2
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 2
+            },
+            {
+              "name": "Threads of Disloyalty",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238470",
+          "name": "PT BNG 2014 #5-8 — Christian Seibold (Affinity)",
+          "archetype": "Affinity",
+          "player": "Christian Seibold",
+          "placement": "5-8",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238470&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Blinkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Darksteel Citadel",
+              "count": 4
+            },
+            {
+              "name": "Glimmervoid",
+              "count": 3
+            },
+            {
+              "name": "Inkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Island",
+              "count": 1
+            },
+            {
+              "name": "Arcbound Ravager",
+              "count": 4
+            },
+            {
+              "name": "Etched Champion",
+              "count": 3
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 1
+            },
+            {
+              "name": "Memnite",
+              "count": 3
+            },
+            {
+              "name": "Ornithopter",
+              "count": 4
+            },
+            {
+              "name": "Signal Pest",
+              "count": 4
+            },
+            {
+              "name": "Steel Overseer",
+              "count": 3
+            },
+            {
+              "name": "Vault Skirge",
+              "count": 4
+            },
+            {
+              "name": "Cranial Plating",
+              "count": 4
+            },
+            {
+              "name": "Galvanic Blast",
+              "count": 1
+            },
+            {
+              "name": "Mox Opal",
+              "count": 4
+            },
+            {
+              "name": "Springleaf Drum",
+              "count": 4
+            },
+            {
+              "name": "Thoughtcast",
+              "count": 4
+            },
+            {
+              "name": "Welding Jar",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Etched Champion",
+              "count": 1
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 1
+            },
+            {
+              "name": "Galvanic Blast",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Blood Moon",
+              "count": 1
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 2
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 1
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 2
+            },
+            {
+              "name": "Torpor Orb",
+              "count": 1
+            },
+            {
+              "name": "Whipflare",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238475",
+          "name": "PT BNG 2014 #5-8 — Lee Shi Tian (Blue Moon)",
+          "archetype": "Blue Moon",
+          "player": "Lee Shi Tian",
+          "placement": "5-8",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238475&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Batterskull",
+              "count": 2
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 2
+            },
+            {
+              "name": "Mana Leak",
+              "count": 2
+            },
+            {
+              "name": "Spreading Seas",
+              "count": 2
+            },
+            {
+              "name": "Threads of Disloyalty",
+              "count": 2
+            },
+            {
+              "name": "Vapor Snag",
+              "count": 2
+            },
+            {
+              "name": "Vedalken Shackles",
+              "count": 2
+            },
+            {
+              "name": "Remand",
+              "count": 3
+            },
+            {
+              "name": "Blood Moon",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Spell Snare",
+              "count": 4
+            },
+            {
+              "name": "Master of Waves",
+              "count": 2
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 3
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Island",
+              "count": 10
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Vendilion Clique",
+              "count": 3
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 3
+            },
+            {
+              "name": "Combust",
+              "count": 1
+            },
+            {
+              "name": "Counterflux",
+              "count": 1
+            },
+            {
+              "name": "Flame Slash",
+              "count": 1
+            },
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Teferi, Mage of Zhalfir",
+              "count": 1
+            },
+            {
+              "name": "Vandalblast",
+              "count": 2
+            },
+            {
+              "name": "Spreading Seas",
+              "count": 2
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238476",
+          "name": "PT BNG 2014 #5-8 — Tim Rivera (Patriot Twin)",
+          "archetype": "Patriot Twin",
+          "player": "Tim Rivera",
+          "placement": "5-8",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238476&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Arid Mesa",
+              "count": 4
+            },
+            {
+              "name": "Celestial Colonnade",
+              "count": 4
+            },
+            {
+              "name": "Hallowed Fountain",
+              "count": 1
+            },
+            {
+              "name": "Island",
+              "count": 2
+            },
+            {
+              "name": "Mountain",
+              "count": 2
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Sacred Foundry",
+              "count": 2
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Steam Vents",
+              "count": 2
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 2
+            },
+            {
+              "name": "Deceiver Exarch",
+              "count": 4
+            },
+            {
+              "name": "Kiki-Jiki, Mirror Breaker",
+              "count": 3
+            },
+            {
+              "name": "Restoration Angel",
+              "count": 4
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 2
+            },
+            {
+              "name": "Wall of Omens",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Lightning Helix",
+              "count": 3
+            },
+            {
+              "name": "Path to Exile",
+              "count": 4
+            },
+            {
+              "name": "Remand",
+              "count": 4
+            },
+            {
+              "name": "Splinter Twin",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Lightning Helix",
+              "count": 1
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 3
+            },
+            {
+              "name": "Dispel",
+              "count": 3
+            },
+            {
+              "name": "Engineered Explosives",
+              "count": 1
+            },
+            {
+              "name": "Sowing Salt",
+              "count": 2
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Stony Silence",
+              "count": 2
+            },
+            {
+              "name": "Wear // Tear",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-bng-2014-238471",
+          "name": "PT BNG 2014 #5-8 — Chris Fennell (UR Storm)",
+          "archetype": "UR Storm",
+          "player": "Chris Fennell",
+          "placement": "5-8",
+          "eventId": "pt-bng-2014",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=6698&d=238471&f=MO",
+          "eventDate": "2014-02-23",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Island",
+              "count": 3
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Shivan Reef",
+              "count": 3
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Goblin Electromancer",
+              "count": 3
+            },
+            {
+              "name": "Desperate Ritual",
+              "count": 4
+            },
+            {
+              "name": "Faithless Looting",
+              "count": 3
+            },
+            {
+              "name": "Gitaxian Probe",
+              "count": 4
+            },
+            {
+              "name": "Grapeshot",
+              "count": 3
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 2
+            },
+            {
+              "name": "Manamorphose",
+              "count": 4
+            },
+            {
+              "name": "Past in Flames",
+              "count": 3
+            },
+            {
+              "name": "Pyretic Ritual",
+              "count": 4
+            },
+            {
+              "name": "Pyromancer Ascension",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Sleight of Hand",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Lightning Bolt",
+              "count": 1
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 2
+            },
+            {
+              "name": "Defense Grid",
+              "count": 3
+            },
+            {
+              "name": "Echoing Truth",
+              "count": 1
+            },
+            {
+              "name": "Empty the Warrens",
+              "count": 3
+            },
+            {
+              "name": "Swan Song",
+              "count": 3
+            },
+            {
+              "name": "Torpor Orb",
+              "count": 2
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "pt-frf-2015-modern",
+      "name": "Pro Tour Fate Reforged 2015 Top 8 (Modern)",
+      "eraLabel": "Modern 2012–2016",
+      "priorityTier": "primary-2011-2017",
+      "sets": [
+        "8ED",
+        "MRD",
+        "RAV",
+        "TSP",
+        "LRW",
+        "SHM",
+        "ALA",
+        "ZEN",
+        "SOM",
+        "ISD",
+        "RTR",
+        "THS",
+        "KTK",
+        "FRF"
+      ],
+      "banlistNotes": "February 2015 Modern (post-Birthing Pod, Treasure Cruise, and Dig Through Time bans). Splinter Twin and Summer Bloom were legal.",
+      "provenance": [
+        {
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "retrievedAt": "2026-12-20T04:24:21.908Z",
+          "notes": "Pro Tour Fate Reforged 2015 Top 8 (Modern) via MTGTop8"
+        }
+      ],
+      "summary": {
+        "totalDecks": 8,
+        "completeMainDecks": 8,
+        "completeFullDecks": 8,
+        "complete60Plus15Decks": 8,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
+      },
+      "decks": [
+        {
+          "id": "pt-frf-2015-251632",
+          "name": "PT FRF 2015 #1 — Antonio Del Moral León (Twin Exarch)",
+          "archetype": "Twin Exarch",
+          "player": "Antonio Del Moral León",
+          "placement": "1",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251632&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Flame Slash",
+              "count": 1
+            },
+            {
+              "name": "Peek",
+              "count": 1
+            },
+            {
+              "name": "Dispel",
+              "count": 1
+            },
+            {
+              "name": "Electrolyze",
+              "count": 2
+            },
+            {
+              "name": "Spell Snare",
+              "count": 2
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 2
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Remand",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Splinter Twin",
+              "count": 4
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 2
+            },
+            {
+              "name": "Pestermite",
+              "count": 2
+            },
+            {
+              "name": "Snapcaster Mage",
+              "count": 3
+            },
+            {
+              "name": "Deceiver Exarch",
+              "count": 4
+            },
+            {
+              "name": "Island",
+              "count": 5
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Desolate Lighthouse",
+              "count": 1
+            },
+            {
+              "name": "Tectonic Edge",
+              "count": 1
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 4
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Blood Moon",
+              "count": 2
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Pyroclasm",
+              "count": 1
+            },
+            {
+              "name": "Threads of Disloyalty",
+              "count": 1
+            },
+            {
+              "name": "Jace, Architect of Thought",
+              "count": 1
+            },
+            {
+              "name": "Shatterstorm",
+              "count": 1
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 1
+            },
+            {
+              "name": "Keranos, God of Storms",
+              "count": 2
+            },
+            {
+              "name": "Flame Slash",
+              "count": 1
+            },
+            {
+              "name": "Dispel",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251633",
+          "name": "PT FRF 2015 #2 — Justin Cohen (Bloom Titan)",
+          "archetype": "Bloom Titan",
+          "player": "Justin Cohen",
+          "placement": "2",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251633&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Primeval Titan",
+              "count": 4
+            },
+            {
+              "name": "Simian Spirit Guide",
+              "count": 1
+            },
+            {
+              "name": "Azusa, Lost but Seeking",
+              "count": 2
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Ancient Stirrings",
+              "count": 4
+            },
+            {
+              "name": "Summer Bloom",
+              "count": 4
+            },
+            {
+              "name": "Summoner's Pact",
+              "count": 4
+            },
+            {
+              "name": "Pact of Negation",
+              "count": 2
+            },
+            {
+              "name": "Slaughter Pact",
+              "count": 1
+            },
+            {
+              "name": "Amulet of Vigor",
+              "count": 4
+            },
+            {
+              "name": "Hive Mind",
+              "count": 3
+            },
+            {
+              "name": "Khalni Garden",
+              "count": 1
+            },
+            {
+              "name": "Vesuva",
+              "count": 1
+            },
+            {
+              "name": "Slayers' Stronghold",
+              "count": 1
+            },
+            {
+              "name": "Boros Garrison",
+              "count": 1
+            },
+            {
+              "name": "Sunhome, Fortress of the Legion",
+              "count": 1
+            },
+            {
+              "name": "Radiant Fountain",
+              "count": 1
+            },
+            {
+              "name": "Tendo Ice Bridge",
+              "count": 1
+            },
+            {
+              "name": "Mana Confluence",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Golgari Rot Farm",
+              "count": 1
+            },
+            {
+              "name": "Selesnya Sanctuary",
+              "count": 1
+            },
+            {
+              "name": "Gemstone Mine",
+              "count": 4
+            },
+            {
+              "name": "Tolaria West",
+              "count": 3
+            },
+            {
+              "name": "Gruul Turf",
+              "count": 3
+            },
+            {
+              "name": "Simic Growth Chamber",
+              "count": 4
+            },
+            {
+              "name": "Cavern of Souls",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Leyline of Sanctity",
+              "count": 3
+            },
+            {
+              "name": "Thragtusk",
+              "count": 2
+            },
+            {
+              "name": "Hornet Queen",
+              "count": 1
+            },
+            {
+              "name": "Firespout",
+              "count": 2
+            },
+            {
+              "name": "Pyroclasm",
+              "count": 1
+            },
+            {
+              "name": "Nature's Claim",
+              "count": 1
+            },
+            {
+              "name": "Seal of Primordium",
+              "count": 1
+            },
+            {
+              "name": "Swan Song",
+              "count": 1
+            },
+            {
+              "name": "Ghost Quarter",
+              "count": 1
+            },
+            {
+              "name": "Sigarda, Host of Herons",
+              "count": 1
+            },
+            {
+              "name": "Wurmcoil Engine",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251635",
+          "name": "PT FRF 2015 #3-4 — Jesse Hampton (Abzan)",
+          "archetype": "Abzan",
+          "player": "Jesse Hampton",
+          "placement": "3-4",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251635&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Liliana of the Veil",
+              "count": 4
+            },
+            {
+              "name": "Tasigur, the Golden Fang",
+              "count": 2
+            },
+            {
+              "name": "Siege Rhino",
+              "count": 4
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 2
+            },
+            {
+              "name": "Lingering Souls",
+              "count": 4
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 4
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 3
+            },
+            {
+              "name": "Maelstrom Pulse",
+              "count": 1
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 4
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "Path to Exile",
+              "count": 2
+            },
+            {
+              "name": "Windswept Heath",
+              "count": 4
+            },
+            {
+              "name": "Marsh Flats",
+              "count": 2
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Stirring Wildwood",
+              "count": 2
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 2
+            },
+            {
+              "name": "Godless Shrine",
+              "count": 1
+            },
+            {
+              "name": "Twilight Mire",
+              "count": 1
+            },
+            {
+              "name": "Urborg, Tomb of Yawgmoth",
+              "count": 1
+            },
+            {
+              "name": "Vault of the Archangel",
+              "count": 1
+            },
+            {
+              "name": "Temple Garden",
+              "count": 1
+            },
+            {
+              "name": "Treetop Village",
+              "count": 2
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Scavenging Ooze",
+              "count": 1
+            },
+            {
+              "name": "Path to Exile",
+              "count": 1
+            },
+            {
+              "name": "Aven Mindcensor",
+              "count": 3
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 2
+            },
+            {
+              "name": "Feed the Clan",
+              "count": 1
+            },
+            {
+              "name": "Sorin, Solemn Visitor",
+              "count": 1
+            },
+            {
+              "name": "Damnation",
+              "count": 2
+            },
+            {
+              "name": "Stony Silence",
+              "count": 3
+            },
+            {
+              "name": "Batterskull",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251634",
+          "name": "PT FRF 2015 #3-4 — Jelger Wiegersma (Twin Exarch)",
+          "archetype": "Twin Exarch",
+          "player": "Jelger Wiegersma",
+          "placement": "3-4",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251634&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Deceiver Exarch",
+              "count": 4
+            },
+            {
+              "name": "Pestermite",
+              "count": 2
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Sleight of Hand",
+              "count": 2
+            },
+            {
+              "name": "Remand",
+              "count": 3
+            },
+            {
+              "name": "Mana Leak",
+              "count": 2
+            },
+            {
+              "name": "Spell Snare",
+              "count": 2
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 3
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Electrolyze",
+              "count": 1
+            },
+            {
+              "name": "Splinter Twin",
+              "count": 4
+            },
+            {
+              "name": "Blood Moon",
+              "count": 2
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Island",
+              "count": 10
+            },
+            {
+              "name": "Steam Vents",
+              "count": 3
+            },
+            {
+              "name": "Breeding Pool",
+              "count": 1
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Misty Rainforest",
+              "count": 2
+            },
+            {
+              "name": "Flooded Strand",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Blood Moon",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 3
+            },
+            {
+              "name": "Dispel",
+              "count": 2
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 2
+            },
+            {
+              "name": "Batterskull",
+              "count": 2
+            },
+            {
+              "name": "Vedalken Shackles",
+              "count": 1
+            },
+            {
+              "name": "Vendilion Clique",
+              "count": 1
+            },
+            {
+              "name": "Engineered Explosives",
+              "count": 1
+            },
+            {
+              "name": "Nature's Claim",
+              "count": 1
+            },
+            {
+              "name": "Wurmcoil Engine",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251636",
+          "name": "PT FRF 2015 #5-8 — Jacob Wilson (Abzan)",
+          "archetype": "Abzan",
+          "player": "Jacob Wilson",
+          "placement": "5-8",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251636&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Noble Hierarch",
+              "count": 4
+            },
+            {
+              "name": "Birds of Paradise",
+              "count": 4
+            },
+            {
+              "name": "Voice of Resurgence",
+              "count": 4
+            },
+            {
+              "name": "Qasali Pridemage",
+              "count": 2
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 3
+            },
+            {
+              "name": "Loxodon Smiter",
+              "count": 3
+            },
+            {
+              "name": "Siege Rhino",
+              "count": 4
+            },
+            {
+              "name": "Wilt-Leaf Liege",
+              "count": 3
+            },
+            {
+              "name": "Lingering Souls",
+              "count": 4
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 2
+            },
+            {
+              "name": "Path to Exile",
+              "count": 4
+            },
+            {
+              "name": "Gavony Township",
+              "count": 3
+            },
+            {
+              "name": "Forest",
+              "count": 3
+            },
+            {
+              "name": "Swamp",
+              "count": 1
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Razorverge Thicket",
+              "count": 3
+            },
+            {
+              "name": "Godless Shrine",
+              "count": 1
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 1
+            },
+            {
+              "name": "Temple Garden",
+              "count": 1
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Windswept Heath",
+              "count": 4
+            },
+            {
+              "name": "Marsh Flats",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Thoughtseize",
+              "count": 2
+            },
+            {
+              "name": "Chalice of the Void",
+              "count": 2
+            },
+            {
+              "name": "Fracturing Gust",
+              "count": 2
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 1
+            },
+            {
+              "name": "Stony Silence",
+              "count": 1
+            },
+            {
+              "name": "Zealous Persecution",
+              "count": 1
+            },
+            {
+              "name": "Sword of War and Peace",
+              "count": 2
+            },
+            {
+              "name": "Ajani, Mentor of Heroes",
+              "count": 1
+            },
+            {
+              "name": "Rule of Law",
+              "count": 1
+            },
+            {
+              "name": "Slaughter Pact",
+              "count": 1
+            },
+            {
+              "name": "Leyline of Sanctity",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251639",
+          "name": "PT FRF 2015 #5-8 — Eric Froehlich (Abzan)",
+          "archetype": "Abzan",
+          "player": "Eric Froehlich",
+          "placement": "5-8",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251639&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Urborg, Tomb of Yawgmoth",
+              "count": 1
+            },
+            {
+              "name": "Gavony Township",
+              "count": 2
+            },
+            {
+              "name": "Twilight Mire",
+              "count": 2
+            },
+            {
+              "name": "Treetop Village",
+              "count": 2
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Godless Shrine",
+              "count": 1
+            },
+            {
+              "name": "Temple Garden",
+              "count": 1
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 2
+            },
+            {
+              "name": "Windswept Heath",
+              "count": 1
+            },
+            {
+              "name": "Marsh Flats",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Batterskull",
+              "count": 1
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "Liliana of the Veil",
+              "count": 3
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 3
+            },
+            {
+              "name": "Path to Exile",
+              "count": 3
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 3
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 3
+            },
+            {
+              "name": "Lingering Souls",
+              "count": 4
+            },
+            {
+              "name": "Tasigur, the Golden Fang",
+              "count": 2
+            },
+            {
+              "name": "Siege Rhino",
+              "count": 4
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 2
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Noble Hierarch",
+              "count": 3
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Choke",
+              "count": 1
+            },
+            {
+              "name": "Timely Reinforcements",
+              "count": 1
+            },
+            {
+              "name": "Leyline of Sanctity",
+              "count": 2
+            },
+            {
+              "name": "Stony Silence",
+              "count": 2
+            },
+            {
+              "name": "Creeping Corrosion",
+              "count": 1
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 4
+            },
+            {
+              "name": "Zealous Persecution",
+              "count": 2
+            },
+            {
+              "name": "Batterskull",
+              "count": 1
+            },
+            {
+              "name": "Liliana of the Veil",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251637",
+          "name": "PT FRF 2015 #5-8 — Lee Shi Tian (Burn)",
+          "archetype": "Burn",
+          "player": "Lee Shi Tian",
+          "placement": "5-8",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251637&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Goblin Guide",
+              "count": 4
+            },
+            {
+              "name": "Monastery Swiftspear",
+              "count": 4
+            },
+            {
+              "name": "Grim Lavamancer",
+              "count": 2
+            },
+            {
+              "name": "Eidolon of the Great Revel",
+              "count": 4
+            },
+            {
+              "name": "Lava Spike",
+              "count": 4
+            },
+            {
+              "name": "Rift Bolt",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Shard Volley",
+              "count": 2
+            },
+            {
+              "name": "Boros Charm",
+              "count": 4
+            },
+            {
+              "name": "Lightning Helix",
+              "count": 3
+            },
+            {
+              "name": "Skullcrack",
+              "count": 2
+            },
+            {
+              "name": "Searing Blaze",
+              "count": 3
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Bloodstained Mire",
+              "count": 4
+            },
+            {
+              "name": "Wooded Foothills",
+              "count": 4
+            },
+            {
+              "name": "Arid Mesa",
+              "count": 1
+            },
+            {
+              "name": "Sacred Foundry",
+              "count": 3
+            },
+            {
+              "name": "Mountain",
+              "count": 3
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Skullcrack",
+              "count": 2
+            },
+            {
+              "name": "Searing Blaze",
+              "count": 1
+            },
+            {
+              "name": "Kor Firewalker",
+              "count": 3
+            },
+            {
+              "name": "Smash to Smithereens",
+              "count": 3
+            },
+            {
+              "name": "Destructive Revelry",
+              "count": 3
+            },
+            {
+              "name": "Molten Rain",
+              "count": 3
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "pt-frf-2015-251638",
+          "name": "PT FRF 2015 #5-8 — Seth Manfield (Burn Boros)",
+          "archetype": "Burn Boros",
+          "player": "Seth Manfield",
+          "placement": "5-8",
+          "eventId": "pt-frf-2015",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=9064&d=251638&f=MO",
+          "eventDate": "2015-02-08",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Lightning Helix",
+              "count": 2
+            },
+            {
+              "name": "Shard Volley",
+              "count": 2
+            },
+            {
+              "name": "Lava Spike",
+              "count": 4
+            },
+            {
+              "name": "Rift Bolt",
+              "count": 4
+            },
+            {
+              "name": "Skullcrack",
+              "count": 4
+            },
+            {
+              "name": "Searing Blaze",
+              "count": 4
+            },
+            {
+              "name": "Boros Charm",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Grim Lavamancer",
+              "count": 1
+            },
+            {
+              "name": "Goblin Guide",
+              "count": 4
+            },
+            {
+              "name": "Eidolon of the Great Revel",
+              "count": 4
+            },
+            {
+              "name": "Monastery Swiftspear",
+              "count": 4
+            },
+            {
+              "name": "Bloodstained Mire",
+              "count": 1
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Mountain",
+              "count": 2
+            },
+            {
+              "name": "Sacred Foundry",
+              "count": 3
+            },
+            {
+              "name": "Arid Mesa",
+              "count": 4
+            },
+            {
+              "name": "Wooded Foothills",
+              "count": 4
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Path to Exile",
+              "count": 2
+            },
+            {
+              "name": "Deflecting Palm",
+              "count": 2
+            },
+            {
+              "name": "Molten Rain",
+              "count": 3
+            },
+            {
+              "name": "Destructive Revelry",
+              "count": 4
+            },
+            {
+              "name": "Kor Firewalker",
+              "count": 3
+            },
+            {
+              "name": "Lightning Helix",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gp-la-2016-modern",
+      "name": "Grand Prix Los Angeles 2016 Top 8 (Modern)",
+      "eraLabel": "Modern 2012–2016",
+      "priorityTier": "primary-2011-2017",
+      "sets": [
+        "8ED",
+        "MRD",
+        "RAV",
+        "TSP",
+        "LRW",
+        "SHM",
+        "ALA",
+        "ZEN",
+        "SOM",
+        "ISD",
+        "RTR",
+        "THS",
+        "KTK",
+        "BFZ",
+        "OGW",
+        "SOI"
+      ],
+      "banlistNotes": "May 2016 Modern (post-Eye of Ugin ban, Ancestral Vision & Sword of the Meek unban). Features RG UrzaTron, Jund, Affinity, Merfolk, Grixis Control, Abzan Company, and Eldrazi.",
+      "provenance": [
+        {
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "retrievedAt": "2026-12-20T04:24:21.908Z",
+          "notes": "Grand Prix Los Angeles 2016 Top 8 (Modern) via MTGTop8"
+        }
+      ],
+      "summary": {
+        "totalDecks": 8,
+        "completeMainDecks": 8,
+        "completeFullDecks": 8,
+        "complete60Plus15Decks": 8,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
+      },
+      "decks": [
+        {
+          "id": "gp-la-2016-271903",
+          "name": "GP LA 2016 #1 — Simon Slutsky (Merfolk)",
+          "archetype": "Merfolk",
+          "player": "Simon Slutsky",
+          "placement": "1",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271903&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Island",
+              "count": 12
+            },
+            {
+              "name": "Wanderwine Hub",
+              "count": 1
+            },
+            {
+              "name": "Oboro, Palace in the Clouds",
+              "count": 1
+            },
+            {
+              "name": "Mutavault",
+              "count": 4
+            },
+            {
+              "name": "Cavern of Souls",
+              "count": 2
+            },
+            {
+              "name": "Spreading Seas",
+              "count": 4
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 1
+            },
+            {
+              "name": "Aether Vial",
+              "count": 4
+            },
+            {
+              "name": "Dismember",
+              "count": 3
+            },
+            {
+              "name": "Vapor Snag",
+              "count": 1
+            },
+            {
+              "name": "Master of Waves",
+              "count": 4
+            },
+            {
+              "name": "Kira, Great Glass-Spinner",
+              "count": 2
+            },
+            {
+              "name": "Merrow Reejerey",
+              "count": 3
+            },
+            {
+              "name": "Phantasmal Image",
+              "count": 1
+            },
+            {
+              "name": "Tidebinder Mage",
+              "count": 1
+            },
+            {
+              "name": "Master of the Pearl Trident",
+              "count": 4
+            },
+            {
+              "name": "Lord of Atlantis",
+              "count": 4
+            },
+            {
+              "name": "Silvergill Adept",
+              "count": 4
+            },
+            {
+              "name": "Cursecatcher",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Hurkyl's Recall",
+              "count": 4
+            },
+            {
+              "name": "Gut Shot",
+              "count": 2
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 2
+            },
+            {
+              "name": "Tectonic Edge",
+              "count": 4
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 2
+            },
+            {
+              "name": "Tidebinder Mage",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271919",
+          "name": "GP LA 2016 #2 — Ethan Brown (Affinity Jr)",
+          "archetype": "Affinity Jr",
+          "player": "Ethan Brown",
+          "placement": "2",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271919&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Arcbound Ravager",
+              "count": 4
+            },
+            {
+              "name": "Signal Pest",
+              "count": 4
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 1
+            },
+            {
+              "name": "Vault Skirge",
+              "count": 4
+            },
+            {
+              "name": "Steel Overseer",
+              "count": 3
+            },
+            {
+              "name": "Memnite",
+              "count": 3
+            },
+            {
+              "name": "Ornithopter",
+              "count": 4
+            },
+            {
+              "name": "Etched Champion",
+              "count": 4
+            },
+            {
+              "name": "Galvanic Blast",
+              "count": 4
+            },
+            {
+              "name": "Cranial Plating",
+              "count": 4
+            },
+            {
+              "name": "Mox Opal",
+              "count": 4
+            },
+            {
+              "name": "Springleaf Drum",
+              "count": 4
+            },
+            {
+              "name": "Darksteel Citadel",
+              "count": 4
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Blinkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Inkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Glimmervoid",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 1
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 1
+            },
+            {
+              "name": "Wear // Tear",
+              "count": 1
+            },
+            {
+              "name": "Blood Moon",
+              "count": 1
+            },
+            {
+              "name": "Whipflare",
+              "count": 2
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 2
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Ghirapur Aether Grid",
+              "count": 1
+            },
+            {
+              "name": "Relic of Progenitus",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271917",
+          "name": "GP LA 2016 #3-4 — Pascal Maynard (Eldrazi Aggro)",
+          "archetype": "Eldrazi Aggro",
+          "player": "Pascal Maynard",
+          "placement": "3-4",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271917&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Ghost Quarter",
+              "count": 1
+            },
+            {
+              "name": "Breeding Pool",
+              "count": 1
+            },
+            {
+              "name": "Temple Garden",
+              "count": 1
+            },
+            {
+              "name": "Hallowed Fountain",
+              "count": 1
+            },
+            {
+              "name": "Brushland",
+              "count": 3
+            },
+            {
+              "name": "Yavimaya Coast",
+              "count": 2
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 2
+            },
+            {
+              "name": "Windswept Heath",
+              "count": 4
+            },
+            {
+              "name": "Cavern of Souls",
+              "count": 4
+            },
+            {
+              "name": "Eldrazi Temple",
+              "count": 4
+            },
+            {
+              "name": "Path to Exile",
+              "count": 4
+            },
+            {
+              "name": "Ancient Stirrings",
+              "count": 4
+            },
+            {
+              "name": "Birds of Paradise",
+              "count": 1
+            },
+            {
+              "name": "Eldrazi Mimic",
+              "count": 1
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Drowner of Hope",
+              "count": 4
+            },
+            {
+              "name": "Reality Smasher",
+              "count": 4
+            },
+            {
+              "name": "Thought-Knot Seer",
+              "count": 4
+            },
+            {
+              "name": "Matter Reshaper",
+              "count": 4
+            },
+            {
+              "name": "Eldrazi Displacer",
+              "count": 4
+            },
+            {
+              "name": "Noble Hierarch",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Engineered Explosives",
+              "count": 3
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 3
+            },
+            {
+              "name": "Stony Silence",
+              "count": 2
+            },
+            {
+              "name": "Stubborn Denial",
+              "count": 2
+            },
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Fracturing Gust",
+              "count": 1
+            },
+            {
+              "name": "Dismember",
+              "count": 1
+            },
+            {
+              "name": "World Breaker",
+              "count": 1
+            },
+            {
+              "name": "Eldrazi Mimic",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271918",
+          "name": "GP LA 2016 #3-4 — Javier Dominguez (Jund)",
+          "archetype": "Jund",
+          "player": "Javier Dominguez",
+          "placement": "3-4",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271918&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Twilight Mire",
+              "count": 1
+            },
+            {
+              "name": "Stomping Ground",
+              "count": 1
+            },
+            {
+              "name": "Blood Crypt",
+              "count": 1
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 2
+            },
+            {
+              "name": "Raging Ravine",
+              "count": 3
+            },
+            {
+              "name": "Blackcleave Cliffs",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Bloodstained Mire",
+              "count": 3
+            },
+            {
+              "name": "Wooded Foothills",
+              "count": 2
+            },
+            {
+              "name": "Kolaghan's Command",
+              "count": 2
+            },
+            {
+              "name": "Terminate",
+              "count": 3
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 2
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Maelstrom Pulse",
+              "count": 1
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 3
+            },
+            {
+              "name": "Inquisition of Kozilek",
+              "count": 4
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 1
+            },
+            {
+              "name": "Grim Lavamancer",
+              "count": 1
+            },
+            {
+              "name": "Kalitas, Traitor of Ghet",
+              "count": 2
+            },
+            {
+              "name": "Dark Confidant",
+              "count": 2
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 3
+            },
+            {
+              "name": "Tarmogoyf",
+              "count": 4
+            },
+            {
+              "name": "Liliana of the Veil",
+              "count": 4
+            },
+            {
+              "name": "Swamp",
+              "count": 2
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Kitchen Finks",
+              "count": 1
+            },
+            {
+              "name": "Grim Lavamancer",
+              "count": 1
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 3
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 2
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 2
+            },
+            {
+              "name": "Engineered Explosives",
+              "count": 1
+            },
+            {
+              "name": "Jund Charm",
+              "count": 1
+            },
+            {
+              "name": "Damnation",
+              "count": 1
+            },
+            {
+              "name": "Painful Truths",
+              "count": 1
+            },
+            {
+              "name": "Outpost Siege",
+              "count": 1
+            },
+            {
+              "name": "Duress",
+              "count": 1
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271896",
+          "name": "GP LA 2016 #5-8 — Alex To (Affinity)",
+          "archetype": "Affinity",
+          "player": "Alex To",
+          "placement": "5-8",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271896&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Steel Overseer",
+              "count": 4
+            },
+            {
+              "name": "Signal Pest",
+              "count": 4
+            },
+            {
+              "name": "Vault Skirge",
+              "count": 4
+            },
+            {
+              "name": "Inkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Blinkmoth Nexus",
+              "count": 4
+            },
+            {
+              "name": "Island",
+              "count": 1
+            },
+            {
+              "name": "Glimmervoid",
+              "count": 3
+            },
+            {
+              "name": "Springleaf Drum",
+              "count": 4
+            },
+            {
+              "name": "Darksteel Citadel",
+              "count": 4
+            },
+            {
+              "name": "Mox Opal",
+              "count": 4
+            },
+            {
+              "name": "Cranial Plating",
+              "count": 4
+            },
+            {
+              "name": "Galvanic Blast",
+              "count": 4
+            },
+            {
+              "name": "Thoughtcast",
+              "count": 4
+            },
+            {
+              "name": "Master of Etherium",
+              "count": 1
+            },
+            {
+              "name": "Etched Champion",
+              "count": 2
+            },
+            {
+              "name": "Memnite",
+              "count": 1
+            },
+            {
+              "name": "Ornithopter",
+              "count": 4
+            },
+            {
+              "name": "Arcbound Ravager",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Spellskite",
+              "count": 4
+            },
+            {
+              "name": "Whipflare",
+              "count": 2
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 1
+            },
+            {
+              "name": "Wear // Tear",
+              "count": 1
+            },
+            {
+              "name": "Ancient Grudge",
+              "count": 1
+            },
+            {
+              "name": "Spell Pierce",
+              "count": 2
+            },
+            {
+              "name": "Thoughtseize",
+              "count": 2
+            },
+            {
+              "name": "Etched Champion",
+              "count": 2
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271897",
+          "name": "GP LA 2016 #5-8 — Erik Carson (Creatures Toolbox)",
+          "archetype": "Creatures Toolbox",
+          "player": "Erik Carson",
+          "placement": "5-8",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271897&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Windswept Heath",
+              "count": 4
+            },
+            {
+              "name": "Verdant Catacombs",
+              "count": 4
+            },
+            {
+              "name": "Temple Garden",
+              "count": 2
+            },
+            {
+              "name": "Razorverge Thicket",
+              "count": 1
+            },
+            {
+              "name": "Overgrown Tomb",
+              "count": 1
+            },
+            {
+              "name": "Horizon Canopy",
+              "count": 3
+            },
+            {
+              "name": "Godless Shrine",
+              "count": 1
+            },
+            {
+              "name": "Gavony Township",
+              "count": 3
+            },
+            {
+              "name": "Swamp",
+              "count": 1
+            },
+            {
+              "name": "Plains",
+              "count": 1
+            },
+            {
+              "name": "Forest",
+              "count": 2
+            },
+            {
+              "name": "Collected Company",
+              "count": 4
+            },
+            {
+              "name": "Chord of Calling",
+              "count": 4
+            },
+            {
+              "name": "Melira, Sylvok Outcast",
+              "count": 2
+            },
+            {
+              "name": "Anafenza, Kin-Tree Spirit",
+              "count": 2
+            },
+            {
+              "name": "Wall of Roots",
+              "count": 2
+            },
+            {
+              "name": "Viscera Seer",
+              "count": 3
+            },
+            {
+              "name": "Scavenging Ooze",
+              "count": 1
+            },
+            {
+              "name": "Orzhov Pontiff",
+              "count": 1
+            },
+            {
+              "name": "Noble Hierarch",
+              "count": 3
+            },
+            {
+              "name": "Murderous Redcap",
+              "count": 1
+            },
+            {
+              "name": "Kitchen Finks",
+              "count": 4
+            },
+            {
+              "name": "Fiend Hunter",
+              "count": 1
+            },
+            {
+              "name": "Eternal Witness",
+              "count": 4
+            },
+            {
+              "name": "Birds of Paradise",
+              "count": 4
+            },
+            {
+              "name": "Spellskite",
+              "count": 1
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Tidehollow Sculler",
+              "count": 4
+            },
+            {
+              "name": "Reclamation Sage",
+              "count": 1
+            },
+            {
+              "name": "Qasali Pridemage",
+              "count": 1
+            },
+            {
+              "name": "Pharika, God of Affliction",
+              "count": 1
+            },
+            {
+              "name": "Path to Exile",
+              "count": 3
+            },
+            {
+              "name": "Maelstrom Pulse",
+              "count": 1
+            },
+            {
+              "name": "Courser of Kruphix",
+              "count": 1
+            },
+            {
+              "name": "Aven Mindcensor",
+              "count": 1
+            },
+            {
+              "name": "Abrupt Decay",
+              "count": 2
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271920",
+          "name": "GP LA 2016 #5-8 — Corey Burkhart (Grixis Control)",
+          "archetype": "Grixis Control",
+          "player": "Corey Burkhart",
+          "placement": "5-8",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271920&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Snapcaster Mage",
+              "count": 4
+            },
+            {
+              "name": "Tasigur, the Golden Fang",
+              "count": 3
+            },
+            {
+              "name": "Ancestral Vision",
+              "count": 4
+            },
+            {
+              "name": "Serum Visions",
+              "count": 4
+            },
+            {
+              "name": "Dreadbore",
+              "count": 1
+            },
+            {
+              "name": "Thought Scour",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Spell Snare",
+              "count": 2
+            },
+            {
+              "name": "Remand",
+              "count": 1
+            },
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Terminate",
+              "count": 3
+            },
+            {
+              "name": "Kolaghan's Command",
+              "count": 3
+            },
+            {
+              "name": "Cryptic Command",
+              "count": 4
+            },
+            {
+              "name": "Scalding Tarn",
+              "count": 4
+            },
+            {
+              "name": "Polluted Delta",
+              "count": 4
+            },
+            {
+              "name": "Watery Grave",
+              "count": 2
+            },
+            {
+              "name": "Steam Vents",
+              "count": 2
+            },
+            {
+              "name": "Sulfur Falls",
+              "count": 2
+            },
+            {
+              "name": "Blood Crypt",
+              "count": 1
+            },
+            {
+              "name": "Island",
+              "count": 3
+            },
+            {
+              "name": "Mountain",
+              "count": 1
+            },
+            {
+              "name": "Swamp",
+              "count": 1
+            },
+            {
+              "name": "Creeping Tar Pit",
+              "count": 2
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Negate",
+              "count": 1
+            },
+            {
+              "name": "Dispel",
+              "count": 2
+            },
+            {
+              "name": "Anger of the Gods",
+              "count": 2
+            },
+            {
+              "name": "Fulminator Mage",
+              "count": 3
+            },
+            {
+              "name": "Slaughter Games",
+              "count": 1
+            },
+            {
+              "name": "Crypt Incursion",
+              "count": 1
+            },
+            {
+              "name": "Izzet Staticaster",
+              "count": 1
+            },
+            {
+              "name": "Engineered Explosives",
+              "count": 1
+            },
+            {
+              "name": "Sun Droplet",
+              "count": 1
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        },
+        {
+          "id": "gp-la-2016-271916",
+          "name": "GP LA 2016 #5-8 — Joe Lossett (UrzaTron)",
+          "archetype": "UrzaTron",
+          "player": "Joe Lossett",
+          "placement": "5-8",
+          "eventId": "gp-la-2016",
+          "sourceUrl": "https://www.mtgtop8.com/event?e=12485&d=271916&f=MO",
+          "eventDate": "2016-05-22",
+          "establishes": ["list", "results"],
+          "expectedMainCount": 60,
+          "expectedSideboardCount": 15,
+          "mainboard": [
+            {
+              "name": "Karn Liberated",
+              "count": 4
+            },
+            {
+              "name": "Ugin, the Spirit Dragon",
+              "count": 2
+            },
+            {
+              "name": "Spellskite",
+              "count": 2
+            },
+            {
+              "name": "Wurmcoil Engine",
+              "count": 2
+            },
+            {
+              "name": "World Breaker",
+              "count": 2
+            },
+            {
+              "name": "Ulamog, the Ceaseless Hunger",
+              "count": 2
+            },
+            {
+              "name": "Ancient Stirrings",
+              "count": 4
+            },
+            {
+              "name": "Sylvan Scrying",
+              "count": 4
+            },
+            {
+              "name": "Lightning Bolt",
+              "count": 4
+            },
+            {
+              "name": "Expedition Map",
+              "count": 4
+            },
+            {
+              "name": "Chromatic Star",
+              "count": 4
+            },
+            {
+              "name": "Chromatic Sphere",
+              "count": 4
+            },
+            {
+              "name": "Oblivion Stone",
+              "count": 3
+            },
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Sanctum of Ugin",
+              "count": 2
+            },
+            {
+              "name": "Grove of the Burnwillows",
+              "count": 4
+            },
+            {
+              "name": "Urza's Power Plant",
+              "count": 4
+            },
+            {
+              "name": "Urza's Mine",
+              "count": 4
+            },
+            {
+              "name": "Urza's Tower",
+              "count": 4
+            }
+          ],
+          "sideboard": [
+            {
+              "name": "Forest",
+              "count": 1
+            },
+            {
+              "name": "Sudden Shock",
+              "count": 2
+            },
+            {
+              "name": "Crumble to Dust",
+              "count": 1
+            },
+            {
+              "name": "Grafdigger's Cage",
+              "count": 2
+            },
+            {
+              "name": "Nature's Claim",
+              "count": 3
+            },
+            {
+              "name": "Warping Wail",
+              "count": 3
+            },
+            {
+              "name": "Thragtusk",
+              "count": 3
+            }
+          ],
+          "nativeStatus": {
+            "compiledMain": 60,
+            "totalMain": 60,
+            "compiledSideboard": 15,
+            "totalSideboard": 15,
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
+          }
+        }
+      ]
+    }
+  ]
+}

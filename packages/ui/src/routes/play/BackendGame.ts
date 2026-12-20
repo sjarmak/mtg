@@ -30,6 +30,7 @@ import type { PrintedCardPresentation } from '../../card/printed-card-art';
 import { OFFICIAL_TOKEN_PRINTINGS } from '../../card/token-printings';
 import type { PrintedPresentationSource } from '../../lab/printed-presentation-source';
 import { seatPossessiveLeading, seatVerb } from '../../seat';
+import { summarizePlayableChoices } from './ask-flyout';
 import type { AskSlot } from './ask-flyout';
 import { attackPlan, attackTargeting, describeDefender } from './attack-targets';
 import type { AttackDefender } from './attack-targets';
@@ -833,7 +834,11 @@ export function BackendGame(props: BackendGameProps): ReactElement {
         ? state.phase === 'finished' || stopped !== null
           ? { kind: 'report' }
           : { kind: 'idle' }
-        : { kind: 'decision', count: labels.length };
+        : {
+            kind: 'decision',
+            count: labels.length,
+            ...(prompt === null ? {} : { summary: summarizePlayableChoices(prompt.choices) }),
+          };
   useEffect((): void => {
     if (state.phase !== 'error' || state.session !== null) return;
     if (isGatewayStarting(state.error)) return;

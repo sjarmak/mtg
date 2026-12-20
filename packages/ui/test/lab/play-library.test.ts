@@ -14,6 +14,7 @@ import {
   adaptBattleBoxEntries,
   adaptCommanderEntries,
   adaptConstructedFormatEntries,
+  adaptHistoricalCohortEntries,
   adaptLimitedFormatEntries,
   adaptMomirEntries,
   adaptQuickPlayLimitedEntries,
@@ -228,6 +229,146 @@ describe('play-library contract', () => {
       'native-limited:avr:draft',
       'native-limited:avr:sealed',
     ]);
+  });
+
+  it('adapts documented historical Standard and Modern cohorts while gating incomplete archives', () => {
+    const entries = adaptHistoricalCohortEntries({
+      cohorts: [
+        {
+          id: 'pt-ktk-2014',
+          format: 'standard',
+          name: 'Pro Tour Khans of Tarkir 2014 Top 8',
+          eraLabel: 'THS–KTK Standard (2014)',
+          sets: ['THS', 'BNG', 'JOU', 'M15', 'KTK'],
+          banlistNotes: 'THS–KTK Standard.',
+          sourceUrl: 'https://www.mtgtop8.com/event?e=8346&f=ST',
+          eventDate: '2014-10-12',
+          totalDecks: 2,
+          completeMainDecks: 2,
+          completeFullDecks: 2,
+          topMissingCards: [],
+          decks: [
+            {
+              id: 'pt-ktk-2014-a',
+              name: 'PT KTK #1',
+              archetype: 'Midrange',
+              player: 'Pilot A',
+              placement: '1',
+              eventId: 'pt-ktk-2014',
+              eventDate: '2014-10-12',
+              sourceUrl: 'https://www.mtgtop8.com/event?e=8346&d=1&f=ST',
+              colors: ['W', 'B', 'G'],
+              mainboard: [{ name: 'Plains', count: 60 }],
+              sideboard: [{ name: 'Swamp', count: 15 }],
+              compiledMain: 60,
+              totalMain: 60,
+              compiledSideboard: 15,
+              totalSideboard: 15,
+              completeMain: true,
+              completeFull: true,
+              missingCards: [],
+              cardIds: Array<string>(60).fill('his-1'),
+              sideboardCardIds: Array<string>(15).fill('his-2'),
+            },
+            {
+              id: 'pt-ktk-2014-b',
+              name: 'PT KTK #2',
+              archetype: 'Tempo',
+              player: 'Pilot B',
+              placement: '2',
+              eventId: 'pt-ktk-2014',
+              eventDate: '2014-10-12',
+              sourceUrl: 'https://www.mtgtop8.com/event?e=8346&d=2&f=ST',
+              colors: ['U', 'R', 'W'],
+              mainboard: [{ name: 'Island', count: 60 }],
+              sideboard: [{ name: 'Mountain', count: 15 }],
+              compiledMain: 60,
+              totalMain: 60,
+              compiledSideboard: 15,
+              totalSideboard: 15,
+              completeMain: true,
+              completeFull: true,
+              missingCards: [],
+              cardIds: Array<string>(60).fill('his-3'),
+              sideboardCardIds: Array<string>(15).fill('his-4'),
+            },
+          ],
+        },
+        {
+          id: 'pt-frf-2015-modern',
+          format: 'modern',
+          name: 'Pro Tour Fate Reforged 2015 Top 8 (Modern)',
+          eraLabel: 'Modern 2012–2016',
+          sets: ['RTR', 'KTK'],
+          banlistNotes: 'February 2015 Modern.',
+          sourceUrl: 'https://www.mtgtop8.com/event?e=9064&f=MO',
+          eventDate: '2015-02-08',
+          totalDecks: 1,
+          completeMainDecks: 0,
+          completeFullDecks: 0,
+          topMissingCards: [
+            {
+              name: 'test-missing-card',
+              decksBlocked: 1,
+              totalCopies: 4,
+              reason: 'absent-from-catalog',
+              blockers: ['absent-from-catalog'],
+            },
+          ],
+          decks: [
+            {
+              id: 'pt-frf-2015-a',
+              name: 'PT FRF #1',
+              archetype: 'Combo',
+              player: 'Pilot C',
+              placement: '1',
+              eventId: 'pt-frf-2015',
+              eventDate: '2015-02-08',
+              sourceUrl: 'https://www.mtgtop8.com/event?e=9064&d=1&f=MO',
+              colors: ['U', 'R'],
+              mainboard: [
+                { name: 'Island', count: 56 },
+                { name: 'test-missing-card', count: 4 },
+              ],
+              sideboard: [{ name: 'Mountain', count: 15 }],
+              compiledMain: 56,
+              totalMain: 60,
+              compiledSideboard: 15,
+              totalSideboard: 15,
+              completeMain: false,
+              completeFull: false,
+              missingCards: [
+                {
+                  name: 'test-missing-card',
+                  count: 4,
+                  zone: 'mainboard',
+                  reason: 'absent-from-catalog',
+                  blockers: ['absent-from-catalog'],
+                },
+              ],
+              cardIds: [],
+              sideboardCardIds: [],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(entries).toHaveLength(2);
+    const [standardEntry, modernEntry] = entries;
+    expect(canLaunchLibraryEntry(standardEntry!, 'bo1')).toBe(true);
+    expect(canLaunchLibraryEntry(standardEntry!, 'bo3')).toBe(false);
+    expect(playLibraryHashTarget(standardEntry!.target)).toEqual({
+      mode: 'play',
+      sub: 'constructed',
+      params: {
+        source: 'historical:pt-ktk-2014',
+        deck: 'pt-ktk-2014-a',
+        against: 'pt-ktk-2014-b',
+      },
+    });
+    expect(canLaunchLibraryEntry(modernEntry!)).toBe(false);
+    expect(() => assertLaunchableLibraryEntry(modernEntry!)).toThrow(/not-compiled/);
   });
 });
 

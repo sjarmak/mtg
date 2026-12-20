@@ -421,23 +421,55 @@ export function playTable(input: TableInput): ReactElement {
               aim.aim(permanent.key);
             },
           };
+    const attackDefenderByOid = new Map<string, string>();
+    if (staging.targets !== undefined) {
+      for (const option of staging.targets.options) {
+        if (option.key.startsWith('planeswalker:')) {
+          attackDefenderByOid.set(option.key.slice('planeswalker:'.length), option.key);
+        } else if (option.key.startsWith('battle:')) {
+          attackDefenderByOid.set(option.key.slice('battle:'.length), option.key);
+        } else if (option.key.startsWith('card:')) {
+          attackDefenderByOid.set(option.key.slice('card:'.length), option.key);
+        }
+      }
+    }
     const enumeratedOpponent =
       aim !== null || blocking || ordering
         ? aimedOpponent
-        : {
-            ...aimedOpponent,
-            permanents: aimedOpponent.permanents.map((permanent) => ({
-              ...permanent,
-              playable: byObject.has(permanent.key),
-            })),
-            onSelect: (permanent: BoardPermanent): void => {
-              keep(permanent.key);
-              selection.select(permanent.key);
-            },
-            onActivate: (permanent: BoardPermanent): void => selection.activate(permanent.key),
-            onMenu: (permanent: BoardPermanent): void => selection.openMenu(permanent.key),
-            pickerFor: selection.pickerFor,
-          };
+        : staging.eligible.size > 0
+          ? attackDefenderByOid.size === 0 || staging.targets === undefined
+            ? aimedOpponent
+            : {
+                ...aimedOpponent,
+                permanents: aimedOpponent.permanents.map((permanent) => {
+                  const targetKey = attackDefenderByOid.get(permanent.key);
+                  return {
+                    ...permanent,
+                    playable: targetKey !== undefined,
+                    picked: targetKey !== undefined && staging.targets?.picked === targetKey,
+                  };
+                }),
+                onSelect: (permanent: BoardPermanent): void => {
+                  const targetKey = attackDefenderByOid.get(permanent.key);
+                  if (targetKey === undefined) return;
+                  keep(permanent.key);
+                  staging.targets?.pick(targetKey);
+                },
+              }
+          : {
+              ...aimedOpponent,
+              permanents: aimedOpponent.permanents.map((permanent) => ({
+                ...permanent,
+                playable: byObject.has(permanent.key),
+              })),
+              onSelect: (permanent: BoardPermanent): void => {
+                keep(permanent.key);
+                selection.select(permanent.key);
+              },
+              onActivate: (permanent: BoardPermanent): void => selection.activate(permanent.key),
+              onMenu: (permanent: BoardPermanent): void => selection.openMenu(permanent.key),
+              pickerFor: selection.pickerFor,
+            };
     // The one decision where the opposing side is the subject of the question
     // rather than an answer to it: the seat is being asked which of *its* creatures
     // to place, so those are pressable and the assignment they make is what is drawn.

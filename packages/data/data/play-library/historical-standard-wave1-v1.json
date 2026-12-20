@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "play-library-historical-standard",
-  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "generatedAt": "2026-12-20T04:24:21.906Z",
   "highestQualifiedCohortId": "pt-ktk-2014",
   "cohorts": [
     {
@@ -43,39 +43,11 @@
       ],
       "summary": {
         "totalDecks": 26,
-        "completeMainDecks": 12,
-        "completeFullDecks": 12,
-        "complete60Plus15Decks": 11,
-        "highestCompleteMatchupQualified": false,
-        "topMissingCards": [
-          {
-            "name": "Stoneforge Mystic",
-            "decksBlocked": 13,
-            "totalCopies": 46,
-            "reason": "uncompiled",
-            "blockers": ["ability.activated"]
-          },
-          {
-            "name": "Refraction Trap",
-            "decksBlocked": 2,
-            "totalCopies": 3,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: If an opponent cast a red instant or sorcery spell this turn, you may pay {W} rather than pay this spell's mana cost.",
-              "clause: Prevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn."
-            ]
-          },
-          {
-            "name": "Searing Blaze",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.",
-              "clause: Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls."
-            ]
-          }
-        ]
+        "completeMainDecks": 26,
+        "completeFullDecks": 26,
+        "complete60Plus15Decks": 25,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
       },
       "decks": [
         {
@@ -199,21 +171,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -345,21 +309,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 57,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 3,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -487,21 +443,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -641,21 +589,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 58,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 2,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -775,31 +715,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 59,
+            "compiledMain": 60,
             "totalMain": 60,
-            "compiledSideboard": 13,
+            "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 1,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              },
-              {
-                "name": "Refraction Trap",
-                "count": 2,
-                "zone": "sideboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: If an opponent cast a red instant or sorcery spell this turn, you may pay {W} rather than pay this spell's mana cost.",
-                  "clause: Prevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn."
-                ]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -923,21 +845,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -1065,31 +979,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
-            "compiledSideboard": 14,
+            "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              },
-              {
-                "name": "Refraction Trap",
-                "count": 1,
-                "zone": "sideboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: If an opponent cast a red instant or sorcery spell this turn, you may pay {W} rather than pay this spell's mana cost.",
-                  "clause: Prevent the next 3 damage that a source of your choice would deal to you and/or permanents you control this turn."
-                ]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -1387,21 +1283,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -1671,21 +1559,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -1955,21 +1835,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -2105,21 +1977,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -2905,21 +2769,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -3063,21 +2919,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Stoneforge Mystic",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["ability.activated"]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -3567,24 +3415,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 56,
+            "compiledMain": 60,
             "totalMain": 60,
             "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Searing Blaze",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.",
-                  "clause: Searing Blaze deals 1 damage to target player or planeswalker and 1 damage to target creature that player or that planeswalker's controller controls."
-                ]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -3720,19 +3557,11 @@
       ],
       "summary": {
         "totalDecks": 8,
-        "completeMainDecks": 7,
-        "completeFullDecks": 6,
-        "complete60Plus15Decks": 6,
-        "highestCompleteMatchupQualified": false,
-        "topMissingCards": [
-          {
-            "name": "Renounce the Guilds",
-            "decksBlocked": 2,
-            "totalCopies": 5,
-            "reason": "uncompiled",
-            "blockers": ["clause: Each player sacrifices a multicolored permanent of their choice."]
-          }
-        ]
+        "completeMainDecks": 8,
+        "completeFullDecks": 8,
+        "complete60Plus15Decks": 8,
+        "highestCompleteMatchupQualified": true,
+        "topMissingCards": []
       },
       "decks": [
         {
@@ -4444,28 +4273,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 59,
+            "compiledMain": 60,
             "totalMain": 60,
-            "compiledSideboard": 14,
+            "compiledSideboard": 15,
             "totalSideboard": 15,
-            "completeMain": false,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Renounce the Guilds",
-                "count": 1,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["clause: Each player sacrifices a multicolored permanent of their choice."]
-              },
-              {
-                "name": "Renounce the Guilds",
-                "count": 1,
-                "zone": "sideboard",
-                "reason": "uncompiled",
-                "blockers": ["clause: Each player sacrifices a multicolored permanent of their choice."]
-              }
-            ]
+            "completeMain": true,
+            "completeFull": true,
+            "missingCards": []
           }
         },
         {
@@ -4859,19 +4673,11 @@
           "nativeStatus": {
             "compiledMain": 60,
             "totalMain": 60,
-            "compiledSideboard": 12,
+            "compiledSideboard": 15,
             "totalSideboard": 15,
             "completeMain": true,
-            "completeFull": false,
-            "missingCards": [
-              {
-                "name": "Renounce the Guilds",
-                "count": 3,
-                "zone": "sideboard",
-                "reason": "uncompiled",
-                "blockers": ["clause: Each player sacrifices a multicolored permanent of their choice."]
-              }
-            ]
+            "completeFull": true,
+            "missingCards": []
           }
         }
       ]
@@ -6093,16 +5899,6 @@
             "blockers": ["absent-from-catalog"]
           },
           {
-            "name": "Anax, Hardened in the Forge",
-            "decksBlocked": 3,
-            "totalCopies": 12,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: Anax's power is equal to your devotion to red. (Each {R} in the mana costs of permanents you control counts toward your devotion to red.)",
-              "token.create"
-            ]
-          },
-          {
             "name": "Fervent Champion",
             "decksBlocked": 3,
             "totalCopies": 12,
@@ -6121,10 +5917,7 @@
             "decksBlocked": 3,
             "totalCopies": 12,
             "reason": "uncompiled",
-            "blockers": [
-              "dsl: abilities[0].cost: a mana ability with no tap symbol is activatable again the moment it resolves, so any amount at or above its own cost is infinite mana; give it {T}; abilities[0].cost: a mana ability is activated through an action that carries only the source and the color chosen, so a source-leaving, sacrifice, discard, or counter payment has no room in it; print the cost as mana and {T}",
-              "trigger.event"
-            ]
+            "blockers": ["trigger.event"]
           },
           {
             "name": "Scorch Spitter",
@@ -6167,373 +5960,13 @@
             "totalCopies": 5,
             "reason": "uncompiled",
             "blockers": [
-              "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-              "clause: Return target creature or planeswalker card from your graveyard to the battlefield.",
-              "dsl: abilities[0].effects[0].target.filter.minManaValue: a mana-value floor needs a single battlefield target slot"
+              "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn."
             ]
           },
           {
             "name": "Cavalier of Flame",
             "decksBlocked": 2,
             "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Deafening Clarion",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Expansion // Explosion",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Fires of Invention",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Rimrock Knight",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Sphinx of Foresight",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Wilderness Reclamation",
-            "decksBlocked": 2,
-            "totalCopies": 8,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Storm's Wrath",
-            "decksBlocked": 2,
-            "totalCopies": 7,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Kenrith, the Returned King",
-            "decksBlocked": 2,
-            "totalCopies": 6,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Uro, Titan of Nature's Wrath",
-            "decksBlocked": 2,
-            "totalCopies": 6,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
-              "trigger.event"
-            ]
-          },
-          {
-            "name": "Dovin's Veto",
-            "decksBlocked": 2,
-            "totalCopies": 5,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Thassa's Intervention",
-            "decksBlocked": 2,
-            "totalCopies": 5,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Experimental Frenzy",
-            "decksBlocked": 2,
-            "totalCopies": 4,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Shatter the Sky",
-            "decksBlocked": 2,
-            "totalCopies": 4,
-            "reason": "uncompiled",
-            "blockers": ["clause: Each player who controls a creature with power 4 or greater draws a card."]
-          },
-          {
-            "name": "Dream Trawler",
-            "decksBlocked": 2,
-            "totalCopies": 3,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Fry",
-            "decksBlocked": 2,
-            "totalCopies": 3,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Infuriate",
-            "decksBlocked": 2,
-            "totalCopies": 3,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Devout Decree",
-            "decksBlocked": 2,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Agonizing Remorse",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Cauldron Familiar",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Mayhem Devil",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "uncompiled",
-            "blockers": ["trigger.event"]
-          },
-          {
-            "name": "Trail of Crumbs",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Witch's Oven",
-            "decksBlocked": 1,
-            "totalCopies": 4,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Korvold, Fae-Cursed King",
-            "decksBlocked": 1,
-            "totalCopies": 3,
-            "reason": "uncompiled",
-            "blockers": ["trigger.event"]
-          },
-          {
-            "name": "The Birth of Meletis",
-            "decksBlocked": 1,
-            "totalCopies": 3,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Thirst for Meaning",
-            "decksBlocked": 1,
-            "totalCopies": 3,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Cavalier of Gales",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Cerulean Drake",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Chemister's Insight",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Claim the Firstborn",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Commence the Endgame",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Epic Downfall",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Grim Initiate",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Hydroid Krasis",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "uncompiled",
-            "blockers": ["clause: You gain half X life and draw half X cards."]
-          },
-          {
-            "name": "Liliana, Dreadhorde General",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Lovestruck Beast",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Massacre Girl",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Nightpack Ambusher",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Noxious Grasp",
-            "decksBlocked": 1,
-            "totalCopies": 2,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Castle Locthwain",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Giant Killer",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Glass Casket",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "God-Eternal Bontu",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: When God-Eternal Bontu dies or is put into exile from the battlefield, you may put her into her owner's library third from the top."
-            ]
-          },
-          {
-            "name": "Justice Strike",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Kroxa, Titan of Death's Hunger",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "uncompiled",
-            "blockers": [
-              "clause: Escape—{B}{B}{R}{R}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
-              "trigger.event"
-            ]
-          },
-          {
-            "name": "Phoenix of Ash",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Shimmer of Possibility",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "The Akroan War",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Tibalt, Rakish Instigator",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Tin Street Dodger",
-            "decksBlocked": 1,
-            "totalCopies": 1,
-            "reason": "absent-from-catalog",
-            "blockers": ["absent-from-catalog"]
-          },
-          {
-            "name": "Tithe Taker",
-            "decksBlocked": 1,
-            "totalCopies": 1,
             "reason": "absent-from-catalog",
             "blockers": ["absent-from-catalog"]
           }
@@ -6728,9 +6161,7 @@
                 "zone": "mainboard",
                 "reason": "uncompiled",
                 "blockers": [
-                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-                  "clause: Return target creature or planeswalker card from your graveyard to the battlefield.",
-                  "dsl: abilities[0].effects[0].target.filter.minManaValue: a mana-value floor needs a single battlefield target slot"
+                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn."
                 ]
               },
               {
@@ -7048,9 +6479,7 @@
                 "zone": "sideboard",
                 "reason": "uncompiled",
                 "blockers": [
-                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-                  "clause: Return target creature or planeswalker card from your graveyard to the battlefield.",
-                  "dsl: abilities[0].effects[0].target.filter.minManaValue: a mana-value floor needs a single battlefield target slot"
+                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn."
                 ]
               },
               {
@@ -7166,23 +6595,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 29,
+            "compiledMain": 33,
             "totalMain": 60,
             "compiledSideboard": 6,
             "totalSideboard": 15,
             "completeMain": false,
             "completeFull": false,
             "missingCards": [
-              {
-                "name": "Anax, Hardened in the Forge",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: Anax's power is equal to your devotion to red. (Each {R} in the mana costs of permanents you control counts toward your devotion to red.)",
-                  "token.create"
-                ]
-              },
               {
                 "name": "Light Up the Stage",
                 "count": 4,
@@ -7216,10 +6635,7 @@
                 "count": 4,
                 "zone": "mainboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "dsl: abilities[0].cost: a mana ability with no tap symbol is activatable again the moment it resolves, so any amount at or above its own cost is infinite mana; give it {T}; abilities[0].cost: a mana ability is activated through an action that carries only the source and the color chosen, so a source-leaving, sacrifice, discard, or counter payment has no room in it; print the cost as mana and {T}",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Fervent Champion",
@@ -7485,9 +6901,7 @@
                 "zone": "sideboard",
                 "reason": "uncompiled",
                 "blockers": [
-                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn.",
-                  "clause: Return target creature or planeswalker card from your graveyard to the battlefield.",
-                  "dsl: abilities[0].effects[0].target.filter.minManaValue: a mana-value floor needs a single battlefield target slot"
+                  "clause: Noncreature spells your opponents cast cost {2} more to cast until your next turn."
                 ]
               },
               {
@@ -7608,7 +7022,7 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 32,
+            "compiledMain": 36,
             "totalMain": 60,
             "compiledSideboard": 4,
             "totalSideboard": 15,
@@ -7655,10 +7069,7 @@
                 "count": 4,
                 "zone": "mainboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "dsl: abilities[0].cost: a mana ability with no tap symbol is activatable again the moment it resolves, so any amount at or above its own cost is infinite mana; give it {T}; abilities[0].cost: a mana ability is activated through an action that carries only the source and the color chosen, so a source-leaving, sacrifice, discard, or counter payment has no room in it; print the cost as mana and {T}",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Robber of the Rich",
@@ -7673,16 +7084,6 @@
                 "zone": "mainboard",
                 "reason": "absent-from-catalog",
                 "blockers": ["absent-from-catalog"]
-              },
-              {
-                "name": "Anax, Hardened in the Forge",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: Anax's power is equal to your devotion to red. (Each {R} in the mana costs of permanents you control counts toward your devotion to red.)",
-                  "token.create"
-                ]
               },
               {
                 "name": "Unchained Berserker",
@@ -7819,23 +7220,13 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 26,
+            "compiledMain": 30,
             "totalMain": 60,
             "compiledSideboard": 3,
             "totalSideboard": 15,
             "completeMain": false,
             "completeFull": false,
             "missingCards": [
-              {
-                "name": "Anax, Hardened in the Forge",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": [
-                  "clause: Anax's power is equal to your devotion to red. (Each {R} in the mana costs of permanents you control counts toward your devotion to red.)",
-                  "token.create"
-                ]
-              },
               {
                 "name": "Fervent Champion",
                 "count": 4,
@@ -7869,10 +7260,7 @@
                 "count": 4,
                 "zone": "mainboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "dsl: abilities[0].cost: a mana ability with no tap symbol is activatable again the moment it resolves, so any amount at or above its own cost is infinite mana; give it {T}; abilities[0].cost: a mana ability is activated through an action that carries only the source and the color chosen, so a source-leaving, sacrifice, discard, or counter payment has no room in it; print the cost as mana and {T}",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Scorch Spitter",
@@ -8131,10 +7519,7 @@
                 "count": 3,
                 "zone": "mainboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "clause: Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Castle Vantress",
@@ -8336,10 +7721,7 @@
                 "count": 3,
                 "zone": "mainboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "clause: Escape—{G}{G}{U}{U}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Expansion // Explosion",
@@ -8547,7 +7929,7 @@
             }
           ],
           "nativeStatus": {
-            "compiledMain": 32,
+            "compiledMain": 39,
             "totalMain": 60,
             "compiledSideboard": 7,
             "totalSideboard": 15,
@@ -8590,13 +7972,6 @@
                 "blockers": ["absent-from-catalog"]
               },
               {
-                "name": "Korvold, Fae-Cursed King",
-                "count": 3,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["trigger.event"]
-              },
-              {
                 "name": "Castle Locthwain",
                 "count": 1,
                 "zone": "mainboard",
@@ -8611,13 +7986,6 @@
                 "blockers": [
                   "clause: When God-Eternal Bontu dies or is put into exile from the battlefield, you may put her into her owner's library third from the top."
                 ]
-              },
-              {
-                "name": "Mayhem Devil",
-                "count": 4,
-                "zone": "mainboard",
-                "reason": "uncompiled",
-                "blockers": ["trigger.event"]
               },
               {
                 "name": "Cauldron Familiar",
@@ -8645,10 +8013,7 @@
                 "count": 1,
                 "zone": "sideboard",
                 "reason": "uncompiled",
-                "blockers": [
-                  "clause: Escape—{B}{B}{R}{R}, Exile five other cards from your graveyard. (You may cast this card from your graveyard for its escape cost.)",
-                  "trigger.event"
-                ]
+                "blockers": ["trigger.event"]
               },
               {
                 "name": "Noxious Grasp",

@@ -85,7 +85,10 @@ export function summarizeMatchupLaunch(
   const vsLabel = opponent === 'lan' ? 'LAN' : 'Bot';
   if (
     entry.contents.kind === 'decklist' &&
-    (target.kind === 'native-constructed' || target.kind === 'precon' || target.kind === 'printed-commander')
+    (target.kind === 'historical-match' ||
+      target.kind === 'native-constructed' ||
+      target.kind === 'precon' ||
+      target.kind === 'printed-commander')
   ) {
     const options = entry.contents.deckOptions ?? [];
     const yourName = options.find((deck) => deck.id === target.deckId)?.name ?? entry.contents.deckName;
