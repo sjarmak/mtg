@@ -56,7 +56,7 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
 .mtg-fullview {
   position: fixed; inset: 0; z-index: 60;
   box-sizing: border-box;
-  display: grid; place-items: center;
+  display: grid; place-items: safe center;
   background: color-mix(in oklab, var(--mtg-ink) 35%, transparent);
 }
 .mtg-fullview[aria-modal='true'] { background: var(--mtg-surface-rail); }
@@ -87,6 +87,10 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
   );
 }
 .mtg-fullview__card > .mtg-card { --card-w: var(--fullview-w); inline-size: 100%; }
+.mtg-fullview > .mtg-fullview__card > .mtg-card[data-size='full'] > .mtg-card__stats:has(> .mtg-card__pt),
+.mtg-hand-scrub > .mtg-hand-scrub__card > .mtg-card[data-size='full'] > .mtg-card__stats:has(> .mtg-card__pt) {
+  inset-block-end: max(4px, var(--pad));
+}
 .mtg-fullview__card .mtg-card__name { white-space: normal; }
 @media (min-height: 450px) {
   .mtg-fullview__card .mtg-card__name { line-height: 1.28; }
@@ -112,11 +116,80 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
       max(var(--mtg-space-2), env(safe-area-inset-bottom, 0px));
   }
   .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card {
-    --fullview-w: min(${cssNumber(READING_FACE_WIDTH_REM)}rem, 92vw, calc(88dvh * 63 / 88));
+    --fullview-w: min(
+      ${cssNumber(READING_FACE_WIDTH_REM)}rem,
+      92vw,
+      calc(
+        (
+          100dvh - max(var(--mtg-space-2), env(safe-area-inset-top, 0px)) -
+            max(var(--mtg-space-2), env(safe-area-inset-bottom, 0px)) - 16px
+        ) * 63 / 88
+      )
+    );
   }
   .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-faceflip),
-  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)) {
-    --fullview-w: min(${cssNumber(READING_FACE_WIDTH_REM)}rem, 92vw, calc((94dvh - 52px) * 63 / 88));
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-builder-touch__fullview-controls),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__rating),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__card-details) {
+    --fullview-w: min(
+      ${cssNumber(READING_FACE_WIDTH_REM)}rem,
+      92vw,
+      calc(
+        (
+          100dvh - max(var(--mtg-space-2), env(safe-area-inset-top, 0px)) -
+            max(var(--mtg-space-2), env(safe-area-inset-bottom, 0px)) - 84px
+        ) * 63 / 88
+      )
+    );
+  }
+}
+@media (max-height: 34rem) and (min-width: 34rem) {
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-faceflip),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-builder-touch__fullview-controls),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__rating),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__card-details) {
+    --fullview-w: min(
+      ${cssNumber(READING_FACE_WIDTH_REM)}rem,
+      58vw,
+      calc(
+        (
+          100dvh - max(var(--mtg-space-2), env(safe-area-inset-top, 0px)) -
+            max(var(--mtg-space-2), env(safe-area-inset-bottom, 0px)) - 16px
+        ) * 63 / 88
+      )
+    );
+    grid-template-columns: var(--fullview-w) minmax(10rem, 15rem);
+    column-gap: var(--mtg-space-3);
+    row-gap: var(--mtg-space-2);
+    align-items: center;
+    justify-items: stretch;
+    inline-size: auto;
+  }
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-faceflip) > .mtg-card,
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)) > .mtg-card,
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-builder-touch__fullview-controls) > .mtg-card,
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__rating) > .mtg-card,
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__card-details) > .mtg-card {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    inline-size: var(--fullview-w);
+  }
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-faceflip) > :not(.mtg-card, .mtg-fullview__close),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-btn:not(.mtg-fullview__close)) > :not(.mtg-card, .mtg-fullview__close),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-builder-touch__fullview-controls) > :not(.mtg-card, .mtg-fullview__close),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__rating) > :not(.mtg-card, .mtg-fullview__close),
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card:has(> .mtg-draft__card-details) > :not(.mtg-card, .mtg-fullview__close) {
+    grid-column: 2;
+    align-self: center;
+  }
+  .mtg-fullview:has(.mtg-fullview__close) > .mtg-fullview__card .mtg-draft__card-details {
+    max-block-size: calc(
+      100dvh - max(var(--mtg-space-2), env(safe-area-inset-top, 0px)) -
+        max(var(--mtg-space-2), env(safe-area-inset-bottom, 0px)) - 64px
+    );
+    overflow-y: auto;
   }
 }
 .mtg-fullview__card > .mtg-faceflip,
@@ -141,7 +214,13 @@ ${TABLE} .mtg-board[data-rail='shut'] > .mtg-board__rail > .mtg-rail__head:not([
   --scrub-w: min(
     ${cssNumber(READING_FACE_WIDTH_REM)}rem,
     78vw,
-    calc((var(--hand-scrub-space, 68dvh) - var(--mtg-space-2)) * 63 / 88)
+    calc((var(--hand-scrub-space, 68dvh) - var(--mtg-space-2)) * 63 / 88),
+    calc(
+      (
+        100dvh - env(safe-area-inset-top, 0px) -
+          var(--hand-scrub-bottom, calc(env(safe-area-inset-bottom, 0px) + 9rem)) - 12px
+      ) * 63 / 88
+    )
   );
   inline-size: var(--scrub-w);
 }

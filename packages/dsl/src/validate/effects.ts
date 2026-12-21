@@ -3798,6 +3798,13 @@ export function effectUsesChosenX(effect: unknown): boolean {
     if ('kind' in value && value.kind === 'dealXDamageToCreatureControllerDrawsX') return true;
     if (
       'kind' in value &&
+      value.kind === 'pareto44cCommanderWave5Action' &&
+      'mode' in value &&
+      value.mode === 'drawXCardsAndLoseXLife'
+    )
+      return true;
+    if (
+      'kind' in value &&
       value.kind === 'dealDamageExileIfDiesThisTurn' &&
       'amount' in value &&
       value.amount === 'chosenX'
@@ -5234,7 +5241,9 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     (effect as Effect).kind === 'wave22CommanderAction' ||
     (effect as Effect).kind === 'wave22LegacyAction' ||
     (effect as Effect).kind === 'pareto43bCommanderWave4Action' ||
-    (effect as Effect).kind === 'pareto43aDgmLegacyAction';
+    (effect as Effect).kind === 'pareto43aDgmLegacyAction' ||
+    (effect as Effect).kind === 'pareto44bVintageCubeAction' ||
+    (effect as Effect).kind === 'pareto44cCommanderWave5Action';
   if (count !== null && !countKindIsLegal) {
     found.push(
       violation(
@@ -5578,6 +5587,7 @@ const SCOPES_LEGAL_ON = {
   transformCreatureUntilEndOfTurn: ['creaturesThatPlayerControls'],
   eldraziGrantProtectionFromEachColor: ['permanentsYouControl'],
   pareto43aDgmLegacyAction: ['permanentsYouControl'],
+  pareto44bVintageCubeAction: ['permanentsOpponentsControl'],
 } as const satisfies Readonly<Record<ScopedEffectKind, readonly EffectScope[]>>;
 
 /**
@@ -5671,6 +5681,7 @@ const UNSCOPED_MAY_NAME_A_PLAYER: Readonly<Record<ScopedEffectKind, boolean>> = 
   transformCreatureUntilEndOfTurn: false,
   eldraziGrantProtectionFromEachColor: false,
   pareto43aDgmLegacyAction: true,
+  pareto44bVintageCubeAction: true,
   preventNextDamage: true,
 };
 
@@ -5830,6 +5841,7 @@ export function checkEffectScope(
   }
   if (effect.kind === 'preventNextDamage' && effect.scope === undefined) return [];
   if (effect.kind === 'pareto43aDgmLegacyAction' && effect.scope === undefined) return [];
+  if (effect.kind === 'pareto44bVintageCubeAction' && effect.scope === undefined) return [];
   if (!isScopedEffect(effect)) return [];
   const resolvesToPlayer =
     targetKindNamesAPlayer(effect.target.kind) ||
@@ -6943,6 +6955,7 @@ function checkDuplicateEffects(effects: readonly Effect[]): Violation[] {
       continue;
     }
     if (effects.length === 2 && effect.kind === 'putCounters' && effectChoosesTarget(effect)) continue;
+    if (effects.length === 3 && effect.kind === 'pumpUntilEndOfTurn' && effectChoosesTarget(effect)) continue;
     if (effects.length === 2 && effect.kind === 'explore') continue;
     found.push(
       violation(

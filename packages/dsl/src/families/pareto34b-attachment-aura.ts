@@ -175,7 +175,9 @@ export const pareto34bAttachmentAuraFamily = [
         case 'sacrificeSelfIfNoSubtype':
           return `If you control no ${(effect.subtypes ?? ['Demon']).join(' or ')}s, sacrifice this Aura.`;
         case 'sacrificeHostUnlessPay':
-          return 'Enchanted permanent is sacrificed unless its controller pays the required cost.';
+          return effect.unlessKind === 'attackedThisTurn'
+            ? 'Sacrifice this creature unless it attacked this turn.'
+            : 'Enchanted permanent is sacrificed unless its controller pays the required cost.';
         case 'damageHostController':
           return "This Aura deals damage to enchanted permanent's controller.";
         case 'hostControllerLosesLife':

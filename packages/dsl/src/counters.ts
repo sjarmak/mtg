@@ -189,6 +189,8 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'suspect',
   'page',
   'bribery',
+  'divinity',
+  'bounty',
 ] as const;
 
 /**
@@ -568,6 +570,14 @@ const DECLARATIONS = {
   },
   bribery: {
     printName: 'bribery',
+    modifications: [],
+  },
+  divinity: {
+    printName: 'divinity',
+    modifications: [],
+  },
+  bounty: {
+    printName: 'bounty',
     modifications: [],
   },
 } as const satisfies Readonly<Record<CounterKind, CounterDeclaration>>;

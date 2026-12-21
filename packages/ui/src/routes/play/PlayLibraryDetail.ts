@@ -38,7 +38,7 @@ import type { DeckMatchupBriefing } from './play-library-briefings';
 import { createFreshSeed, type PlayLibraryLastMatchup } from './play-library-history';
 import {
   cardSlotsFromDslCards,
-  formatPoolStemForLaunch,
+  explorePoolStemForEntry,
   type PlayLibraryDeckSlot,
   type PlayLibraryEntry,
   type PlayLibraryLaunchTarget,
@@ -379,6 +379,8 @@ function ctaLabel(entry: PlayLibraryEntry, opponent: Opponent): string {
       return entry.launch.randomize === true ? 'Play Random Mashup' : 'Play Jumpstart Mashup';
     case 'cube-draft':
       return 'Draft Legacy Cube';
+    case 'native-cube-draft':
+      return `Draft ${entry.title}`;
     case 'historical-match':
     case 'learn-to-play':
     case 'native-constructed':
@@ -708,7 +710,8 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
       base.kind !== 'unavailable' &&
       base.kind !== 'printed-commander' &&
       base.kind !== 'learn-to-play' &&
-      base.kind !== 'cube-draft'
+      base.kind !== 'cube-draft' &&
+      base.kind !== 'native-cube-draft'
     ) {
       return { ...base, quickEmblems };
     }
@@ -784,7 +787,7 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
     resolvedDecklists.theirName !== undefined &&
     swappedLaunch !== null;
   const hasDraftResume = entry.launch.kind === 'draft' && entry.resume !== undefined;
-  const explorePoolStem = entry.status.playable ? formatPoolStemForLaunch(entry.launch) : null;
+  const explorePoolStem = explorePoolStemForEntry(entry);
   const showMatchingPlayAgain =
     props.lastMatchup !== undefined &&
     props.lastMatchup !== null &&
@@ -1454,6 +1457,67 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
                         `Sample pool cards: ${entry.contents.sampleCards.join(', ')}`,
                       )
                     : null,
+                  entry.cubeMeta === undefined
+                    ? null
+                    : h(
+                        'div',
+                        {
+                          className: 'mtg-lib-detail__cube-guide',
+                          'aria-label': 'Cube Archetypes & Expected Builds',
+                        },
+                        h('h3', { className: 'mtg-lib-detail__section-title' }, 'Expected Builds'),
+                        h(
+                          'div',
+                          { className: 'mtg-cube-build-box' },
+                          h(
+                            'p',
+                            { className: 'mtg-cube-build-box__line' },
+                            h('strong', null, `${entry.cubeMeta.powerLevel} · ${entry.cubeMeta.origin} · `),
+                            `${String(entry.cubeMeta.expectedBuild.targetDeckSize)}-card deck (${entry.cubeMeta.expectedBuild.typicalLands} · ${entry.cubeMeta.expectedBuild.typicalSpells})`,
+                          ),
+                          h(
+                            'p',
+                            { className: 'mtg-cube-build-box__line' },
+                            entry.cubeMeta.expectedBuild.curveNotes,
+                          ),
+                          h(
+                            'div',
+                            { className: 'mtg-cube-sheet__sets' },
+                            h('span', { className: 'mtg-cube-sheet__sets-label' }, 'Sets represented: '),
+                            ...entry.cubeMeta.setsIncluded.map((code) =>
+                              h('span', { key: code, className: 'mtg-cube-set-chip' }, code),
+                            ),
+                          ),
+                        ),
+                        h('h3', { className: 'mtg-lib-detail__section-title' }, 'Supported Archetypes'),
+                        h(
+                          'ul',
+                          { className: 'mtg-set-guide__list' },
+                          ...entry.cubeMeta.archetypes.map((arch) =>
+                            h(
+                              'li',
+                              { key: `${arch.colors}-${arch.name}`, className: 'mtg-set-guide__item' },
+                              h(
+                                'div',
+                                { className: 'mtg-set-guide__item-head' },
+                                h('span', { className: 'mtg-set-guide__colors' }, arch.colors),
+                                h('strong', { className: 'mtg-set-guide__item-name' }, arch.name),
+                              ),
+                              h('p', { className: 'mtg-set-guide__item-plan' }, arch.gameplan),
+                              h(
+                                'p',
+                                { className: 'mtg-set-guide__item-sub' },
+                                `Expected curve: ${arch.expectedCurve}`,
+                              ),
+                              h(
+                                'p',
+                                { className: 'mtg-set-guide__item-sub' },
+                                `Build-arounds & payoffs: ${arch.payoffs.join(', ')}`,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                 )
               : null,
       ),
@@ -1586,7 +1650,7 @@ export function PlayLibraryDetail(props: PlayLibraryDetailProps): ReactElement {
                   className: 'mtg-btn',
                   onClick: () => props.onExploreCards?.(explorePoolStem),
                 },
-                'Explore cards',
+                entry.cubeMeta !== undefined ? 'Explore cube cards' : 'Explore cards',
               )
             : null,
         ),

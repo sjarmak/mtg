@@ -2288,6 +2288,21 @@ export function conditionHolds(
         return cmd?.zone === 'battlefield' && context.map.get(cmdOid)?.controller === controller;
       });
     }
+    case 'controlSameNameLandsAtLeast': {
+      const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
+      if (controller === undefined) return false;
+      const counts = new Map<string, number>();
+      for (const oid of context.battlefield) {
+        const traits = context.map.get(oid);
+        if (traits === undefined || traits.controller !== controller || !traits.cardTypes.includes('land')) {
+          continue;
+        }
+        const next = (counts.get(traits.name) ?? 0) + 1;
+        if (next >= condition.count) return true;
+        counts.set(traits.name, next);
+      }
+      return false;
+    }
     case 'descendedThisTurn': {
       const controller = controllerOverride ?? context.map.get(sourceOid)?.controller;
       if (controller === undefined) return false;
@@ -2302,6 +2317,10 @@ export function conditionHolds(
     case 'sourceIsSaddled': {
       const obj = lookupObject(context.state.objects, sourceOid);
       return obj?.saddledThisTurn === true;
+    }
+    case 'beforeAttackersDeclared': {
+      const step = context.state.turn.step;
+      return step === 'upkeep' || step === 'draw' || step === 'precombatMain' || step === 'beginCombat';
     }
     case 'kickedWithBranch': {
       const obj = lookupObject(context.state.objects, sourceOid);

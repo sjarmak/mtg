@@ -3135,11 +3135,17 @@ export const EFFECT_PRICING: EffectPricingTable = {
   wave22CommanderAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   wave22LegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43bCommanderWave4Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto44cCommanderWave5Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43aDgmLegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerAttackAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerCastAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerEntersAndDies: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerInteractionAndState: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto44aRavnicaAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto44bVintageCubeAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto44dPauperSpellAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto44dTriggerEventAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto44dActivatedAbilityAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
 };
 
 /**
@@ -3583,6 +3589,11 @@ function staticModificationValue(
     case 'animateSelfDuringYourTurn':
     case 'preventAllDamageToSelfDuringYourTurn':
     case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+    case 'halveAllDamageRoundedDown':
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+    case 'preventDamageFromSelfToRedCreatures':
+    case 'damageToSelfBecomesPlusOneCounters':
+    case 'selfCombatDamageToPlayerCountersAndMill':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':
@@ -4680,7 +4691,8 @@ function entryReplacementValue(
                 replacement.count.kind === 'otherRedAndGreenCreaturesYouControl' ||
                 replacement.count.kind === 'greatestControlledCreatures' ||
                 replacement.count.kind === 'graveyardSubtypeCount' ||
-                replacement.count.kind === 'delvedInstantOrSorceryCount')
+                replacement.count.kind === 'delvedInstantOrSorceryCount' ||
+                replacement.count.kind === 'nonbasicLandsOpponentsControl')
             ? 1
             : replacement.count;
       const count = assumed(priced, weights, context);
@@ -4760,6 +4772,7 @@ function entryReplacementValue(
     case 'entersTappedAsCopyOfLand':
     case 'sacrificeTwoUntappedLandsOrGraveyard':
     case 'becomesDayIfNeither':
+    case 'moltenSentryFlip':
       return 0;
     default:
       return assertNever(replacement, 'entryReplacementValue');

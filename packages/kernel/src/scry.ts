@@ -2514,6 +2514,20 @@ export function applyResolutionEffects(
       );
     }
     if (step.effect.kind === 'searchLibrary') {
+      if (current.state.turn.playersCantSearchLibrariesThisTurn === true) {
+        const searchers =
+          step.effect.searcher === 'eachPlayer'
+            ? apnapOrder(current.state)
+            : step.effect.searcher === 'thatPermanentsController'
+              ? [retainedControllerOf(step)]
+              : step.effect.searcher === 'thatPermanentsControllerThenYou'
+                ? [retainedControllerOf(step), controller]
+                : [controller];
+        for (const searcher of searchers) {
+          current = shuffleLibrary(current, searcher);
+        }
+        continue;
+      }
       const banked = tallyThrough(current, since, before);
       const filterQuotas = step.effect.filterQuotas;
       const overriddenCount =

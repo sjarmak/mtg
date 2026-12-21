@@ -81,6 +81,11 @@ type BattlefieldReplacementStaticModification = Exclude<
   | { readonly kind: 'preventDamageFromBlockedCreatures' }
   | { readonly kind: 'redirectAllDamageFromControllerToSelf' }
   | { readonly kind: 'exileNoncastNontokenCreatures' }
+  | { readonly kind: 'halveAllDamageRoundedDown' }
+  | { readonly kind: 'preventDamageToControlledCreaturesFromControlledSources' }
+  | { readonly kind: 'preventDamageFromSelfToRedCreatures' }
+  | { readonly kind: 'damageToSelfBecomesPlusOneCounters' }
+  | { readonly kind: 'selfCombatDamageToPlayerCountersAndMill' }
 >;
 
 export interface StaticReplacementRegistration {
@@ -355,6 +360,11 @@ function replacementsForAbility(
     modification.kind === 'redirectAllDamageFromControllerToSelf' ||
     modification.kind === 'exileNoncastNontokenCreatures' ||
     modification.kind === 'preventAllDamageToSelfDuringYourTurn' ||
+    modification.kind === 'halveAllDamageRoundedDown' ||
+    modification.kind === 'preventDamageToControlledCreaturesFromControlledSources' ||
+    modification.kind === 'preventDamageFromSelfToRedCreatures' ||
+    modification.kind === 'damageToSelfBecomesPlusOneCounters' ||
+    modification.kind === 'selfCombatDamageToPlayerCountersAndMill' ||
     (modification.kind === 'addDamageFromControlledSources' && modification.bonus === undefined)
   ) {
     return null;

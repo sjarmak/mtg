@@ -930,6 +930,7 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
     ['ValidCard', 'Card.Self'],
     ['TriggerZones', 'Battlefield'],
   ],
+  selfPutIntoHandFromGraveyard: null,
   selfBecomesRenowned: [
     ['Mode', 'BecomeRenowned'],
     ['ValidCard', 'Card.Self'],
@@ -1852,6 +1853,8 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   suspect: null,
   page: ['PAGE'],
   bribery: ['BRIBERY'],
+  divinity: ['DIVINITY'],
+  bounty: ['BOUNTY'],
 };
 
 /** Optional Forge AI hint for a chosen counter bearer, indexed by counter semantics. */

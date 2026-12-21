@@ -241,6 +241,11 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'animateSelfDuringYourTurn':
     case 'preventAllDamageToSelfDuringYourTurn':
     case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+    case 'halveAllDamageRoundedDown':
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+    case 'preventDamageFromSelfToRedCreatures':
+    case 'damageToSelfBecomesPlusOneCounters':
+    case 'selfCombatDamageToPlayerCountersAndMill':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':

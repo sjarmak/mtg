@@ -49,7 +49,13 @@ export function CommanderPools(props: SourceChoiceProps): ReactElement | null {
 
 export function playSourceEngineLabel(source: PlaySource | PlaySource['kind']): 'DSL' | 'Forge' {
   const kind = typeof source === 'string' ? source : source.kind;
-  if (kind === 'kernel' || kind === 'compiled-momir' || kind === 'battle-box' || kind === 'commander-table')
+  if (
+    kind === 'kernel' ||
+    kind === 'native-cube' ||
+    kind === 'compiled-momir' ||
+    kind === 'battle-box' ||
+    kind === 'commander-table'
+  )
     return 'DSL';
   if (typeof source !== 'string' && source.kind === 'printed' && source.nativeEngine === true) return 'DSL';
   return 'Forge';
@@ -84,7 +90,10 @@ export function SourceChoice(props: SourceChoiceProps): ReactElement | null {
             value: source.stem,
             label: reason === undefined ? label : `${label} — ${reason}`,
             group:
-              (source.kind === 'kernel' || source.kind === 'commander-table') && source.origin === 'custom'
+              (source.kind === 'kernel' ||
+                source.kind === 'commander-table' ||
+                source.kind === 'native-cube') &&
+              source.origin === 'custom'
                 ? ('Custom' as const)
                 : showEngine
                   ? playSourceEngineLabel(source)

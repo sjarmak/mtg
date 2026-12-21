@@ -245,7 +245,11 @@ export function noteReplacements(
 }
 
 function loseLife(trace: Trace, player: PlayerId, amount: number): Trace {
-  if (staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange')) return trace;
+  if (
+    staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange') ||
+    trace.state.teferisProtectionUntilNextTurn?.includes(player) === true
+  )
+    return trace;
   const state = recordLifeLostThisTurn(
     updatePlayer(trace.state, player, (seat) => ({ ...seat, life: seat.life - amount })),
     player,
@@ -267,7 +271,11 @@ function loseLife(trace: Trace, player: PlayerId, amount: number): Trace {
 export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelink: boolean): Trace {
   if (amount <= 0) return trace;
   if (!canPlayerGainLife(trace.state, player)) return trace;
-  if (staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange')) return trace;
+  if (
+    staticPlayerRuleApplies(trace.state, player, 'lifeTotalCantChange') ||
+    trace.state.teferisProtectionUntilNextTurn?.includes(player) === true
+  )
+    return trace;
   const outcome = applyReplacements(trace.state, { kind: 'lifeGain', player, amount });
   const withEffects = noteReplacements(
     withState(trace, { ...trace.state, replacements: outcome.replacements }),
@@ -1881,8 +1889,48 @@ function applyDamageNow(
     const preventedByCreature =
       canInstancePrevent &&
       canDamageBePrevented(current.state) &&
-      (current.state.turn.preventDamageFromCreaturesThisTurn ?? []).some(
+      ((current.state.turn.preventDamageFromCreaturesThisTurn ?? []).some(
         (entry) => entry.oid === instance.sourceOid && entry.incarnation === instIncarnation,
+      ) ||
+        (instance.combat &&
+          (current.state.turn.preventCombatDamageFromCreaturesThisTurn ?? []).some(
+            (entry) => entry.oid === instance.sourceOid && entry.incarnation === instIncarnation,
+          )));
+    const sourceIsCreatureForPrevention =
+      (isOnBattlefield(current.state, instance.sourceOid) &&
+        isCreatureObject(current.state, instance.sourceOid)) ||
+      instance.sourceCard?.kind === 'creature';
+    const chantGainLifePlayers =
+      canInstancePrevent && canDamageBePrevented(current.state) && sourceIsCreatureForPrevention
+        ? (current.state.turn.preventAllCreatureDamageGainLifeThisTurn ?? [])
+        : [];
+    const preventedByLightOfSanction =
+      canInstancePrevent &&
+      canDamageBePrevented(current.state) &&
+      instance.recipient.kind === 'permanent' &&
+      isOnBattlefield(current.state, instance.recipient.oid) &&
+      isCreatureObject(current.state, instance.recipient.oid) &&
+      controllerOf(current.state, instance.recipient.oid) === instance.controller &&
+      current.state.battlefield.some(
+        (permOid) =>
+          controllerOf(current.state, permOid) === instance.controller &&
+          abilitiesOf(current.state, permOid).some(
+            (ability) =>
+              ability.kind === 'static' &&
+              ability.modification.kind === 'preventDamageToControlledCreaturesFromControlledSources',
+          ),
+      );
+    const preventedByIndenturedOaf =
+      canInstancePrevent &&
+      canDamageBePrevented(current.state) &&
+      instance.recipient.kind === 'permanent' &&
+      isOnBattlefield(current.state, instance.recipient.oid) &&
+      isCreatureObject(current.state, instance.recipient.oid) &&
+      characteristicsOf(current.state, instance.recipient.oid).colors.includes('R') &&
+      isOnBattlefield(current.state, instance.sourceOid) &&
+      abilitiesOf(current.state, instance.sourceOid).some(
+        (ability) =>
+          ability.kind === 'static' && ability.modification.kind === 'preventDamageFromSelfToRedCreatures',
       );
     const recipientPlayer = instance.recipient.kind === 'player' ? instance.recipient.player : undefined;
     const preventedBySourceToPlayer =
@@ -1925,7 +1973,10 @@ function applyDamageNow(
       preventedByCreature ||
       preventedBySourceToPlayer ||
       preventedBySourceUntilNextTurn ||
-      preventedByChosenNameRule
+      preventedByChosenNameRule ||
+      chantGainLifePlayers.length > 0 ||
+      preventedByLightOfSanction ||
+      preventedByIndenturedOaf
     ) {
       current = emit(current, {
         type: 'damagePrevented',
@@ -1933,6 +1984,9 @@ function applyDamageNow(
         target: instance.recipient,
         amount: instance.amount,
       });
+      for (const gainPlayer of chantGainLifePlayers) {
+        current = gainLife(current, gainPlayer, instance.amount, false);
+      }
       continue;
     }
     const applied = replacementsForAllocatedDamage(current.state, instance, remainingAllocations);
@@ -1951,7 +2005,21 @@ function applyDamageNow(
         amount: prevention.amount,
       });
     }
-    const replaced = outcome.event;
+    const rawReplaced = outcome.event;
+    let replaced = rawReplaced;
+    if (replaced !== null && replaced.kind === 'damage' && replaced.amount > 0) {
+      let halvedAmount = replaced.amount;
+      for (const permOid of current.state.battlefield) {
+        for (const ability of abilitiesOf(current.state, permOid)) {
+          if (ability.kind === 'static' && ability.modification.kind === 'halveAllDamageRoundedDown') {
+            halvedAmount = Math.floor(halvedAmount / 2);
+          }
+        }
+      }
+      if (halvedAmount !== replaced.amount) {
+        replaced = { ...replaced, amount: halvedAmount };
+      }
+    }
     if (replaced !== null && replaced.kind === 'damage' && replaced.amount > 0) {
       let dealt = true;
       if (replaced.recipient.kind === 'permanent') {
@@ -1959,6 +2027,14 @@ function applyDamageNow(
         // Damage to something that has already left the battlefield is dropped.
         if (!isOnBattlefield(current.state, oid)) {
           dealt = false;
+        } else if (
+          abilitiesOf(current.state, oid).some(
+            (ability) =>
+              ability.kind === 'static' && ability.modification.kind === 'damageToSelfBecomesPlusOneCounters',
+          )
+        ) {
+          dealt = false;
+          current = placeCounters(current, oid, 'plusOnePlusOne', replaced.amount, replaced.controller);
         } else {
           const asMinusOneCounters =
             replaced.infect === true ||
@@ -2015,7 +2091,29 @@ function applyDamageNow(
                 ),
             );
           });
-        if (millReplaced) {
+        const szadekReplaced =
+          replaced.combat &&
+          isOnBattlefield(current.state, replaced.sourceOid) &&
+          abilitiesOf(current.state, replaced.sourceOid).some(
+            (ability) =>
+              ability.kind === 'static' &&
+              ability.modification.kind === 'selfCombatDamageToPlayerCountersAndMill',
+          );
+        if (szadekReplaced) {
+          dealt = false;
+          current = placeCounters(
+            current,
+            replaced.sourceOid,
+            'plusOnePlusOne',
+            replaced.amount,
+            replaced.controller,
+          );
+          for (let i = 0; i < replaced.amount; i += 1) {
+            const topOid = current.state.players[player].library[0];
+            if (topOid === undefined) break;
+            current = moveObject(current, topOid, 'graveyard');
+          }
+        } else if (millReplaced) {
           dealt = false;
           for (let i = 0; i < replaced.amount; i += 1) {
             const topOid = current.state.players[player].library[0];

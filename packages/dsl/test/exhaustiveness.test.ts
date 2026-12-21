@@ -1693,11 +1693,17 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   wave22CommanderAction: false,
   wave22LegacyAction: false,
   pareto43bCommanderWave4Action: false,
+  pareto44cCommanderWave5Action: false,
   pareto43aDgmLegacyAction: false,
   pareto43cTriggerAttackAction: false,
   pareto43cTriggerCastAction: false,
   pareto43cTriggerEntersAndDies: false,
   pareto43cTriggerInteractionAndState: false,
+  pareto44aRavnicaAction: false,
+  pareto44bVintageCubeAction: false,
+  pareto44dPauperSpellAction: false,
+  pareto44dTriggerEventAction: false,
+  pareto44dActivatedAbilityAction: false,
 };
 
 function describeCard(card: Card): string {
@@ -5392,6 +5398,11 @@ describe('vocabulary exhaustiveness', () => {
         target: { kind: 'noTarget' },
       },
       {
+        kind: 'pareto44cCommanderWave5Action',
+        mode: 'goadAllCreaturesYouDontControl',
+        target: { kind: 'noTarget' },
+      },
+      {
         kind: 'pareto43aDgmLegacyAction',
         mode: 'flipCoinsExtraTurns',
         count: 5,
@@ -5408,6 +5419,35 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'pareto43dPermanentAndCombatActivation', action: 'untapAllForestsAndGreenCreatures' },
       { kind: 'pareto43dTokenAndSagaAction', action: 'createCustomToken', count: 1 },
     ];
+    const pareto44aSamples: Effect[] = [
+      {
+        kind: 'pareto44aRavnicaAction',
+        mode: 'playersCantSearchLibrariesThisTurn',
+        target: { kind: 'noTarget' },
+      },
+    ];
+    const pareto44bSamples: Effect[] = [
+      {
+        kind: 'pareto44bVintageCubeAction',
+        mode: 'balanceLandsHandsCreatures',
+        target: { kind: 'noTarget' },
+      },
+    ];
+    const pareto44dSamples: Effect[] = [
+      {
+        kind: 'pareto44dPauperSpellAction',
+        mode: 'drawThenScry',
+        amount: 1,
+        secondAmount: 2,
+        target: { kind: 'noTarget' },
+      },
+      { kind: 'pareto44dTriggerEventAction', mode: 'opusLoot', target: { kind: 'noTarget' } },
+      {
+        kind: 'pareto44dActivatedAbilityAction',
+        mode: 'eachControllerNamedDraws',
+        target: { kind: 'noTarget' },
+      },
+    ];
     const samples: Effect[] = [
       ...firstSamples,
       ...secondSamples,
@@ -5415,6 +5455,9 @@ describe('vocabulary exhaustiveness', () => {
       ...pareto39Samples,
       ...pareto43Samples,
       ...pareto43dSamples,
+      ...pareto44aSamples,
+      ...pareto44bSamples,
+      ...pareto44dSamples,
     ];
     expect(samples.map((e) => e.kind).sort()).toEqual([...ALL_EFFECT_KINDS].sort());
   });
@@ -5652,6 +5695,11 @@ describe('vocabulary exhaustiveness', () => {
       },
       { kind: 'preventAllDamageToSelfDuringYourTurn' },
       { kind: 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype', subtype: 'Shapeshifter' },
+      { kind: 'halveAllDamageRoundedDown' },
+      { kind: 'preventDamageToControlledCreaturesFromControlledSources' },
+      { kind: 'preventDamageFromSelfToRedCreatures' },
+      { kind: 'damageToSelfBecomesPlusOneCounters' },
+      { kind: 'selfCombatDamageToPlayerCountersAndMill' },
     ];
     expect(samples.map((modification) => modification.kind).sort()).toEqual(
       [...STATIC_MODIFICATION_KINDS].sort(),

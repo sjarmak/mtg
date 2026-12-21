@@ -46,6 +46,25 @@ describe('the mana-base land identities', () => {
     }
   });
 
+  it('renders a nonbasic breakdown line and portals the collapsible editor when opened', () => {
+    const html = renderToStaticMarkup(
+      h(BasicsPanel, {
+        deck: {
+          lands: [
+            ...Array.from({ length: 17 }, () => ({ basicLandType: 'Forest', name: 'Forest' })),
+            { name: 'Endless Sands' },
+          ],
+          manaBase: { landsByColor: { W: 0, U: 0, B: 0, R: 8, G: 9 } },
+        },
+        chosen: false,
+        onAdjustBasics: () => undefined,
+        onSuggestBasics: () => undefined,
+        collapsible: true,
+      }),
+    );
+    expect(html).toContain('17 basic + 1 nonbasic (Endless Sands)');
+  });
+
   it('uses the staged local symbol set through the same control', () => {
     const html = panel('local');
     for (const color of ['W', 'U', 'B', 'R', 'G'] as const) {

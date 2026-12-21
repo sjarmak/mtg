@@ -362,4 +362,13 @@ describe('Split, Aftermath, Room, Adventure, and DFC art in ReadCard and DraftPa
     expect(FULLVIEW_CSS).toContain('.mtg-fullview__close');
     expect(MOBILE_CSS).toContain('.mtg-fullview__close { position: absolute; z-index: 2;');
   });
+
+  it('keeps landscape FullCardView and hand scrub bounded inside safe-area insets with P/T clear of the trim', () => {
+    expect(FULLVIEW_CSS).toContain('place-items: safe center;');
+    expect(FULLVIEW_CSS).toContain('inset-block-end: max(4px, var(--pad));');
+    expect(FULLVIEW_CSS).toContain('@media (max-height: 34rem) and (min-width: 34rem)');
+    expect(FULLVIEW_CSS).toContain('100dvh - max(var(--mtg-space-2), env(safe-area-inset-top, 0px))');
+    expect(FULLVIEW_CSS).toContain('100dvh - env(safe-area-inset-top, 0px) -');
+    expect(MOBILE_CSS).toContain('100dvh - 2 * var(--mtg-space-4) - env(safe-area-inset-top, 0px) -');
+  });
 });

@@ -130,23 +130,21 @@ export const OPENING_ROLL_CSS = `
 .mtg-d20-stage {
   position: relative;
   overflow: visible;
-  width: calc(var(--mtg-d20-edge) * 1.6);
-  height: calc(var(--mtg-d20-edge) * 1.6);
+  width: calc(var(--mtg-d20-edge) * 1.95);
+  height: calc(var(--mtg-d20-edge) * 1.75);
   background: radial-gradient(circle, var(--mtg-d20-glow), transparent 69%);
 }
 .mtg-d20-stage[data-tint='purple'] {
   --mtg-d20-glow: color-mix(in srgb, var(--mtg-accent) 24%, transparent);
 }
 .mtg-d20-stage[data-tint='purple'] .mtg-d20__canvas {
-  filter: sepia(0.36) saturate(1.45) brightness(0.98) contrast(1.06)
-    drop-shadow(0 8px 18px oklch(0.06 0.012 45 / 0.65));
+  filter: sepia(0.36) saturate(1.45) brightness(0.98) contrast(1.06);
 }
 .mtg-d20-stage[data-tint='pink'] {
   --mtg-d20-glow: color-mix(in srgb, var(--mtg-line-strong) 22%, transparent);
 }
 .mtg-d20-stage[data-tint='pink'] .mtg-d20__canvas {
-  filter: sepia(0.38) saturate(1.18) hue-rotate(-14deg) brightness(0.94) contrast(1.08)
-    drop-shadow(0 8px 18px oklch(0.06 0.012 45 / 0.65));
+  filter: sepia(0.38) saturate(1.18) hue-rotate(-14deg) brightness(0.94) contrast(1.08);
 }
 .mtg-d20__canvas {
   display: block;

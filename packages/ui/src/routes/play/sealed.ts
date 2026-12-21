@@ -192,6 +192,11 @@ export function suggestSelection(
     const index = pool.findIndex((card, at) => !taken.has(at) && card.id === spell.id);
     if (index >= 0) taken.add(index);
   }
+  for (const land of suggestion.lands) {
+    if (!isLand(land) || land.basicLandType !== undefined) continue;
+    const index = pool.findIndex((card, at) => !taken.has(at) && card.id === land.id);
+    if (index >= 0) taken.add(index);
+  }
   return [...taken].sort((a, b) => a - b);
 }
 
@@ -276,18 +281,14 @@ export function chosenCards(build: SealedBuild): readonly Card[] {
 
 /** The deck the current selection makes, mana base included. */
 export function deckFor(build: SealedBuild): ManualDeck {
-  const spells = chosenCards(build);
+  const picked = chosenCards(build);
+  const spells = picked.filter((card) => !isLand(card));
+  const chosenNonbasics = picked.filter((card) => isLand(card) && card.basicLandType === undefined);
   const config = { set: build.set };
-  const retainedLands =
-    build.basics !== null && spells.length > 0
-      ? buildFromSpells(spells, build.pool, config).lands.filter(
-          (card) => isLand(card) && card.basicLandType === undefined,
-        )
-      : [];
   const deck =
     build.basics === null
-      ? buildFromSpells(spells, build.pool, config)
-      : buildFromSpells(spells, build.pool, config, build.basics, retainedLands);
+      ? buildFromSpells(spells, build.pool, config, undefined, chosenNonbasics)
+      : buildFromSpells(spells, build.pool, config, build.basics, chosenNonbasics);
   return { ...deck, complete: deck.deck.length >= deck.config.deckSize && deck.excesses.length === 0 };
 }
 

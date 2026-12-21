@@ -25,6 +25,7 @@ import {
 } from '@mtg/draft-export';
 import type { ChaosPackSet, DraftPick, PreparedDraft } from '@mtg/draft-export';
 import { renderCopy } from '../copy';
+import { cubePoolStem, prepareCubeDraft } from '../lab/cube-catalog';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
 import { DraftGame, kernelSplitKey, SupremeDraftGame } from './draft/DraftGame';
@@ -138,6 +139,11 @@ export interface DraftRouteProps {
   /** Optional cross-set resume callback when the saved draft belongs to a different set than currently selected. */
   readonly onResumeSavedDraft?: (session: DraftSession, sourceStem: string | null) => void;
   readonly quickEmblems?: readonly QuickFormatEmblem[];
+  /** Active cube id when drafting a singleton cube natively (8 seats × 3×15). */
+  readonly cubeId?: string;
+  readonly initialCubesOpen?: boolean;
+  readonly onSelectCube?: (cubeId: string) => void;
+  readonly onExploreCubeCards?: (poolStem: string) => void;
 }
 
 function useDraftOffer(
@@ -145,12 +151,18 @@ function useDraftOffer(
   onSetParams: (params: Readonly<Record<string, string>>) => void,
   sheets: PackCollation | null,
   activeDraft: boolean,
+  cubeId: string | undefined,
 ): DraftOffer {
   return useMemo((): DraftOffer => {
     if (activeDraft || set.status !== 'ready') return { kind: 'none' };
     const session = readDraftSession();
     if (session === null) return { kind: 'none' };
-    const resumed = resumeDraft(session, set.cards, sheets ?? undefined);
+    const prepareOverride =
+      cubeId === undefined
+        ? undefined
+        : (seed: string, botPolicy: typeof session.botPolicy) =>
+            prepareCubeDraft(set.cards, { seed, botPolicy });
+    const resumed = resumeDraft(session, set.cards, sheets ?? undefined, prepareOverride);
     if (!resumed.ok) return { kind: 'none' };
     return {
       kind: 'offer',
@@ -230,7 +242,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           body,
         );
   const hasSeed = props.params.seed !== undefined && props.params.seed !== '';
-  const offer = useDraftOffer(props.set, props.onSetParams, sheets, hasSeed);
+  const offer = useDraftOffer(props.set, props.onSetParams, sheets, hasSeed, props.cubeId);
   const inputs = useMemo(
     () => (hasSeed ? readDraftInputs(props.params, fallbackSeed) : null),
     [hasSeed, props.params, fallbackSeed],
@@ -248,19 +260,32 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   const preparedStandard = useMemo((): PreparedOutcome | null => {
     if (!standardActive || standardCards === null || standardSeed === '') return null;
     try {
-      return {
-        ok: true,
-        prepared: prepareDraft(standardCards, {
-          ...(sheets === null ? {} : { collation: sheets }),
-          seed: standardSeed,
-          botPolicy: inputBotPolicy,
-          ...(standardRatingOverrides === undefined ? {} : { ratingOverrides: standardRatingOverrides }),
-        }),
-      };
+      const prepared =
+        props.cubeId !== undefined
+          ? prepareCubeDraft(standardCards, {
+              seed: standardSeed,
+              botPolicy: inputBotPolicy,
+              ...(standardRatingOverrides === undefined ? {} : { ratingOverrides: standardRatingOverrides }),
+            })
+          : prepareDraft(standardCards, {
+              ...(sheets === null ? {} : { collation: sheets }),
+              seed: standardSeed,
+              botPolicy: inputBotPolicy,
+              ...(standardRatingOverrides === undefined ? {} : { ratingOverrides: standardRatingOverrides }),
+            });
+      return { ok: true, prepared };
     } catch (cause: unknown) {
       return { ok: false, message: cause instanceof Error ? cause.message : String(cause) };
     }
-  }, [standardActive, standardCards, sheets, standardSeed, inputBotPolicy, standardRatingOverrides]);
+  }, [
+    standardActive,
+    standardCards,
+    props.cubeId,
+    sheets,
+    standardSeed,
+    inputBotPolicy,
+    standardRatingOverrides,
+  ]);
   const standardPackIds = useMemo((): readonly string[] => {
     if (preparedStandard === null || !preparedStandard.ok) return [];
     return runPreparedHumanDraft(preparedStandard.prepared).nextPick?.cards.map((card) => card.id) ?? [];
@@ -504,6 +529,12 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           ...(readyCards !== null && readyCards.length > 0
             ? { setGuide: (): ReturnType<typeof buildDslSetGuide> => buildDslSetGuide(guideName, readyCards) }
             : {}),
+          ...(props.cubeId === undefined
+            ? {}
+            : { activeCubeId: props.cubeId, activeCubeExploreStem: cubePoolStem(props.cubeId) }),
+          ...(props.initialCubesOpen === true ? { initialCubesOpen: true } : {}),
+          ...(props.onSelectCube === undefined ? {} : { onSelectCube: props.onSelectCube }),
+          ...(props.onExploreCubeCards === undefined ? {} : { onExploreCubeCards: props.onExploreCubeCards }),
         }),
       ),
     );

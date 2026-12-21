@@ -267,6 +267,7 @@ export function checkCreatureStats(card: Card): Violation[] {
       card.printedZeroToughness === true ||
       card.entryReplacement?.kind === 'entersAsCopyOfCreature' ||
       card.entryReplacement?.kind === 'entersAsCharacteristicChoice' ||
+      card.entryReplacement?.kind === 'moltenSentryFlip' ||
       (card.entryReplacement?.kind === 'entersWithCounters' &&
         (card.entryReplacement.counter === 'plusOnePlusOne' || hasSelfStatBonusPer)) ||
       hasCounterEntryKeyword ||

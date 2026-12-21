@@ -218,6 +218,7 @@ function preventsLifeGain(rule: StaticGameRule, controller: PlayerId, player: Pl
 export function canPlayerGainLife(state: GameState, player: PlayerId): boolean {
   if (state.turn.playersCantGainLifeThisTurn === true) return false;
   if (state.turn.cantGainLifePlayersThisTurn?.includes(player) === true) return false;
+  if (state.cantGainLifePlayersForGame?.includes(player) === true) return false;
   return !hasPreventingRule(state, player, preventsLifeGain);
 }
 

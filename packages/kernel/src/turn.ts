@@ -18,6 +18,7 @@ import {
   drainPareto28aEndStepEffects,
 } from './families/pareto28a-close-limited';
 import { familyStepEntryHooks } from './families';
+import { phaseInAndExpireTeferisProtection } from './families/pareto44c-commander-wave5';
 import { advanceDayNightOnTurnStart } from './families/pareto25b-transform';
 import { hasAttachmentModification, hasAuraOtherPlayerUntap } from './attach';
 import { combatNeedsFirstStrikeStep, dealCombatDamage, eligibleAttackers, eligibleBlockers } from './combat';
@@ -106,6 +107,19 @@ export function nextStepAfter(state: GameState, step: Step): Step | 'endTurn' {
 function untapStep(trace: Trace): Trace {
   const active = trace.state.turn.active;
   let current = withState(trace, pruneExpiredControlledSourceUntapHolds(trace.state));
+  // CR 702.26a / Teferi's Protection: phase in permanents and expire protection before untapping.
+  current = phaseInAndExpireTeferisProtection(current, active);
+  // CR 701.38: clear goad marks imposed by `active` as `active`'s next turn begins.
+  for (const oid of current.state.battlefield) {
+    const obj = tryObject(current.state, oid);
+    if (obj?.goadedUntilNextTurnBy === active) {
+      const { goadedUntilNextTurnBy: _expired, ...restObj } = obj;
+      current = withState(current, {
+        ...current.state,
+        objects: withObjects(current.state.objects, { [oid]: restObj }),
+      });
+    }
+  }
   // Brine Elemental: skip active player's untap step if queued.
   if (current.state.skipNextUntapStep?.includes(active) === true) {
     const remaining = current.state.skipNextUntapStep.filter(
@@ -519,12 +533,18 @@ export function enterStep(trace: Trace, step: Step): Trace {
         }
       }
       if (eligibleAttackers(current.state).length === 0) return givePriority(current, active);
-      return awaitDecision(current, 'attackers', active);
+      return awaitDecision(current, 'attackers', current.state.turn.attackDeclarationAuthority ?? active);
     }
     case 'declareBlockers': {
       const defender = opponentOf(active);
       if (eligibleBlockers(current.state).length === 0) return givePriority(current, active);
-      return awaitDecision(current, 'blockers', current.state.combat.blockDeclarationAuthority ?? defender);
+      return awaitDecision(
+        current,
+        'blockers',
+        current.state.combat.blockDeclarationAuthority ??
+          current.state.turn.blockDeclarationAuthority ??
+          defender,
+      );
     }
     case 'firstStrikeDamage':
       current = dealCombatDamage(current, true);

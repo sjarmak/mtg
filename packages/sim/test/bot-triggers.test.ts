@@ -198,6 +198,7 @@ const BLIND = {
     subtypeCreatureDealsDamageToYou: 0,
     creatureEntersFromYourGraveyard: 0,
     selfMutates: 0,
+    selfPutIntoHandFromGraveyard: 0,
     enchantedPermanentLeavesBattlefield: 0,
     selfPutIntoGraveyardFromLibrary: 0,
     equippedCreatureAttacksAlone: 0,

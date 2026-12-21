@@ -120,6 +120,12 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'doubleExtraDraws':
     case 'opponentsCantCastChosenName':
     case 'chosenNameSpellsYouCastCostTwoLess':
+    case 'creaturesCantAttackYou':
+    case 'nonmanaActivatedAbilitiesCostTwoMore':
+    case 'doubleEffectCountersOnControlledPermanents':
+    case 'creatureSpellsMayPayExtraManaForCounters':
+    case 'crownOfConvergenceTopCreatureBuff':
+    case 'opponentsCantCastSameNameAsCardExiledWithSource':
     case 'attackControllerOrPlaneswalkersTaxed':
     case 'blockTaxed':
     case 'lookAtTopLibraryAndOpponentsFaceDown':
@@ -193,6 +199,13 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
     case 'creatureTokensYouControlHaveTapAddAnyColor':
     case 'permanentEtbTriggersAdditionalTime':
+    case 'onceEachTurnMayPayZeroForColorlessSpellFromHand':
+    case 'castArtifactAndColorlessSpellsFromTopOfLibrary':
+    case 'castColorlessSpellsAsThoughFlash':
+    case 'colorlessSpellsYouCastCostTwoLess':
+    case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
+    case 'lookAtAndPlayCardsExiledWithSource':
+    case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
       return true;
   }
 }
@@ -368,6 +381,12 @@ export function flashCastingPermissionApplies(
   ) {
     return true;
   }
+  if (
+    staticPlayerRuleApplies(state, player, 'castColorlessSpellsAsThoughFlash') &&
+    (('devoid' in candidateFace && candidateFace.devoid === true) || candidateFace.colors.length === 0)
+  ) {
+    return true;
+  }
   return staticPlayerRuleInstances(state, player, 'castSpellsAsThoughFlash').some((instance) => {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     if (ability?.kind !== 'staticPlayerRule' || ability.rule !== 'castSpellsAsThoughFlash') return false;
@@ -386,16 +405,28 @@ export function freeCastFromHandPermissionApplies(state: GameState, player: Play
   );
 }
 
-/** CR 118.9 / Rooftop Storm: controller may pay {0} rather than the mana cost for matching spells. */
-export function mayPayZeroForSpell(state: GameState, player: PlayerId, card: CastableCard): boolean {
+/** CR 118.9 / Rooftop Storm / Darksteel Monolith: controller may pay {0} rather than the mana cost for matching spells. */
+export function mayPayZeroForSpell(
+  state: GameState,
+  player: PlayerId,
+  card: CastableCard,
+  candidateOid?: ObjectId,
+): boolean {
+  const fromHand = candidateOid !== undefined && tryObject(state, candidateOid)?.zone === 'hand';
+  const colorless = ('devoid' in card && card.devoid === true) || card.colors.length === 0;
+  const usedMonoliths = state.turn.freeColorlessSpellUsedSourceOids ?? [];
   return state.battlefield.some((sourceOid) => {
     if (controllerOf(state, sourceOid) !== player) return false;
-    return abilitiesOf(state, sourceOid).some(
-      (ability) =>
-        ability.kind === 'staticPlayerRule' &&
-        ability.rule === 'mayPayZeroForFilteredSpells' &&
-        (ability.spellFilter === undefined || cardMatchesCardFilter(card, player, ability.spellFilter)),
-    );
+    return abilitiesOf(state, sourceOid).some((ability) => {
+      if (ability.kind !== 'staticPlayerRule') return false;
+      if (ability.rule === 'mayPayZeroForFilteredSpells') {
+        return ability.spellFilter === undefined || cardMatchesCardFilter(card, player, ability.spellFilter);
+      }
+      if (ability.rule === 'onceEachTurnMayPayZeroForColorlessSpellFromHand') {
+        return fromHand && colorless && !usedMonoliths.includes(sourceOid);
+      }
+      return false;
+    });
   });
 }
 

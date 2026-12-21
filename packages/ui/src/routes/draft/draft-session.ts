@@ -36,8 +36,9 @@ import {
   DRAFTMANCER_SIMPLE_BOT_POLICY,
   DraftError,
   runHumanDraft,
+  runPreparedHumanDraft,
 } from '@mtg/draft-export';
-import type { NativeDraftBotPolicy } from '@mtg/draft-export';
+import type { NativeDraftBotPolicy, PreparedDraft } from '@mtg/draft-export';
 import type { PackCollation } from '@mtg/deckbuild';
 import type { Card } from '@mtg/dsl';
 import { readStored, writeStored } from '../deck/local-store';
@@ -192,11 +193,15 @@ export function resumeDraft(
    * is: the same seed opens a different pack.
    */
   collation?: PackCollation,
+  prepareOverride?: (seed: string, botPolicy: NativeDraftBotPolicy) => PreparedDraft,
 ): DraftResume {
   const deal = collation === undefined ? {} : { collation };
   let fresh;
   try {
-    fresh = runHumanDraft(set, { ...deal, seed: session.seed, botPolicy: session.botPolicy });
+    fresh =
+      prepareOverride !== undefined
+        ? runPreparedHumanDraft(prepareOverride(session.seed, session.botPolicy))
+        : runHumanDraft(set, { ...deal, seed: session.seed, botPolicy: session.botPolicy });
   } catch {
     return { ok: false, problem: { kind: 'set-changed' } };
   }
@@ -219,13 +224,20 @@ export function resumeDraft(
     };
   }
   try {
-    runHumanDraft(set, {
-      ...deal,
-      seed: session.seed,
-      picks: session.picks,
-      ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
-      botPolicy: session.botPolicy,
-    });
+    if (prepareOverride !== undefined) {
+      runPreparedHumanDraft(prepareOverride(session.seed, session.botPolicy), {
+        picks: session.picks,
+        ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
+      });
+    } else {
+      runHumanDraft(set, {
+        ...deal,
+        seed: session.seed,
+        picks: session.picks,
+        ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
+        botPolicy: session.botPolicy,
+      });
+    }
   } catch (cause: unknown) {
     const message = cause instanceof DraftError ? cause.message : String(cause);
     return { ok: false, problem: { kind: 'transcript', message } };

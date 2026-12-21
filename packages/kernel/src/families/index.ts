@@ -177,6 +177,7 @@ import { wave21KldAerExecution, wave21KldAerPause } from './wave21-kld-aer';
 import { pareto42CoverageExecution } from './pareto42-coverage';
 import { wave22CommanderPreconsExecution, wave22CommanderPreconsPause } from './wave22-commander-precons';
 import { pareto43dTokenActivatedExecution } from './pareto43d-token-activated';
+import { pareto44aRavnicaRgdExecution, pareto44aRavnicaRgdStepHooks } from './pareto44a-ravnica-rgd';
 import {
   wave22LegacyCubeExecution,
   wave22LegacyCubePause,
@@ -189,6 +190,9 @@ import {
 } from './pareto43b-commander-wave4';
 import { pareto43aDgmLegacyExecution } from './pareto43a-dgm-legacy';
 import { pareto43cTriggerEventExecution } from './pareto43c-trigger-event';
+import { pareto44bVintageCubeExecution, pareto44bVintageCubeStepHooks } from './pareto44b-vintage-cube';
+import { pareto44cCommanderWave5Execution, pareto44cCommanderWave5Pause } from './pareto44c-commander-wave5';
+import { pareto44dPauperGlobalExecution } from './pareto44d-pauper-global';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -323,6 +327,10 @@ const buildEffectExecution = () => ({
   ...pareto43aDgmLegacyExecution,
   ...pareto43cTriggerEventExecution,
   ...pareto43dTokenActivatedExecution,
+  ...pareto44aRavnicaRgdExecution,
+  ...pareto44bVintageCubeExecution,
+  ...pareto44cCommanderWave5Execution,
+  ...pareto44dPauperGlobalExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
@@ -358,6 +366,7 @@ const buildResolutionPauses = () => ({
   ...wave22CommanderPreconsPause,
   ...wave22LegacyCubePause,
   ...pareto43bCommanderWave4Pause,
+  ...pareto44cCommanderWave5Pause,
 });
 let resolutionPauses: ReturnType<typeof buildResolutionPauses> | undefined;
 export function familyResolutionPauses(): ReturnType<typeof buildResolutionPauses> {
@@ -373,13 +382,20 @@ let stepEntryHooks: StepEntryHooks | undefined;
 export function familyStepEntryHooks(): StepEntryHooks {
   stepEntryHooks ??= {
     ...loyaltyEmblemStepHooks,
+    beginCombat: [
+      ...loyaltyEmblemStepHooks.beginCombat,
+      ...(pareto44bVintageCubeStepHooks.beginCombat ?? []),
+    ],
     untap: [...pareto28cSuspendRingLandsStepHooks.untap],
     upkeep: [
       ...pareto22aBattleboxStepHooks.upkeep,
       ...(pareto37dModernClassicsStepHooks.upkeep ?? []),
       ...(wave22LegacyCubeStepHooks.upkeep ?? []),
     ],
-    endCombat: [...pareto28cSuspendRingLandsStepHooks.endCombat],
+    endCombat: [
+      ...pareto28cSuspendRingLandsStepHooks.endCombat,
+      ...(pareto44aRavnicaRgdStepHooks.endCombat ?? []),
+    ],
     end: [
       ...pareto22aBattleboxStepHooks.end,
       ...pareto23cTokensMonarchStepHooks.end,
@@ -387,6 +403,7 @@ export function familyStepEntryHooks(): StepEntryHooks {
       ...(pareto33aClassicStandardUnlocksStepHooks.end ?? []),
       ...(pareto37dModernClassicsStepHooks.end ?? []),
       ...(pareto43bCommanderWave4StepHooks.end ?? []),
+      ...(pareto44bVintageCubeStepHooks.end ?? []),
     ],
     cleanup: [...(wave22LegacyCubeStepHooks.cleanup ?? [])],
   };

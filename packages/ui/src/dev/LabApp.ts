@@ -159,6 +159,16 @@ import {
 } from '../routes/play/learn-to-play';
 import { cohortFormatCode, inferLimitedSetStem } from '../routes/play/play-library-catalog';
 import {
+  CUBE_ART_RESOLVER,
+  CUBE_CATALOG,
+  PLAYABLE_CUBES,
+  cubeById,
+  cubeDraftHref,
+  cubePackCollation,
+  cubePoolStem,
+  cubeSourceStem,
+} from '../lab/cube-catalog';
+import {
   classicLimitedArtById,
   classicLimitedArtByName,
   classicLimitedBackArtById,
@@ -2319,6 +2329,11 @@ export function LabApp(props: LabAppProps): ReactElement {
             name: battleBoxPresetChipName(preset),
           })),
         }),
+    nativeCubes: PLAYABLE_CUBES.map((cube) => ({
+      id: cube.id,
+      name: cube.name,
+      origin: cube.origin === 'Taproom Curated' ? ('custom' as const) : ('official' as const),
+    })),
     ...(props.nativeOnly === true ? { nativeOnly: true } : {}),
   });
   const onPlay = sourceRouter.route.mode === 'play';
@@ -2334,6 +2349,7 @@ export function LabApp(props: LabAppProps): ReactElement {
           setIndex.status === 'ready' ? setIndex.index.selected : null,
         )
       : null;
+  const activeNativeCube = playSource?.kind === 'native-cube' ? (cubeById(playSource.cubeId) ?? null) : null;
   const chosenStem = onPlay ? (playSource?.stem ?? null) : linkedStem;
   const cubeSelected = chosenStem === LEGACY_CUBE_FORMAT;
   const printed = usePrintedSelection(printedIndex, chosenStem);
@@ -2683,6 +2699,7 @@ export function LabApp(props: LabAppProps): ReactElement {
     playSource?.kind === 'commander-table' ||
     playSource?.kind === 'compiled-momir' ||
     playSource?.kind === 'battle-box' ||
+    playSource?.kind === 'native-cube' ||
     historicalCohortId !== null ||
     learnToPlayLevelId !== null ||
     jumpstartActive ||
@@ -3550,6 +3567,22 @@ export function LabApp(props: LabAppProps): ReactElement {
         });
       }
     }
+    for (const cube of CUBE_CATALOG) {
+      if (!cube.explorable || cube.cards.length === 0) continue;
+      pools.push({
+        stem: cubePoolStem(cube.id),
+        name: cube.name,
+        origin: cube.origin === 'Taproom Curated' ? 'custom' : 'official',
+        kind: 'format-pool',
+        cardCount: cube.cards.length,
+        subtitle: cube.playable
+          ? `${cube.powerLevel} · ${cube.origin} · ${String(cube.compiledCount)}/${String(cube.cardCount)} compiled`
+          : `${cube.powerLevel} · ${cube.origin} · ${String(cube.compiledCount)}/${String(cube.cardCount)} compiled (${String(cube.coveragePct)}%)`,
+        playHref: cube.playable ? cubeDraftHref(cube.id) : '#/play/draft?view=cubes',
+        cards: cube.cards,
+        artFor: CUBE_ART_RESOLVER,
+      });
+    }
     return pools;
   }, [compiledMomir, compiledMomirArtFor, compiledBattleBox, compiledBattleBoxArtFor]);
   const library = useMemo<CardsLibrary | undefined>(() => {
@@ -3635,6 +3668,32 @@ export function LabApp(props: LabAppProps): ReactElement {
   const chaosTokens = activeTokens.length > 0 ? activeTokens : extraChaosTokens;
   const chaosSets = useChaosDraftSets(setIndex, activeChaosStems, chaosTokens);
 
+  const activeCubeArtFor = useMemo(
+    () => (activeNativeCube === null ? artFor : composeArtResolvers(CUBE_ART_RESOLVER, tableArtFor)),
+    [activeNativeCube, artFor, tableArtFor],
+  );
+  const effectivePlaySetState: PlaySetState = useMemo(() => {
+    if (activeNativeCube === null) return stagedSet.state;
+    const packSize = activeNativeCube.packRules.packSize;
+    return {
+      status: 'ready',
+      cards: activeNativeCube.cards,
+      collation: {
+        kind: 'ready',
+        collation: cubePackCollation(activeNativeCube.cards, packSize),
+        basicLands: {
+          droppedSheets: [],
+          thinnedSheets: [],
+          unfillableBoosters: 0,
+          printedPackSizes: [packSize],
+          dealtPackSizes: [packSize],
+        },
+      },
+    };
+  }, [activeNativeCube, stagedSet.state]);
+  const effectiveDraftSet: DraftSetState =
+    activeNativeCube !== null ? { status: 'ready', cards: activeNativeCube.cards } : draftSet;
+
   // One body per section, then the four modes dispatch on `route.sub` below.
   const sections = {
     // The art manifest reaches the table as well as the Cards tab: a board
@@ -3659,7 +3718,7 @@ export function LabApp(props: LabAppProps): ReactElement {
     // means fresh, and `PreconGame`'s docblock argues why.
     play: (router): ReactElement =>
       createElement(PlayRoute, {
-        set: stagedSet.state,
+        set: effectivePlaySetState,
         sourceHint: printedRows.length > 0 ? PRINTED_ONLY_HINT : STAND_IN_HINT,
         // The mark in the corner and the Play tab both mean the same thing, and
         // neither of them can say it in the hash while a game is on. `router.ts`
@@ -3684,25 +3743,37 @@ export function LabApp(props: LabAppProps): ReactElement {
         // because the flat-props path has no row and still knows its own name;
         // the category comes only off the row, since `setOrigin` reads the
         // document the index was built from and nothing else here has read it.
-        ...(playSetName === null ? {} : { setName: playSetName }),
-        ...(sources.row === null
-          ? {}
+        ...(activeNativeCube !== null
+          ? {
+              setName: activeNativeCube.name,
+              setKind: `${activeNativeCube.powerLevel} · ${activeNativeCube.origin}`,
+              setRef: {
+                name: activeNativeCube.name,
+                origin:
+                  activeNativeCube.origin === 'Taproom Curated' ? ('custom' as const) : ('official' as const),
+              },
+            }
           : {
-              setKind:
-                props.nativeOnly === true
-                  ? setKindFact(sources.row)
-                  : `${setKindFact(sources.row)} · ${playSourceEngineLabel('kernel')}`,
+              ...(playSetName === null ? {} : { setName: playSetName }),
+              ...(sources.row === null
+                ? {}
+                : {
+                    setKind:
+                      props.nativeOnly === true
+                        ? setKindFact(sources.row)
+                        : `${setKindFact(sources.row)} · ${playSourceEngineLabel('kernel')}`,
+                  }),
+              // The same reference the Decks route records on a saved deck, so a deck
+              // kept off the sealed build screen shelves beside the ones built on the
+              // Decks tab rather than under no set at all. Same condition as there:
+              // both halves or neither, since an origin with no name is not a set
+              // anybody can look up.
+              ...(sources.row === null || playSetName === null
+                ? {}
+                : { setRef: { name: playSetName, origin: sources.row.origin } }),
             }),
-        // The same reference the Decks route records on a saved deck, so a deck
-        // kept off the sealed build screen shelves beside the ones built on the
-        // Decks tab rather than under no set at all. Same condition as there:
-        // both halves or neither, since an origin with no name is not a set
-        // anybody can look up.
-        ...(sources.row === null || playSetName === null
-          ? {}
-          : { setRef: { name: playSetName, origin: sources.row.origin } }),
         precons: {
-          state: precons,
+          state: activeNativeCube !== null ? { status: 'absent' } : precons,
           ...(router.route.params['deck'] === undefined ? {} : { deckId: router.route.params['deck'] }),
           ...(router.route.params[AGAINST_PARAM] === undefined
             ? {}
@@ -3758,7 +3829,7 @@ export function LabApp(props: LabAppProps): ReactElement {
         // to this one token. What the screen draws is read off the room's phase
         // rather than off a second address nobody would keep in sync.
         onDraft: (token: string): void => router.setParams(seatParams('room', token)),
-        ...(artFor === null ? {} : { artFor }),
+        ...(activeCubeArtFor === null ? {} : { artFor: activeCubeArtFor }),
         // Passed even when it is null, unlike `artFor` above: the two say
         // different things here, and "the dealt set has no art" has to reach the
         // room rather than be read as "nothing was passed".
@@ -3778,7 +3849,7 @@ export function LabApp(props: LabAppProps): ReactElement {
         });
       }
       return createElement(DraftRoute, {
-        set: draftSet,
+        set: effectiveDraftSet,
         params: {
           ...(router.route.params['seed'] === undefined ? {} : { seed: router.route.params['seed'] }),
           ...(router.route.params['start'] === 'new' ||
@@ -3801,18 +3872,52 @@ export function LabApp(props: LabAppProps): ReactElement {
         ...(chaosSets.status === 'idle' ? {} : { chaosSets }),
         // The printing's own sheets when the staged document carries them, so
         // this tab opens the pack the Play tab opens (`mtg-nmqp`).
-        ...(stagedSet.state.status === 'ready' ? { collation: stagedSet.state.collation } : {}),
-        // A drafted deck records the set it was drafted out of, on the same
-        // terms as the sealed one above.
-        ...(sources.row === null || playSetName === null
-          ? {}
-          : { setRef: { name: playSetName, origin: sources.row.origin } }),
+        ...(activeNativeCube !== null
+          ? {
+              collation: {
+                kind: 'ready' as const,
+                collation: cubePackCollation(activeNativeCube.cards, activeNativeCube.packRules.packSize),
+                basicLands: {
+                  droppedSheets: [],
+                  thinnedSheets: [],
+                  unfillableBoosters: 0,
+                  printedPackSizes: [activeNativeCube.packRules.packSize],
+                  dealtPackSizes: [activeNativeCube.packRules.packSize],
+                },
+              },
+              cubeId: activeNativeCube.id,
+              setRef: {
+                name: activeNativeCube.name,
+                origin:
+                  activeNativeCube.origin === 'Taproom Curated' ? ('custom' as const) : ('official' as const),
+              },
+              setCode: 'CUBE',
+            }
+          : {
+              ...(stagedSet.state.status === 'ready' ? { collation: stagedSet.state.collation } : {}),
+              // A drafted deck records the set it was drafted out of, on the same
+              // terms as the sealed one above.
+              ...(sources.row === null || playSetName === null
+                ? {}
+                : { setRef: { name: playSetName, origin: sources.row.origin } }),
+              ...(() => {
+                const draftSetCode = sources.row?.code ?? stagedSet.code;
+                return draftSetCode === null ? {} : { setCode: draftSetCode };
+              })(),
+            }),
         ...(playSource === null ? {} : { sourceStem: playSource.stem }),
         ...(activeRouteQuickEmblems.length > 0 ? { quickEmblems: activeRouteQuickEmblems } : {}),
-        ...(() => {
-          const draftSetCode = sources.row?.code ?? stagedSet.code;
-          return draftSetCode === null ? {} : { setCode: draftSetCode };
-        })(),
+        initialCubesOpen: router.route.params['view'] === 'cubes',
+        onSelectCube: (cubeId: string): void => {
+          router.navigate({
+            mode: 'play',
+            sub: 'draft',
+            params: { source: cubeSourceStem(cubeId) },
+          });
+        },
+        onExploreCubeCards: (poolStem: string): void => {
+          router.navigate({ mode: 'cards', params: { set: poolStem } });
+        },
         onResumeSavedDraft: (session, savedStem) => {
           const targetStem =
             savedStem !== null && savedStem.length > 0
@@ -3832,7 +3937,7 @@ export function LabApp(props: LabAppProps): ReactElement {
             },
           });
         },
-        ...(artFor === null ? {} : { artFor }),
+        ...(activeCubeArtFor === null ? {} : { artFor: activeCubeArtFor }),
       });
     },
     decks: (router) =>
@@ -4057,6 +4162,16 @@ export function LabApp(props: LabAppProps): ReactElement {
               message: 'This Battle Box pool is not staged on this device. Run `npm run play` to stage it.',
             };
           }
+        } else if (askedSet.startsWith('pool:cube:')) {
+          const cubeId = askedSet.slice('pool:cube:'.length);
+          const cube = cubeById(cubeId);
+          effectiveCardsSource = {
+            status: 'failed',
+            message:
+              cube !== undefined
+                ? `${cube.name} card list is not bundled on this device yet.`
+                : `Cube pool "${askedSet}" is not available on this device.`,
+          };
         } else {
           effectiveCardsSource = {
             status: 'failed',
@@ -4438,16 +4553,24 @@ export function LabApp(props: LabAppProps): ReactElement {
           return;
         }
         case 'cube-draft':
+        case 'native-cube-draft': {
+          const targetCubeId = target.cubeId ?? LEGACY_CUBE_FORMAT;
+          const useForgeLegacy =
+            target.kind === 'cube-draft' &&
+            targetCubeId === LEGACY_CUBE_FORMAT &&
+            props.nativeOnly !== true &&
+            props.legacyCubeUrl !== undefined;
           router.navigate({
             mode: 'play',
             sub: 'draft',
             params: {
-              source: LEGACY_CUBE_FORMAT,
+              source: useForgeLegacy ? LEGACY_CUBE_FORMAT : cubeSourceStem(targetCubeId),
               ...(target.seed === undefined ? {} : { seed: target.seed }),
-              ...(opponentChoice === 'lan' ? { vs: 'lan' } : {}),
+              ...(useForgeLegacy && opponentChoice === 'lan' ? { vs: 'lan' } : {}),
             },
           });
           return;
+        }
         case 'unavailable':
           return;
       }
@@ -4919,7 +5042,11 @@ export function LabApp(props: LabAppProps): ReactElement {
     // showing, but a seat at a Forge table over the network is not: its deck is
     // built out of the printed format or the cube it was dealt from, on that
     // source's own page, so it goes on down to the route below.
-    if (playSource.kind === 'kernel' || (routeSeats(router.route) && !routeSeatsObserved(router.route))) {
+    if (
+      playSource.kind === 'kernel' ||
+      playSource.kind === 'native-cube' ||
+      (routeSeats(router.route) && !routeSeatsObserved(router.route))
+    ) {
       return sub === 'draft' && taken ? sections.draft(router) : sections.play(router);
     }
     if (playSource.kind === 'commander-table') return sections.play(router);

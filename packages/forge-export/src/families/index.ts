@@ -165,6 +165,11 @@ import { pareto43bCommanderWave4Forge } from './pareto43b-commander-wave4';
 import { pareto43aDgmLegacyForge } from './pareto43a-dgm-legacy';
 import { pareto43cTriggerEventForge } from './pareto43c-trigger-event';
 import { pareto43dTokenActivatedForge } from './pareto43d-token-activated';
+import { pareto44aRavnicaRgdForge } from './pareto44a-ravnica-rgd';
+import { pareto44bVintageCubeForge } from './pareto44b-vintage-cube';
+import { pareto44cCommanderWave5Forge } from './pareto44c-commander-wave5';
+
+import { pareto44dPauperGlobalForge } from './pareto44d-pauper-global';
 
 export const FORGE_FAMILIES = [
   exileHandsAndGraveyardsForge,
@@ -296,6 +301,10 @@ export const FORGE_FAMILIES = [
   pareto43aDgmLegacyForge,
   pareto43cTriggerEventForge,
   pareto43dTokenActivatedForge,
+  pareto44aRavnicaRgdForge,
+  pareto44bVintageCubeForge,
+  pareto44cCommanderWave5Forge,
+  pareto44dPauperGlobalForge,
 ] as const;
 
 type Family = (typeof FORGE_FAMILIES)[number];

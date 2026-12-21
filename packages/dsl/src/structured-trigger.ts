@@ -242,6 +242,8 @@ export const StructuredTriggerSchema = z
       basicOnly: z.literal(true).optional(),
       /** CR 605.1b: restrict a `tapsForMana` trigger to mana of the source's chosen color (Gauntlet of Power). */
       chosenColorMana: z.literal(true).optional(),
+      /** CR 605.1b / Forsaken Monument: restrict a `tapsForMana` trigger to permanents tapped for {C}. */
+      colorlessMana: z.literal(true).optional(),
       /** CR 605.1b / 607.2a: restrict a `tapsForMana` trigger to permanents sharing a name with a card exiled with this source. */
       sameNameAsLinkedExile: z.literal(true).optional(),
       /** CR 603.2: restrict a `casts` trigger to spells targeting a creature you control (Season of Growth). */

@@ -15,6 +15,12 @@ import type { PreconFile } from '@mtg/deckbuild';
 import type { BattleBoxPresetId, CompiledBattleBox } from '../../lab/battle-box';
 import type { CommanderTable } from '../../lab/commander-table';
 import type { CompiledMomir, MomirVariant } from '../../lab/compiled-momir';
+import type {
+  CubeArchetypeOverview,
+  CubeExpectedBuild,
+  CubeOrigin,
+  CubePowerLevel,
+} from '../../lab/cube-specs';
 import type { CompiledHistoricalDecks } from '../../lab/historical-decks';
 import type { PrintedFormatRow } from '../../lab/printed-format';
 import type { StagedSetRow } from '../../lab/set-index';
@@ -398,14 +404,36 @@ export type PlayLibraryLaunchTarget =
       readonly seed?: string;
       readonly replaySeed?: true;
     }
-  | { readonly kind: 'cube-draft'; readonly seed?: string; readonly replaySeed?: true }
+  | {
+      readonly kind: 'cube-draft';
+      readonly cubeId?: string;
+      readonly seed?: string;
+      readonly replaySeed?: true;
+    }
+  | {
+      readonly kind: 'native-cube-draft';
+      readonly cubeId: string;
+      readonly seed?: string;
+      readonly replaySeed?: true;
+    }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 /** Virtual `#/cards?set=pool:...` stem for a format-pool launch target, or `null`. */
 export function formatPoolStemForLaunch(launch: PlayLibraryLaunchTarget): string | null {
   if (launch.kind === 'momir') return `pool:${launch.variant}`;
   if (launch.kind === 'battle-box') return `pool:battle-box:${launch.presetId}`;
+  if (launch.kind === 'cube-draft' || launch.kind === 'native-cube-draft') {
+    return `pool:cube:${launch.cubeId ?? 'legacy-cube-2021-08'}`;
+  }
   return null;
+}
+
+/** Virtual `#/cards?set=pool:...` stem for a Play Library entry (including inspectable cubes). */
+export function explorePoolStemForEntry(
+  entry: Pick<PlayLibraryEntry, 'status' | 'launch' | 'cubeMeta'>,
+): string | null {
+  if (entry.cubeMeta?.explorable === true) return `pool:cube:${entry.cubeMeta.cubeId}`;
+  return entry.status.playable ? formatPoolStemForLaunch(entry.launch) : null;
 }
 
 export interface PlayLibraryResume {
@@ -432,6 +460,16 @@ export interface PlayLibraryLearnToPlayGuide {
   readonly level: number;
   readonly whatYoullLearn: readonly string[];
   readonly howToWin: string;
+}
+
+export interface PlayLibraryCubeMeta {
+  readonly cubeId: string;
+  readonly powerLevel: CubePowerLevel;
+  readonly origin: CubeOrigin;
+  readonly setsIncluded: readonly string[];
+  readonly explorable: boolean;
+  readonly expectedBuild: CubeExpectedBuild;
+  readonly archetypes: readonly CubeArchetypeOverview[];
 }
 
 export interface PlayLibraryEntry {
@@ -463,6 +501,7 @@ export interface PlayLibraryEntry {
   readonly provenance: PlayLibraryProvenance;
   readonly missingSummary?: PlayLibraryMissingSummary;
   readonly learnToPlay?: PlayLibraryLearnToPlayGuide;
+  readonly cubeMeta?: PlayLibraryCubeMeta;
   readonly contents: PlayLibraryContents;
   readonly resume?: PlayLibraryResume;
   readonly launch: PlayLibraryLaunchTarget;
@@ -568,6 +607,20 @@ export function matchesPlayLibraryFilters(entry: PlayLibraryEntry, filters: Play
       entry.provenance.date ?? '',
       entry.provenance.formatLabel,
       entry.provenance.pairingBadge ?? '',
+      ...(entry.cubeMeta === undefined
+        ? []
+        : [
+            entry.cubeMeta.powerLevel,
+            entry.cubeMeta.origin,
+            ...entry.cubeMeta.setsIncluded,
+            entry.cubeMeta.expectedBuild.curveNotes,
+            ...entry.cubeMeta.archetypes.flatMap((arch) => [
+              arch.colors,
+              arch.name,
+              arch.gameplan,
+              ...arch.payoffs,
+            ]),
+          ]),
       ...entry.styles,
       ...deckNames,
     ]

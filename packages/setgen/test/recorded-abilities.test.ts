@@ -347,7 +347,12 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'dynamicSelfStatBonus' ||
     ability.modification.kind === 'animateSelfDuringYourTurn' ||
     ability.modification.kind === 'preventAllDamageToSelfDuringYourTurn' ||
-    ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype'
+    ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype' ||
+    ability.modification.kind === 'halveAllDamageRoundedDown' ||
+    ability.modification.kind === 'preventDamageToControlledCreaturesFromControlledSources' ||
+    ability.modification.kind === 'preventDamageFromSelfToRedCreatures' ||
+    ability.modification.kind === 'damageToSelfBecomesPlusOneCounters' ||
+    ability.modification.kind === 'selfCombatDamageToPlayerCountersAndMill'
   ) {
     throw new Error(
       `${card.name}: ${ability.modification.kind} is off the generator's schema and should never reach a recorded fixture`,

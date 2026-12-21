@@ -924,6 +924,50 @@ function applyWave19bLayer(
           }
           continue;
         }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'commanderCreaturesYouControlGetPlusTwoAndHaste'
+        ) {
+          for (const oid of battlefield) {
+            const traits = current(oid);
+            if (
+              traits === undefined ||
+              traits.controller !== source.controller ||
+              !traits.cardTypes.includes('creature') ||
+              state.commander?.cards.includes(oid) !== true
+            ) {
+              continue;
+            }
+            if (!traits.keywords.includes('haste')) {
+              write(oid, { ...traits, keywords: [...traits.keywords, 'haste'] });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'controlledCreaturesWithDivinityCounterHaveIndestructible'
+        ) {
+          for (const oid of battlefield) {
+            const traits = current(oid);
+            if (
+              traits === undefined ||
+              traits.controller !== source.controller ||
+              !traits.cardTypes.includes('creature')
+            ) {
+              continue;
+            }
+            const targetObj = objectAt(state, oid);
+            if (counterCount(targetObj.counters, 'divinity') <= 0) continue;
+            if (!traits.keywordAbilities.some((k) => k.kind === 'indestructible')) {
+              write(oid, {
+                ...traits,
+                keywordAbilities: [...traits.keywordAbilities, { kind: 'indestructible' }],
+              });
+            }
+          }
+          continue;
+        }
         if (ability.kind !== 'staticPlayerRule' || ability.rule !== 'equipmentYouControlHaveEquipZero') {
           continue;
         }
@@ -978,6 +1022,39 @@ function applyWave19bLayer(
               continue;
             }
             write(targetOid, { ...target, power: target.power + 1, toughness: target.toughness + 1 });
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'crownOfConvergenceTopCreatureBuff') {
+          const topOid = state.players[source.controller].library[0];
+          const topObj = topOid !== undefined ? lookupObject(state.objects, topOid) : undefined;
+          if (topObj === undefined || !printedCardTypes(topObj.card).includes('creature')) continue;
+          const topColors = 'colors' in topObj.card ? topObj.card.colors : [];
+          if (topColors.length === 0) continue;
+          for (const targetOid of battlefield) {
+            const target = current(targetOid);
+            if (target === undefined || target.controller !== source.controller) continue;
+            if (!target.cardTypes.includes('creature')) continue;
+            if (!target.colors.some((c) => topColors.includes(c))) continue;
+            write(targetOid, { ...target, power: target.power + 1, toughness: target.toughness + 1 });
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'commanderCreaturesYouControlGetPlusTwoAndHaste'
+        ) {
+          for (const targetOid of battlefield) {
+            const target = current(targetOid);
+            if (
+              target === undefined ||
+              target.controller !== source.controller ||
+              !target.cardTypes.includes('creature') ||
+              state.commander?.cards.includes(targetOid) !== true
+            ) {
+              continue;
+            }
+            write(targetOid, { ...target, power: target.power + 2, toughness: target.toughness + 2 });
           }
           continue;
         }

@@ -73,7 +73,7 @@ import {
 } from './layers';
 import { applyReplacements, earliestTimestamp } from './replacement';
 import type { ReplacementEffect } from './replacement-effects';
-import { shuffle } from './rng';
+import { nextBelow, shuffle } from './rng';
 import { pruneExpiredControlledSourceUntapHolds } from './untap-holds';
 import type {
   DeathRecurrence,
@@ -91,6 +91,7 @@ import type { Trace } from './trace';
 import { emit, playerOf, putObject, updatePlayer, withState } from './trace';
 import { zoneChangeReplacementsFor } from './zone-change-replacements';
 import { sweepDetentionsForSubject } from './detention';
+import { processUginTokenLeftBattlefield } from './families/pareto44c-commander-wave5';
 import { battleProtector } from './siege';
 import { loseLife } from './life';
 import { clearRingBearerForObject } from './ring';
@@ -469,7 +470,8 @@ function arrivalOf(
     (printed.onlyIfCreatureDiedThisTurn !== true ||
       (state.turn.battlefieldDeparturesThisTurn ?? []).some(
         (departure) => departure.creature && departure.died,
-      ))
+      )) &&
+    (printed.onlyIfKicked !== true || (object.kicked ?? 0) > 0)
       ? [
           {
             id: `intrinsic:${oid}:entry:counters`,
@@ -527,25 +529,41 @@ function arrivalOf(
                                           }, 0)
                                         : printed.count.kind === 'delvedInstantOrSorceryCount'
                                           ? (object.delvedInstantSorceryCount ?? 0)
-                                          : printed.count.kind === 'greatestControlledCreatures'
-                                            ? state.players.reduce((best, seat) => {
-                                                const count = state.battlefield.filter(
-                                                  (candidate) =>
-                                                    controllerOf(state, candidate) === seat.id &&
-                                                    hasCardType(state, candidate, 'creature'),
-                                                ).length;
-                                                return Math.max(best, count);
-                                              }, 0)
-                                            : lifeLostByOpponentsThisTurn(state, controller);
+                                          : printed.count.kind === 'nonbasicLandsOpponentsControl'
+                                            ? state.battlefield.filter(
+                                                (candidate) =>
+                                                  controllerOf(state, candidate) !== controller &&
+                                                  hasCardType(state, candidate, 'land') &&
+                                                  !characteristicsOf(state, candidate).supertypes.includes(
+                                                    'basic',
+                                                  ),
+                                              ).length
+                                            : printed.count.kind === 'greatestControlledCreatures'
+                                              ? state.players.reduce((best, seat) => {
+                                                  const count = state.battlefield.filter(
+                                                    (candidate) =>
+                                                      controllerOf(state, candidate) === seat.id &&
+                                                      hasCardType(state, candidate, 'creature'),
+                                                  ).length;
+                                                  return Math.max(best, count);
+                                                }, 0)
+                                              : lifeLostByOpponentsThisTurn(state, controller);
+                const doublingCount = staticPlayerRuleInstances(
+                  state,
+                  controller,
+                  'doubleEffectCountersOnControlledPermanents',
+                ).length;
                 if (
                   base <= 0 ||
                   printed.counter !== 'plusOnePlusOne' ||
                   !enteringTypes.includes('creature')
                 ) {
-                  return base;
+                  return base > 0 ? base * 2 ** doublingCount : base;
                 }
                 return (
-                  base + staticPlayerRuleInstances(state, controller, 'extraPlusOneCounterOnCreatures').length
+                  (base +
+                    staticPlayerRuleInstances(state, controller, 'extraPlusOneCounterOnCreatures').length) *
+                  2 ** doublingCount
                 );
               })(),
             },
@@ -565,7 +583,11 @@ function arrivalOf(
             modification: {
               kind: 'entersWithCounters' as const,
               counter: 'plusOnePlusOne' as const,
-              count: object.entersWithExtraPlusOnePlusOne,
+              count:
+                object.entersWithExtraPlusOnePlusOne *
+                2 **
+                  staticPlayerRuleInstances(state, controller, 'doubleEffectCountersOnControlledPermanents')
+                    .length,
             },
           },
         ]
@@ -2291,6 +2313,9 @@ function commitMoveObject(
   if (from === 'graveyard' && to === 'exile') {
     next = emit(next, { type: 'cardsExiledFromGraveyard', player: object.owner, count: 1 });
   }
+  if (from === 'battlefield' && to !== 'battlefield') {
+    next = processUginTokenLeftBattlefield(next, oid, object.incarnation ?? 0);
+  }
   if (expired.length > 0) {
     next = emit(next, { type: 'continuousEffectsExpired', ids: expired.map((effect) => effect.id) });
   }
@@ -2400,6 +2425,51 @@ function commitMoveObject(
           }),
         );
       }
+    }
+  }
+  if (currentEntryReplacement?.kind === 'moltenSentryFlip') {
+    const selfObj = tryObject(arrived.state, oid);
+    if (selfObj !== undefined && selfObj.zone === 'battlefield') {
+      const [flip, nextRng] = nextBelow(arrived.state.rng, 2);
+      const isHeads = flip === 0;
+      const baseId = arrived.state.nextId;
+      arrived = withState(arrived, {
+        ...arrived.state,
+        rng: nextRng,
+        nextId: baseId + 2,
+        continuous: [
+          ...arrived.state.continuous,
+          {
+            id: continuousEffectId(baseId),
+            timestamp: baseId,
+            sourceOid: oid,
+            duration: 'whileOnBattlefield',
+            enabledWhile: null,
+            kind: 'ptSet',
+            layer: '7b',
+            affects: onlyObject(oid),
+            power: isHeads ? 5 : 2,
+            toughness: isHeads ? 2 : 5,
+          },
+          {
+            id: continuousEffectId(baseId + 1),
+            timestamp: baseId + 1,
+            sourceOid: oid,
+            duration: 'whileOnBattlefield',
+            enabledWhile: null,
+            kind: 'abilityChange',
+            layer: '6',
+            affects: onlyObject(oid),
+            addKeywords: isHeads ? ['haste'] : [],
+            removeKeywords: [],
+            addKeywordAbilities: isHeads ? [] : [{ kind: 'defender' }],
+            removeKeywordAbilities: [],
+            addAbilities: [],
+            prohibitActivation: false,
+            removeAll: false,
+          },
+        ],
+      });
     }
   }
   const riotObj = tryObject(arrived.state, oid);

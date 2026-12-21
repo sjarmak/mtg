@@ -32,6 +32,7 @@ import {
   openSealed,
   resuggest,
   resuggestBasics,
+  suggestSelection,
   toggle,
 } from '../../src/routes/play/sealed';
 import { generateSealed } from '../support/play-chooser';
@@ -271,7 +272,7 @@ describe('choosing the mana base', () => {
     expect(basicsFor(toggle(build, first))).toEqual(basicsFor(build));
   });
 
-  it('preserves retained nonbasic fixing lands when adjusting basics', () => {
+  it('keeps suggested nonbasic lands visible in chosen and excludes unchosen nonbasics from deck.lands', () => {
     const build = openSealed(SET, SEED);
     const colors = deckFor(build).colors;
     const dual = parseCard({
@@ -283,14 +284,41 @@ describe('choosing the mana base', () => {
       producesMana: colors.slice(0, 2),
       entryReplacement: { kind: 'entersTapped' },
     });
-    const withDual = { ...build, pool: [...build.pool, dual] };
-    const before = deckFor(withDual);
-    expect(before.lands.some((land) => land.id === dual.id)).toBe(true);
+    const unchosenDesert = parseCard({
+      kind: 'land',
+      id: 'test-unchosen-desert',
+      name: 'Unchosen Desert',
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 998 },
+      producesMana: ['C'],
+    });
+    const pool = [...build.pool, dual, unchosenDesert];
+    const dualIndex = pool.length - 2;
+    const desertIndex = pool.length - 1;
 
-    const adjusted = adjustBasics(withDual, colors[0] ?? 'W', 1);
+    // 1. Auto-suggest puts the fixing nonbasic into `chosen` so it is visible in Your Deck.
+    const suggestedChosen = suggestSelection(pool, SET);
+    expect(suggestedChosen).toContain(dualIndex);
+
+    const suggestedBuild = { ...build, pool, chosen: suggestedChosen };
+    const before = deckFor(suggestedBuild);
+    expect(before.lands.some((land) => land.id === dual.id)).toBe(true);
+    expect(before.lands.some((land) => land.id === unchosenDesert.id)).toBe(false);
+
+    // 2. Manual basics adjustments preserve chosen nonbasic lands.
+    const adjusted = adjustBasics(suggestedBuild, colors[0] ?? 'W', 1);
     const after = deckFor(adjusted);
     expect(after.lands.some((land) => land.id === dual.id)).toBe(true);
     expect(after.lands).toHaveLength(before.lands.length + 1);
+
+    // 3. Cutting the nonbasic from `chosen` removes it from `deck.lands`; unchosen pool lands never leak in.
+    const cutDual = toggle(suggestedBuild, dualIndex);
+    expect(cutDual.chosen).not.toContain(dualIndex);
+    expect(deckFor(cutDual).lands.some((land) => land.id === dual.id)).toBe(false);
+
+    // 4. Adding the colorless Desert to `chosen` makes it appear in both `chosen` and `deck.lands`.
+    const withDesert = toggle(suggestedBuild, desertIndex);
+    expect(deckFor(withDesert).lands.some((land) => land.id === unchosenDesert.id)).toBe(true);
   });
 });
 

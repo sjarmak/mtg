@@ -268,6 +268,7 @@ const TRIGGER_WORDS = {
   controllerControlsNoPermanentWithCounter:
     'its controller controlling no permanent with the required counter',
   selfLoyaltyAtMost: 'having two or fewer loyalty counters on it',
+  selfCountersAtLeast: 'having enough counters on it',
   siegeDefeated: 'its last defense counter being removed',
   selfBecomesBlocked: 'this creature becoming blocked',
   selfEntersFromGraveyard: 'entering the battlefield from a graveyard',
@@ -317,6 +318,7 @@ const TRIGGER_WORDS = {
   subtypeCreatureDealsDamageToYou: 'a matching creature dealing damage to its controller',
   creatureEntersFromYourGraveyard: 'a creature entering from its controller graveyard',
   selfMutates: 'mutating',
+  selfPutIntoHandFromGraveyard: 'being put into your hand from your graveyard',
 } as const;
 
 /*

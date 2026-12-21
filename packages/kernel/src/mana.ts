@@ -310,6 +310,7 @@ function costIsTheTapBesideMana(ability: ActivatedAbility): boolean {
   if (ability.cost.payEnergy !== undefined) return false;
   if (ability.cost.discardHand === true) return false;
   if (ability.cost.returnLandSubtypeToHand !== undefined) return false;
+  if (ability.cost.putCardFromHandOnTopOfLibrary === true) return false;
   if (ability.cost.putCounterOnSelf !== undefined) return false;
   if (ability.cost.exertSelf === true) return false;
   if (ability.cost.untapSelf === true) return false;
@@ -968,6 +969,7 @@ function triggeredManaBonusesFor(
         event.chosenColorMana !== true ||
         (producedColor !== undefined &&
           lookupObject(state.objects, permanentOid)?.chosenColors?.includes(producedColor as Color) === true);
+      const matchesColorlessMana = event.colorlessMana !== true || producedColor === 'C';
       const matchesSameNameAsExiled =
         event.sameNameAsLinkedExile !== true ||
         (lookupObject(state.objects, permanentOid)?.linkedExile?.some((ref) => {
@@ -985,6 +987,7 @@ function triggeredManaBonusesFor(
         !matchesOrSubtypes ||
         !matchesBasic ||
         !matchesChosenMana ||
+        !matchesColorlessMana ||
         !matchesSameNameAsExiled
       ) {
         continue;
@@ -1092,7 +1095,7 @@ export function executePaymentWithSpentColors(
   spell?: Card,
   flashbackFromGraveyard = false,
   kicked = false,
-): { readonly trace: Trace; readonly spentColors: readonly Color[] } {
+): { readonly trace: Trace; readonly spentColors: readonly Color[]; readonly spentColorless: number } {
   let current = trace;
   for (const [index, oid] of plan.taps.entries()) {
     const color = plan.produces[index];
@@ -1137,7 +1140,17 @@ export function executePaymentWithSpentColors(
   );
   const poolAfter = playerOf(after.state, player).pool;
   const spentColors = COLORS.filter((color) => poolBefore[color] > poolAfter[color]);
-  return { trace: after, spentColors };
+  const restrictedCBefore = (poolBefore.restrictedMana ?? [])
+    .filter((entry) => entry.color === 'C')
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  const restrictedCAfter = (poolAfter.restrictedMana ?? [])
+    .filter((entry) => entry.color === 'C')
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  const spentColorless =
+    Math.max(0, poolBefore.C - poolAfter.C) +
+    Math.max(0, (poolBefore.hasteC ?? 0) - (poolAfter.hasteC ?? 0)) +
+    Math.max(0, restrictedCBefore - restrictedCAfter);
+  return { trace: after, spentColors, spentColorless };
 }
 
 export function executePayment(

@@ -108,10 +108,13 @@ function pairError(
   const expected = expectedGroup(selectionEffect.target);
   if (expected === null) return 'the ordinary target has no supported structured Overload cohort';
   if (overloaded.target?.kind !== 'noTarget') return 'the overloaded replacement must use noTarget';
+  const scopeMatches =
+    'scope' in overloaded &&
+    (overloaded.scope === expected.scope ||
+      (expected.scope === 'permanentsYouDontControl' && overloaded.scope === 'permanentsOpponentsControl'));
   if (
-    !('scope' in overloaded) ||
+    !scopeMatches ||
     !('scopeFilter' in overloaded) ||
-    overloaded.scope !== expected.scope ||
     canonicalJson(overloaded.scopeFilter) !== canonicalJson(expected.filter)
   ) {
     return 'the overloaded scope and filter must be the exact cohort denoted by the ordinary target';

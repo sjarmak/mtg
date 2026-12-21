@@ -38,7 +38,10 @@ export function blocksLayerWalkSkip(card: Card): boolean {
             ability.rule === 'creaturesYouControlPlusOnePerCommanderCast' ||
             ability.rule === 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch' ||
             ability.rule === 'treasuresYouControlAddTwoMana' ||
-            ability.rule === 'creatureTokensYouControlHaveTapAddAnyColor')) ||
+            ability.rule === 'creatureTokensYouControlHaveTapAddAnyColor' ||
+            ability.rule === 'crownOfConvergenceTopCreatureBuff' ||
+            ability.rule === 'commanderCreaturesYouControlGetPlusTwoAndHaste' ||
+            ability.rule === 'controlledCreaturesWithDivinityCounterHaveIndestructible')) ||
         (ability.kind === 'static' &&
           (ability.modification.kind === 'addSubtype' ||
             ability.modification.kind === 'addChosenBasicLandType' ||

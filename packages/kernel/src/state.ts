@@ -433,6 +433,8 @@ export interface GameObject {
   readonly noManaSpentToCast?: true;
   /** CR 700.13: total mana spent to cast this spell (Expend tracking). */
   readonly spellManaSpent?: number;
+  /** Colorless mana ({C}) spent to cast this spell (e.g. Desecrate Reality Adamant). */
+  readonly colorlessManaSpent?: number;
   /** CR 603.6a: true if this permanent entered the battlefield tapped. */
   readonly enteredTapped?: true;
   /** CR 603.10: last-known counters on a permanent immediately before leaving the battlefield. */
@@ -2142,6 +2144,42 @@ export interface PendingResolutionChoice extends PendingResolutionContinuation {
         readonly kind: 'wave4Choice';
         readonly subkind: 'mayDraw';
         readonly player: PlayerId;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'defendingPlayerExile';
+        readonly player: PlayerId;
+        readonly remaining: number;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'desecrateRealityReturn';
+        readonly controller: PlayerId;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'oblivionSowerExileLand';
+        readonly controller: PlayerId;
+        readonly targetPlayer: PlayerId;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'omarthisMayCounter';
+        readonly sourceOid: ObjectId;
+        readonly controller: PlayerId;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'kheruHandExile';
+        readonly sourceOid: ObjectId;
+        readonly player: PlayerId;
+      }
+    | {
+        readonly kind: 'wave5Choice';
+        readonly subkind: 'newBloodReplaceSubtype';
+        readonly sourceOid: ObjectId;
+        readonly targetOid: ObjectId;
+        readonly toSubtype: string;
       };
 }
 
@@ -2755,6 +2793,24 @@ export interface TurnState {
     readonly oid: ObjectId;
     readonly incarnation: number;
   }[];
+  /** Creatures whose combat damage is prevented for the rest of this turn (Boros Fury-Shield). */
+  readonly preventCombatDamageFromCreaturesThisTurn?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Players who prevent all damage dealt by creatures this turn and gain that much life (Chant of Vitu-Ghazi). */
+  readonly preventAllCreatureDamageGainLifeThisTurn?: readonly PlayerId[];
+  /** Creatures watched by Gaze of the Gorgon for end-of-combat destruction of combat partners. */
+  readonly gazeOfTheGorgonEndOfCombat?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Player who chooses which creatures attack this turn (Master Warcraft). */
+  readonly attackDeclarationAuthority?: PlayerId;
+  /** Player who chooses which creatures block this turn and how (Master Warcraft). */
+  readonly blockDeclarationAuthority?: PlayerId;
+  /** Players can't search libraries this turn (Shadow of Doubt). */
+  readonly playersCantSearchLibrariesThisTurn?: true;
   /** Sources whose damage to a specific player is prevented for the rest of this turn (Auriok Replica). */
   readonly preventDamageFromSourceToPlayerThisTurn?: readonly {
     readonly sourceOid: ObjectId;
@@ -2820,6 +2876,8 @@ export interface TurnState {
   readonly lifeGainedThisTurn?: readonly [number, number];
   /** CR 700.13: cumulative mana spent to cast spells by each seat this turn (Expend). */
   readonly manaSpentOnSpellsThisTurn?: readonly [number, number];
+  /** Source permanent OIDs whose once-each-turn {0} colorless-from-hand permission was used this turn (Darksteel Monolith). */
+  readonly freeColorlessSpellUsedSourceOids?: readonly ObjectId[];
   /** Whether an artifact entered the battlefield under each seat's control this turn. */
   readonly artifactEnteredThisTurn?: readonly [boolean, boolean];
   /** Whether a card left each seat's graveyard this turn. */
@@ -3112,6 +3170,8 @@ export interface TurnState {
   readonly playersCantGainLifeThisTurn?: true;
   /** CR 101.2 / Atarka's Command: specific players who can't gain life this turn. */
   readonly cantGainLifePlayersThisTurn?: readonly PlayerId[];
+  /** CR 603.2 / Scythecat Cub: landfall trigger resolution counts per source incarnation this turn. */
+  readonly scythecatLandfallCountsThisTurn?: Readonly<Record<string, number>>;
   /** CR 702.11c / Lazotep Plating: specific players who have hexproof until end of turn. */
   readonly hexproofPlayersThisTurn?: readonly PlayerId[];
   /** CR 615 / Hindervines: prevent combat damage this turn by creatures without this counter. */
@@ -3937,6 +3997,21 @@ export interface GameState {
     readonly incarnation: number;
     readonly controller: PlayerId;
   }[];
+  /** CR 702.16j / CR 119.8 / Teferi's Protection: players whose life total can't change and who have protection from everything until their next turn. */
+  readonly teferisProtectionUntilNextTurn?: readonly PlayerId[];
+  /** CR 702.26: permanents phased out until their controller's next untap step. */
+  readonly phasedOutPermanents?: readonly {
+    readonly oid: ObjectId;
+    readonly controller: PlayerId;
+  }[];
+  /** Ugin, the Ineffable: return exiled card to hand when its linked Spirit token leaves the battlefield. */
+  readonly delayedReturnExiledCardOnTokenLeave?: readonly {
+    readonly tokenOid: ObjectId;
+    readonly tokenIncarnation: number;
+    readonly exiledOid: ObjectId;
+    readonly exiledIncarnation: number;
+    readonly controller: PlayerId;
+  }[];
   /** Players who have cast at least one spell this game (Once Upon a Time). */
   readonly playersWhoCastSpellThisGame?: readonly PlayerId[];
   /** Delayed end-step counters on permanents (Foe-Razer Regent). */
@@ -3965,6 +4040,15 @@ export interface GameState {
     readonly player: PlayerId;
     readonly baseCount: number;
   }[];
+  /** CR 101.2 / Screaming Nemesis: players who can't gain life for the rest of the game. */
+  readonly cantGainLifePlayersForGame?: readonly PlayerId[];
+  /** CR 603.7 / Memory Jar: exiled hands returning at the beginning of the next end step. */
+  readonly memoryJarEndStepReturns?: readonly {
+    readonly player: PlayerId;
+    readonly oids: readonly ObjectId[];
+  }[];
+  /** CR 114 / Tezzeret, Cruel Captain: emblems animating an artifact at beginning of combat. */
+  readonly tezzeretCombatRobotEmblems?: readonly PlayerId[];
   /** CR 114 / Dack Fayden: emblems gaining control of permanents targeted by your spells. */
   readonly spellTargetStealEmblems?: readonly PlayerId[];
   /** CR 114 / Lolth, Spider Queen: emblems setting an opponent's combat-damage turn life-loss floor. */

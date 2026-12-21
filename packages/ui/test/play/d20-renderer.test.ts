@@ -57,4 +57,69 @@ describe('d20 3D renderer geometry and motion', () => {
       }
     }
   });
+
+  it('travels monotonically across the felt with damped hops and zero angular lolling', () => {
+    for (const tint of ['purple', 'pink'] as const) {
+      const start = d20PoseAt(0, 12, tint);
+      expect(start.height).toBe(0);
+      expect(Math.hypot(start.offsetX, start.offsetY)).toBeGreaterThan(0.15);
+
+      let prevTravel = Math.hypot(start.offsetX, start.offsetY);
+      let prevForward = 0;
+      let prevStepAxis: readonly [number, number, number] | undefined;
+      let maxHeight = 0;
+
+      for (let i = 1; i <= 20; i += 1) {
+        const u = i / 20;
+        const prevPose = d20PoseAt((i - 1) / 20, 12, tint);
+        const pose = d20PoseAt(u, 12, tint);
+        const travel = Math.hypot(pose.offsetX, pose.offsetY);
+        expect(travel).toBeLessThanOrEqual(prevTravel + 1e-12);
+        prevTravel = travel;
+        maxHeight = Math.max(maxHeight, pose.height);
+
+        // Verify every frame steps in the exact same roll direction (zero angular lolling).
+        const [ax, ay, az, aw] = prevPose.rotation;
+        const [bx, by, bz, bw] = pose.rotation;
+        // delta = b * conj(a)
+        const dx = -ax * bw + aw * bx - az * by + ay * bz;
+        const dy = -ay * bw + az * bx + aw * by - ax * bz;
+        const dz = -az * bw - ay * bx + ax * by + aw * bz;
+        const dw = aw * bw + ax * bx + ay * by + az * bz;
+        const sign = dw >= 0 ? 1 : -1;
+        const mag = Math.hypot(dx, dy, dz);
+        if (mag > 1e-6) {
+          const axis: readonly [number, number, number] = [
+            (dx * sign) / mag,
+            (dy * sign) / mag,
+            (dz * sign) / mag,
+          ];
+          if (prevStepAxis !== undefined) {
+            const axisDot = axis[0] * prevStepAxis[0] + axis[1] * prevStepAxis[1] + axis[2] * prevStepAxis[2];
+            expect(axisDot).toBeGreaterThan(0.9999);
+          }
+          prevStepAxis = axis;
+        }
+
+        // During the final half-turn settle (`u >= 0.45`), quaternion alignment increases monotonically to 1.
+        const target = d20PoseAt(1, 12, tint).rotation;
+        const dotTarget = Math.abs(
+          pose.rotation[0] * target[0] +
+            pose.rotation[1] * target[1] +
+            pose.rotation[2] * target[2] +
+            pose.rotation[3] * target[3],
+        );
+        if (u >= 0.45) {
+          expect(dotTarget).toBeGreaterThanOrEqual(prevForward - 1e-12);
+          prevForward = dotTarget;
+        }
+      }
+
+      const end = d20PoseAt(1, 12, tint);
+      expect(maxHeight).toBeGreaterThan(0.7);
+      expect(end.offsetX).toBe(0);
+      expect(end.offsetY).toBe(0);
+      expect(end.height).toBe(0);
+    }
+  });
 });

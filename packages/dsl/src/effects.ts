@@ -5368,27 +5368,31 @@ export type TargetedEffect =
   | (Extract<Effect, { kind: 'selectFromTopLibrary' }> & { readonly target: TargetSpec });
 
 /** Effects whose target is a stack entry rather than a TargetSpec. */
-export type SpellTargetEffect = EffectOf<
-  | 'counterSpell'
-  | 'changeSpellTargets'
-  | 'copySpell'
-  | 'changeTargetToSelf'
-  | 'counterSpellMayCastSharingCardTypeFromHandFree'
-  | 'counterTargetSpellExileWithSuspend'
-  | 'changeSingleTargetSpellTarget'
-  | 'counterSpellOrAbilityTargetingYouOrControlledCreature'
-  | 'counterAbility'
-  | 'returnSpellToHand'
-  | 'dealDamageToSpellControllerEqualToManaValue'
-  | 'counterSpellUnlessPayGraveyardCount'
-  | 'counterSpellIfManaValueEqualsX'
-  | 'counterAbilityFiltered'
-  | 'counterSpellUnlessDynamicToll'
-  | 'conditionalCounterSpell'
-  | 'counterSpellUnlessPenalty'
-  | 'counterSpellAndSurgicalSameName'
-  | 'counterSpellToLibraryTop'
->;
+export type SpellTargetEffect =
+  | EffectOf<
+      | 'counterSpell'
+      | 'changeSpellTargets'
+      | 'copySpell'
+      | 'changeTargetToSelf'
+      | 'counterSpellMayCastSharingCardTypeFromHandFree'
+      | 'counterTargetSpellExileWithSuspend'
+      | 'changeSingleTargetSpellTarget'
+      | 'counterSpellOrAbilityTargetingYouOrControlledCreature'
+      | 'counterAbility'
+      | 'returnSpellToHand'
+      | 'dealDamageToSpellControllerEqualToManaValue'
+      | 'counterSpellUnlessPayGraveyardCount'
+      | 'counterSpellIfManaValueEqualsX'
+      | 'counterAbilityFiltered'
+      | 'counterSpellUnlessDynamicToll'
+      | 'conditionalCounterSpell'
+      | 'counterSpellUnlessPenalty'
+      | 'counterSpellAndSurgicalSameName'
+      | 'counterSpellToLibraryTop'
+    >
+  | (EffectOf<'pareto44aRavnicaAction'> & {
+      readonly mode: 'induceParanoia' | 'rerouteActivatedAbility';
+    });
 
 /** Runtime guard for the targeted subset; keeps validators free of casts. */
 export function hasTarget(effect: Effect): effect is TargetedEffect {
@@ -5451,7 +5455,9 @@ export function isSpellTargetEffect(effect: Effect): effect is SpellTargetEffect
     effect.kind === 'conditionalCounterSpell' ||
     effect.kind === 'counterSpellUnlessPenalty' ||
     effect.kind === 'counterSpellAndSurgicalSameName' ||
-    effect.kind === 'counterSpellToLibraryTop'
+    effect.kind === 'counterSpellToLibraryTop' ||
+    (effect.kind === 'pareto44aRavnicaAction' &&
+      (effect.mode === 'induceParanoia' || effect.mode === 'rerouteActivatedAbility'))
   );
 }
 

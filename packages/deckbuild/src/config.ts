@@ -1300,6 +1300,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   beginningOfEndStep: 5.416, // derived = 2 x beginningOfYourEndStep
   selfBecomesMonstrous: 1,
   selfMutates: 1,
+  selfPutIntoHandFromGraveyard: 1,
   selfBecomesRenowned: 1,
   controlledCreatureBecomesRenowned: 1,
   // The only guess left. No card in the flagship prints it, so no pass has a

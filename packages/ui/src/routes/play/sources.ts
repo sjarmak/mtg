@@ -41,6 +41,13 @@ export type PlaySource =
       readonly origin: SetOrigin;
       readonly artUrl?: string;
     }
+  | {
+      readonly kind: 'native-cube';
+      readonly stem: `cube:${string}`;
+      readonly cubeId: string;
+      readonly name: string;
+      readonly origin: SetOrigin;
+    }
   | { readonly kind: 'cube'; readonly stem: typeof LEGACY_CUBE_FORMAT; readonly name: string };
 
 /** How a printed format is addressed; `../printed/use-printed-format.ts` parses the same. */
@@ -66,6 +73,11 @@ export interface StagedSources {
   readonly localCommander?: boolean | string;
   readonly compiledMomir?: string;
   readonly battleBoxes?: readonly { readonly stem: BattleBoxPresetId; readonly name: string }[];
+  readonly nativeCubes?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly origin: SetOrigin;
+  }[];
   /** Omits all Forge-backed sources, Legacy Cube, and Forge-only formats for external DSL-only builds. */
   readonly nativeOnly?: boolean;
 }
@@ -202,7 +214,17 @@ export function playSources(sub: PlayFormat, staged: StagedSources): readonly Pl
     ).map((row) => printedSource(row, undefined, nativeConstructedStems.has(row.id.toLocaleLowerCase())));
     return [...kernel, ...printed];
   }
-  if (staged.nativeOnly === true) return kernel;
+  const nativeCubes: readonly PlaySource[] =
+    sub === 'draft' || sub === 'sealed'
+      ? (staged.nativeCubes ?? []).map((entry): PlaySource => ({
+          kind: 'native-cube',
+          stem: `cube:${entry.id}`,
+          cubeId: entry.id,
+          name: entry.name,
+          origin: entry.origin,
+        }))
+      : [];
+  if (staged.nativeOnly === true) return [...kernel, ...nativeCubes];
   const limited = orderPrintedFormats(staged.printed.filter((row) => printedKind(row) === 'limited'));
   const unavailableReason =
     sub === 'draft' ? PRINTED_DRAFT_UNAVAILABLE_REASON : PRINTED_SEALED_UNAVAILABLE_REASON;
@@ -218,7 +240,11 @@ export function playSources(sub: PlayFormat, staged: StagedSources): readonly Pl
     sub === 'draft' && staged.cube
       ? [{ kind: 'cube', stem: LEGACY_CUBE_FORMAT, name: CUBE_SOURCE_NAME }]
       : [];
-  return [...kernel, ...printed, ...cube];
+  const filteredNativeCubes =
+    sub === 'draft' && staged.cube
+      ? nativeCubes.filter((entry) => entry.kind !== 'native-cube' || entry.cubeId !== LEGACY_CUBE_FORMAT)
+      : nativeCubes;
+  return [...kernel, ...printed, ...cube, ...filteredNativeCubes];
 }
 
 /** The two sources a Forge table over the network is seated for. */
@@ -246,6 +272,8 @@ export function forgeFormatId(source: ForgeSource): string {
 function listed(stem: string, sources: readonly PlaySource[]): PlaySource | null {
   const exact = sources.find((source) => source.stem === stem);
   if (exact !== undefined) return exact;
+  const byCubeId = sources.find((source) => source.kind === 'native-cube' && source.cubeId === stem);
+  if (byCubeId !== undefined) return byCubeId;
   const format = stem.startsWith(PRINTED_PREFIX) ? stem.split(':').slice(0, 2).join(':') : null;
   return format === null ? null : (sources.find((source) => source.stem === format) ?? null);
 }

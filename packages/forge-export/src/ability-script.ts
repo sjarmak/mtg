@@ -646,6 +646,19 @@ function staticPlayerRuleScript(
     case 'creatureTokensYouControlHaveTapAddAnyColor':
     case 'permanentEtbTriggersAdditionalTime':
     case 'chosenNameSpellsYouCastCostTwoLess':
+    case 'creaturesCantAttackYou':
+    case 'nonmanaActivatedAbilitiesCostTwoMore':
+    case 'doubleEffectCountersOnControlledPermanents':
+    case 'creatureSpellsMayPayExtraManaForCounters':
+    case 'crownOfConvergenceTopCreatureBuff':
+    case 'opponentsCantCastSameNameAsCardExiledWithSource':
+    case 'onceEachTurnMayPayZeroForColorlessSpellFromHand':
+    case 'castArtifactAndColorlessSpellsFromTopOfLibrary':
+    case 'castColorlessSpellsAsThoughFlash':
+    case 'colorlessSpellsYouCastCostTwoLess':
+    case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
+    case 'lookAtAndPlayCardsExiledWithSource':
+    case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
       return {
         ok: false,
         rejections: [
@@ -1439,6 +1452,11 @@ function modificationParams(
     case 'animateSelfDuringYourTurn':
     case 'preventAllDamageToSelfDuringYourTurn':
     case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+    case 'halveAllDamageRoundedDown':
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+    case 'preventDamageFromSelfToRedCreatures':
+    case 'damageToSelfBecomesPlusOneCounters':
+    case 'selfCombatDamageToPlayerCountersAndMill':
       return {
         ok: false,
         rejections: [
@@ -1965,9 +1983,11 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     case 'wasForetold':
     case 'castFromExile':
     case 'controlsCommander':
+    case 'controlSameNameLandsAtLeast':
     case 'descendedThisTurn':
     case 'opponentDiscardedThisTurn':
     case 'sourceIsSaddled':
+    case 'beforeAttackersDeclared':
     case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
@@ -2529,7 +2549,7 @@ function stateTriggerScript(
       rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'a state trigger carries no effect')],
     };
   }
-  if (ability.condition.kind === 'selfLoyaltyAtMost') {
+  if (ability.condition.kind === 'selfLoyaltyAtMost' || ability.condition.kind === 'selfCountersAtLeast') {
     return {
       ok: false,
       rejections: [
@@ -2537,7 +2557,7 @@ function stateTriggerScript(
           'UNMAPPED_EFFECT_KIND',
           cardId,
           `${path}.condition`,
-          'selfLoyaltyAtMost state trigger has no Forge mapping',
+          `${ability.condition.kind} state trigger has no Forge mapping`,
         ),
       ],
     };

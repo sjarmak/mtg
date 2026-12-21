@@ -1015,6 +1015,7 @@ export const ExertOnAttackAbilitySchema = z.strictObject({
 export const STATE_TRIGGER_CONDITIONS = [
   'controllerControlsNoPermanentWithCounter',
   'selfLoyaltyAtMost',
+  'selfCountersAtLeast',
 ] as const;
 
 /** A CR 603.8 trigger that watches current state instead of a game event. */
@@ -1026,6 +1027,11 @@ export const StateTriggerConditionSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal(STATE_TRIGGER_CONDITIONS[1]),
     count: z.int().min(0).max(20),
+  }),
+  z.strictObject({
+    kind: z.literal(STATE_TRIGGER_CONDITIONS[2]),
+    counter: CounterKindSchema,
+    count: z.int().min(1).max(20),
   }),
 ]);
 

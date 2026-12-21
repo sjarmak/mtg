@@ -428,6 +428,8 @@ export const ActivationCostSchema = z.strictObject({
   discardHand: z.literal(true).optional(),
   /** Return the source permanent to its owner's hand as an activation cost. */
   returnSelfToOwnerHand: z.literal(true).optional(),
+  /** Put a card from your hand on top of your library as an activation cost (e.g. Leashling). */
+  putCardFromHandOnTopOfLibrary: z.literal(true).optional(),
   /** CR 602.2 / Back from the Brink: exile a creature card from your graveyard and pay its mana cost. */
   exileCreatureFromGraveyardAndPayManaCost: z.literal(true).optional(),
   /** Return a controlled land with this basic land subtype to its owner's hand (e.g. Scryb Ranger). */
@@ -2087,6 +2089,31 @@ export const ExileNoncastNontokenCreaturesModificationSchema = z.strictObject({
   kind: z.literal('exileNoncastNontokenCreatures'),
 });
 
+/** CR 614.1a / Ghosts of the Innocent: if a source would deal damage to a permanent or player, it deals half rounded down instead. */
+export const HalveAllDamageRoundedDownModificationSchema = z.strictObject({
+  kind: z.literal('halveAllDamageRoundedDown'),
+});
+
+/** CR 615 / Light of Sanction: prevent all damage that would be dealt to creatures you control by sources you control. */
+export const PreventDamageToControlledCreaturesFromControlledSourcesModificationSchema = z.strictObject({
+  kind: z.literal('preventDamageToControlledCreaturesFromControlledSources'),
+});
+
+/** CR 615 / Indentured Oaf: prevent all damage that this creature would deal to red creatures. */
+export const PreventDamageFromSelfToRedCreaturesModificationSchema = z.strictObject({
+  kind: z.literal('preventDamageFromSelfToRedCreatures'),
+});
+
+/** CR 614.1a / Phytohydra: if damage would be dealt to this creature, put that many +1/+1 counters on it instead. */
+export const DamageToSelfBecomesPlusOneCountersModificationSchema = z.strictObject({
+  kind: z.literal('damageToSelfBecomesPlusOneCounters'),
+});
+
+/** CR 614.1a / Szadek, Lord of Secrets: if this creature would deal combat damage to a player, instead put that many +1/+1 counters on it and that player mills that many cards. */
+export const SelfCombatDamageToPlayerCountersAndMillModificationSchema = z.strictObject({
+  kind: z.literal('selfCombatDamageToPlayerCountersAndMill'),
+});
+
 export const StaticModificationSchema = z.discriminatedUnion('kind', [
   StatBonusModificationSchema,
   GrantAnyKeywordModificationSchema,
@@ -2195,6 +2222,11 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   AnimateSelfDuringYourTurnModificationSchema,
   PreventAllDamageToSelfDuringYourTurnModificationSchema,
   CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema,
+  HalveAllDamageRoundedDownModificationSchema,
+  PreventDamageToControlledCreaturesFromControlledSourcesModificationSchema,
+  PreventDamageFromSelfToRedCreaturesModificationSchema,
+  DamageToSelfBecomesPlusOneCountersModificationSchema,
+  SelfCombatDamageToPlayerCountersAndMillModificationSchema,
 ]);
 
 export type StaticModification = z.infer<typeof StaticModificationSchema>;

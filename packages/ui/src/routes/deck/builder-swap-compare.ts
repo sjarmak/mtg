@@ -135,6 +135,13 @@ export function dslSwapCompare(props: DslSwapCompareProps): ReactElement {
   }
 
   const landsOffset = props.deck.spells.length;
+  const chosenNonbasicCounts = new Map<string, number>();
+  for (const poolIndex of props.build.chosen) {
+    const card = props.build.pool[poolIndex];
+    if (card !== undefined && isLand(card) && card.basicLandType === undefined) {
+      chosenNonbasicCounts.set(card.id, (chosenNonbasicCounts.get(card.id) ?? 0) + 1);
+    }
+  }
   const retainedNames = new Set<string>();
   const retainedCounts = new Map<string, number>();
   const basicFirstSlot = new Map<Color, number>();
@@ -146,6 +153,11 @@ export function dslSwapCompare(props: DslSwapCompareProps): ReactElement {
       const color = BASIC_LAND_COLOR[land.basicLandType];
       if (!basicFirstSlot.has(color)) basicFirstSlot.set(color, landsOffset + j);
     } else {
+      const chosenCopies = chosenNonbasicCounts.get(land.id) ?? 0;
+      if (chosenCopies > 0) {
+        chosenNonbasicCounts.set(land.id, chosenCopies - 1);
+        continue;
+      }
       retainedCounts.set(land.id, (retainedCounts.get(land.id) ?? 0) + 1);
       if (!retainedNames.has(land.id)) {
         retainedNames.add(land.id);

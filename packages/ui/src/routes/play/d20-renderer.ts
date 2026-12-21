@@ -1,8 +1,10 @@
 /**
  * Real-time 3D faceted d20 geometry and Canvas2D renderer for the opening roll.
- * Matches the original faceted icosahedron shading and single-curve deceleration
- * (`2π * turns * r^1.8 + tilt * r`), while rendering live at 60/120 fps so the
- * predetermined rolled face lands upright with no blank-frame swap or blink.
+ * Models physical tabletop roll kinematics: a die tossed forward across felt
+ * on a single rolling axis perpendicular to travel, with three damped gravity
+ * bounces and a height-responsive cast shadow so the predetermined rolled face
+ * tumbles naturally onto the table and settles flat with zero back-and-forth
+ * precession ("lolling").
  */
 
 export type DieTint = 'purple' | 'pink';
@@ -21,6 +23,12 @@ export interface D20Face {
 
 export interface D20Pose {
   readonly rotation: Quat;
+  /** Horizontal table offset from settled rest position, in canvas-size fractions. */
+  readonly offsetX: number;
+  /** Vertical table offset from settled rest position, in canvas-size fractions. */
+  readonly offsetY: number;
+  /** Normalized bounce elevation above the felt (`0` on the table, `1` at peak hop). */
+  readonly height: number;
   readonly settled: boolean;
 }
 
@@ -31,6 +39,8 @@ export interface D20CanvasContext {
   beginPath(): void;
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
+  arc?(x: number, y: number, radius: number, startAngle: number, endAngle: number): void;
+  scale?(x: number, y: number): void;
   closePath(): void;
   fill(): void;
   stroke(): void;
@@ -49,31 +59,29 @@ export interface D20CanvasContext {
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const CAMERA_Z = 14;
+const BASE_PROJECTION_SCALE = 0.178;
 const LIGHT_DIR = unit([-0.45, -0.65, 0.7]);
 const WORLD_PER_FONT_PX = 0.00728;
 const EPS = 0.01;
+const TOTAL_ROLL_RADIANS = 3 * Math.PI; // 1.5 forward turns: back-hidden at u=0, flat on face at u=1
 
 interface DiePalette {
   readonly base: readonly [number, number, number];
   readonly ink: string;
-  readonly turns: Vec3;
-  readonly tilt: Vec3;
+  /** Normalized start offset on the table (travels monotonically to `(0, 0)`). */
+  readonly startOffset: readonly [number, number];
 }
 
-// Exact base palettes and deceleration curves from render-opening-dice.py,
-// with a half-turn on Y so the rolled face starts hidden on the back before rolling.
 const PALETTES: Record<DieTint, DiePalette> = {
   pink: {
     base: [76, 88, 98],
     ink: 'rgb(244, 240, 232)',
-    turns: [1, -1.5, 1],
-    tilt: [0.56, 0.43, -0.19],
+    startOffset: [0.19, -0.13],
   },
   purple: {
     base: [196, 188, 171],
     ink: 'rgb(31, 34, 37)',
-    turns: [-1, 1.5, -1],
-    tilt: [-0.44, 0.63, 0.22],
+    startOffset: [-0.19, 0.13],
   },
 };
 
@@ -234,19 +242,6 @@ function mulQuat(a: Quat, b: Quat): Quat {
   ];
 }
 
-function eulerXYZToQuat(rx: number, ry: number, rz: number): Quat {
-  const cx = Math.cos(rx / 2);
-  const sx = Math.sin(rx / 2);
-  const cy = Math.cos(ry / 2);
-  const sy = Math.sin(ry / 2);
-  const cz = Math.cos(rz / 2);
-  const sz = Math.sin(rz / 2);
-  const qx: Quat = [sx, 0, 0, cx];
-  const qy: Quat = [0, sy, 0, cy];
-  const qz: Quat = [0, 0, sz, cz];
-  return normalizeQuat(mulQuat(qz, mulQuat(qy, qx)));
-}
-
 export function rotateByQuat(p: Vec3, q: Quat): Vec3 {
   const [qx, qy, qz, qw] = q;
   const [px, py, pz] = p;
@@ -264,11 +259,35 @@ const TARGET_QUATS: ReadonlyMap<number, Quat> = new Map(
   D20_FACES_GEOMETRY.map((face) => [face.value, mat3ToQuat(face.right, face.down, face.normal)]),
 );
 
+function axisAngleToQuat(axis: Vec3, angle: number): Quat {
+  const n = unit(axis);
+  const half = angle / 2;
+  const s = Math.sin(half);
+  return [n[0] * s, n[1] * s, n[2] * s, Math.cos(half)];
+}
+
+/** Three-hop damped parabolic gravity curve ending in a felt roll (`0.84..1.0`). */
+function bounceHeightAt(u: number): number {
+  if (u <= 0 || u >= 0.84) return 0;
+  if (u < 0.42) {
+    const local = u / 0.42;
+    return 4 * local * (1 - local);
+  }
+  if (u < 0.68) {
+    const local = (u - 0.42) / 0.26;
+    return 0.34 * 4 * local * (1 - local);
+  }
+  const local = (u - 0.68) / 0.16;
+  return 0.1 * 4 * local * (1 - local);
+}
+
 /**
- * Compute the 3D pose of a die at normalized roll progress `progress` in [0, 1].
- * Uses a single uninterrupted deceleration curve (`2π * turns * r^1.8 + tilt * r`)
- * around the target face's rest frame, starting with the rolled face hidden on the
- * back at `progress === 0` and gliding flat onto `value` at `progress === 1`.
+ * Compute the 3D pose of a die at normalized roll progress `progress` in `[0, 1]`.
+ *
+ * Models tabletop throw physics: monotonic travel into rest, three damped
+ * gravity hops, and rotation around a single roll axis perpendicular to the
+ * path of motion (with felt-friction deceleration so the face settles flat onto
+ * `value` with zero back-and-forth "lolling").
  */
 export function d20PoseAt(progress: number, value: number, tint: DieTint): D20Pose {
   const palette = PALETTES[tint];
@@ -277,17 +296,22 @@ export function d20PoseAt(progress: number, value: number, tint: DieTint): D20Po
 
   const u = clamp(progress, 0, 1);
   if (u >= 1) {
-    return { rotation: endQuat, settled: true };
+    return { rotation: endQuat, offsetX: 0, offsetY: 0, height: 0, settled: true };
   }
 
   const remaining = 1 - u;
-  const spinEase = Math.pow(remaining, 1.8);
-  const ax = 2 * Math.PI * palette.turns[0] * spinEase + palette.tilt[0] * remaining;
-  const ay = 2 * Math.PI * palette.turns[1] * spinEase + palette.tilt[1] * remaining;
-  const az = 2 * Math.PI * palette.turns[2] * spinEase + palette.tilt[2] * remaining;
+  const travelEase = Math.pow(remaining, 2.25);
+  const spinEase = Math.pow(remaining, 2.05);
 
-  const rotation = normalizeQuat(mulQuat(eulerXYZToQuat(ax, ay, az), endQuat));
-  return { rotation, settled: false };
+  const [sx, sy] = palette.startOffset;
+  const offsetX = sx * travelEase;
+  const offsetY = sy * travelEase;
+  const height = bounceHeightAt(u);
+
+  // Direction of tabletop travel is `(-sx, -sy)`; roll forward around `dir × Z_up` = `(-sy, sx, 0)`.
+  const rollAxis = unit([-sy, sx, 0]);
+  const rotation = normalizeQuat(mulQuat(axisAngleToQuat(rollAxis, TOTAL_ROLL_RADIANS * spinEase), endQuat));
+  return { rotation, offsetX, offsetY, height, settled: false };
 }
 
 /** Return the face number currently pointing closest to the camera for a given pose. */
@@ -304,9 +328,28 @@ export function frontMostFaceValue(rotation: Quat): number {
   return bestValue;
 }
 
-function projectPoint(p: Vec3, cx: number, cy: number, size: number): readonly [number, number] {
-  const factor = (size * 0.215 * CAMERA_Z) / (CAMERA_Z - p[2]);
+function projectPoint(p: Vec3, cx: number, cy: number, size: number, height = 0): readonly [number, number] {
+  const liftedCameraZ = CAMERA_Z - height * 2.1;
+  const factor = (size * BASE_PROJECTION_SCALE * CAMERA_Z) / (liftedCameraZ - p[2]);
   return [cx + p[0] * factor, cy + p[1] * factor];
+}
+
+function drawTableShadow(ctx: D20CanvasContext, cx: number, cy: number, size: number, height: number): void {
+  if (ctx.arc === undefined || ctx.scale === undefined) return;
+  const rx = size * BASE_PROJECTION_SCALE * (1.26 + height * 0.28);
+  const ry = rx * 0.52;
+  const sx = cx + size * (0.015 + height * 0.055);
+  const sy = cy + size * BASE_PROJECTION_SCALE * 1.15 + size * height * 0.07;
+  const alpha = clamp(0.32 - height * 0.14, 0.14, 0.34);
+
+  ctx.save();
+  ctx.transform(1, 0, 0, ry / rx, sx, sy);
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = `rgba(10, 12, 16, ${alpha.toFixed(3)})`;
+  ctx.fill();
+  ctx.restore();
 }
 
 function rgbString(r: number, g: number, b: number): string {
@@ -327,8 +370,10 @@ export function drawD20Frame(
   ctx.clearRect(0, 0, width, height);
   if (size <= 0) return frontMostFaceValue(pose.rotation);
 
-  const cx = width / 2;
-  const cy = height / 2;
+  const cx = width / 2 + pose.offsetX * size;
+  const cy = height / 2 + pose.offsetY * size - pose.height * size * 0.095;
+
+  drawTableShadow(ctx, width / 2 + pose.offsetX * size, height / 2 + pose.offsetY * size, size, pose.height);
 
   interface VisibleFace {
     readonly face: D20Face;
@@ -349,7 +394,7 @@ export function drawD20Frame(
       frontZ = normal[2];
       frontValue = face.value;
     }
-    const toCamera: Vec3 = [-center[0], -center[1], CAMERA_Z - center[2]];
+    const toCamera: Vec3 = [-center[0], -center[1], CAMERA_Z - pose.height * 2.1 - center[2]];
     if (dot(normal, toCamera) <= 0) continue;
     visible.push({
       face,
@@ -376,9 +421,9 @@ export function drawD20Frame(
     const b = Math.min(255, Math.round(palette.base[2] * light));
     const edgeColor = rgbString(r * 0.55 + 255 * 0.45, g * 0.55 + 255 * 0.45, b * 0.55 + 255 * 0.45);
 
-    const p0 = projectPoint(item.corners[0], cx, cy, size);
-    const p1 = projectPoint(item.corners[1], cx, cy, size);
-    const p2 = projectPoint(item.corners[2], cx, cy, size);
+    const p0 = projectPoint(item.corners[0], cx, cy, size, pose.height);
+    const p1 = projectPoint(item.corners[1], cx, cy, size, pose.height);
+    const p2 = projectPoint(item.corners[2], cx, cy, size, pose.height);
 
     ctx.beginPath();
     ctx.moveTo(p0[0], p0[1]);
@@ -393,9 +438,9 @@ export function drawD20Frame(
     ctx.stroke();
 
     // Project face numeral onto the exact plane of the triangle.
-    const [px, py] = projectPoint(item.center, cx, cy, size);
-    const [rx, ry] = projectPoint(add(item.center, scale(item.right, EPS)), cx, cy, size);
-    const [dx, dy] = projectPoint(add(item.center, scale(item.down, EPS)), cx, cy, size);
+    const [px, py] = projectPoint(item.center, cx, cy, size, pose.height);
+    const [rx, ry] = projectPoint(add(item.center, scale(item.right, EPS)), cx, cy, size, pose.height);
+    const [dx, dy] = projectPoint(add(item.center, scale(item.down, EPS)), cx, cy, size, pose.height);
     const ux = (rx - px) / EPS;
     const uy = (ry - py) / EPS;
     const vx = (dx - px) / EPS;

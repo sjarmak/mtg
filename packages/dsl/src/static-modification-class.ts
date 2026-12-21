@@ -126,6 +126,11 @@ export function classifyStaticModification(modification: StaticModification): St
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
     case 'preventAllDamageToSelfDuringYourTurn':
+    case 'halveAllDamageRoundedDown':
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+    case 'preventDamageFromSelfToRedCreatures':
+    case 'damageToSelfBecomesPlusOneCounters':
+    case 'selfCombatDamageToPlayerCountersAndMill':
       return 'replacement';
     case 'hasActivatedAbilitiesOfLinkedExile':
       return 'layered';

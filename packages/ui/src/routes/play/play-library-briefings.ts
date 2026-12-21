@@ -1372,11 +1372,56 @@ const COMMANDER_DRACONIC_VS_ELEMENTS: MatchupBriefing = {
   ],
 };
 
+const COMMANDER_ELDRAZI_VS_VAMPIRES: MatchupBriefing = {
+  entryId: 'commander:commander-precons',
+  documentedContext:
+    'Colorless Eldrazi ramp versus Mardu Vampire go-wide aggro in 100-card 1v1 Commander (40 starting life, command zone active).',
+  whyInteresting:
+    "Zhulodok, Void Gorger turns seven-mana colorless titans into double-cascade haymakers backed by Forsaken Monument and Ugin, the Ineffable, while Edgar Markov's Eminence floods the board with Vampire tokens to race before the Eldrazi top end takes over.",
+  decks: [
+    {
+      deckId: 'eldrazi-unbound',
+      deckLabel: 'Eldrazi Unbound (Colorless Eldrazi)',
+      keepableOpener:
+        'Keep 3 colorless lands, two pieces of early mana acceleration or cost reduction such as Sol Ring, Forsaken Monument, or Ugin, the Ineffable, and a seven-mana payoff for Zhulodok, Void Gorger.',
+      turnsOneToFour:
+        'Accelerate colorless mana aggressively, use Endless Atlas or Mystic Forge to smooth draws, and deploy Skittering Cicada or Ancient Stone Idol to blunt early Vampire attacks before chaining cascades.',
+      keyCards: [
+        'Zhulodok, Void Gorger',
+        'Forsaken Monument',
+        'Ugin, the Ineffable',
+        'Darksteel Monolith',
+        'Desecrate Reality',
+      ],
+      mistakeToAvoid:
+        'Do not tap out for a slow utility artifact when Edgar Markov can punish an empty board; hold up Desecrate Reality or All Is Dust to sweep colored threats.',
+    },
+    {
+      deckId: 'vampiric-bloodlust',
+      deckLabel: 'Vampiric Bloodlust (Mardu Vampires)',
+      keepableOpener:
+        'Keep 3 lands producing at least two Mardu colors, two cheap Vampires to trigger Edgar Markov from the command zone immediately, and either interaction or a tribal payoff like Captivating Vampire.',
+      turnsOneToFour:
+        "Curve out with one- and two-mana Vampires so Eminence builds an early army, then press damage with Bloodsworn Steward, Patron of the Vein, or Mathas, Fiend Seeker while keeping Teferi's Protection ready against sweepers.",
+      keyCards: [
+        'Edgar Markov',
+        "Teferi's Protection",
+        'Captivating Vampire',
+        'Patron of the Vein',
+        'Fell the Mighty',
+      ],
+      mistakeToAvoid:
+        "Avoid overcommitting your entire hand into All Is Dust or Ugin, the Ineffable without Teferi's Protection or Skeletal Scrying to refuel.",
+    },
+  ],
+};
+
 const COMMANDER_PAIR_BRIEFINGS: readonly MatchupBriefing[] = [
   COMMANDER_ELVEN_VS_PLUNDER,
   COMMANDER_INVENT_VS_MARDU,
   COMMANDER_UNDEAD_VS_VELOCI,
   COMMANDER_DRACONIC_VS_ELEMENTS,
+  COMMANDER_ELDRAZI_VS_VAMPIRES,
 ];
 
 const CLASSIC_LIMITED_BRIEFINGS: Readonly<Record<string, MatchupBriefing>> = {

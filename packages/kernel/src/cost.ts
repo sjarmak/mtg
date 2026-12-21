@@ -77,7 +77,7 @@ import {
 import { paintersServantAddedColors } from './families/wave21-kld-aer-helpers';
 import type { Target } from './state';
 import { availableMana, canPay } from './mana';
-import { lifeLostByOpponentsThisTurn } from './life-history';
+import { lifeGainedThisTurn, lifeLostByOpponentsThisTurn } from './life-history';
 import { devotionAmount } from './amount-evaluation';
 import { copiableCardOf } from './state';
 import type { GameState, RegisteredCostModifier } from './state';
@@ -87,6 +87,7 @@ import { bestowAuraOf } from './bestow';
 import { maySpendAnyColorForExiledCard } from './exile-casting';
 import { auraActivationCostIncreaseFor } from './attach';
 import { hasGrantedElementalEvokeFour, wave4SpellCostReduction } from './families/pareto43b-commander-wave4';
+import { wave5SpellCostReduction } from './families/pareto44c-commander-wave5';
 import {
   spellCostIncreaseAmount,
   staticPlayerRuleApplies,
@@ -229,7 +230,17 @@ function effectiveSelectedManaCost(
   extraGenericReduction = 0,
   castingOid?: ObjectId,
 ): ManaCost {
-  const resolved = resolveX(base, x ?? 0, xSymbols);
+  const resolvedBase = resolveX(base, x ?? 0, xSymbols);
+  const chorusExtra =
+    card.kind === 'creature' &&
+    !base.hasX &&
+    x !== undefined &&
+    x > 0 &&
+    staticPlayerRuleApplies(state, player, 'creatureSpellsMayPayExtraManaForCounters')
+      ? x
+      : 0;
+  const resolved =
+    chorusExtra > 0 ? { ...resolvedBase, generic: resolvedBase.generic + chorusExtra } : resolvedBase;
   // "Spend only black mana on X": the X share of the payment is that many pips of the color.
   const spent =
     base.hasX && card.xSpendColor !== undefined
@@ -370,6 +381,8 @@ function effectiveSelectedManaCost(
       reduction += self.amount * attacking;
     } else if (self.forEachAttackingCreatureAny === true) {
       reduction += self.amount * state.combat.attacks.length;
+    } else if (self.forEachLifeGainedThisTurn === true) {
+      reduction += self.amount * lifeGainedThisTurn(state, player);
     } else if (self.ifTargetsControlledSubtype !== undefined) {
       if (
         targets?.some(
@@ -475,6 +488,7 @@ function effectiveSelectedManaCost(
     }
   }
   reduction += wave4SpellCostReduction(state, player, card, castingOid);
+  reduction += wave5SpellCostReduction(state, player, card);
   const reducedColors = { ...increased };
   for (const color of coloredReduction) reducedColors[color] = Math.max(0, reducedColors[color] - 1);
   const afterReduction =
@@ -559,9 +573,13 @@ export function effectiveActivationManaCost(
       targetingTaxAmount(state, player, targets, 'ability') + auraActivationCostIncreaseFor(state, sourceOid);
     return altTax > 0 ? { ...ZERO_MANA_COST, generic: altTax } : ZERO_MANA_COST;
   }
+  const suppressionTax =
+    2 * staticPlayerRuleInstances(state, player, 'nonmanaActivatedAbilitiesCostTwoMore').length;
   const base = resolveX(ability.cost.mana, x);
   const tax =
-    targetingTaxAmount(state, player, targets, 'ability') + auraActivationCostIncreaseFor(state, sourceOid);
+    targetingTaxAmount(state, player, targets, 'ability') +
+    auraActivationCostIncreaseFor(state, sourceOid) +
+    suppressionTax;
   const taxed = tax > 0 ? { ...base, generic: base.generic + tax } : base;
   let reduction = 0;
   const self = ability.costReduction;

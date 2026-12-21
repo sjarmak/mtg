@@ -323,6 +323,10 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
       const obj = lookupObject(state.objects, source);
       return obj?.saddledThisTurn === true;
     }
+    case 'beforeAttackersDeclared': {
+      const step = state.turn.step;
+      return step === 'upkeep' || step === 'draw' || step === 'precombatMain' || step === 'beginCombat';
+    }
     case 'kickedWithBranch': {
       const obj = lookupObject(state.objects, source);
       if (obj === undefined) return false;
@@ -736,6 +740,18 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
         const obj = lookupObject(state.objects, cmdOid);
         return obj?.zone === 'battlefield' && controllerOf(state, cmdOid) === controller;
       });
+    }
+    case 'controlSameNameLandsAtLeast': {
+      const controller = controllerOf(state, source);
+      const counts = new Map<string, number>();
+      for (const oid of state.battlefield) {
+        if (controllerOf(state, oid) !== controller || !hasCardType(state, oid, 'land')) continue;
+        const name = characteristicsOf(state, oid).name;
+        const next = (counts.get(name) ?? 0) + 1;
+        if (next >= condition.count) return true;
+        counts.set(name, next);
+      }
+      return false;
     }
     case 'descendedThisTurn': {
       const controller = controllerOf(state, source);

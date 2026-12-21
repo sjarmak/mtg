@@ -104,7 +104,10 @@ function hasLinkedExilePlayPermission(
   const object = getObject(state, oid);
   if (object.zone !== 'exile' || object.linkedExileId === undefined) return false;
   if (
-    staticPlayerRuleInstances(state, player, 'playLandsAndCastSpellsFromLinkedExile').some((instance) => {
+    [
+      ...staticPlayerRuleInstances(state, player, 'playLandsAndCastSpellsFromLinkedExile'),
+      ...staticPlayerRuleInstances(state, player, 'lookAtAndPlayCardsExiledWithSource'),
+    ].some((instance) => {
       const source = getObject(state, instance.sourceOid);
       return (source.linkedExile ?? []).some(
         (reference) => reference.oid === oid && reference.linkId === object.linkedExileId,

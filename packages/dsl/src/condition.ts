@@ -948,6 +948,12 @@ export const ControlsCommanderConditionSchema = z.strictObject({
   kind: z.literal('controlsCommander'),
 });
 
+/** CR 602.5b / Endless Atlas: true while you control N or more lands with the same name. */
+export const ControlSameNameLandsAtLeastConditionSchema = z.strictObject({
+  kind: z.literal('controlSameNameLandsAtLeast'),
+  count: z.int().min(2).max(10),
+});
+
 /** CR 700.11: true if a permanent card was put into your graveyard from anywhere this turn. */
 export const DescendedThisTurnConditionSchema = z.strictObject({
   kind: z.literal('descendedThisTurn'),
@@ -1164,6 +1170,11 @@ export const TriggeringCreatureHadCountersConditionSchema = z.strictObject({
   kind: z.literal('triggeringCreatureHadCounters'),
   counter: CounterKindSchema.optional(),
 });
+/** Master Warcraft: "Cast this spell only before attackers are declared." */
+export const BeforeAttackersDeclaredConditionSchema = z.strictObject({
+  kind: z.literal('beforeAttackersDeclared'),
+});
+
 export const ConditionSchema = z.discriminatedUnion('kind', [
   CountComparisonSchema,
   ControlsSubtypeConditionSchema,
@@ -1329,6 +1340,8 @@ export const ConditionSchema = z.discriminatedUnion('kind', [
   TriggeringCreatureHadCountersConditionSchema,
   SourceIsSaddledConditionSchema,
   KickedWithBranchConditionSchema,
+  BeforeAttackersDeclaredConditionSchema,
+  ControlSameNameLandsAtLeastConditionSchema,
 ]);
 
 /**

@@ -2149,6 +2149,32 @@ export const STATIC_PLAYER_RULES = [
   'permanentEtbTriggersAdditionalTime',
   /** CR 601.2f / Council of the Absolute: spells with the chosen name you cast cost {2} less to cast. */
   'chosenNameSpellsYouCastCostTwoLess',
+  /** CR 508.1c / Blazing Archon: creatures can't attack you. */
+  'creaturesCantAttackYou',
+  /** CR 602.2 / Suppression Field: non-mana activated abilities cost {2} more to activate. */
+  'nonmanaActivatedAbilitiesCostTwoMore',
+  /** CR 614.1a / Doubling Season: effects that put counters on permanents you control put twice as many. */
+  'doubleEffectCountersOnControlledPermanents',
+  /** CR 601.2f / Chorus of the Conclave: pay any amount of mana as an additional cost to cast creature spells for that many +1/+1 counters. */
+  'creatureSpellsMayPayExtraManaForCounters',
+  /** CR 613 / Crown of Convergence: while top card of your library is a creature card, creatures you control sharing a color with it get +1/+1. */
+  'crownOfConvergenceTopCreatureBuff',
+  /** CR 101.2 / Circu, Dimir Lobotomist: opponents can't cast spells with the same name as a card exiled with source. */
+  'opponentsCantCastSameNameAsCardExiledWithSource',
+  /** CR 118.9 / Darksteel Monolith: once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand. */
+  'onceEachTurnMayPayZeroForColorlessSpellFromHand',
+  /** CR 601.3 / Mystic Forge: you may cast artifact spells and colorless spells from the top of your library. */
+  'castArtifactAndColorlessSpellsFromTopOfLibrary',
+  /** CR 601.3b / Skittering Cicada: you may cast colorless spells as though they had flash. */
+  'castColorlessSpellsAsThoughFlash',
+  /** CR 601.2f / Ugin, the Ineffable: colorless spells you cast cost {2} less to cast. */
+  'colorlessSpellsYouCastCostTwoLess',
+  /** CR 613 / CR 903.3 / Bloodsworn Steward: commander creatures you control get +2/+2 and have haste. */
+  'commanderCreaturesYouControlGetPlusTwoAndHaste',
+  /** CR 607.2a / Kheru Mind-Eater: you may look at cards exiled with this creature, and you may play lands and cast spells from among those cards. */
+  'lookAtAndPlayCardsExiledWithSource',
+  /** CR 613.1f / Kindred Boon: each creature you control with a divinity counter on it has indestructible. */
+  'controlledCreaturesWithDivinityCounterHaveIndestructible',
 ] as const;
 export const StaticPlayerRuleSchema = z.enum(STATIC_PLAYER_RULES);
 export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
@@ -2625,6 +2651,11 @@ export const STATIC_MODIFICATION_KINDS = [
   'animateSelfDuringYourTurn',
   'preventAllDamageToSelfDuringYourTurn',
   'copyLinkedExileCreatureStatsAndTypesKeepingSubtype',
+  'halveAllDamageRoundedDown',
+  'preventDamageToControlledCreaturesFromControlledSources',
+  'preventDamageFromSelfToRedCreatures',
+  'damageToSelfBecomesPlusOneCounters',
+  'selfCombatDamageToPlayerCountersAndMill',
 ] as const;
 export const StaticModificationKindSchema = z.enum(STATIC_MODIFICATION_KINDS);
 export type StaticModificationKind = z.infer<typeof StaticModificationKindSchema>;
@@ -3328,6 +3359,8 @@ export const TRIGGER_CONDITIONS = [
   'creatureEntersFromYourGraveyard',
   /** CR 702.140d: triggers whenever this permanent mutates. */
   'selfMutates',
+  /** CR 603.2 / Golgari Brownscale: triggers when this card is put into your hand from your graveyard. */
+  'selfPutIntoHandFromGraveyard',
 ] as const;
 export type NamedTriggerCondition = (typeof TRIGGER_CONDITIONS)[number];
 export const TriggerConditionSchema = z.enum([...TRIGGER_CONDITIONS, 'structured']);
@@ -3601,6 +3634,7 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   subtypeCreatureDealsDamageToYou: 'Whenever a {subtype} deals damage to you,',
   creatureEntersFromYourGraveyard: 'Whenever this creature or another creature enters from your graveyard,',
   selfMutates: 'Whenever {name} mutates,',
+  selfPutIntoHandFromGraveyard: 'When this card is put into your hand from your graveyard,',
 };
 
 /**

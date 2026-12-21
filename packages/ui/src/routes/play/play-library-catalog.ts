@@ -6,6 +6,7 @@
  */
 import type { Color } from '@mtg/dsl';
 import { BEN_STARK_BATTLE_BOX_STEM, TAPROOM_BATTLE_BOX_STEM } from '../../lab/battle-box';
+import { CUBE_CATALOG } from '../../lab/cube-catalog';
 import { combineJumpstartPacks, JUMPSTART_PACKS } from '../../lab/jumpstart';
 import { COMPILED_MOMIR_STEM } from '../../lab/compiled-momir';
 import type { MomirVariant } from '../../lab/compiled-momir';
@@ -2908,9 +2909,9 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     id: 'commander:commander-precons',
     title: 'Commander Preconstructed Decks',
     subtitle:
-      'Elven Empire, Plunder the Graves, Invent Superiority, Mardu Surge, Undead Unleashed, Veloci-ramp-tor, Draconic Domination, Dance of the Elements · 1v1',
+      'Elven Empire, Plunder the Graves, Invent Superiority, Mardu Surge, Undead Unleashed, Veloci-ramp-tor, Draconic Domination, Dance of the Elements, Eldrazi Unbound, Vampiric Bloodlust · 1v1',
     blurb:
-      '100-card Commander precons compiled natively: Lathril, Blade of the Elves (Golgari Elves), Meren of Clan Nel Toth (Golgari Graveyard), Breya, Etherium Shaper (4C Artifacts), Zurgo Stormrender (Mardu Tokens), Wilhelt, the Rotcleaver (Dimir Zombies), Pantlaza, Sun-Favored (Naya Dinosaurs), The Ur-Dragon (5C Dragons), and Ashling, the Limitless (5C Elementals).',
+      '100-card Commander precons compiled natively: Lathril, Blade of the Elves (Golgari Elves), Meren of Clan Nel Toth (Golgari Graveyard), Breya, Etherium Shaper (4C Artifacts), Zurgo Stormrender (Mardu Tokens), Wilhelt, the Rotcleaver (Dimir Zombies), Pantlaza, Sun-Favored (Naya Dinosaurs), The Ur-Dragon (5C Dragons), Ashling, the Limitless (5C Elementals), Zhulodok, Void Gorger (Colorless Eldrazi), and Edgar Markov (Mardu Vampires).',
     featuredClassic: false,
     shelf: 'commander',
     format: 'Commander',
@@ -2944,10 +2945,10 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
         ),
     provenance: {
       source: preconsNative
-        ? 'Native Commander Bundle · KHC / CMA / C16 / TDC / MIC / LCC / C17 / ECC'
+        ? 'Native Commander Bundle · KHC / CMA / C16 / TDC / MIC / LCC / C17 / ECC / CMM'
         : 'Printed Constructed · Commander Precons',
       date: '2021-02-05',
-      rulesNote: '1v1 · 4-player pod pending · 40 starting life · 8 compiled precons',
+      rulesNote: '1v1 · 4-player pod pending · 40 starting life · 10 compiled precons',
       formatLabel: 'Commander Preconstructed Decks',
     },
     contents: {
@@ -2984,6 +2985,18 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
           name: 'Dance of the Elements',
           style: 'Midrange',
           colors: ['W', 'U', 'B', 'R', 'G'],
+        },
+        {
+          id: 'eldrazi-unbound',
+          name: 'Eldrazi Unbound',
+          style: 'Ramp',
+          colors: [],
+        },
+        {
+          id: 'vampiric-bloodlust',
+          name: 'Vampiric Bloodlust',
+          style: 'Aggro',
+          colors: ['W', 'B', 'R'],
         },
       ],
     },
@@ -3781,58 +3794,83 @@ function buildQuickModeEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     },
   });
 
-  // Legacy Cube (tracked / playable when staged and not nativeOnly)
-  const cubePlayable = !snapshot.nativeOnly && snapshot.hasLegacyCube;
-  entries.push({
-    id: 'limited:legacy-cube',
-    title: 'MTGO Legacy Cube',
-    subtitle: '600-card singleton Legacy Cube draft',
-    blurb: 'Iconic Legacy staples, power synergies, and 3-pack cube drafting against Forge bots.',
-    featuredClassic: false,
-    shelf: 'limited',
-    format: 'Limited',
-    styles: ['Limited', 'Combo'],
-    era: 'Classic',
-    mode: 'Draft',
-    formatCode: 'CUBE',
-    colors: ['W', 'U', 'B', 'R', 'G'],
-    engine: 'forge',
-    lanSupported: cubePlayable && snapshot.lanAvailable,
-    status: cubePlayable
-      ? statusOf(true, true, true, '')
-      : statusOf(
-          false,
-          true,
-          snapshot.hasLegacyCube,
-          snapshot.nativeOnly
-            ? 'MTGO Legacy Cube requires Forge and is tracked in native-only builds.'
-            : 'MTGO Legacy Cube catalog is not staged on this device.',
-          'tracked-preview',
-          'Tracked Preview',
-        ),
-    provenance: {
-      source: 'MTGO Legacy Cube (2021)',
-      date: '2021-08-01',
-      rulesNote: '3 × 15-card cube packs · 600-card singleton pool',
-      formatLabel: 'MTGO Legacy Cube',
-    },
-    contents: {
-      kind: 'pool',
-      summary: '600-card singleton Legacy Cube across all five colors, multicolor, artifacts, and lands.',
-      breakdown: [
-        { label: 'Cube size', count: 600 },
-        { label: 'Pack size', count: 15 },
+  // Popular Cubes (playable 100%-compiled native cubes + inspectable MTGO & community cubes)
+  for (const cube of CUBE_CATALOG) {
+    const isLegacy = cube.id === 'legacy-cube-2021-08';
+    const cubePlayable = cube.playable;
+    const formatCode =
+      cube.powerLevel === 'Pauper' ? 'PAUPER' : cube.powerLevel === 'Peasant' ? 'PEASANT' : 'CUBE';
+    const entryId = isLegacy ? 'limited:legacy-cube' : `limited:cube:${cube.id}`;
+    entries.push({
+      id: entryId,
+      title: cube.name,
+      subtitle: `${cube.powerLevel} · ${cube.origin} · ${String(cube.compiledCount)}/${String(cube.cardCount)} compiled`,
+      blurb: cube.blurb,
+      featuredClassic: false,
+      shelf: 'limited',
+      format: 'Limited',
+      styles: ['Limited', 'Combo', 'Midrange'],
+      era: 'Classic',
+      legalSets: cube.setsIncluded,
+      searchTerms: [
+        'cube',
+        cube.powerLevel,
+        cube.origin,
+        cube.creator,
+        ...cube.setsIncluded,
+        ...cube.archetypes.flatMap((arch) => [arch.name, arch.colors, ...arch.payoffs]),
       ],
-    },
-    launch: cubePlayable
-      ? { kind: 'cube-draft' }
-      : {
-          kind: 'unavailable',
-          reason: snapshot.nativeOnly
-            ? 'MTGO Legacy Cube requires Forge and is unavailable in native-only mode.'
-            : 'MTGO Legacy Cube is not staged on this device.',
-        },
-  });
+      mode: 'Draft',
+      formatCode,
+      colors: cube.colors,
+      engine: cubePlayable ? 'kernel' : 'forge',
+      lanSupported: isLegacy && !snapshot.nativeOnly && snapshot.hasLegacyCube && snapshot.lanAvailable,
+      status: cubePlayable
+        ? statusOf(true, true, true, '')
+        : statusOf(
+            false,
+            false,
+            cube.explorable,
+            cube.readinessNote,
+            'tracked-preview',
+            `${String(cube.compiledCount)}/${String(cube.cardCount)} Compiled`,
+          ),
+      provenance: {
+        source: `${cube.origin} · ${cube.creator}`,
+        ...(cube.sourceUrl === undefined ? {} : { sourceUrl: cube.sourceUrl }),
+        date: cube.revisionDate,
+        rulesNote: `${String(cube.packRules.seats)} seats × ${String(cube.packRules.rounds)}×${String(cube.packRules.packSize)} packs · ${String(cube.cardCount)}-card singleton pool`,
+        formatLabel: cube.shortName,
+      },
+      cubeMeta: {
+        cubeId: cube.id,
+        powerLevel: cube.powerLevel,
+        origin: cube.origin,
+        setsIncluded: cube.setsIncluded,
+        explorable: cube.explorable,
+        expectedBuild: cube.expectedBuild,
+        archetypes: cube.archetypes,
+      },
+      contents: {
+        kind: 'pool',
+        summary: cube.blurb,
+        breakdown: [
+          { label: 'Cube size', count: cube.cardCount },
+          { label: 'Compiled natively', count: cube.compiledCount },
+          { label: 'Pack size', count: cube.packRules.packSize },
+        ],
+        sampleCards: cube.archetypes.flatMap((arch) => arch.payoffs).slice(0, 8),
+      },
+      launch: cubePlayable
+        ? isLegacy && !snapshot.nativeOnly && snapshot.hasLegacyCube
+          ? { kind: 'cube-draft', cubeId: cube.id }
+          : { kind: 'native-cube-draft', cubeId: cube.id }
+        : {
+            kind: 'unavailable',
+            reason: cube.readinessNote,
+          },
+    });
+  }
 
   return entries;
 }

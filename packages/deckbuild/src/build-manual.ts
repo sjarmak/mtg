@@ -108,8 +108,9 @@ function suggestManaBase(
   colors: readonly Color[],
   pool: readonly Card[],
   config: DeckBuildConfig,
+  explicitRetainedLands?: readonly Card[],
 ): ManaBase {
-  return buildManaBase(evaluations, colors.length > 0 ? colors : COLORS, pool, config);
+  return buildManaBase(evaluations, colors.length > 0 ? colors : COLORS, pool, config, explicitRetainedLands);
 }
 
 /**
@@ -130,15 +131,15 @@ export function buildFromSpells(
   pool: readonly Card[],
   input: DeckBuildConfigInput = {},
   basics?: BasicLandCounts,
-  retainedLands: readonly Card[] = [],
+  retainedLands?: readonly Card[],
 ): ManualDeck {
   const config = resolveConfig(input);
   const evaluations: readonly PoolCard[] = evaluatePool(spells, config.weights);
   const colors = demandedColors(measureDemand(evaluations, config.manaBase));
   const manaBase =
     basics === undefined
-      ? suggestManaBase(evaluations, colors, pool, config)
-      : buildChosenManaBase(evaluations, basics, pool, config, retainedLands);
+      ? suggestManaBase(evaluations, colors, pool, config, retainedLands)
+      : buildChosenManaBase(evaluations, basics, pool, config, retainedLands ?? []);
   const target = Math.max(0, config.deckSize - manaBase.lands.length);
   const shortfalls: readonly Shortfall[] = [...sizeShortfalls(spells, target), ...manaBase.shortfalls];
   const deck = [...spells, ...manaBase.lands];

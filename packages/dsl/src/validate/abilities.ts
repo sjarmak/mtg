@@ -770,9 +770,11 @@ function checkCondition(condition: Condition, at: string, source: AbilitySourceC
     case 'wasForetold':
     case 'castFromExile':
     case 'controlsCommander':
+    case 'controlSameNameLandsAtLeast':
     case 'descendedThisTurn':
     case 'opponentDiscardedThisTurn':
     case 'sourceIsSaddled':
+    case 'beforeAttackersDeclared':
     case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
@@ -1076,6 +1078,11 @@ export function checkStaticModificationRecord(modification: StaticModification, 
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'halveAllDamageRoundedDown':
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+    case 'preventDamageFromSelfToRedCreatures':
+    case 'damageToSelfBecomesPlusOneCounters':
+    case 'selfCombatDamageToPlayerCountersAndMill':
     case 'dynamicSelfStatBonus':
     case 'animateSelfDuringYourTurn':
     case 'preventAllDamageToSelfDuringYourTurn':
@@ -1612,6 +1619,16 @@ export function staticModificationIdentity(modification: StaticModification): st
       return 'redirectAllDamageFromControllerToSelf';
     case 'exileNoncastNontokenCreatures':
       return 'exileNoncastNontokenCreatures';
+    case 'halveAllDamageRoundedDown':
+      return 'halveAllDamageRoundedDown';
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+      return 'preventDamageToControlledCreaturesFromControlledSources';
+    case 'preventDamageFromSelfToRedCreatures':
+      return 'preventDamageFromSelfToRedCreatures';
+    case 'damageToSelfBecomesPlusOneCounters':
+      return 'damageToSelfBecomesPlusOneCounters';
+    case 'selfCombatDamageToPlayerCountersAndMill':
+      return 'selfCombatDamageToPlayerCountersAndMill';
     case 'dynamicSelfStatBonus':
       return `dynamicSelfStatBonus:${modification.basis}`;
     case 'animateSelfDuringYourTurn':
@@ -4584,6 +4601,7 @@ function checkActivationCost(ability: ActivatedAbility, path: string): Violation
     cost.payEnergy === undefined &&
     cost.discardHand !== true &&
     cost.returnLandSubtypeToHand === undefined &&
+    cost.putCardFromHandOnTopOfLibrary !== true &&
     cost.putCounterOnSelf === undefined &&
     cost.removeXCountersFromControlledCreatures === undefined &&
     cost.returnControlledPermanentsToHand === undefined &&
@@ -5034,6 +5052,7 @@ function checkActivatedAbility(
       cost.payEnergy === undefined &&
       cost.discardHand !== true &&
       cost.returnLandSubtypeToHand === undefined &&
+      cost.putCardFromHandOnTopOfLibrary !== true &&
       cost.putCounterOnSelf === undefined &&
       cost.exertSelf !== true &&
       ability.attach === undefined &&
@@ -6173,6 +6192,7 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'attackControllerOrPlaneswalkersTaxed':
     case 'blockTaxed':
     case 'opponentsCantCastSameNameAsLinkedExile':
+    case 'opponentsCantCastSameNameAsCardExiledWithSource':
     case 'opponentsCantCastChosenName':
     case 'artifactsAndCreaturesEnterTapped':
     case 'attackControllerOrPlaneswalkersTaxedPhyrexianWhite':
@@ -6210,10 +6230,15 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'midnightOilMaxHandSize':
     case 'chosenTypeOtherControlledEntersPlusCounter':
     case 'chosenNameSpellsYouCastCostTwoLess':
+    case 'creaturesCantAttackYou':
+    case 'doubleEffectCountersOnControlledPermanents':
+    case 'creatureSpellsMayPayExtraManaForCounters':
+    case 'crownOfConvergenceTopCreatureBuff':
       expected = 'controller';
       break;
     case 'playersCantActivatePlaneswalkerLoyaltyAbilities':
     case 'playersHaveNoMaximumHandSize':
+    case 'nonmanaActivatedAbilitiesCostTwoMore':
       expected = 'eachPlayer';
       break;
     case 'cardsOrTokensToGraveyardAreExiled':
@@ -6280,6 +6305,13 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
     case 'creatureTokensYouControlHaveTapAddAnyColor':
     case 'permanentEtbTriggersAdditionalTime':
+    case 'onceEachTurnMayPayZeroForColorlessSpellFromHand':
+    case 'castArtifactAndColorlessSpellsFromTopOfLibrary':
+    case 'castColorlessSpellsAsThoughFlash':
+    case 'colorlessSpellsYouCastCostTwoLess':
+    case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
+    case 'lookAtAndPlayCardsExiledWithSource':
+    case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
       expected = 'controller';
       break;
     default:
@@ -6885,6 +6917,8 @@ export function checkAbilities(card: Card): Violation[] {
             ability.effects.length === 2 &&
             ability.effects[0]?.kind === 'loseLife' &&
             ability.effects[1]?.kind === 'gainLife'));
+      const colorlessDiscount =
+        ability.kind === 'staticPlayerRule' && ability.rule === 'colorlessSpellsYouCastCostTwoLess';
       if (
         ability.kind !== 'activated' &&
         !drawDamage &&
@@ -6903,7 +6937,8 @@ export function checkAbilities(card: Card): Violation[] {
         !noncreatureCastToken &&
         !landTapExtraMana &&
         !loyaltyStateTransform &&
-        !commanderWalkerTrigger
+        !commanderWalkerTrigger &&
+        !colorlessDiscount
       ) {
         found.push(
           violation(

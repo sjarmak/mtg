@@ -2,6 +2,7 @@ import { isAuraCard } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { abilitiesOf, controllerOf, copiableValuesOf, hasCardType, hasSubtype } from './layers';
 import { lookupObject } from './object-table';
+import { staticPlayerRuleApplies } from './player-rules';
 import type { CombatDefender, GameState } from './state';
 
 const protectedByAura = new WeakMap<GameState, ReadonlyMap<ObjectId, ReadonlySet<PlayerId>>>();
@@ -52,6 +53,12 @@ export function isAttackDefenderProhibitedByStatic(
         ? controllerOf(state, defender.oid)
         : lookupObject(state.objects, defender.oid)?.protector;
   if (defendingPlayer === undefined) return false;
+  if (
+    typeof defender === 'number' &&
+    staticPlayerRuleApplies(state, defendingPlayer, 'creaturesCantAttackYou')
+  ) {
+    return true;
+  }
   for (const ability of abilitiesOf(state, attacker)) {
     if (
       ability.kind !== 'static' ||

@@ -421,6 +421,7 @@ export function dslLastCutsInput(
   const chosenSet = new Set(build.chosen);
   const chosenCards: LastCutsCard[] = [];
   const seenChosenIds = new Map<string, string>();
+  const chosenLandCounts = new Map<string, number>();
   for (const poolIndex of build.chosen) {
     const card = build.pool[poolIndex];
     if (card === undefined) continue;
@@ -428,13 +429,20 @@ export function dslLastCutsInput(
     const existingId = seenChosenIds.get(card.id);
     const id = existingId ?? `pool:${String(poolIndex)}`;
     if (existingId === undefined) seenChosenIds.set(card.id, id);
+    if (isLand(card) && card.basicLandType === undefined) {
+      chosenLandCounts.set(card.id, (chosenLandCounts.get(card.id) ?? 0) + 1);
+    }
     chosenCards.push(dslCardEntry(id, card, ratingOf, true));
   }
-
   const retainedLands: LastCutsCard[] = [];
   const retainedCounts = new Map<string, number>();
   for (const land of deck.lands) {
     if (!isLand(land) || land.basicLandType !== undefined) continue;
+    const alreadyChosen = chosenLandCounts.get(land.id) ?? 0;
+    if (alreadyChosen > 0) {
+      chosenLandCounts.set(land.id, alreadyChosen - 1);
+      continue;
+    }
     retainedCounts.set(land.id, (retainedCounts.get(land.id) ?? 0) + 1);
     retainedLands.push(dslCardEntry(`retained:${land.id}`, land, ratingOf, false));
   }

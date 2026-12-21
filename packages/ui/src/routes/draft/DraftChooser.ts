@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { OptionSheetSelect } from '../../app/OptionSheetSelect';
 import type { SetOrigin } from '../../lab/set-origin';
 import { playButton, savedRunSelect } from '../play/PlayLanding';
+import { CUBE_EXPLORE_CARDS_LABEL, CubeBrowser } from './CubeBrowser';
 import type { SetGuideData } from './set-guide';
 import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './SetGuideSheet';
 
@@ -15,6 +16,7 @@ export const DRAFT_CHAOS_LABEL = 'Chaos Draft';
 export const DRAFT_CHAOS_START_LABEL = 'Start Chaos Draft';
 export const DRAFT_CHAOS_RANDOM_LABEL = 'Random Chaos';
 export const DRAFT_SUPREME_LABEL = 'Supreme Draft';
+export const DRAFT_CUBES_LABEL = 'Cubes';
 
 export interface ChaosSetOption {
   readonly stem: string;
@@ -48,6 +50,11 @@ export interface DraftChooserProps {
   readonly onRandomChaos?: () => void;
   readonly onStartSupreme?: () => void;
   readonly setGuide?: SetGuideData | (() => SetGuideData);
+  readonly activeCubeId?: string | null;
+  readonly activeCubeExploreStem?: string;
+  readonly initialCubesOpen?: boolean;
+  readonly onSelectCube?: (cubeId: string) => void;
+  readonly onExploreCubeCards?: (poolStem: string) => void;
   readonly after?: ReactElement | null;
 }
 
@@ -74,11 +81,21 @@ export function DraftChooser({
   onRandomChaos,
   onStartSupreme,
   setGuide,
+  activeCubeId = null,
+  activeCubeExploreStem,
+  initialCubesOpen = false,
+  onSelectCube,
+  onExploreCubeCards,
   after,
 }: DraftChooserProps): ReactElement {
   const [chaosOpen, setChaosOpen] = useState(false);
+  const [cubesOpen, setCubesOpen] = useState(initialCubesOpen);
   const [guideOpen, setGuideOpen] = useState(false);
   const [confirmingNew, setConfirmingNew] = useState(false);
+
+  useEffect(() => {
+    if (initialCubesOpen) setCubesOpen(true);
+  }, [initialCubesOpen]);
 
   useEffect(() => {
     if (confirmNewOverwrite !== true) setConfirmingNew(false);
@@ -121,6 +138,7 @@ export function DraftChooser({
   }, [optionKey, defaultChaosStem]);
 
   const canChaos = onStartChaos !== undefined && options.length > 0;
+  const canBrowseCubes = onSelectCube !== undefined || onExploreCubeCards !== undefined;
   const setPack = (slot: 0 | 1 | 2, stem: string): void => {
     setPacks((current) => [
       slot === 0 ? stem : current[0],
@@ -211,6 +229,33 @@ export function DraftChooser({
             },
             SET_GUIDE_BUTTON_LABEL,
           ),
+      canBrowseCubes
+        ? createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-draft__cubes-btn',
+              'aria-expanded': cubesOpen,
+              'aria-pressed': cubesOpen,
+              onClick: (): void => {
+                setCubesOpen((open) => !open);
+                setChaosOpen(false);
+              },
+            },
+            DRAFT_CUBES_LABEL,
+          )
+        : null,
+      activeCubeExploreStem !== undefined && onExploreCubeCards !== undefined
+        ? createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-draft__explore-cube-btn',
+              onClick: (): void => onExploreCubeCards(activeCubeExploreStem),
+            },
+            CUBE_EXPLORE_CARDS_LABEL,
+          )
+        : null,
       offer?.kind === 'offer'
         ? savedRunSelect(DRAFT_RESUME_LABEL, [{ value: 'resume', label: offer.note }], offer.onResume)
         : null,
@@ -222,6 +267,14 @@ export function DraftChooser({
           guide: resolvedGuide,
           onClose: (): void => setGuideOpen(false),
         }),
+    canBrowseCubes && cubesOpen
+      ? createElement(CubeBrowser, {
+          activeCubeId,
+          ...(onSelectCube === undefined ? {} : { onSelectCube }),
+          ...(onExploreCubeCards === undefined ? {} : { onExploreCards: onExploreCubeCards }),
+          onClose: (): void => setCubesOpen(false),
+        })
+      : null,
     canChaos && chaosOpen
       ? createElement(
           'section',

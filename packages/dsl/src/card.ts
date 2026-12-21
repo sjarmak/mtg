@@ -400,6 +400,8 @@ export const SelfCostReductionSchema = z
     forEachAttackingCreature: z.literal(true).optional(),
     /** CR 601.2f: cost reduction for each attacking creature (Stone Idol Trap). */
     forEachAttackingCreatureAny: z.literal(true).optional(),
+    /** CR 601.2f: cost reduction for each 1 life you gained this turn (Licia, Sanguine Tribune). */
+    forEachLifeGainedThisTurn: z.literal(true).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a controlled permanent of this subtype. */
     ifTargetsControlledSubtype: z.string().min(1).max(40).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a tapped creature or permanent. */
@@ -423,6 +425,7 @@ export const SelfCostReductionSchema = z
         reduction.forEachCardTypeInYourGraveyard !== undefined,
         reduction.forEachAttackingCreature !== undefined,
         reduction.forEachAttackingCreatureAny !== undefined,
+        reduction.forEachLifeGainedThisTurn !== undefined,
         reduction.ifTargetsControlledSubtype !== undefined,
         reduction.ifTargetsTapped !== undefined,
         reduction.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined,
@@ -1014,6 +1017,10 @@ const GreatestControlledCreaturesCountSchema = z.strictObject({
 const DelvedInstantOrSorceryCountSchema = z.strictObject({
   kind: z.literal('delvedInstantOrSorceryCount'),
 });
+/** CR 614.1c / Myriad Construct: one counter per nonbasic land opponents control. */
+const NonbasicLandsOpponentsControlCountSchema = z.strictObject({
+  kind: z.literal('nonbasicLandsOpponentsControl'),
+});
 const EntersWithCountersSchema = z.strictObject({
   kind: z.literal('entersWithCounters'),
   counter: z.enum([
@@ -1055,7 +1062,9 @@ const EntersWithCountersSchema = z.strictObject({
     OtherRedAndGreenCreaturesYouControlCountSchema,
     GreatestControlledCreaturesCountSchema,
     DelvedInstantOrSorceryCountSchema,
+    NonbasicLandsOpponentsControlCountSchema,
   ]),
+  onlyIfKicked: z.literal(true).optional(),
   onlyIfPermanentLeftThisTurn: z.literal(true).optional(),
   onlyIfOpponentDealtDamageThisTurn: z.literal(true).optional(),
   onlyIfControllerAttackedThisTurn: z.literal(true).optional(),
@@ -1074,6 +1083,8 @@ const EntersAsCopyOfCreatureSchema = z.strictObject({
   artifactOrCreature: z.literal(true).optional(),
   /** CR 707.2: when true, may copy any artifact on the battlefield. */
   artifactOnly: z.literal(true).optional(),
+  /** CR 707.2: when true, may copy any enchantment on the battlefield (Copy Enchantment). */
+  enchantmentOnly: z.literal(true).optional(),
   /** CR 707.9d / Vizier of Many Faces: if embalmed, copy token has no mana cost, is white, and is a Zombie in addition. */
   embalmCopyException: z.literal(true).optional(),
   except: z
@@ -1206,6 +1217,7 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
     kind: z.literal('riot'),
     printedReminder: z.literal(true).optional(),
   }),
+  z.strictObject({ kind: z.literal('moltenSentryFlip') }),
 ]);
 
 const CreatureFaceSchema = z.strictObject({
@@ -2246,6 +2258,7 @@ const EnchantmentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chooseCreatureType') }),
   z.strictObject({ kind: z.literal('chooseAColor') }),
   z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
+  EntersAsCopyOfCreatureSchema,
 ]);
 
 /** CR 714: One chapter ability on a Saga enchantment. */
@@ -3059,7 +3072,11 @@ export function printedPowerToughness(card: CreatureCard): string {
       return `${formatStar(definePt.modification.powerOffset)}/${formatStar(definePt.modification.toughnessOffset)}`;
     }
   }
-  if (definition === undefined && card.entryReplacement?.kind === 'entersAsCharacteristicChoice')
+  if (
+    definition === undefined &&
+    (card.entryReplacement?.kind === 'entersAsCharacteristicChoice' ||
+      card.entryReplacement?.kind === 'moltenSentryFlip')
+  )
     return '*/*';
   if (definition === undefined) return `${card.power}/${card.toughness}`;
   const { powerStar, toughnessStar } = characteristicPowerToughnessAxes(definition);

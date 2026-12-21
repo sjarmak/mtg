@@ -114,6 +114,7 @@ import { apnapOrder, NOTHING_TALLIED } from './state';
 import { playersInSweep } from './player-sweep';
 import { transformMatchingPermanents } from './transform';
 import { familyEffectExecution } from './families';
+import { isActivatedAbilityStackEntry } from './families/pareto44a-ravnica-rgd';
 import {
   exileTopCardsMayPlayThisTurn,
   grantExileCastsIndefinitely,
@@ -480,6 +481,25 @@ export function isTargetStillLegal(
     !targetIsCurrentIncarnation(state, target, targetIncarnation)
   ) {
     return false;
+  }
+  if (effect.kind === 'pareto44aRavnicaAction' && effect.mode === 'induceParanoia') {
+    return (
+      target !== null &&
+      target.kind === 'spell' &&
+      state.stack.some((e) => e.oid === target.oid && e.ability === null)
+    );
+  }
+  if (effect.kind === 'pareto44aRavnicaAction' && effect.mode === 'rerouteActivatedAbility') {
+    return (
+      target !== null &&
+      target.kind === 'spell' &&
+      state.stack.some(
+        (e) =>
+          e.oid === target.oid &&
+          isActivatedAbilityStackEntry(state, e) &&
+          e.targets.filter((t) => t !== null).length === 1,
+      )
+    );
   }
   const recheck: TargetRecheck = (
     effectExecution() as Readonly<Record<AnyEffectKind, { readonly recheck: TargetRecheck }>>

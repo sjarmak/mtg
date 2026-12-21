@@ -15,6 +15,7 @@
  * `effects.ts` rechecks a chosen target on resolution, and the bots score them.
  */
 import { lookupObject } from './object-table';
+import { isActivatedAbilityStackEntry } from './families/pareto44a-ravnica-rgd';
 import type { ActivatedAbility, Card, Effect, TargetRestriction } from '@mtg/dsl';
 import {
   cardManaValue,
@@ -245,6 +246,23 @@ export function targetChoicesForEffects(
           .filter((entry) => matchesCounterAbilityFiltered(state, entry, effect, controller))
           .map((entry): Target => ({ kind: 'spell', oid: entry.oid }));
       }
+      if (
+        effect.kind === 'pareto44aRavnicaAction' &&
+        (effect.mode === 'induceParanoia' || effect.mode === 'rerouteActivatedAbility')
+      ) {
+        if (effect.mode === 'induceParanoia') {
+          return state.stack
+            .filter((entry) => entry.ability === null)
+            .map((entry): Target => ({ kind: 'spell', oid: entry.oid }));
+        }
+        return state.stack
+          .filter(
+            (entry) =>
+              isActivatedAbilityStackEntry(state, entry) &&
+              entry.targets.filter((t) => t !== null).length === 1,
+          )
+          .map((entry): Target => ({ kind: 'spell', oid: entry.oid }));
+      }
       const spellFilter = 'spellFilter' in effect ? effect.spellFilter : undefined;
       return state.stack
         .filter((entry) => entry.ability === null)
@@ -367,8 +385,10 @@ export function targetChoicesForEffects(
                 return false;
               }
               if (
-                effect.kind === 'pareto43bCommanderWave4Action' &&
-                effect.mode === 'selfBecomesCopyOfTargetControlledChosenTypeUntilEotExceptArtifact'
+                (effect.kind === 'pareto43bCommanderWave4Action' &&
+                  effect.mode === 'selfBecomesCopyOfTargetControlledChosenTypeUntilEotExceptArtifact') ||
+                (effect.kind === 'pareto44cCommanderWave5Action' &&
+                  effect.mode === 'putDivinityCounterOnTargetControlledChosenType')
               ) {
                 const chosenType =
                   typeof source === 'string' ? tryObject(state, source)?.chosenCreatureType : undefined;
@@ -441,7 +461,19 @@ export function targetChoicesForEffects(
       case 'targetCreatureOpponentControls':
       case 'targetNonlandPermanentOpponentControls':
       case 'targetPermanentOpponentControls':
-        return narrow(opponentPermanentCandidates(state, effect.target.kind, controller, source));
+        return narrow(
+          opponentPermanentCandidates(state, effect.target.kind, controller, source).filter((candidate) => {
+            if (
+              effect.kind === 'pareto44cCommanderWave5Action' &&
+              effect.mode === 'desecrateRealityExileAndAdamant' &&
+              candidate.kind === 'permanent'
+            ) {
+              const obj = tryObject(state, candidate.oid);
+              return obj !== undefined && cardManaValue(obj.card) % 2 === 0;
+            }
+            return true;
+          }),
+        );
       case 'targetNonlandPermanentYouDontControl':
         return narrow(
           state.battlefield
@@ -866,7 +898,17 @@ export function multipleTargetCandidates(
     effect.target.kind === 'targetNonlandPermanentOpponentControls' ||
     effect.target.kind === 'targetPermanentOpponentControls'
   ) {
-    return opponentPermanentCandidates(state, effect.target.kind, controller, source);
+    return opponentPermanentCandidates(state, effect.target.kind, controller, source).filter((candidate) => {
+      if (
+        effect.kind === 'pareto44cCommanderWave5Action' &&
+        effect.mode === 'desecrateRealityExileAndAdamant' &&
+        candidate.kind === 'permanent'
+      ) {
+        const obj = tryObject(state, candidate.oid);
+        return obj !== undefined && cardManaValue(obj.card) % 2 === 0;
+      }
+      return true;
+    });
   }
   if (effect.target.kind === 'targetNonlandPermanentYouDontControl') {
     return state.battlefield

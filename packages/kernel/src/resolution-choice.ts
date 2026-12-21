@@ -21,6 +21,7 @@ import {
 } from './families/wave22-commander-precons';
 import { handleWave22Choice } from './families/wave22-legacy-cube';
 import { handleWave4Choice } from './families/pareto43b-commander-wave4';
+import { handleWave5Choice } from './families/pareto44c-commander-wave5';
 import { applyPutHandCardOntoBattlefieldOption } from './families/pareto32b-token-activated';
 import {
   applyChooseFromRevealedZoneChoice,
@@ -560,5 +561,8 @@ export function answerResolutionChoice(trace: Trace, player: PlayerId, option: s
 
     case 'wave4Choice':
       return handleWave4Choice(base, pending, payload, option, resume);
+
+    case 'wave5Choice':
+      return handleWave5Choice(base, pending, payload, option, rePause, resume);
   }
 }

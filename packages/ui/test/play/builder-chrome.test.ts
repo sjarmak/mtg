@@ -125,7 +125,7 @@ describe('the builder keeps its prose out of the workspace', () => {
 
   it('dismisses Lands and Details disclosures via Done, outside pointerdown, and Escape', () => {
     const build = openSealed(loadSet(), SEED);
-    const { container, getByRole } = render(
+    const { baseElement, container, getByRole } = render(
       h(SealedBuilder, {
         build,
         deck: deckFor(build),
@@ -146,6 +146,7 @@ describe('the builder keeps its prose out of the workspace', () => {
         selector: string,
       ) => ({ readonly open?: boolean } & Parameters<typeof fireEvent.click>[0]) | null;
     };
+    const body = baseElement as unknown as typeof root;
     const landsDetails = root.querySelector('details.mtg-basics-disclosure');
     const landsSummary = root.querySelector('details.mtg-basics-disclosure > summary');
     expect(landsDetails).not.toBeNull();
@@ -154,8 +155,10 @@ describe('the builder keeps its prose out of the workspace', () => {
 
     fireEvent.click(landsSummary!);
     expect(landsDetails?.open).toBe(true);
+    expect(body.querySelector('.mtg-basics-portal .mtg-manabar')).not.toBeNull();
     fireEvent.click(getByRole('button', { name: 'Close lands' }));
     expect(landsDetails?.open).toBe(false);
+    expect(body.querySelector('.mtg-basics-portal')).toBeNull();
 
     fireEvent.click(landsSummary!);
     expect(landsDetails?.open).toBe(true);

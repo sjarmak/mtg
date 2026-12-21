@@ -29,6 +29,7 @@ import {
   STONEHEWER_AVATAR_ART_URL,
 } from '../../lab/compiled-momir';
 import { JUMPSTART_BUNDLE, jumpstartArtById, jumpstartArtByName } from '../../lab/jumpstart';
+import { CUBES_BUNDLE, cubeById } from '../../lab/cube-catalog';
 import { deckColorPips } from '../deck/DeckCard';
 import { deleteSavedGameRecord, listSavedGameRecords } from '../../replay/saved-games';
 import { readStored, writeStored } from '../deck/local-store';
@@ -61,7 +62,7 @@ import {
   clearDraftSessionSource,
   clearSealedSessionSource,
   DEFAULT_PLAY_LIBRARY_FILTERS,
-  formatPoolStemForLaunch,
+  explorePoolStemForEntry,
   matchesPlayLibraryFilters,
   PLAY_LIBRARY_ERAS,
   PLAY_LIBRARY_MODES,
@@ -69,6 +70,7 @@ import {
   readDraftSessionSource,
   readSealedSessionSource,
 } from './play-library-model';
+import { CubeBrowser } from '../draft/CubeBrowser';
 import {
   collectConstructedSets,
   collectConstructedYears,
@@ -191,16 +193,16 @@ const CURATED_CLASSIC_IDS: readonly string[] = [
 ];
 
 const CURATED_LIMITED_IDS: readonly string[] = [
+  'limited:cube:taproom-classics-cube',
+  'limited:legacy-cube',
+  'limited:cube:taproom-pauper-classics-cube',
   'draft:ktk',
   'draft:isd',
   'draft:akh-hou',
   'draft:dom',
-  'draft:m12',
   'draft:rtr',
   'quick:chaos-draft',
   'quick:supreme-draft',
-  'sealed:ktk',
-  'sealed:isd',
 ];
 
 const CURATED_COMMANDER_IDS: readonly string[] = ['commander:scd', 'commander:commander-precons'];
@@ -395,6 +397,7 @@ function entryMonogram(entry: PlayLibraryEntry): string {
     case 'chaos-draft':
     case 'supreme-draft':
     case 'cube-draft':
+    case 'native-cube-draft':
       return 'DRF';
     case 'pack-wars':
       return 'PKW';
@@ -512,6 +515,13 @@ function resolveEntryArtSrc(
     return null;
   }
 
+  if (entry.cubeMeta !== undefined) {
+    const cube = cubeById(entry.cubeMeta.cubeId);
+    if (cube?.heroArtSrc !== undefined && cube.heroArtSrc !== null) {
+      return cube.heroArtSrc;
+    }
+  }
+
   if (hasExplicitArtFor && entry.contents.kind === 'decklist') {
     const nonBasic = entry.contents.main.find((slot) => !BASIC_LAND_NAMES.has(slot.name.toLowerCase()));
     const candidate = nonBasic ?? entry.contents.main[0];
@@ -534,7 +544,7 @@ function libraryCard(
   const colorAttrs = entryColorAttributes(entry.colors);
   const iconHref = entrySetIcon(entry);
   const showArt = artSrc !== null && artSrc.length > 0;
-  const poolStem = entry.status.playable ? formatPoolStemForLaunch(entry.launch) : null;
+  const poolStem = explorePoolStemForEntry(entry);
   const canExplore = poolStem !== null && onExploreCards !== undefined;
 
   const thumb = h(
@@ -643,7 +653,7 @@ function libraryCard(
             className: 'mtg-btn',
             onClick: () => onExploreCards(poolStem),
           },
-          'Explore cards',
+          entry.cubeMeta !== undefined ? 'Explore cube cards' : 'Explore cards',
         ),
       ),
     ),
@@ -720,7 +730,7 @@ function featuredMatchupCard(
   const colorAttrs = entryColorAttributes(entry.colors);
   const iconHref = entrySetIcon(entry);
   const showArt = artSrc !== null && artSrc.length > 0;
-  const poolStem = entry.status.playable ? formatPoolStemForLaunch(entry.launch) : null;
+  const poolStem = explorePoolStemForEntry(entry);
 
   return h(
     'article',
@@ -1282,6 +1292,7 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
     addCards(classicLimitedCards());
     addCards(LEARN_TO_PLAY_BUNDLE.cards);
     addCards(JUMPSTART_BUNDLE.cards);
+    addCards(CUBES_BUNDLE.cards);
     addCards(props.snapshot?.fallbackCards);
     if (props.snapshot?.compiledBattleBox !== undefined && props.snapshot.compiledBattleBox !== null) {
       addCards(props.snapshot.compiledBattleBox.lands);
@@ -2312,7 +2323,13 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
                           'data-count': String(editorialShelves.limited.items.length),
                         },
                         ...editorialShelves.limited.items.map((entry) =>
-                          libraryCard(entry, entryArtSrc(entry), markArtFailed, openEntry),
+                          libraryCard(
+                            entry,
+                            entryArtSrc(entry),
+                            markArtFailed,
+                            openEntry,
+                            props.onExploreCards,
+                          ),
                         ),
                       ),
                     )
@@ -2718,6 +2735,25 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
                       ),
                     );
                   }),
+                  category === 'Limited'
+                    ? h(CubeBrowser, {
+                        onSelectCube: (cubeId: string): void => {
+                          const targetEntry = catalog.find((entry) => entry.cubeMeta?.cubeId === cubeId);
+                          const launchTarget =
+                            targetEntry?.launch.kind === 'cube-draft'
+                              ? ({ kind: 'cube-draft', cubeId } as const)
+                              : ({ kind: 'native-cube-draft', cubeId } as const);
+                          if (targetEntry !== undefined) {
+                            launchWithRecord(targetEntry, launchTarget, 'bot');
+                          } else {
+                            props.onLaunch(launchTarget, 'bot');
+                          }
+                        },
+                        ...(props.onExploreCards === undefined
+                          ? {}
+                          : { onExploreCards: props.onExploreCards }),
+                      })
+                    : null,
                 ),
       ),
     ),

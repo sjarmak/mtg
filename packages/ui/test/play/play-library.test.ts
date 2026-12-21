@@ -2362,6 +2362,8 @@ describe('Play a Classic iteration: era entry point, search, briefings, dual pla
       'veloci-ramp-tor',
       'draconic-domination',
       'dance-of-the-elements',
+      'eldrazi-unbound',
+      'vampiric-bloodlust',
     ]);
     expect(preconsEntry?.launch).toEqual({
       kind: 'commander-1v1',
@@ -2433,6 +2435,11 @@ describe('PlayLibrary layout & touch CSS invariants', () => {
       'draconic-domination',
       'dance-of-the-elements',
     );
+    const eldraziVsVampires = getMatchupBriefing(
+      'commander:commander-precons',
+      'eldrazi-unbound',
+      'vampiric-bloodlust',
+    );
 
     expect(elvenVsPlunder?.decks.map((d) => d.deckId)).toEqual(['elven-empire', 'plunder-the-graves']);
     expect(inventVsMardu?.decks.map((d) => d.deckId)).toEqual(['invent-superiority', 'mardu-surge']);
@@ -2445,6 +2452,9 @@ describe('PlayLibrary layout & touch CSS invariants', () => {
     ]);
     expect(draconicVsElements?.decks[0].keyCards).toContain('The Ur-Dragon');
     expect(draconicVsElements?.decks[1].keyCards).toContain('Ashling, the Limitless');
+    expect(eldraziVsVampires?.decks.map((d) => d.deckId)).toEqual(['eldrazi-unbound', 'vampiric-bloodlust']);
+    expect(eldraziVsVampires?.decks[0].keyCards).toContain('Zhulodok, Void Gorger');
+    expect(eldraziVsVampires?.decks[1].keyCards).toContain('Edgar Markov');
   });
 
   it('defines responsive drawer rules for phone/Retroid and >=44px touch targets without raw color literals', () => {

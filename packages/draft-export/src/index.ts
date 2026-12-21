@@ -94,6 +94,7 @@ export {
   DEFAULT_SEATS,
   passDirection,
   prepareDraft,
+  prepareDraftWithRoundSources,
   runDraft,
   runHumanDraft,
   runPreparedHumanDraft,

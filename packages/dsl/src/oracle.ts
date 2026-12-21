@@ -6896,12 +6896,16 @@ function conditionClause(condition: Condition, cardName?: string): string {
       return 'this spell was cast from exile';
     case 'controlsCommander':
       return 'you control a commander';
+    case 'controlSameNameLandsAtLeast':
+      return `you control ${numberWord(condition.count)} or more lands with the same name`;
     case 'descendedThisTurn':
       return 'you descended this turn';
     case 'opponentDiscardedThisTurn':
       return 'an opponent discarded a card this turn';
     case 'sourceIsSaddled':
       return 'this creature is saddled';
+    case 'beforeAttackersDeclared':
+      return 'before attackers are declared';
     case 'kickedWithBranch':
       if (condition.branch === 'twice') return 'it was kicked twice';
       return condition.costText !== undefined
@@ -7219,7 +7223,11 @@ function battlefieldThresholdNoun(
  * rather than "that much", because "twice that much" alone is what a damage
  * doubler says and the two lines are not interchangeable in print.
  */
-function replacementSentence(modification: ReplacementStaticModification, sourceReference: string): string {
+function replacementSentence(
+  modification: ReplacementStaticModification,
+  sourceReference: string,
+  cardName?: string,
+): string {
   switch (modification.kind) {
     case 'doubleDamage': {
       const filter = modification.sourceFilter;
@@ -7329,6 +7337,21 @@ function replacementSentence(modification: ReplacementStaticModification, source
       return "If a nontoken creature would enter and it wasn't cast, exile it instead.";
     case 'preventAllDamageToSelfDuringYourTurn':
       return `Prevent all damage that would be dealt to ${sourceReference} during your turn.`;
+    case 'halveAllDamageRoundedDown':
+      return 'If a source would deal damage to a permanent or player, it deals half that damage, rounded down, to that permanent or player instead.';
+    case 'preventDamageToControlledCreaturesFromControlledSources':
+      return 'Prevent all damage that would be dealt to creatures you control by sources you control.';
+    case 'preventDamageFromSelfToRedCreatures':
+      return `Prevent all damage that ${sourceReference} would deal to red creatures.`;
+    case 'damageToSelfBecomesPlusOneCounters':
+      return `If damage would be dealt to ${sourceReference}, put that many +1/+1 counters on it instead.`;
+    case 'selfCombatDamageToPlayerCountersAndMill': {
+      const shortName =
+        cardName !== undefined && cardName.includes(',')
+          ? cardName.split(',')[0]!
+          : (cardName ?? sourceReference);
+      return `If ${shortName} would deal combat damage to a player, instead put that many +1/+1 counters on ${shortName} and that player mills that many cards.`;
+    }
     default:
       return assertNever(modification, 'replacementSentence');
   }
@@ -7687,6 +7710,7 @@ function renderStaticAbility(ability: StaticAbility, cardName: string): string {
                 : ability.scope === 'self'
                   ? subject.phrase
                   : cardName,
+              cardName,
             );
   const keywordReminder =
     ability.printedReminder === undefined
@@ -7964,7 +7988,9 @@ function renderStaticPlayerRule(
     case 'noMaximumHandSize':
       return 'You have no maximum hand size.';
     case 'playWithTopLibraryRevealed':
-      return 'Play with the top card of your library revealed.';
+      return ability.players === 'eachPlayer'
+        ? 'Players play with the top card of their libraries revealed.'
+        : 'Play with the top card of your library revealed.';
     case 'playWithHandRevealed':
       return 'Your opponents play with their hands revealed.';
     case 'nonartifactSpellsHaveImprovise':
@@ -8351,6 +8377,46 @@ function renderStaticPlayerRule(
       return 'If a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.';
     case 'chosenNameSpellsYouCastCostTwoLess':
       return 'Spells with the chosen name you cast cost {2} less to cast.';
+    case 'creaturesCantAttackYou':
+      return "Creatures can't attack you.";
+    case 'nonmanaActivatedAbilitiesCostTwoMore':
+      return "Activated abilities cost {2} more to activate unless they're mana abilities.";
+    case 'doubleEffectCountersOnControlledPermanents':
+      return 'If an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.';
+    case 'creatureSpellsMayPayExtraManaForCounters':
+      return 'As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it.';
+    case 'crownOfConvergenceTopCreatureBuff':
+      return 'As long as the top card of your library is a creature card, creatures you control that share a color with that card get +1/+1.';
+    case 'opponentsCantCastSameNameAsCardExiledWithSource': {
+      const shortName =
+        cardName !== undefined && cardName.includes(',')
+          ? cardName.split(',')[0]!
+          : (cardName ?? 'this creature');
+      return `Your opponents can't cast spells with the same name as a card exiled with ${shortName}.`;
+    }
+    case 'onceEachTurnMayPayZeroForColorlessSpellFromHand':
+      return 'Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand.';
+    case 'castArtifactAndColorlessSpellsFromTopOfLibrary':
+      return 'You may cast artifact spells and colorless spells from the top of your library.';
+    case 'castColorlessSpellsAsThoughFlash':
+      return 'You may cast colorless spells as though they had flash.';
+    case 'colorlessSpellsYouCastCostTwoLess':
+      return 'Colorless spells you cast cost {2} less to cast.';
+    case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
+      return 'Commander creatures you control get +2/+2 and have haste.';
+    case 'lookAtAndPlayCardsExiledWithSource': {
+      const noun =
+        sourceKind === 'creature'
+          ? 'this creature'
+          : sourceKind === 'artifact'
+            ? 'this artifact'
+            : sourceKind === 'enchantment'
+              ? 'this enchantment'
+              : 'this permanent';
+      return `You may look at cards exiled with ${noun}, and you may play lands and cast spells from among those cards.`;
+    }
+    case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
+      return 'Each creature you control with a divinity counter on it has indestructible.';
     default:
       return assertNever(ability.rule, 'renderStaticPlayerRule');
   }
@@ -8772,7 +8838,12 @@ function structuredTriggerPhrase(
     }
     const whoPlaces =
       event.placer === 'you' ? 'you put' : event.placer === 'opponent' ? 'an opponent puts' : 'a player puts';
-    const recipient = event.subject.self === true ? '{name}' : 'a creature';
+    const recipient =
+      event.subject.self === true
+        ? '{name}'
+        : event.subject.other === true && event.subject.filter.colorless === true
+          ? 'another colorless creature'
+          : 'a creature';
     return `Whenever ${whoPlaces} one or more ${cName}counters on ${recipient},`;
   }
   if (event.kind === 'crewsVehicle') {
@@ -9342,6 +9413,9 @@ function structuredTriggerPhrase(
       controller ?? 'any'
     ];
     const noun = self ? '{name}' : withArticle(permanentChoiceNoun(filter, false));
+    if (event.colorlessMana === true) {
+      return `Whenever ${tapper} ${noun} for {C},`;
+    }
     return `Whenever ${tapper} ${noun} for mana,`;
   }
   if (event.kind === 'sacrifices') {
@@ -10253,6 +10327,20 @@ function renderStateTriggeredAbility(
       ...rest,
     ].join(' ');
   }
+  if (condition.kind === 'selfCountersAtLeast') {
+    const noun =
+      sourceKind === 'artifact'
+        ? 'this artifact'
+        : sourceKind === 'enchantment'
+          ? 'this enchantment'
+          : sourceKind === 'creature'
+            ? 'this creature'
+            : 'this permanent';
+    return [
+      `When ${noun} has ${numberWord(condition.count)} or more ${counterName(condition.counter)} counters on it, ${opening}`,
+      ...rest,
+    ].join(' ');
+  }
   return [
     `When you control no permanents with ${counterName(condition.counter)} counters on them, ${opening}`,
     ...rest,
@@ -10393,6 +10481,9 @@ function activationCostText(
   }
   if (cost.returnSelfToOwnerHand === true) {
     parts.push(`Return ${cardName} to its owner's hand`);
+  }
+  if (cost.putCardFromHandOnTopOfLibrary === true) {
+    parts.push('Put a card from your hand on top of your library');
   }
   if (cost.exileControlledInstantOrSorcerySpell === true) {
     parts.push('Exile an instant or sorcery spell you control');
@@ -11442,6 +11533,15 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
           ),
         ];
       }
+      if (replacement.count.kind === 'nonbasicLandsOpponentsControl') {
+        const prefix =
+          replacement.onlyIfKicked === true ? 'If this creature was kicked, it' : sourceReference;
+        return [
+          plainRow(
+            `${prefix} enters with ${counterPhrase(replacement.counter, 1)} on it for each nonbasic land your opponents control.`,
+          ),
+        ];
+      }
       if (replacement.count.kind === 'countZoneCards') {
         const types = replacement.count.cardTypes.join(' or ');
         const zone = replacement.count.whose === 'each' ? 'all graveyards' : 'your graveyard';
@@ -11602,12 +11702,19 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
           ? ' an opponent controls'
           : ' on the battlefield';
     const kindPhrase =
-      replacement.artifactOnly === true
-        ? 'artifact'
-        : replacement.artifactOrCreature === true
-          ? 'artifact or creature'
-          : 'creature';
-    const selfNoun = replacement.artifactOnly === true ? 'this artifact' : 'this creature';
+      replacement.enchantmentOnly === true
+        ? 'enchantment'
+        : replacement.artifactOnly === true
+          ? 'artifact'
+          : replacement.artifactOrCreature === true
+            ? 'artifact or creature'
+            : 'creature';
+    const selfNoun =
+      replacement.enchantmentOnly === true
+        ? 'this enchantment'
+        : replacement.artifactOnly === true
+          ? 'this artifact'
+          : 'this creature';
     const copyClause =
       replacement.anyNonlandPermanent === true
         ? 'You may have this creature enter as a copy of any nonland permanent on the battlefield'
@@ -11755,6 +11862,13 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
       replacement.filter.cardTypes?.length === 1 ? `${replacement.filter.cardTypes[0]} cards` : 'cards';
     return [plainRow(`As ${loweredReference} enters, exile any number of ${noun} from your graveyard.`)];
   }
+  if (replacement.kind === 'moltenSentryFlip') {
+    return [
+      plainRow(
+        'As this creature enters, flip a coin. If the coin comes up heads, this creature enters as a 5/2 creature with haste. If it comes up tails, this creature enters as a 2/5 creature with defender.',
+      ),
+    ];
+  }
   if (replacement.kind === 'chooseCardName') {
     if ('lookAtOpponentHand' in replacement && replacement.lookAtOpponentHand === true) {
       return [plainRow("As this artifact enters, look at an opponent's hand, then choose any card name.")];
@@ -11867,7 +11981,9 @@ export function renderCastingRestriction(rule: CastingRestriction, subject: stri
         ? '(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)'
         : 'Cast this spell only if you control a legendary creature or planeswalker.';
     case 'onlyIf':
-      return `Cast this spell only if ${conditionClause(rule.condition)}.`;
+      return rule.condition.kind === 'beforeAttackersDeclared'
+        ? 'Cast this spell only before attackers are declared.'
+        : `Cast this spell only if ${conditionClause(rule.condition)}.`;
   }
 }
 
@@ -11938,13 +12054,15 @@ function castingRuleRows(card: Card): readonly OracleRow[] {
                 ? 'for each attacking creature you control'
                 : self.forEachAttackingCreatureAny === true
                   ? 'for each attacking creature'
-                  : self.ifTargetsControlledSubtype !== undefined
-                    ? `if it targets ${articleForWord(self.ifTargetsControlledSubtype)} ${self.ifTargetsControlledSubtype} you control`
-                    : self.ifTargetsTapped !== undefined
-                      ? `if it targets a tapped ${self.ifTargetsTapped}`
-                      : self.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined
-                        ? `if it targets a spell or ability that targets a creature you control with power ${String(self.targetsSpellOrAbilityTargetingControlledCreatureMinPower)} or greater`
-                        : `if ${conditionClause(self.condition!)}`;
+                  : self.forEachLifeGainedThisTurn === true
+                    ? 'for each 1 life you gained this turn'
+                    : self.ifTargetsControlledSubtype !== undefined
+                      ? `if it targets ${articleForWord(self.ifTargetsControlledSubtype)} ${self.ifTargetsControlledSubtype} you control`
+                      : self.ifTargetsTapped !== undefined
+                        ? `if it targets a tapped ${self.ifTargetsTapped}`
+                        : self.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined
+                          ? `if it targets a spell or ability that targets a creature you control with power ${String(self.targetsSpellOrAbilityTargetingControlledCreatureMinPower)} or greater`
+                          : `if ${conditionClause(self.condition!)}`;
       rows.push(
         plainRow(
           `${self.abilityWord === undefined ? '' : `${self.abilityWord} — `}This spell costs ${costSymbol} less to cast ${tail}.`,
@@ -12181,7 +12299,9 @@ function additionalCostRows(card: Card): readonly OracleRow[] {
           : 'returnMatchingToHand' in card.additionalCost
             ? `return ${numberWord(card.additionalCost.returnMatchingToHand.count)} ${scopeNoun(card.additionalCost.returnMatchingToHand.filter, card.additionalCost.returnMatchingToHand.count !== 1)} you control to its owner's hand`
             : 'tapMatching' in card.additionalCost
-              ? `tap ${numberWord(card.additionalCost.tapMatching.count)} untapped ${scopeNoun(card.additionalCost.tapMatching.filter, card.additionalCost.tapMatching.count !== 1)} you control`
+              ? card.additionalCost.tapMatching.count === 1
+                ? `tap an untapped ${scopeNoun(card.additionalCost.tapMatching.filter, false)} you control`
+                : `tap ${numberWord(card.additionalCost.tapMatching.count)} untapped ${scopeNoun(card.additionalCost.tapMatching.filter, true)} you control`
               : 'revealMatching' in card.additionalCost
                 ? `Reveal ${cardFilterPhrase(card.additionalCost.revealMatching)} from your hand`
                 : 'revealMatchingOrPay' in card.additionalCost

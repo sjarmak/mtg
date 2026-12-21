@@ -542,6 +542,8 @@ export const NATIVE_COMMANDER_FORMATS: readonly NativeCommanderFormatSpec[] = [
       'veloci-ramp-tor',
       'draconic-domination',
       'dance-of-the-elements',
+      'eldrazi-unbound',
+      'vampiric-bloodlust',
     ],
     provenance: {
       sourceUrl: 'https://mtgjson.com/api/v5/KHC.json',

@@ -19,6 +19,7 @@ function baseReport(): GenerationReport {
     triggerConditions: {
       selfEnters: 0,
       selfMutates: 0,
+      selfPutIntoHandFromGraveyard: 0,
       selfAttacks: 0,
       selfDies: 0,
       selfLeavesBattlefield: 0,

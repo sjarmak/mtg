@@ -129,7 +129,10 @@ export const pareto28aCloseLimitedFamily = [
       count: z.int().min(1).max(20),
       target: TargetSpecSchema,
     }),
-    render: (effect) => `Exile the top ${numberWord(effect.count)} cards of target player's library.`,
+    render: (effect) =>
+      effect.count === 1
+        ? "Exile the top card of target player's library."
+        : `Exile the top ${numberWord(effect.count)} cards of target player's library.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetPlayer'],

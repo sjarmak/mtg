@@ -49,12 +49,13 @@ export interface BuilderCounts {
 }
 
 export function builderCounts(picked: readonly Card[], deck: ManualDeck): BuilderCounts {
-  const creatures = picked.filter((card) => card.kind === 'creature').length;
+  const nonLands = picked.filter((card) => card.kind !== 'land');
+  const creatures = nonLands.filter((card) => card.kind === 'creature').length;
   return {
     cards: deck.deck.length,
     size: deck.config.deckSize,
     creatures,
-    spells: picked.length - creatures,
+    spells: nonLands.length - creatures,
     lands: deck.lands.length,
   };
 }

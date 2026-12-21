@@ -151,6 +151,7 @@ import { cardHasImprovise, costAfterImprovise, improviseArtifactCount, improvise
 import {
   effectiveActivationManaCost,
   effectiveFlashbackCost,
+  effectiveManaCost,
   maxPayableX,
   replicateUnitCost,
   selectedCastingManaCost,
@@ -1092,6 +1093,7 @@ function spellNameBlockedByLinkedExile(state: GameState, player: PlayerId, card:
       (ability) =>
         ability.kind === 'staticPlayerRule' &&
         (ability.rule === 'opponentsCantCastSameNameAsLinkedExile' ||
+          ability.rule === 'opponentsCantCastSameNameAsCardExiledWithSource' ||
           ability.rule === 'opponentsCantCastChosenName'),
     );
     if (!hasRule) return false;
@@ -1361,8 +1363,22 @@ function xOptionsFor(
     card.alternativeCost?.kind === 'exileFromHand' && card.alternativeCost.manaValueEqualsX === true
       ? card.alternativeCost
       : undefined;
-  if (!card.manaCost.hasX && !hasGraveyardExileX && !hasPayXLife)
+  if (!card.manaCost.hasX && !hasGraveyardExileX && !hasPayXLife) {
+    if (
+      card.kind === 'creature' &&
+      staticPlayerRuleApplies(state, player, 'creatureSpellsMayPayExtraManaForCounters')
+    ) {
+      const baseCost = effectiveManaCost(state, player, card);
+      if (!canPay(state, player, baseCost)) return { values: [], complete: true };
+      const values: (number | undefined)[] = [undefined];
+      for (let extra = 1; extra <= Math.min(MAX_CHOSEN_X, cap); extra += 1) {
+        if (!canPay(state, player, effectiveManaCost(state, player, card, extra))) break;
+        values.push(extra);
+      }
+      return { values, complete: true };
+    }
     return { values: [undefined], complete: true };
+  }
   if (shoalAlt !== undefined && !hasGraveyardExileX && !hasPayXLife) {
     const manaMax = maxPayableX(state, player, card, oid);
     const allowed = new Set<number>();
@@ -2717,7 +2733,7 @@ function castActionsForMode(
   const freeWithoutMana =
     freeXAllowed &&
     ((getObject(state, oid).zone === 'hand' && freeCastFromHandPermissionApplies(state, player)) ||
-      mayPayZeroForSpell(state, player, card));
+      mayPayZeroForSpell(state, player, card, oid));
   const pluralTargets = hasPluralTargets(effects);
   const minimum = pluralTargets ? minimumPluralChoice(state, effects, player, source) : null;
   const payableByTargetCount = new Map<number, readonly CastingCostChoice[]>();
@@ -3963,17 +3979,34 @@ function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectI
   if (staticPlayerRuleApplies(state, player, 'cantCastSpellsFromGraveyardsOrLibraries')) return null;
   const canCastCreature = staticPlayerRuleApplies(state, player, 'castCreatureSpellsFromTopOfLibrary');
   const canCastSpell = staticPlayerRuleApplies(state, player, 'castInstantOrSorcerySpellsFromTopOfLibrary');
+  const canCastArtifactOrColorless = staticPlayerRuleApplies(
+    state,
+    player,
+    'castArtifactAndColorlessSpellsFromTopOfLibrary',
+  );
   const chosenTypeInstances = staticPlayerRuleInstances(
     state,
     player,
     'castChosenTypeCreatureSpellsFromTopOfLibrary',
   );
-  if (!canCastCreature && !canCastSpell && chosenTypeInstances.length === 0) return null;
+  if (!canCastCreature && !canCastSpell && !canCastArtifactOrColorless && chosenTypeInstances.length === 0) {
+    return null;
+  }
   const top = playerOf(state, player).library[0];
   if (top === undefined) return null;
   const topObj = lookupObject(state.objects, top);
   if (topObj === undefined) return null;
   const kind = topObj.card.kind;
+  if (
+    canCastArtifactOrColorless &&
+    kind !== 'land' &&
+    (kind === 'artifact' ||
+      (kind === 'creature' && topObj.card.artifact === true) ||
+      ('devoid' in topObj.card && topObj.card.devoid === true) ||
+      topObj.card.colors.length === 0)
+  ) {
+    return top;
+  }
   if (kind === 'creature' && canCastCreature) {
     return top;
   }
@@ -4565,6 +4598,9 @@ function activationBlocker(
       (candidate) => controllerOf(state, candidate) === player && hasSubtype(state, candidate, subtype),
     );
     if (!hasLand) return `you do not control a ${subtype} to return to hand`;
+  }
+  if (ability.cost.putCardFromHandOnTopOfLibrary === true && playerOf(state, player).hand.length === 0) {
+    return 'you have no cards in hand to put on top of your library';
   }
   const removeCtrl = ability.cost.removeCounterFromControlledCreature;
   if (removeCtrl !== undefined) {
@@ -6427,8 +6463,9 @@ function priorityDecision(state: GameState, player: PlayerId, cap: number): Deci
  * reached through the ones it does rather than left off the end.
  */
 function attackerDecision(state: GameState, player: PlayerId, cap: number): Decision {
-  const defender = opponentOf(player);
-  const defenders = combatDefenders(state, player);
+  const attacker = state.turn.active;
+  const defender = opponentOf(attacker);
+  const defenders = combatDefenders(state, attacker);
   const eligible = eligibleAttackers(state, defenders);
   const playerDefender: CombatDefender = defender;
   const settled = state.combat.attacksSettled ?? 0;
@@ -6474,7 +6511,7 @@ function attackerDecision(state: GameState, player: PlayerId, cap: number): Deci
           ...fixed,
           ...chosen.map((oid): AttackDeclaration => ({ oid, defender: playerDefender })),
         ];
-        if (!canPayAttackTaxes(state, player, attackers)) continue;
+        if (!canPayAttackTaxes(state, attacker, attackers)) continue;
         options.push({
           type: 'declareAttackers',
           player,
@@ -6503,7 +6540,7 @@ function attackerDecision(state: GameState, player: PlayerId, cap: number): Deci
           ) !== null
         )
           continue;
-        if (!canPayAttackTaxes(state, player, attackers)) continue;
+        if (!canPayAttackTaxes(state, attacker, attackers)) continue;
         options.push({ type: 'declareAttackers', player, attackers });
       }
     }
@@ -9333,7 +9370,7 @@ function validateCast(
       freeCast &&
       !fromPermissionExile &&
       !freeCastFromHandPermissionApplies(state, player) &&
-      !(physical !== undefined && isCastable(physical) && mayPayZeroForSpell(state, player, physical))
+      !(physical !== undefined && isCastable(physical) && mayPayZeroForSpell(state, player, physical, oid))
     ) {
       return 'this card is not awaiting a cast without paying its mana cost and no live permission allows it';
     }
@@ -9381,8 +9418,12 @@ function validateCast(
                   : card.manaCost.hasX) ||
     hasGraveyardExileX ||
     hasPayXLife;
+  const chorusExtraManaAllowed =
+    card.kind === 'creature' &&
+    !selectedHasX &&
+    staticPlayerRuleApplies(state, player, 'creatureSpellsMayPayExtraManaForCounters');
   if (selectedHasX && x === undefined) return 'this cost needs an announced X';
-  if (!selectedHasX && x !== undefined) return 'this cost has no X to announce';
+  if (!selectedHasX && !chorusExtraManaAllowed && x !== undefined) return 'this cost has no X to announce';
   if (freeCast && card.manaCost.hasX && x !== undefined && x !== 0) {
     return 'X must be 0 when casting without paying mana';
   }
@@ -10454,13 +10495,14 @@ export function validateAttackerDeclaration(
   player: PlayerId,
   action: Extract<Action, { type: 'declareAttackers' }>,
 ): string | null {
+  const attacker = state.turn.active;
   if (
     action.attackers.length > 0 &&
-    staticPlayerRuleApplies(state, player, 'cantAttackWithCreaturesIfCastSpellThisTurn')
+    staticPlayerRuleApplies(state, attacker, 'cantAttackWithCreaturesIfCastSpellThisTurn')
   ) {
     return "you can't attack with creatures after casting a spell this turn";
   }
-  const defenders = combatDefenders(state, player);
+  const defenders = combatDefenders(state, attacker);
   const order = eligibleAttackers(state, defenders);
   const eligible = new Set(order);
   const already = state.combat.attacksSettled ?? 0;
@@ -10483,7 +10525,7 @@ export function validateAttackerDeclaration(
     if (!asked.has(declaration.oid)) return `${declaration.oid} has not been asked about yet`;
     if (seen.has(declaration.oid)) return `${declaration.oid} declared twice`;
     seen.add(declaration.oid);
-    if (!isLegalCombatDefender(state, player, declaration.defender)) {
+    if (!isLegalCombatDefender(state, attacker, declaration.defender)) {
       return 'attackers must attack the opponent, an opposing planeswalker, or a Battle they protect';
     }
     if (isAttackDefenderProhibitedByAura(state, declaration.oid, declaration.defender)) {

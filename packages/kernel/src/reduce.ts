@@ -88,6 +88,7 @@ import { continuousEffectId, opponentOf } from './ids';
 import { pendingDecision, pendingFreeCastCandidate, validateAction, validateBlockDeclaration } from './legal';
 import { watchForcedRun } from './mandatory-loop';
 import { executePayment, executePaymentWithSpentColors, planPayment } from './mana';
+import { staticPlayerRuleApplies } from './player-rules';
 import { attackTaxCost, blockTaxCost } from './attack-tax';
 import { copySpellOnStack } from './stack-spell-targets';
 import { activateManaSource, continueManaCombination } from './mana-ability';
@@ -149,7 +150,11 @@ import type { Trace } from './trace';
 import { beginTrace, emit, playerOf, putObject, updatePlayer, withState } from './trace';
 import { activationLimitKey } from './transform';
 import { advanceStep, finishCleanup, givePriority, withTurn } from './turn';
-import { cleanupDiscardCount, staticPlayerRuleInstances } from './player-rules';
+import {
+  cleanupDiscardCount,
+  freeCastFromHandPermissionApplies,
+  staticPlayerRuleInstances,
+} from './player-rules';
 import {
   answerEntryAura,
   answerEntryCharacteristics,
@@ -172,6 +177,7 @@ import {
   getObject,
   millCards,
   moveObject,
+  putOnLibrary,
   tapObject,
   untapObject,
   tryObject,
@@ -1420,7 +1426,38 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       });
     }
   }
-  const { trace: manaSpent, spentColors } = executePaymentWithSpentColors(
+  // Darksteel Monolith: consume one once-each-turn {0} colorless-from-hand permission when casting without mana from hand.
+  if (
+    action.castingCost === 'withoutMana' &&
+    getObject(castTrace.state, action.oid).zone === 'hand' &&
+    (('devoid' in castingCard && castingCard.devoid === true) || castingCard.colors.length === 0) &&
+    !freeCastFromHandPermissionApplies(castTrace.state, action.player)
+  ) {
+    const used = castTrace.state.turn.freeColorlessSpellUsedSourceOids ?? [];
+    const monolithOid = castTrace.state.battlefield.find(
+      (oid) =>
+        controllerOf(castTrace.state, oid) === action.player &&
+        !used.includes(oid) &&
+        abilitiesOf(castTrace.state, oid).some(
+          (ab) =>
+            ab.kind === 'staticPlayerRule' && ab.rule === 'onceEachTurnMayPayZeroForColorlessSpellFromHand',
+        ),
+    );
+    if (monolithOid !== undefined) {
+      castTrace = withState(castTrace, {
+        ...castTrace.state,
+        turn: {
+          ...castTrace.state.turn,
+          freeColorlessSpellUsedSourceOids: [...used, monolithOid],
+        },
+      });
+    }
+  }
+  const {
+    trace: manaSpent,
+    spentColors,
+    spentColorless,
+  } = executePaymentWithSpentColors(
     castTrace,
     action.player,
     remaining,
@@ -1463,6 +1500,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       [action.oid]: {
         ...getObject(manaSpent.state, action.oid),
         ...(spellManaSpent > 0 ? { spellManaSpent } : {}),
+        ...(spentColorless > 0 ? { colorlessManaSpent: spentColorless } : {}),
         ...(hasteManaSpent ? { hastedBySpentMana: true as const } : {}),
         ...(noManaSpent ? { noManaSpentToCast: true as const } : {}),
         ...(tappedForConvoke.length > 0 ? { convokedByOids: tappedForConvoke } : {}),
@@ -1670,6 +1708,24 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           paidRevealManaValue,
           paidSacrificeGraveyardCard,
         );
+  if (
+    card.kind === 'creature' &&
+    !card.manaCost.hasX &&
+    action.x !== undefined &&
+    action.x > 0 &&
+    staticPlayerRuleApplies(trace.state, action.player, 'creatureSpellsMayPayExtraManaForCounters')
+  ) {
+    const obj = getObject(cast.state, action.oid);
+    cast = withState(cast, {
+      ...cast.state,
+      objects: withObjects(cast.state.objects, {
+        [action.oid]: {
+          ...obj,
+          entersWithExtraPlusOnePlusOne: (obj.entersWithExtraPlusOnePlusOne ?? 0) + action.x,
+        },
+      }),
+    });
+  }
   if (cast.state.spellTargetStealEmblems?.includes(action.player) === true) {
     const targetedPermOids = new Set<ObjectId>();
     for (const t of action.targets) {
@@ -2237,6 +2293,12 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   if (ability.cost.returnSelfToOwnerHand === true) {
     exiled = moveObject(exiled, action.oid, 'hand');
   }
+  if (ability.cost.putCardFromHandOnTopOfLibrary === true) {
+    const handCard = playerOf(exiled.state, action.player).hand[0];
+    if (handCard !== undefined) {
+      exiled = putOnLibrary(exiled, handCard, 'top');
+    }
+  }
   if (ability.cost.returnLandSubtypeToHand !== undefined) {
     const subtype = ability.cost.returnLandSubtypeToHand;
     const landOid = exiled.state.battlefield.find(
@@ -2462,7 +2524,8 @@ function onDeclareAttackers(
   attacks: readonly Attack[],
   settled: number,
 ): Trace {
-  const declarationCost = attackTaxCost(trace.state, player, attacks);
+  const attacker = trace.state.turn.active;
+  const declarationCost = attackTaxCost(trace.state, attacker, attacks);
   const combat = { ...trace.state.combat, attacks };
   if (settled < eligibleAttackers(trace.state).length) {
     return withState(trace, { ...trace.state, combat: { ...combat, attacksSettled: settled } });
@@ -2488,7 +2551,7 @@ function onDeclareAttackers(
   });
   const prevCounts = trace.state.turn.attackersDeclaredCountThisTurn ?? ([0, 0] as const);
   const nextCounts: readonly [number, number] =
-    player === 0
+    attacker === 0
       ? [prevCounts[0] + attacks.length, prevCounts[1]]
       : [prevCounts[0], prevCounts[1] + attacks.length];
   const state: GameState = {
@@ -2500,18 +2563,18 @@ function onDeclareAttackers(
         : {
             ...trace.state.turn,
             attackedThisCombat: combatAttackers,
-            ...(attackedPlayers.includes(player)
+            ...(attackedPlayers.includes(attacker)
               ? {}
-              : { playersWhoAttackedWithCreatureThisTurn: [...attackedPlayers, player] }),
+              : { playersWhoAttackedWithCreatureThisTurn: [...attackedPlayers, attacker] }),
             ...(newlyAttacked.length === 0 ? {} : { attackedThisTurn }),
             attackersDeclaredCountThisTurn: nextCounts,
           },
   };
   let paid = withState(trace, state);
   if (declarationCost !== null) {
-    const payment = planPayment(trace.state, player, declarationCost);
+    const payment = planPayment(trace.state, attacker, declarationCost);
     if (payment === null) throw new Error('onDeclareAttackers: validated attack tax became unpayable');
-    paid = executePayment(paid, player, declarationCost, payment);
+    paid = executePayment(paid, attacker, declarationCost, payment);
   }
   const pendingExerts = eligibleExertAttackers(paid.state, attacks);
   if (pendingExerts.length > 0) {
@@ -2520,7 +2583,7 @@ function onDeclareAttackers(
       ...withTurn(tapped.state, {
         priority: null,
         awaiting: 'exertChoice',
-        awaitingPlayer: player,
+        awaitingPlayer: attacker,
       }),
       combat: {
         ...tapped.state.combat,
@@ -2529,29 +2592,29 @@ function onDeclareAttackers(
       },
     });
   }
-  const declared = emit(paid, { type: 'attackersDeclared', player, attacks });
+  const declared = emit(paid, { type: 'attackersDeclared', player: attacker, attacks });
   const returned = payAttackReturnPermanentCosts(
     declared,
-    player,
+    attacker,
     attacks.map((a) => a.oid),
   );
   const emblemed = applyAttackedPumpTrampleEmblems(returned, attacks);
   let tapped = tapAttackers(emblemed, attacks);
   // CR 701.52b Tier 2: Whenever your Ring-bearer attacks, draw a card, then discard a card.
   if (
-    ringTierOf(tapped.state, player) >= 2 &&
+    ringTierOf(tapped.state, attacker) >= 2 &&
     attacks.some((attack) => isRingBearer(tapped.state, attack.oid))
   ) {
-    tapped = drawCards(tapped, player, 1);
-    const hand = playerOf(tapped.state, player).hand;
+    tapped = drawCards(tapped, attacker, 1);
+    const hand = playerOf(tapped.state, attacker).hand;
     if (hand.length > 0) {
       tapped = moveObject(tapped, hand[hand.length - 1]!, 'graveyard');
     }
   }
   // Dalkovan Encampment: whenever you attack this turn, create two 1/1 red Warriors tapped and attacking.
-  if (attacks.length > 0 && tapped.state.dalkovanAttackTriggerThisTurn?.includes(player) === true) {
+  if (attacks.length > 0 && tapped.state.dalkovanAttackTriggerThisTurn?.includes(attacker) === true) {
     for (let i = 0; i < 2; i += 1) {
-      tapped = createToken(tapped, player, {
+      tapped = createToken(tapped, attacker, {
         name: 'Warrior',
         subtypes: ['Warrior'],
         power: 1,

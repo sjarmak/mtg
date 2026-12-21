@@ -253,15 +253,17 @@ export function entryChoiceFor(
       kind: 'copy',
       creatures: state.battlefield.filter(
         (candidate) =>
-          (entryReplacement.artifactOnly === true
-            ? hasCardType(state, candidate, 'artifact')
-            : (isCreatureObject(state, candidate) ||
-                (includeArtifacts && hasCardType(state, candidate, 'artifact'))) &&
-              (entryReplacement.anyNonlandPermanent === true
-                ? !hasCardType(state, candidate, 'land')
-                : entryReplacement.artifactOrCreature === true
-                  ? isCreatureObject(state, candidate) || hasCardType(state, candidate, 'artifact')
-                  : isCreatureObject(state, candidate))) &&
+          (entryReplacement.enchantmentOnly === true
+            ? hasCardType(state, candidate, 'enchantment')
+            : entryReplacement.artifactOnly === true
+              ? hasCardType(state, candidate, 'artifact')
+              : (isCreatureObject(state, candidate) ||
+                  (includeArtifacts && hasCardType(state, candidate, 'artifact'))) &&
+                (entryReplacement.anyNonlandPermanent === true
+                  ? !hasCardType(state, candidate, 'land')
+                  : entryReplacement.artifactOrCreature === true
+                    ? isCreatureObject(state, candidate) || hasCardType(state, candidate, 'artifact')
+                    : isCreatureObject(state, candidate))) &&
           (copyController === undefined ||
             (copyController === 'you'
               ? controllerOf(state, candidate) === controller

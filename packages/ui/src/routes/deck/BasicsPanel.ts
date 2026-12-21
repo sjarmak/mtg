@@ -27,6 +27,7 @@
  * and edits nothing.
  */
 import { createElement, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactElement } from 'react';
 import type { BasicLandType, Color } from '@mtg/dsl';
 import { BASIC_LAND_COLOR, BASIC_LAND_TYPES, COLORS } from '@mtg/dsl';
@@ -67,9 +68,15 @@ const BASIC_FOR_COLOR: Readonly<Record<Color, BasicLandType>> = Object.fromEntri
   BASIC_LAND_TYPES.map((type) => [BASIC_LAND_COLOR[type], type]),
 ) as Record<Color, BasicLandType>;
 
+export interface BasicsLandSummary {
+  readonly id?: string;
+  readonly name?: string;
+  readonly basicLandType?: unknown;
+}
+
 export interface BasicsPanelProps {
   readonly deck: {
-    readonly lands: { readonly length: number };
+    readonly lands: readonly (BasicsLandSummary | undefined)[] | { readonly length: number };
     readonly manaBase: { readonly landsByColor: Readonly<Record<Color, number>> };
   };
   /** True when the counts on screen are the person's rather than the suggestion. */
@@ -125,27 +132,86 @@ function basicControl(
   );
 }
 
+function nonbasicBreakdown(
+  lands: BasicsPanelProps['deck']['lands'],
+  basicTotal: number,
+): { readonly count: number; readonly names: readonly { readonly name: string; readonly count: number }[] } {
+  const count = Math.max(0, lands.length - basicTotal);
+  if (count === 0 || !Array.isArray(lands)) return { count, names: [] };
+  const tally = new Map<string, number>();
+  for (const item of lands) {
+    if (
+      item !== undefined &&
+      item !== null &&
+      typeof item === 'object' &&
+      item.basicLandType === undefined &&
+      typeof item.name === 'string' &&
+      item.name.length > 0
+    ) {
+      tally.set(item.name, (tally.get(item.name) ?? 0) + 1);
+    }
+  }
+  return {
+    count,
+    names: [...tally.entries()].map(([name, copies]) => ({ name, count: copies })),
+  };
+}
+
+function portalBodyHost(): Parameters<typeof createPortal>[1] | null {
+  const host = globalThis as { readonly document?: { readonly body?: unknown } };
+  const body = host.document?.body;
+  if (typeof body !== 'object' || body === null) return null;
+  return body as Parameters<typeof createPortal>[1];
+}
+
 export function BasicsPanel(props: BasicsPanelProps): ReactElement {
   const { chosen, deck } = props;
   const symbols = props.symbols ?? DEFAULT_SYMBOL_SET;
   const noteId = useId();
   const [open, setOpen] = useState(false);
   const detailsRef = useRef<ContainerNode | null>(null);
+  const sheetRef = useRef<ContainerNode | null>(null);
   useDismissable({
     open: props.collapsible === true && open,
-    within: (): ContainerNode | null => detailsRef.current,
+    within: (): ContainerNode | null =>
+      ({
+        contains: (target: unknown): boolean =>
+          detailsRef.current?.contains(target) === true || sheetRef.current?.contains(target) === true,
+      }) as ContainerNode,
     onDismiss: (): void => setOpen(false),
   });
+  const basicTotal = COLORS.reduce((sum, color) => sum + deck.manaBase.landsByColor[color], 0);
+  const nonbasics = nonbasicBreakdown(deck.lands, basicTotal);
   const lands = createElement(
     'span',
     { className: 'mtg-manabar__lands' },
     createElement('span', { className: 'mtg-manabar__label' }, 'Lands'),
     createElement('span', { className: 'mtg-manabar__total' }, String(deck.lands.length)),
   );
+  const nonbasicsLine =
+    nonbasics.count > 0
+      ? createElement(
+          'div',
+          { className: 'mtg-manabar__nonbasics' },
+          nonbasics.names.length > 0
+            ? `${String(basicTotal)} basic + ${String(nonbasics.count)} nonbasic (${nonbasics.names
+                .map((entry) => (entry.count > 1 ? `${entry.name} ×${String(entry.count)}` : entry.name))
+                .join(', ')})`
+            : `${String(basicTotal)} basic + ${String(nonbasics.count)} nonbasic in deck`,
+        )
+      : null;
   const editor = createElement(
     'div',
-    { className: 'mtg-manabar', role: 'group', 'aria-label': MANA_BASE_LABEL },
-    props.collapsible === true ? null : lands,
+    {
+      ref: (node: unknown): void => {
+        sheetRef.current = node as ContainerNode | null;
+      },
+      className: 'mtg-manabar',
+      role: 'group',
+      'aria-label': MANA_BASE_LABEL,
+    },
+    lands,
+    nonbasicsLine,
     ...COLORS.map((color) =>
       basicControl(color, deck.manaBase.landsByColor[color], props.onAdjustBasics, symbols),
     ),
@@ -178,6 +244,7 @@ export function BasicsPanel(props: BasicsPanelProps): ReactElement {
         )
       : null,
   );
+  const bodyHost = props.collapsible === true && open ? portalBodyHost() : null;
   return props.collapsible === true
     ? createElement(
         'details',
@@ -196,7 +263,20 @@ export function BasicsPanel(props: BasicsPanelProps): ReactElement {
           },
           lands,
         ),
-        editor,
+        bodyHost !== null
+          ? createPortal(
+              createElement(
+                'div',
+                {
+                  className: 'mtg-basics-portal',
+                  role: 'dialog',
+                  'aria-label': 'Basic lands',
+                },
+                editor,
+              ),
+              bodyHost,
+            )
+          : editor,
       )
     : editor;
 }

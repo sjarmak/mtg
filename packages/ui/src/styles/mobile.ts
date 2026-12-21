@@ -1684,7 +1684,12 @@ export const MOBILE_CSS = `
   .mtg-zoom > .mtg-card {
     --card-w: min(
       ${cssNumber(ZOOM_FACE_WIDTH_REM)}rem,
-      calc((100dvh - 2 * var(--mtg-space-4)) * ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)})
+      calc(
+        (
+          100dvh - 2 * var(--mtg-space-4) - env(safe-area-inset-top, 0px) -
+            env(safe-area-inset-bottom, 0px)
+        ) * ${cssNumber(CARD_TRIM_MM.width)} / ${cssNumber(CARD_TRIM_MM.height)}
+      )
     );
   }
 }

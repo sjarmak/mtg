@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run vocabulary:refresh",
-  "contentSha256": "a2c02290ee50754afc50829651f34da7f9bcad5d4c116780e62157f76f23021f",
+  "contentSha256": "a7e32ac3968b0aeb0e88bb51a6b49d9083d8f32323638ef755ea605810e64402",
   "enums": {
     "ABILITY_KINDS": [
       "static",
@@ -1627,7 +1627,13 @@
       "pareto43dCounterActivation",
       "pareto43dSacrificeAndScaledActivation",
       "pareto43dPermanentAndCombatActivation",
-      "pareto43dTokenAndSagaAction"
+      "pareto43dTokenAndSagaAction",
+      "pareto44aRavnicaAction",
+      "pareto44bVintageCubeAction",
+      "pareto44cCommanderWave5Action",
+      "pareto44dPauperSpellAction",
+      "pareto44dTriggerEventAction",
+      "pareto44dActivatedAbilityAction"
     ],
     "ANY_NUMBER_TARGET_EFFECT_KINDS": [
       "dealDamage",
@@ -1661,7 +1667,10 @@
       "striveCreateHasteTokenCopiesExileAtEndStep",
       "strivePumpAndGrantTapFightUntilEndOfTurn",
       "spellCompositeTokenAction",
-      "pareto40cSpellAndTriggerActions"
+      "pareto40cSpellAndTriggerActions",
+      "pareto44dPauperSpellAction",
+      "pareto44dTriggerEventAction",
+      "pareto44dActivatedAbilityAction"
     ],
     "ATTACK_TRIGGER_ONLY_TARGETS": ["targetCreatureDefendingPlayerControls"],
     "AURA_MODIFICATION_KINDS": [
@@ -1807,7 +1816,9 @@
       "story",
       "suspect",
       "page",
-      "bribery"
+      "bribery",
+      "divinity",
+      "bounty"
     ],
     "CREATURE_TYPES": [
       "Advisor",
@@ -2427,7 +2438,11 @@
     "SOURCE_BODY_EFFECT_KINDS": ["fight"],
     "SOURCE_BODY_ONLY_TARGETS": ["selfCreature", "selfPermanent"],
     "SPELL_CARD_KINDS": ["instant", "sorcery"],
-    "STATE_TRIGGER_CONDITIONS": ["controllerControlsNoPermanentWithCounter", "selfLoyaltyAtMost"],
+    "STATE_TRIGGER_CONDITIONS": [
+      "controllerControlsNoPermanentWithCounter",
+      "selfLoyaltyAtMost",
+      "selfCountersAtLeast"
+    ],
     "STATIC_GAME_RULES": [
       "controllerCantLoseAndOpponentsCantWin",
       "controllerCantWinAndOpponentsCantLose",
@@ -2582,7 +2597,12 @@
       "dynamicSelfStatBonus",
       "animateSelfDuringYourTurn",
       "preventAllDamageToSelfDuringYourTurn",
-      "copyLinkedExileCreatureStatsAndTypesKeepingSubtype"
+      "copyLinkedExileCreatureStatsAndTypesKeepingSubtype",
+      "halveAllDamageRoundedDown",
+      "preventDamageToControlledCreaturesFromControlledSources",
+      "preventDamageFromSelfToRedCreatures",
+      "damageToSelfBecomesPlusOneCounters",
+      "selfCombatDamageToPlayerCountersAndMill"
     ],
     "STATIC_PLAYER_RULES": [
       "cantAttackWithCreaturesIfCastSpellThisTurn",
@@ -2755,7 +2775,20 @@
       "castChosenTypeCreatureSpellsFromTopOfLibrary",
       "creatureTokensYouControlHaveTapAddAnyColor",
       "permanentEtbTriggersAdditionalTime",
-      "chosenNameSpellsYouCastCostTwoLess"
+      "chosenNameSpellsYouCastCostTwoLess",
+      "creaturesCantAttackYou",
+      "nonmanaActivatedAbilitiesCostTwoMore",
+      "doubleEffectCountersOnControlledPermanents",
+      "creatureSpellsMayPayExtraManaForCounters",
+      "crownOfConvergenceTopCreatureBuff",
+      "opponentsCantCastSameNameAsCardExiledWithSource",
+      "onceEachTurnMayPayZeroForColorlessSpellFromHand",
+      "castArtifactAndColorlessSpellsFromTopOfLibrary",
+      "castColorlessSpellsAsThoughFlash",
+      "colorlessSpellsYouCastCostTwoLess",
+      "commanderCreaturesYouControlGetPlusTwoAndHaste",
+      "lookAtAndPlayCardsExiledWithSource",
+      "controlledCreaturesWithDivinityCounterHaveIndestructible"
     ],
     "STATIC_SCOPES": ["self", "creaturesYouControl", "otherCreaturesYouControl"],
     "SUPERTYPES": ["basic", "legendary", "snow"],
@@ -2848,7 +2881,13 @@
       "pareto43dCounterActivation",
       "pareto43dSacrificeAndScaledActivation",
       "pareto43dPermanentAndCombatActivation",
-      "pareto43dTokenAndSagaAction"
+      "pareto43dTokenAndSagaAction",
+      "pareto44aRavnicaAction",
+      "pareto44bVintageCubeAction",
+      "pareto44cCommanderWave5Action",
+      "pareto44dPauperSpellAction",
+      "pareto44dTriggerEventAction",
+      "pareto44dActivatedAbilityAction"
     ],
     "TARGET_KINDS": [
       "anyTarget",
@@ -3026,7 +3065,8 @@
       "aPlayerLosesTheGame",
       "subtypeCreatureDealsDamageToYou",
       "creatureEntersFromYourGraveyard",
-      "selfMutates"
+      "selfMutates",
+      "selfPutIntoHandFromGraveyard"
     ],
     "TRIGGER_EVENT_TARGETS": [
       "triggeringCreature",

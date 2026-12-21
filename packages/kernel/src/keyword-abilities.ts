@@ -26,6 +26,7 @@ export function canPlayerBeTargetedBy(
 
 /** CR 702.16j: whether a granted protection from a color shields `player` from `source`. */
 export function isPlayerProtectedFrom(state: GameState, player: PlayerId, source: ProtectionSource): boolean {
+  if (state.teferisProtectionUntilNextTurn?.includes(player) === true) return true;
   const qualities = rulesSourceQualities(state, source);
   if (qualities === null) return false;
   if (

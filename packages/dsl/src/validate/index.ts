@@ -885,7 +885,9 @@ function checkTransformingCreature(card: Card, context: CardValidationContext): 
                 effect.mode === 'tamiyoThirdDrawTransform') ||
               (effect.kind === 'wave22LegacyAction' &&
                 (effect.mode === 'transformSelfAtBeginningOfNextUpkeep' ||
-                  effect.mode === 'removeCounterAndTransformIfZero')),
+                  effect.mode === 'removeCounterAndTransformIfZero')) ||
+              (effect.kind === 'pareto44bVintageCubeAction' &&
+                effect.mode === 'cecilLoseDamageLifeMaybeTransform'),
           )),
     )
   )

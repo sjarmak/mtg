@@ -34,6 +34,7 @@ import { recordLifeLostThisTurn } from './life-history';
  */
 export function loseLife(trace: Trace, player: PlayerId, amount: number): Trace {
   if (amount <= 0) return trace;
+  if (trace.state.teferisProtectionUntilNextTurn?.includes(player) === true) return trace;
   const state = recordLifeLostThisTurn(
     updatePlayer(trace.state, player, (seat) => ({ ...seat, life: seat.life - amount })),
     player,

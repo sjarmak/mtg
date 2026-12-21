@@ -1267,7 +1267,9 @@ function conditionsFrom(
       const graveyardEntryMatches: readonly ConditionMatch[] =
         event.from === 'graveyard' && event.to === 'battlefield'
           ? [{ oid: event.oid, condition: 'selfEntersFromGraveyard' }]
-          : [];
+          : event.from === 'graveyard' && event.to === 'hand'
+            ? [{ oid: event.oid, condition: 'selfPutIntoHandFromGraveyard' }]
+            : [];
       const movedObj = tryObject(state, event.oid);
       const fromAnywhereMatches: readonly ConditionMatch[] =
         event.to === 'graveyard'
@@ -3069,6 +3071,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
       const destinationZoneTrigger =
         match.condition === 'selfPutIntoGraveyardFromAnywhere' ||
         match.condition === 'selfPutIntoGraveyardFromLibrary' ||
+        match.condition === 'selfPutIntoHandFromGraveyard' ||
         match.condition === 'selfIsCycled';
       const sourceCastTrigger = match.condition === 'youCastThisSpell' && object?.zone === 'stack';
       const graveyardSourceTrigger =
@@ -3547,6 +3550,8 @@ export function collectStateTriggers(state: GameState): readonly PendingTrigger[
       const condition = ability.condition;
       if (condition.kind === 'selfLoyaltyAtMost') {
         if (counterCount(object.counters, 'loyalty') > condition.count) continue;
+      } else if (condition.kind === 'selfCountersAtLeast') {
+        if (counterCount(object.counters, condition.counter) < condition.count) continue;
       } else {
         const hasRequiredCounter = state.battlefield.some(
           (candidate) =>

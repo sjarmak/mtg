@@ -85,7 +85,12 @@ export function placeCounters(
     kind === 'plusOnePlusOne' && hasCardType(trace.state, oid, 'creature')
       ? staticPlayerRuleInstances(trace.state, object.controller, 'extraPlusOneCounterOnCreatures').length
       : 0;
-  const finalCount = event.count + hardenedBonus;
+  const doublingSeasonCount = staticPlayerRuleInstances(
+    trace.state,
+    object.controller,
+    'doubleEffectCountersOnControlledPermanents',
+  ).length;
+  const finalCount = (event.count + hardenedBonus) * 2 ** doublingSeasonCount;
   const counters = addCounters(object.counters, kind, finalCount);
   const prevPlusOne = trace.state.turn.putPlusOneCounterOnOwnPermanentThisTurn ?? [];
   const nextTurn =

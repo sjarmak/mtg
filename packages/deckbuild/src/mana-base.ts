@@ -666,12 +666,14 @@ export function buildManaBase(
   colors: readonly Color[],
   pool: readonly Card[],
   config: DeckBuildConfig,
+  explicitRetainedLands?: readonly Card[],
 ): ManaBase {
   const manaConfig = config.manaBase;
   const paid = sortColors(colors);
   const demand = measureDemand(spells, manaConfig);
-  const retainedLands = rankNonbasicLands(pool, paid, demand, config.landCount, manaConfig);
-  const landSlots = config.landCount - retainedLands.length;
+  const retainedLands =
+    explicitRetainedLands ?? rankNonbasicLands(pool, paid, demand, config.landCount, manaConfig);
+  const landSlots = Math.max(0, config.landCount - retainedLands.length);
   const existingByColor: Record<Color, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   creditRetainedLands(retainedLands, paid, existingByColor);
   const totalDemand = paid.reduce((sum, color) => sum + demand[color].weightedDemand, 0);

@@ -387,6 +387,14 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       why: 'Riot choice between +1/+1 counter and haste is resolved dynamically at entry time.',
     },
   ],
+  moltenSentryFlip: [
+    {
+      host: BEAR,
+      clause: { kind: 'moltenSentryFlip' },
+      worth: 0,
+      why: 'Molten Sentry coin flip between 5/2 haste and 2/5 defender resolves dynamically on entry.',
+    },
+  ],
 };
 
 const score = (card: Card): number => evaluateCard(card, WEIGHTS).score;

@@ -160,6 +160,10 @@ import { pareto43bCommanderWave4Family } from './pareto43b-commander-wave4';
 import { pareto43aDgmLegacyFamily } from './pareto43a-dgm-legacy';
 import { pareto43cTriggerEventFamily } from './pareto43c-trigger-event';
 import { pareto43dTokenActivatedFamily } from './pareto43d-token-activated';
+import { pareto44aRavnicaRgdFamily } from './pareto44a-ravnica-rgd';
+import { pareto44bVintageCubeFamily } from './pareto44b-vintage-cube';
+import { pareto44cCommanderWave5Family } from './pareto44c-commander-wave5';
+import { pareto44dPauperGlobalFamily } from './pareto44d-pauper-global';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -296,22 +300,36 @@ export const EFFECT_FAMILIES = [
   pareto43aDgmLegacyFamily,
   pareto43cTriggerEventFamily,
   pareto43dTokenActivatedFamily,
+  pareto44aRavnicaRgdFamily,
+  pareto44bVintageCubeFamily,
+  pareto44cCommanderWave5Family,
+  pareto44dPauperGlobalFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;
 
-type InferredEffect<D> = D extends { readonly schema: ZodType<infer E> } ? E : never;
+type SchemaOutput<S> = S extends { readonly _zod: { readonly output: infer E } }
+  ? E
+  : S extends ZodType<infer E>
+    ? E
+    : never;
+
+type InferredEffect<D> = D extends { readonly schema: infer S } ? SchemaOutput<S> : never;
 
 type FamilyDeclarationItem = (typeof EFFECT_FAMILIES)[number][number];
 
-type KindOfDeclaration<D> = D extends { readonly schema: ZodType<{ readonly kind: infer K extends string }> }
-  ? K
+type KindOfDeclaration<D> = D extends { readonly schema: infer S }
+  ? SchemaOutput<S> extends { readonly kind: infer K extends string }
+    ? K
+    : never
   : never;
 
 type ZeroFieldFamilyDeclaration = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? Exclude<keyof E, 'kind'> extends never
-      ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? Exclude<keyof E, 'kind'> extends never
+        ? D
+        : never
       : never
     : never
   : never;
@@ -320,13 +338,15 @@ type ZeroFieldFamilyDeclaration = FamilyDeclarationItem extends infer D
 export type ZeroFieldFamilyEffectKind = KindOfDeclaration<ZeroFieldFamilyDeclaration>;
 
 type TargetOnlyFamilyDeclaration = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? [Exclude<keyof E, 'kind'>] extends ['target']
-      ? ['target'] extends [Exclude<keyof E, 'kind'>]
-        ? E extends { readonly target: infer T }
-          ? [T] extends [TargetSpec]
-            ? [TargetSpec] extends [T]
-              ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? [Exclude<keyof E, 'kind'>] extends ['target']
+        ? ['target'] extends [Exclude<keyof E, 'kind'>]
+          ? E extends { readonly target: infer T }
+            ? [T] extends [TargetSpec]
+              ? [TargetSpec] extends [T]
+                ? D
+                : never
               : never
             : never
           : never
@@ -339,13 +359,15 @@ type TargetOnlyFamilyDeclaration = FamilyDeclarationItem extends infer D
 export type TargetOnlyFamilyEffectKind = KindOfDeclaration<TargetOnlyFamilyDeclaration>;
 
 type ExactOneFieldFamilyDeclaration<Field extends string, T> = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? [Exclude<keyof E, 'kind'>] extends [Field]
-      ? [Field] extends [Exclude<keyof E, 'kind'>]
-        ? E extends { readonly [P in Field]: infer V }
-          ? [V] extends [T]
-            ? [T] extends [V]
-              ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? [Exclude<keyof E, 'kind'>] extends [Field]
+        ? [Field] extends [Exclude<keyof E, 'kind'>]
+          ? E extends { readonly [P in Field]: infer V }
+            ? [V] extends [T]
+              ? [T] extends [V]
+                ? D
+                : never
               : never
             : never
           : never
@@ -355,16 +377,18 @@ type ExactOneFieldFamilyDeclaration<Field extends string, T> = FamilyDeclaration
   : never;
 
 type ExactFieldTargetFamilyDeclaration<Field extends string, T> = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? [Exclude<keyof E, 'kind'>] extends [Field | 'target']
-      ? [Field | 'target'] extends [Exclude<keyof E, 'kind'>]
-        ? E extends { readonly [P in Field]: infer V }
-          ? E extends { readonly target: infer Tg }
-            ? [V] extends [T]
-              ? [T] extends [V]
-                ? [Tg] extends [TargetSpec]
-                  ? [TargetSpec] extends [Tg]
-                    ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? [Exclude<keyof E, 'kind'>] extends [Field | 'target']
+        ? [Field | 'target'] extends [Exclude<keyof E, 'kind'>]
+          ? E extends { readonly [P in Field]: infer V }
+            ? E extends { readonly target: infer Tg }
+              ? [V] extends [T]
+                ? [T] extends [V]
+                  ? [Tg] extends [TargetSpec]
+                    ? [TargetSpec] extends [Tg]
+                      ? D
+                      : never
                     : never
                   : never
                 : never
@@ -382,16 +406,18 @@ type ExactTwoFieldsFamilyDeclaration<
   FieldB extends string,
   TypeB,
 > = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? [Exclude<keyof E, 'kind'>] extends [FieldA | FieldB]
-      ? [FieldA | FieldB] extends [Exclude<keyof E, 'kind'>]
-        ? E extends { readonly [P in FieldA]: infer ValueA }
-          ? E extends { readonly [P in FieldB]: infer ValueB }
-            ? [ValueA] extends [TypeA]
-              ? [TypeA] extends [ValueA]
-                ? [ValueB] extends [TypeB]
-                  ? [TypeB] extends [ValueB]
-                    ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? [Exclude<keyof E, 'kind'>] extends [FieldA | FieldB]
+        ? [FieldA | FieldB] extends [Exclude<keyof E, 'kind'>]
+          ? E extends { readonly [P in FieldA]: infer ValueA }
+            ? E extends { readonly [P in FieldB]: infer ValueB }
+              ? [ValueA] extends [TypeA]
+                ? [TypeA] extends [ValueA]
+                  ? [ValueB] extends [TypeB]
+                    ? [TypeB] extends [ValueB]
+                      ? D
+                      : never
                     : never
                   : never
                 : never
@@ -404,21 +430,23 @@ type ExactTwoFieldsFamilyDeclaration<
   : never;
 
 type ExactPowerToughnessTargetFamilyDeclaration = FamilyDeclarationItem extends infer D
-  ? D extends { readonly schema: ZodType<infer E> }
-    ? [Exclude<keyof E, 'kind'>] extends ['power' | 'toughness' | 'target']
-      ? ['power' | 'toughness' | 'target'] extends [Exclude<keyof E, 'kind'>]
-        ? E extends {
-            readonly power: infer P;
-            readonly toughness: infer To;
-            readonly target: infer Tg;
-          }
-          ? [P] extends [number]
-            ? [number] extends [P]
-              ? [To] extends [number]
-                ? [number] extends [To]
-                  ? [Tg] extends [TargetSpec]
-                    ? [TargetSpec] extends [Tg]
-                      ? D
+  ? D extends { readonly schema: infer S }
+    ? SchemaOutput<S> extends infer E
+      ? [Exclude<keyof E, 'kind'>] extends ['power' | 'toughness' | 'target']
+        ? ['power' | 'toughness' | 'target'] extends [Exclude<keyof E, 'kind'>]
+          ? E extends {
+              readonly power: infer P;
+              readonly toughness: infer To;
+              readonly target: infer Tg;
+            }
+            ? [P] extends [number]
+              ? [number] extends [P]
+                ? [To] extends [number]
+                  ? [number] extends [To]
+                    ? [Tg] extends [TargetSpec]
+                      ? [TargetSpec] extends [Tg]
+                        ? D
+                        : never
                       : never
                     : never
                   : never
