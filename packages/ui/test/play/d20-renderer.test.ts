@@ -122,4 +122,15 @@ describe('d20 3D renderer geometry and motion', () => {
       expect(end.height).toBe(0);
     }
   });
+
+  it('starts and rolls both opponent and viewer dice from the same vertical height with symmetric horizontal toss', () => {
+    for (let i = 0; i <= 20; i += 1) {
+      const u = i / 20;
+      const opponent = d20PoseAt(u, 8, 'pink');
+      const viewer = d20PoseAt(u, 20, 'purple');
+      expect(opponent.offsetY).toBeCloseTo(viewer.offsetY, 12);
+      expect(opponent.height).toBeCloseTo(viewer.height, 12);
+      expect(opponent.offsetX).toBeCloseTo(-viewer.offsetX, 12);
+    }
+  });
 });

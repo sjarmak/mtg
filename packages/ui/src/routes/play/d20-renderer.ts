@@ -76,12 +76,12 @@ const PALETTES: Record<DieTint, DiePalette> = {
   pink: {
     base: [76, 88, 98],
     ink: 'rgb(244, 240, 232)',
-    startOffset: [0.19, -0.13],
+    startOffset: [-0.18, 0.1],
   },
   purple: {
     base: [196, 188, 171],
     ink: 'rgb(31, 34, 37)',
-    startOffset: [-0.19, 0.13],
+    startOffset: [0.18, 0.1],
   },
 };
 
