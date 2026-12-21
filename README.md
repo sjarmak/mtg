@@ -43,6 +43,8 @@ Our default bot (`@mtg/sim`) is a deterministic, observation-only **determinized
 
 ## Native desktop & mobile apps (Tauri)
 
+Prebuilt **Taproom** sideload packages for iOS (SideStore / AltStore / Sideloadly) and Android (`.apk`) are published on [GitHub Releases (`taproom-latest`)](https://github.com/sjarmak/mtg/releases/tag/taproom-latest), or you can build locally from source:
+
 Native targets live under `src-tauri/` and bundle the offline Web client with localized card art and platform input support (including touch portrait/landscape layouts and gamepad controller navigation on Android handhelds):
 
 - **macOS Desktop:** `npm run native:mac`
@@ -65,6 +67,14 @@ npx tsx packages/data/src/cli.ts ingest --kind oracle_cards   # ~25 MB from Scry
 ```
 
 ## What it looks like
+
+Taproom is built for both **casual offline sessions** (Draft, Sealed, Cubes, Momir + Emblems, Commander, Historical Standard/Modern) and **fast tournament prep** (Strong Bot lookahead testing, deterministic replays, sample-hand checks, and Limited pool reviews) across desktop, iPad, and phone:
+
+| Desktop Playtesting & Analysis                                                                                                                 | iPad Cube & Draft Builder                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| ![Taproom desktop tour across constructed matchups, deck explorer, analysis tools, and combat](docs/screenshots/user-journey/desktop-tour.gif) | ![Taproom iPad Cube browser, live booster draft picks, and deckbuilder](docs/screenshots/user-journey/ipad-draft-and-cube.gif) |
+| **Mobile Landscape Gameplay**                                                                                                                  | **Mobile Momir + Format Emblems**                                                                                              |
+| ![Taproom mobile landscape gameplay with instant tap-to-zoom card inspection and combat](docs/screenshots/user-journey/mobile-gameplay.gif)    | ![Taproom mobile Momir Vig match with Cascade and Treasure-per-Upkeep emblems](docs/screenshots/user-journey/mobile-momir.gif) |
 
 ![Drafting Khans of Tarkir](docs/screenshots/cube-draft.png)
 

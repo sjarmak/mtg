@@ -772,4 +772,38 @@ describe('playing a precon again', () => {
     expect(screen.queryByRole('button', { name: PRECON_PIN_LABEL })).toBeNull();
     expect(screen.queryByRole('button', { name: PRECON_PINNED_LABEL })).toBeNull();
   });
+
+  it('keeps the browsed set artFor when poolSets supplies a non-matching pool resolver', () => {
+    const otherCard: Card = { ...SET[0]!, id: 'pool-other-card', name: 'Other Pool Card' };
+    const { container } = render(
+      h(PlayRoute, {
+        sub: 'constructed',
+        set: ready(SET),
+        precons: { state: readyPrecons(FILE) },
+        seed: 'precon-test/art-fallback',
+        artFor: (card) => ({ src: `browsed/${card.id}.webp`, alt: card.name }),
+        poolSets: [
+          {
+            name: 'Unrelated Pool',
+            origin: 'official',
+            cards: [otherCard],
+            artFor: (card) =>
+              card.id === otherCard.id
+                ? { src: 'pool/other.webp', alt: card.name, origin: 'official' }
+                : null,
+          },
+        ],
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: PRECON_PLAY_LABEL }));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll for first' }));
+    const skip = screen.queryByRole('button', { name: 'Skip the roll' });
+    if (skip !== null) fireEvent.click(skip);
+    const root = container as unknown as {
+      querySelectorAll(selector: string): readonly { getAttribute(name: string): string | null }[];
+    };
+    const srcs = [...root.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '');
+    expect(srcs.some((src) => src.startsWith('browsed/'))).toBe(true);
+  });
 });

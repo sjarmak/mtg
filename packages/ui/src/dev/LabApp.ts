@@ -2694,7 +2694,13 @@ export function LabApp(props: LabAppProps): ReactElement {
       ? (sourceRouter.route.params['set'] ?? '')
       : '';
   const viewingFormatPool = askedCardsSet.startsWith('pool:');
+  const onTablePlaySub =
+    sourceRouter.route.mode === 'play' &&
+    (sourceRouter.route.sub === 'momir' ||
+      sourceRouter.route.sub === 'battle-box' ||
+      sourceRouter.route.sub === 'commander');
   const tableArtNeeded =
+    onTablePlaySub ||
     localCommander !== null ||
     playSource?.kind === 'commander-table' ||
     playSource?.kind === 'compiled-momir' ||
@@ -3737,7 +3743,12 @@ export function LabApp(props: LabAppProps): ReactElement {
         // The same staged sets the Decks route takes, so the decks the workbench
         // built can be picked here beside the set's written ones, and drawn with
         // the art of whichever set each of their cards came from (`mtg-pxdo`).
-        ...(library === undefined ? {} : { poolSets: library.sets }),
+        ...(library === undefined
+          ? {}
+          : (() => {
+              const regularPoolSets = library.sets.filter((set) => set.kind !== 'format-pool');
+              return regularPoolSets.length === 0 ? {} : { poolSets: regularPoolSets };
+            })()),
         // What the chooser's header says it is showing. The name comes off the
         // index row when there is one and off the document when there is not,
         // because the flat-props path has no row and still knows its own name;

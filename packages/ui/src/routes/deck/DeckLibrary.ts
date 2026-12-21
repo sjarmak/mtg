@@ -642,11 +642,35 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
     node,
   });
 
+  const resolvePreconArt = (
+    deck: (typeof preconDecks)[number],
+    facts: ReturnType<typeof preconFacts> | null,
+  ): string | null => {
+    if (props.cards === undefined || routeArt === undefined || routeArt === null) return null;
+    if (facts !== null) {
+      const target = props.cards.find((card) => card.name === facts.payoffName);
+      if (target !== undefined) {
+        const hit = routeArt(target);
+        if (hit !== null && hit.src.length > 0) return hit.src;
+      }
+    }
+    const spellIds = new Set(deck.spells.map((slot) => slot.id));
+    const preferred =
+      props.cards.find((card) => spellIds.has(card.id) && card.kind !== 'land') ??
+      props.cards.find((card) => spellIds.has(card.id));
+    if (preferred !== undefined) {
+      const hit = routeArt(preferred);
+      if (hit !== null && hit.src.length > 0) return hit.src;
+    }
+    return null;
+  };
+
   const rows: readonly LibraryRow[] = [
     // The written decks are the staged set's own: they are in a file beside it
     // and they name its card ids, so they file under it and nowhere else.
     ...preconDecks.map((deck) => {
       const facts = props.cards === undefined ? null : preconFacts(deck, props.cards);
+      const artSrc = resolvePreconArt(deck, facts);
       return tile(
         deck.id,
         stagedSet,
@@ -658,6 +682,7 @@ export function DeckLibrary(props: DeckRouteProps): ReactElement {
           plan: deck.plan,
           ...(facts === null ? {} : { centerpiece: facts.payoffName }),
           ...(facts === null ? {} : { counts: preconCountsLine(facts) }),
+          ...(artSrc === null ? {} : { artSrc }),
           selected: selected?.kind === 'precon' && selected.id === deck.id,
           actionLabel: openDeckLabel(deck.name),
           onSelect: (): void => setSelected({ kind: 'precon', id: deck.id }),

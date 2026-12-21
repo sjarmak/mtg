@@ -99,8 +99,10 @@ describe('floating d20 Back to Home FAB when mobile shell bar is hidden', () => 
     expect(css).toContain(
       'inset-inline-end: max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px)));',
     );
+    expect(css).toContain(`.mtg-shell${TABLE}:has(.mtg-board) > .mtg-shell__home-fab {`);
+    expect(css).toContain('inset-block-start: auto;');
     expect(css).toContain(
-      `.mtg-shell${TABLE}:has(.mtg-board) > .mtg-shell__home-fab { display: inline-flex; }`,
+      'inset-block-end: max(8px, var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));',
     );
     expect(css).toContain('.mtg-shell:has(.mtg-screen) > .mtg-shell__home-fab { display: inline-flex; }');
     expect(css).toContain('.mtg-shell__home-fab::after');

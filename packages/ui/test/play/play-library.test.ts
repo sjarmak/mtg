@@ -2759,4 +2759,63 @@ describe('Draft Play Again vs Draft Deck persistence', () => {
     expect(within(dialog).getByRole('button', { name: 'Confirm New Draft?' })).toBeTruthy();
     expect(readDraftSession()).toEqual(completedDraft);
   });
+
+  it('resolves card hero artwork for official Set Theme Constructed entries such as XLN and M13', () => {
+    render(
+      h(PlayLibrary, {
+        snapshot: makeSnapshot({
+          qualifiedConstructedFormats: new Set([...NATIVE_CONSTRUCTED_FORMATS, 'xln', 'm13']),
+          stagedSets: [
+            {
+              stem: 'xln',
+              name: 'Ixalan',
+              code: 'XLN',
+              what: 'Constructed',
+              cardCount: 279,
+              reduced: false,
+              origin: 'official',
+              setUrl: 'sets/xln/set.json',
+              nativeConstructedInventoryUrl: 'sets/xln/native-constructed-inventory.json',
+            },
+            {
+              stem: 'm13',
+              name: 'Magic 2013',
+              code: 'M13',
+              what: 'Constructed',
+              cardCount: 249,
+              reduced: false,
+              origin: 'official',
+              setUrl: 'sets/m13/set.json',
+              nativeConstructedInventoryUrl: 'sets/m13/native-constructed-inventory.json',
+            },
+          ],
+        }),
+        onLaunch: vi.fn(),
+      }),
+    );
+    const categories = screen.getByRole('group', { name: 'Categories' });
+    fireEvent.click(within(categories).getByRole('button', { name: 'Constructed' }));
+    const xlnBtn = screen.getByRole('button', { name: /Ixalan \(XLN\)/i });
+    const xlnImg = (
+      xlnBtn as unknown as {
+        closest: (s: string) => {
+          querySelector: (s: string) => { getAttribute: (k: string) => string | null } | null;
+        } | null;
+      }
+    )
+      .closest('.mtg-lib-card')
+      ?.querySelector('.mtg-lib-card__thumb-img');
+    expect(xlnImg?.getAttribute('src')).toContain('cards.scryfall.io/art_crop');
+    const m13Btn = screen.getByRole('button', { name: /Magic 2013 \(M13\)/i });
+    const m13Img = (
+      m13Btn as unknown as {
+        closest: (s: string) => {
+          querySelector: (s: string) => { getAttribute: (k: string) => string | null } | null;
+        } | null;
+      }
+    )
+      .closest('.mtg-lib-card')
+      ?.querySelector('.mtg-lib-card__thumb-img');
+    expect(m13Img?.getAttribute('src')).toContain('cards.scryfall.io/art_crop');
+  });
 });

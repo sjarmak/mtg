@@ -26,7 +26,7 @@ function asEl(value: unknown): HostEl {
   return value as HostEl;
 }
 
-function pointerEvent(type: string, coords: { x: number; y: number }): unknown {
+function pointerEvent(type: string, coords: { x: number; y: number }, pointerType = 'mouse'): unknown {
   const Ctor = (
     globalThis as unknown as {
       readonly MouseEvent: new (
@@ -43,7 +43,7 @@ function pointerEvent(type: string, coords: { x: number; y: number }): unknown {
     button: 0,
   });
   Object.defineProperty(event, 'pointerId', { value: 1 });
-  Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
   return event;
 }
 
@@ -206,5 +206,71 @@ describe('Momir drag-land-to-avatar gesture', () => {
 
     expect(screen.queryByText(/Choose a value for X/i)).toBeNull();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it('touch dragging the rightmost card straight right onto the Momir button lifts instead of getting stuck in hand scrub', () => {
+    const session = readyMomirSession();
+    const pending = session.pending!;
+    const onChoose = vi.fn();
+    const { container } = render(
+      h(PlayView, {
+        session,
+        viewer: 0,
+        names: ['You', 'Opponent'],
+        onChoose,
+      }),
+    );
+
+    const root = asEl(container);
+    const momirBtn = root.querySelector(".mtg-avatar-action[data-ready='true']")!;
+    momirBtn.getBoundingClientRect = () => ({
+      left: 520,
+      right: 600,
+      top: 300,
+      bottom: 344,
+      width: 80,
+      height: 44,
+    });
+
+    const row = root.querySelector(".mtg-zone__body[data-layout='rail']")!;
+    const handSlots = Array.from(row.querySelectorAll(".mtg-slot[data-slot='hand'][data-permanent-key]"));
+    expect(handSlots.length).toBeGreaterThan(1);
+    const rightmostSlot = handSlots[handSlots.length - 1]!;
+    const rightmostKey = rightmostSlot.getAttribute('data-permanent-key')!;
+    rightmostSlot.getBoundingClientRect = () => ({
+      left: 420,
+      right: 490,
+      top: 290,
+      bottom: 390,
+      width: 70,
+      height: 100,
+    });
+
+    // Pure horizontal touch drag straight right from rightmost card onto Momir button.
+    act(() => {
+      rightmostSlot.dispatchEvent(pointerEvent('pointerdown', { x: 455, y: 340 }, 'touch'));
+      row.dispatchEvent(pointerEvent('pointermove', { x: 485, y: 340 }, 'touch'));
+      row.dispatchEvent(pointerEvent('pointermove', { x: 540, y: 330 }, 'touch'));
+    });
+    expect(momirBtn.getAttribute('data-drop-hover')).toBe('true');
+
+    act(() => {
+      row.dispatchEvent(pointerEvent('pointerup', { x: 540, y: 330 }, 'touch'));
+    });
+    expect(screen.getByText(/Choose a value for X/i)).toBeTruthy();
+
+    const momirChoice = pending.options.find(
+      (o) => o.type === 'activateMomir' && o.discard === rightmostKey,
+    )!;
+    const chosenX = momirChoice.type === 'activateMomir' ? momirChoice.x : 0;
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^X\\s*=\\s*${String(chosenX)}$`) }));
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    const chosenIndex = onChoose.mock.calls[0]?.[0] as number;
+    expect(pending.options[chosenIndex]).toEqual({
+      type: 'activateMomir',
+      player: 0,
+      x: chosenX,
+      discard: rightmostKey,
+    });
   });
 });

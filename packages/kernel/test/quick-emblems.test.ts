@@ -275,4 +275,113 @@ describe('Quick Format Emblems (@mtg/kernel)', () => {
       replayKernelRecord({ ...setup, quickEmblems: ['omniscience'] }, rulesSha256, record),
     ).toThrow(/configSha256 binding mismatch/);
   });
+
+  it('Momir uses untapped Treasures to expand max X (while preserving Treasures when lands suffice)', () => {
+    const fourDrop = creature('Momir Four', 4, 4, { cost: { generic: 4 } });
+    const fiveDrop = creature('Momir Five', 5, 5, { cost: { generic: 5 } });
+    const p0 = [...BASIC_LANDS, ...BASIC_LANDS, ...BASIC_LANDS, ...BASIC_LANDS].slice(0, 40);
+    const deck: DeckList = { name: 'Momir Deck', cards: p0 };
+    const built = scenario({
+      hands: [[FOREST, PLAINS], []],
+      libraries: [deck.cards, deck.cards],
+      battlefield: [
+        { card: FOREST, controller: 0 },
+        { card: FOREST, controller: 0 },
+        { card: FOREST, controller: 0 },
+        {
+          card: parseCard({
+            id: 'qe-treasure-1',
+            name: 'Treasure',
+            kind: 'artifact',
+            rarity: 'common',
+            set: { code: 'TST', collectorNumber: 1 },
+            subtypes: ['Treasure'],
+            manaCost: {},
+            abilities: [
+              {
+                kind: 'activated',
+                cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+                effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+              },
+            ],
+          }),
+          controller: 0,
+        },
+        {
+          card: parseCard({
+            id: 'qe-treasure-2',
+            name: 'Treasure',
+            kind: 'artifact',
+            rarity: 'common',
+            set: { code: 'TST', collectorNumber: 2 },
+            subtypes: ['Treasure'],
+            manaCost: {},
+            abilities: [
+              {
+                kind: 'activated',
+                cost: { mana: {}, tapSelf: true, sacrificeSelf: true },
+                effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+              },
+            ],
+          }),
+          controller: 0,
+        },
+      ],
+      active: 0,
+      step: 'precombatMain',
+    });
+    const momirState: GameState = { ...built.state, momir: { pool: [fourDrop, fiveDrop] } };
+    const maxX = Math.max(
+      ...legalActions(momirState)
+        .filter((a) => a.type === 'activateMomir')
+        .map((a) => a.x),
+    );
+    expect(maxX).toBe(5);
+
+    // Activating X=3 uses lands and preserves both Treasures.
+    const x3 = legalActions(momirState).find((a) => a.type === 'activateMomir' && a.x === 3)!;
+    const afterX3 = reduce(momirState, x3).state;
+    expect(
+      afterX3.battlefield.filter((oid) => lookupObject(afterX3.objects, oid)?.card.name === 'Treasure'),
+    ).toHaveLength(2);
+
+    // Activating X=5 taps all 3 lands and cracks both Treasures.
+    const x5 = legalActions(momirState).find((a) => a.type === 'activateMomir' && a.x === 5)!;
+    const resolvedX5 = passBoth(reduce(momirState, x5).state);
+    expect(
+      resolvedX5.battlefield.filter((oid) => lookupObject(resolvedX5.objects, oid)?.card.name === 'Treasure'),
+    ).toHaveLength(0);
+    expect(
+      resolvedX5.battlefield.some((oid) => lookupObject(resolvedX5.objects, oid)?.card.name === 'Momir Five'),
+    ).toBe(true);
+  });
+
+  it('Momir with Cascade emblem creates a bonus random creature with mana value X - 1 when X >= 1', () => {
+    const zeroDrop = creature('Momir Zero', 0, 1, { cost: {} });
+    const threeDrop = creature('Momir Three', 3, 3, { cost: { generic: 3 } });
+    const fourDrop = creature('Momir Four', 4, 4, { cost: { generic: 4 } });
+    const deckCards = [...BASIC_LANDS, ...BASIC_LANDS, ...BASIC_LANDS, ...BASIC_LANDS].slice(0, 40);
+    const built = scenario({
+      hands: [[FOREST, PLAINS], []],
+      libraries: [deckCards, deckCards],
+      battlefield: [
+        { card: FOREST, controller: 0 },
+        { card: FOREST, controller: 0 },
+        { card: FOREST, controller: 0 },
+        { card: FOREST, controller: 0 },
+      ],
+      active: 0,
+      step: 'precombatMain',
+      quickEmblems: ['cascade'],
+    });
+    const momirCascadeState: GameState = {
+      ...built.state,
+      momir: { pool: [zeroDrop, threeDrop, fourDrop] },
+    };
+    const x4 = legalActions(momirCascadeState).find((a) => a.type === 'activateMomir' && a.x === 4)!;
+    const resolvedX4 = passBoth(reduce(momirCascadeState, x4).state);
+    const names = resolvedX4.battlefield.map((oid) => lookupObject(resolvedX4.objects, oid)?.card.name);
+    expect(names).toContain('Momir Four');
+    expect(names).toContain('Momir Three');
+  });
 });

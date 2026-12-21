@@ -34,6 +34,7 @@
     "native:android:apk": "tsx src-tauri/android/build-apk.ts",
     "native:android:pull": "node src-tauri/android/apk-sync.mjs pull",
     "native:android:push": "node src-tauri/android/apk-sync.mjs push",
+    "native:sideload": "tsx src-tauri/build-sideload.mjs",
     "native:snapshot:pull": "node src-tauri/snapshot-sync.mjs pull",
     "native:snapshot:push": "node src-tauri/snapshot-sync.mjs push",
     "backend": "tsx packages/ui/tools/backend.ts",

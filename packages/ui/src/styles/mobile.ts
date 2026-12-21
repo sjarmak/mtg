@@ -1164,9 +1164,17 @@ export const MOBILE_CSS = `
   ${TABLE} .mtg-shell__main:has(.mtg-board) .mtg-toolbar:not(.${TRANSPORT_CLASS}):not(.mtg-prompt__actions) {
     display: none;
   }
-  .mtg-shell${TABLE}:has(.mtg-board) > .mtg-shell__home-fab { display: inline-flex; }
+  .mtg-shell${TABLE}:has(.mtg-board) > .mtg-shell__home-fab {
+    display: inline-flex;
+    inset-block-start: auto;
+    inset-block-end: max(8px, var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    inset-inline-end: max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+  }
   ${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail {
-    --play-rail-fab-clearance: max(48px, calc(max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px))) + 44px - var(--table-safe-right, 0px)));
+    --play-rail-fab-clearance: 0px;
+  }
+  ${PLAY} .mtg-board[data-rail='open'] .mtg-rail__body {
+    padding-block-end: calc(52px + env(safe-area-inset-bottom, 0px));
   }
   /* And the gutter either side of the table is a quarter of what a page gets.
 
@@ -1959,10 +1967,10 @@ export const MOBILE_CSS = `
     padding: 2px 4px;
   }
   ${PLAY} .mtg-board__side[data-seat='you'][data-has-avatar-action='true'] > .mtg-zone[data-tone='rail'] {
-    padding-inline-end: 5.5rem;
+    padding-inline-end: 8.25rem;
   }
   ${PLAY} .mtg-avatar-action {
-    inset-inline-end: 6px; inset-block-end: 10px;
+    inset-inline-end: 50px; inset-block-end: 10px;
     min-inline-size: 4.75rem; min-block-size: 44px; padding: 6px 10px;
     font-size: var(--mtg-text-xs);
   }
@@ -2155,7 +2163,7 @@ export const MOBILE_CSS = `
     padding: 4px; gap: 2px;
   }
   ${PLAY} .mtg-board[data-rail='open'] .mtg-avatar[data-compact] .mtg-slot[data-slot='hand']:not([data-empty='true']) {
-    height: 2.125rem; max-height: 2.125rem;
+    height: 3.75rem; max-height: 3.75rem;
   }
   ${PLAY} .mtg-board[data-rail='open'] .mtg-rail--play {
     min-height: 0; height: 100%;
@@ -2313,8 +2321,10 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
     padding-inline-end: var(--mtg-space-2);
   }
   ${PLAY} .mtg-pod-controls > .mtg-rail__head { padding: 0; flex: none; }
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod-controls .mtg-rail__toggle {
-    width: 100%; min-width: 0; min-height: 30px; padding-block: 0;
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod-controls .mtg-rail__toggle,
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-play-menu,
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod-controls > .mtg-hand-toggle {
+    width: 100%; min-width: 0; min-height: 26px; padding-block: 0; line-height: 1;
   }
   ${PLAY} .mtg-board[data-ask='shut'] > .mtg-board__pods {
     gap: 2px; min-height: 0; max-height: 100%;
@@ -2333,20 +2343,18 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
     background: var(--mtg-surface-rail); border-color: var(--mtg-line);
     min-height: ${cssNumber(TOUCH_TARGET_PX)}px; padding-block: 0;
   }
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-ask-alert__button,
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-play-menu,
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod-controls > .mtg-hand-toggle {
-    min-height: 30px; padding-block: 0;
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-ask-alert__button {
+    min-height: 26px; padding-block: 0; line-height: 1;
   }
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-priority { gap: 4px; }
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-priority { gap: 3px; }
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-priority__dock,
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-priority__note-slot { display: none; }
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-play__pass {
-    min-height: 46px; padding-block: 0; font-weight: 700;
+    min-height: 44px; padding-block: 0; font-weight: 700;
   }
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-play__pass-turn {
-    min-height: ${cssNumber(TOUCH_TARGET_PX)}px; padding: 4px 2px;
-    white-space: normal; line-height: 1.1; font-size: var(--mtg-text-xs); text-align: center;
+    min-height: 32px; padding: 2px;
+    white-space: normal; line-height: 1.05; font-size: 0.6875rem; text-align: center;
   }
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-undo {
     min-height: ${cssNumber(TOUCH_TARGET_PX)}px; margin-block-start: 0; padding-block: 0;
@@ -2354,7 +2362,10 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
   ${PLAY} .mtg-board[data-ask='shut'] .mtg-undo[data-armed='true'] {
     font-size: 0.6875rem; padding-inline: 2px;
   }
-  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod { padding-block: 1px; }
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod { padding-block: 1px; gap: 0; border-radius: var(--mtg-radius-md); }
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod__vitals { gap: 0; }
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod__life-label { font-size: 0.5rem; line-height: 1; }
+  ${PLAY} .mtg-board[data-ask='shut'] .mtg-pod__life { font-size: var(--mtg-text-xs); line-height: 1.05; }
   ${PLAY} .mtg-board[data-ask='open'] {
     --ask-w: clamp(7.5rem, 15%, 8.25rem);
   }
@@ -2625,7 +2636,7 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
   ${PLAY} .mtg-scry-panel[data-peeking='true'] {
     inset-block-start: auto;
     inset-block-end: 6px;
-    inset-inline: auto 8px;
+    inset-inline: auto 50px;
     width: auto;
     max-inline-size: calc(100% - 16px);
     padding: 4px 10px; gap: 0;
@@ -2648,6 +2659,9 @@ ${PLAY} .mtg-board__rail > .mtg-play-dock { display: none; }
   }
   ${PLAY} .mtg-scry-card__actions > .mtg-btn {
     padding: 2px 3px; font-size: 0.6875rem; white-space: nowrap;
+  }
+  ${PLAY} .mtg-picker {
+    inset-inline-end: calc(50px + max(var(--mtg-space-1), var(--table-safe-right, env(safe-area-inset-right))));
   }
 }
 /* Primary gold CTA on the first Opening Hand choice ("Keep this hand") in both orientations. */
@@ -2685,15 +2699,17 @@ ${PLAY} .mtg-play[data-opening-hand='true'] .mtg-prompt__foot .mtg-choice:first-
   ${PLAY} .mtg-shell__main:has(.mtg-board) :is(.mtg-page-title, .mtg-page-note, .mtg-toolbar:not(.${TRANSPORT_CLASS}):not(.mtg-prompt__actions)) {
     display: none;
   }
-  .mtg-shell${PLAY}:has(.mtg-board) > .mtg-shell__home-fab { display: inline-flex; }
+  .mtg-shell${PLAY}:has(.mtg-board) > .mtg-shell__home-fab {
+    display: inline-flex;
+    inset-block-start: auto;
+    inset-block-end: max(8px, var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    inset-inline-end: max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+  }
   ${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail {
-    --play-rail-fab-clearance: 48px;
+    --play-rail-fab-clearance: 0px;
   }
-  ${PLAY} .mtg-board[data-rail='open'] > .mtg-board__rail > .mtg-rail__head:first-child {
-    padding-inline-end: max(var(--mtg-space-1), var(--play-rail-fab-clearance, 48px));
-  }
-  ${PLAY} .mtg-board[data-rail='shut'] > .mtg-board__rail {
-    padding-block-start: 46px;
+  ${PLAY} .mtg-board[data-rail='open'] .mtg-rail__body {
+    padding-block-end: calc(52px + env(safe-area-inset-bottom, 0px));
   }
   .mtg-shell${PLAY}:has(.mtg-board) {
     padding: max(var(--mtg-space-2), env(safe-area-inset-top))

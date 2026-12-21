@@ -16,6 +16,7 @@ export interface PrintedPreconPickerProps {
   readonly onChooseYours: (deckId: string) => void;
   readonly onChooseTheirs: (deckId: string) => void;
   readonly onOpenDeck: (deckId: string) => void;
+  readonly setLabel?: string;
   readonly savedDecks?: readonly { readonly id: string; readonly name: string }[];
   readonly unavailableDeckIds?: ReadonlySet<string>;
   readonly shelfActions?: ReactNode;
@@ -39,6 +40,8 @@ function deckTile(props: PrintedPreconPickerProps, deck: PrintedConstructedDeck)
     kind: 'precon',
     colors: facts.colors,
     counts: printedCountsLine(facts),
+    ...(facts.artSrc === undefined || facts.artSrc === null ? {} : { artSrc: facts.artSrc }),
+    ...(props.setLabel === undefined ? {} : { setLabel: props.setLabel }),
     actionLabel: viewDeckLabel(deck),
     selected: yours,
     opponentSelected: theirs,

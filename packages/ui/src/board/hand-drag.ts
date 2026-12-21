@@ -177,7 +177,7 @@ interface Stoppable {
 
 const HELD_SLOT = ".mtg-slot[data-slot='hand'][data-permanent-key]";
 const READY_AVATAR_BUTTON = ".mtg-avatar-action[data-ready='true']";
-const AVATAR_DROP_SLOP_PX = 16;
+const AVATAR_DROP_SLOP_PX = 24;
 const MIN_LIFT_PLAY_DY_PX = 48;
 const PLAY_ZONE_CLEARANCE_PX = 24;
 const FALLBACK_LIFT_PLAY_DY_PX = 64;
@@ -476,8 +476,14 @@ function attach(
     const dy = event.clientY - held.startY;
     if (held.mode === 'pending') {
       if (Math.abs(dx) <= PRESS_SLOP_PX && Math.abs(dy) <= PRESS_SLOP_PX) return;
-      // Sideways touch travel enters read-first hand scrub (never reorders or plays).
-      if (held.touch && Math.abs(dx) >= Math.abs(dy)) {
+      // Sideways touch travel enters read-first hand scrub, unless dragging a drop-eligible card
+      // directly onto the ready avatar button (or dragging the rightmost card right toward it).
+      const slots = heldSlots(row);
+      const isRightmost = slots.length > 0 && slots[slots.length - 1] === held.slot;
+      const intendsAvatarDrop =
+        held.canAvatarDrop &&
+        (readyAvatarButtonAt(event.clientX, event.clientY) !== null || (dx > 0 && isRightmost));
+      if (held.touch && Math.abs(dx) >= Math.abs(dy) && !intendsAvatarDrop) {
         held.mode = 'scrub';
         const nextKey = slotAtPoint(row, event.clientX, event.clientY, event.target) ?? held.key;
         held.lastScrubKey = nextKey;
@@ -498,13 +504,19 @@ function attach(
     }
 
     if (held.mode === 'scrub') {
-      const nextKey = slotAtPoint(row, event.clientX, event.clientY, event.target);
-      if (nextKey !== held.lastScrubKey) {
-        held.lastScrubKey = nextKey;
-        onScrub(nextKey, rowTopEdge(row, held.slot));
-        if (nextKey !== null) triggerHaptic('selection');
+      if (held.canAvatarDrop && readyAvatarButtonAt(event.clientX, event.clientY) !== null) {
+        onScrub(null, null);
+        held.lastScrubKey = null;
+        lift(held);
+      } else {
+        const nextKey = slotAtPoint(row, event.clientX, event.clientY, event.target);
+        if (nextKey !== held.lastScrubKey) {
+          held.lastScrubKey = nextKey;
+          onScrub(nextKey, rowTopEdge(row, held.slot));
+          if (nextKey !== null) triggerHaptic('selection');
+        }
+        return;
       }
-      return;
     }
 
     let overAvatar = false;

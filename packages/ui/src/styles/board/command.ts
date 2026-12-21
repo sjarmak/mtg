@@ -45,14 +45,17 @@ ${TABLE} .mtg-avatar .mtg-zone__head { display: flex; }
 .mtg-rail-avatars { grid-column: 1 / -1; grid-row: 2; display: flex; gap: var(--mtg-space-1); }
 .mtg-rail-avatars > .mtg-avatar { flex: 1 1 0; }
 ${TABLE} .mtg-avatar[data-compact] .mtg-slot[data-slot='hand']:not([data-empty='true']) {
-  flex: 1 1 auto; width: 100%; max-width: none; height: 2.75rem; min-height: 0; max-height: 2.75rem; aspect-ratio: auto;
+  flex: 1 1 auto; width: 100%; max-width: none; height: 5.5rem; min-height: 0; max-height: 5.5rem; aspect-ratio: auto;
 }
 ${TABLE} .mtg-avatar[data-compact] .mtg-slot[data-slot='hand'] > .mtg-card[data-size='board'] {
-  justify-content: center; padding: 2px; width: 100%; height: 100%; min-height: 0; max-height: 100%; aspect-ratio: auto;
+  justify-content: flex-start; padding: 2px; width: 100%; height: 100%; min-height: 0; max-height: 100%; aspect-ratio: auto;
 }
-${TABLE} .mtg-avatar[data-compact] .mtg-card[data-size='board'] > :not([data-region='title']) { display: none; }
+${TABLE} .mtg-avatar[data-compact] .mtg-card[data-size='board'] > :not([data-region='title']):not([data-region='art']) { display: none; }
+${TABLE} .mtg-avatar[data-compact] .mtg-card[data-size='board'] > [data-region='art'] {
+  flex: 1 1 0; min-height: 0; aspect-ratio: auto;
+}
 ${TABLE} .mtg-avatar[data-compact] .mtg-card__name {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;
   white-space: normal; font-size: var(--mtg-text-xs);
 }
 .mtg-library-top { display: flex; flex-direction: column; min-width: 0; }

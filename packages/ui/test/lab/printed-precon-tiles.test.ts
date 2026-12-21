@@ -190,6 +190,11 @@ describe('printed constructed decks as tiles', () => {
     expect(node(tiles[0]).textContent).toContain(printedCountsLine(facts));
     expect(facts.spells + facts.lands).toBe(60);
     expect(facts.rares).not.toBeNull();
+    expect(typeof facts.artSrc).toBe('string');
+    expect(facts.artSrc!.length).toBeGreaterThan(0);
+    expect(node(tiles[0]).getAttribute('data-has-art')).toBe('true');
+    const heroImg = html(container).querySelector('.mtg-deckcard__hero-img');
+    expect(heroImg?.getAttribute('src')).toBe(facts.artSrc);
     expect(within(section).getByRole('button', { name: 'Play Forge match' })).toBeDefined();
     expect(matchupLine(container)).toBe('');
     expect(node(tiles[0]).getAttribute('aria-pressed')).toBeNull();

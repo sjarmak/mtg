@@ -683,6 +683,7 @@ function PreconPage(props: Props): ReactElement {
         h(PrintedPreconPicker, {
           decks: format.decks,
           facts,
+          setLabel: format.id.toUpperCase(),
           yourDeckId: yourId,
           opponentDeckId: submit === undefined ? theirId : null,
           onChooseYours: choose(PRECON_DECK_PARAM),

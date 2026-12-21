@@ -19,6 +19,7 @@
  */
 import { createElement, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { plural } from '../../copy';
 import { useDismissable } from '../play/dismiss';
 import type { ContainerNode } from '../play/focus';
@@ -104,9 +105,14 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
     setState({ seed: openRequest.seed, mulligans: 0, bottom: [], build });
   }, [openRequest, build]);
   const rootRef = useRef<ContainerNode | null>(null);
+  const sheetRef = useRef<ContainerNode | null>(null);
   useDismissable({
     open,
-    within: (): ContainerNode | null => rootRef.current,
+    within: (): ContainerNode | null =>
+      ({
+        contains: (target: unknown): boolean =>
+          rootRef.current?.contains(target) === true || sheetRef.current?.contains(target) === true,
+      }) as ContainerNode,
     onDismiss: (): void => setOpen(false),
   });
   const toggle = createElement(
@@ -244,11 +250,38 @@ export function SampleHandPanel<CardType>(props: SampleHandPanelProps<CardType>)
               props.renderCard(cardAt(draw), { key: `draw-${String(draw)}`, selected: false }),
             ),
       );
+  const host = (globalThis as { readonly document?: { readonly body?: unknown } }).document?.body;
+  const bodyHost =
+    typeof host === 'object' && host !== null ? (host as Parameters<typeof createPortal>[1]) : null;
+  const sheet = createElement(
+    'div',
+    {
+      ref: (node: unknown): void => {
+        sheetRef.current = node as ContainerNode | null;
+      },
+      className: 'mtg-sample mtg-sample-portal__sheet',
+      'data-open': true,
+    },
+    controls,
+    body,
+  );
   return createElement(
     'div',
     { ref: rootRef, className: 'mtg-sample', 'data-open': true },
     toggle,
-    controls,
-    body,
+    bodyHost !== null
+      ? createPortal(
+          createElement(
+            'div',
+            {
+              className: 'mtg-sample-portal',
+              role: 'dialog',
+              'aria-label': SAMPLE_HAND_LABEL,
+            },
+            sheet,
+          ),
+          bodyHost,
+        )
+      : sheet,
   );
 }

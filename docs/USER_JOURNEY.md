@@ -22,6 +22,16 @@ Whether you are playing on your browser, iPhone/iPad (TestFlight), Android APK, 
 
 ## 1. Getting Started
 
+### Animated Feature Tour
+
+Taproom runs completely offline across macOS, iOS, iPadOS, Android, and local browsers — built equally for jamming Drafts, Cubes, Commander, and Momir on the go and for focused tournament-prep playtesting against a lookahead Strong Bot with deterministic replays.
+
+| Desktop Playtesting & Analysis                                                                                                            | iPad Cube & Draft Builder                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ![Taproom desktop tour across constructed matchups, deck explorer, analysis tools, and combat](screenshots/user-journey/desktop-tour.gif) | ![Taproom iPad Cube browser, live booster draft picks, and deckbuilder](screenshots/user-journey/ipad-draft-and-cube.gif) |
+| **Mobile Landscape Gameplay**                                                                                                             | **Mobile Momir + Format Emblems**                                                                                         |
+| ![Taproom mobile landscape gameplay with instant tap-to-zoom card inspection and combat](screenshots/user-journey/mobile-gameplay.gif)    | ![Taproom mobile Momir Vig match with Cascade and Treasure-per-Upkeep emblems](screenshots/user-journey/mobile-momir.gif) |
+
 ### Web / Desktop (`Node.js 22+`)
 
 ```bash

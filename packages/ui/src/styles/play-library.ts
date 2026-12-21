@@ -888,12 +888,13 @@ export const PLAY_LIBRARY_CSS = `
 }
 .mtg-lib-card__actions-row {
   display: flex;
-  flex-wrap: nowrap;
-  gap: var(--mtg-space-2);
+  flex-wrap: wrap;
+  gap: var(--mtg-space-1);
 }
 .mtg-lib-card__actions-row > .mtg-btn {
-  flex: 1 1 0;
-  min-inline-size: 0;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
+  padding-inline: var(--mtg-space-2);
   justify-content: center;
   white-space: nowrap;
   font-size: var(--mtg-text-xs);

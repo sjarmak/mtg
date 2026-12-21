@@ -360,6 +360,46 @@ function groupClassicsByEra(
 
 const BASIC_LAND_NAMES = new Set(['plains', 'island', 'swamp', 'mountain', 'forest']);
 
+/** Iconic card art URLs for official sets, localized offline via `resolveArtHref` when bundled. */
+const SET_HERO_ART_URLS: Readonly<Record<string, string>> = {
+  isd: 'https://cards.scryfall.io/art_crop/front/9/e/9e5b279e-4670-4a1e-87d0-3cab7e4f9e58.jpg',
+  ktk: 'https://cards.scryfall.io/art_crop/front/9/0/9011126a-20bd-4c86-a63b-1691f79ac247.jpg',
+  roe: 'https://cards.scryfall.io/art_crop/front/6/7/67600383-bbb8-411c-b8e6-2296650bc747.jpg',
+  rtr: 'https://cards.scryfall.io/art_crop/front/f/1/f10d82f7-7759-457e-a9bb-f9a5bd968f82.jpg',
+  m11: 'https://cards.scryfall.io/art_crop/front/f/e/feee9327-b937-46ba-a2aa-6c015ab6cdd5.jpg',
+  m13: 'https://cards.scryfall.io/art_crop/front/d/0/d0476e0f-61df-46a6-aaf1-8ee79c701160.jpg',
+  m15: 'https://cards.scryfall.io/art_crop/front/0/3/03543d10-202b-4b07-a34b-64216a745d84.jpg',
+  ori: 'https://cards.scryfall.io/art_crop/front/7/9/791c21fb-fc78-4106-9a42-abc73f41ab8b.jpg',
+  som: 'https://cards.scryfall.io/art_crop/front/3/3/33672990-4860-4aa6-ac1b-f9da66f5da59.jpg',
+  mbs: 'https://cards.scryfall.io/art_crop/front/7/9/7928bb14-7631-4830-a756-26d1ea832ba2.jpg',
+  nph: 'https://cards.scryfall.io/art_crop/front/f/9/f9287151-95df-4f5a-b32a-4b0aea825452.jpg',
+  dka: 'https://cards.scryfall.io/art_crop/front/a/a/aae6fb12-b252-453b-bca7-1ea2a0d6c8dc.jpg',
+  avr: 'https://cards.scryfall.io/art_crop/front/b/a/ba149706-cd17-4da6-8403-ccfe2d6cb437.jpg',
+  gtc: 'https://cards.scryfall.io/art_crop/front/4/e/4ec18e35-05e4-4bfc-b32b-c3e71c95a71d.jpg',
+  dgm: 'https://cards.scryfall.io/art_crop/front/0/7/07246783-d475-4f61-99ac-e2b574072349.jpg',
+  m10: 'https://cards.scryfall.io/art_crop/front/6/7/6764ea7b-ccb3-4f39-b8ba-654a186210b9.jpg',
+  m12: 'https://cards.scryfall.io/art_crop/front/f/d/fd6ddbca-b943-49d6-b341-509bb72dd5a6.jpg',
+  m14: 'https://cards.scryfall.io/art_crop/front/5/3/531cba81-afd7-4be4-adec-87edb77ba2a9.jpg',
+  ths: 'https://cards.scryfall.io/art_crop/front/f/d/fd5b1633-c41d-42b1-af1b-4a872077ffbd.jpg',
+  bng: 'https://cards.scryfall.io/art_crop/front/f/5/f54eb705-6326-4bac-bf0e-68d42db7a270.jpg',
+  jou: 'https://cards.scryfall.io/art_crop/front/a/6/a6c10816-e825-452a-90b0-80eb9f20bd6d.jpg',
+  zen: 'https://cards.scryfall.io/art_crop/front/1/9/19adde22-e5eb-4815-beb6-c520b3274cc9.jpg',
+  wwk: 'https://cards.scryfall.io/art_crop/front/0/e/0e606072-a3aa-4300-ba90-ec92a721fa76.jpg',
+  rav: 'https://cards.scryfall.io/art_crop/front/9/4/94f7a441-bf2d-46fb-a7b6-9bd6137f86d9.jpg',
+  gpt: 'https://cards.scryfall.io/art_crop/front/5/9/5994d98a-090b-4203-b44f-b6517b6a83ea.jpg?1783943476',
+  dis: 'https://cards.scryfall.io/art_crop/front/a/2/a2ac328b-923f-48dd-a4f5-de389ade9125.jpg?1783943401',
+  lrw: 'https://cards.scryfall.io/art_crop/front/3/d/3df8c148-e87d-4043-9d8b-ec72bf8b6d5d.jpg',
+  xln: 'https://cards.scryfall.io/art_crop/front/3/b/3bd78731-949c-464a-826a-92f86d784911.jpg',
+  'kld-aer': 'https://cards.scryfall.io/art_crop/front/d/5/d52868cb-087e-4f91-91bc-455f2e2e7cd7.jpg',
+  kld: 'https://cards.scryfall.io/art_crop/front/d/5/d52868cb-087e-4f91-91bc-455f2e2e7cd7.jpg',
+  aer: 'https://cards.scryfall.io/art_crop/front/b/8/b89cab47-25fb-49ea-bb43-90a0089b6b20.jpg',
+  'akh-hou': 'https://cards.scryfall.io/art_crop/front/6/2/621cfd79-be4e-41e3-95ce-62b0eeff5baf.jpg',
+  akh: 'https://cards.scryfall.io/art_crop/front/6/2/621cfd79-be4e-41e3-95ce-62b0eeff5baf.jpg',
+  dom: 'https://cards.scryfall.io/art_crop/front/9/3/93be6799-7b9d-44d4-84dc-2961692b5a85.jpg',
+  m20: 'https://api.scryfall.com/cards/62f69602-b5fd-46d6-8dae-d77df35e378c?format=image&version=art_crop',
+  mh2: 'https://api.scryfall.com/cards/ad9723a1-7c5f-49ea-a8c6-24ee572d839f?format=image&version=art_crop',
+};
+
 function entryColorAttributes(colors: readonly string[]): Record<string, string> {
   const valid = COLORS.filter((color) => colors.includes(color));
   const identity = colorsToIdentity(valid);
@@ -522,12 +562,27 @@ function resolveEntryArtSrc(
     }
   }
 
-  if (hasExplicitArtFor && entry.contents.kind === 'decklist') {
+  if (hasExplicitArtFor && entry.contents.kind === 'decklist' && entry.contents.main.length > 0) {
     const nonBasic = entry.contents.main.find((slot) => !BASIC_LAND_NAMES.has(slot.name.toLowerCase()));
     const candidate = nonBasic ?? entry.contents.main[0];
     if (candidate !== undefined) {
-      return resolveArtFromCardName(candidate.name, cardsByName, artFor);
+      const explicit = resolveArtFromCardName(candidate.name, cardsByName, artFor);
+      if (explicit !== null) return explicit;
     }
+  }
+
+  const formatKey = (
+    ('formatId' in entry.launch && typeof entry.launch.formatId === 'string'
+      ? entry.launch.formatId
+      : undefined) ??
+    entry.formatCode ??
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  const heroUrl = SET_HERO_ART_URLS[formatKey];
+  if (heroUrl !== undefined) {
+    return resolveArtHref(heroUrl);
   }
   return null;
 }
@@ -1346,8 +1401,20 @@ export function PlayLibrary(props: PlayLibraryProps): ReactElement {
       'official',
       learnToPlayArtByName(),
     );
-    return withArtMapFallback(withLearn, jumpstartArtById(), 'official', jumpstartArtByName());
-  }, [selectedEntry, classicLimitedArtFor, historicalArtFor]);
+    const withJumpstart = withArtMapFallback(withLearn, jumpstartArtById(), 'official', jumpstartArtByName());
+    const momir = props.snapshot?.compiledMomir;
+    if (momir === undefined || momir === null) return withJumpstart;
+    const momirMaps = artMapsFromCards(
+      [...momir.cards, ...(momir.jhoiraCards ?? []), ...(momir.stonehewerCards ?? [])],
+      momir.art,
+      momir.backArt,
+    );
+    return withArtMapFallback(withJumpstart, momir.art, 'official', momirMaps?.artByName, {
+      backArtById: momir.backArt,
+      backArtByName: momirMaps?.backArtByName,
+      frontNameByBackName: momirMaps?.frontNameByBackName,
+    });
+  }, [selectedEntry, classicLimitedArtFor, historicalArtFor, props.snapshot?.compiledMomir]);
   const activeEraTour = useMemo(
     () => (activeTourId === null ? null : (getEraTourDefinition(activeTourId) ?? null)),
     [activeTourId],

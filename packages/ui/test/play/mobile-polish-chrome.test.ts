@@ -359,20 +359,35 @@ describe('Build 67 HUD & board card fixes', () => {
     expect(css).toContain('font-size: clamp(0.5rem, 15cqw, var(--mtg-text-xs));');
   });
 
-  it('keeps the mobile play drawer collapse control clear of the top-right Home FAB in portrait, landscape, and tablet', () => {
+  it('keeps portrait drawer clear of top-right Home FAB, places landscape & iPad Home FAB bottom-right, and fits landscape left rail without vertical scroll', () => {
     expect(css).toContain('--play-rail-fab-clearance: 48px;');
-    expect(css).toContain(
-      '--play-rail-fab-clearance: max(48px, calc(max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px))) + 44px - var(--table-safe-right, 0px)));',
-    );
     expect(css).toContain(
       'padding: var(--mtg-space-1) max(var(--mtg-space-1), var(--play-rail-fab-clearance, 0px)) var(--mtg-space-1) var(--mtg-space-1);',
     );
     expect(css).toContain(
       "[data-mtg-mode='play'] .mtg-board[data-rail='open'] > .mtg-board__rail > .mtg-rail__head[data-head='hand']",
     );
+    expect(css).toContain('inset-block-start: auto;');
+    expect(css).toContain(
+      'inset-block-end: max(8px, var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));',
+    );
+    expect(css).toContain(
+      "[data-mtg-mode='play'] .mtg-board[data-rail='open'] .mtg-rail__body {\n    padding-block-end: calc(52px + env(safe-area-inset-bottom, 0px));\n  }",
+    );
+    expect(css).toContain('width: 100%; min-width: 0; min-height: 26px; padding-block: 0; line-height: 1;');
+    expect(css).toContain('min-height: 26px; padding-block: 0; line-height: 1;');
+    expect(css).toContain("[data-mtg-mode='play'] .mtg-board[data-ask='shut'] .mtg-priority { gap: 3px; }");
+    expect(css).toContain('min-height: 32px; padding: 2px;');
     expect(css).not.toContain(
       ':not(:has(.mtg-rail-avatars)) > .mtg-rail__head:first-child {\n    position: absolute; inset-block-start: 1px; inset-inline-end: 1px;',
     );
+  });
+
+  it('keeps Momir avatar artwork visible, wraps Learn-to-Play actions, and portals Sample Hand above deck columns', () => {
+    expect(css).toContain(":not([data-region='title']):not([data-region='art']) { display: none; }");
+    expect(css).toContain('flex: 1 1 auto;');
+    expect(css).toContain('min-inline-size: max-content;');
+    expect(css).toContain('.mtg-sample-portal__sheet');
   });
 
   it('wraps portrait ask-alert pills, wraps step-panel controls, and prevents compact portrait First strike clipping', () => {

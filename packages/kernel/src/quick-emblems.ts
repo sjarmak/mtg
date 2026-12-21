@@ -34,7 +34,8 @@ export const QUICK_FORMAT_EMBLEM_META: Readonly<Record<QuickFormatEmblem, QuickF
     name: 'Cascade',
     shortLabel: 'Cascade',
     badge: 'Cascade',
-    description: 'The first spell each player casts each turn has cascade.',
+    description:
+      'The first spell each player casts each turn has cascade (in Momir, also creates a bonus random creature with mana value X - 1).',
   },
   'treasure-per-upkeep': {
     id: 'treasure-per-upkeep',

@@ -39,6 +39,7 @@ import { openSealedPool, SealedPoolError } from '@mtg/deckbuild';
 import type { PackCollation, PreconFile } from '@mtg/deckbuild';
 import { renderCopy } from '../copy';
 import type { StagedCollation } from '../lab/staged-collation';
+import { composeArtResolvers } from '../lab/token-art';
 import { gameplayReport } from '../net/gameplay';
 import { LiveGame } from './play/LiveGame';
 import { PlayChooser } from './play/PlayChooser';
@@ -934,6 +935,12 @@ function preconOffer(props: PlayRouteProps, cards: readonly Card[], built: Built
   const file = precons.state.file;
   const mismatch = preconProblem(file, cards);
   if (mismatch !== null) return { kind: 'note', message: `${PRECON_MISMATCH_TITLE}: ${mismatch}` };
+  const preconArtFor: PositionArt | undefined =
+    props.artFor !== undefined && props.artFor !== null
+      ? composeArtResolvers(props.artFor, built.artFor)
+      : built.artFor !== null
+        ? built.artFor
+        : props.artFor;
   return {
     kind: 'decks',
     render: (onPlayingChange) =>
@@ -951,17 +958,7 @@ function preconOffer(props: PlayRouteProps, cards: readonly Card[], built: Built
         ...(precons.deckId === undefined ? {} : { deckId: precons.deckId }),
         ...(precons.opponentDeckId === undefined ? {} : { opponentDeckId: precons.opponentDeckId }),
         ...(precons.onSelect === undefined ? {} : { onSelect: precons.onSelect }),
-        // The union's resolver rather than the browsed set's, for the reason
-        // `./deck/constructed-pool.ts` gives (`mtg-pzpz`): a built deck may hold
-        // a card from another staged set, and drawing it with this set's
-        // resolver puts the pending frame on a card whose picture is one
-        // manifest over. It covers this set's cards identically, so a game of
-        // two precons draws exactly what it drew.
-        ...(built.artFor !== null
-          ? { artFor: built.artFor }
-          : props.artFor === undefined
-            ? {}
-            : { artFor: props.artFor }),
+        ...(preconArtFor === undefined ? {} : { artFor: preconArtFor }),
       }),
   };
 }
