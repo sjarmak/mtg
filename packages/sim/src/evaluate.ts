@@ -246,6 +246,10 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'preventDamageFromSelfToRedCreatures':
     case 'damageToSelfBecomesPlusOneCounters':
     case 'selfCombatDamageToPlayerCountersAndMill':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':

@@ -2909,15 +2909,15 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
     id: 'commander:commander-precons',
     title: 'Commander Preconstructed Decks',
     subtitle:
-      'Elven Empire, Plunder the Graves, Invent Superiority, Mardu Surge, Undead Unleashed, Veloci-ramp-tor, Draconic Domination, Dance of the Elements, Eldrazi Unbound, Vampiric Bloodlust · 1v1',
+      'Elven Empire, Plunder the Graves, Invent Superiority, Mardu Surge, Undead Unleashed, Veloci-ramp-tor, Draconic Domination, Dance of the Elements, Eldrazi Unbound, Vampiric Bloodlust, Heavenly Inferno, World Shaper, Explorers of the Deep · 1v1',
     blurb:
-      '100-card Commander precons compiled natively: Lathril, Blade of the Elves (Golgari Elves), Meren of Clan Nel Toth (Golgari Graveyard), Breya, Etherium Shaper (4C Artifacts), Zurgo Stormrender (Mardu Tokens), Wilhelt, the Rotcleaver (Dimir Zombies), Pantlaza, Sun-Favored (Naya Dinosaurs), The Ur-Dragon (5C Dragons), Ashling, the Limitless (5C Elementals), Zhulodok, Void Gorger (Colorless Eldrazi), and Edgar Markov (Mardu Vampires).',
+      '100-card Commander precons compiled natively: Lathril, Blade of the Elves (Golgari Elves), Meren of Clan Nel Toth (Golgari Graveyard), Breya, Etherium Shaper (4C Artifacts), Zurgo Stormrender (Mardu Tokens), Wilhelt, the Rotcleaver (Dimir Zombies), Pantlaza, Sun-Favored (Naya Dinosaurs), The Ur-Dragon (5C Dragons), Ashling, the Limitless (5C Elementals), Zhulodok, Void Gorger (Colorless Eldrazi), Edgar Markov (Mardu Vampires), Kaalia of the Vast (Mardu Angels/Demons/Dragons), Hearthhull, the Worldseed (Jund Lands Spacecraft), and Hakbal of the Surging Soul (Simic Merfolk).',
     featuredClassic: false,
     shelf: 'commander',
     format: 'Commander',
     styles: ['Midrange', 'Ramp', 'Combo', 'Aggro'],
     era: 'Commander',
-    legalSets: ['KHC', 'CMA', 'C16', 'TDC', 'MIC', 'LCC', 'C17', 'ECC'],
+    legalSets: ['KHC', 'CMA', 'C16', 'TDC', 'MIC', 'LCC', 'C17', 'ECC', 'CMM', 'CMD', 'EOC'],
     year: 2021,
     mode: 'Commander 1v1',
     formatCode: 'CMD',
@@ -2945,10 +2945,10 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
         ),
     provenance: {
       source: preconsNative
-        ? 'Native Commander Bundle · KHC / CMA / C16 / TDC / MIC / LCC / C17 / ECC / CMM'
+        ? 'Native Commander Bundle · KHC / CMA / C16 / TDC / MIC / LCC / C17 / ECC / CMM / CMD / EOC'
         : 'Printed Constructed · Commander Precons',
       date: '2021-02-05',
-      rulesNote: '1v1 · 4-player pod pending · 40 starting life · 10 compiled precons',
+      rulesNote: '1v1 · 4-player pod pending · 40 starting life · 13 compiled precons',
       formatLabel: 'Commander Preconstructed Decks',
     },
     contents: {
@@ -2997,6 +2997,24 @@ function buildCommanderEntries(snapshot: PlayLibraryDeviceSnapshot): readonly Pl
           name: 'Vampiric Bloodlust',
           style: 'Aggro',
           colors: ['W', 'B', 'R'],
+        },
+        {
+          id: 'heavenly-inferno',
+          name: 'Heavenly Inferno',
+          style: 'Aggro',
+          colors: ['W', 'B', 'R'],
+        },
+        {
+          id: 'world-shaper',
+          name: 'World Shaper',
+          style: 'Ramp',
+          colors: ['B', 'R', 'G'],
+        },
+        {
+          id: 'explorers-of-the-deep',
+          name: 'Explorers of the Deep',
+          style: 'Midrange',
+          colors: ['G', 'U'],
         },
       ],
     },

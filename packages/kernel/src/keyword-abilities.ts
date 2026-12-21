@@ -112,6 +112,8 @@ export function isProtectedFrom(state: GameState, protectedOid: ObjectId, source
         return qualities.colors.length > 0 && qualities.kind === 'spell';
       case 'multicolored':
         return qualities.colors.length >= 2;
+      case 'monocolored':
+        return qualities.colors.length === 1;
       case 'colorless':
         return qualities.colors.length === 0;
       case 'cardType':

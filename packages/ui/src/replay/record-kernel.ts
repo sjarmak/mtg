@@ -147,6 +147,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'paidSacrificeSubtypes',
   'paidDiscardSubtypes',
   'paidTapCount',
+  'paidTappedPower',
   'castOrderThisTurn',
   'cannotBeCountered',
   'paidDiscardManaValue',

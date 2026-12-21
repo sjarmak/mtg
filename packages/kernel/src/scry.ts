@@ -50,7 +50,8 @@
  * by convention.
  */
 import { grantExileCastsThisTurn } from './exile-casting';
-import { landPlaysAllowed, searchLibraryTopLimit } from './player-rules';
+import { landPlaysAllowed, searchLibraryTopLimit, staticPlayerRuleApplies } from './player-rules';
+import { exploreCountForPlayer } from './families/pareto45c-commander-wave6';
 import type {
   Amount,
   BasicLandType,
@@ -1946,6 +1947,22 @@ export function applyResolutionEffects(
       );
     }
     if (step.effect.kind === 'explore') {
+      const exploreIterations =
+        step.effect.printedReminder === undefined &&
+        (step as { readonly doubledExplore?: true }).doubledExplore === true
+          ? 1
+          : exploreCountForPlayer(current.state, controller);
+      const remainingSteps =
+        exploreIterations > 1
+          ? [
+              ...Array.from({ length: exploreIterations - 1 }, () => ({
+                ...step,
+                effect: { kind: 'explore' as const },
+                doubledExplore: true as const,
+              })),
+              ...effects.slice(index + 1),
+            ]
+          : effects.slice(index + 1);
       const top = current.state.players[controller].library[0];
       const topCard = top === undefined ? undefined : tryObject(current.state, top)?.card;
       const land = topCard !== undefined && printedCardTypes(topCard).includes('land');
@@ -1953,6 +1970,20 @@ export function applyResolutionEffects(
       const reported = emit(revealed, { type: 'explored', player: controller, oid: sourceOid, land });
       if (top !== undefined && land) {
         current = moveObject(reported, top, 'hand');
+        if (exploreIterations > 1) {
+          return applyResolutionEffects(
+            current,
+            sourceOid,
+            controller,
+            remainingSteps,
+            x,
+            objectToGraveyard,
+            before,
+            deferredTriggers,
+            sourceCard,
+            since,
+          );
+        }
         continue;
       }
       const countered = placeCounters(reported, sourceOid, 'plusOnePlusOne', 1, controller);
@@ -1965,7 +1996,7 @@ export function applyResolutionEffects(
         sourceOid,
         controller,
         1,
-        effects.slice(index + 1),
+        remainingSteps,
         x,
         objectToGraveyard,
         tallyThrough(countered, since, before),
@@ -2514,17 +2545,23 @@ export function applyResolutionEffects(
       );
     }
     if (step.effect.kind === 'searchLibrary') {
-      if (current.state.turn.playersCantSearchLibrariesThisTurn === true) {
-        const searchers =
-          step.effect.searcher === 'eachPlayer'
-            ? apnapOrder(current.state)
-            : step.effect.searcher === 'thatPermanentsController'
-              ? [retainedControllerOf(step)]
-              : step.effect.searcher === 'thatPermanentsControllerThenYou'
-                ? [retainedControllerOf(step), controller]
-                : [controller];
-        for (const searcher of searchers) {
-          current = shuffleLibrary(current, searcher);
+      if (
+        current.state.turn.playersCantSearchLibrariesThisTurn === true ||
+        (step.effect.searcher === undefined &&
+          staticPlayerRuleApplies(current.state, controller, 'opponentsCantSearchLibraries'))
+      ) {
+        if (current.state.turn.playersCantSearchLibrariesThisTurn === true) {
+          const searchers =
+            step.effect.searcher === 'eachPlayer'
+              ? apnapOrder(current.state)
+              : step.effect.searcher === 'thatPermanentsController'
+                ? [retainedControllerOf(step)]
+                : step.effect.searcher === 'thatPermanentsControllerThenYou'
+                  ? [retainedControllerOf(step), controller]
+                  : [controller];
+          for (const searcher of searchers) {
+            current = shuffleLibrary(current, searcher);
+          }
         }
         continue;
       }
@@ -4101,6 +4138,7 @@ export function applyResolutionEffects(
       step.paidDiscardSubtypes,
       step.triggeringCreatureIncarnation,
       step.triggeringCreatureWasToken,
+      step.paidTappedPower,
     );
     if (
       step.effect.kind === 'counterSpell' &&

@@ -379,6 +379,8 @@ export const KickerSchema = z.strictObject({
   /** CR 702.33a: optional non-mana sacrifice kicker cost (e.g. Kicker—Sacrifice a creature). */
   sacrificeMatching: SacrificeMatchingSchema.optional(),
   multi: z.literal(true).optional(),
+  /** CR 702.33a / Thieving Skydiver: `Kicker {X}. X can't be 0.` (encoded as `cost: {1}` repeated `kicked = X >= 1` times). */
+  xCantBeZero: z.literal(true).optional(),
   printedReminder: z.literal(true).optional(),
 });
 
@@ -400,8 +402,17 @@ export const SelfCostReductionSchema = z
     forEachAttackingCreature: z.literal(true).optional(),
     /** CR 601.2f: cost reduction for each attacking creature (Stone Idol Trap). */
     forEachAttackingCreatureAny: z.literal(true).optional(),
+    /** CR 601.2f: cost reduction for each creature you attacked with this turn (Search Party Captain). */
+    forEachCreatureYouAttackedWithThisTurn: z.literal(true).optional(),
+    /** CR 702.41: Affinity for <plural> (paired with `forEach` for generic cost reduction). */
+    affinityLabel: z
+      .string()
+      .regex(/^[A-Za-z][A-Za-z ]{1,30}$/u)
+      .optional(),
     /** CR 601.2f: cost reduction for each 1 life you gained this turn (Licia, Sanguine Tribune). */
     forEachLifeGainedThisTurn: z.literal(true).optional(),
+    /** CR 601.2f / Domain: cost reduction for each basic land type among lands you control (Leyline Binding). */
+    forEachBasicLandType: z.literal(true).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a controlled permanent of this subtype. */
     ifTargetsControlledSubtype: z.string().min(1).max(40).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a tapped creature or permanent. */
@@ -425,7 +436,9 @@ export const SelfCostReductionSchema = z
         reduction.forEachCardTypeInYourGraveyard !== undefined,
         reduction.forEachAttackingCreature !== undefined,
         reduction.forEachAttackingCreatureAny !== undefined,
+        reduction.forEachCreatureYouAttackedWithThisTurn !== undefined,
         reduction.forEachLifeGainedThisTurn !== undefined,
+        reduction.forEachBasicLandType !== undefined,
         reduction.ifTargetsControlledSubtype !== undefined,
         reduction.ifTargetsTapped !== undefined,
         reduction.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined,
@@ -527,6 +540,8 @@ export const SpellAdditionalCostSchema = z.union([
     }),
   }),
   z.strictObject({ optionalRevealFromHand: CardFilterSchema }),
+  /** CR 118.8 / Bone Shards: sacrifice a creature or discard a card as an additional cost. */
+  z.strictObject({ sacrificeCreatureOrDiscard: z.literal(true) }),
 ]);
 
 export type SpellAdditionalCost = z.infer<typeof SpellAdditionalCostSchema>;
@@ -572,6 +587,8 @@ export const EscapeCostSchema = z.strictObject({
   mana: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'an escape cost cannot contain X' }),
   exileCount: z.int().min(1).max(20),
   exileControlledLand: z.literal(true).optional(),
+  /** CR 702.138 / Nethergoyf: exile any number of other graveyard cards with four or more card types among them. */
+  exileFourCardTypes: z.literal(true).optional(),
   printedReminder: z.literal(true).optional(),
 });
 
@@ -1021,6 +1038,10 @@ const DelvedInstantOrSorceryCountSchema = z.strictObject({
 const NonbasicLandsOpponentsControlCountSchema = z.strictObject({
   kind: z.literal('nonbasicLandsOpponentsControl'),
 });
+/** CR 702.54 / Bloodthirst X (Petrified Wood-Kin): total damage dealt to opponents this turn. */
+const DamageDealtToOpponentsThisTurnCountSchema = z.strictObject({
+  kind: z.literal('damageDealtToOpponentsThisTurn'),
+});
 const EntersWithCountersSchema = z.strictObject({
   kind: z.literal('entersWithCounters'),
   counter: z.enum([
@@ -1045,6 +1066,7 @@ const EntersWithCountersSchema = z.strictObject({
     'fade',
     'hour',
     'suspect',
+    'stun',
   ]),
   count: z.union([
     z.int().min(1).max(20),
@@ -1063,6 +1085,7 @@ const EntersWithCountersSchema = z.strictObject({
     GreatestControlledCreaturesCountSchema,
     DelvedInstantOrSorceryCountSchema,
     NonbasicLandsOpponentsControlCountSchema,
+    DamageDealtToOpponentsThisTurnCountSchema,
   ]),
   onlyIfKicked: z.literal(true).optional(),
   onlyIfPermanentLeftThisTurn: z.literal(true).optional(),
@@ -1070,6 +1093,7 @@ const EntersWithCountersSchema = z.strictObject({
   onlyIfControllerAttackedThisTurn: z.literal(true).optional(),
   onlyIfCreatureDiedThisTurn: z.literal(true).optional(),
   alsoEntersTapped: z.literal(true).optional(),
+  printedStunReminder: z.literal(true).optional(),
   printedAbilityWord: z.enum(['Revolt', 'Raid', 'Morbid']).optional(),
   printedFading: z.enum(['none', 'creature', 'artifact', 'enchantment']).optional(),
 });
@@ -1213,6 +1237,7 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chooseAnotherCreatureYouControl') }),
   z.strictObject({ kind: z.literal('removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne') }),
   z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
+  z.strictObject({ kind: z.literal('eachPlayerChoosesWarOrPeace') }),
   z.strictObject({
     kind: z.literal('riot'),
     printedReminder: z.literal(true).optional(),
@@ -1284,10 +1309,63 @@ const CreatureFaceSchema = z.strictObject({
   /** CR 702.139: Companion deckbuilding condition & {3} sorcery hand-put special action. */
   companion: z
     .strictObject({
-      rule: z.enum(['atLeastTwentyExtraCards', 'oddManaValuesAndLandsOnly', 'noDuplicateManaSymbols']),
+      rule: z.enum([
+        'atLeastTwentyExtraCards',
+        'oddManaValuesAndLandsOnly',
+        'noDuplicateManaSymbols',
+        'eachPermanentHasActivatedAbility',
+        'singletonNonlands',
+        'permanentsManaValueTwoOrLess',
+      ]),
       printedReminder: z.literal(true).optional(),
     })
     .optional(),
+  /** CR 702.94a: creature miracle alternative cost when drawn as first card of turn (Metamorphosis Fanatic). */
+  miracle: ManaCostSchema.refine((cost) => !cost.hasX, {
+    message: 'a miracle cost cannot contain X',
+  }).optional(),
+  printedMiracleReminder: z.literal(true).optional(),
+  /** CR 702.170: Plot — pay plot cost as sorcery to exile from hand and cast free on a later turn (Slickshot Show-Off). */
+  plot: z
+    .strictObject({
+      cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'a plot cost cannot contain X' }),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 702 / Edge of Eternities Warp — alternative cast cost exiling at next end step, castable from exile later (Quantum Riddler). */
+  warp: z
+    .strictObject({
+      cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'a warp cost cannot contain X' }),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 702.176: Impending N—<cost> — enters with N time counters and isn't a creature while it has time counters (Overlord of the Balemurk). */
+  impending: z
+    .strictObject({
+      counters: z.int().min(1).max(20),
+      cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'an impending cost cannot contain X' }),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 702.119: Emerge [from <type>] <cost> — sacrifice permanent of that type, reduce emerge cost by its mana value (Crabomination). */
+  emerge: z
+    .strictObject({
+      from: z.enum(['creature', 'artifact']),
+      cost: ManaCostSchema.refine((cost) => !cost.hasX, { message: 'an emerge cost cannot contain X' }),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 701.37: printed meld reminder partner name (e.g. Phyrexian Dragon Engine). */
+  printedMeldPartner: z.string().min(1).max(80).optional(),
+  /** CR 702 / Avatar Firebending N: whenever this creature attacks, add N red mana lasting until end of combat. */
+  firebending: z
+    .strictObject({
+      amount: z.int().min(1).max(20),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 701 / Strixhaven Prepare: this creature enters the battlefield prepared. */
+  entersPrepared: z.literal(true).optional(),
   /** CR 118.6 / Hogaak: you can't spend mana to cast this spell. */
   cantSpendManaToCast: z.literal(true).optional(),
   entryReplacement: PermanentEntryReplacementSchema.optional(),
@@ -1456,12 +1534,18 @@ const SorceryFaceSchema = z.strictObject({
 const physicalCardFields = { id: true, set: true, rarity: true } as const;
 const instantSpellFace = InstantFaceSchema.omit(physicalCardFields);
 const sorcerySpellFace = SorceryFaceSchema.omit(physicalCardFields);
-const adventurePresentation = { printedAdventureReminder: z.literal(true).optional() };
+const adventurePresentation = {
+  printedAdventureReminder: z.literal(true).optional(),
+  adventureVariant: z.enum(['omen', 'prepare']).optional(),
+  printedOmenReminder: z.enum(['shuffle', 'alsoShuffle']).optional(),
+};
 const AdventureFaceSchema = z.discriminatedUnion('kind', [
   instantSpellFace.extend(adventurePresentation),
   sorcerySpellFace.extend(adventurePresentation),
 ]);
 const adventureShape = { adventure: AdventureFaceSchema.optional() };
+const PrepareSpellFaceSchema = z.discriminatedUnion('kind', [instantSpellFace, sorcerySpellFace]);
+const prepareSpellShape = { prepareSpell: PrepareSpellFaceSchema.optional() };
 const SplitFaceSchema = z.discriminatedUnion('kind', [instantSpellFace, sorcerySpellFace]);
 const splitSpellShape = {
   splitSpell: z
@@ -1503,9 +1587,14 @@ const ArtifactFaceSchema = z.strictObject({
       z.strictObject({ kind: z.literal('chooseCreatureType') }),
       z.strictObject({ kind: z.literal('choosePlayer'), opponentOnly: z.literal(true).optional() }),
       z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
+      z.strictObject({ kind: z.literal('eachPlayerChoosesWarOrPeace') }),
       z.strictObject({ kind: z.literal('imprintExileGraveyardCreature') }),
+      /** CR 614.1c / Mox Diamond: discard a land card as it enters or put it into owner's graveyard instead. */
+      z.strictObject({ kind: z.literal('discardLandOrPutIntoGraveyard') }),
     ])
     .optional(),
+  /** CR 701.37: printed meld reminder partner name (e.g. The Mightstone and Weakstone). */
+  printedMeldPartner: z.string().min(1).max(80).optional(),
   printedEntryReference: z.literal('thisArtifact').optional(),
   /** CR 301.7b: Vehicle artifacts carry printed power/toughness used while they are creatures. */
   power: z.int().min(0).max(99).optional(),
@@ -2258,6 +2347,7 @@ const EnchantmentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chooseCreatureType') }),
   z.strictObject({ kind: z.literal('chooseAColor') }),
   z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
+  z.strictObject({ kind: z.literal('eachPlayerChoosesWarOrPeace') }),
   EntersAsCopyOfCreatureSchema,
 ]);
 
@@ -2740,9 +2830,18 @@ export const CreatureCardSchema = CreatureFaceSchema.extend({
       manaCost: ManaCostSchema.refine((cost) => !cost.hasX),
       modifications: z.array(AuraModificationSchema).min(1).max(10),
       alsoModifiesSelf: z.literal(true).optional(),
+      /** CR 702.103 + CR 701.59 / Detective's Phoenix: collect evidence N as part of bestow cost. */
+      collectEvidence: z.int().min(1).max(20).optional(),
+      /** CR 702.103 / Detective's Phoenix: may cast this card from graveyard using its bestow ability. */
+      castFromGraveyard: z.literal(true).optional(),
+      /** Omit the standard Bestow reminder when printed bare (e.g. Springheart Nantuko). */
+      printedOmitReminder: z.literal(true).optional(),
+      /** Printed reminder for collect-evidence bestow cost. */
+      printedCollectEvidenceReminder: z.literal(true).optional(),
     })
     .optional(),
   ...adventureShape,
+  ...prepareSpellShape,
   levelUp: LevelUpSchema.optional(),
   ...modalLandShape,
   ...modalBackFaceShape,
@@ -2868,8 +2967,19 @@ export type ModalCastableBackFace = z.infer<typeof ModalCastableBackFaceSchema>;
 
 export function adventureFaceOf(card: Card): InstantCard | SorceryCard | null {
   if (!('adventure' in card) || card.adventure === undefined) return null;
-  const { printedAdventureReminder: _reminder, ...face } = card.adventure;
+  const {
+    printedAdventureReminder: _reminder,
+    adventureVariant: _variant,
+    printedOmenReminder: _omenReminder,
+    ...face
+  } = card.adventure;
   return { ...face, id: card.id, rarity: card.rarity, set: card.set };
+}
+
+/** Materializes the prepared spell face of a prepare creature card with the physical card's identity. */
+export function prepareSpellFaceOf(card: Card): InstantCard | SorceryCard | null {
+  if (card.kind !== 'creature' || card.prepareSpell === undefined) return null;
+  return { ...card.prepareSpell, id: card.id, rarity: card.rarity, set: card.set };
 }
 
 /** Materializes the chosen split spell with the physical card's identity. */
@@ -3144,6 +3254,7 @@ export function printedEntryReplacement(card: Card):
   | { readonly kind: 'chooseParity' }
   | { readonly kind: 'becomesDayIfNeither' }
   | { readonly kind: 'imprintExileGraveyardCreature' }
+  | { readonly kind: 'discardLandOrPutIntoGraveyard' }
   | { readonly kind: 'createTibaltEmblem' }
   | undefined {
   switch (card.kind) {

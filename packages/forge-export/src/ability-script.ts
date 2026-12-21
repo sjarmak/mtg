@@ -659,6 +659,44 @@ function staticPlayerRuleScript(
     case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
     case 'lookAtAndPlayCardsExiledWithSource':
     case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
+    case 'activateSelfLoyaltyAsInstantTurnEntered':
+    case 'kaitoAnimatedNinjaHexproofDuringYourTurn':
+    case 'opponentsCantCauseDiscardOrSacrifice':
+    case 'serraParagonGraveyardPlay':
+    case 'spellsNotFromHandCostOneLess':
+    case 'legendRuleDoesntApplyToControlledCreatures':
+    case 'artifactActivatedAbilitiesCostOneLessMinOne':
+    case 'oneOrFewerHandDrawPlusOne':
+    case 'nonlandGraveyardCardsHaveEscapeThree':
+    case 'spendManaAnyColorForCreatureAbilities':
+    case 'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities':
+    case 'keenEyedCuratorFourExiledTypesBuff':
+    case 'nonlandPermanentsInGraveyardHaveRetraceDuringYourTurn':
+    case 'nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne':
+    case 'superiorSpiderManMindSwap':
+    case 'castPermanentMvTwoOrLessFromGraveyardOncePerTurn':
+    case 'naduControlledCreaturesTargetedTrigger':
+    case 'graveyardWithMountainCreaturesHaveHaste':
+    case 'warChoosersCreaturesGetPlusThreeZero':
+    case 'peaceChoosersCreaturesGetPlusZeroThree':
+    case 'allCreaturesDoubleStrikeAndAttackEachCombat':
+    case 'playersCantCastSpellsDuringCombat':
+    case 'blackCreaturesCantBlock':
+    case 'opponentsCantSearchLibraries':
+    case 'opponentsSkipExtraTurns':
+    case 'landsYouControlEnterUntapped':
+    case 'duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn':
+    case 'creaturesYouControlGetPlusOneZeroPerAttackThisTurn':
+    case 'covenCastCreatureSpellsFromTopOfLibrary':
+    case 'merfolkAndDruidGraveyardCardsHaveRetrace':
+    case 'castMerfolkSpellsFromTopOfLibrary':
+    case 'eachOtherWizardCreatureYouControlEntersWithPlusOneCounter':
+    case 'selfIndestructibleIfControlTwoOtherMerfolk':
+    case 'otherMerfolkYouControlHaveWardOne':
+    case 'exploreDoubled':
+    case 'hearthhullStationEightTier':
+    case 'stationThreeExtraLandDrop':
+    case 'explorationBroodshipStationEightTier':
       return {
         ok: false,
         rejections: [
@@ -820,6 +858,10 @@ function staticGameRuleScript(
     case 'paintersServantChosenColor':
     case 'duplicantImprintStats':
     case 'trinisphereMinimumCostThree':
+    case 'spellOrAbilityLifegainBecomesLifeLoss':
+    case 'opponentAllCreaturesAttackIfOneAttacks':
+    case 'hellbentDoubleDamageDealtByControlledSources':
+    case 'whiteAndBlueSpellsYouCastCostOneLess':
       return {
         ok: false,
         rejections: [
@@ -1135,9 +1177,11 @@ function modificationParams(
                     ? `${q.cardType.charAt(0).toUpperCase()}${q.cardType.slice(1)}`
                     : q.kind === 'multicolored'
                       ? 'multicolored'
-                      : q.kind === 'everything'
-                        ? 'everything'
-                        : 'colored spells';
+                      : q.kind === 'monocolored'
+                        ? 'monocolored'
+                        : q.kind === 'everything'
+                          ? 'everything'
+                          : 'colored spells';
           return `Protection from ${quality}`;
         }
         return FORGE_GRANTABLE_KEYWORDS[grant.keyword];
@@ -1457,6 +1501,10 @@ function modificationParams(
     case 'preventDamageFromSelfToRedCreatures':
     case 'damageToSelfBecomesPlusOneCounters':
     case 'selfCombatDamageToPlayerCountersAndMill':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
       return {
         ok: false,
         rejections: [
@@ -1988,6 +2036,7 @@ function conditionParams(condition: Condition, cardId: string, path: string): Pa
     case 'opponentDiscardedThisTurn':
     case 'sourceIsSaddled':
     case 'beforeAttackersDeclared':
+    case 'combatAfterBlockersDeclared':
     case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
@@ -2549,7 +2598,11 @@ function stateTriggerScript(
       rejections: [rejection('UNMAPPED_EFFECT_KIND', cardId, path, 'a state trigger carries no effect')],
     };
   }
-  if (ability.condition.kind === 'selfLoyaltyAtMost' || ability.condition.kind === 'selfCountersAtLeast') {
+  if (
+    ability.condition.kind === 'selfLoyaltyAtMost' ||
+    ability.condition.kind === 'selfCountersAtLeast' ||
+    ability.condition.kind === 'controllerIsNotOwner'
+  ) {
     return {
       ok: false,
       rejections: [

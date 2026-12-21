@@ -128,6 +128,7 @@ export type ReplaceableEvent =
       readonly shield?: number;
       readonly fade?: number;
       readonly suspect?: number;
+      readonly stun?: number;
       readonly addSubtypes?: readonly string[];
     };
 
@@ -267,6 +268,7 @@ export type ReplacementModification =
         | 'scream'
         | 'fade'
         | 'suspect'
+        | 'stun'
         | 'hour';
       readonly count: number;
     }
@@ -333,6 +335,20 @@ export interface ReplacementEffect {
         readonly kind: 'exileTopLibrary';
         readonly sourceBattlefieldIncarnation: number;
         readonly amountFrom: 'preventedDamage';
+      }
+    | {
+        readonly kind: 'putPlusOneCountersOnTarget';
+        readonly sourceBattlefieldIncarnation: number;
+        readonly targetOid: ObjectId;
+        readonly targetIncarnation: number;
+        readonly amountFrom: 'preventedDamage';
+      }
+    | {
+        readonly kind: 'destroyTargetInstead';
+        readonly sourceBattlefieldIncarnation: number;
+        readonly targetOid: ObjectId;
+        readonly targetIncarnation: number;
+        readonly amountFrom: 'damageEvent';
       };
 }
 

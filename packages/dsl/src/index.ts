@@ -839,6 +839,7 @@ export type { CardShape } from './card-shape';
 
 export {
   adventureFaceOf,
+  prepareSpellFaceOf,
   ArtifactCardSchema,
   BattleCardSchema,
   BuybackCostSchema,

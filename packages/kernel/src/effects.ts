@@ -2080,6 +2080,8 @@ interface ApplyContext {
   readonly paidSacrificeGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   readonly triggeringLifeLossAmount?: number;
   readonly paidTapCount?: number;
+  /** Sum of powers of creatures tapped to pay an activation cost (e.g. Spacecraft Station). */
+  readonly paidTappedPower?: number;
   /** Copiable card retained from a creature card exiled as an activation cost (Back from the Brink). */
   readonly paidExileCard?: Card;
   /** Final post-replacement damage retained from the triggering combat damage event (Balefire Dragon). */
@@ -8201,6 +8203,7 @@ export function applyEffect(
   paidDiscardSubtypes?: readonly string[],
   triggeringCreatureIncarnation?: number,
   triggeringCreatureWasToken?: true,
+  paidTappedPower?: number,
 ): Trace {
   effect = withInsteadApplied(trace, sourceOid, controller, effect, target);
   if (
@@ -8261,6 +8264,7 @@ export function applyEffect(
     ...(enchantedGraveyardCard !== undefined ? { enchantedGraveyardCard } : {}),
     ...(paidSacrificeSubtypes !== undefined ? { paidSacrificeSubtypes } : {}),
     ...(paidDiscardSubtypes !== undefined ? { paidDiscardSubtypes } : {}),
+    ...(paidTappedPower !== undefined ? { paidTappedPower } : {}),
     ...(sourceChosenPermanentOid !== undefined ? { sourceChosenPermanentOid } : {}),
     ...(sourceChosenPermanentIncarnation !== undefined ? { sourceChosenPermanentIncarnation } : {}),
     ...(triggeringStackOid !== undefined ? { triggeringStackOid } : {}),

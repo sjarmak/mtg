@@ -923,6 +923,17 @@ function additionalCostParams(
     );
     return [];
   }
+  if ('sacrificeCreatureOrDiscard' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.sacrificeCreatureOrDiscard',
+        'sacrifice-creature-or-discard additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
   const sacrifice = card.additionalCost.sacrificeMatching;
   const matching = forgeSacrificeMatching(sacrifice);
   if (matching === null) {

@@ -135,10 +135,23 @@ export function checkColorIdentity(card: Card): Violation[] {
     return found;
   }
   const derived = colorsFromCost(card.manaCost);
+  const hasCharacteristicAllColors = card.abilities.some(
+    (ability) => ability.kind === 'static' && ability.modification.kind === 'characteristicAllColors',
+  );
   if (card.devoid === true) {
     if (card.colors.length !== 0 || derived.length === 0) {
       found.push(
         violation('COLOR_IDENTITY_MISMATCH', 'colors', 'Devoid requires no colors and a colored mana cost'),
+      );
+    }
+  } else if (hasCharacteristicAllColors) {
+    if (!sameColorList(card.colors, ['W', 'U', 'B', 'R', 'G'])) {
+      found.push(
+        violation(
+          'COLOR_IDENTITY_MISMATCH',
+          'colors',
+          'characteristicAllColors requires all five colors WUBRG',
+        ),
       );
     }
   } else if (

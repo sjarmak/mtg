@@ -204,6 +204,9 @@ describe('CubeBrowser & DraftChooser UI', () => {
     render(h(CubeBrowser, { onSelectCube, onExploreCards }));
 
     expect(screen.getByRole('region', { name: CUBE_BROWSER_TITLE })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Taproom Curated cubes' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'MTGO Official cubes' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Community cubes' })).toBeTruthy();
     expect(screen.getByRole('article', { name: 'Taproom Classics Cube' })).toBeTruthy();
     expect(screen.getByRole('article', { name: 'MTGO Legacy Cube (August 2021)' })).toBeTruthy();
     expect(screen.getByRole('article', { name: 'Taproom Pauper Classics Cube' })).toBeTruthy();
@@ -327,6 +330,22 @@ describe('CardsRoute & LabApp cube integration (#/cards?set=pool:cube:* and #/pl
     expect(screen.queryByText('Geist of Saint Traft')).toBeNull();
     unmount();
   });
+
+  it(
+    'immediately opens Draft pack 1, pick 1 when clicking Draft Cube inside Cubes browser',
+    { timeout: 15_000 },
+    async () => {
+      setupShellFetch();
+      setHash('#/play/draft?view=cubes');
+      render(h(LabApp, { cards: EXAMPLE_CARDS, setIndexUrl: 'index.json', nativeOnly: true }));
+
+      const card = await screen.findByRole('article', { name: 'Taproom Classics Cube' });
+      fireEvent.click(within(card).getByRole('button', { name: CUBE_DRAFT_CTA_LABEL }));
+
+      const packRegion = await screen.findByRole('group', { name: /Draft pack 1, pick 1/i });
+      expect(packRegion).toBeTruthy();
+    },
+  );
 
   it(
     'launches native 8-seat 3x15 Cube Draft for Legacy Cube 2021 and Taproom Classics Cube',

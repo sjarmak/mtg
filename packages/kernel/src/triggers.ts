@@ -3552,6 +3552,8 @@ export function collectStateTriggers(state: GameState): readonly PendingTrigger[
         if (counterCount(object.counters, 'loyalty') > condition.count) continue;
       } else if (condition.kind === 'selfCountersAtLeast') {
         if (counterCount(object.counters, condition.counter) < condition.count) continue;
+      } else if (condition.kind === 'controllerIsNotOwner') {
+        if (controller === object.owner) continue;
       } else {
         const hasRequiredCounter = state.battlefield.some(
           (candidate) =>

@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run vocabulary:refresh",
-  "contentSha256": "a7e32ac3968b0aeb0e88bb51a6b49d9083d8f32323638ef755ea605810e64402",
+  "contentSha256": "df27b6df9fa7de0ae43c0b3135c5ffd5e1e0531b338f6765e063816335246206",
   "enums": {
     "ABILITY_KINDS": [
       "static",
@@ -1633,7 +1633,11 @@
       "pareto44cCommanderWave5Action",
       "pareto44dPauperSpellAction",
       "pareto44dTriggerEventAction",
-      "pareto44dActivatedAbilityAction"
+      "pareto44dActivatedAbilityAction",
+      "pareto45aRgdCloseAction",
+      "pareto45bVintageCubeCloseAction",
+      "pareto45cCommanderWave6Action",
+      "pareto45dPauperGlobalAction"
     ],
     "ANY_NUMBER_TARGET_EFFECT_KINDS": [
       "dealDamage",
@@ -1670,7 +1674,9 @@
       "pareto40cSpellAndTriggerActions",
       "pareto44dPauperSpellAction",
       "pareto44dTriggerEventAction",
-      "pareto44dActivatedAbilityAction"
+      "pareto44dActivatedAbilityAction",
+      "pareto45bVintageCubeCloseAction",
+      "pareto45dPauperGlobalAction"
     ],
     "ATTACK_TRIGGER_ONLY_TARGETS": ["targetCreatureDefendingPlayerControls"],
     "AURA_MODIFICATION_KINDS": [
@@ -1800,6 +1806,7 @@
       "vigilance",
       "cage",
       "plague",
+      "palliation",
       "fury",
       "hour",
       "fade",
@@ -2441,7 +2448,8 @@
     "STATE_TRIGGER_CONDITIONS": [
       "controllerControlsNoPermanentWithCounter",
       "selfLoyaltyAtMost",
-      "selfCountersAtLeast"
+      "selfCountersAtLeast",
+      "controllerIsNotOwner"
     ],
     "STATIC_GAME_RULES": [
       "controllerCantLoseAndOpponentsCantWin",
@@ -2486,7 +2494,11 @@
       "briberyCountersCantAttackOrBlock",
       "paintersServantChosenColor",
       "duplicantImprintStats",
-      "trinisphereMinimumCostThree"
+      "trinisphereMinimumCostThree",
+      "spellOrAbilityLifegainBecomesLifeLoss",
+      "opponentAllCreaturesAttackIfOneAttacks",
+      "hellbentDoubleDamageDealtByControlledSources",
+      "whiteAndBlueSpellsYouCastCostOneLess"
     ],
     "STATIC_MODIFICATION_KINDS": [
       "statBonus",
@@ -2602,7 +2614,11 @@
       "preventDamageToControlledCreaturesFromControlledSources",
       "preventDamageFromSelfToRedCreatures",
       "damageToSelfBecomesPlusOneCounters",
-      "selfCombatDamageToPlayerCountersAndMill"
+      "selfCombatDamageToPlayerCountersAndMill",
+      "eachLandGetsPlusTwoWhileCreature",
+      "enchantedFlameKinBuff",
+      "hellbentGobhobblerBuff",
+      "characteristicAllColors"
     ],
     "STATIC_PLAYER_RULES": [
       "cantAttackWithCreaturesIfCastSpellThisTurn",
@@ -2788,7 +2804,45 @@
       "colorlessSpellsYouCastCostTwoLess",
       "commanderCreaturesYouControlGetPlusTwoAndHaste",
       "lookAtAndPlayCardsExiledWithSource",
-      "controlledCreaturesWithDivinityCounterHaveIndestructible"
+      "controlledCreaturesWithDivinityCounterHaveIndestructible",
+      "activateSelfLoyaltyAsInstantTurnEntered",
+      "kaitoAnimatedNinjaHexproofDuringYourTurn",
+      "opponentsCantCauseDiscardOrSacrifice",
+      "serraParagonGraveyardPlay",
+      "spellsNotFromHandCostOneLess",
+      "legendRuleDoesntApplyToControlledCreatures",
+      "artifactActivatedAbilitiesCostOneLessMinOne",
+      "oneOrFewerHandDrawPlusOne",
+      "nonlandGraveyardCardsHaveEscapeThree",
+      "spendManaAnyColorForCreatureAbilities",
+      "plusOneCounterCreaturesHaveLinkedExileActivatedAbilities",
+      "keenEyedCuratorFourExiledTypesBuff",
+      "nonlandPermanentsInGraveyardHaveRetraceDuringYourTurn",
+      "nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne",
+      "superiorSpiderManMindSwap",
+      "castPermanentMvTwoOrLessFromGraveyardOncePerTurn",
+      "naduControlledCreaturesTargetedTrigger",
+      "graveyardWithMountainCreaturesHaveHaste",
+      "warChoosersCreaturesGetPlusThreeZero",
+      "peaceChoosersCreaturesGetPlusZeroThree",
+      "allCreaturesDoubleStrikeAndAttackEachCombat",
+      "playersCantCastSpellsDuringCombat",
+      "blackCreaturesCantBlock",
+      "opponentsCantSearchLibraries",
+      "opponentsSkipExtraTurns",
+      "landsYouControlEnterUntapped",
+      "duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn",
+      "creaturesYouControlGetPlusOneZeroPerAttackThisTurn",
+      "covenCastCreatureSpellsFromTopOfLibrary",
+      "merfolkAndDruidGraveyardCardsHaveRetrace",
+      "castMerfolkSpellsFromTopOfLibrary",
+      "eachOtherWizardCreatureYouControlEntersWithPlusOneCounter",
+      "selfIndestructibleIfControlTwoOtherMerfolk",
+      "otherMerfolkYouControlHaveWardOne",
+      "exploreDoubled",
+      "hearthhullStationEightTier",
+      "stationThreeExtraLandDrop",
+      "explorationBroodshipStationEightTier"
     ],
     "STATIC_SCOPES": ["self", "creaturesYouControl", "otherCreaturesYouControl"],
     "SUPERTYPES": ["basic", "legendary", "snow"],
@@ -2887,7 +2941,11 @@
       "pareto44cCommanderWave5Action",
       "pareto44dPauperSpellAction",
       "pareto44dTriggerEventAction",
-      "pareto44dActivatedAbilityAction"
+      "pareto44dActivatedAbilityAction",
+      "pareto45aRgdCloseAction",
+      "pareto45bVintageCubeCloseAction",
+      "pareto45cCommanderWave6Action",
+      "pareto45dPauperGlobalAction"
     ],
     "TARGET_KINDS": [
       "anyTarget",

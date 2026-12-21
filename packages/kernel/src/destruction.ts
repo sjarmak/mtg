@@ -115,7 +115,22 @@ export function umbraArmorReplacementsFor(state: GameState, host: ObjectId): rea
  */
 export function sacrificePermanent(trace: Trace, oid: ObjectId, player: PlayerId): Trace {
   if (!isOnBattlefield(trace.state, oid)) return trace;
-  return moveObject(emit(trace, { type: 'permanentSacrificed', oid, player }), oid, 'graveyard');
+  const obj = getObject(trace.state, oid);
+  let next = trace;
+  if (obj.token !== true) {
+    const prev = trace.state.turn.nontokenPermanentsSacrificedThisTurn ?? { 0: 0, 1: 0 };
+    next = withState(trace, {
+      ...trace.state,
+      turn: {
+        ...trace.state.turn,
+        nontokenPermanentsSacrificedThisTurn: {
+          ...prev,
+          [player]: (prev[player] ?? 0) + 1,
+        },
+      },
+    });
+  }
+  return moveObject(emit(next, { type: 'permanentSacrificed', oid, player }), oid, 'graveyard');
 }
 
 function isUmbraArmorEffect(effect: ReplacementEffect | undefined): effect is ReplacementEffect & {

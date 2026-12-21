@@ -2364,6 +2364,9 @@ describe('Play a Classic iteration: era entry point, search, briefings, dual pla
       'dance-of-the-elements',
       'eldrazi-unbound',
       'vampiric-bloodlust',
+      'heavenly-inferno',
+      'world-shaper',
+      'explorers-of-the-deep',
     ]);
     expect(preconsEntry?.launch).toEqual({
       kind: 'commander-1v1',
@@ -2440,6 +2443,16 @@ describe('PlayLibrary layout & touch CSS invariants', () => {
       'eldrazi-unbound',
       'vampiric-bloodlust',
     );
+    const heavenlyVsWorldShaper = getMatchupBriefing(
+      'commander:commander-precons',
+      'heavenly-inferno',
+      'world-shaper',
+    );
+    const explorersVsWorldShaper = getMatchupBriefing(
+      'commander:commander-precons',
+      'explorers-of-the-deep',
+      'world-shaper',
+    );
 
     expect(elvenVsPlunder?.decks.map((d) => d.deckId)).toEqual(['elven-empire', 'plunder-the-graves']);
     expect(inventVsMardu?.decks.map((d) => d.deckId)).toEqual(['invent-superiority', 'mardu-surge']);
@@ -2455,6 +2468,15 @@ describe('PlayLibrary layout & touch CSS invariants', () => {
     expect(eldraziVsVampires?.decks.map((d) => d.deckId)).toEqual(['eldrazi-unbound', 'vampiric-bloodlust']);
     expect(eldraziVsVampires?.decks[0].keyCards).toContain('Zhulodok, Void Gorger');
     expect(eldraziVsVampires?.decks[1].keyCards).toContain('Edgar Markov');
+    expect(heavenlyVsWorldShaper?.decks.map((d) => d.deckId)).toEqual(['heavenly-inferno', 'world-shaper']);
+    expect(heavenlyVsWorldShaper?.decks[0].keyCards).toContain('Kaalia of the Vast');
+    expect(heavenlyVsWorldShaper?.decks[1].keyCards).toContain('Hearthhull, the Worldseed');
+    expect(explorersVsWorldShaper?.decks.map((d) => d.deckId)).toEqual([
+      'explorers-of-the-deep',
+      'world-shaper',
+    ]);
+    expect(explorersVsWorldShaper?.decks[0].keyCards).toContain('Hakbal of the Surging Soul');
+    expect(explorersVsWorldShaper?.decks[1].keyCards).toContain('Hearthhull, the Worldseed');
   });
 
   it('defines responsive drawer rules for phone/Retroid and >=44px touch targets without raw color literals', () => {

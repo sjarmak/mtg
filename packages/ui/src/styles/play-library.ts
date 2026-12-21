@@ -2284,6 +2284,7 @@ export const PLAY_LIBRARY_CSS = `
 }
 
 /* Wave 3 Popular Cubes Draft Hub (Draft & Play Library) */
+.mtg-playsection[data-boxed='true'].mtg-cube-browser,
 .mtg-cube-browser {
   display: flex;
   flex-direction: column;
@@ -2364,6 +2365,63 @@ export const PLAY_LIBRARY_CSS = `
   display: flex;
   justify-content: flex-end;
 }
+.mtg-cube-origin-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mtg-space-4);
+  min-inline-size: 0;
+}
+.mtg-cube-origin-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mtg-space-2);
+  min-inline-size: 0;
+}
+.mtg-cube-origin-group__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: var(--mtg-space-1);
+  border-block-end: 1px solid var(--mtg-line);
+}
+.mtg-cube-origin-group__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mtg-space-2);
+}
+.mtg-cube-origin-group__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--mtg-radius-pill);
+  font-size: var(--mtg-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--mtg-surface-sunken);
+  color: var(--mtg-ink);
+  border: 1px solid var(--mtg-line-strong);
+}
+.mtg-cube-origin-group__badge[data-origin='taproom-curated'] {
+  color: var(--mtg-accent);
+  background: var(--mtg-accent-soft);
+  border-color: color-mix(in oklch, var(--mtg-accent) 45%, var(--mtg-line));
+}
+.mtg-cube-origin-group__badge[data-origin='mtgo-official'] {
+  color: #f6d58e;
+  background: rgba(180, 128, 32, 0.2);
+  border-color: rgba(246, 213, 142, 0.42);
+}
+.mtg-cube-origin-group__badge[data-origin='community'] {
+  color: #9ed9c8;
+  background: rgba(45, 138, 114, 0.2);
+  border-color: rgba(158, 217, 200, 0.4);
+}
+.mtg-cube-origin-group__meta {
+  font-size: var(--mtg-text-xs);
+  font-weight: 600;
+  color: var(--mtg-ink-faint);
+}
 .mtg-cube-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2438,6 +2496,31 @@ export const PLAY_LIBRARY_CSS = `
   background: rgba(15, 18, 24, 0.76);
   color: #f4f6fa;
   border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.mtg-cube-card__tag[data-badge='power-level'][data-power-level='vintage'] {
+  background: rgba(164, 114, 24, 0.85);
+  border-color: rgba(247, 214, 134, 0.52);
+  color: #fff5dc;
+}
+.mtg-cube-card__tag[data-badge='power-level'][data-power-level='legacy'] {
+  background: rgba(74, 108, 178, 0.82);
+  border-color: rgba(176, 204, 255, 0.48);
+  color: #eef4ff;
+}
+.mtg-cube-card__tag[data-badge='origin'][data-origin='taproom-curated'] {
+  background: rgba(112, 82, 34, 0.82);
+  border-color: rgba(232, 196, 128, 0.46);
+  color: #fbead0;
+}
+.mtg-cube-card__tag[data-badge='origin'][data-origin='mtgo-official'] {
+  background: rgba(62, 92, 140, 0.82);
+  border-color: rgba(166, 198, 248, 0.46);
+  color: #edf4ff;
+}
+.mtg-cube-card__tag[data-badge='origin'][data-origin='community'] {
+  background: rgba(34, 112, 92, 0.82);
+  border-color: rgba(146, 224, 202, 0.46);
+  color: #e6fbf5;
 }
 .mtg-cube-card__body {
   display: flex;

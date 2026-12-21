@@ -352,7 +352,11 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'preventDamageToControlledCreaturesFromControlledSources' ||
     ability.modification.kind === 'preventDamageFromSelfToRedCreatures' ||
     ability.modification.kind === 'damageToSelfBecomesPlusOneCounters' ||
-    ability.modification.kind === 'selfCombatDamageToPlayerCountersAndMill'
+    ability.modification.kind === 'selfCombatDamageToPlayerCountersAndMill' ||
+    ability.modification.kind === 'eachLandGetsPlusTwoWhileCreature' ||
+    ability.modification.kind === 'enchantedFlameKinBuff' ||
+    ability.modification.kind === 'hellbentGobhobblerBuff' ||
+    ability.modification.kind === 'characteristicAllColors'
   ) {
     throw new Error(
       `${card.name}: ${ability.modification.kind} is off the generator's schema and should never reach a recorded fixture`,

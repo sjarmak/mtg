@@ -206,7 +206,15 @@ function cannotBlock(state: GameState, target: ObjectId): boolean {
     abilitiesOf(state, target).some(
       (ability) => ability.kind === 'staticPlayerRule' && ability.rule === 'cantAttackOrBlockUnlessMaxSpeed',
     );
+  const blackBlocked =
+    characteristicsOf(state, target).colors.includes('B') &&
+    state.battlefield.some((sourceOid) =>
+      abilitiesOf(state, sourceOid).some(
+        (ab) => ab.kind === 'staticPlayerRule' && ab.rule === 'blackCreaturesCantBlock',
+      ),
+    );
   return (
+    blackBlocked ||
     cantWithoutMaxSpeed ||
     hasKeywordAbility(state, target, 'decayed') ||
     isDetained(state, target) ||
@@ -1068,7 +1076,8 @@ function assignAttackerDamageWithLedger(
 
   if (
     !isBlocked(state, attacker) ||
-    hasCombatModification(state, attacker, 'assignCombatDamageAsThoughUnblocked')
+    hasCombatModification(state, attacker, 'assignCombatDamageAsThoughUnblocked') ||
+    state.turn.predatoryFocusControllers?.includes(controllerOf(state, attacker)) === true
   ) {
     return [{ recipient: 'defender', amount: power }];
   }

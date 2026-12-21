@@ -287,13 +287,13 @@ export function checkCreatureStats(card: Card): Violation[] {
   }
   const found: Violation[] = [];
   if (card.kind === 'artifact' && (card.power !== undefined || card.toughness !== undefined)) {
-    const isVehicle = card.subtypes.includes('Vehicle');
-    if (!isVehicle || card.power === undefined || card.toughness === undefined) {
+    const isVehicleOrSpacecraft = card.subtypes.includes('Vehicle') || card.subtypes.includes('Spacecraft');
+    if (!isVehicleOrSpacecraft || card.power === undefined || card.toughness === undefined) {
       found.push(
         violation(
           'CREATURE_STATS_ON_NONCREATURE',
           'power',
-          'power and toughness on an artifact are legal only together on a Vehicle (CR 301.7b)',
+          'power and toughness on an artifact are legal only together on a Vehicle or Spacecraft (CR 301.7b)',
         ),
       );
     } else {
@@ -360,7 +360,7 @@ export function checkKeywords(card: Card): Violation[] {
     card.kind !== 'creature' &&
     card.keywords.length > 0 &&
     !(card.kind === 'land' && card.keywords.every((keyword) => keyword === 'vigilance')) &&
-    !(card.kind === 'artifact' && card.subtypes.includes('Vehicle'))
+    !(card.kind === 'artifact' && (card.subtypes.includes('Vehicle') || card.subtypes.includes('Spacecraft')))
   ) {
     found.push(
       violation(
@@ -576,7 +576,9 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
       : '"crew" is legal only on Vehicle artifacts (CR 702.122)';
   }
   if (ability.kind === 'ninjutsu') {
-    return card.kind === 'creature' ? null : '"ninjutsu" is legal only on creature cards (CR 702.49)';
+    return card.kind === 'creature' || card.kind === 'planeswalker'
+      ? null
+      : '"ninjutsu" is legal only on creature and planeswalker cards (CR 702.49)';
   }
   if (ability.kind === 'ascend') {
     return null;

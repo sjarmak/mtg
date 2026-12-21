@@ -106,6 +106,7 @@ import {
 } from './plural-targets';
 import type { DamageAllocationDecision, PluralTargetsDecision } from './plural-decisions';
 import { hasGrantedElementalEvokeFour } from './families/pareto43b-commander-wave4';
+import { playerHasCoven } from './families/pareto45c-commander-wave6';
 import { damageAllocationDecision, pluralTargetsDecision } from './plural-decisions';
 import { equipmentOpponentsCantCastDuringYourTurn, isLegalAuraHost, isLegalHost } from './attach';
 import { bestowAuraOf } from './bestow';
@@ -239,6 +240,7 @@ import {
 import {
   canActivateCreatureAbilitiesAsThoughHaste,
   isNoncreatureSpellBlockedByGameRule,
+  opponentAllCreaturesAttackIfOneAttacks,
   playerMaxOneSpellPerTurn,
 } from './game-rules';
 import {
@@ -1045,6 +1047,16 @@ function castingRuleBlocks(state: GameState, player: PlayerId): boolean {
 
 function castPermissionError(state: GameState, player: PlayerId): string | undefined {
   if (castingRuleBlocks(state, player)) return "you can't cast spells this turn";
+  const inCombat =
+    state.turn.step === 'beginCombat' ||
+    state.turn.step === 'declareAttackers' ||
+    state.turn.step === 'declareBlockers' ||
+    state.turn.step === 'firstStrikeDamage' ||
+    state.turn.step === 'combatDamage' ||
+    state.turn.step === 'endCombat';
+  if (inCombat && staticPlayerRuleApplies(state, player, 'playersCantCastSpellsDuringCombat')) {
+    return "players can't cast spells during combat";
+  }
   if (staticPlayerRuleApplies(state, player, 'cantCastSpellsIfAttackedWithCreatureThisTurn')) {
     return "you can't cast spells after attacking with a creature this turn";
   }
@@ -1302,6 +1314,14 @@ function mayCastFromGraveyard(
   if (
     cardHasCyclingAbility(card) &&
     staticPlayerRuleApplies(state, player, 'castCyclingSpellsFromGraveyard')
+  ) {
+    return true;
+  }
+  if (
+    isPermanentCard(card) &&
+    state.turn.active === player &&
+    playerHasUnusedBroodshipGraveyardCast(state, player) &&
+    state.battlefield.some((bOid) => controllerOf(state, bOid) === player && hasCardType(state, bOid, 'land'))
   ) {
     return true;
   }
@@ -1615,6 +1635,28 @@ function buildCastAction(
   };
 }
 
+/** Exploration Broodship 8+: whether controller has an unused once-per-turn graveyard permanent cast this turn. */
+function playerHasUnusedBroodshipGraveyardCast(state: GameState, player: PlayerId): boolean {
+  const used = state.turn.broodshipGraveyardCastUsedSourceOids ?? [];
+  return staticPlayerRuleInstances(state, player, 'explorationBroodshipStationEightTier').some((instance) => {
+    const src = lookupObject(state.objects, instance.sourceOid);
+    if (src === undefined || counterCount(src.counters, 'charge') < 8) return false;
+    const key = `${instance.sourceOid}:${String(src.incarnation ?? 0)}`;
+    return !used.includes(key);
+  });
+}
+
+/** Deeproot Historian: whether a graveyard card has retrace (printed or granted to Merfolk/Druid cards). */
+function cardHasRetrace(state: GameState, player: PlayerId, card: CastableCard): boolean {
+  if ((card.kind === 'instant' || card.kind === 'sorcery') && card.retrace === true) return true;
+  if (!staticPlayerRuleApplies(state, player, 'merfolkAndDruidGraveyardCardsHaveRetrace')) return false;
+  return (
+    card.subtypes.includes('Merfolk') ||
+    card.subtypes.includes('Druid') ||
+    card.keywordAbilities?.some((k) => k.kind === 'changeling') === true
+  );
+}
+
 /** The filtered permanent payment belonging to the selected casting price (or kicker/buyback). */
 function spellSacrificeRequirement(
   card: CastableCard,
@@ -1623,7 +1665,26 @@ function spellSacrificeRequirement(
   kicked?: number,
   fromGraveyard?: boolean,
   entwined?: boolean,
+  state?: GameState,
+  player?: PlayerId,
 ) {
+  if (
+    fromGraveyard === true &&
+    castingCost === 'mana' &&
+    isPermanentCard(card) &&
+    state !== undefined &&
+    player !== undefined &&
+    state.turn.active === player &&
+    card.castFromGraveyard === undefined &&
+    playerHasUnusedBroodshipGraveyardCast(state, player) &&
+    !staticPlayerRuleApplies(state, player, 'playOneOfEachPermanentTypeFromGraveyardEachTurn') &&
+    state.playLandsAndCastSpellsFromGraveyardThisTurn?.includes(player) !== true
+  ) {
+    return {
+      filter: { cardTypes: ['land' as const] },
+      count: 1,
+    };
+  }
   if (
     entwined === true &&
     (card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -2219,7 +2280,16 @@ function spellSacrificePayments(
   fromGraveyard?: boolean,
   entwined?: boolean,
 ): Enumerated<readonly ObjectId[]> {
-  const payment = spellSacrificeRequirement(card, castingCost, buyback, kicked, fromGraveyard, entwined);
+  const payment = spellSacrificeRequirement(
+    card,
+    castingCost,
+    buyback,
+    kicked,
+    fromGraveyard,
+    entwined,
+    state,
+    player,
+  );
   if (payment === undefined) {
     if (
       castingCost !== 'alternative' &&
@@ -2295,7 +2365,16 @@ function validateSpellSacrifices(
   fromGraveyard?: boolean,
   entwined?: boolean,
 ): string | null {
-  const payment = spellSacrificeRequirement(card, castingCost, buyback, kicked, fromGraveyard, entwined);
+  const payment = spellSacrificeRequirement(
+    card,
+    castingCost,
+    buyback,
+    kicked,
+    fromGraveyard,
+    entwined,
+    state,
+    player,
+  );
   if (
     payment === undefined &&
     castingCost !== 'alternative' &&
@@ -2878,6 +2957,8 @@ function castActionsForMode(
             undefined,
             isFromGraveyard,
             isEntwinedChoice(card, mode),
+            state,
+            player,
           ) !== undefined ||
           (castingCost !== 'alternative' &&
             card.additionalCost !== undefined &&
@@ -3246,7 +3327,7 @@ function kickedChoices(
   if (kicker === undefined || card.convoke === true || castingCost === 'overload') return [undefined];
   const choices: (number | undefined)[] = profile === 'kicked' ? [] : [undefined];
   if (profile === 'plain') return choices;
-  const most = kicker.multi === true ? MAX_KICKS_OFFERED : 1;
+  const most = kicker.multi === true || kicker.xCantBeZero === true ? MAX_KICKS_OFFERED : 1;
   for (let times = 1; times <= most; times += 1) {
     const cost = selectedCastingManaCost(state, player, card, x, castingCost, targetCount, oid, times);
     if (!canPay(state, player, cost, [], card, oid, true)) break;
@@ -3531,7 +3612,7 @@ function graveyardKeywordCastOptionsForCard(
   state: GameState,
   player: PlayerId,
   oid: ObjectId,
-  card: InstantCard | SorceryCard,
+  card: CastableCard,
   cap: number,
   choice: 'retrace' | 'jumpStart',
 ): Enumerated<Action> {
@@ -3977,7 +4058,11 @@ function splitCastChoices(
 
 function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectId | null {
   if (staticPlayerRuleApplies(state, player, 'cantCastSpellsFromGraveyardsOrLibraries')) return null;
-  const canCastCreature = staticPlayerRuleApplies(state, player, 'castCreatureSpellsFromTopOfLibrary');
+  const canCastCreature =
+    staticPlayerRuleApplies(state, player, 'castCreatureSpellsFromTopOfLibrary') ||
+    (staticPlayerRuleApplies(state, player, 'covenCastCreatureSpellsFromTopOfLibrary') &&
+      playerHasCoven(state, player));
+  const canCastMerfolk = staticPlayerRuleApplies(state, player, 'castMerfolkSpellsFromTopOfLibrary');
   const canCastSpell = staticPlayerRuleApplies(state, player, 'castInstantOrSorcerySpellsFromTopOfLibrary');
   const canCastArtifactOrColorless = staticPlayerRuleApplies(
     state,
@@ -3989,7 +4074,13 @@ function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectI
     player,
     'castChosenTypeCreatureSpellsFromTopOfLibrary',
   );
-  if (!canCastCreature && !canCastSpell && !canCastArtifactOrColorless && chosenTypeInstances.length === 0) {
+  if (
+    !canCastCreature &&
+    !canCastMerfolk &&
+    !canCastSpell &&
+    !canCastArtifactOrColorless &&
+    chosenTypeInstances.length === 0
+  ) {
     return null;
   }
   const top = playerOf(state, player).library[0];
@@ -3997,6 +4088,14 @@ function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectI
   const topObj = lookupObject(state.objects, top);
   if (topObj === undefined) return null;
   const kind = topObj.card.kind;
+  if (
+    canCastMerfolk &&
+    isCastable(topObj.card) &&
+    (topObj.card.subtypes.includes('Merfolk') ||
+      topObj.card.keywordAbilities?.some((k) => k.kind === 'changeling') === true)
+  ) {
+    return top;
+  }
   if (
     canCastArtifactOrColorless &&
     kind !== 'land' &&
@@ -4100,6 +4199,22 @@ function castOptions(state: GameState, player: PlayerId, cap: number): Enumerate
         if (items.length > cap) return { items: items.slice(0, cap), complete: false };
       }
     }
+    if (
+      cardHasRetrace(state, player, card) &&
+      !((card.kind === 'instant' || card.kind === 'sorcery') && card.retrace === true)
+    ) {
+      const options = graveyardKeywordCastOptionsForCard(
+        state,
+        player,
+        oid,
+        card,
+        limit - items.length,
+        'retrace',
+      );
+      items.push(...options.items);
+      if (!options.complete) complete = false;
+      if (items.length > cap) return { items: items.slice(0, cap), complete: false };
+    }
     if (card.escape !== undefined) {
       const options = escapeOptionsForCard(state, player, oid, card, limit - items.length);
       items.push(...options.items);
@@ -4181,9 +4296,10 @@ function castOptions(state: GameState, player: PlayerId, cap: number): Enumerate
       if (items.length > cap) return { items: items.slice(0, cap), complete: false };
     }
     const alternate =
-      zone === 'hand' ||
-      mayCastExiledCardWithoutMana(state, player, oid) ||
-      mayCastExiledCard(state, player, oid)
+      (zone === 'hand' ||
+        mayCastExiledCardWithoutMana(state, player, oid) ||
+        mayCastExiledCard(state, player, oid)) &&
+      !('adventure' in card && card.adventure?.adventureVariant === 'prepare')
         ? adventureFaceOf(card)
         : null;
     if (alternate !== null) {
@@ -4352,6 +4468,17 @@ function activationBlocker(
     if (chosenNameActivationIsProhibited(state, oid, ability)) {
       return "a source with the chosen name can't activate non-mana abilities";
     }
+    if (ability.forecast !== undefined) {
+      if (state.turn.active !== player || state.turn.step !== 'upkeep') {
+        return 'forecast may be activated only during your upkeep';
+      }
+      if (
+        abilityIndex !== undefined &&
+        object.activationLimitedTurns?.[activationLimitKey(object, abilityIndex)] === state.turn.number
+      ) {
+        return 'forecast may be activated only once each turn';
+      }
+    }
   } else {
     if (object === undefined || object.zone !== 'battlefield') return 'source is not on the battlefield';
     if (ability.onlyOpponentsMayActivate === true) {
@@ -4496,7 +4623,14 @@ function activationBlocker(
   }
   if (isLoyaltyAbility(ability)) {
     if (!hasCardType(state, oid, 'planeswalker')) return 'a loyalty ability requires a planeswalker source';
-    if (!atSorcerySpeed(state, player)) return 'a loyalty ability is activated only as a sorcery';
+    const instantSpeedLoyalty =
+      object.enteredTurn === state.turn.number &&
+      abilitiesOf(state, oid).some(
+        (ab) => ab.kind === 'staticPlayerRule' && ab.rule === 'activateSelfLoyaltyAsInstantTurnEntered',
+      );
+    if (!instantSpeedLoyalty && !atSorcerySpeed(state, player)) {
+      return 'a loyalty ability is activated only as a sorcery';
+    }
     const maxLoyaltyActivations =
       (staticPlayerRuleApplies(state, player, 'activatePlaneswalkerLoyaltyAbilitiesTwiceEachTurn') ? 2 : 1) +
       (state.turn.extraLoyaltyActivationsThisTurn?.[player] ?? 0);
@@ -4725,6 +4859,12 @@ function activationBlocker(
     if (playerOf(state, player).life < ability.cost.payLife) {
       return `you cannot pay ${String(ability.cost.payLife)} life`;
     }
+  }
+  if (
+    ability.stationMinCharge !== undefined &&
+    counterCount(getObject(state, oid).counters, 'charge') < ability.stationMinCharge
+  ) {
+    return `this Spacecraft needs at least ${String(ability.stationMinCharge)} charge counters`;
   }
   if (ability.cost.millSelf !== undefined && playerOf(state, player).library.length < ability.cost.millSelf) {
     return `you cannot mill ${String(ability.cost.millSelf)} ${ability.cost.millSelf === 1 ? 'card' : 'cards'} with only ${String(playerOf(state, player).library.length)} in library`;
@@ -6551,9 +6691,19 @@ function attackerDecision(state: GameState, player: PlayerId, cap: number): Deci
   const mustAttackWithAtLeastOne =
     staticPlayerRuleApplies(state, player, 'mustAttackWithAtLeastOneCreature') &&
     rawOptions.some((opt) => opt.type === 'declareAttackers' && opt.attackers.length > 0);
-  const filteredOptions = mustAttackWithAtLeastOne
-    ? rawOptions.filter((opt) => opt.type !== 'declareAttackers' || opt.attackers.length > 0)
-    : rawOptions;
+  const warsTollActive = opponentAllCreaturesAttackIfOneAttacks(state, player);
+  const maxAttackers = warsTollActive
+    ? rawOptions.reduce(
+        (max, opt) => (opt.type === 'declareAttackers' ? Math.max(max, opt.attackers.length) : max),
+        0,
+      )
+    : 0;
+  const filteredOptions = rawOptions.filter((opt) => {
+    if (opt.type !== 'declareAttackers') return true;
+    if (mustAttackWithAtLeastOne && opt.attackers.length === 0) return false;
+    if (warsTollActive && opt.attackers.length > 0 && opt.attackers.length < maxAttackers) return false;
+    return true;
+  });
   return {
     kind: 'declareAttackers',
     player,
@@ -9295,8 +9445,8 @@ function validateCast(
     object?.zone === 'graveyard' &&
     object.owner === player &&
     physical !== undefined &&
-    (physical.kind === 'instant' || physical.kind === 'sorcery') &&
-    physical.retrace === true;
+    isCastable(physical) &&
+    cardHasRetrace(state, player, physical);
   const fromJumpStart =
     castingCost === 'jumpStart' &&
     object?.zone === 'graveyard' &&
@@ -9514,7 +9664,12 @@ function validateCast(
   if (kicked !== undefined) {
     if (card.kicker === undefined) return 'this spell has no kicker to pay';
     if (!Number.isInteger(kicked) || kicked < 1) return 'a kicker is paid a positive whole number of times';
-    if (kicked > 1 && card.kicker.multi !== true && !(kicked === 2 && card.kicker.secondCost !== undefined)) {
+    if (
+      kicked > 1 &&
+      card.kicker.multi !== true &&
+      card.kicker.xCantBeZero !== true &&
+      !(kicked === 2 && card.kicker.secondCost !== undefined)
+    ) {
       return 'this kicker can be paid only once';
     }
     if (convoke !== undefined) return 'this cast cannot combine kicker with a Convoke payment';

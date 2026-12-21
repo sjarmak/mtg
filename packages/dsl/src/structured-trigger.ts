@@ -42,6 +42,10 @@ export const DrawsTriggerSchema = z.strictObject({
   controller: ControllerSchema.optional(),
   /** CR 603.2: restrict to the Nth card that player draws each turn (e.g. second card each turn). */
   nthCardEachTurn: z.int().min(2).max(5).optional(),
+  /** CR 603.2 / Orcish Bowmasters: exclude the first card that player draws in each of their draw steps. */
+  exceptFirstInDrawStep: z.literal(true).optional(),
+  /** CR 603.2 / Orcish Bowmasters: also triggers when this creature enters the battlefield. */
+  orSelfEnters: z.literal(true).optional(),
 });
 
 /** CR 724.1: "Whenever you / an opponent / a player becomes the monarch, ..." */
@@ -210,6 +214,8 @@ export const StructuredTriggerSchema = z
       orSelfEnters: z.literal(true).optional(),
       /** CR 603.2 / 700.4: "Whenever <self> attacks or dies, ..." (Gorex, the Tombshell). */
       orSelfDies: z.literal(true).optional(),
+      /** CR 603.10a / God-Eternal cycle: "When <self> dies or is put into exile from the battlefield, ..." */
+      orExiledFromBattlefield: z.literal(true).optional(),
       /** CR 603.2: restrict a `casts` trigger to the player's Nth spell in a turn (Vance's Blasting Cannons). */
       nthSpellThisTurn: z.int().min(2).max(10).optional(),
       /** CR 707.10 / Magecraft: also fires whenever that player copies a matching spell. */
@@ -927,6 +933,17 @@ export const StructuredTriggerSchema = z
         code: 'custom',
         path: ['orSelfLeaves'],
         message: 'orSelfLeaves is legal only on a self enters event',
+      });
+    }
+    if (
+      'orExiledFromBattlefield' in event &&
+      event.orExiledFromBattlefield === true &&
+      (event.kind !== 'dies' || event.subject.self !== true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['orExiledFromBattlefield'],
+        message: 'orExiledFromBattlefield is legal only on a self dies event',
       });
     }
     if (

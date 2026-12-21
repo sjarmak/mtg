@@ -1416,12 +1416,102 @@ const COMMANDER_ELDRAZI_VS_VAMPIRES: MatchupBriefing = {
   ],
 };
 
+const COMMANDER_HEAVENLY_VS_WORLD_SHAPER: MatchupBriefing = {
+  entryId: 'commander:commander-precons',
+  documentedContext:
+    'Classic Mardu Angels, Demons, and Dragons versus Jund Lands Spacecraft synergy in 100-card 1v1 Commander (40 starting life, command zone active).',
+  whyInteresting:
+    'Kaalia of the Vast threatens explosive early haymakers like Archangel of Strife, Avatar of Slaughter, and Dread Cacodemon, while Hearthhull, the Worldseed stations up off land-sacrifice engines like Moraug, Fury of Akoum and Baloth Prime to turn every land sacrifice into drain and card draw.',
+  decks: [
+    {
+      deckId: 'heavenly-inferno',
+      deckLabel: 'Heavenly Inferno (Mardu Angels/Demons/Dragons)',
+      keepableOpener:
+        'Keep 3 lands across Mardu colors, early acceleration or protection like Lightning Greaves or Anger, and at least one impactful Angel, Demon, or Dragon to deploy off Kaalia of the Vast.',
+      turnsOneToFour:
+        'Fix Mardu mana quickly, deploy Kaalia on turn four with haste or protection, and pressure life totals before Jund land engines assemble an overwhelming board.',
+      keyCards: [
+        'Kaalia of the Vast',
+        'Anger',
+        'Archangel of Strife',
+        'Avatar of Slaughter',
+        'Basandra, Battle Seraph',
+      ],
+      mistakeToAvoid:
+        'Do not run Kaalia into open removal without protection when you can develop Stranglehold or setup mana first.',
+    },
+    {
+      deckId: 'world-shaper',
+      deckLabel: 'World Shaper (Jund Lands Spacecraft)',
+      keepableOpener:
+        'Keep 3 lands, early ramp or land-sacrifice enablers like Horizon Explorer or Evendo Brushrazer, and an answer for Kaalia before she connects.',
+      turnsOneToFour:
+        "Build extra land drops with Exploration Broodship or Augur of Autumn, station Hearthhull, the Worldseed past 2+ for draw and 8+ for drain, and close out with Moraug, Fury of Akoum or Worldsoul's Rage.",
+      keyCards: [
+        'Hearthhull, the Worldseed',
+        'Exploration Broodship',
+        'Baloth Prime',
+        'Moraug, Fury of Akoum',
+        "Worldsoul's Rage",
+      ],
+      mistakeToAvoid:
+        'Do not sacrifice too many lands before Hearthhull or Baloth Prime is on board to convert them into cards, tokens, and damage.',
+    },
+  ],
+};
+
+const COMMANDER_EXPLORERS_VS_WORLD_SHAPER: MatchupBriefing = {
+  entryId: 'commander:commander-precons',
+  documentedContext:
+    'Simic Merfolk explore tempo versus Jund Lands Spacecraft value in 100-card 1v1 Commander (40 starting life, command zone active).',
+  whyInteresting:
+    'Hakbal of the Surging Soul turns every Merfolk into a scaling explore engine backed by Topography Tracker, Svyelun of Sea and Sky, and Wave Goodbye, racing against Jund land-sacrifice combos and sweepers like Planetary Annihilation.',
+  decks: [
+    {
+      deckId: 'explorers-of-the-deep',
+      deckLabel: 'Explorers of the Deep (Simic Merfolk)',
+      keepableOpener:
+        'Keep 3 Simic lands, two early Merfolk to curve before Hakbal of the Surging Soul, and either protection like Ripples of Potential or Inspiring Call.',
+      turnsOneToFour:
+        'Deploy cheap Merfolk on turns one through three so Hakbal immediately triggers multiple explores on turn four, then protect your countered board with Inspiring Call, Ripples of Potential, or Svyelun of Sea and Sky.',
+      keyCards: [
+        'Hakbal of the Surging Soul',
+        'Topography Tracker',
+        'Svyelun of Sea and Sky',
+        'Ripples of Potential',
+        'Wave Goodbye',
+      ],
+      mistakeToAvoid:
+        'Hold up protection or flash Merfolk via Singer of Swift Rivers before tapping out into Planetary Annihilation.',
+    },
+    {
+      deckId: 'world-shaper',
+      deckLabel: 'World Shaper (Jund Lands Spacecraft)',
+      keepableOpener:
+        'Keep 3 lands, early creature removal or sweepers like Planetary Annihilation, and a ramp engine to outscale Simic Merfolk.',
+      turnsOneToFour:
+        'Contain Hakbal early, station Hearthhull, the Worldseed to dig through the deck, and stabilize with God-Eternal Bontu or Baloth Prime.',
+      keyCards: [
+        'Hearthhull, the Worldseed',
+        'Planetary Annihilation',
+        'God-Eternal Bontu',
+        'Horizon Explorer',
+        "Windgrace's Judgment",
+      ],
+      mistakeToAvoid:
+        'Do not let Hakbal untap alongside Topography Tracker without instant-speed interaction.',
+    },
+  ],
+};
+
 const COMMANDER_PAIR_BRIEFINGS: readonly MatchupBriefing[] = [
   COMMANDER_ELVEN_VS_PLUNDER,
   COMMANDER_INVENT_VS_MARDU,
   COMMANDER_UNDEAD_VS_VELOCI,
   COMMANDER_DRACONIC_VS_ELEMENTS,
   COMMANDER_ELDRAZI_VS_VAMPIRES,
+  COMMANDER_HEAVENLY_VS_WORLD_SHAPER,
+  COMMANDER_EXPLORERS_VS_WORLD_SHAPER,
 ];
 
 const CLASSIC_LIMITED_BRIEFINGS: Readonly<Record<string, MatchupBriefing>> = {

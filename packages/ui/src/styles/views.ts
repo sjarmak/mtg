@@ -2110,10 +2110,117 @@ const CHOOSER = `
   .mtg-cmd-deck__pick { min-block-size: 36px; padding: 4px 8px; }
   .mtg-cmd-deck > .mtg-btn[data-variant='primary'] { min-block-size: 38px; }
 }
-.mtg-draft-chooser,
+.mtg-play-route:has(.mtg-draft-chooser[data-draft-mode='chaos']) .mtg-playlobby > .mtg-group,
+.mtg-play-route:has(.mtg-draft-chooser[data-draft-mode='cubes']) .mtg-playlobby > .mtg-group {
+  display: none;
+}
+.mtg-draft-chooser {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mtg-space-2);
+  inline-size: 100%;
+}
 .mtg-sealed-chooser {
   gap: var(--mtg-space-2);
 }
+.mtg-draft-resume-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mtg-space-2);
+  padding: var(--mtg-space-2) var(--mtg-space-3);
+  border: 1px solid color-mix(in oklch, var(--mtg-accent) 42%, var(--mtg-line));
+  border-radius: var(--mtg-radius-md);
+  background: color-mix(in oklch, var(--mtg-accent-soft) 55%, var(--mtg-surface-raised));
+}
+.mtg-draft-resume-bar__note {
+  font-size: var(--mtg-text-xs);
+  color: var(--mtg-ink-muted);
+  font-weight: 500;
+}
+.mtg-draft-modes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  max-inline-size: 100%;
+  border: 1px solid var(--mtg-line);
+  border-radius: var(--mtg-radius-md);
+  background: var(--mtg-surface-sunken);
+}
+.mtg-draft-modes > .mtg-btn {
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mtg-ink-muted);
+  font-weight: 500;
+  border-radius: calc(var(--mtg-radius-md) - 2px);
+  padding-inline: var(--mtg-space-3);
+}
+.mtg-draft-modes > .mtg-btn:hover:not(:disabled) {
+  color: var(--mtg-ink);
+  border-color: transparent;
+  background: color-mix(in oklch, var(--mtg-surface-raised) 50%, transparent);
+}
+.mtg-draft-modes > .mtg-btn[aria-pressed='true'],
+.mtg-draft-modes > .mtg-btn[aria-pressed='true']:hover:not(:disabled),
+.mtg-draft-modes > .mtg-btn[aria-pressed='true']:active:not(:disabled) {
+  color: var(--mtg-accent);
+  background: var(--mtg-surface-raised);
+  border-color: color-mix(in oklch, var(--mtg-accent) 42%, var(--mtg-line-strong));
+  box-shadow: var(--mtg-shadow-raised);
+  font-weight: 600;
+}
+.mtg-playsection[data-boxed='true'].mtg-draft-panel,
+.mtg-draft-panel {
+  inline-size: 100%;
+  max-inline-size: min(44rem, 100%);
+  gap: var(--mtg-space-3);
+  box-sizing: border-box;
+}
+.mtg-draft-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mtg-space-1) var(--mtg-space-3);
+}
+.mtg-draft-panel__title {
+  margin: 0;
+  font-size: var(--mtg-text-base);
+  font-weight: 700;
+  color: var(--mtg-ink);
+}
+.mtg-draft-panel__meta {
+  font-size: var(--mtg-text-xs);
+  font-weight: 600;
+  color: var(--mtg-ink-faint);
+}
+.mtg-draft-panel__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mtg-space-2);
+}
+.mtg-draft-panel__row--sub {
+  padding-block-start: var(--mtg-space-2);
+  border-block-start: 1px solid var(--mtg-line);
+}
+.mtg-draft-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mtg-space-2);
+}
+.mtg-draft-panel__spec {
+  font-size: var(--mtg-text-xs);
+  color: var(--mtg-ink-muted);
+}
+.mtg-playsection[data-boxed='true'].mtg-chaos-setup,
 .mtg-chaos-setup {
   margin-block-start: var(--mtg-space-2);
   max-inline-size: min(44rem, 100%);
@@ -2146,7 +2253,7 @@ const CHOOSER = `
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--mtg-space-2);
 }
 @media (pointer: coarse) {
-  .mtg-draft-chooser > .mtg-btn,
+  .mtg-draft-chooser .mtg-btn,
   .mtg-sealed-chooser > .mtg-btn,
   .mtg-chaos-setup__select,
   .mtg-chaos-setup__actions > .mtg-btn {
@@ -2154,10 +2261,15 @@ const CHOOSER = `
   }
 }
 @media (max-width: 34rem) {
+  .mtg-draft-modes { align-self: stretch; }
+  .mtg-draft-modes > .mtg-btn { flex: 1 1 auto; justify-content: center; }
   .mtg-chaos-setup__packs { grid-template-columns: minmax(0, 1fr); }
   .mtg-chaos-setup__actions > .mtg-btn { flex: 1 1 8.5rem; justify-content: center; }
 }
 @media (max-height: 36rem) {
+  .mtg-draft-chooser { gap: var(--mtg-space-2); }
+  .mtg-playsection[data-boxed='true'].mtg-draft-panel,
+  .mtg-draft-panel { padding: var(--mtg-space-2) var(--mtg-space-3); gap: var(--mtg-space-2); }
   .mtg-chaos-setup {
     padding: var(--mtg-space-2) var(--mtg-space-3); gap: var(--mtg-space-2);
   }

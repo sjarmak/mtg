@@ -44,6 +44,7 @@ import {
   isCyclingFamilyAbility,
   isLoyaltyAbility,
   isMultipleTargetSpec,
+  isPermanentCard,
   isSpellCard,
   loyaltyCostChange,
   modalLandFaceOf,
@@ -87,7 +88,7 @@ import type { ObjectId, PlayerId } from './ids';
 import { continuousEffectId, opponentOf } from './ids';
 import { pendingDecision, pendingFreeCastCandidate, validateAction, validateBlockDeclaration } from './legal';
 import { watchForcedRun } from './mandatory-loop';
-import { executePayment, executePaymentWithSpentColors, planPayment } from './mana';
+import { addManaToPool, executePayment, executePaymentWithSpentColors, planPayment } from './mana';
 import { staticPlayerRuleApplies } from './player-rules';
 import { attackTaxCost, blockTaxCost } from './attack-tax';
 import { copySpellOnStack } from './stack-spell-targets';
@@ -1235,7 +1236,13 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   }
   if (
     castingCost === 'retrace' &&
-    ((card.kind !== 'instant' && card.kind !== 'sorcery') || card.retrace !== true)
+    !(
+      ((card.kind === 'instant' || card.kind === 'sorcery') && card.retrace === true) ||
+      (staticPlayerRuleApplies(trace.state, action.player, 'merfolkAndDruidGraveyardCardsHaveRetrace') &&
+        (card.subtypes.includes('Merfolk') ||
+          card.subtypes.includes('Druid') ||
+          card.keywordAbilities?.some((k) => k.kind === 'changeling') === true))
+    )
   ) {
     throw new IllegalActionError(action, 'this spell has no retrace ability');
   }
@@ -1393,6 +1400,37 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
         turn: {
           ...trace.state.turn,
           usedGraveyardSubtypeCastSources: [...used, key],
+        },
+      });
+    }
+  }
+  // Exploration Broodship 8+: consume one once-per-turn graveyard permanent cast when casting from graveyard.
+  if (
+    getObject(castTrace.state, action.oid).zone === 'graveyard' &&
+    castingCost === 'mana' &&
+    isPermanentCard(castingCard) &&
+    castTrace.state.turn.active === action.player &&
+    castingCard.castFromGraveyard === undefined
+  ) {
+    const usedBroodship = castTrace.state.turn.broodshipGraveyardCastUsedSourceOids ?? [];
+    const broodshipInstance = staticPlayerRuleInstances(
+      castTrace.state,
+      action.player,
+      'explorationBroodshipStationEightTier',
+    ).find((instance) => {
+      const srcObj = lookupObject(castTrace.state.objects, instance.sourceOid);
+      if (srcObj === undefined || counterCount(srcObj.counters, 'charge') < 8) return false;
+      const key = `${instance.sourceOid}:${String(srcObj.incarnation ?? 0)}`;
+      return !usedBroodship.includes(key);
+    });
+    if (broodshipInstance !== undefined) {
+      const srcObj = lookupObject(castTrace.state.objects, broodshipInstance.sourceOid);
+      const key = `${broodshipInstance.sourceOid}:${String(srcObj?.incarnation ?? 0)}`;
+      castTrace = withState(castTrace, {
+        ...castTrace.state,
+        turn: {
+          ...castTrace.state.turn,
+          broodshipGraveyardCastUsedSourceOids: [...usedBroodship, key],
         },
       });
     }
@@ -2212,7 +2250,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
       incarnation,
     });
   }
-  if (ability.activateOnlyOnceEachTurn === true) {
+  if (ability.activateOnlyOnceEachTurn === true || ability.forecast !== undefined) {
     const object = getObject(tapped.state, action.oid);
     tapped = withState(tapped, {
       ...tapped.state,
@@ -2401,7 +2439,11 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     ability.cost.exileControlledInstantOrSorcerySpell === true
       ? ability.effects.map(() => null)
       : action.targets;
-  const pushed = pushAbility(
+  const paidTappedPower =
+    action.taps !== undefined && action.taps.length > 0
+      ? action.taps.reduce((sum, tapOid) => sum + Math.max(0, powerOf(tapped.state, tapOid)), 0)
+      : undefined;
+  const pushedRaw = pushAbility(
     stackPaid,
     action.player,
     action.oid,
@@ -2423,6 +2465,15 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     paidDiscardSubtypes,
     sourceAttachedTo,
   );
+  const pushed =
+    paidTappedPower !== undefined && pushedRaw.state.stack.length > 0
+      ? withState(pushedRaw, {
+          ...pushedRaw.state,
+          stack: pushedRaw.state.stack.map((item, idx) =>
+            idx === pushedRaw.state.stack.length - 1 ? { ...item, paidTappedPower } : item,
+          ),
+        })
+      : pushedRaw;
   return retainPriority(pushed, action.player);
 }
 
@@ -2554,6 +2605,11 @@ function onDeclareAttackers(
     attacker === 0
       ? [prevCounts[0] + attacks.length, prevCounts[1]]
       : [prevCounts[0], prevCounts[1] + attacks.length];
+  const prevCreatureAttackCounts = trace.state.turn.creatureAttackCountsThisTurn ?? {};
+  const nextCreatureAttackCounts: Record<ObjectId, number> = { ...prevCreatureAttackCounts };
+  for (const attack of attacks) {
+    nextCreatureAttackCounts[attack.oid] = (nextCreatureAttackCounts[attack.oid] ?? 0) + 1;
+  }
   const state: GameState = {
     ...trace.state,
     combat: finished,
@@ -2568,6 +2624,7 @@ function onDeclareAttackers(
               : { playersWhoAttackedWithCreatureThisTurn: [...attackedPlayers, attacker] }),
             ...(newlyAttacked.length === 0 ? {} : { attackedThisTurn }),
             attackersDeclaredCountThisTurn: nextCounts,
+            creatureAttackCountsThisTurn: nextCreatureAttackCounts,
           },
   };
   let paid = withState(trace, state);
@@ -2592,7 +2649,13 @@ function onDeclareAttackers(
       },
     });
   }
-  const declared = emit(paid, { type: 'attackersDeclared', player: attacker, attacks });
+  let declared = emit(paid, { type: 'attackersDeclared', player: attacker, attacks });
+  for (const attack of attacks) {
+    const obj = lookupObject(declared.state.objects, attack.oid);
+    if (obj?.card.kind === 'creature' && obj.card.firebending !== undefined) {
+      declared = addManaToPool(declared, attacker, attack.oid, 'R', obj.card.firebending.amount);
+    }
+  }
   const returned = payAttackReturnPermanentCosts(
     declared,
     attacker,

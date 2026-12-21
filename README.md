@@ -4,6 +4,8 @@ Play Magic: The Gathering offline against a lookahead AI bot — Draft, Sealed, 
 
 > **Work in progress.** Active research & app engineering project published as it develops. This public repository is automatically synced from the private development tree with private fixtures and operator tooling stripped out.
 
+New to Taproom? Start with the [Taproom User Journey Guide](docs/USER_JOURNEY.md) for a screenshot walkthrough of Play Library classics, Commander, Cubes, Draft/Sealed deckbuilding, and mobile touch controls.
+
 ![A Magic 2013 game on mobile](docs/screenshots/gameplay-mobile.png)
 
 ## Quick start

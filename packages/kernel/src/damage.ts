@@ -71,7 +71,13 @@ import {
   isCreatureObject,
 } from './layers';
 import { isPlayerProtectedFrom, isProtectedFrom } from './keyword-abilities';
-import { canDamageBePrevented, canPlayerGainLife, opponentLifeGainBecomesLifeLoss } from './game-rules';
+import {
+  canDamageBePrevented,
+  canPlayerGainLife,
+  hellbentDoubleDamageCount,
+  opponentLifeGainBecomesLifeLoss,
+  spellOrAbilityLifegainBecomesLifeLoss,
+} from './game-rules';
 import { removeDefenseCounters } from './siege';
 import type {
   DamageInstance,
@@ -284,7 +290,10 @@ export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelin
   );
   const replaced = outcome.event;
   if (replaced === null || replaced.kind !== 'lifeGain' || replaced.amount <= 0) return withEffects;
-  if (opponentLifeGainBecomesLifeLoss(withEffects.state, player)) {
+  if (
+    opponentLifeGainBecomesLifeLoss(withEffects.state, player) ||
+    (!lifelink && spellOrAbilityLifegainBecomesLifeLoss(withEffects.state))
+  ) {
     const lost = recordLifeLostThisTurn(
       updatePlayer(withEffects.state, player, (seat) => ({
         ...seat,
@@ -427,6 +436,21 @@ function applyDamageReplacementFollowUp(trace: Trace, effect: ReplacementEffect,
     const owner = controllerOf(trace.state, effect.sourceOid);
     const toExile = trace.state.players[owner].library.slice(0, amount);
     return toExile.reduce((current, oid) => moveObject(current, oid, 'exile'), trace);
+  }
+  if (followUp.kind === 'putPlusOneCountersOnTarget') {
+    const target = tryObject(trace.state, followUp.targetOid);
+    if (target?.zone !== 'battlefield' || (target.incarnation ?? 0) !== followUp.targetIncarnation) {
+      return trace;
+    }
+    return placeCounters(trace, followUp.targetOid, 'plusOnePlusOne', amount, effect.controller);
+  }
+  if (followUp.kind === 'destroyTargetInstead') {
+    const target = tryObject(trace.state, followUp.targetOid);
+    if (target?.zone !== 'battlefield' || (target.incarnation ?? 0) !== followUp.targetIncarnation) {
+      return trace;
+    }
+    if (hasKeywordAbility(trace.state, followUp.targetOid, 'indestructible')) return trace;
+    return moveObject(trace, followUp.targetOid, 'graveyard');
   }
   if (followUp.target.kind === 'permanent') {
     const target = tryObject(trace.state, followUp.target.oid);
@@ -1034,6 +1058,28 @@ function wave18hDamageEffectsFor(state: GameState, instance: DamageInstance): re
     instance.controller,
     'oddManaValueSourcesYouControlDoubleDamage',
   );
+  const hellbentDoublers = hellbentDoubleDamageCount(state, instance.controller);
+  for (let i = 0; i < hellbentDoublers; i += 1) {
+    results.push({
+      id: `hellbent-double:${String(instance.controller)}:${String(i)}:${instance.sourceOid}`,
+      sourceOid: instance.sourceOid,
+      controller: instance.controller,
+      timestamp: 0,
+      duration: 'permanent',
+      selfReplacement: false,
+      trigger: {
+        kind: 'damage',
+        toPlayer: null,
+        toPermanent: null,
+        toController: null,
+        toPermanentCardType: null,
+        fromSource: instance.sourceOid,
+        fromSpellSource: null,
+        combatOnly: false,
+      },
+      modification: { kind: 'multiplyDamage', factor: 2 },
+    });
+  }
   if (oddDoublers.length > 0) {
     const sourceObj = lookupObject(state.objects, instance.sourceOid);
     const mvCard =
@@ -2235,13 +2281,21 @@ function applyDamageNow(
             });
           }
           // CR 724.2: Whenever a creature deals combat damage to the monarch, its controller becomes the monarch.
+          const combatDealerController = current.state.battlefield.includes(replaced.sourceOid)
+            ? controllerOf(current.state, replaced.sourceOid)
+            : tryObject(current.state, replaced.sourceOid)?.controller;
           if (current.state.monarch === player) {
-            const dealerController = current.state.battlefield.includes(replaced.sourceOid)
-              ? controllerOf(current.state, replaced.sourceOid)
-              : tryObject(current.state, replaced.sourceOid)?.controller;
-            if (dealerController !== undefined && dealerController !== player) {
-              current = becomeMonarch(current, dealerController);
+            if (combatDealerController !== undefined && combatDealerController !== player) {
+              current = becomeMonarch(current, combatDealerController);
             }
+          }
+          // Forth Eorlingas!: whenever one or more creatures you control deal combat damage to a player this turn, become the monarch.
+          if (
+            combatDealerController !== undefined &&
+            current.state.turn.combatDamageBecomeMonarchThisTurn?.includes(combatDealerController) === true &&
+            current.state.monarch !== combatDealerController
+          ) {
+            current = becomeMonarch(current, combatDealerController);
           }
           // CR 701.52b Tier 4: Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
           if (isRingBearer(current.state, replaced.sourceOid)) {
@@ -2258,6 +2312,16 @@ function applyDamageNow(
         const sourceIncarnation = replaced.sourceIncarnation;
         if (sourceIncarnation === undefined) {
           throw new Error(`damage event from ${replaced.sourceOid} lost its source incarnation`);
+        }
+        const paladinGrants = current.state.turn.paladinOfPrahvLifeGrants ?? [];
+        for (const grant of paladinGrants) {
+          if (
+            grant.oid === replaced.sourceOid &&
+            grant.incarnation === sourceIncarnation &&
+            replaced.amount > 0
+          ) {
+            current = gainLife(current, grant.controller, replaced.amount, false);
+          }
         }
         const sources = current.state.turn.damageSourcesThisTurn ?? [];
         if (

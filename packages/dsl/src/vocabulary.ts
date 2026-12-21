@@ -2175,6 +2175,82 @@ export const STATIC_PLAYER_RULES = [
   'lookAtAndPlayCardsExiledWithSource',
   /** CR 613.1f / Kindred Boon: each creature you control with a divinity counter on it has indestructible. */
   'controlledCreaturesWithDivinityCounterHaveIndestructible',
+  /** CR 606.3 / The Wandering Emperor: while this planeswalker entered this turn, activate its loyalty abilities at instant speed. */
+  'activateSelfLoyaltyAsInstantTurnEntered',
+  /** CR 613.1d / Kaito, Bane of Nightmares: during your turn, while it has 1+ loyalty counters, it's a 3/4 Ninja creature with hexproof. */
+  'kaitoAnimatedNinjaHexproofDuringYourTurn',
+  /** CR 101.2 / Tamiyo, Collector of Tales: spells and abilities opponents control can't cause you to discard cards or sacrifice permanents. */
+  'opponentsCantCauseDiscardOrSacrifice',
+  /** CR 601.3 / Serra Paragon: once during each of your turns, play a land or cast a permanent spell with MV <= 3 from graveyard with exile + gain 2 life death trigger. */
+  'serraParagonGraveyardPlay',
+  /** CR 601.2f / Bilbo, Thief in the Night: spells you cast from anywhere other than your hand cost {1} less to cast. */
+  'spellsNotFromHandCostOneLess',
+  /** CR 704.5j / Council of Reeds: the legend rule doesn't apply to creatures you control. */
+  'legendRuleDoesntApplyToControlledCreatures',
+  /** CR 602.2b / Forensic Gadgeteer: activated abilities of artifacts you control cost {1} less to activate (minimum one mana). */
+  'artifactActivatedAbilitiesCostOneLessMinOne',
+  /** CR 614.1a / Quantum Riddler: while you have one or fewer cards in hand, draw that many plus one instead. */
+  'oneOrFewerHandDrawPlusOne',
+  /** CR 702.138 / Underworld Breach: each nonland card in your graveyard has escape (mana cost + exile three other graveyard cards). */
+  'nonlandGraveyardCardsHaveEscapeThree',
+  /** CR 106.6 / Agatha's Soul Cauldron: spend mana as though of any color to activate abilities of creatures you control. */
+  'spendManaAnyColorForCreatureAbilities',
+  /** CR 607.2a / Agatha's Soul Cauldron: creatures you control with +1/+1 counters have all activated abilities of creature cards exiled with source. */
+  'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities',
+  /** CR 613 / Keen-Eyed Curator: while 4+ card types among cards exiled with this creature, it gets +4/+4 and has trample. */
+  'keenEyedCuratorFourExiledTypesBuff',
+  /** CR 702.81 / Six: during your turn, nonland permanent cards in your graveyard have retrace. */
+  'nonlandPermanentsInGraveyardHaveRetraceDuringYourTurn',
+  /** CR 602.2b / Zirda, the Dawnwaker: non-mana abilities you activate cost {2} less to activate (minimum one mana). */
+  'nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne',
+  /** CR 707.5 / Superior Spider-Man: Mind Swap — may enter as a copy of a graveyard creature card (4/4 Spider Human Hero named Superior Spider-Man) and exile it. */
+  'superiorSpiderManMindSwap',
+  /** CR 601.3 / Lurrus of the Dream-Den: once during each of your turns, cast a permanent spell with MV <= 2 from graveyard. */
+  'castPermanentMvTwoOrLessFromGraveyardOncePerTurn',
+  /** CR 613.1f / Nadu, Winged Wisdom: creatures you control have targeted reveal-top trigger (twice each turn). */
+  'naduControlledCreaturesTargetedTrigger',
+  /** CR 113.6m / Anger: as long as this card is in your graveyard and you control a Mountain, creatures you control have haste. */
+  'graveyardWithMountainCreaturesHaveHaste',
+  /** CR 613.4c / Archangel of Strife: creatures controlled by players who chose war get +3/+0. */
+  'warChoosersCreaturesGetPlusThreeZero',
+  /** CR 613.4c / Archangel of Strife: creatures controlled by players who chose peace get +0/+3. */
+  'peaceChoosersCreaturesGetPlusZeroThree',
+  /** CR 613.1f / CR 508.1d / Avatar of Slaughter: all creatures have double strike and attack each combat if able. */
+  'allCreaturesDoubleStrikeAndAttackEachCombat',
+  /** CR 101.2 / Basandra, Battle Seraph: players can't cast spells during combat. */
+  'playersCantCastSpellsDuringCombat',
+  /** CR 509.1b / Razorjaw Oni: black creatures can't block. */
+  'blackCreaturesCantBlock',
+  /** CR 101.2 / Stranglehold: your opponents can't search libraries. */
+  'opponentsCantSearchLibraries',
+  /** CR 614.1a / Stranglehold: if an opponent would begin an extra turn, that player skips that turn instead. */
+  'opponentsSkipExtraTurns',
+  /** CR 614.1c / Horizon Explorer: lands you control enter untapped. */
+  'landsYouControlEnterUntapped',
+  /** CR 607.2a / Evendo Brushrazer: during your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with this creature. */
+  'duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn',
+  /** CR 613.4c / Moraug, Fury of Akoum: each creature you control gets +1/+0 for each time it has attacked this turn. */
+  'creaturesYouControlGetPlusOneZeroPerAttackThisTurn',
+  /** CR 601.3 / Coven / Augur of Autumn: as long as you control three or more creatures with different powers, you may cast creature spells from the top of your library. */
+  'covenCastCreatureSpellsFromTopOfLibrary',
+  /** CR 702.81 / Deeproot Historian: Merfolk and Druid cards in your graveyard have retrace. */
+  'merfolkAndDruidGraveyardCardsHaveRetrace',
+  /** CR 601.3 / Emperor Mihail II: you may cast Merfolk spells from the top of your library. */
+  'castMerfolkSpellsFromTopOfLibrary',
+  /** CR 614.1c / Sage of Fables: each other Wizard creature you control enters with an additional +1/+1 counter on it. */
+  'eachOtherWizardCreatureYouControlEntersWithPlusOneCounter',
+  /** CR 613.1f / Svyelun of Sea and Sky: Svyelun has indestructible as long as you control at least two other Merfolk. */
+  'selfIndestructibleIfControlTwoOtherMerfolk',
+  /** CR 613.1f / CR 702.21 / Svyelun of Sea and Sky: other Merfolk you control have ward {1}. */
+  'otherMerfolkYouControlHaveWardOne',
+  /** CR 614.1a / CR 701.40 / Topography Tracker: if a creature you control would explore, instead it explores, then it explores again. */
+  'exploreDoubled',
+  /** Edge of Eternities Spacecraft 8+ tier (Hearthhull, the Worldseed): creature with flying, vigilance, haste and land-sacrifice drain trigger. */
+  'hearthhullStationEightTier',
+  /** Edge of Eternities Spacecraft 3+ tier (Exploration Broodship): play an additional land on each of your turns. */
+  'stationThreeExtraLandDrop',
+  /** Edge of Eternities Spacecraft 8+ tier (Exploration Broodship): creature with flying and once-per-turn graveyard permanent cast by sacrificing a land. */
+  'explorationBroodshipStationEightTier',
 ] as const;
 export const StaticPlayerRuleSchema = z.enum(STATIC_PLAYER_RULES);
 export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
@@ -2249,6 +2325,14 @@ export const STATIC_GAME_RULES = [
   'duplicantImprintStats',
   /** CR 601.2f / Trinisphere: while untapped, each spell that would cost less than three mana costs three mana. */
   'trinisphereMinimumCostThree',
+  /** CR 614.1a / Rain of Gore: if a spell or ability would cause its controller to gain life, that player loses that much life instead. */
+  'spellOrAbilityLifegainBecomesLifeLoss',
+  /** CR 508.1d / War's Toll: if a creature an opponent controls attacks, all creatures that opponent controls attack if able. */
+  'opponentAllCreaturesAttackIfOneAttacks',
+  /** CR 614.1a / Anthem of Rakdos: Hellbent — while you have no cards in hand, sources you control deal double damage. */
+  'hellbentDoubleDamageDealtByControlledSources',
+  /** CR 601.2f / Grand Arbiter Augustin IV: white spells you cast cost {1} less and blue spells you cast cost {1} less. */
+  'whiteAndBlueSpellsYouCastCostOneLess',
 ] as const;
 export const StaticGameRuleSchema = z.enum(STATIC_GAME_RULES);
 export type StaticGameRule = z.infer<typeof StaticGameRuleSchema>;
@@ -2656,6 +2740,10 @@ export const STATIC_MODIFICATION_KINDS = [
   'preventDamageFromSelfToRedCreatures',
   'damageToSelfBecomesPlusOneCounters',
   'selfCombatDamageToPlayerCountersAndMill',
+  'eachLandGetsPlusTwoWhileCreature',
+  'enchantedFlameKinBuff',
+  'hellbentGobhobblerBuff',
+  'characteristicAllColors',
 ] as const;
 export const StaticModificationKindSchema = z.enum(STATIC_MODIFICATION_KINDS);
 export type StaticModificationKind = z.infer<typeof StaticModificationKindSchema>;

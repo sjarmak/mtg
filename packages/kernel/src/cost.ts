@@ -88,6 +88,7 @@ import { maySpendAnyColorForExiledCard } from './exile-casting';
 import { auraActivationCostIncreaseFor } from './attach';
 import { hasGrantedElementalEvokeFour, wave4SpellCostReduction } from './families/pareto43b-commander-wave4';
 import { wave5SpellCostReduction } from './families/pareto44c-commander-wave5';
+import { grandArbiterSpellCostReduction } from './game-rules';
 import {
   spellCostIncreaseAmount,
   staticPlayerRuleApplies,
@@ -381,8 +382,23 @@ function effectiveSelectedManaCost(
       reduction += self.amount * attacking;
     } else if (self.forEachAttackingCreatureAny === true) {
       reduction += self.amount * state.combat.attacks.length;
+    } else if (self.forEachCreatureYouAttackedWithThisTurn === true) {
+      const attacked = (state.turn.attackedThisTurn ?? []).filter((entry) => {
+        const obj = lookupObject(state.objects, entry.oid);
+        return obj !== undefined && (obj.controller ?? obj.owner) === player;
+      }).length;
+      reduction += self.amount * attacked;
     } else if (self.forEachLifeGainedThisTurn === true) {
       reduction += self.amount * lifeGainedThisTurn(state, player);
+    } else if (self.forEachBasicLandType === true) {
+      const basicTypes = new Set<string>();
+      for (const oid of state.battlefield) {
+        if (controllerOf(state, oid) !== player || !hasCardType(state, oid, 'land')) continue;
+        for (const sub of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) {
+          if (hasSubtype(state, oid, sub)) basicTypes.add(sub);
+        }
+      }
+      reduction += self.amount * basicTypes.size;
     } else if (self.ifTargetsControlledSubtype !== undefined) {
       if (
         targets?.some(
@@ -489,6 +505,7 @@ function effectiveSelectedManaCost(
   }
   reduction += wave4SpellCostReduction(state, player, card, castingOid);
   reduction += wave5SpellCostReduction(state, player, card);
+  reduction += grandArbiterSpellCostReduction(state, player, card.colors);
   const reducedColors = { ...increased };
   for (const color of coloredReduction) reducedColors[color] = Math.max(0, reducedColors[color] - 1);
   const afterReduction =
@@ -648,8 +665,31 @@ export function effectiveActivationManaCost(
     }
   }
   const snowPip = ability.cost.snowMana ?? 0;
-  if (reduction === 0 && snowPip === 0) return taxed;
-  return { ...taxed, generic: Math.max(0, taxed.generic - reduction) + snowPip };
+  let minOneReduction = 0;
+  if (hasCardType(state, sourceOid, 'artifact') && controllerOf(state, sourceOid) === player) {
+    minOneReduction += staticPlayerRuleInstances(
+      state,
+      player,
+      'artifactActivatedAbilitiesCostOneLessMinOne',
+    ).length;
+  }
+  const isManaAbility =
+    ability.loyaltyCost === undefined &&
+    ability.effects.length > 0 &&
+    ability.effects.every((e) => e.kind === 'addMana');
+  if (!isManaAbility) {
+    minOneReduction +=
+      2 *
+      staticPlayerRuleInstances(state, player, 'nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne')
+        .length;
+  }
+  const afterPlain = Math.max(0, taxed.generic - reduction);
+  const coloredTotal = taxed.W + taxed.U + taxed.B + taxed.R + taxed.G + (taxed.C ?? 0) + snowPip;
+  const minGenericFloor = coloredTotal > 0 ? 0 : Math.min(afterPlain, 1);
+  const finalGeneric =
+    minOneReduction > 0 ? Math.max(minGenericFloor, afterPlain - minOneReduction) : afterPlain;
+  if (reduction === 0 && minOneReduction === 0 && snowPip === 0) return taxed;
+  return { ...taxed, generic: finalGeneric + snowPip };
 }
 
 /**

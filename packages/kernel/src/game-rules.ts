@@ -52,6 +52,10 @@ function preventsLoss(rule: StaticGameRule, controller: PlayerId, player: Player
     case 'paintersServantChosenColor':
     case 'duplicantImprintStats':
     case 'trinisphereMinimumCostThree':
+    case 'spellOrAbilityLifegainBecomesLifeLoss':
+    case 'opponentAllCreaturesAttackIfOneAttacks':
+    case 'hellbentDoubleDamageDealtByControlledSources':
+    case 'whiteAndBlueSpellsYouCastCostOneLess':
       return false;
     default:
       return assertNever(rule, 'preventsLoss');
@@ -105,6 +109,10 @@ function preventsWin(rule: StaticGameRule, controller: PlayerId, player: PlayerI
     case 'paintersServantChosenColor':
     case 'duplicantImprintStats':
     case 'trinisphereMinimumCostThree':
+    case 'spellOrAbilityLifegainBecomesLifeLoss':
+    case 'opponentAllCreaturesAttackIfOneAttacks':
+    case 'hellbentDoubleDamageDealtByControlledSources':
+    case 'whiteAndBlueSpellsYouCastCostOneLess':
       return false;
     default:
       return assertNever(rule, 'preventsWin');
@@ -208,6 +216,10 @@ function preventsLifeGain(rule: StaticGameRule, controller: PlayerId, player: Pl
     case 'paintersServantChosenColor':
     case 'duplicantImprintStats':
     case 'trinisphereMinimumCostThree':
+    case 'spellOrAbilityLifegainBecomesLifeLoss':
+    case 'opponentAllCreaturesAttackIfOneAttacks':
+    case 'hellbentDoubleDamageDealtByControlledSources':
+    case 'whiteAndBlueSpellsYouCastCostOneLess':
       return false;
     default:
       return assertNever(rule, 'preventsLifeGain');
@@ -345,6 +357,59 @@ export function playerMaxOneSpellPerTurn(state: GameState, player: PlayerId): bo
     state,
     (rule, controller) => rule === 'controllerMaxOneSpellPerTurn' && controller === player,
   );
+}
+
+/** CR 614.1a / Rain of Gore: if a spell or ability would cause its controller to gain life, that player loses that much life instead. */
+export function spellOrAbilityLifegainBecomesLifeLoss(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'spellOrAbilityLifegainBecomesLifeLoss');
+}
+
+/** CR 508.1d / War's Toll: if a creature an opponent controls attacks, all creatures that opponent controls attack if able. */
+export function opponentAllCreaturesAttackIfOneAttacks(state: GameState, attackingPlayer: PlayerId): boolean {
+  return hasGameRule(
+    state,
+    (rule, controller) => rule === 'opponentAllCreaturesAttackIfOneAttacks' && controller !== attackingPlayer,
+  );
+}
+
+/** CR 614.1a / Anthem of Rakdos: count of active Hellbent double-damage rules for `controller`. */
+export function hellbentDoubleDamageCount(state: GameState, controller: PlayerId): number {
+  if (state.players[controller].hand.length !== 0) return 0;
+  let count = 0;
+  for (const oid of state.battlefield) {
+    if (controllerOf(state, oid) !== controller) continue;
+    for (const ability of abilitiesOf(state, oid)) {
+      if (
+        ability.kind === 'staticGameRule' &&
+        ability.rule === 'hellbentDoubleDamageDealtByControlledSources'
+      ) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
+/** CR 601.2f / Grand Arbiter Augustin IV: white spells you cast cost {1} less, blue spells you cast cost {1} less. */
+export function grandArbiterSpellCostReduction(
+  state: GameState,
+  player: PlayerId,
+  colors: readonly string[],
+): number {
+  const isWhite = colors.includes('W');
+  const isBlue = colors.includes('U');
+  if (!isWhite && !isBlue) return 0;
+  const perSource = (isWhite ? 1 : 0) + (isBlue ? 1 : 0);
+  let total = 0;
+  for (const oid of state.battlefield) {
+    if (controllerOf(state, oid) !== player) continue;
+    for (const ability of abilitiesOf(state, oid)) {
+      if (ability.kind === 'staticGameRule' && ability.rule === 'whiteAndBlueSpellsYouCastCostOneLess') {
+        total += perSource;
+      }
+    }
+  }
+  return total;
 }
 
 /** Guile: if a spell or ability you control would counter a spell, exile it and you may play it free. */

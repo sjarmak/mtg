@@ -269,6 +269,7 @@ const TRIGGER_WORDS = {
     'its controller controlling no permanent with the required counter',
   selfLoyaltyAtMost: 'having two or fewer loyalty counters on it',
   selfCountersAtLeast: 'having enough counters on it',
+  controllerIsNotOwner: 'being controlled by another player',
   siegeDefeated: 'its last defense counter being removed',
   selfBecomesBlocked: 'this creature becoming blocked',
   selfEntersFromGraveyard: 'entering the battlefield from a graveyard',

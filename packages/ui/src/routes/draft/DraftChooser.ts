@@ -8,6 +8,7 @@ import type { SetGuideData } from './set-guide';
 import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './SetGuideSheet';
 
 export const DRAFT_SET_LABEL = 'Draft';
+export const DRAFT_MODE_SET_LABEL = 'Set Draft';
 export const DRAFT_NEW_LABEL = 'New draft';
 export const DRAFT_CONFIRM_NEW_LABEL = 'Start new? (replaces saved)';
 export const DRAFT_RESUME_BUTTON_LABEL = 'Resume saved draft';
@@ -43,6 +44,9 @@ export interface DraftChooserProps {
   readonly offer?: DraftOffer;
   readonly savedResume?: DraftSavedResume;
   readonly confirmNewOverwrite?: boolean;
+  readonly activeSourceName?: string;
+  readonly activeSourceCode?: string;
+  readonly activeSourceMeta?: string;
   readonly onNew: () => void;
   readonly chaosOptions?: readonly ChaosSetOption[];
   readonly defaultChaosStem?: string;
@@ -74,6 +78,9 @@ export function DraftChooser({
   offer,
   savedResume,
   confirmNewOverwrite,
+  activeSourceName,
+  activeSourceCode,
+  activeSourceMeta,
   onNew,
   chaosOptions,
   defaultChaosStem,
@@ -88,13 +95,12 @@ export function DraftChooser({
   onExploreCubeCards,
   after,
 }: DraftChooserProps): ReactElement {
-  const [chaosOpen, setChaosOpen] = useState(false);
-  const [cubesOpen, setCubesOpen] = useState(initialCubesOpen);
+  const [draftMode, setDraftMode] = useState<'set' | 'chaos' | 'cubes'>(initialCubesOpen ? 'cubes' : 'set');
   const [guideOpen, setGuideOpen] = useState(false);
   const [confirmingNew, setConfirmingNew] = useState(false);
 
   useEffect(() => {
-    if (initialCubesOpen) setCubesOpen(true);
+    if (initialCubesOpen) setDraftMode('cubes');
   }, [initialCubesOpen]);
 
   useEffect(() => {
@@ -152,112 +158,189 @@ export function DraftChooser({
       ? { label: DRAFT_RESUME_BUTTON_LABEL, note: offer.note, onResume: offer.onResume }
       : null);
 
+  const isCubeSource = activeCubeId !== null;
+  const setTabLabel = isCubeSource ? 'Active Cube' : DRAFT_MODE_SET_LABEL;
+  const selectedSourceHeading =
+    activeSourceName !== undefined && activeSourceName.length > 0
+      ? activeSourceName
+      : isCubeSource
+        ? 'Cube Draft'
+        : DRAFT_MODE_SET_LABEL;
+  const selectedSourceBadge = [activeSourceCode, activeSourceMeta]
+    .filter((part): part is string => part !== undefined && part.length > 0)
+    .join(' · ');
+
+  const resolvedMode: 'set' | 'chaos' | 'cubes' =
+    draftMode === 'chaos' && !canChaos ? 'set' : draftMode === 'cubes' && !canBrowseCubes ? 'set' : draftMode;
+  const showModeBar = canChaos || canBrowseCubes;
+
   return createElement(
     Fragment,
     null,
     createElement(
       'section',
-      { className: 'mtg-toolbar mtg-draft-chooser', 'aria-label': DRAFT_SET_LABEL },
-      createElement(
-        'button',
-        {
-          type: 'button',
-          className: 'mtg-btn',
-          'data-variant': 'primary',
-          ...(confirmNewOverwrite === true ? { 'data-confirming': String(confirmingNew) } : {}),
-          onBlur: () => {
-            if (confirmingNew) setConfirmingNew(false);
-          },
-          onClick: (): void => {
-            if (confirmNewOverwrite === true && !confirmingNew) {
-              setConfirmingNew(true);
-              return;
-            }
-            setConfirmingNew(false);
-            onNew();
-          },
-        },
-        confirmNewOverwrite === true && confirmingNew ? DRAFT_CONFIRM_NEW_LABEL : DRAFT_NEW_LABEL,
-      ),
+      {
+        className: 'mtg-draft-chooser',
+        'aria-label': DRAFT_SET_LABEL,
+        'data-draft-mode': resolvedMode,
+      },
       effectiveResume === null
         ? null
         : createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn mtg-draft__resume-btn',
-              'data-variant': 'primary',
-              ...(effectiveResume.note === undefined ? {} : { title: effectiveResume.note }),
-              onClick: effectiveResume.onResume,
-            },
-            effectiveResume.label ?? DRAFT_RESUME_BUTTON_LABEL,
-          ),
-      canChaos
-        ? createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn',
-              'aria-expanded': chaosOpen,
-              'aria-pressed': chaosOpen,
-              onClick: (): void => setChaosOpen((open) => !open),
-            },
-            DRAFT_CHAOS_LABEL,
-          )
-        : null,
-      onStartSupreme === undefined
-        ? null
-        : createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn',
-              title: '18 fresh packs · pick 2 cards per pack, discard the rest · instant solo draft',
-              onClick: onStartSupreme,
-            },
-            DRAFT_SUPREME_LABEL,
-          ),
-      setGuide === undefined
-        ? null
-        : createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn mtg-draft__guide-btn',
-              'aria-haspopup': 'dialog',
-              onClick: (): void => setGuideOpen(true),
-            },
-            SET_GUIDE_BUTTON_LABEL,
-          ),
-      canBrowseCubes
-        ? createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn mtg-draft__cubes-btn',
-              'aria-expanded': cubesOpen,
-              'aria-pressed': cubesOpen,
-              onClick: (): void => {
-                setCubesOpen((open) => !open);
-                setChaosOpen(false);
+            'div',
+            { className: 'mtg-draft-resume-bar', role: 'group', 'aria-label': 'Resume saved draft' },
+            createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn mtg-draft__resume-btn',
+                'data-variant': 'primary',
+                ...(effectiveResume.note === undefined ? {} : { title: effectiveResume.note }),
+                onClick: effectiveResume.onResume,
               },
-            },
-            DRAFT_CUBES_LABEL,
-          )
-        : null,
-      activeCubeExploreStem !== undefined && onExploreCubeCards !== undefined
+              effectiveResume.label ?? DRAFT_RESUME_BUTTON_LABEL,
+            ),
+            offer?.kind !== 'offer' && effectiveResume.note !== undefined
+              ? createElement('span', { className: 'mtg-draft-resume-bar__note' }, effectiveResume.note)
+              : null,
+            offer?.kind === 'offer'
+              ? savedRunSelect(DRAFT_RESUME_LABEL, [{ value: 'resume', label: offer.note }], offer.onResume)
+              : null,
+          ),
+      showModeBar
         ? createElement(
-            'button',
-            {
-              type: 'button',
-              className: 'mtg-btn mtg-draft__explore-cube-btn',
-              onClick: (): void => onExploreCubeCards(activeCubeExploreStem),
-            },
-            CUBE_EXPLORE_CARDS_LABEL,
+            'div',
+            { className: 'mtg-draft-modes', role: 'group', 'aria-label': 'Draft format' },
+            createElement(
+              'button',
+              {
+                type: 'button',
+                className: 'mtg-btn',
+                'aria-pressed': resolvedMode === 'set',
+                onClick: (): void => setDraftMode('set'),
+              },
+              setTabLabel,
+            ),
+            canChaos
+              ? createElement(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mtg-btn',
+                    'aria-expanded': resolvedMode === 'chaos',
+                    'aria-pressed': resolvedMode === 'chaos',
+                    onClick: (): void => setDraftMode((cur) => (cur === 'chaos' ? 'set' : 'chaos')),
+                  },
+                  DRAFT_CHAOS_LABEL,
+                )
+              : null,
+            canBrowseCubes
+              ? createElement(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mtg-btn mtg-draft__cubes-btn',
+                    'aria-expanded': resolvedMode === 'cubes',
+                    'aria-pressed': resolvedMode === 'cubes',
+                    onClick: (): void => setDraftMode((cur) => (cur === 'cubes' ? 'set' : 'cubes')),
+                  },
+                  DRAFT_CUBES_LABEL,
+                )
+              : null,
           )
         : null,
-      offer?.kind === 'offer'
-        ? savedRunSelect(DRAFT_RESUME_LABEL, [{ value: 'resume', label: offer.note }], offer.onResume)
+      resolvedMode === 'set'
+        ? createElement(
+            'div',
+            { className: 'mtg-playsection mtg-draft-panel', 'data-boxed': 'true' },
+            createElement(
+              'div',
+              { className: 'mtg-draft-panel__head' },
+              createElement('h2', { className: 'mtg-draft-panel__title' }, selectedSourceHeading),
+              selectedSourceBadge.length > 0
+                ? createElement('span', { className: 'mtg-draft-panel__meta' }, selectedSourceBadge)
+                : null,
+            ),
+            createElement(
+              'div',
+              { className: 'mtg-draft-panel__row' },
+              createElement(
+                'div',
+                { className: 'mtg-draft-panel__actions' },
+                createElement(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mtg-btn',
+                    'data-variant': 'primary',
+                    ...(confirmNewOverwrite === true ? { 'data-confirming': String(confirmingNew) } : {}),
+                    onBlur: () => {
+                      if (confirmingNew) setConfirmingNew(false);
+                    },
+                    onClick: (): void => {
+                      if (confirmNewOverwrite === true && !confirmingNew) {
+                        setConfirmingNew(true);
+                        return;
+                      }
+                      setConfirmingNew(false);
+                      onNew();
+                    },
+                  },
+                  confirmNewOverwrite === true && confirmingNew ? DRAFT_CONFIRM_NEW_LABEL : DRAFT_NEW_LABEL,
+                ),
+                setGuide === undefined
+                  ? null
+                  : createElement(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mtg-btn mtg-draft__guide-btn',
+                        'aria-haspopup': 'dialog',
+                        onClick: (): void => setGuideOpen(true),
+                      },
+                      SET_GUIDE_BUTTON_LABEL,
+                    ),
+                activeCubeExploreStem !== undefined && onExploreCubeCards !== undefined
+                  ? createElement(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mtg-btn mtg-draft__explore-cube-btn',
+                        onClick: (): void => onExploreCubeCards(activeCubeExploreStem),
+                      },
+                      CUBE_EXPLORE_CARDS_LABEL,
+                    )
+                  : null,
+              ),
+              createElement('span', { className: 'mtg-draft-panel__spec' }, '8-seat pod · 3×15 packs'),
+            ),
+            onStartSupreme === undefined
+              ? null
+              : createElement(
+                  'div',
+                  { className: 'mtg-draft-panel__row mtg-draft-panel__row--sub' },
+                  createElement(
+                    'div',
+                    { className: 'mtg-draft-panel__actions' },
+                    createElement(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mtg-btn',
+                        title:
+                          '18 fresh packs · pick 2 cards per pack, discard the rest · instant solo draft',
+                        onClick: onStartSupreme,
+                      },
+                      DRAFT_SUPREME_LABEL,
+                    ),
+                  ),
+                  createElement(
+                    'span',
+                    { className: 'mtg-draft-panel__spec' },
+                    '18 fresh packs · pick 2, solo',
+                  ),
+                ),
+          )
         : null,
       after ?? null,
     ),
@@ -267,15 +350,22 @@ export function DraftChooser({
           guide: resolvedGuide,
           onClose: (): void => setGuideOpen(false),
         }),
-    canBrowseCubes && cubesOpen
+    canBrowseCubes && resolvedMode === 'cubes'
       ? createElement(CubeBrowser, {
           activeCubeId,
-          ...(onSelectCube === undefined ? {} : { onSelectCube }),
+          ...(onSelectCube === undefined
+            ? {}
+            : {
+                onSelectCube: (cubeId: string): void => {
+                  setDraftMode('set');
+                  onSelectCube(cubeId);
+                },
+              }),
           ...(onExploreCubeCards === undefined ? {} : { onExploreCards: onExploreCubeCards }),
-          onClose: (): void => setCubesOpen(false),
+          onClose: (): void => setDraftMode('set'),
         })
       : null,
-    canChaos && chaosOpen
+    canChaos && resolvedMode === 'chaos'
       ? createElement(
           'section',
           {
@@ -287,11 +377,7 @@ export function DraftChooser({
             'div',
             { className: 'mtg-chaos-setup__head' },
             createElement('h2', { className: 'mtg-playsection__title' }, DRAFT_CHAOS_LABEL),
-            createElement(
-              'span',
-              { className: 'mtg-chaos-setup__hint' },
-              'Choose Pack 1, Pack 2, and Pack 3 from any native Limited set',
-            ),
+            createElement('span', { className: 'mtg-chaos-setup__hint' }, 'Pack 1 · Pack 2 · Pack 3'),
           ),
           createElement(
             'div',

@@ -41,7 +41,18 @@ export function blocksLayerWalkSkip(card: Card): boolean {
             ability.rule === 'creatureTokensYouControlHaveTapAddAnyColor' ||
             ability.rule === 'crownOfConvergenceTopCreatureBuff' ||
             ability.rule === 'commanderCreaturesYouControlGetPlusTwoAndHaste' ||
-            ability.rule === 'controlledCreaturesWithDivinityCounterHaveIndestructible')) ||
+            ability.rule === 'controlledCreaturesWithDivinityCounterHaveIndestructible' ||
+            ability.rule === 'kaitoAnimatedNinjaHexproofDuringYourTurn' ||
+            ability.rule === 'keenEyedCuratorFourExiledTypesBuff' ||
+            ability.rule === 'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities' ||
+            ability.rule === 'warChoosersCreaturesGetPlusThreeZero' ||
+            ability.rule === 'peaceChoosersCreaturesGetPlusZeroThree' ||
+            ability.rule === 'allCreaturesDoubleStrikeAndAttackEachCombat' ||
+            ability.rule === 'creaturesYouControlGetPlusOneZeroPerAttackThisTurn' ||
+            ability.rule === 'selfIndestructibleIfControlTwoOtherMerfolk' ||
+            ability.rule === 'otherMerfolkYouControlHaveWardOne' ||
+            ability.rule === 'hearthhullStationEightTier' ||
+            ability.rule === 'explorationBroodshipStationEightTier')) ||
         (ability.kind === 'static' &&
           (ability.modification.kind === 'addSubtype' ||
             ability.modification.kind === 'addChosenBasicLandType' ||
@@ -87,7 +98,11 @@ export function hasRebuiltBattlefield(state: object): boolean {
 /** A card that prints a triggered ability, so a trigger scan has to consider it. */
 export function bearsTriggeredAbility(card: Card): boolean {
   return (
-    card.abilities.some((ability) => ability.kind === 'triggered') ||
+    card.abilities.some(
+      (ability) =>
+        ability.kind === 'triggered' ||
+        (ability.kind === 'staticPlayerRule' && ability.rule === 'hearthhullStationEightTier'),
+    ) ||
     (card.kind === 'enchantment' &&
       (card.classLevels?.some((tier) => tier.abilities.some((ability) => ability.kind === 'triggered')) ===
         true ||

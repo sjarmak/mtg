@@ -209,6 +209,17 @@ function computeCanSkipLayerWalk(state: GameState): boolean {
   ) {
     return false;
   }
+  for (const seat of [0, 1] as const) {
+    if (
+      state.players[seat].graveyard.some((gyOid) =>
+        lookupObject(state.objects, gyOid)?.card.abilities.some(
+          (ab) => ab.kind === 'staticPlayerRule' && ab.rule === 'graveyardWithMountainCreaturesHaveHaste',
+        ),
+      )
+    ) {
+      return false;
+    }
+  }
   // The table's count bounds the battlefield, so a zero needs no walk (#310).
   if (!hasRebuiltBattlefield(state) && battlefieldCounts(state.objects).skipBlockers === 0) return true;
   return !state.battlefield.some((oid) => blocksLayerWalkSkip(copiableCardOf(objectAt(state, oid))));
@@ -552,6 +563,16 @@ function applyWave21Layer(
         }
       }
     }
+    for (const sourceOid of battlefield) {
+      const traits = current(sourceOid);
+      if (
+        traits?.abilities.some(
+          (a) => a.kind === 'static' && a.modification.kind === 'characteristicAllColors',
+        ) === true
+      ) {
+        write(sourceOid, { ...traits, colors: ['W', 'U', 'B', 'R', 'G'] });
+      }
+    }
   }
 
   return next ?? map;
@@ -650,6 +671,31 @@ function applyWave19bLayer(
         updated = { ...updated, subtypes: [...updated.subtypes, 'Wraith'] };
       }
       for (const ability of updated.abilities) {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'kaitoAnimatedNinjaHexproofDuringYourTurn' &&
+          state.turn.active === updated.controller &&
+          counterCount(obj.counters, 'loyalty') >= 1
+        ) {
+          const nextTypes = updated.cardTypes.includes('creature')
+            ? updated.cardTypes
+            : [...updated.cardTypes, 'creature' as const];
+          const nextSubtypes = updated.subtypes.includes('Ninja')
+            ? updated.subtypes
+            : [...updated.subtypes, 'Ninja'];
+          updated = { ...updated, cardTypes: nextTypes, subtypes: nextSubtypes };
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          (ability.rule === 'hearthhullStationEightTier' ||
+            ability.rule === 'explorationBroodshipStationEightTier') &&
+          counterCount(obj.counters, 'charge') >= 8 &&
+          !updated.cardTypes.includes('creature')
+        ) {
+          updated = { ...updated, cardTypes: [...updated.cardTypes, 'creature' as const] };
+          continue;
+        }
         if (ability.kind !== 'static') continue;
         if (
           ability.modification.kind === 'animateSelfDuringYourTurn' &&
@@ -690,6 +736,18 @@ function applyWave19bLayer(
       if (source === undefined) continue;
       const sourceObj = objectAt(state, sourceOid);
       for (const ability of source.abilities) {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'kaitoAnimatedNinjaHexproofDuringYourTurn' &&
+          state.turn.active === source.controller &&
+          counterCount(sourceObj.counters, 'loyalty') >= 1
+        ) {
+          const self = current(sourceOid);
+          if (self !== undefined) {
+            write(sourceOid, { ...self, power: 3, toughness: 4 });
+          }
+          continue;
+        }
         if (ability.kind !== 'static') continue;
         if (
           ability.modification.kind === 'animateSelfDuringYourTurn' &&
@@ -792,6 +850,59 @@ function applyWave19bLayer(
             if (nextKeywords !== self.keywords || nextKA !== self.keywordAbilities) {
               write(sourceOid, { ...self, keywords: nextKeywords, keywordAbilities: nextKA });
             }
+          }
+        } else if (ability.kind === 'static' && ability.modification.kind === 'enchantedFlameKinBuff') {
+          const enchanted = battlefield.some((cand) => {
+            const cObj = objectAt(state, cand);
+            const cTraits = map.get(cand);
+            return cObj.attachedTo === sourceOid && cTraits?.subtypes.includes('Aura') === true;
+          });
+          if (enchanted) {
+            const self = current(sourceOid);
+            if (self !== undefined) {
+              const nextKeywords = self.keywords.includes('trample')
+                ? self.keywords
+                : [...self.keywords, 'trample' as const];
+              const firebreathing: ActivatedAbility = {
+                kind: 'activated',
+                cost: {
+                  mana: { generic: 0, W: 0, U: 0, B: 0, R: 1, G: 0, hasX: false },
+                  tapSelf: false,
+                  sacrificeSelf: false,
+                },
+                effects: [
+                  { kind: 'pumpUntilEndOfTurn', power: 1, toughness: 0, target: { kind: 'selfCreature' } },
+                ],
+              };
+              write(sourceOid, {
+                ...self,
+                keywords: nextKeywords,
+                abilities: [...self.abilities, firebreathing],
+              });
+            }
+          }
+        } else if (
+          ability.kind === 'static' &&
+          ability.modification.kind === 'hellbentGobhobblerBuff' &&
+          state.players[source.controller].hand.length === 0
+        ) {
+          const self = current(sourceOid);
+          if (self !== undefined) {
+            const regen: ActivatedAbility = {
+              kind: 'activated',
+              cost: {
+                mana: { generic: 0, W: 0, U: 0, B: 1, R: 0, G: 0, hasX: false },
+                tapSelf: false,
+                sacrificeSelf: false,
+              },
+              effects: [
+                { kind: 'pareto45aRgdCloseAction', mode: 'regenerateSelf', target: { kind: 'noTarget' } },
+              ],
+            };
+            write(sourceOid, {
+              ...self,
+              abilities: [...self.abilities, regen],
+            });
           }
         } else if (ability.kind === 'staticPlayerRule' && ability.rule === 'treasuresYouControlAddTwoMana') {
           const twoManaAbility: ActivatedAbility = {
@@ -946,6 +1057,130 @@ function applyWave19bLayer(
         }
         if (
           ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'allCreaturesDoubleStrikeAndAttackEachCombat'
+        ) {
+          for (const oid of battlefield) {
+            const traits = current(oid);
+            if (traits === undefined || !traits.cardTypes.includes('creature')) continue;
+            if (!traits.keywordAbilities.some((k) => k.kind === 'doubleStrike')) {
+              write(oid, {
+                ...traits,
+                keywordAbilities: [...traits.keywordAbilities, { kind: 'doubleStrike' }],
+              });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'selfIndestructibleIfControlTwoOtherMerfolk'
+        ) {
+          const otherMerfolkCount = battlefield.filter((oid) => {
+            if (oid === sourceOid) return false;
+            const traits = current(oid);
+            return (
+              traits !== undefined &&
+              traits.controller === source.controller &&
+              (traits.subtypes.includes('Merfolk') ||
+                traits.keywordAbilities.some((k) => k.kind === 'changeling'))
+            );
+          }).length;
+          if (otherMerfolkCount >= 2) {
+            const selfTraits = current(sourceOid);
+            if (
+              selfTraits !== undefined &&
+              !selfTraits.keywordAbilities.some((k) => k.kind === 'indestructible')
+            ) {
+              write(sourceOid, {
+                ...selfTraits,
+                keywordAbilities: [...selfTraits.keywordAbilities, { kind: 'indestructible' }],
+              });
+            }
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'otherMerfolkYouControlHaveWardOne') {
+          for (const oid of battlefield) {
+            if (oid === sourceOid) continue;
+            const traits = current(oid);
+            if (
+              traits === undefined ||
+              traits.controller !== source.controller ||
+              (!traits.subtypes.includes('Merfolk') &&
+                !traits.keywordAbilities.some((k) => k.kind === 'changeling'))
+            ) {
+              continue;
+            }
+            const hasWardOne = traits.keywordAbilities.some(
+              (k) =>
+                k.kind === 'ward' &&
+                k.mana !== undefined &&
+                k.mana.generic === 1 &&
+                k.mana.W === 0 &&
+                k.mana.U === 0 &&
+                k.mana.B === 0 &&
+                k.mana.R === 0 &&
+                k.mana.G === 0,
+            );
+            if (!hasWardOne) {
+              write(oid, {
+                ...traits,
+                keywordAbilities: [
+                  ...traits.keywordAbilities,
+                  {
+                    kind: 'ward',
+                    mana: { generic: 1, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+                  },
+                ],
+              });
+            }
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'hearthhullStationEightTier') {
+          if (counterCount(objectAt(state, sourceOid).counters, 'charge') >= 8) {
+            const selfTraits = current(sourceOid);
+            if (selfTraits !== undefined) {
+              const nextKeywords = [...selfTraits.keywords];
+              for (const kw of ['flying', 'vigilance', 'haste'] as const) {
+                if (!nextKeywords.includes(kw)) nextKeywords.push(kw);
+              }
+              const landSacTrigger: Ability = {
+                kind: 'triggered',
+                condition: 'structured',
+                event: {
+                  kind: 'sacrifices',
+                  subject: { controller: 'you', filter: { cardTypes: ['land'] } },
+                },
+                effects: [
+                  {
+                    kind: 'loseLife',
+                    amount: 2,
+                    target: { kind: 'noTarget' },
+                    players: 'eachOpponent',
+                  },
+                ],
+              };
+              write(sourceOid, {
+                ...selfTraits,
+                keywords: nextKeywords,
+                abilities: [...selfTraits.abilities, landSacTrigger],
+              });
+            }
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'explorationBroodshipStationEightTier') {
+          if (counterCount(objectAt(state, sourceOid).counters, 'charge') >= 8) {
+            const selfTraits = current(sourceOid);
+            if (selfTraits !== undefined && !selfTraits.keywords.includes('flying')) {
+              write(sourceOid, { ...selfTraits, keywords: [...selfTraits.keywords, 'flying'] });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
           ability.rule === 'controlledCreaturesWithDivinityCounterHaveIndestructible'
         ) {
           for (const oid of battlefield) {
@@ -964,6 +1199,67 @@ function applyWave19bLayer(
                 ...traits,
                 keywordAbilities: [...traits.keywordAbilities, { kind: 'indestructible' }],
               });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'kaitoAnimatedNinjaHexproofDuringYourTurn'
+        ) {
+          const sourceObj = objectAt(state, sourceOid);
+          if (state.turn.active === source.controller && counterCount(sourceObj.counters, 'loyalty') >= 1) {
+            const traits = current(sourceOid);
+            if (traits !== undefined && !traits.keywordAbilities.some((k) => k.kind === 'hexproof')) {
+              write(sourceOid, {
+                ...traits,
+                keywordAbilities: [...traits.keywordAbilities, { kind: 'hexproof' as const }],
+              });
+            }
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'keenEyedCuratorFourExiledTypesBuff') {
+          const sourceObj = objectAt(state, sourceOid);
+          const types = new Set<string>();
+          for (const ref of sourceObj.linkedExile ?? []) {
+            const exiled = lookupObject(state.objects, ref.oid);
+            if (exiled?.zone === 'exile' && exiled.linkedExileId === ref.linkId) {
+              for (const t of printedCardTypes(exiled.card)) types.add(t);
+            }
+          }
+          if (types.size >= 4) {
+            const traits = current(sourceOid);
+            if (traits !== undefined && !traits.keywords.includes('trample')) {
+              write(sourceOid, { ...traits, keywords: [...traits.keywords, 'trample'] });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities'
+        ) {
+          const sourceObj = objectAt(state, sourceOid);
+          const granted = (sourceObj.linkedExile ?? []).flatMap((ref) => {
+            const exiled = lookupObject(state.objects, ref.oid);
+            if (exiled?.zone !== 'exile' || exiled.linkedExileId !== ref.linkId) return [];
+            if (exiled.card.kind !== 'creature') return [];
+            return exiled.card.abilities.filter((a) => a.kind === 'activated');
+          });
+          if (granted.length > 0) {
+            for (const oid of battlefield) {
+              const traits = current(oid);
+              if (
+                traits === undefined ||
+                traits.controller !== source.controller ||
+                !traits.cardTypes.includes('creature')
+              ) {
+                continue;
+              }
+              const targetObj = objectAt(state, oid);
+              if (counterCount(targetObj.counters, 'plusOnePlusOne') <= 0) continue;
+              write(oid, { ...traits, abilities: [...traits.abilities, ...granted] });
             }
           }
           continue;
@@ -991,6 +1287,33 @@ function applyWave19bLayer(
               : a,
           );
           write(oid, { ...traits, abilities: updatedAbilities });
+        }
+      }
+    }
+    // CR 113.6m / Anger: while in a player's graveyard and that player controls a Mountain, their creatures have haste.
+    for (const seat of [0, 1] as const) {
+      const hasGraveyardHaste = state.players[seat].graveyard.some((gyOid) => {
+        const gyObj = lookupObject(state.objects, gyOid);
+        return (
+          gyObj !== undefined &&
+          gyObj.card.abilities.some(
+            (ab) => ab.kind === 'staticPlayerRule' && ab.rule === 'graveyardWithMountainCreaturesHaveHaste',
+          )
+        );
+      });
+      if (!hasGraveyardHaste) continue;
+      const controlsMountain = battlefield.some((oid) => {
+        const traits = current(oid);
+        return traits !== undefined && traits.controller === seat && traits.subtypes.includes('Mountain');
+      });
+      if (!controlsMountain) continue;
+      for (const oid of battlefield) {
+        const traits = current(oid);
+        if (traits === undefined || traits.controller !== seat || !traits.cardTypes.includes('creature')) {
+          continue;
+        }
+        if (!traits.keywords.includes('haste')) {
+          write(oid, { ...traits, keywords: [...traits.keywords, 'haste'] });
         }
       }
     }
@@ -1060,6 +1383,47 @@ function applyWave19bLayer(
         }
         if (
           ability.kind === 'staticPlayerRule' &&
+          (ability.rule === 'warChoosersCreaturesGetPlusThreeZero' ||
+            ability.rule === 'peaceChoosersCreaturesGetPlusZeroThree')
+        ) {
+          const choices = objectAt(state, sourceOid).warOrPeaceByPlayer;
+          if (choices !== undefined) {
+            const want = ability.rule === 'warChoosersCreaturesGetPlusThreeZero' ? 'war' : 'peace';
+            const dp = want === 'war' ? 3 : 0;
+            const dt = want === 'peace' ? 3 : 0;
+            for (const targetOid of battlefield) {
+              const target = current(targetOid);
+              if (target === undefined || !target.cardTypes.includes('creature')) continue;
+              if (choices[target.controller] !== want) continue;
+              write(targetOid, { ...target, power: target.power + dp, toughness: target.toughness + dt });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'creaturesYouControlGetPlusOneZeroPerAttackThisTurn'
+        ) {
+          const attackCounts = state.turn.creatureAttackCountsThisTurn;
+          if (attackCounts !== undefined) {
+            for (const targetOid of battlefield) {
+              const target = current(targetOid);
+              if (
+                target === undefined ||
+                target.controller !== source.controller ||
+                !target.cardTypes.includes('creature')
+              ) {
+                continue;
+              }
+              const times = attackCounts[targetOid] ?? 0;
+              if (times <= 0) continue;
+              write(targetOid, { ...target, power: target.power + times });
+            }
+          }
+          continue;
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
           ability.rule === 'creaturesYouControlPlusOnePerCommanderCast'
         ) {
           const casts = state.commander?.casts[source.controller] ?? 0;
@@ -1073,6 +1437,23 @@ function applyWave19bLayer(
               power: target.power + casts,
               toughness: target.toughness + casts,
             });
+          }
+          continue;
+        }
+        if (ability.kind === 'staticPlayerRule' && ability.rule === 'keenEyedCuratorFourExiledTypesBuff') {
+          const sourceObj = objectAt(state, sourceOid);
+          const types = new Set<string>();
+          for (const ref of sourceObj.linkedExile ?? []) {
+            const exiled = lookupObject(state.objects, ref.oid);
+            if (exiled?.zone === 'exile' && exiled.linkedExileId === ref.linkId) {
+              for (const t of printedCardTypes(exiled.card)) types.add(t);
+            }
+          }
+          if (types.size >= 4) {
+            const target = current(sourceOid);
+            if (target !== undefined) {
+              write(sourceOid, { ...target, power: target.power + 4, toughness: target.toughness + 4 });
+            }
           }
           continue;
         }
@@ -1133,7 +1514,19 @@ function applyWave19bLayer(
                       }
                       return seen.size;
                     })()
-                  : seat.pool.G;
+                  : ability.modification.basis === 'minusFourPerCardInHand'
+                    ? -4 * seat.hand.length
+                    : ability.modification.basis === 'plusOnePerOtherFlyingCreature'
+                      ? battlefield.filter((oid) => {
+                          if (oid === sourceOid) return false;
+                          const traits = current(oid);
+                          return (
+                            traits !== undefined &&
+                            traits.cardTypes.includes('creature') &&
+                            traits.keywords.includes('flying')
+                          );
+                        }).length
+                      : seat.pool.G;
             if (delta !== 0) {
               write(sourceOid, {
                 ...self,
@@ -1141,6 +1534,40 @@ function applyWave19bLayer(
                 toughness: self.toughness + delta,
               });
             }
+          }
+        }
+        if (ability.modification.kind === 'eachLandGetsPlusTwoWhileCreature') {
+          for (const oid of battlefield) {
+            const traits = current(oid);
+            if (
+              traits !== undefined &&
+              traits.cardTypes.includes('land') &&
+              traits.cardTypes.includes('creature')
+            ) {
+              write(oid, { ...traits, power: traits.power + 2, toughness: traits.toughness + 2 });
+            }
+          }
+        }
+        if (ability.modification.kind === 'enchantedFlameKinBuff') {
+          const enchanted = battlefield.some((cand) => {
+            const cObj = objectAt(state, cand);
+            const cTraits = map.get(cand);
+            return cObj.attachedTo === sourceOid && cTraits?.subtypes.includes('Aura') === true;
+          });
+          if (enchanted) {
+            const self = current(sourceOid);
+            if (self !== undefined && self.cardTypes.includes('creature')) {
+              write(sourceOid, { ...self, power: self.power + 2, toughness: self.toughness + 2 });
+            }
+          }
+        }
+        if (
+          ability.modification.kind === 'hellbentGobhobblerBuff' &&
+          state.players[source.controller].hand.length === 0
+        ) {
+          const self = current(sourceOid);
+          if (self !== undefined && self.cardTypes.includes('creature')) {
+            write(sourceOid, { ...self, power: self.power + 1 });
           }
         }
         if (ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther') {

@@ -11,6 +11,7 @@ export const ProtectionQualitySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chosenCreatureType') }),
   z.strictObject({ kind: z.literal('coloredSpells') }),
   z.strictObject({ kind: z.literal('multicolored') }),
+  z.strictObject({ kind: z.literal('monocolored') }),
   z.strictObject({ kind: z.literal('colorless') }),
   z.strictObject({ kind: z.literal('everything') }),
 ]);

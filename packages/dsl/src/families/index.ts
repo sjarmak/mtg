@@ -164,6 +164,10 @@ import { pareto44aRavnicaRgdFamily } from './pareto44a-ravnica-rgd';
 import { pareto44bVintageCubeFamily } from './pareto44b-vintage-cube';
 import { pareto44cCommanderWave5Family } from './pareto44c-commander-wave5';
 import { pareto44dPauperGlobalFamily } from './pareto44d-pauper-global';
+import { pareto45aRgdCloseFamily } from './pareto45a-rgd-close';
+import { pareto45bVintageCubeCloseFamily } from './pareto45b-vintage-cube-close';
+import { pareto45cCommanderWave6Family } from './pareto45c-commander-wave6';
+import { pareto45dPauperGlobalFamily } from './pareto45d-pauper-global';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -304,6 +308,10 @@ export const EFFECT_FAMILIES = [
   pareto44bVintageCubeFamily,
   pareto44cCommanderWave5Family,
   pareto44dPauperGlobalFamily,
+  pareto45aRgdCloseFamily,
+  pareto45bVintageCubeCloseFamily,
+  pareto45cCommanderWave6Family,
+  pareto45dPauperGlobalFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;
@@ -493,6 +501,10 @@ export type CounterTargetFamilyEffectKind = KindOfDeclaration<CounterTargetFamil
 export type CountCounterFamilyEffectKind = KindOfDeclaration<CountCounterFamilyDeclaration>;
 /** Family effect kinds whose schema carries only `{ kind, power: number, toughness: number, target: TargetSpec }`. */
 export type PowerToughnessTargetFamilyEffectKind = KindOfDeclaration<PowerToughnessTargetFamilyDeclaration>;
+type PowerToughnessFamilyDeclaration = ExactTwoFieldsFamilyDeclaration<'power', number, 'toughness', number>;
+export type PowerToughnessFamilyEffectKind = KindOfDeclaration<PowerToughnessFamilyDeclaration>;
+type LifeLossTargetFamilyDeclaration = ExactFieldTargetFamilyDeclaration<'lifeLoss', number>;
+export type LifeLossTargetFamilyEffectKind = KindOfDeclaration<LifeLossTargetFamilyDeclaration>;
 
 type CompactedFamilyDeclaration =
   | ZeroFieldFamilyDeclaration
@@ -507,7 +519,9 @@ type CompactedFamilyDeclaration =
   | SubtypeTargetFamilyDeclaration
   | CounterTargetFamilyDeclaration
   | CountCounterFamilyDeclaration
-  | PowerToughnessTargetFamilyDeclaration;
+  | PowerToughnessTargetFamilyDeclaration
+  | PowerToughnessFamilyDeclaration
+  | LifeLossTargetFamilyDeclaration;
 
 type CompactedFamilyEffectKind =
   | ZeroFieldFamilyEffectKind
@@ -522,7 +536,9 @@ type CompactedFamilyEffectKind =
   | SubtypeTargetFamilyEffectKind
   | CounterTargetFamilyEffectKind
   | CountCounterFamilyEffectKind
-  | PowerToughnessTargetFamilyEffectKind;
+  | PowerToughnessTargetFamilyEffectKind
+  | PowerToughnessFamilyEffectKind
+  | LifeLossTargetFamilyEffectKind;
 
 type PayloadFamilyEffectSchema = SchemaOf<Exclude<FamilyDeclarationItem, CompactedFamilyDeclaration>>;
 type ZeroFieldFamilyEffectSchema = ZodObject<{ kind: ZodLiteral<ZeroFieldFamilyEffectKind> }, core.$strict>;
@@ -583,10 +599,19 @@ type PowerToughnessTargetFamilyEffectSchema = ZodObject<
   },
   core.$strict
 >;
+type PowerToughnessFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<PowerToughnessFamilyEffectKind>; power: ZodNumber; toughness: ZodNumber },
+  core.$strict
+>;
+type LifeLossTargetFamilyEffectSchema = ZodObject<
+  { kind: ZodLiteral<LifeLossTargetFamilyEffectKind>; lifeLoss: ZodNumber; target: typeof TargetSpecSchema },
+  core.$strict
+>;
 /**
  * Collapses uniform-shape family schemas (`{ kind }`, `{ kind, target }`, `{ kind, count }`,
  * `{ kind, amount }`, `{ kind, subtype }`, `{ kind, counter }`, `{ kind, color }`,
- * `{ kind, count, counter }`, `{ kind, power, toughness, target }`, and `+ target` variants)
+ * `{ kind, count, counter }`, `{ kind, power, toughness, target }`, `{ kind, power, toughness }`,
+ * `{ kind, lifeLoss, target }`, and `+ target` variants)
  * into single TypeScript union constituents while keeping the runtime Zod option array untouched.
  * TypeScript's `removeSubtypes` throws TS2590 once a union exceeds 1,001 object constituents;
  * collapsing uniform-shape variants preserves exact `kind` checking, excess-property checking,
@@ -606,7 +631,9 @@ type CompactFamilyEffectSchema =
   | SubtypeTargetFamilyEffectSchema
   | CounterTargetFamilyEffectSchema
   | CountCounterFamilyEffectSchema
-  | PowerToughnessTargetFamilyEffectSchema;
+  | PowerToughnessTargetFamilyEffectSchema
+  | PowerToughnessFamilyEffectSchema
+  | LifeLossTargetFamilyEffectSchema;
 
 type FamilyDeclarationByKind = {
   readonly [D in FamilyDeclarationItem as KindOfDeclaration<D>]: D;
@@ -638,7 +665,9 @@ export type FamilyEffect =
       readonly power: number;
       readonly toughness: number;
       readonly target: TargetSpec;
-    };
+    }
+  | { readonly kind: PowerToughnessFamilyEffectKind; readonly power: number; readonly toughness: number }
+  | { readonly kind: LifeLossTargetFamilyEffectKind; readonly lifeLoss: number; readonly target: TargetSpec };
 export type FamilyEffectKind = RawFamilyEffect['kind'];
 
 type FamilyEffectByKind = {

@@ -91,12 +91,20 @@ interface BuiltLibraries {
 
 function validateCommanderDeck(deck: DeckList): void {
   const commander = deck.commander;
-  // CR 903.3: a legendary creature, or a card whose "can be your commander"
-  // line (CR 903.3d) names it, such as a planeswalker printed with one.
+  // CR 903.3: a legendary creature, a legendary Vehicle or Spacecraft with printed
+  // power and toughness (Edge of Eternities), or a card with "can be your commander" (CR 903.3d).
+  const isLegendaryVehicleOrSpacecraft =
+    commander !== undefined &&
+    commander.kind === 'artifact' &&
+    (commander.subtypes.includes('Vehicle') || commander.subtypes.includes('Spacecraft')) &&
+    commander.power !== undefined &&
+    commander.toughness !== undefined;
   const legal =
     commander !== undefined &&
     commander.supertypes.includes('legendary') &&
-    (commander.kind === 'creature' || commander.deckConstruction?.kind === 'canBeYourCommander');
+    (commander.kind === 'creature' ||
+      isLegendaryVehicleOrSpacecraft ||
+      commander.deckConstruction?.kind === 'canBeYourCommander');
   if (!legal) {
     throw new Error(
       `${deck.name}: expected one legendary creature commander or a card that can be your commander`,

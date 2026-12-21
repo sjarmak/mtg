@@ -193,6 +193,10 @@ import { pareto43cTriggerEventExecution } from './pareto43c-trigger-event';
 import { pareto44bVintageCubeExecution, pareto44bVintageCubeStepHooks } from './pareto44b-vintage-cube';
 import { pareto44cCommanderWave5Execution, pareto44cCommanderWave5Pause } from './pareto44c-commander-wave5';
 import { pareto44dPauperGlobalExecution } from './pareto44d-pauper-global';
+import { pareto45aRgdCloseExecution, pareto45aRgdCloseStepHooks } from './pareto45a-rgd-close';
+import { pareto45bVintageCubeCloseExecution } from './pareto45b-vintage-cube-close';
+import { pareto45cCommanderWave6Effects } from './pareto45c-commander-wave6';
+import { pareto45dPauperGlobalExecution } from './pareto45d-pauper-global';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -331,6 +335,10 @@ const buildEffectExecution = () => ({
   ...pareto44bVintageCubeExecution,
   ...pareto44cCommanderWave5Execution,
   ...pareto44dPauperGlobalExecution,
+  ...pareto45aRgdCloseExecution,
+  ...pareto45bVintageCubeCloseExecution,
+  ...pareto45cCommanderWave6Effects,
+  ...pareto45dPauperGlobalExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
@@ -395,6 +403,7 @@ export function familyStepEntryHooks(): StepEntryHooks {
     endCombat: [
       ...pareto28cSuspendRingLandsStepHooks.endCombat,
       ...(pareto44aRavnicaRgdStepHooks.endCombat ?? []),
+      ...(pareto45aRgdCloseStepHooks.endCombat ?? []),
     ],
     end: [
       ...pareto22aBattleboxStepHooks.end,
@@ -404,6 +413,7 @@ export function familyStepEntryHooks(): StepEntryHooks {
       ...(pareto37dModernClassicsStepHooks.end ?? []),
       ...(pareto43bCommanderWave4StepHooks.end ?? []),
       ...(pareto44bVintageCubeStepHooks.end ?? []),
+      ...(pareto45aRgdCloseStepHooks.end ?? []),
     ],
     cleanup: [...(wave22LegacyCubeStepHooks.cleanup ?? [])],
   };

@@ -327,6 +327,13 @@ export function liveStaticConditionHolds(state: GameState, condition: Condition,
       const step = state.turn.step;
       return step === 'upkeep' || step === 'draw' || step === 'precombatMain' || step === 'beginCombat';
     }
+    case 'combatAfterBlockersDeclared': {
+      const step = state.turn.step;
+      return (
+        state.combat !== null &&
+        (step === 'declareBlockers' || step === 'combatDamage' || step === 'endCombat')
+      );
+    }
     case 'kickedWithBranch': {
       const obj = lookupObject(state.objects, source);
       if (obj === undefined) return false;

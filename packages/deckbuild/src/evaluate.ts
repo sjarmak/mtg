@@ -3136,6 +3136,7 @@ export const EFFECT_PRICING: EffectPricingTable = {
   wave22LegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43bCommanderWave4Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto44cCommanderWave5Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto45cCommanderWave6Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43aDgmLegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerAttackAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pareto43cTriggerCastAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
@@ -3146,6 +3147,9 @@ export const EFFECT_PRICING: EffectPricingTable = {
   pareto44dPauperSpellAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   pareto44dTriggerEventAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pareto44dActivatedAbilityAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto45aRgdCloseAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto45bVintageCubeCloseAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto45dPauperGlobalAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
 };
 
 /**
@@ -3594,6 +3598,10 @@ function staticModificationValue(
     case 'preventDamageFromSelfToRedCreatures':
     case 'damageToSelfBecomesPlusOneCounters':
     case 'selfCombatDamageToPlayerCountersAndMill':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':
@@ -4692,7 +4700,8 @@ function entryReplacementValue(
                 replacement.count.kind === 'greatestControlledCreatures' ||
                 replacement.count.kind === 'graveyardSubtypeCount' ||
                 replacement.count.kind === 'delvedInstantOrSorceryCount' ||
-                replacement.count.kind === 'nonbasicLandsOpponentsControl')
+                replacement.count.kind === 'nonbasicLandsOpponentsControl' ||
+                replacement.count.kind === 'damageDealtToOpponentsThisTurn')
             ? 1
             : replacement.count;
       const count = assumed(priced, weights, context);
@@ -4749,6 +4758,7 @@ function entryReplacementValue(
     case 'chooseBasicLandType':
     case 'chooseCardType':
     case 'imprintExileGraveyardCreature':
+    case 'discardLandOrPutIntoGraveyard':
     case 'createTibaltEmblem':
     case 'entersWithCountersEqualToGreatestOtherCreaturePower':
     case 'chooseParity':
@@ -4773,6 +4783,7 @@ function entryReplacementValue(
     case 'sacrificeTwoUntappedLandsOrGraveyard':
     case 'becomesDayIfNeither':
     case 'moltenSentryFlip':
+    case 'eachPlayerChoosesWarOrPeace':
       return 0;
     default:
       return assertNever(replacement, 'entryReplacementValue');

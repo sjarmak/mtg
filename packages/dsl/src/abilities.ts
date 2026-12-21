@@ -235,7 +235,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       activateOnlyAsInstantReminder: z.union([z.literal(true), z.literal('withMill')]).optional(),
       printedAbilityWord: z
         .string()
-        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z0-9'’-]+){0,3}$/u)
         .optional(),
       /** Engine-only per-source activation limit. */
       activateOnlyOnceEachTurn: z.literal(true).optional(),
@@ -290,6 +290,16 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       boast: z.literal(true).optional(),
       /** Printed reminder for a Boast activated ability. */
       printedBoastReminder: z.literal(true).optional(),
+      /** CR 702.57: Forecast — reveal this card/creature from hand during upkeep, once each turn. */
+      forecast: z.enum(['card', 'creature']).optional(),
+      /** CR 701 / Avatar Waterbend: generic mana activation cost payable by tapping untapped artifacts and creatures you control ({1} each). */
+      waterbend: z.int().min(1).max(20).optional(),
+      /** Printed reminder for a Waterbend activated ability. */
+      printedWaterbendReminder: z.literal(true).optional(),
+      /** Edge of Eternities Spacecraft Station activated ability (sorcery speed, tap another creature -> charge counters equal to its power). */
+      stationAbility: z.literal(true).optional(),
+      /** Edge of Eternities Spacecraft Station threshold: activate only while this permanent has at least N charge counters. */
+      stationMinCharge: z.int().min(1).max(20).optional(),
     },
     {
       optional: OptionalTriggerSchema,
@@ -416,7 +426,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
         .optional(),
       printedAbilityWord: z
         .string()
-        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z0-9'’-]+){0,3}$/u)
         .optional(),
       effects: z.array(CardEffectSchema).max(3),
       declinedEffects: z.array(CardEffectSchema).min(1).max(2).optional(),
@@ -539,7 +549,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       subtypeChosen: z.literal(true).optional(),
       printedAbilityWord: z
         .string()
-        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z'’-]+){0,3}$/u)
+        .regex(/^[A-Z][A-Za-z'’-]*(?: [A-Za-z0-9'’-]+){0,3}$/u)
         .optional(),
     },
     staticModification,
@@ -1016,6 +1026,7 @@ export const STATE_TRIGGER_CONDITIONS = [
   'controllerControlsNoPermanentWithCounter',
   'selfLoyaltyAtMost',
   'selfCountersAtLeast',
+  'controllerIsNotOwner',
 ] as const;
 
 /** A CR 603.8 trigger that watches current state instead of a game event. */
@@ -1032,6 +1043,9 @@ export const StateTriggerConditionSchema = z.discriminatedUnion('kind', [
     kind: z.literal(STATE_TRIGGER_CONDITIONS[2]),
     counter: CounterKindSchema,
     count: z.int().min(1).max(20),
+  }),
+  z.strictObject({
+    kind: z.literal(STATE_TRIGGER_CONDITIONS[3]),
   }),
 ]);
 

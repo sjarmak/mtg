@@ -172,6 +172,7 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'vigilance',
   'cage',
   'plague',
+  'palliation',
   'fury',
   'hour',
   'fade',
@@ -478,6 +479,10 @@ const DECLARATIONS = {
   },
   plague: {
     printName: 'plague',
+    modifications: [],
+  },
+  palliation: {
+    printName: 'palliation',
     modifications: [],
   },
   verse: {

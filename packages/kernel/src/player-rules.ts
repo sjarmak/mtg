@@ -206,6 +206,44 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
     case 'lookAtAndPlayCardsExiledWithSource':
     case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
+    case 'activateSelfLoyaltyAsInstantTurnEntered':
+    case 'kaitoAnimatedNinjaHexproofDuringYourTurn':
+    case 'opponentsCantCauseDiscardOrSacrifice':
+    case 'serraParagonGraveyardPlay':
+    case 'spellsNotFromHandCostOneLess':
+    case 'legendRuleDoesntApplyToControlledCreatures':
+    case 'artifactActivatedAbilitiesCostOneLessMinOne':
+    case 'oneOrFewerHandDrawPlusOne':
+    case 'nonlandGraveyardCardsHaveEscapeThree':
+    case 'spendManaAnyColorForCreatureAbilities':
+    case 'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities':
+    case 'keenEyedCuratorFourExiledTypesBuff':
+    case 'nonlandPermanentsInGraveyardHaveRetraceDuringYourTurn':
+    case 'nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne':
+    case 'superiorSpiderManMindSwap':
+    case 'castPermanentMvTwoOrLessFromGraveyardOncePerTurn':
+    case 'naduControlledCreaturesTargetedTrigger':
+    case 'graveyardWithMountainCreaturesHaveHaste':
+    case 'warChoosersCreaturesGetPlusThreeZero':
+    case 'peaceChoosersCreaturesGetPlusZeroThree':
+    case 'allCreaturesDoubleStrikeAndAttackEachCombat':
+    case 'playersCantCastSpellsDuringCombat':
+    case 'blackCreaturesCantBlock':
+    case 'opponentsCantSearchLibraries':
+    case 'opponentsSkipExtraTurns':
+    case 'landsYouControlEnterUntapped':
+    case 'duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn':
+    case 'creaturesYouControlGetPlusOneZeroPerAttackThisTurn':
+    case 'covenCastCreatureSpellsFromTopOfLibrary':
+    case 'merfolkAndDruidGraveyardCardsHaveRetrace':
+    case 'castMerfolkSpellsFromTopOfLibrary':
+    case 'eachOtherWizardCreatureYouControlEntersWithPlusOneCounter':
+    case 'selfIndestructibleIfControlTwoOtherMerfolk':
+    case 'otherMerfolkYouControlHaveWardOne':
+    case 'exploreDoubled':
+    case 'hearthhullStationEightTier':
+    case 'stationThreeExtraLandDrop':
+    case 'explorationBroodshipStationEightTier':
       return true;
   }
 }
@@ -298,9 +336,16 @@ export function staticPlayerRuleApplies(state: GameState, player: PlayerId, rule
 export function landPlaysAllowed(state: GameState, player: PlayerId): number {
   if (staticPlayerRuleApplies(state, player, 'cantPlayLands')) return 0;
   if (staticPlayerRuleApplies(state, player, 'playAnyNumberOfLands')) return 9999;
+  const stationThreeLands = staticPlayerRuleInstances(state, player, 'stationThreeExtraLandDrop').filter(
+    (instance) => {
+      const obj = tryObject(state, instance.sourceOid);
+      return obj !== undefined && counterCount(obj.counters, 'charge') >= 3;
+    },
+  ).length;
   return (
     1 +
     staticPlayerRuleInstances(state, player, 'playAdditionalLand').length +
+    stationThreeLands +
     (state.turn.extraLandPlaysThisTurn?.[player] ?? 0)
   );
 }
@@ -552,6 +597,7 @@ export function targetingTaxAmount(
 
 /** CR 614.1a / Aven Mindcensor: top-card search cap imposed on `player`, or `null` for full library. */
 export function searchLibraryTopLimit(state: GameState, player: PlayerId): number | null {
+  if (staticPlayerRuleApplies(state, player, 'opponentsCantSearchLibraries')) return 0;
   return staticPlayerRuleApplies(state, player, 'opponentsSearchTopFourCardsOnly') ? 4 : null;
 }
 

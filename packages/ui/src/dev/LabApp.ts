@@ -3909,10 +3909,16 @@ export function LabApp(props: LabAppProps): ReactElement {
         ...(activeRouteQuickEmblems.length > 0 ? { quickEmblems: activeRouteQuickEmblems } : {}),
         initialCubesOpen: router.route.params['view'] === 'cubes',
         onSelectCube: (cubeId: string): void => {
+          clearDraftSession();
+          clearDraftSessionSource();
           router.navigate({
             mode: 'play',
             sub: 'draft',
-            params: { source: cubeSourceStem(cubeId) },
+            params: {
+              source: cubeSourceStem(cubeId),
+              seed: newSeed('lab/cube'),
+              bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+            },
           });
         },
         onExploreCubeCards: (poolStem: string): void => {
@@ -4560,12 +4566,23 @@ export function LabApp(props: LabAppProps): ReactElement {
             targetCubeId === LEGACY_CUBE_FORMAT &&
             props.nativeOnly !== true &&
             props.legacyCubeUrl !== undefined;
+          if (!useForgeLegacy && target.seed === undefined) {
+            clearDraftSession();
+            clearDraftSessionSource();
+          }
           router.navigate({
             mode: 'play',
             sub: 'draft',
             params: {
               source: useForgeLegacy ? LEGACY_CUBE_FORMAT : cubeSourceStem(targetCubeId),
-              ...(target.seed === undefined ? {} : { seed: target.seed }),
+              ...(!useForgeLegacy && target.seed === undefined
+                ? {
+                    seed: newSeed('lab/cube'),
+                    bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+                  }
+                : target.seed === undefined
+                  ? {}
+                  : { seed: target.seed }),
               ...(useForgeLegacy && opponentChoice === 'lan' ? { vs: 'lan' } : {}),
             },
           });

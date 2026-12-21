@@ -33,6 +33,34 @@ export const CUBE_DRAFT_CTA_LABEL = 'Draft Cube';
 
 const FAVORITE_SET_LOOKUP = new Set<string>(CUBE_FAVORITE_SETS);
 
+interface CubeOriginSectionMeta {
+  readonly slug: 'taproom-curated' | 'mtgo-official' | 'community';
+}
+
+const CUBE_ORIGIN_DISPLAY_ORDER = ['Taproom Curated', 'MTGO Official', 'Community'] as const;
+
+const CUBE_ORIGIN_META: Readonly<Record<(typeof CUBE_ORIGIN_DISPLAY_ORDER)[number], CubeOriginSectionMeta>> =
+  {
+    'Taproom Curated': { slug: 'taproom-curated' },
+    'MTGO Official': { slug: 'mtgo-official' },
+    Community: { slug: 'community' },
+  };
+
+function powerLevelSlug(powerLevel: CubeEntry['powerLevel']): string {
+  switch (powerLevel) {
+    case 'Vintage / Powered':
+      return 'vintage';
+    case 'Legacy / High Power':
+      return 'legacy';
+    case 'Peasant':
+      return 'peasant';
+    case 'Pauper':
+      return 'pauper';
+    case 'Thematic / Era':
+      return 'thematic';
+  }
+}
+
 export interface CubeArchetypesSheetProps {
   readonly cube: CubeEntry;
   readonly onClose: () => void;
@@ -462,143 +490,193 @@ export function CubeBrowser({
         )
       : h(
           'div',
-          { className: 'mtg-cube-grid' },
-          ...filtered.map((cube) => {
-            const artSrc = cube.heroArtSrc;
-            const showArt = artSrc !== null && !failedArt.has(artSrc);
-            const isSelected = activeCubeId === cube.id;
+          { className: 'mtg-cube-origin-groups' },
+          ...CUBE_ORIGIN_DISPLAY_ORDER.map((origin) => {
+            const groupCubes = filtered.filter((cube) => cube.origin === origin);
+            if (groupCubes.length === 0) return null;
+            const meta = CUBE_ORIGIN_META[origin];
+            const distinctPowers = Array.from(new Set(groupCubes.map((cube) => cube.powerLevel)));
             return h(
-              'article',
+              'section',
               {
-                key: cube.id,
-                className: 'mtg-cube-card',
-                'data-playable': String(cube.playable),
-                'data-selected': String(isSelected),
-                'aria-label': cube.name,
+                key: origin,
+                className: 'mtg-cube-origin-group',
+                'data-origin': meta.slug,
+                'aria-label': `${origin} cubes`,
               },
               h(
-                'div',
-                { className: 'mtg-cube-card__hero', 'data-has-art': String(showArt) },
-                showArt
-                  ? h('img', {
-                      className: 'mtg-cube-card__hero-img',
-                      src: artSrc,
-                      alt: '',
-                      'aria-hidden': 'true',
-                      loading: 'lazy',
-                      onError: (): void => setFailedArt((prev) => new Set([...prev, artSrc])),
-                    })
-                  : null,
-                h('div', { className: 'mtg-cube-card__hero-scrim', 'aria-hidden': 'true' }),
+                'header',
+                { className: 'mtg-cube-origin-group__head' },
                 h(
                   'div',
-                  { className: 'mtg-cube-card__hero-top' },
+                  { className: 'mtg-cube-origin-group__title-row' },
+                  h('span', { className: 'mtg-cube-origin-group__badge', 'data-origin': meta.slug }, origin),
                   h(
                     'span',
-                    {
-                      className: 'mtg-lib-status-pill mtg-cube-card__status',
-                      'data-status': cube.playable ? 'playable' : 'tracked-preview',
-                    },
-                    cube.playable
-                      ? `Playable · ${String(cube.compiledCount)}/${String(cube.cardCount)} Native`
-                      : `${String(cube.compiledCount)}/${String(cube.cardCount)} Compiled (${String(cube.coveragePct)}%)`,
+                    { className: 'mtg-cube-origin-group__meta' },
+                    `${String(groupCubes.length)} ${groupCubes.length === 1 ? 'cube' : 'cubes'} · ${distinctPowers.join(', ')}`,
                   ),
-                  deckColorPips(cube.colors),
-                ),
-                h(
-                  'div',
-                  { className: 'mtg-cube-card__hero-bottom' },
-                  h('span', { className: 'mtg-cube-card__tag' }, cube.powerLevel),
-                  h('span', { className: 'mtg-cube-card__tag' }, cube.origin),
                 ),
               ),
               h(
                 'div',
-                { className: 'mtg-cube-card__body' },
-                h('h3', { className: 'mtg-cube-card__title' }, cube.name),
-                h(
-                  'p',
-                  { className: 'mtg-cube-card__meta' },
-                  `${cube.creator} · ${String(cube.cardCount)} cards · ${String(cube.packRules.seats)} seats × ${String(cube.packRules.rounds)}×${String(cube.packRules.packSize)}`,
-                ),
-                h('p', { className: 'mtg-cube-card__blurb' }, cube.blurb),
-                h(
-                  'div',
-                  { className: 'mtg-cube-card__sets' },
-                  ...cube.setsIncluded.slice(0, 8).map((code) =>
-                    h(
-                      'span',
-                      {
-                        key: code,
-                        className: 'mtg-cube-set-chip',
-                        ...(FAVORITE_SET_LOOKUP.has(code) ? { 'data-favorite': 'true' } : {}),
-                      },
-                      code,
-                    ),
-                  ),
-                  cube.setsIncluded.length > 8
-                    ? h(
-                        'span',
-                        { className: 'mtg-cube-set-chip' },
-                        `+${String(cube.setsIncluded.length - 8)}`,
-                      )
-                    : null,
-                ),
-                h(
-                  'div',
-                  { className: 'mtg-cube-card__archetypes' },
-                  h(
-                    'span',
-                    { className: 'mtg-cube-card__arch-label' },
-                    `Archetypes (${String(cube.archetypes.length)}): `,
-                  ),
-                  cube.archetypes.map((arch) => `${arch.colors} ${arch.name}`).join(' · '),
-                ),
-                h(
-                  'p',
-                  { className: 'mtg-cube-card__build' },
-                  `Expected build: ${String(cube.expectedBuild.targetDeckSize)} cards (${cube.expectedBuild.typicalLands})`,
-                ),
-                h(
-                  'div',
-                  { className: 'mtg-cube-card__actions' },
-                  cube.playable && onSelectCube !== undefined
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'mtg-btn',
-                          'data-variant': 'primary',
-                          onClick: (): void => onSelectCube(cube.id),
-                        },
-                        isSelected ? 'Active Cube · Draft' : CUBE_DRAFT_CTA_LABEL,
-                      )
-                    : h(
-                        'span',
-                        { className: 'mtg-cube-card__inspect-only' },
-                        cube.explorable ? 'Inspect & explore pool' : 'Tracked catalog preview',
-                      ),
-                  h(
-                    'button',
+                { className: 'mtg-cube-grid' },
+                ...groupCubes.map((cube) => {
+                  const artSrc = cube.heroArtSrc;
+                  const showArt = artSrc !== null && !failedArt.has(artSrc);
+                  const isSelected = activeCubeId === cube.id;
+                  const originSlug = CUBE_ORIGIN_META[cube.origin].slug;
+                  return h(
+                    'article',
                     {
-                      type: 'button',
-                      className: 'mtg-btn',
-                      onClick: (): void => setInspectedCubeId(cube.id),
+                      key: cube.id,
+                      className: 'mtg-cube-card',
+                      'data-playable': String(cube.playable),
+                      'data-selected': String(isSelected),
+                      'aria-label': cube.name,
                     },
-                    CUBE_ARCHETYPES_LABEL,
-                  ),
-                  cube.explorable && onExploreCards !== undefined
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'mtg-btn',
-                          onClick: (): void => onExploreCards(cubePoolStem(cube.id)),
-                        },
-                        CUBE_EXPLORE_CARDS_LABEL,
-                      )
-                    : null,
-                ),
+                    h(
+                      'div',
+                      { className: 'mtg-cube-card__hero', 'data-has-art': String(showArt) },
+                      showArt
+                        ? h('img', {
+                            className: 'mtg-cube-card__hero-img',
+                            src: artSrc,
+                            alt: '',
+                            'aria-hidden': 'true',
+                            loading: 'lazy',
+                            onError: (): void => setFailedArt((prev) => new Set([...prev, artSrc])),
+                          })
+                        : null,
+                      h('div', { className: 'mtg-cube-card__hero-scrim', 'aria-hidden': 'true' }),
+                      h(
+                        'div',
+                        { className: 'mtg-cube-card__hero-top' },
+                        h(
+                          'span',
+                          {
+                            className: 'mtg-lib-status-pill mtg-cube-card__status',
+                            'data-status': cube.playable ? 'playable' : 'tracked-preview',
+                          },
+                          cube.playable
+                            ? `Playable · ${String(cube.compiledCount)}/${String(cube.cardCount)} Native`
+                            : `${String(cube.compiledCount)}/${String(cube.cardCount)} Compiled (${String(cube.coveragePct)}%)`,
+                        ),
+                        deckColorPips(cube.colors),
+                      ),
+                      h(
+                        'div',
+                        { className: 'mtg-cube-card__hero-bottom' },
+                        h(
+                          'span',
+                          {
+                            className: 'mtg-cube-card__tag',
+                            'data-badge': 'power-level',
+                            'data-power-level': powerLevelSlug(cube.powerLevel),
+                          },
+                          cube.powerLevel,
+                        ),
+                        h(
+                          'span',
+                          {
+                            className: 'mtg-cube-card__tag',
+                            'data-badge': 'origin',
+                            'data-origin': originSlug,
+                          },
+                          cube.origin,
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'mtg-cube-card__body' },
+                      h('h3', { className: 'mtg-cube-card__title' }, cube.name),
+                      h(
+                        'p',
+                        { className: 'mtg-cube-card__meta' },
+                        `${cube.creator} · ${String(cube.cardCount)} cards · ${String(cube.packRules.seats)} seats × ${String(cube.packRules.rounds)}×${String(cube.packRules.packSize)}`,
+                      ),
+                      h('p', { className: 'mtg-cube-card__blurb' }, cube.blurb),
+                      h(
+                        'div',
+                        { className: 'mtg-cube-card__sets' },
+                        ...cube.setsIncluded.slice(0, 8).map((code) =>
+                          h(
+                            'span',
+                            {
+                              key: code,
+                              className: 'mtg-cube-set-chip',
+                              ...(FAVORITE_SET_LOOKUP.has(code) ? { 'data-favorite': 'true' } : {}),
+                            },
+                            code,
+                          ),
+                        ),
+                        cube.setsIncluded.length > 8
+                          ? h(
+                              'span',
+                              { className: 'mtg-cube-set-chip' },
+                              `+${String(cube.setsIncluded.length - 8)}`,
+                            )
+                          : null,
+                      ),
+                      h(
+                        'div',
+                        { className: 'mtg-cube-card__archetypes' },
+                        h(
+                          'span',
+                          { className: 'mtg-cube-card__arch-label' },
+                          `Archetypes (${String(cube.archetypes.length)}): `,
+                        ),
+                        cube.archetypes.map((arch) => `${arch.colors} ${arch.name}`).join(' · '),
+                      ),
+                      h(
+                        'p',
+                        { className: 'mtg-cube-card__build' },
+                        `Expected build: ${String(cube.expectedBuild.targetDeckSize)} cards (${cube.expectedBuild.typicalLands})`,
+                      ),
+                      h(
+                        'div',
+                        { className: 'mtg-cube-card__actions' },
+                        cube.playable && onSelectCube !== undefined
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'mtg-btn',
+                                'data-variant': 'primary',
+                                onClick: (): void => onSelectCube(cube.id),
+                              },
+                              isSelected ? 'Active Cube · Draft' : CUBE_DRAFT_CTA_LABEL,
+                            )
+                          : h(
+                              'span',
+                              { className: 'mtg-cube-card__inspect-only' },
+                              cube.explorable ? 'Inspect & explore pool' : 'Tracked catalog preview',
+                            ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'mtg-btn',
+                            onClick: (): void => setInspectedCubeId(cube.id),
+                          },
+                          CUBE_ARCHETYPES_LABEL,
+                        ),
+                        cube.explorable && onExploreCards !== undefined
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'mtg-btn',
+                                onClick: (): void => onExploreCards(cubePoolStem(cube.id)),
+                              },
+                              CUBE_EXPLORE_CARDS_LABEL,
+                            )
+                          : null,
+                      ),
+                    ),
+                  );
+                }),
               ),
             );
           }),

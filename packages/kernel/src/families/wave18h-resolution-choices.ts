@@ -73,7 +73,12 @@ export function sacrificeIfAllowed(
 ): Trace {
   if (
     sacrificingPlayer !== effectController &&
-    staticPlayerRuleApplies(trace.state, sacrificingPlayer, 'opponentsSpellsAndAbilitiesCantCauseSacrifice')
+    (staticPlayerRuleApplies(
+      trace.state,
+      sacrificingPlayer,
+      'opponentsSpellsAndAbilitiesCantCauseSacrifice',
+    ) ||
+      staticPlayerRuleApplies(trace.state, sacrificingPlayer, 'opponentsCantCauseDiscardOrSacrifice'))
   ) {
     return trace;
   }
@@ -194,7 +199,8 @@ export function executeOrderedTypeSacrifice(trace: Trace, controller: PlayerId, 
     for (const player of players) {
       if (
         player !== controller &&
-        staticPlayerRuleApplies(current.state, player, 'opponentsSpellsAndAbilitiesCantCauseSacrifice')
+        (staticPlayerRuleApplies(current.state, player, 'opponentsSpellsAndAbilitiesCantCauseSacrifice') ||
+          staticPlayerRuleApplies(current.state, player, 'opponentsCantCauseDiscardOrSacrifice'))
       ) {
         continue;
       }

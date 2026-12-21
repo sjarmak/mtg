@@ -25,7 +25,7 @@ import {
 } from '@mtg/draft-export';
 import type { ChaosPackSet, DraftPick, PreparedDraft } from '@mtg/draft-export';
 import { renderCopy } from '../copy';
-import { cubePoolStem, prepareCubeDraft } from '../lab/cube-catalog';
+import { cubeById, cubePoolStem, prepareCubeDraft } from '../lab/cube-catalog';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
 import { DraftGame, kernelSplitKey, SupremeDraftGame } from './draft/DraftGame';
@@ -475,7 +475,17 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   // No seed is no draft: show the Draft chooser (Standard, Chaos Draft, Supreme Draft).
   if (!hasSeed || inputs === null) {
     const readyCards = props.set.status === 'ready' ? props.set.cards : null;
+    const activeCube = props.cubeId === undefined ? undefined : cubeById(props.cubeId);
     const guideName = props.setRef?.name ?? readyCards?.[0]?.set.code ?? 'Set';
+    const activeSourceName = activeCube !== undefined ? activeCube.name : props.setRef?.name;
+    const activeSourceCode =
+      activeCube !== undefined ? undefined : (props.setCode ?? readyCards?.[0]?.set.code);
+    const activeSourceMeta =
+      activeCube !== undefined
+        ? `${activeCube.origin} · ${activeCube.powerLevel} · ${String(activeCube.cardCount)} cards`
+        : readyCards !== null
+          ? `${String(readyCards.length)} cards · 3×15 pod`
+          : undefined;
     const storedDraft = readDraftSession();
     const storedSource = storedDraft === null ? null : readDraftSessionSource();
     const savedResume: DraftSavedResume | undefined =
@@ -516,6 +526,9 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           offer,
           ...(savedResume === undefined ? {} : { savedResume }),
           confirmNewOverwrite: storedDraft !== null,
+          ...(activeSourceName === undefined ? {} : { activeSourceName }),
+          ...(activeSourceCode === undefined ? {} : { activeSourceCode }),
+          ...(activeSourceMeta === undefined ? {} : { activeSourceMeta }),
           onNew: startStandard,
           ...(effectiveChaosOptions.length > 0
             ? {

@@ -1694,16 +1694,20 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   wave22LegacyAction: false,
   pareto43bCommanderWave4Action: false,
   pareto44cCommanderWave5Action: false,
+  pareto45cCommanderWave6Action: false,
   pareto43aDgmLegacyAction: false,
   pareto43cTriggerAttackAction: false,
   pareto43cTriggerCastAction: false,
   pareto43cTriggerEntersAndDies: false,
   pareto43cTriggerInteractionAndState: false,
   pareto44aRavnicaAction: false,
+  pareto45aRgdCloseAction: false,
   pareto44bVintageCubeAction: false,
   pareto44dPauperSpellAction: false,
   pareto44dTriggerEventAction: false,
   pareto44dActivatedAbilityAction: false,
+  pareto45bVintageCubeCloseAction: false,
+  pareto45dPauperGlobalAction: false,
 };
 
 function describeCard(card: Card): string {
@@ -5448,6 +5452,30 @@ describe('vocabulary exhaustiveness', () => {
         target: { kind: 'noTarget' },
       },
     ];
+    const pareto45aSamples: Effect[] = [
+      {
+        kind: 'pareto45aRgdCloseAction',
+        mode: 'gainOneLifePerPlayer',
+        target: { kind: 'noTarget' },
+      },
+    ];
+    const pareto45bSamples: Effect[] = [
+      {
+        kind: 'pareto45bVintageCubeCloseAction',
+        mode: 'combatDamageToPlayerBecomeMonarchThisTurn',
+        target: { kind: 'noTarget' },
+      },
+    ];
+    const pareto45cSamples: Effect[] = [
+      {
+        kind: 'pareto45cCommanderWave6Action',
+        mode: 'returnEachCreatureWithoutPlusOneCounterToHand',
+        target: { kind: 'noTarget' },
+      },
+    ];
+    const pareto45dSamples: Effect[] = [
+      { kind: 'pareto45dPauperGlobalAction', mode: 'learnAction', target: { kind: 'noTarget' } },
+    ];
     const samples: Effect[] = [
       ...firstSamples,
       ...secondSamples,
@@ -5458,6 +5486,10 @@ describe('vocabulary exhaustiveness', () => {
       ...pareto44aSamples,
       ...pareto44bSamples,
       ...pareto44dSamples,
+      ...pareto45aSamples,
+      ...pareto45bSamples,
+      ...pareto45cSamples,
+      ...pareto45dSamples,
     ];
     expect(samples.map((e) => e.kind).sort()).toEqual([...ALL_EFFECT_KINDS].sort());
   });
@@ -5700,6 +5732,10 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'preventDamageFromSelfToRedCreatures' },
       { kind: 'damageToSelfBecomesPlusOneCounters' },
       { kind: 'selfCombatDamageToPlayerCountersAndMill' },
+      { kind: 'eachLandGetsPlusTwoWhileCreature' },
+      { kind: 'enchantedFlameKinBuff' },
+      { kind: 'hellbentGobhobblerBuff' },
+      { kind: 'characteristicAllColors' },
     ];
     expect(samples.map((modification) => modification.kind).sort()).toEqual(
       [...STATIC_MODIFICATION_KINDS].sort(),

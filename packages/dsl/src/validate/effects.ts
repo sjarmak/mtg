@@ -4496,6 +4496,7 @@ export function checkEffectParams(
       effect.kind === 'grantProtectionFromColorlessOrChosenColorUntilEot' &&
       effect.target.kind === 'targetCreatureYouControl'
     ) &&
+    !(effect.kind === 'pareto45cCommanderWave6Action' && effect.target.kind === 'targetCreatureYouControl') &&
     !allowSourceExclusion;
   const sourceExclusion = !sourceExclusionInvalid
     ? []
@@ -5243,7 +5244,8 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     (effect as Effect).kind === 'pareto43bCommanderWave4Action' ||
     (effect as Effect).kind === 'pareto43aDgmLegacyAction' ||
     (effect as Effect).kind === 'pareto44bVintageCubeAction' ||
-    (effect as Effect).kind === 'pareto44cCommanderWave5Action';
+    (effect as Effect).kind === 'pareto44cCommanderWave5Action' ||
+    (effect as Effect).kind === 'pareto45bVintageCubeCloseAction';
   if (count !== null && !countKindIsLegal) {
     found.push(
       violation(

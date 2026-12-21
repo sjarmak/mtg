@@ -1095,7 +1095,13 @@ export const ProtectionFromChosenColorModificationSchema = z.strictObject({
 /** CR 613.4c: live dynamic self P/T modifier (Death's Shadow, Omnath). */
 export const DynamicSelfStatBonusModificationSchema = z.strictObject({
   kind: z.literal('dynamicSelfStatBonus'),
-  basis: z.enum(['minusControllerLife', 'unspentGreenMana', 'controlledColors']),
+  basis: z.enum([
+    'minusControllerLife',
+    'unspentGreenMana',
+    'controlledColors',
+    'minusFourPerCardInHand',
+    'plusOnePerOtherFlyingCreature',
+  ]),
 });
 
 /** CR 613 / Gideon Blackblade: during your turn, this permanent is a P/T subtype(s) creature with keyword(s) that's still its printed type. */
@@ -1120,6 +1126,26 @@ export const PreventAllDamageToSelfDuringYourTurnModificationSchema = z.strictOb
 export const CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema = z.strictObject({
   kind: z.literal('copyLinkedExileCreatureStatsAndTypesKeepingSubtype'),
   subtype: z.string().regex(/^[A-Z][a-z]+$/u),
+});
+
+/** CR 613.4c / Earth Surge: each land gets +2/+2 as long as it's a creature. */
+export const EachLandGetsPlusTwoWhileCreatureModificationSchema = z.strictObject({
+  kind: z.literal('eachLandGetsPlusTwoWhileCreature'),
+});
+
+/** CR 613 / Flaring Flame-Kin: as long as this creature is enchanted, it gets +2/+2, has trample, and has "{R}: This creature gets +1/+0 until end of turn." */
+export const EnchantedFlameKinBuffModificationSchema = z.strictObject({
+  kind: z.literal('enchantedFlameKinBuff'),
+});
+
+/** CR 613 / Gobhobbler Rats: Hellbent — as long as you have no cards in hand, this creature gets +1/+0 and has "{B}: Regenerate this creature." */
+export const HellbentGobhobblerBuffModificationSchema = z.strictObject({
+  kind: z.literal('hellbentGobhobblerBuff'),
+});
+
+/** CR 604.3 / Transguild Courier: this object is all colors in all zones. */
+export const CharacteristicAllColorsModificationSchema = z.strictObject({
+  kind: z.literal('characteristicAllColors'),
 });
 
 export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
@@ -1156,6 +1182,10 @@ export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
   DynamicSelfStatBonusModificationSchema,
   AnimateSelfDuringYourTurnModificationSchema,
   CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema,
+  EachLandGetsPlusTwoWhileCreatureModificationSchema,
+  EnchantedFlameKinBuffModificationSchema,
+  HellbentGobhobblerBuffModificationSchema,
+  CharacteristicAllColorsModificationSchema,
 ]);
 
 export type LayeredStaticModification = z.infer<typeof LayeredStaticModificationSchema>;
@@ -2227,6 +2257,10 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   PreventDamageFromSelfToRedCreaturesModificationSchema,
   DamageToSelfBecomesPlusOneCountersModificationSchema,
   SelfCombatDamageToPlayerCountersAndMillModificationSchema,
+  EachLandGetsPlusTwoWhileCreatureModificationSchema,
+  EnchantedFlameKinBuffModificationSchema,
+  HellbentGobhobblerBuffModificationSchema,
+  CharacteristicAllColorsModificationSchema,
 ]);
 
 export type StaticModification = z.infer<typeof StaticModificationSchema>;

@@ -107,8 +107,18 @@ function matchStructuredRule(
 ) {
   const match = { oid, structuredIndex: index, condition: 'structured' as const };
   if (rule.kind === 'draws') {
+    if (rule.orSelfEnters === true && event.type === 'permanentEntered' && event.oid === oid) {
+      return [match];
+    }
     if (event.type !== 'cardDrawn' || !controllerMatches(rule.controller, controller, event.player)) {
       return [];
+    }
+    if (rule.exceptFirstInDrawStep === true) {
+      const isFirstInDrawStep =
+        state.turn.step === 'draw' &&
+        state.turn.active === event.player &&
+        (state.turn.cardsDrawnThisTurn?.[event.player] ?? 0) <= 1;
+      if (isFirstInDrawStep) return [];
     }
     if (
       rule.nthCardEachTurn !== undefined &&
@@ -2356,6 +2366,22 @@ export function structuredTriggerMatches(
           );
         })()
       : [];
+  const selfDiesOrExiledMatches =
+    event.type === 'zoneChanged' && event.from === 'battlefield' && event.to === 'exile'
+      ? (() => {
+          const departing = lookupObject(state.objects, event.oid);
+          const departingAbilities =
+            departing?.lastKnownAbilities ?? copiableValuesOf(state, event.oid).abilities;
+          return departingAbilities.flatMap((ability, index) =>
+            ability.kind === 'triggered' &&
+            ability.event?.kind === 'dies' &&
+            ability.event.orExiledFromBattlefield === true &&
+            ability.event.subject.self === true
+              ? [{ oid: event.oid, structuredIndex: index, condition: 'structured' as const }]
+              : [],
+          );
+        })()
+      : [];
   const exileMatches =
     event.type === 'zoneChanged' && event.from === 'battlefield' && event.to === 'graveyard'
       ? state.exile.flatMap((oid) => {
@@ -2425,6 +2451,7 @@ export function structuredTriggerMatches(
     ...graveyardMatches,
     ...commandMatches,
     ...selfDeathAttackMatches,
+    ...selfDiesOrExiledMatches,
     ...exileMatches,
   ];
 }

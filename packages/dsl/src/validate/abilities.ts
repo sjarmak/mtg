@@ -775,6 +775,7 @@ function checkCondition(condition: Condition, at: string, source: AbilitySourceC
     case 'opponentDiscardedThisTurn':
     case 'sourceIsSaddled':
     case 'beforeAttackersDeclared':
+    case 'combatAfterBlockersDeclared':
     case 'kickedWithBranch':
     case 'noCreatureDiedThisTurn':
     case 'noCreatureAttackedThisTurn':
@@ -1084,6 +1085,10 @@ export function checkStaticModificationRecord(modification: StaticModification, 
     case 'damageToSelfBecomesPlusOneCounters':
     case 'selfCombatDamageToPlayerCountersAndMill':
     case 'dynamicSelfStatBonus':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
     case 'animateSelfDuringYourTurn':
     case 'preventAllDamageToSelfDuringYourTurn':
     case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
@@ -1537,7 +1542,8 @@ function checkStaticModification(card: Card, ability: StaticAbility, path: strin
       ability.modification.kind !== 'grantKeyword') ||
     (ability.scope === 'allLands' &&
       ability.modification.kind !== 'addSubtype' &&
-      ability.modification.kind !== 'grantKeyword') ||
+      ability.modification.kind !== 'grantKeyword' &&
+      ability.modification.kind !== 'eachLandGetsPlusTwoWhileCreature') ||
     (ability.scope === 'allCreatures' &&
       ability.modification.kind !== 'cantAttackWithoutAnyOf' &&
       ability.modification.kind !== 'statBonusPerSharedCreatureType' &&
@@ -1631,6 +1637,14 @@ export function staticModificationIdentity(modification: StaticModification): st
       return 'selfCombatDamageToPlayerCountersAndMill';
     case 'dynamicSelfStatBonus':
       return `dynamicSelfStatBonus:${modification.basis}`;
+    case 'eachLandGetsPlusTwoWhileCreature':
+      return 'eachLandGetsPlusTwoWhileCreature';
+    case 'enchantedFlameKinBuff':
+      return 'enchantedFlameKinBuff';
+    case 'hellbentGobhobblerBuff':
+      return 'hellbentGobhobblerBuff';
+    case 'characteristicAllColors':
+      return 'characteristicAllColors';
     case 'animateSelfDuringYourTurn':
       return `animateSelfDuringYourTurn:${String(modification.power)}/${String(modification.toughness)}`;
     case 'preventAllDamageToSelfDuringYourTurn':
@@ -5076,7 +5090,18 @@ function checkActivatedAbility(
       ability.loyaltyCost === undefined &&
       ability.regenerateSelf !== true &&
       ability.transformSelf !== true;
-    if (!validHandDiscard && !validHandPutOntoBattlefield && !validHandExileSelf) {
+    const validHandForecast =
+      ability.activationZone === 'hand' &&
+      ability.forecast !== undefined &&
+      !cost.tapSelf &&
+      !cost.sacrificeSelf &&
+      cost.exileSelf !== true &&
+      cost.discardSelf !== true &&
+      ability.attach === undefined &&
+      ability.loyaltyCost === undefined &&
+      ability.regenerateSelf !== true &&
+      ability.transformSelf !== true;
+    if (!validHandDiscard && !validHandPutOntoBattlefield && !validHandExileSelf && !validHandForecast) {
       found.push(
         violation(
           'ABILITY_ILLEGAL_ON_CARD_TYPE',
@@ -6208,6 +6233,8 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'opponentArtifactsEnterTapped':
     case 'opponentsSearchTopFourCardsOnly':
     case 'flashbackCostsOpponentsPayTwoMore':
+    case 'opponentsCantSearchLibraries':
+    case 'opponentsSkipExtraTurns':
       expected = 'eachOpponent';
       break;
     case 'opponentsSpellsAndAbilitiesCantCauseSacrifice':
@@ -6239,6 +6266,11 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'playersCantActivatePlaneswalkerLoyaltyAbilities':
     case 'playersHaveNoMaximumHandSize':
     case 'nonmanaActivatedAbilitiesCostTwoMore':
+    case 'warChoosersCreaturesGetPlusThreeZero':
+    case 'peaceChoosersCreaturesGetPlusZeroThree':
+    case 'allCreaturesDoubleStrikeAndAttackEachCombat':
+    case 'playersCantCastSpellsDuringCombat':
+    case 'blackCreaturesCantBlock':
       expected = 'eachPlayer';
       break;
     case 'cardsOrTokensToGraveyardAreExiled':
@@ -6312,6 +6344,37 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'commanderCreaturesYouControlGetPlusTwoAndHaste':
     case 'lookAtAndPlayCardsExiledWithSource':
     case 'controlledCreaturesWithDivinityCounterHaveIndestructible':
+    case 'activateSelfLoyaltyAsInstantTurnEntered':
+    case 'kaitoAnimatedNinjaHexproofDuringYourTurn':
+    case 'opponentsCantCauseDiscardOrSacrifice':
+    case 'serraParagonGraveyardPlay':
+    case 'spellsNotFromHandCostOneLess':
+    case 'legendRuleDoesntApplyToControlledCreatures':
+    case 'artifactActivatedAbilitiesCostOneLessMinOne':
+    case 'oneOrFewerHandDrawPlusOne':
+    case 'nonlandGraveyardCardsHaveEscapeThree':
+    case 'spendManaAnyColorForCreatureAbilities':
+    case 'plusOneCounterCreaturesHaveLinkedExileActivatedAbilities':
+    case 'keenEyedCuratorFourExiledTypesBuff':
+    case 'nonlandPermanentsInGraveyardHaveRetraceDuringYourTurn':
+    case 'nonmanaActivatedAbilitiesYouActivateCostTwoLessMinOne':
+    case 'superiorSpiderManMindSwap':
+    case 'castPermanentMvTwoOrLessFromGraveyardOncePerTurn':
+    case 'naduControlledCreaturesTargetedTrigger':
+    case 'graveyardWithMountainCreaturesHaveHaste':
+    case 'landsYouControlEnterUntapped':
+    case 'duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn':
+    case 'creaturesYouControlGetPlusOneZeroPerAttackThisTurn':
+    case 'covenCastCreatureSpellsFromTopOfLibrary':
+    case 'merfolkAndDruidGraveyardCardsHaveRetrace':
+    case 'castMerfolkSpellsFromTopOfLibrary':
+    case 'eachOtherWizardCreatureYouControlEntersWithPlusOneCounter':
+    case 'selfIndestructibleIfControlTwoOtherMerfolk':
+    case 'otherMerfolkYouControlHaveWardOne':
+    case 'exploreDoubled':
+    case 'hearthhullStationEightTier':
+    case 'stationThreeExtraLandDrop':
+    case 'explorationBroodshipStationEightTier':
       expected = 'controller';
       break;
     default:
@@ -6918,7 +6981,14 @@ export function checkAbilities(card: Card): Violation[] {
             ability.effects[0]?.kind === 'loseLife' &&
             ability.effects[1]?.kind === 'gainLife'));
       const colorlessDiscount =
-        ability.kind === 'staticPlayerRule' && ability.rule === 'colorlessSpellsYouCastCostTwoLess';
+        ability.kind === 'staticPlayerRule' &&
+        (ability.rule === 'colorlessSpellsYouCastCostTwoLess' ||
+          ability.rule === 'activateSelfLoyaltyAsInstantTurnEntered' ||
+          ability.rule === 'kaitoAnimatedNinjaHexproofDuringYourTurn' ||
+          ability.rule === 'opponentsCantCauseDiscardOrSacrifice');
+      const pareto45bWalkerTrigger =
+        ability.kind === 'triggered' &&
+        ability.effects.some((e) => e.kind === 'pareto45bVintageCubeCloseAction');
       if (
         ability.kind !== 'activated' &&
         !drawDamage &&
@@ -6938,6 +7008,7 @@ export function checkAbilities(card: Card): Violation[] {
         !landTapExtraMana &&
         !loyaltyStateTransform &&
         !commanderWalkerTrigger &&
+        !pareto45bWalkerTrigger &&
         !colorlessDiscount
       ) {
         found.push(

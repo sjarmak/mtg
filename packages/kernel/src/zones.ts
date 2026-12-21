@@ -386,8 +386,12 @@ function arrivalOf(
       const c = copiableCardOf(getObject(state, candidate));
       return c.kind === 'land' && c.gatesEnterUntapped === true;
     });
+  const landsEnterUntapped =
+    enteringTypes.includes('land') &&
+    staticPlayerRuleApplies(state, controller, 'landsYouControlEnterUntapped');
   const entersTapped =
     !gatesUntapped &&
+    !landsEnterUntapped &&
     (forcedTapped ||
       opponentTappedRule ||
       opponentForcesCreatureTapped ||
@@ -538,16 +542,20 @@ function arrivalOf(
                                                     'basic',
                                                   ),
                                               ).length
-                                            : printed.count.kind === 'greatestControlledCreatures'
-                                              ? state.players.reduce((best, seat) => {
-                                                  const count = state.battlefield.filter(
-                                                    (candidate) =>
-                                                      controllerOf(state, candidate) === seat.id &&
-                                                      hasCardType(state, candidate, 'creature'),
-                                                  ).length;
-                                                  return Math.max(best, count);
-                                                }, 0)
-                                              : lifeLostByOpponentsThisTurn(state, controller);
+                                            : printed.count.kind === 'damageDealtToOpponentsThisTurn'
+                                              ? (state.turn.damageDealtToPlayersThisTurn?.[
+                                                  opponentOf(controller)
+                                                ] ?? 0)
+                                              : printed.count.kind === 'greatestControlledCreatures'
+                                                ? state.players.reduce((best, seat) => {
+                                                    const count = state.battlefield.filter(
+                                                      (candidate) =>
+                                                        controllerOf(state, candidate) === seat.id &&
+                                                        hasCardType(state, candidate, 'creature'),
+                                                    ).length;
+                                                    return Math.max(best, count);
+                                                  }, 0)
+                                                : lifeLostByOpponentsThisTurn(state, controller);
                 const doublingCount = staticPlayerRuleInstances(
                   state,
                   controller,
@@ -858,6 +866,7 @@ function arrivalOf(
   if ((event.shield ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'shield', event.shield!);
   if ((event.fade ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'fade', event.fade!);
   if ((event.suspect ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'suspect', event.suspect!);
+  if ((event.stun ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'stun', event.stun!);
   return {
     state: { ...withEffects, replacements: arrowheadOutcome.replacements },
     tapped: event.tapped,
@@ -1220,6 +1229,9 @@ export function finishResolvedSpell(trace: Trace, oid: ObjectId): Trace {
   const adventure = adventureFaceOf(spell.card);
   if (adventure === null || spell.faceCard === undefined || spell.faceCard.name !== adventure.name) {
     return moveObject(trace, oid, 'graveyard', { resolvedSpell: true });
+  }
+  if ('adventure' in spell.card && spell.card.adventure?.adventureVariant === 'omen') {
+    return shuffleLibrary(putOnLibrary(trace, oid, 'top'), spell.owner);
   }
   const moved = moveObject(trace, oid, 'exile');
   const exiled = getObject(moved.state, oid);
@@ -2427,6 +2439,18 @@ function commitMoveObject(
       }
     }
   }
+  if (currentEntryReplacement?.kind === 'eachPlayerChoosesWarOrPeace') {
+    const selfObj = tryObject(arrived.state, oid);
+    if (selfObj !== undefined && selfObj.zone === 'battlefield' && selfObj.warOrPeaceByPlayer === undefined) {
+      arrived = withState(
+        arrived,
+        putObject(arrived.state, {
+          ...selfObj,
+          warOrPeaceByPlayer: { 0: 'war', 1: 'peace' },
+        }),
+      );
+    }
+  }
   if (currentEntryReplacement?.kind === 'moltenSentryFlip') {
     const selfObj = tryObject(arrived.state, oid);
     if (selfObj !== undefined && selfObj.zone === 'battlefield') {
@@ -2572,6 +2596,33 @@ function commitMoveObject(
         arrived,
         putObject(arrived.state, { ...entered, chosenCardType: entry.chosenCardType ?? 'creature' }),
       );
+    }
+  }
+  // CR 614.1c / Mox Diamond: discard a land card from hand or put this artifact into owner's graveyard instead.
+  if (currentEntryReplacement?.kind === 'discardLandOrPutIntoGraveyard') {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield') {
+      const handLand = arrived.state.players[nextController].hand.find((cardOid) => {
+        const c = tryObject(arrived.state, cardOid)?.card;
+        return c !== undefined && c.kind === 'land';
+      });
+      if (handLand !== undefined) {
+        arrived = moveObject(arrived, handLand, 'graveyard');
+        arrived = emit(arrived, { type: 'cardsDiscarded', player: nextController, oids: [handLand] });
+      } else {
+        return moveObject(arrived, oid, 'graveyard');
+      }
+    }
+  }
+  // CR 701 / Strixhaven Prepare: enters prepared.
+  {
+    const entered = tryObject(arrived.state, oid);
+    if (
+      entered?.zone === 'battlefield' &&
+      entered.card.kind === 'creature' &&
+      entered.card.entersPrepared === true
+    ) {
+      arrived = withState(arrived, putObject(arrived.state, { ...entered, prepared: true }));
     }
   }
   // Dermotaxi: Imprint — As this Vehicle enters, exile a creature card from a graveyard.
@@ -3496,10 +3547,19 @@ export function prepareDrawReplacements(
     !isFirstDrawStepCard && extraDrawDoublers.length > 0
       ? extraDrawDoublers.map((inst) => `doubleExtraDraws:${inst.sourceOid}:${inst.abilityIndex}`)
       : [];
+  const riddlerBonuses = staticPlayerRuleInstances(current.state, player, 'oneOrFewerHandDrawPlusOne').filter(
+    (inst) => !alreadyApplied.includes(`oneOrFewerHandDrawPlusOne:${inst.sourceOid}:${inst.abilityIndex}`),
+  );
+  const handSize = current.state.players[player].hand.length;
+  const riddlerExtra = handSize <= 1 && doubledCount > 0 ? riddlerBonuses.length : 0;
+  const riddlerIds =
+    riddlerExtra > 0
+      ? riddlerBonuses.map((inst) => `oneOrFewerHandDrawPlusOne:${inst.sourceOid}:${inst.abilityIndex}`)
+      : [];
   return {
     trace: current,
-    count: doubledCount,
-    alreadyApplied: [...alreadyApplied, ...outcome.appliedIds, ...doublerIds],
+    count: doubledCount + riddlerExtra,
+    alreadyApplied: [...alreadyApplied, ...outcome.appliedIds, ...doublerIds, ...riddlerIds],
   };
 }
 

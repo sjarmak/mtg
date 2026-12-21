@@ -1174,6 +1174,10 @@ export const TriggeringCreatureHadCountersConditionSchema = z.strictObject({
 export const BeforeAttackersDeclaredConditionSchema = z.strictObject({
   kind: z.literal('beforeAttackersDeclared'),
 });
+/** Flash Foliage: "Cast this spell only during combat after blockers are declared." */
+export const CombatAfterBlockersDeclaredConditionSchema = z.strictObject({
+  kind: z.literal('combatAfterBlockersDeclared'),
+});
 
 export const ConditionSchema = z.discriminatedUnion('kind', [
   CountComparisonSchema,
@@ -1341,6 +1345,7 @@ export const ConditionSchema = z.discriminatedUnion('kind', [
   SourceIsSaddledConditionSchema,
   KickedWithBranchConditionSchema,
   BeforeAttackersDeclaredConditionSchema,
+  CombatAfterBlockersDeclaredConditionSchema,
   ControlSameNameLandsAtLeastConditionSchema,
 ]);
 

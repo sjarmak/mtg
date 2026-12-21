@@ -591,11 +591,12 @@ export const createTokenGeneralizedEffect = defineEffectKind({
     }
     const whereClause = renderDynamicCountClause(e.dynamicPt ?? e.count, e.countSubtype, e.countCounter);
     if (whereClause.length > 0) clause += whereClause;
+    const period = clause.endsWith('."') ? '' : '.';
     if (e.condition !== undefined) {
       const condPrefix = renderConditionPrefix(e.condition, e.condSubtype, e.condColor);
-      clause = `${condPrefix}${clause}.`;
+      clause = `${condPrefix}${clause}${period}`;
     } else {
-      clause = `${clause[0]!.toUpperCase()}${clause.slice(1)}.`;
+      clause = `${clause[0]!.toUpperCase()}${clause.slice(1)}${period}`;
     }
     if (e.putPlusOneCounters !== undefined) {
       const n = typeof e.putPlusOneCounters === 'number' ? numberWord(e.putPlusOneCounters) : 'X';

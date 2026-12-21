@@ -133,6 +133,10 @@ export function classifyStaticModification(modification: StaticModification): St
     case 'selfCombatDamageToPlayerCountersAndMill':
       return 'replacement';
     case 'hasActivatedAbilitiesOfLinkedExile':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
       return 'layered';
     case 'cantAttack':
     case 'cantBlock':

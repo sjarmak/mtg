@@ -544,6 +544,9 @@ export const NATIVE_COMMANDER_FORMATS: readonly NativeCommanderFormatSpec[] = [
       'dance-of-the-elements',
       'eldrazi-unbound',
       'vampiric-bloodlust',
+      'heavenly-inferno',
+      'world-shaper',
+      'explorers-of-the-deep',
     ],
     provenance: {
       sourceUrl: 'https://mtgjson.com/api/v5/KHC.json',

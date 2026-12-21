@@ -22,7 +22,7 @@ import { hasAttachmentModification, playerHasAuraModification } from './attach';
 import { isAttackDefenderProhibitedByAura, isAttackDefenderProhibitedByStatic } from './combat-state';
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
-import { controllerOf, hasKeyword } from './layers';
+import { abilitiesOf, controllerOf, hasKeyword } from './layers';
 import { staticPlayerRuleInstances } from './player-rules';
 import { lookupObject } from './object-table';
 import { canonicalJson } from '@mtg/dsl';
@@ -77,7 +77,12 @@ export function attackRequirement(
     hasAttachmentModification(state, oid, 'attacksEachCombatIfAble') ||
     hasAttachmentModification(state, oid, 'goaded') ||
     playerHasAuraModification(state, controllerOf(state, oid), 'enchantedPlayerCreaturesAttackEachCombat') ||
-    lookupObject(state.objects, oid)?.goadedUntilNextTurnBy !== undefined;
+    lookupObject(state.objects, oid)?.goadedUntilNextTurnBy !== undefined ||
+    state.battlefield.some((sourceOid) =>
+      abilitiesOf(state, sourceOid).some(
+        (ab) => ab.kind === 'staticPlayerRule' && ab.rule === 'allCreaturesDoubleStrikeAndAttackEachCombat',
+      ),
+    );
   const forcedThisTurn =
     hasTurnCombatRule(state, oid, 'attacksThisTurnIfAble') ||
     state.turnCombatRules.some(

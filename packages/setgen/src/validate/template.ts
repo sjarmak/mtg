@@ -208,7 +208,13 @@ function abilityIdentity(ability: Ability): string {
     case 'triggered':
       return `triggered:${ability.condition}:${effects}`;
     case 'stateTriggered':
-      return `stateTriggered:${ability.condition.kind}:${ability.condition.kind === 'selfLoyaltyAtMost' ? String(ability.condition.count) : ability.condition.counter}:${effects}`;
+      return `stateTriggered:${ability.condition.kind}:${
+        ability.condition.kind === 'selfLoyaltyAtMost'
+          ? String(ability.condition.count)
+          : ability.condition.kind === 'controllerIsNotOwner'
+            ? 'notOwner'
+            : ability.condition.counter
+      }:${effects}`;
     case 'activated': {
       const attach =
         ability.attach === undefined

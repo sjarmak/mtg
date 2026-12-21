@@ -181,4 +181,45 @@ describe('the Draft tab before a draft', () => {
     expect(stored.picks).toHaveLength(1);
     expect(stored.packIds.length).toBeGreaterThan(0);
   });
+
+  it('switches cleanly between Set Draft, Chaos Draft, and Cubes modes', () => {
+    render(
+      h(DraftRoute, {
+        set: READY,
+        setRef: { name: 'Return to Ravnica', origin: 'official' },
+        setCode: 'RTR',
+        params: {},
+        chaosOptions: [
+          { stem: 'rtr', name: 'Return to Ravnica', code: 'RTR', origin: 'official' },
+          { stem: 'ktk', name: 'Khans of Tarkir', code: 'KTK', origin: 'official' },
+        ],
+        defaultChaosStem: 'rtr',
+        onSetParams: () => undefined,
+        onSelectCube: () => undefined,
+        onExploreCubeCards: () => undefined,
+      }),
+    );
+
+    const chooser = screen.getByRole('region', { name: 'Draft' }) as unknown as {
+      getAttribute(name: string): string | null;
+    };
+    expect(chooser.getAttribute('data-draft-mode')).toBe('set');
+    expect(screen.getByRole('heading', { level: 2, name: 'Return to Ravnica' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Supreme Draft' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cubes' }));
+    expect(chooser.getAttribute('data-draft-mode')).toBe('cubes');
+    expect(screen.getByRole('region', { name: 'Popular Cubes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: DRAFT_NEW_LABEL })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chaos Draft' }));
+    expect(chooser.getAttribute('data-draft-mode')).toBe('chaos');
+    expect(screen.queryByRole('region', { name: 'Popular Cubes' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Chaos Draft setup' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set Draft' }));
+    expect(chooser.getAttribute('data-draft-mode')).toBe('set');
+    expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
+  });
 });

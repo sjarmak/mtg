@@ -22,7 +22,15 @@ import { phaseInAndExpireTeferisProtection } from './families/pareto44c-commande
 import { advanceDayNightOnTurnStart } from './families/pareto25b-transform';
 import { hasAttachmentModification, hasAuraOtherPlayerUntap } from './attach';
 import { combatNeedsFirstStrikeStep, dealCombatDamage, eligibleAttackers, eligibleBlockers } from './combat';
-import { abilitiesOf, controllerOf, copiableValuesOf, hasCardType, hasSubtype, powerOf } from './layers';
+import {
+  abilitiesOf,
+  controllerOf,
+  copiableValuesOf,
+  hasCardType,
+  hasSubtype,
+  isCreatureObject,
+  powerOf,
+} from './layers';
 import { placeCounters, removeCounters } from './counters';
 import { counterCount } from './continuous';
 import { sacrificePermanent } from './destruction';
@@ -92,9 +100,12 @@ export function nextStepAfter(state: GameState, step: Step): Step | 'endTurn' {
     case 'combatDamage':
       return 'endCombat';
     case 'endCombat':
+      if (state.turn.inPostcombatExtraCombat === true) {
+        return (state.turn.postcombatAdditionalCombatPhases ?? 0) > 0 ? 'beginCombat' : 'end';
+      }
       return (state.turn.additionalCombatPhases ?? 0) > 0 ? 'beginCombat' : 'postcombatMain';
     case 'postcombatMain':
-      return 'end';
+      return (state.turn.postcombatAdditionalCombatPhases ?? 0) > 0 ? 'beginCombat' : 'end';
     case 'end':
       return 'cleanup';
     case 'cleanup':
@@ -443,16 +454,24 @@ export function finishCleanup(trace: Trace): Trace {
 function beginQueuedOrOrdinaryTurn(trace: Trace): Trace {
   const sequence = trace.state.extraTurnSequence;
   if (sequence === undefined) return beginTurn(trace, opponentOf(trace.state.turn.active));
-  const [extra, ...remaining] = sequence.queue;
-  if (extra !== undefined && !areExtraTurnsSkipped(trace.state)) {
-    return beginTurn(
-      withState(trace, {
-        ...trace.state,
-        extraTurnSequence: { ...sequence, queue: remaining },
-      }),
-      extra,
-      true,
-    );
+  let queue = sequence.queue;
+  while (queue.length > 0) {
+    const [extra, ...remaining] = queue;
+    queue = remaining;
+    if (
+      extra !== undefined &&
+      !areExtraTurnsSkipped(trace.state) &&
+      !staticPlayerRuleApplies(trace.state, extra, 'opponentsSkipExtraTurns')
+    ) {
+      return beginTurn(
+        withState(trace, {
+          ...trace.state,
+          extraTurnSequence: { ...sequence, queue: remaining },
+        }),
+        extra,
+        true,
+      );
+    }
   }
   const { extraTurnSequence: _consumed, ...state } = trace.state;
   return beginTurn(withState(trace, state), sequence.resume);
@@ -915,9 +934,22 @@ export function advanceStep(trace: Trace): Trace {
     return enterStep(skipped, next);
   }
   const leavingCombat = step === 'endCombat';
-  const consumingExtraCombat = leavingCombat && (ended.state.turn.additionalCombatPhases ?? 0) > 0;
+  const leavingPostcombatForExtraCombat =
+    step === 'postcombatMain' && (ended.state.turn.postcombatAdditionalCombatPhases ?? 0) > 0;
+  const consumingPostcombatExtra =
+    leavingPostcombatForExtraCombat ||
+    (leavingCombat &&
+      ended.state.turn.inPostcombatExtraCombat === true &&
+      (ended.state.turn.postcombatAdditionalCombatPhases ?? 0) > 0);
+  const consumingExtraCombat =
+    leavingCombat &&
+    ended.state.turn.inPostcombatExtraCombat !== true &&
+    (ended.state.turn.additionalCombatPhases ?? 0) > 0;
   const remainingExtraCombats = consumingExtraCombat ? (ended.state.turn.additionalCombatPhases ?? 1) - 1 : 0;
-  const cleared = leavingCombat
+  const remainingPostcombatExtras = consumingPostcombatExtra
+    ? (ended.state.turn.postcombatAdditionalCombatPhases ?? 1) - 1
+    : 0;
+  let cleared = leavingCombat
     ? withState(ended, {
         ...ended.state,
         combat: EMPTY_COMBAT,
@@ -928,9 +960,62 @@ export function advanceStep(trace: Trace): Trace {
                   ? { ...ended.state.turn, additionalCombatPhases: remainingExtraCombats }
                   : (({ additionalCombatPhases: _done, ...rest }) => rest)(ended.state.turn),
             }
-          : {}),
+          : consumingPostcombatExtra
+            ? {
+                turn:
+                  remainingPostcombatExtras > 0
+                    ? {
+                        ...ended.state.turn,
+                        postcombatAdditionalCombatPhases: remainingPostcombatExtras,
+                        inPostcombatExtraCombat: true as const,
+                      }
+                    : (({ postcombatAdditionalCombatPhases: _done, ...rest }) => ({
+                        ...rest,
+                        inPostcombatExtraCombat: true as const,
+                      }))(ended.state.turn),
+              }
+            : ended.state.turn.inPostcombatExtraCombat === true
+              ? {
+                  turn: (({ inPostcombatExtraCombat: _done, ...rest }) => rest)(ended.state.turn),
+                }
+              : {}),
       })
-    : ended;
+    : leavingPostcombatForExtraCombat
+      ? withState(ended, {
+          ...ended.state,
+          combat: EMPTY_COMBAT,
+          turn:
+            remainingPostcombatExtras > 0
+              ? {
+                  ...ended.state.turn,
+                  postcombatAdditionalCombatPhases: remainingPostcombatExtras,
+                  inPostcombatExtraCombat: true as const,
+                }
+              : (({ postcombatAdditionalCombatPhases: _done, ...rest }) => ({
+                  ...rest,
+                  inPostcombatExtraCombat: true as const,
+                }))(ended.state.turn),
+        })
+      : ended;
+  if (
+    (consumingExtraCombat || consumingPostcombatExtra) &&
+    (cleared.state.turn.untapCreaturesAtExtraCombatCount ?? 0) > 0
+  ) {
+    const activePlayer = cleared.state.turn.active;
+    const remUntap = (cleared.state.turn.untapCreaturesAtExtraCombatCount ?? 1) - 1;
+    cleared = withState(cleared, {
+      ...cleared.state,
+      turn:
+        remUntap > 0
+          ? { ...cleared.state.turn, untapCreaturesAtExtraCombatCount: remUntap }
+          : (({ untapCreaturesAtExtraCombatCount: _done, ...rest }) => rest)(cleared.state.turn),
+    });
+    for (const cOid of cleared.state.battlefield) {
+      if (controllerOf(cleared.state, cOid) === activePlayer && isCreatureObject(cleared.state, cOid)) {
+        cleared = untapObject(cleared, cOid);
+      }
+    }
+  }
   return enterStep(cleared, next);
 }
 

@@ -1187,6 +1187,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
           : {}
         : { triggeringStackOid: entry.triggeringStackOid }),
       ...(entry.paidTapCount === undefined ? {} : { paidTapCount: entry.paidTapCount }),
+      ...(entry.paidTappedPower === undefined ? {} : { paidTappedPower: entry.paidTappedPower }),
       ...(entry.triggerContext?.kind === 'opponentLosesLife'
         ? { triggeringLifeLossAmount: entry.triggerContext.triggeringLifeLossAmount }
         : {}),

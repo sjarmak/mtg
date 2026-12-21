@@ -561,6 +561,10 @@ export function effectForModification(
     case 'dynamicSelfStatBonus':
     case 'animateSelfDuringYourTurn':
     case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+    case 'eachLandGetsPlusTwoWhileCreature':
+    case 'enchantedFlameKinBuff':
+    case 'hellbentGobhobblerBuff':
+    case 'characteristicAllColors':
       throw new Error(`${modification.kind} is applied directly during characteristic derivation`);
     default:
       return assertNever(modification, 'effectForModification');
@@ -593,6 +597,10 @@ function staticEffectFor(ability: StaticAbility, common: RegisteredEffectCommon)
     modification.kind === 'dynamicSelfStatBonus' ||
     modification.kind === 'animateSelfDuringYourTurn' ||
     modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype' ||
+    modification.kind === 'eachLandGetsPlusTwoWhileCreature' ||
+    modification.kind === 'enchantedFlameKinBuff' ||
+    modification.kind === 'hellbentGobhobblerBuff' ||
+    modification.kind === 'characteristicAllColors' ||
     modification.kind === 'becomesArtifactCreature' ||
     modification.kind === 'notACreature' ||
     modification.kind === 'grantTriggeredAbility' ||

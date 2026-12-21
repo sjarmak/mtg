@@ -536,6 +536,31 @@ export function battlefieldEntryCounterAndSubtypeReplacementsFor(
         }
         if (
           ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'eachOtherWizardCreatureYouControlEntersWithPlusOneCounter'
+        ) {
+          const isWizard =
+            enteringCard.subtypes.includes('Wizard') ||
+            (enteringCard.keywordAbilities ?? []).some((kw) => kw.kind === 'changeling');
+          if (!isWizard) return [];
+          return [
+            {
+              id: `intrinsic:${oid}:battlefield-entry-wizard-counter:${String(index)}:${entering}`,
+              sourceOid: oid,
+              controller,
+              timestamp: source.battlefieldTimestamp ?? 0,
+              duration: 'whileOnBattlefield' as const,
+              selfReplacement: false,
+              trigger: { kind: 'enters' as const, oid: entering, controller },
+              modification: {
+                kind: 'entersWithCounters' as const,
+                counter: 'plusOnePlusOne' as const,
+                count: 1,
+              },
+            },
+          ];
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
           ability.rule === 'chosenTypeOtherControlledEntersPlusCounter'
         ) {
           const chosenType = source.chosenCreatureType;

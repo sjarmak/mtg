@@ -407,6 +407,10 @@ export interface GameObject {
   readonly saddledThisTurn?: true;
   /** CR 702.171: creatures that saddled this Mount this turn. */
   readonly saddledByOids?: readonly ObjectId[];
+  /** CR 701 / Strixhaven Prepare: true while this creature is prepared on the battlefield. */
+  readonly prepared?: true;
+  /** CR 702.176 / Impending: true while cast for its impending cost (not a creature while time counters remain). */
+  readonly castWithImpending?: true;
   /** CR 702.33: which dual-kicker branch was paid when this spell/permanent was cast. */
   readonly kickerBranch?: 'first' | 'second' | 'both';
   /** CR 702.143a: true while on the stack/battlefield if this spell was cast for its foretell cost. */
@@ -487,6 +491,8 @@ export interface GameObject {
   readonly copiableCard?: Card;
   /** Player fixed by this battlefield incarnation's as-enters choice. */
   readonly chosenPlayer?: PlayerId;
+  /** Archangel of Strife: war or peace choice made by each player as this creature entered. */
+  readonly warOrPeaceByPlayer?: Readonly<Record<PlayerId, 'war' | 'peace'>>;
   /** Card name fixed by this battlefield incarnation's as-enters choice. */
   readonly chosenCardName?: string;
   readonly chosenCreatureType?: string;
@@ -992,6 +998,8 @@ export interface StackEntry {
   readonly sourceAttachedTo?: ObjectId;
   /** Count of untapped permanents tapped to pay an additional cost (e.g. Burn at the Stake). */
   readonly paidTapCount?: number;
+  /** Sum of powers of creatures tapped to pay an activation cost (e.g. Spacecraft Station). */
+  readonly paidTappedPower?: number;
   /** 1-based ordinal of this spell cast during the current turn (e.g. Second Guess). */
   readonly castOrderThisTurn?: number;
   /** Mana restriction rider making this spell uncounterable (e.g. Cavern of Souls). */
@@ -1222,6 +1230,7 @@ export interface PendingResolutionEffect {
   readonly sourceChosenPermanentIncarnation?: number;
   readonly triggeringLifeLossAmount?: number;
   readonly paidTapCount?: number;
+  readonly paidTappedPower?: number;
   /** Exact graveyard incarnation of the enchanted permanent that died to trigger this ability. */
   readonly enchantedGraveyardCard?: { readonly oid: ObjectId; readonly incarnation: number };
   /** Mana value retained from a card discarded to pay an activation. */
@@ -2811,6 +2820,32 @@ export interface TurnState {
   readonly blockDeclarationAuthority?: PlayerId;
   /** Players can't search libraries this turn (Shadow of Doubt). */
   readonly playersCantSearchLibrariesThisTurn?: true;
+  /** Players whose creatures may assign combat damage as though unblocked this turn (Predatory Focus). */
+  readonly predatoryFocusControllers?: readonly PlayerId[];
+  /** Players whose other spells can't be countered this turn (Determined). */
+  readonly determinedNoCounterControllers?: readonly PlayerId[];
+  /** Creatures granted Paladin of Prahv's Forecast damage-lifegain watch this turn. */
+  readonly paladinOfPrahvLifeGrants?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+    readonly controller: PlayerId;
+  }[];
+  /** Creatures to sacrifice at end of combat (Stoic Ephemera). */
+  readonly stoicEphemeraEndOfCombat?: readonly {
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Face-down hands exiled by Ignorant Bliss, returned at next end step followed by a draw. */
+  readonly ignorantBlissReturns?: readonly {
+    readonly owner: PlayerId;
+    readonly oids: readonly ObjectId[];
+  }[];
+  /** Creatures put onto the battlefield by Aethermage's Touch to return to owner's hand at controller's end step. */
+  readonly aethermagesTouchReturns?: readonly {
+    readonly controller: PlayerId;
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
   /** Sources whose damage to a specific player is prevented for the rest of this turn (Auriok Replica). */
   readonly preventDamageFromSourceToPlayerThisTurn?: readonly {
     readonly sourceOid: ObjectId;
@@ -2878,6 +2913,14 @@ export interface TurnState {
   readonly manaSpentOnSpellsThisTurn?: readonly [number, number];
   /** Source permanent OIDs whose once-each-turn {0} colorless-from-hand permission was used this turn (Darksteel Monolith). */
   readonly freeColorlessSpellUsedSourceOids?: readonly ObjectId[];
+  /** Exploration Broodship: source OID:incarnation keys whose once-per-turn graveyard permanent cast was used this turn. */
+  readonly broodshipGraveyardCastUsedSourceOids?: readonly string[];
+  /** Evendo Brushrazer: number of nontoken permanents each seat sacrificed this turn. */
+  readonly nontokenPermanentsSacrificedThisTurn?: Readonly<Record<PlayerId, number>>;
+  /** Moraug, Fury of Akoum: attack counts per creature ObjectId this turn. */
+  readonly creatureAttackCountsThisTurn?: Readonly<Record<ObjectId, number>>;
+  /** Ruinous Intrusion: mana value of the last permanent exiled by a linked effect. */
+  readonly lastExiledPermanentManaValue?: number;
   /** Whether an artifact entered the battlefield under each seat's control this turn. */
   readonly artifactEnteredThisTurn?: readonly [boolean, boolean];
   /** Whether a card left each seat's graveyard this turn. */
@@ -3084,6 +3127,12 @@ export interface TurnState {
   }[];
   /** Additional combat phases queued after the current combat phase this turn (CR 500.8). */
   readonly additionalCombatPhases?: number;
+  /** Moraug, Fury of Akoum: additional combat phases queued after postcombat main phase. */
+  readonly postcombatAdditionalCombatPhases?: number;
+  /** True while executing an extra combat phase that began after postcombat main. */
+  readonly inPostcombatExtraCombat?: true;
+  /** Number of upcoming additional combat phases that untap all controlled creatures at their beginning. */
+  readonly untapCreaturesAtExtraCombatCount?: number;
   /** Exact graveyard incarnations that arrived there from the battlefield this turn. */
   readonly battlefieldToGraveyardThisTurn: readonly {
     readonly oid: ObjectId;
@@ -3220,6 +3269,20 @@ export interface TurnState {
   readonly faceUpNontokenDiesManifestControllers?: readonly PlayerId[];
   /** Vivien, Monsters' Advocate (-2): pending next creature cast search count per controller this turn. */
   readonly delayedNextCreatureCastSearch?: readonly PlayerId[];
+  /** Forth Eorlingas!: controllers who become the monarch when a creature they control deals combat damage to a player this turn. */
+  readonly combatDamageBecomeMonarchThisTurn?: readonly PlayerId[];
+  /** Arena of Glory: controllers whose next creature spell cast with red mana this turn gains haste until end of turn. */
+  readonly creatureHasteManaPending?: readonly PlayerId[];
+  /** The Sensational She-Hulk: source permanent IDs that already reflected damage this turn. */
+  readonly sheHulkReflectedThisTurn?: readonly ObjectId[];
+  /** Turn-scoped free-cast exile permissions (Ugin, Crabomination, Etali). */
+  readonly freeExileCastableThisTurn?: readonly {
+    readonly player: PlayerId;
+    readonly oid: ObjectId;
+    readonly incarnation: number;
+  }[];
+  /** Bilbo, Thief in the Night: players who may cast an artifact, instant, or sorcery from graveyard this turn (exiling instant/sorcery). */
+  readonly bilboGraveyardCastThisTurn?: readonly PlayerId[];
   readonly awaiting: AwaitKind | null;
   /** Set with `awaiting`, so the kernel knows who owes the decision. */
   readonly awaitingPlayer: PlayerId | null;

@@ -244,7 +244,9 @@ function applyModification(
                                 ? { fade: (event.fade ?? 0) + modification.count }
                                 : modification.counter === 'suspect'
                                   ? { suspect: (event.suspect ?? 0) + modification.count }
-                                  : { arrowhead: event.arrowhead + modification.count };
+                                  : modification.counter === 'stun'
+                                    ? { stun: (event.stun ?? 0) + modification.count }
+                                    : { arrowhead: event.arrowhead + modification.count };
     return { event: { ...event, ...counters }, spent: 0 };
   }
   if (modification.kind === 'entersWithCountersAndSubtype') {

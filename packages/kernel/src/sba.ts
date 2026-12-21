@@ -233,6 +233,12 @@ export function pendingLegendCollision(state: GameState): LegendCollision | null
   for (const oid of state.battlefield) {
     const current = characteristicsOf(state, oid);
     if (!current.supertypes.includes('legendary')) continue;
+    if (
+      current.cardTypes.includes('creature') &&
+      staticPlayerRuleApplies(state, current.controller, 'legendRuleDoesntApplyToControlledCreatures')
+    ) {
+      continue;
+    }
     // NUL separates the two halves because it cannot appear in a card name, so
     // no pair of controller and name can spell the same key as another pair.
     const key = `${current.controller}\u0000${current.name}`;

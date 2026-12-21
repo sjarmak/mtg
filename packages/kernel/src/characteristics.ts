@@ -586,6 +586,9 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
       if (right.quality.kind === 'multicolored' && left.quality.kind === 'multicolored') {
         return true;
       }
+      if (right.quality.kind === 'monocolored' && left.quality.kind === 'monocolored') {
+        return true;
+      }
       if (right.quality.kind === 'colorless' && left.quality.kind === 'colorless') {
         return true;
       }
@@ -2321,6 +2324,13 @@ export function conditionHolds(
     case 'beforeAttackersDeclared': {
       const step = context.state.turn.step;
       return step === 'upkeep' || step === 'draw' || step === 'precombatMain' || step === 'beginCombat';
+    }
+    case 'combatAfterBlockersDeclared': {
+      const step = context.state.turn.step;
+      return (
+        context.state.combat !== null &&
+        (step === 'declareBlockers' || step === 'combatDamage' || step === 'endCombat')
+      );
     }
     case 'kickedWithBranch': {
       const obj = lookupObject(context.state.objects, sourceOid);

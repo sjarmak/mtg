@@ -12,6 +12,7 @@ import { ActivationCostSchema } from '../ability-shape';
 import {
   CardSchema,
   adventureFaceOf,
+  prepareSpellFaceOf,
   fusedSplitSpellFaceOf,
   hasTransformBackFace,
   isLandCreature,
@@ -103,6 +104,7 @@ export function validateCardRecord(card: Card, context: CardValidationContext = 
     ...checkSaga(card),
     ...checkTransformingCreature(card, context),
     ...checkAdventure(card),
+    ...checkPrepareSpell(card),
     ...checkModalLand(card),
     ...checkModalBackFace(card),
     ...checkOracleText(card),
@@ -887,7 +889,12 @@ function checkTransformingCreature(card: Card, context: CardValidationContext): 
                 (effect.mode === 'transformSelfAtBeginningOfNextUpkeep' ||
                   effect.mode === 'removeCounterAndTransformIfZero')) ||
               (effect.kind === 'pareto44bVintageCubeAction' &&
-                effect.mode === 'cecilLoseDamageLifeMaybeTransform'),
+                effect.mode === 'cecilLoseDamageLifeMaybeTransform') ||
+              (effect.kind === 'selfTransformOrStatChangeAction' &&
+                effect.mode === 'exileAndReturnTransformed') ||
+              (effect.kind === 'pareto45bVintageCubeCloseAction' &&
+                (effect.mode === 'transformSelfFace' || effect.mode === 'exileAjaniReturnTransformed')) ||
+              (effect.kind === 'pareto45dPauperGlobalAction' && effect.mode === 'craftTransform'),
           )),
     )
   )
@@ -1007,6 +1014,15 @@ function checkAdventure(card: Card): Violation[] {
   }));
 }
 
+function checkPrepareSpell(card: Card): Violation[] {
+  const face = prepareSpellFaceOf(card);
+  if (face === null) return [];
+  return validateCardRecord(face, { adventureFace: true }).map((found) => ({
+    ...found,
+    path: found.path.length === 0 ? 'prepareSpell' : `prepareSpell.${found.path}`,
+  }));
+}
+
 function checkModalLand(card: Card): Violation[] {
   const face = modalLandFaceOf(card);
   if (face === null) return [];
@@ -1090,10 +1106,12 @@ function checkEntryReplacement(card: Card): Violation[] {
   const bloodthirst = printedEntryReplacement(card);
   if (bloodthirst?.kind === 'entersWithCounters' && bloodthirst.onlyIfOpponentDealtDamageThisTurn) {
     const entry = bloodthirst;
+    const validBloodthirstCount =
+      typeof entry.count === 'number' || entry.count.kind === 'damageDealtToOpponentsThisTurn';
     if (
       card.kind !== 'creature' ||
       entry.counter !== 'plusOnePlusOne' ||
-      typeof entry.count !== 'number' ||
+      !validBloodthirstCount ||
       entry.onlyIfPermanentLeftThisTurn !== undefined ||
       entry.onlyIfControllerAttackedThisTurn !== undefined ||
       entry.onlyIfCreatureDiedThisTurn !== undefined ||
@@ -1103,7 +1121,7 @@ function checkEntryReplacement(card: Card): Violation[] {
         violation(
           'SCHEMA_INVALID',
           'entryReplacement.onlyIfOpponentDealtDamageThisTurn',
-          'bloodthirst is a creature entering with a fixed number of +1/+1 counters',
+          'bloodthirst is a creature entering with a fixed or damageDealtToOpponentsThisTurn number of +1/+1 counters',
         ),
       );
     }

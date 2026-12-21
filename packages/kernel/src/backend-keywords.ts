@@ -165,11 +165,13 @@ function spellKeywordAbility(ability: KeywordAbility): string {
                 ? 'spells that are one or more colors'
                 : q.kind === 'multicolored'
                   ? 'multicolored'
-                  : q.kind === 'colorless'
-                    ? 'colorless'
-                    : q.kind === 'everything'
-                      ? 'everything'
-                      : `${q.cardType}s`;
+                  : q.kind === 'monocolored'
+                    ? 'monocolored'
+                    : q.kind === 'colorless'
+                      ? 'colorless'
+                      : q.kind === 'everything'
+                        ? 'everything'
+                        : `${q.cardType}s`;
       return `protection from ${phrase}`;
     }
     default:

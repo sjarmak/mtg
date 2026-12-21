@@ -107,6 +107,13 @@ function hasLinkedExilePlayPermission(
     [
       ...staticPlayerRuleInstances(state, player, 'playLandsAndCastSpellsFromLinkedExile'),
       ...staticPlayerRuleInstances(state, player, 'lookAtAndPlayCardsExiledWithSource'),
+      ...(state.turn.active === player && (state.turn.nontokenPermanentsSacrificedThisTurn?.[player] ?? 0) > 0
+        ? staticPlayerRuleInstances(
+            state,
+            player,
+            'duringYourTurnPlayLinkedExiledIfSacrificedNontokenThisTurn',
+          )
+        : []),
     ].some((instance) => {
       const source = getObject(state, instance.sourceOid);
       return (source.linkedExile ?? []).some(

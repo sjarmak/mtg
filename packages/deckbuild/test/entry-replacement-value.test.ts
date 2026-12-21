@@ -395,6 +395,14 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       why: 'Molten Sentry coin flip between 5/2 haste and 2/5 defender resolves dynamically on entry.',
     },
   ],
+  eachPlayerChoosesWarOrPeace: [
+    {
+      host: BEAR,
+      clause: { kind: 'eachPlayerChoosesWarOrPeace' },
+      worth: 0,
+      why: 'Archangel of Strife war-or-peace choice resolves dynamically on entry.',
+    },
+  ],
 };
 
 const score = (card: Card): number => evaluateCard(card, WEIGHTS).score;

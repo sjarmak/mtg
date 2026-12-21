@@ -58,6 +58,15 @@ export function canCounterStackEntry(state: GameState, oid: ObjectId, source: Ru
     return false;
   }
   if (tryObject(state, oid)?.cantBeCountered === true) return false;
+  if (state.turn.determinedNoCounterControllers?.includes(entry.controller) === true) return false;
+  if (
+    card !== null &&
+    (card.kind === 'instant' || card.kind === 'sorcery') &&
+    card.effects.some((e) => e.kind === 'pareto45aRgdCloseAction' && e.mode === 'demonfireDamage') &&
+    state.players[entry.controller].hand.length === 0
+  ) {
+    return false;
+  }
   const qualities = rulesSourceQualities(state, source);
   return !(
     qualities?.kind === 'spell' &&
