@@ -253,17 +253,11 @@ function pilloryOfTheSleepless(): Card {
   });
 }
 
-const MURDER = instant(
-  'Murder',
-  [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-  { B: 1 },
-);
+const MURDER = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+  B: 1,
+});
 
-const BOUNCE = instant(
-  'Unsummon',
-  [{ kind: 'returnToHand', target: { kind: 'targetCreature' } }],
-  { U: 1 },
-);
+const BOUNCE = instant('Unsummon', [{ kind: 'returnToHand', target: { kind: 'targetCreature' } }], { U: 1 });
 
 const COUNTER = instant('Cancel', [{ kind: 'counterSpell' }], { U: 1 });
 
@@ -837,7 +831,11 @@ describe('wave 15c Orzhov Haunt, Mourning Thrull, and Pillory of the Sleepless',
     const advanceToUpkeep = (current: ReduceResult, targetActive: 0 | 1): ReduceResult => {
       let s = current;
       for (let i = 0; i < 40; i += 1) {
-        if (s.state.turn.active === targetActive && s.state.turn.step === 'upkeep' && s.state.stack.length === 0)
+        if (
+          s.state.turn.active === targetActive &&
+          s.state.turn.step === 'upkeep' &&
+          s.state.stack.length === 0
+        )
           break;
         const actions = legalActions(s.state);
         const pass: Action | undefined =

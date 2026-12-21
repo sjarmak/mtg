@@ -27,7 +27,7 @@
  * decided by the room on the right, so the preview sits away from the pointer
  * rather than under it.
  */
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { CARD_TRIM_MM, READING_FACE_WIDTH_REM } from '@mtg/card-geometry';
 import type { Card as DslCard } from '@mtg/dsl';
@@ -229,15 +229,13 @@ export function useCardViewer<T>(): CardViewer<T> {
       document.removeEventListener('keydown', escape);
     };
   }, [reading]);
-  return {
-    reading,
-    open: (card: T): void => {
-      setReading(card);
-    },
-    close: (): void => {
-      setReading(null);
-    },
-  };
+  const open = useCallback((card: T): void => {
+    setReading(card);
+  }, []);
+  const close = useCallback((): void => {
+    setReading(null);
+  }, []);
+  return { reading, open, close };
 }
 
 /**

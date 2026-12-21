@@ -18,12 +18,20 @@ import { parseCard } from '@mtg/dsl';
 import { runHumanDraft } from '@mtg/draft-export';
 import { DraftRoute } from '../../src/routes/DraftRoute';
 import type { DraftRouteParams, DraftSetState } from '../../src/routes/DraftRoute';
-import { DRAFT_NEW_LABEL, DRAFT_RESUME_LABEL, draftResumeNote } from '../../src/routes/draft/DraftChooser';
+import {
+  DRAFT_CONFIRM_NEW_LABEL,
+  DRAFT_NEW_LABEL,
+  DRAFT_RESUME_BUTTON_LABEL,
+  DRAFT_RESUME_LABEL,
+  draftResumeNote,
+} from '../../src/routes/draft/DraftChooser';
 import { clearDraftSession, readDraftSession, writeDraftSession } from '../../src/routes/draft/draft-session';
+import { clearDraftSessionSource, writeDraftSessionSource } from '../../src/routes/play/play-library-model';
 
 afterEach(() => {
   cleanup();
   clearDraftSession();
+  clearDraftSessionSource();
 });
 
 const SET_FIXTURE = join(
@@ -115,11 +123,48 @@ describe('the Draft tab before a draft', () => {
     expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
   });
 
-  it('forgets the stored draft when a new one is started over it', () => {
+  it('forgets the stored draft only after 2-tap confirmation when starting a new one over it', () => {
     writeDraftSession(SEED, [], packIds(SEED));
     render(h(Tab, {}));
     fireEvent.click(screen.getByRole('button', { name: DRAFT_NEW_LABEL }));
+    expect(readDraftSession()).not.toBeNull();
+    const confirmBtn = screen.getByRole('button', { name: DRAFT_CONFIRM_NEW_LABEL });
+    expect(confirmBtn).toBeTruthy();
+
+    // Escape cancels without clearing the saved draft
+    const doc = (globalThis as { readonly document?: unknown }).document;
+    fireEvent.keyDown(doc as never, { key: 'Escape' });
+    expect(readDraftSession()).not.toBeNull();
+    expect(screen.getByRole('button', { name: DRAFT_NEW_LABEL })).toBeTruthy();
+
+    // 2-tap confirmation replaces the saved draft
+    fireEvent.click(screen.getByRole('button', { name: DRAFT_NEW_LABEL }));
+    fireEvent.click(screen.getByRole('button', { name: DRAFT_CONFIRM_NEW_LABEL }));
     expect(readDraftSession()).toBeNull();
+    expect(screen.getByRole('group', { name: /Draft pack 1, pick 1/ })).toBeTruthy();
+  });
+
+  it('shows a prominent Resume saved draft button even when another set is selected in the picker', () => {
+    writeDraftSession('ktk-draft-seed', ['ktk-001', 'ktk-002'], ['ktk-001', 'ktk-002', 'ktk-003']);
+    writeDraftSessionSource({ sourceStem: 'ktk', setCode: 'KTK', setName: 'Khans of Tarkir' });
+    let captured: Readonly<Record<string, string>> | null = null;
+    render(
+      h(DraftRoute, {
+        set: READY,
+        params: {},
+        onSetParams: (next) => {
+          captured = next;
+        },
+      }),
+    );
+
+    expect(screen.queryByRole('combobox', { name: DRAFT_RESUME_LABEL })).toBeNull();
+    const resumeBtn = screen.getByRole('button', { name: DRAFT_RESUME_BUTTON_LABEL });
+    fireEvent.click(resumeBtn);
+    expect(captured).toMatchObject({
+      source: 'ktk',
+      seed: 'ktk-draft-seed',
+    });
   });
 
   it('keeps the draft as it is picked, so a reload has something to continue', () => {

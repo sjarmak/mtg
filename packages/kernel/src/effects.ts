@@ -231,6 +231,7 @@ function matchesTargetKind(
   wanted: TargetKind,
   target: Target | null,
   chooser: PlayerId,
+  source?: ProtectionSource,
 ): boolean {
   if (wanted === 'noTarget') return target === null;
   if (wanted === 'triggeringCreature') {
@@ -289,6 +290,16 @@ function matchesTargetKind(
   if (wanted === 'targetExiledCardYouOwn') {
     const obj = target?.kind === 'card' ? lookupObject(state.objects, target.oid) : undefined;
     return obj !== undefined && obj.zone === 'exile' && obj.owner === chooser && obj.faceDown !== true;
+  }
+  if (wanted === 'targetExiledCardWithSource') {
+    const obj = target?.kind === 'card' ? lookupObject(state.objects, target.oid) : undefined;
+    const sourceObj = typeof source === 'string' ? lookupObject(state.objects, source) : undefined;
+    if (obj === undefined || obj.zone !== 'exile' || obj.faceDown === true || sourceObj === undefined) {
+      return false;
+    }
+    return (sourceObj.linkedExile ?? []).some(
+      (ref) => ref.oid === obj.oid && obj.linkedExileId === ref.linkId,
+    );
   }
   if (target === null || target.kind === 'spell') return false;
   const legalCreature =
@@ -552,6 +563,19 @@ function isLegalSingleObject(
   chosenX?: number | null,
 ): boolean {
   if (effect.kind === 'setTargetPlayerLifeToHalfStarting' && target === null) return true;
+  if (effect.kind === 'putOnLibraryFromTop' && effect.spellOrNonlandPermanent === true) {
+    if (target?.kind === 'spell') {
+      return state.stack.some((entry) => entry.oid === target.oid && entry.ability === null);
+    }
+    if (target?.kind === 'permanent') {
+      return (
+        isOnBattlefield(state, target.oid) &&
+        !hasCardType(state, target.oid, 'land') &&
+        (source === undefined || canBeTargetedBy(state, target.oid, source, chooser))
+      );
+    }
+    return false;
+  }
   if (effect.kind === 'exileTarget' && effect.creatureBattlefieldOrGraveyard === true) {
     if (target?.kind === 'permanent') {
       return (
@@ -594,6 +618,14 @@ function isLegalSingleObject(
   ) {
     return false;
   }
+  if (
+    effect.kind === 'wave22CommanderAction' &&
+    effect.mode === 'putExiledWithSourceMvXIntoGraveyardAndGainLife' &&
+    target?.kind === 'card'
+  ) {
+    const obj = tryObject(state, target.oid);
+    if (obj === undefined || cardManaValue(obj.card) !== (chosenX ?? 0)) return false;
+  }
   return isLegalTargetSpec(state, effect.target, target, chooser, source, chosenX);
 }
 
@@ -606,7 +638,7 @@ function isLegalTargetSpec(
   source?: ProtectionSource,
   chosenX?: number | null,
 ): boolean {
-  if (!matchesTargetKind(state, spec.kind, target, chooser)) return false;
+  if (!matchesTargetKind(state, spec.kind, target, chooser, source)) return false;
   if (target?.kind === 'card' && !canGraveyardCardsBeTargeted(state)) return false;
   if (
     spec.excludeSource === true &&
@@ -659,7 +691,7 @@ function isLegalTargetSpec(
       return false;
     if (
       target?.kind === 'card' &&
-      !(spec.kind === 'targetExiledCardYouOwn'
+      !(spec.kind === 'targetExiledCardYouOwn' || spec.kind === 'targetExiledCardWithSource'
         ? publicZoneCardSatisfiesFilter(state, target.oid, filter, 'exile')
         : graveyardCardSatisfiesFilter(state, target.oid, filter))
     )
@@ -2004,6 +2036,8 @@ interface ApplyContext {
   /** Earlier creature target retained when a later scoped cohort excludes it. */
   readonly referentOid?: ObjectId;
   readonly triggeringCreature?: ObjectId;
+  readonly triggeringCreatureIncarnation?: number;
+  readonly triggeringCreatureWasToken?: true;
   readonly triggeringPlayer?: PlayerId;
   /**
    * Surviving members of a plural target slot. `undefined` for every ordinary
@@ -8145,6 +8179,8 @@ export function applyEffect(
   sourceChosenPermanentIncarnation?: number,
   triggeringStackOid?: ObjectId,
   paidDiscardSubtypes?: readonly string[],
+  triggeringCreatureIncarnation?: number,
+  triggeringCreatureWasToken?: true,
 ): Trace {
   effect = withInsteadApplied(trace, sourceOid, controller, effect, target);
   if (
@@ -8190,6 +8226,8 @@ export function applyEffect(
     ...(referentPlayer !== undefined ? { referentPlayer } : {}),
     ...(referentOid !== undefined ? { referentOid } : {}),
     ...(triggeringCreature !== undefined ? { triggeringCreature } : {}),
+    ...(triggeringCreatureIncarnation !== undefined ? { triggeringCreatureIncarnation } : {}),
+    ...(triggeringCreatureWasToken === true ? { triggeringCreatureWasToken } : {}),
     ...(triggeringPlayer !== undefined ? { triggeringPlayer } : {}),
     ...(sourceLinkedExile !== undefined ? { sourceLinkedExile } : {}),
     ...(sourceBattlefieldIncarnation !== undefined ? { sourceBattlefieldIncarnation } : {}),
@@ -8364,6 +8402,7 @@ export function resolveDrawCalls(
   referentPower?: number,
   referentManaValue?: number,
   paidRevealManaValue?: number,
+  triggeringDamageAmount?: number,
 ): readonly { readonly player: PlayerId; readonly count: number }[] {
   const amount = effect.count;
   let count: number;
@@ -8438,6 +8477,10 @@ export function resolveDrawCalls(
     if (paidRevealManaValue === undefined)
       throw new Error('paid-reveal-mana-value amount resolved without retained cost value');
     count = 'negative' in amount ? -paidRevealManaValue : paidRevealManaValue;
+  } else if (!isLiteralAmount(amount) && amount.kind === 'triggeringDamageAmount') {
+    if (triggeringDamageAmount === undefined)
+      throw new Error('triggering-damage amount resolved without retained damage value');
+    count = triggeringDamageAmount;
   } else {
     count = evaluateAmount(trace, amount, since, controller, before, sourceOid, target);
   }

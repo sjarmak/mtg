@@ -163,16 +163,15 @@ describe('one human drafts with seven bots', () => {
     }
 
     expect(screen.getByText(/Draft finished/i)).toBeTruthy();
-    // Every pick went to the main deck, so the builder opens on all of them
-    // (issue 343); the suggestion is the explicit action that trims it.
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
+    // An unsplit draft opens directly with a legal 40-card suggested deck
+    // and remaining cards in Sideboard, matching Sealed.
     let play = screen.getByRole('button', { name: 'Play drafted deck' });
     for (
       let guard = 0;
       guard < 36 && (play as unknown as ElementLike).getAttribute('disabled') !== null;
       guard += 1
     ) {
-      const sideboard = screen.getByRole('group', { name: 'Drafted pool' }) as unknown as ElementLike;
+      const sideboard = screen.getByRole('group', { name: 'Sideboard' }) as unknown as ElementLike;
       const choice = sideboard.querySelector('button');
       if (choice === null) throw new Error('the drafted pool ran out before the deck became legal');
       fireEvent.click(choice as never);

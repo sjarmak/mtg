@@ -193,8 +193,8 @@ export const CAST_CSS = `
   margin: 0; padding: 0; list-style: none;
   font-size: var(--mtg-text-xs); color: var(--mtg-ink-faint);
 }
-.mtg-cast__controls { display: flex; gap: var(--mtg-space-1); }
-.mtg-cast__controls > .mtg-btn { flex: 1 1 auto; }
+.mtg-cast__controls { display: flex; flex-wrap: wrap; gap: var(--mtg-space-1); }
+.mtg-cast__controls > .mtg-btn { flex: 1 1 auto; white-space: normal; text-align: center; }
 
 .mtg-board__lanes > .mtg-hand-choice {
   position: static; width: auto; max-height: none; min-width: 0;

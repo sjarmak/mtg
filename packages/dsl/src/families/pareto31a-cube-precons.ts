@@ -101,8 +101,8 @@ export const pareto31aCubePreconsFamily = [
       kind: z.literal('lookAtTopOfTargetPlayersLibraryMayPutOnBottom'),
       target: TargetSpecSchema,
     }),
-    render: () =>
-      "Look at the top card of target player's library. You may put that card on the bottom of that player's library.",
+    render: (effect, ctx) =>
+      `Look at the top card of ${ctx.who(effect.target)}'s library. You may put that card on the bottom of that player's library.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetPlayer', 'targetOpponent'],

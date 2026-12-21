@@ -26,6 +26,7 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState } from
 import type { ReactElement } from 'react';
 import type { Card } from '@mtg/dsl';
 import type { PreconFile } from '@mtg/deckbuild';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
 import { dealDeckMatch } from './deal';
@@ -99,6 +100,7 @@ export interface PreconGameProps {
   readonly onSelect?: (selection: PreconSelection) => void;
   readonly artFor?: PositionArt;
   readonly note?: string;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
   /** Lets the setup switch disappear once this child becomes a table. */
   readonly onPlayingChange?: (playing: boolean) => void;
   /**
@@ -141,14 +143,23 @@ function preconMatch(
   seed: string,
   selected: OpponentKind,
   reopening: boolean,
+  quickEmblems?: readonly QuickFormatEmblem[],
 ): PreconMatch {
   const key = localCheckpointKey(set, yours.id, theirs.id, seed);
   const rebuild = (read: { readonly strong: boolean }) =>
-    dealDeckMatch(yours, theirs, { seed, opponent: read.strong ? 'strong' : 'greedy' }).config;
+    dealDeckMatch(yours, theirs, {
+      seed,
+      opponent: read.strong ? 'strong' : 'greedy',
+      ...(quickEmblems === undefined ? {} : { quickEmblems }),
+    }).config;
   const saved = readCheckpoint(key, seed, rebuild);
   const opponent = saved === null ? selected : saved.strong ? 'strong' : 'greedy';
   return {
-    config: dealDeckMatch(yours, theirs, { seed, opponent }).config,
+    config: dealDeckMatch(yours, theirs, {
+      seed,
+      opponent,
+      ...(quickEmblems === undefined ? {} : { quickEmblems }),
+    }).config,
     key,
     saved,
     // A link that names its seed expects the game it saved.
@@ -186,7 +197,15 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const yours = props.deckId === undefined ? undefined : deckOr(decks, props.deckId, 0);
     const theirs = props.opponentDeckId === undefined ? undefined : deckOr(decks, props.opponentDeckId, 1);
     if (yours === undefined || theirs === undefined) return null;
-    return preconMatch(props.file.setCode, yours, theirs, seed, opponent.kind, props.seed !== undefined);
+    return preconMatch(
+      props.file.setCode,
+      yours,
+      theirs,
+      seed,
+      opponent.kind,
+      props.seed !== undefined,
+      props.quickEmblems,
+    );
   });
   // First press of Reshuffle arms it, second deals. See `precon-strip.ts`: the
   // game on screen is somebody's afternoon and there is no undo across a deal.
@@ -217,7 +236,9 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const theirs = deckOr(decks, opponentDeckId, 1);
     const next = props.seed ?? newSeed('lab/precon');
     setSeed(next);
-    setPlaying(preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false));
+    setPlaying(
+      preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false, props.quickEmblems),
+    );
     props.onPlayingChange?.(true);
     props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
   }, [props, decks, yourDeckId, opponentDeckId, opponent.kind]);
@@ -228,7 +249,9 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     const theirs = deckOr(decks, opponentDeckId, 1);
     setSeed(next);
     setArmed(false);
-    setPlaying(preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false));
+    setPlaying(
+      preconMatch(props.file.setCode, yours, theirs, next, opponent.kind, false, props.quickEmblems),
+    );
     props.onSelect?.({ deck: yours.id, against: theirs.id, seed: next });
   }, [props, decks, yourDeckId, opponentDeckId, opponent.kind]);
 
@@ -324,6 +347,7 @@ export function PreconGame(props: PreconGameProps): ReactElement {
     onChooseYours: setYourDeckId,
     onChooseTheirs: setOpponentDeckId,
     onPlay,
+    ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
     ...(props.source === undefined ? {} : { source: props.source }),
     ...(props.note === undefined ? {} : { note: props.note }),
   });

@@ -149,8 +149,12 @@ export const wave20iOriLimitedExecution = {
         })
         .sort(
           (a, b) =>
-            cardManaValue(tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] }) -
-            cardManaValue(tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] }),
+            cardManaValue(
+              tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ) -
+            cardManaValue(
+              tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ),
         );
       const chosen = new Set<ObjectId>();
       for (const oid of eligible) {
@@ -246,8 +250,12 @@ export const wave20iOriLimitedExecution = {
         })
         .sort(
           (a, b) =>
-            cardManaValue(tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] }) -
-            cardManaValue(tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] }),
+            cardManaValue(
+              tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ) -
+            cardManaValue(
+              tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ),
         );
       const taken = new Set(matching.slice(0, limit));
       for (const oid of oids) {
@@ -273,8 +281,12 @@ export const wave20iOriLimitedExecution = {
       if (shouldChoose) {
         const best = [...matching].sort(
           (a, b) =>
-            cardManaValue(tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] }) -
-            cardManaValue(tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] }),
+            cardManaValue(
+              tryObject(current.state, b)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ) -
+            cardManaValue(
+              tryObject(current.state, a)!.card as { manaCost?: Parameters<typeof manaValue>[0] },
+            ),
         )[0]!;
         const moved = moveObject(current, best, 'graveyard');
         return emit(moved, { type: 'cardsDiscarded', player: opp, oids: [best] });
@@ -298,7 +310,8 @@ export const wave20iOriLimitedExecution = {
     apply: (effect, ctx) => {
       const opp = opponentOf(ctx.controller);
       const controlsSubtype = ctx.trace.state.battlefield.some(
-        (oid) => controllerOf(ctx.trace.state, oid) === opp && hasSubtype(ctx.trace.state, oid, effect.subtype),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === opp && hasSubtype(ctx.trace.state, oid, effect.subtype),
       );
       return controlsSubtype ? ctx.trace : loseLife(ctx.trace, opp, effect.amount);
     },
@@ -487,9 +500,14 @@ export const wave20iOriLimitedExecution = {
               const pb = cb?.kind === 'creature' ? cb.power : 0;
               return pb - pa;
             });
-          const nonCreatures = window.filter((oid) => tryObject(current.state, oid)?.card.kind !== 'creature');
+          const nonCreatures = window.filter(
+            (oid) => tryObject(current.state, oid)?.card.kind !== 'creature',
+          );
           const newLib = [...creatures, ...rest, ...nonCreatures];
-          const players = [...current.state.players] as [typeof current.state.players[0], typeof current.state.players[1]];
+          const players = [...current.state.players] as [
+            (typeof current.state.players)[0],
+            (typeof current.state.players)[1],
+          ];
           players[ctx.controller] = { ...players[ctx.controller], library: newLib };
           current = withState(current, { ...current.state, players });
         }

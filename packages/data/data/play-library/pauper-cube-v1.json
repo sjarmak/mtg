@@ -471,25 +471,13 @@
     "Giant's Boulder"
   ],
   "nativeReport": {
-    "compiled": 169,
-    "uncompiledInCatalog": 14,
+    "compiled": 178,
+    "uncompiledInCatalog": 5,
     "absentFromCatalog": 267,
     "total": 450,
     "topBlockers": [
       {
-        "blocker": "clause: Another target creature you control gets +2/+0 and gains trample until end of turn.",
-        "count": 1
-      },
-      {
-        "blocker": "clause: Channel — {2}{G}, Discard this card: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
-        "count": 1
-      },
-      {
         "blocker": "clause: Each player who controls a permanent named Bonder's Ornament draws a card.",
-        "count": 1
-      },
-      {
-        "blocker": "clause: If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.",
         "count": 1
       },
       {
@@ -505,35 +493,11 @@
         "count": 1
       },
       {
-        "blocker": "clause: Sulfurous Blast deals 2 damage to each creature and each player.",
-        "count": 1
-      },
-      {
-        "blocker": "clause: Target creature you control deals damage equal to its power to target creature you don't control.",
-        "count": 1
-      },
-      {
         "blocker": "clause: Target permanent you control gains hexproof and indestructible until end of turn.",
         "count": 1
       },
       {
-        "blocker": "clause: Then that player or that permanent's controller may pay {R}{R}.",
-        "count": 1
-      },
-      {
         "blocker": "clause: When this artifact enters or leaves the battlefield, draw a card.",
-        "count": 1
-      },
-      {
-        "blocker": "clause: Will of the council — When this creature enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
-        "count": 1
-      },
-      {
-        "blocker": "clause: You may sacrifice two Mountains rather than pay this spell's mana cost.",
-        "count": 1
-      },
-      {
-        "blocker": "trigger.event",
         "count": 1
       }
     ]

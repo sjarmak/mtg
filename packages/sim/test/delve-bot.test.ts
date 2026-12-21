@@ -6,14 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { basicLand, parseCard, type Card } from '@mtg/dsl';
-import {
-  getObject,
-  observeState,
-  pendingDecision,
-  scenario,
-  simpleAgent,
-  type AgentView,
-} from '@mtg/kernel';
+import { getObject, observeState, pendingDecision, scenario, simpleAgent, type AgentView } from '@mtg/kernel';
 import { DEFAULT_GREEDY_CONFIG } from '../src/config';
 import { chooseCast } from '../src/policies/cast';
 

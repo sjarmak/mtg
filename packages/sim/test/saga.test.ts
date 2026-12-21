@@ -75,7 +75,11 @@ describe('sim bots playing Sagas', () => {
     const decision = pendingDecision(start.state);
     if (decision === null) throw new Error('expected decision');
     const action = decideGreedy(
-      { state: observeState(start.state, decision.player, 'test/saga.test.ts'), player: decision.player, decision },
+      {
+        state: observeState(start.state, decision.player, 'test/saga.test.ts'),
+        player: decision.player,
+        decision,
+      },
       DEFAULT_GREEDY_CONFIG,
     );
     expect(validateAction(start.state, action)).toBeNull();
@@ -101,7 +105,11 @@ describe('sim bots playing Sagas', () => {
       const decision = pendingDecision(state);
       if (decision === null) break;
       const action = decideGreedy(
-        { state: observeState(state, decision.player, 'test/saga.test.ts'), player: decision.player, decision },
+        {
+          state: observeState(state, decision.player, 'test/saga.test.ts'),
+          player: decision.player,
+          decision,
+        },
         DEFAULT_GREEDY_CONFIG,
       );
       const next = reduce(state, action);

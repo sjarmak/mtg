@@ -33,7 +33,10 @@ export const wave20eXlnForge = {
     counterSpellOrAbilityTargetingYouOrControlledCreature: { '': 'kind' },
     returnOneOfEachSubtypeFromGraveyard: { '': 'kind subtypes' },
     drawDiscardRandomCountersIfSharedType: { '': 'kind drawCount discardCount counterCount' },
-    putXCountersAndAnimateLand: { '': 'kind subtype basePower baseToughness keyword target', target: TARGET_SHAPE },
+    putXCountersAndAnimateLand: {
+      '': 'kind subtype basePower baseToughness keyword target',
+      target: TARGET_SHAPE,
+    },
     revealTopByDamagePutSubtypeCreatures: { '': 'kind subtype' },
     exileUntilSourceLeavesMayCastAnyMana: { '': 'kind target', target: TARGET_SHAPE },
     mayDiscardToUntapSelf: { '': 'kind printedSourceReference' },
@@ -86,7 +89,9 @@ export const wave20eXlnForge = {
     pumpWithPlaneswalkerSubtypeBonus: unmapped('pumpWithPlaneswalkerSubtypeBonus'),
     surveilThenMayTransformIfGraveyardAtLeast: unmapped('surveilThenMayTransformIfGraveyardAtLeast'),
     putCounterThenTransformIfAtLeast: unmapped('putCounterThenTransformIfAtLeast'),
-    scheduleExileReturnSelfTransformedAtEndOfCombat: unmapped('scheduleExileReturnSelfTransformedAtEndOfCombat'),
+    scheduleExileReturnSelfTransformedAtEndOfCombat: unmapped(
+      'scheduleExileReturnSelfTransformedAtEndOfCombat',
+    ),
     untapAndRemoveFromCombat: unmapped('untapAndRemoveFromCombat'),
     addManaAndCopyNextInstantOrSorcery: unmapped('addManaAndCopyNextInstantOrSorcery'),
   },

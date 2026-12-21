@@ -577,7 +577,10 @@ describe('JOU | Green-Blue Tempo unlocker: Thassa, God of the Sea', () => {
         { card: BLUE_DEVOTION_THREE, controller: 0 },
         { card: WHITE_CREATURE, controller: 1 },
       ],
-      libraries: [[ISLAND, MOUNTAIN, PLAINS], [PLAINS, PLAINS]],
+      libraries: [
+        [ISLAND, MOUNTAIN, PLAINS],
+        [PLAINS, PLAINS],
+      ],
     }).state;
 
     // Pass through player 1's end step into player 0's upkeep -> Thassa's upkeep scry 1 trigger fires!

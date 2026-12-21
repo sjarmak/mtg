@@ -36,6 +36,7 @@ import type { ManaPoolView, PlayerStatusProps } from '../../board/PlayerStatus';
 import type { StackItem } from '../../board/StackZone';
 import { stackModeLabel } from '../../board/stack-mode';
 import type { CardArt } from '../../card/ArtSlot';
+import { resolveCardArt } from '../../lab/art-manifest';
 import { copyNumbers } from '../play/art-copies';
 import type { PositionArt } from '../play/position';
 import { seatPossessive } from '../../seat';
@@ -61,7 +62,11 @@ type ArtOf = (oid: string, card: Card) => CardArt | null;
 function artLookup(game: ReplayGameLog, artFor: PositionArt): ArtOf {
   if (artFor === null) return () => null;
   const copies = copyNumbers([...game.objects].map(([oid, object]) => ({ oid, cardId: object.card.id })));
-  return (oid, card) => artFor(card, copies.get(oid) ?? 0);
+  return (oid, card) => {
+    const objectCard = cardOf(game, oid);
+    const companionCard = objectCard !== null && objectCard.name !== card.name ? objectCard : undefined;
+    return resolveCardArt(artFor, card, copies.get(oid) ?? 0, companionCard);
+  };
 }
 
 interface Keyed<T> {
@@ -221,7 +226,12 @@ function seatSide(
  * (`../../board/StackZone.ts`) a field of its own, which is what lets the row
  * lay them out separately and a screen reader read them as two sentences.
  */
-function stackItems(game: ReplayGameLog, snapshot: LogSnapshot, names: ReplayNames): readonly StackItem[] {
+function stackItems(
+  game: ReplayGameLog,
+  snapshot: LogSnapshot,
+  names: ReplayNames,
+  artOf: ArtOf,
+): readonly StackItem[] {
   const items: StackItem[] = [];
   for (const entry of snapshot.stack) {
     const emblem = entry.sourceEmblem;
@@ -230,7 +240,7 @@ function stackItems(game: ReplayGameLog, snapshot: LogSnapshot, names: ReplayNam
       emblem !== undefined
         ? { card: null, emblem: { id: emblem.id, name: emblem.name }, ability: true as const }
         : card !== null
-          ? { card }
+          ? { card, art: artOf(entry.source ?? entry.card, card) }
           : null;
     if (face === null) continue;
     const targets = entry.targets
@@ -280,7 +290,7 @@ export function boardFrame(
   return {
     you: seatSide(game, snapshot, 0, active, priority, names, artOf),
     opponent: seatSide(game, snapshot, 1, active, priority, names, artOf),
-    stack: { entries: stackItems(game, snapshot, names) },
+    stack: { entries: stackItems(game, snapshot, names, artOf) },
   };
 }
 

@@ -133,8 +133,7 @@ export const graveyardLibraryActionsFamily = [
       kind: z.literal('exileUpToFromSingleGraveyard'),
       count: z.int().min(1).max(10),
     }),
-    render: (effect) =>
-      `Exile up to ${numberWord(effect.count)} target cards from a single graveyard.`,
+    render: (effect) => `Exile up to ${numberWord(effect.count)} target cards from a single graveyard.`,
     rules: {
       generatableTargets: [],
       checkParams: () => [],
@@ -168,7 +167,9 @@ export const graveyardLibraryActionsFamily = [
     }),
     render: (effect, ctx) => {
       const subject =
-        effect.spellOrNonlandPermanent === true ? 'target spell or nonland permanent' : ctx.who(effect.target);
+        effect.spellOrNonlandPermanent === true
+          ? 'target spell or nonland permanent'
+          : ctx.who(effect.target);
       return `Put ${subject} into its owner's library ${positionWord(effect.positionFromTop)} from the top.`;
     },
     rules: {

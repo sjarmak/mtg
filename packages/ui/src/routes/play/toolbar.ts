@@ -36,8 +36,9 @@
  */
 import { createElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import type { AutoPassSettings, BeatSet, Step, YieldBoundary } from '@mtg/kernel';
+import type { AutoPassSettings, BeatSet, QuickFormatEmblem, Step, YieldBoundary } from '@mtg/kernel';
 import { PhaseBar } from './PhaseBar';
+import { QuickEmblemHud } from './quick-emblems';
 import { TurnStops } from './TurnStops';
 import type { IgnoredCard } from './ignored-cards';
 import type { TriggerYield } from './trigger-yields';
@@ -104,6 +105,8 @@ export interface StepBarInput {
    * layout already places them.
    */
   readonly tail?: ReactNode;
+  /** Active Quick Format Emblems shown in the step bar HUD when enabled. */
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 /** What game details draw beside the ask, once the turn text has left them. */
@@ -121,6 +124,8 @@ export interface PlayDetailsInput {
   readonly choicesMade: number;
   /** Whether the step bar is drawn, which is where the turn text lives when it is. */
   readonly stepsDrawn: boolean;
+  /** Active Quick Format Emblems shown when the step bar is absent (e.g. finished game). */
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 /**
@@ -160,6 +165,9 @@ export function stepBar(input: StepBarInput): ReactElement | null {
     ...(input.onBeats === undefined ? {} : { onBeats: input.onBeats }),
     ...(input.pace === undefined ? {} : { pace: input.pace }),
     ...(input.onPace === undefined ? {} : { onPace: input.onPace }),
+    ...(input.quickEmblems === undefined || input.quickEmblems.length === 0
+      ? {}
+      : { quickEmblems: input.quickEmblems }),
   });
 }
 
@@ -179,6 +187,9 @@ export function playDetails(input: PlayDetailsInput): ReactElement {
     'div',
     { className: 'mtg-play-meta' },
     input.stepsDrawn ? null : createElement('span', { className: 'mtg-badge' }, input.stepText),
+    !input.stepsDrawn && input.quickEmblems !== undefined && input.quickEmblems.length > 0
+      ? createElement(QuickEmblemHud, { emblems: input.quickEmblems })
+      : null,
     createElement('span', { className: 'mtg-page-note' }, `${String(input.choicesMade)} choices made`),
   );
 }

@@ -112,7 +112,8 @@ export const gtcRareEffectsExecution = {
           if (targetOid !== undefined) {
             const beforeZone = tryObject(current.state, targetOid)?.zone;
             current = destroyPermanent(current, targetOid, 'destroyEffect');
-            const destroyed = beforeZone === 'battlefield' && tryObject(current.state, targetOid)?.zone !== 'battlefield';
+            const destroyed =
+              beforeZone === 'battlefield' && tryObject(current.state, targetOid)?.zone !== 'battlefield';
             if (destroyed) {
               const forestOid = current.state.players[ctx.controller].library.find((oid) => {
                 const obj = tryObject(current.state, oid);
@@ -128,7 +129,10 @@ export const gtcRareEffectsExecution = {
                   tapped: true,
                 });
               }
-              const [shuffled, rng] = shuffle(current.state.players[ctx.controller].library, current.state.rng);
+              const [shuffled, rng] = shuffle(
+                current.state.players[ctx.controller].library,
+                current.state.rng,
+              );
               current = emit(
                 withState(
                   current,
@@ -153,7 +157,9 @@ export const gtcRareEffectsExecution = {
       const sourceObj = tryObject(ctx.trace.state, ctx.sourceOid);
       if (targetOid === null || sourceObj?.zone !== 'battlefield') return ctx.trace;
       const keepAbility = sourceObj.card.abilities.find(
-        (ab) => ab.kind === 'activated' && ab.effects.some((e) => e.kind === 'becomeCopyOfTargetLandKeepingAbility'),
+        (ab) =>
+          ab.kind === 'activated' &&
+          ab.effects.some((e) => e.kind === 'becomeCopyOfTargetLandKeepingAbility'),
       );
       const id = continuousEffectId(ctx.trace.state.nextId);
       const copy: ContinuousEffect = {
@@ -315,14 +321,20 @@ export const gtcRareEffectsExecution = {
       if (topOid === undefined) return ctx.trace;
       const obj = tryObject(ctx.trace.state, topOid);
       if (obj === undefined || !printedCardTypes(obj.card).includes(effect.cardType)) return ctx.trace;
-      const revealed = emit(ctx.trace, { type: 'libraryTopRevealed', player: ctx.controller, oids: [topOid] });
+      const revealed = emit(ctx.trace, {
+        type: 'libraryTopRevealed',
+        player: ctx.controller,
+        oids: [topOid],
+      });
       return moveObject(revealed, topOid, 'hand');
     },
   },
   counterSpellUnlessPaysGreatestPower: {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
-      const topSpell = [...ctx.trace.state.stack].reverse().find((e) => e.ability === null && e.oid !== ctx.sourceOid);
+      const topSpell = [...ctx.trace.state.stack]
+        .reverse()
+        .find((e) => e.ability === null && e.oid !== ctx.sourceOid);
       if (topSpell === undefined) return ctx.trace;
       let maxPower = 0;
       for (const c of creaturesControlledBy(ctx.trace.state, ctx.controller)) {
@@ -416,7 +428,8 @@ export const gtcRareEffectsExecution = {
     apply: (_effect, ctx) => {
       const victim = ctx.triggeringPlayer ?? opponentOf(ctx.controller);
       const artifacts = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === victim && hasCardType(ctx.trace.state, oid, 'artifact'),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === victim && hasCardType(ctx.trace.state, oid, 'artifact'),
       );
       if (artifacts.length === 0) return ctx.trace;
       let nextId = ctx.trace.state.nextId;
@@ -668,7 +681,10 @@ export const gtcRareEffectsExecution = {
       let current = emit(
         withState(
           ctx.trace,
-          updatePlayer({ ...ctx.trace.state, rng }, ctx.controller, (seat) => ({ ...seat, library: shuffled })),
+          updatePlayer({ ...ctx.trace.state, rng }, ctx.controller, (seat) => ({
+            ...seat,
+            library: shuffled,
+          })),
         ),
         { type: 'libraryShuffled', player: ctx.controller, cards: shuffled.length },
       );
@@ -776,4 +792,3 @@ export const gtcRareEffectsExecution = {
   readonly controllerSacrificesSourceAndDraws: EffectExecution<'controllerSacrificesSourceAndDraws'>;
   readonly enchantedLandControllerAddsAnyColorMana: EffectExecution<'enchantedLandControllerAddsAnyColorMana'>;
 };
-

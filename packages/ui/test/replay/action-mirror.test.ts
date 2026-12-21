@@ -710,8 +710,7 @@ describe('the log schema mirrors the kernel action', () => {
     expect(opening?.seats[1].landStation).toHaveLength(10);
     const stationMoves = recorded.steps.flatMap((step) =>
       step.events.filter(
-        (event) =>
-          event.type === 'zoneChanged' && event.from === 'landStation' && event.to === 'battlefield',
+        (event) => event.type === 'zoneChanged' && event.from === 'landStation' && event.to === 'battlefield',
       ),
     );
     expect(stationMoves.length).toBeGreaterThan(0);

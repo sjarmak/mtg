@@ -175,7 +175,8 @@ export const graveyardLibraryActionsExecution = {
       const current = drawCards(ctx.trace, ctx.controller, effect.drawCount);
       const hand = playerOf(current.state, ctx.controller).hand;
       const controlledLands = current.state.battlefield.filter(
-        (oid) => controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'land'),
+        (oid) =>
+          controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'land'),
       );
       if (controlledLands.length > 0 && hand.length > 0) {
         return moveObject(current, controlledLands[0]!, 'hand');

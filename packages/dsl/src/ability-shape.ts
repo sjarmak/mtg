@@ -412,6 +412,8 @@ export const ActivationCostSchema = z.strictObject({
   discardMatching: DiscardMatchingCostSchema.optional(),
   /** CR 602.2b / Kozilek, the Great Distortion: discard a card with mana value X as an activation cost. */
   discardCardWithManaValueX: z.literal(true).optional(),
+  /** CR 602.2b / 701.8: discard X cards as an activation cost, binding X. */
+  discardX: z.literal(true).optional(),
   /** Counters removed from the source before the ability reaches the stack. */
   removeCounter: RemoveCounterCostSchema.optional(),
   /** CR 118.3 / 122: remove all counters of this kind from the source as an activation cost (0 is legal). */
@@ -433,7 +435,7 @@ export const ActivationCostSchema = z.strictObject({
   /** Put counters of this kind on the source permanent as an activation cost (e.g. Wall of Roots). */
   putCounterOnSelf: z
     .strictObject({
-      counter: z.enum(['minusZeroMinusOne', 'minusOneMinusOne', 'plusOnePlusOne', 'verse']),
+      counter: z.enum(['minusZeroMinusOne', 'minusOneMinusOne', 'plusOnePlusOne', 'verse', 'blood', 'page']),
       count: z.int().min(1).max(6),
     })
     .optional(),
@@ -579,6 +581,7 @@ export const ModelActivationCostSchema = ActivationCostSchema.omit({
   discardFilter: true,
   discardMatching: true,
   discardCardWithManaValueX: true,
+  discardX: true,
   exileFromGraveyard: true,
   removeCounter: true,
   removeAllCounters: true,
@@ -631,6 +634,7 @@ export const MechanicModelActivationCostSchema = ActivationCostSchema.omit({
   discardFilter: true,
   discardMatching: true,
   discardCardWithManaValueX: true,
+  discardX: true,
   exileFromGraveyard: true,
   removeCounter: true,
   removeAllCounters: true,
@@ -1086,6 +1090,36 @@ export const ProtectionFromChosenColorModificationSchema = z.strictObject({
   kind: z.literal('protectionFromChosenColor'),
 });
 
+/** CR 613.4c: live dynamic self P/T modifier (Death's Shadow, Omnath). */
+export const DynamicSelfStatBonusModificationSchema = z.strictObject({
+  kind: z.literal('dynamicSelfStatBonus'),
+  basis: z.enum(['minusControllerLife', 'unspentGreenMana', 'controlledColors']),
+});
+
+/** CR 613 / Gideon Blackblade: during your turn, this permanent is a P/T subtype(s) creature with keyword(s) that's still its printed type. */
+export const AnimateSelfDuringYourTurnModificationSchema = z.strictObject({
+  kind: z.literal('animateSelfDuringYourTurn'),
+  power: z.int().min(0).max(20),
+  toughness: z.int().min(0).max(20),
+  subtypes: z
+    .array(z.string().regex(/^[A-Z][a-z]+$/u))
+    .min(1)
+    .max(3),
+  keywords: z.array(GrantableKeywordSchema).max(4),
+  stillPlaneswalker: z.literal(true).optional(),
+});
+
+/** CR 615 / Gideon Blackblade: prevent all damage that would be dealt to this permanent during your turn. */
+export const PreventAllDamageToSelfDuringYourTurnModificationSchema = z.strictObject({
+  kind: z.literal('preventAllDamageToSelfDuringYourTurn'),
+});
+
+/** CR 613.4b / Duplicant: as long as a card exiled with this creature is a creature card, has its P/T and creature types while keeping a subtype. */
+export const CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema = z.strictObject({
+  kind: z.literal('copyLinkedExileCreatureStatsAndTypesKeepingSubtype'),
+  subtype: z.string().regex(/^[A-Z][a-z]+$/u),
+});
+
 export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
   StatBonusModificationSchema,
   GrantAnyKeywordModificationSchema,
@@ -1117,6 +1151,9 @@ export const LayeredStaticModificationSchema = z.discriminatedUnion('kind', [
   StatBonusOfChosenColorModificationSchema,
   EachLegendaryCreatureGetsBonusPerOtherModificationSchema,
   ProtectionFromChosenColorModificationSchema,
+  DynamicSelfStatBonusModificationSchema,
+  AnimateSelfDuringYourTurnModificationSchema,
+  CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema,
 ]);
 
 export type LayeredStaticModification = z.infer<typeof LayeredStaticModificationSchema>;
@@ -1701,10 +1738,11 @@ export const AddDamageFromControlledSourcesModificationSchema = z.strictObject({
   excludeSelf: z.literal(true).optional(),
 });
 
-/** CR 509.1b: this creature can't block creatures with power `maxPower` or less. */
+/** CR 509.1b: this creature can't block creatures with power `maxPower` or less (or `atLeast`: or greater). */
 const CantBlockWithPowerAtMostModificationSchema = z.strictObject({
   kind: z.literal('cantBlockWithPowerAtMost'),
   maxPower: z.int().min(0).max(20),
+  atLeast: z.literal(true).optional(),
 });
 
 /** Prevent all damage to the source, then remove up to that many named counters. */
@@ -2153,6 +2191,10 @@ export const StaticModificationSchema = z.discriminatedUnion('kind', [
   PreventDamageFromBlockedCreaturesModificationSchema,
   RedirectAllDamageFromControllerToSelfModificationSchema,
   ExileNoncastNontokenCreaturesModificationSchema,
+  DynamicSelfStatBonusModificationSchema,
+  AnimateSelfDuringYourTurnModificationSchema,
+  PreventAllDamageToSelfDuringYourTurnModificationSchema,
+  CopyLinkedExileCreatureStatsAndTypesKeepingSubtypeModificationSchema,
 ]);
 
 export type StaticModification = z.infer<typeof StaticModificationSchema>;

@@ -450,6 +450,11 @@ const EXCEPTIONS: readonly {
     words: ['axised'],
     why: 'a coinage in the argued proposal: "re-axised" is cut along different axes, not a British -ise',
   },
+  {
+    path: 'docs/predictive-metagame-benchmark.md',
+    words: ['Freyalise'],
+    why: 'Wizards-printed Dominaria card name (Song of Freyalise) reported in the DOM holdout disagreement table',
+  },
 ];
 
 interface Hit {

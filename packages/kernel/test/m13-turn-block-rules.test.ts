@@ -46,24 +46,44 @@ const PROTECTED = creature('Test Protected', 2, 2, {
 });
 const GROUND_MAGNET = creature('Ground Magnet', 2, 2, {
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
+    },
   ],
 });
 const GROUND_MAGNET_TWO = creature('Second Ground Magnet', 2, 2, {
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
+    },
   ],
 });
 const SKY_MAGNET = creature('Sky Magnet', 2, 2, {
   keywords: ['flying'],
   abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
+    },
   ],
 });
 const UNBLOCKABLE_MAGNET = creature('Test Unblockable Magnet', 2, 2, {
   abilities: [
     { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'cantBeBlocked' } },
-    { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' } },
+    {
+      kind: 'static',
+      scope: 'self',
+      subtype: null,
+      modification: { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
+    },
   ],
 });
 const MANY_BLOCKER = creature('Test Many Blocker', 2, 4, {

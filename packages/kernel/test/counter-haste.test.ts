@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseCard, type CardInput } from '@mtg/dsl';
-import { characteristicsOf, lookupObject, scenario, setCounterCount, withObjects, type GameState } from '@mtg/kernel';
+import {
+  characteristicsOf,
+  lookupObject,
+  scenario,
+  setCounterCount,
+  withObjects,
+  type GameState,
+} from '@mtg/kernel';
 import { creature } from './cards';
 import { oidOf } from './helpers';
 

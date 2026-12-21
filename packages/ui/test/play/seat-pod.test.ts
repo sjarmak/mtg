@@ -26,7 +26,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { PIP_GLYPHS } from '../../src/card/anatomy';
 import { Board } from '../../src/board/Board';
-import { SeatPod } from '../../src/board/SeatPod';
+import { LIFE_LABEL, SeatPod } from '../../src/board/SeatPod';
 import type { BoardSide } from '../../src/board/Board';
 import { Shell } from '../../src/app/Shell';
 import { PlayRoute } from '../../src/routes/PlayRoute';
@@ -242,6 +242,49 @@ describe('SeatPod', () => {
     expect(markup).toContain(`d="${PIP_GLYPHS.w.fill}"`);
     expect(markup).toContain(`d="${PIP_GLYPHS.c.fill}"`);
     expect(markup).not.toMatch(/>[WUBRGC]</);
+  });
+
+  it('labels life totals clearly with a Life micro-label distinct from floating mana', () => {
+    const { document } = windowLike();
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      h(SeatPod, {
+        name: 'You',
+        life: 24,
+        handCount: 2,
+        libraryCount: 30,
+        graveyardCount: 1,
+        mana: { W: 0, U: 0, B: 0, R: 1, G: 0, C: 0 },
+      }),
+    );
+    expect(one(host, '.mtg-pod__vitals .mtg-pod__life-label').textContent).toBe(LIFE_LABEL);
+    expect(one(host, '.mtg-pod__vitals .mtg-pod__life').textContent).toBe('24');
+    expect(one(host, '.mtg-pod > .mtg-status__mana')).toBeTruthy();
+  });
+
+  it('renders crisp decorative icons on hand and library chips and avoids portrait clipping', () => {
+    const { document } = windowLike();
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      h(SeatPod, {
+        name: 'Opponent with a Very Long Name',
+        seat: 'opponent',
+        life: 40,
+        handCount: 7,
+        libraryCount: 91,
+        graveyardCount: 0,
+      }),
+    );
+    const handIcon = one(host, "[data-chip='hand'] .mtg-pod__chip-icon");
+    const libraryIcon = one(host, "[data-chip='library'] .mtg-pod__chip-icon");
+    expect(handIcon.getAttribute('aria-hidden')).toBe('true');
+    expect(libraryIcon.getAttribute('aria-hidden')).toBe('true');
+    const css = uiStyleSheet();
+    expect(css).toContain(".mtg-pod[data-seat='opponent'] .mtg-pod__chip-icon");
+    expect(css).toContain('flex: 0 0 auto; width: auto; gap: 5px; overflow: visible;');
+    expect(css).toContain(
+      'flex: 0 0 auto; align-items: center; gap: 2px; white-space: nowrap; overflow: visible;',
+    );
   });
 });
 

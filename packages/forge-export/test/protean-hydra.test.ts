@@ -101,11 +101,15 @@ describe('Protean Hydra Forge export', () => {
     const result = transpileCard(horde);
     expect(result.ok).toBe(false);
     const removeOneOnly = transpileCard(
-      parseCard({ ...horde, id: 'tst-horde-forge-2', entryReplacement: {
+      parseCard({
+        ...horde,
+        id: 'tst-horde-forge-2',
+        entryReplacement: {
           kind: 'entersWithCounters',
           counter: 'plusOnePlusOne',
           count: { kind: 'chosenX' },
-        } }),
+        },
+      }),
     );
     expect(removeOneOnly.ok).toBe(false);
     if (removeOneOnly.ok) return;

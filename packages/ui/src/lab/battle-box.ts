@@ -35,6 +35,7 @@ export const CompiledBattleBoxSchema = z
     presets: z.array(BattleBoxPresetSchema).min(1),
     lands: z.array(CardSchema).length(10),
     art: z.record(z.string(), z.string().min(1)).optional(),
+    backArt: z.record(z.string(), z.string().min(1)).optional(),
   })
   .refine(
     ({ lands }) => lands.every((card) => card.kind === 'land'),

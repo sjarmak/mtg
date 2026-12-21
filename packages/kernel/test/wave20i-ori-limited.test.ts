@@ -1,10 +1,4 @@
-import {
-  mana,
-  parseCard,
-  type AbilityInput,
-  type Card,
-  type Color,
-} from '@mtg/dsl';
+import { mana, parseCard, type AbilityInput, type Card, type Color } from '@mtg/dsl';
 import {
   controllerOf,
   counterCount,
@@ -75,11 +69,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -170,10 +160,16 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
       effects: [{ kind: 'dealDamage', amount: 4, target: { kind: 'anyTarget' } }],
     });
     const counter = instant('Counterspell', [{ kind: 'counterSpell' }], { U: 2 });
-    const shock1 = instant('Shock A', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
-    const shock2 = sorcery('Lava Spike A', [{ kind: 'dealDamage', amount: 3, target: { kind: 'targetPlayer' } }], {
+    const shock1 = instant('Shock A', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
       R: 1,
     });
+    const shock2 = sorcery(
+      'Lava Spike A',
+      [{ kind: 'dealDamage', amount: 3, target: { kind: 'targetPlayer' } }],
+      {
+        R: 1,
+      },
+    );
 
     let r = pos({
       active: 0,
@@ -202,20 +198,27 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
   });
 
   it('Tainted Remedy turns opponent life gain into life loss', () => {
-    const remedy = enchantment('Tainted Remedy', { generic: 2, B: 1 }, ['B'], [
-      { kind: 'staticGameRule', rule: 'opponentLifeGainBecomesLifeLoss' },
-    ]);
-    const heal = instant('Healing Salve', [{ kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } }], { W: 1 });
+    const remedy = enchantment(
+      'Tainted Remedy',
+      { generic: 2, B: 1 },
+      ['B'],
+      [{ kind: 'staticGameRule', rule: 'opponentLifeGainBecomesLifeLoss' }],
+    );
+    const heal = instant('Healing Salve', [{ kind: 'gainLife', amount: 3, target: { kind: 'noTarget' } }], {
+      W: 1,
+    });
     let r = pos({
       active: 1,
       step: 'precombatMain',
-      players: [
-        { battlefield: [remedy] },
-        { battlefield: [PLAINS], hand: [heal] },
-      ],
+      players: [{ battlefield: [remedy] }, { battlefield: [PLAINS], hand: [heal] }],
     });
     r = tapLand(r, 1, 'Plains', 'W');
-    r = apply(r, { type: 'castSpell', player: 1, oid: handOidOf(r.state, 1, 'Healing Salve'), targets: [null] });
+    r = apply(r, {
+      type: 'castSpell',
+      player: 1,
+      oid: handOidOf(r.state, 1, 'Healing Salve'),
+      targets: [null],
+    });
     r = resolveAll(r);
     expect(r.state.players[1].life).toBe(17);
   });
@@ -248,7 +251,12 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
         { battlefield: [SWAMP, SWAMP, SWAMP, SWAMP], hand: [reanimate], graveyard: [bear] },
       ],
     });
-    r = tapLand(tapLand(tapLand(tapLand(r, 1, 'Swamp', 'B'), 1, 'Swamp', 'B'), 1, 'Swamp', 'B'), 1, 'Swamp', 'B');
+    r = tapLand(
+      tapLand(tapLand(tapLand(r, 1, 'Swamp', 'B'), 1, 'Swamp', 'B'), 1, 'Swamp', 'B'),
+      1,
+      'Swamp',
+      'B',
+    );
     const bearOid = r.state.players[1].graveyard[0]!;
     r = apply(r, {
       type: 'castSpell',
@@ -270,14 +278,19 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
   });
 
   it('Starfield of Nyx animates other non-Aura enchantments when controlling 5+ enchantments', () => {
-    const starfield = enchantment('Starfield of Nyx', { generic: 4, W: 1 }, ['W'], [
-      {
-        kind: 'static',
-        scope: 'self',
-        subtype: null,
-        modification: { kind: 'animateOtherNonAuraEnchantments' },
-      },
-    ]);
+    const starfield = enchantment(
+      'Starfield of Nyx',
+      { generic: 4, W: 1 },
+      ['W'],
+      [
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'animateOtherNonAuraEnchantments' },
+        },
+      ],
+    );
     const ench1 = enchantment('E1', { generic: 2, W: 1 }, ['W'], []);
     const ench2 = enchantment('E2', { generic: 1, W: 1 }, ['W'], []);
     const ench3 = enchantment('E3', { W: 1 }, ['W'], []);
@@ -316,7 +329,9 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
         modification: { kind: 'preventDamageToYouFromCreatures', amount: 1 },
       },
     ]);
-    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const pinger = creature('Red Pinger', 1, 1, {
       cost: { R: 1 },
       abilities: [
@@ -330,10 +345,7 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     let r = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [MOUNTAIN, hellion, pinger], hand: [shock] },
-        { battlefield: [orbs] },
-      ],
+      players: [{ battlefield: [MOUNTAIN, hellion, pinger], hand: [shock] }, { battlefield: [orbs] }],
     });
     // Shock (noncreature red spell): 2 + 1 (Embermaw) = 3 damage to P1 (Orbs only prevents creature damage)
     r = tapLand(r, 0, 'Mountain', 'R');
@@ -363,7 +375,12 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     const colossus = creature('Outland Colossus', 6, 6, {
       cost: { generic: 3, G: 2 },
       abilities: [
-        { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'cantBeBlockedByMoreThanOne' } },
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'cantBeBlockedByMoreThanOne' },
+        },
       ],
     });
     const skaab = creature('Possessed Skaab', 3, 2, {
@@ -377,10 +394,7 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     let r = pos({
       active: 0,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [colossus] },
-        { battlefield: [skaab, bear] },
-      ],
+      players: [{ battlefield: [colossus] }, { battlefield: [skaab, bear] }],
     });
     const colOid = oidOf(r.state, 'Outland Colossus');
     const skaabOid = oidOf(r.state, 'Possessed Skaab');
@@ -393,9 +407,7 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     r = stepTo(r, 'declareBlockers');
     const blockActions = legalActions(r.state).filter((a) => a.type === 'declareBlockers');
     // No legal block assignment can assign 2+ blockers to Outland Colossus
-    expect(
-      blockActions.some((a) => a.blocks.filter((b) => b.attacker === colOid).length > 1),
-    ).toBe(false);
+    expect(blockActions.some((a) => a.blocks.filter((b) => b.attacker === colOid).length > 1)).toBe(false);
     const skaabBlock = blockActions.find(
       (a) => a.blocks.length === 1 && a.blocks[0]!.blocker === skaabOid && a.blocks[0]!.attacker === colOid,
     );
@@ -411,10 +423,14 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
       { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'doubleLifeGain' } },
       { kind: 'staticPlayerRule', players: 'controller', rule: 'doubleExtraDraws' },
     ]);
-    const divination = sorcery('Divination', [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }], {
-      generic: 2,
-      U: 1,
-    });
+    const divination = sorcery(
+      'Divination',
+      [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
+      {
+        generic: 2,
+        U: 1,
+      },
+    );
     let r = pos({
       active: 0,
       step: 'precombatMain',
@@ -458,7 +474,10 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     let r = pos({
       active: 0,
       step: 'precombatMain',
-      players: [{ battlefield: [PLAINS, network], library: [PLAINS, PLAINS, PLAINS] }, { library: [PLAINS, PLAINS] }],
+      players: [
+        { battlefield: [PLAINS, network], library: [PLAINS, PLAINS, PLAINS] },
+        { library: [PLAINS, PLAINS] },
+      ],
     });
     r = tapLand(r, 0, 'Plains', 'W');
     const netOid = oidOf(r.state, 'Mage-Ring Network');
@@ -493,19 +512,24 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
             subject: { controller: 'opponent', filter: { cardTypes: ['creature'] } },
             byController: 'you',
           },
-          effects: [{ kind: 'gainControl', target: { kind: 'triggeringCreature' }, duration: 'whileYouControlSource' }],
+          effects: [
+            {
+              kind: 'gainControl',
+              target: { kind: 'triggeringCreature' },
+              duration: 'whileYouControlSource',
+            },
+          ],
         },
       ],
     });
     const bear = creature('Opponent Bear', 2, 2, { cost: { generic: 1, G: 1 } });
-    const twiddle = instant('Tap Trick', [{ kind: 'tapPermanent', target: { kind: 'targetCreature' } }], { U: 1 });
+    const twiddle = instant('Tap Trick', [{ kind: 'tapPermanent', target: { kind: 'targetCreature' } }], {
+      U: 1,
+    });
     let r = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [ISLAND, willbreaker], hand: [twiddle] },
-        { battlefield: [bear] },
-      ],
+      players: [{ battlefield: [ISLAND, willbreaker], hand: [twiddle] }, { battlefield: [bear] }],
     });
     const bearOid = oidOf(r.state, 'Opponent Bear');
     r = tapLand(r, 0, 'Island', 'U');
@@ -605,20 +629,21 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
             kind: 'activated',
             cost: { mana: mana({}), tapSelf: false, sacrificeSelf: false },
             loyaltyCost: 2,
-            effects: [{ kind: 'discardCards', count: 1, players: 'eachPlayer', target: { kind: 'noTarget' } }],
+            effects: [
+              { kind: 'discardCards', count: 1, players: 'eachPlayer', target: { kind: 'noTarget' } },
+            ],
           },
         ],
       },
     });
     const fodder = creature('Fodder', 1, 1, { cost: { B: 1 } });
-    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     let r = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [MOUNTAIN, liliana, fodder], hand: [bolt] },
-        {},
-      ],
+      players: [{ battlefield: [MOUNTAIN, liliana, fodder], hand: [bolt] }, {}],
     });
     const liliOid = oidOf(r.state, 'Liliana, Heretical Healer');
     const fodderOid = oidOf(r.state, 'Fodder');
@@ -635,7 +660,9 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     expect(liliObj?.faceCard?.name).toBe('Liliana, Defiant Necromancer');
     expect(liliObj?.faceCard?.kind).toBe('planeswalker');
     expect(counterCount(liliObj!.counters, 'loyalty')).toBe(3);
-    const zombies = r.state.battlefield.filter((oid) => lookupObject(r.state.objects, oid)?.card.name === 'Zombie');
+    const zombies = r.state.battlefield.filter(
+      (oid) => lookupObject(r.state.objects, oid)?.card.name === 'Zombie',
+    );
     expect(zombies).toHaveLength(1);
   });
 
@@ -665,7 +692,9 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
         },
       ],
     });
-    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     let r = pos({
       active: 0,
       step: 'precombatMain',
@@ -698,7 +727,12 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     const colossus = creature('Outland Colossus', 6, 6, {
       cost: { generic: 3, G: 2 },
       abilities: [
-        { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'cantBeBlockedByMoreThanOne' } },
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'cantBeBlockedByMoreThanOne' },
+        },
       ],
     });
     const hellion = creature('Embermaw Hellion', 4, 5, {
@@ -720,16 +754,22 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
     });
     const bear = creature('Timberpack Wolf', 2, 2, { cost: { generic: 1, G: 1 } });
     const flyer = creature('Vryn Wingmare', 2, 1, { cost: { generic: 2, W: 1 }, keywords: ['flying'] });
-    const shock = instant('Fiery Impulse', [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetCreature' } }], {
-      R: 1,
-    });
+    const shock = instant(
+      'Fiery Impulse',
+      [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetCreature' } }],
+      {
+        R: 1,
+      },
+    );
 
     const mkDeck = (name: string, specs: readonly (readonly [Card, number])[]): DeckList => {
       const cards: Card[] = [];
       let n = 1;
       for (const [card, count] of specs) {
         for (let i = 0; i < count; i += 1) {
-          cards.push(parseCard({ ...card, id: `${name}-${String(n)}`, set: { code: 'ORI', collectorNumber: n++ } }));
+          cards.push(
+            parseCard({ ...card, id: `${name}-${String(n)}`, set: { code: 'ORI', collectorNumber: n++ } }),
+          );
         }
       }
       return { name, cards };
@@ -772,7 +812,12 @@ describe('wave 20i ORI Limited kernel mechanics', () => {
         .sort((a, b) => b.attackers.length - a.attackers.length)[0];
       const pass = options.find((a) => a.type === 'passPriority');
       const chosen =
-        landPlay ?? cast ?? attack ?? (nextInt(3) === 0 ? manaTap : undefined) ?? pass ?? options[nextInt(options.length)]!;
+        landPlay ??
+        cast ??
+        attack ??
+        (nextInt(3) === 0 ? manaTap : undefined) ??
+        pass ??
+        options[nextInt(options.length)]!;
       r = reduce(r.state, chosen);
     }
     expect(steps).toBeGreaterThan(20);

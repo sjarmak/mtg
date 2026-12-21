@@ -9,7 +9,7 @@ import type { Card as DslCard } from '@mtg/dsl';
 import { isLand, renderOracleText } from '@mtg/dsl';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
 import type { PrintedCardPresentation } from '../../card/printed-card-art';
-import { cardColorIdentity } from '../../card/identity';
+import { cardColors } from '../../card/identity';
 import { cardGroupingFacts, cardStripFacts } from '../deck/build';
 import type { DraftCardRating } from './DraftPack';
 import { BUILD_AROUND_SHOWN_GAP } from './DraftPack';
@@ -78,22 +78,22 @@ const PAIR_NAMES: Readonly<Record<string, string>> = {
   UB: 'Blue-Black',
   BR: 'Black-Red',
   RG: 'Red-Green',
-  GW: 'Green-White',
+  WG: 'Green-White',
   WB: 'White-Black',
   UR: 'Blue-Red',
   BG: 'Black-Green',
-  RW: 'Red-White',
-  GU: 'Green-Blue',
-  WBG: 'White-Black-Green',
-  URW: 'Blue-Red-White',
-  BGU: 'Black-Green-Blue',
-  RWB: 'Red-White-Black',
-  GUR: 'Green-Blue-Red',
-  WUB: 'White-Blue-Black',
-  UBR: 'Blue-Black-Red',
-  BRG: 'Black-Red-Green',
-  RGW: 'Red-Green-White',
-  GWU: 'Green-White-Blue',
+  WR: 'Red-White',
+  UG: 'Green-Blue',
+  WBG: 'Abzan (White-Black-Green)',
+  WUR: 'Jeskai (Blue-Red-White)',
+  UBG: 'Sultai (Black-Green-Blue)',
+  WBR: 'Mardu (Red-White-Black)',
+  URG: 'Temur (Green-Blue-Red)',
+  WUB: 'Esper (White-Blue-Black)',
+  UBR: 'Grixis (Blue-Black-Red)',
+  BRG: 'Jund (Black-Red-Green)',
+  WRG: 'Naya (Red-Green-White)',
+  WUG: 'Bant (Green-White-Blue)',
 };
 
 const EVERGREEN_KEYWORDS = new Set([
@@ -122,6 +122,7 @@ const SET_MECHANICS: readonly {
   readonly name: string;
   readonly pattern: RegExp;
   readonly fallbackSummary: string;
+  readonly abilityWord?: true;
 }[] = [
   {
     name: 'Morph',
@@ -147,11 +148,13 @@ const SET_MECHANICS: readonly {
     name: 'Raid',
     pattern: /\braid\s*[—-]/i,
     fallbackSummary: 'Bonus effect if you attacked with a creature this turn.',
+    abilityWord: true,
   },
   {
     name: 'Ferocious',
     pattern: /\bferocious\s*[—-]/i,
     fallbackSummary: 'Bonus effect while you control a creature with power 4 or greater.',
+    abilityWord: true,
   },
   {
     name: 'Flashback',
@@ -162,6 +165,7 @@ const SET_MECHANICS: readonly {
     name: 'Morbid',
     pattern: /\bmorbid\s*[—-]/i,
     fallbackSummary: 'Bonus effect if a creature died this turn.',
+    abilityWord: true,
   },
   {
     name: 'Transform',
@@ -182,6 +186,7 @@ const SET_MECHANICS: readonly {
     name: 'Metalcraft',
     pattern: /\bmetalcraft\s*[—-]/i,
     fallbackSummary: 'Bonus effect while you control three or more artifacts.',
+    abilityWord: true,
   },
   {
     name: 'Proliferate',
@@ -232,6 +237,7 @@ const SET_MECHANICS: readonly {
     name: 'Landfall',
     pattern: /\blandfall\s*[—-]/i,
     fallbackSummary: 'Triggers whenever a land enters the battlefield under your control.',
+    abilityWord: true,
   },
   {
     name: 'Cycling',
@@ -272,6 +278,7 @@ const SET_MECHANICS: readonly {
     name: 'Enrage',
     pattern: /\benrage\s*[—-]/i,
     fallbackSummary: 'Triggers whenever this creature is dealt damage.',
+    abilityWord: true,
   },
   {
     name: 'Convoke',
@@ -318,6 +325,7 @@ const SET_MECHANICS: readonly {
     name: 'Heroic',
     pattern: /\bheroic\s*[—-]/i,
     fallbackSummary: 'Triggers whenever you cast a spell that targets this creature.',
+    abilityWord: true,
   },
   {
     name: 'Monstrosity',
@@ -434,7 +442,7 @@ function pullRarityRank(rarity: string | null): number {
 
 function extractReminderText(oracleText: string, mechanicName: string): string | null {
   const escaped = mechanicName.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  const match = new RegExp(`${escaped}[^(\\n]*\\(([^)]{12,150})\\)`, 'i').exec(oracleText);
+  const match = new RegExp(`\\b${escaped}[^(.\\n;—]*\\(([^)]{12,150})\\)`, 'i').exec(oracleText);
   if (match?.[1] === undefined) return null;
   const cleaned = match[1].replace(/\s+/gu, ' ').trim();
   return cleaned.length > 0 ? cleaned : null;
@@ -448,11 +456,13 @@ function detectMechanics(cards: readonly SetGuideCardInput[]): readonly SetGuide
     );
     if (matched.length < 2) continue;
     let summary = mechanic.fallbackSummary;
-    for (const card of matched) {
-      const reminder = extractReminderText(card.oracleText, mechanic.name);
-      if (reminder !== null) {
-        summary = reminder;
-        break;
+    if (mechanic.abilityWord !== true) {
+      for (const card of matched) {
+        const reminder = extractReminderText(card.oracleText, mechanic.name);
+        if (reminder !== null) {
+          summary = reminder;
+          break;
+        }
       }
     }
     hits.push({
@@ -713,7 +723,7 @@ export function buildDslSetGuide(
       id: card.id,
       name: card.name,
       rarity: card.rarity,
-      colorIdentity: cardColorIdentity(card),
+      colorIdentity: cardColors(card).join(''),
       manaCost: strip.manaCost ?? null,
       manaValue: group.manaValue,
       typeLine: group.typeLine,

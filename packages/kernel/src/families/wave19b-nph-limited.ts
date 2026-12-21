@@ -20,7 +20,12 @@ function countBattlefield(state: GameState, cardType: 'creature' | 'artifact'): 
   return state.battlefield.filter((oid) => hasCardType(state, oid, cardType)).length;
 }
 
-function addOneTypeUntilEndOfTurn(state: GameState, sourceOid: ObjectId, oid: ObjectId, cardType: 'artifact'): GameState {
+function addOneTypeUntilEndOfTurn(
+  state: GameState,
+  sourceOid: ObjectId,
+  oid: ObjectId,
+  cardType: 'artifact',
+): GameState {
   const id = `wave19b:type:${sourceOid}:${state.nextId}`;
   return {
     ...state,
@@ -78,7 +83,9 @@ function addProtectionUntilEndOfTurn(
   state: GameState,
   sourceOid: ObjectId,
   oid: ObjectId,
-  quality: { readonly kind: 'cardType'; readonly cardType: 'artifact' } | { readonly kind: 'color'; readonly color: 'W' | 'U' | 'B' | 'R' | 'G' },
+  quality:
+    | { readonly kind: 'cardType'; readonly cardType: 'artifact' }
+    | { readonly kind: 'color'; readonly color: 'W' | 'U' | 'B' | 'R' | 'G' },
 ): GameState {
   const id = `wave19b:prot:${sourceOid}:${state.nextId}`;
   return {
@@ -201,7 +208,10 @@ export const wave19bNphLimitedExecution = {
     apply: (_effect, ctx) => {
       const targetOid = ctx.target?.kind === 'permanent' ? ctx.target.oid : null;
       if (targetOid === null) return ctx.trace;
-      return withState(ctx.trace, addOneTypeUntilEndOfTurn(ctx.trace.state, ctx.sourceOid, targetOid, 'artifact'));
+      return withState(
+        ctx.trace,
+        addOneTypeUntilEndOfTurn(ctx.trace.state, ctx.sourceOid, targetOid, 'artifact'),
+      );
     },
   },
   creaturesGainBounceOnDamageToOpponentUntilEndOfTurn: {
@@ -526,7 +536,8 @@ export const wave19bNphLimitedExecution = {
       if (targetOid === null) return ctx.trace;
       let current = tapObject(ctx.trace, targetOid);
       const artifacts = current.state.battlefield.filter(
-        (oid) => controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'artifact'),
+        (oid) =>
+          controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'artifact'),
       ).length;
       if (artifacts >= 3 && tryObject(current.state, targetOid)?.zone === 'battlefield') {
         current = moveObject(current, targetOid, 'exile');

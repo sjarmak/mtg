@@ -500,7 +500,43 @@ function arrivalOf(
                                 ).length
                               : printed.count.kind === 'lifeGainedThisTurn'
                                 ? lifeGainedThisTurn(state, controller)
-                                : lifeLostByOpponentsThisTurn(state, controller);
+                                : printed.count.kind === 'manaSpentToCast'
+                                  ? (object.spellManaSpent ?? 0)
+                                  : printed.count.kind === 'colorsOfManaSpentToCast'
+                                    ? (object.manaColorsSpent?.length ?? 0)
+                                    : printed.count.kind === 'graveyardSubtypeCount'
+                                      ? ((sub: string) =>
+                                          state.players[controller].graveyard.filter((gyOid) =>
+                                            printedCardSubtypes(getObject(state, gyOid).card).includes(sub),
+                                          ).length)(printed.count.subtype)
+                                      : printed.count.kind === 'otherRedAndGreenCreaturesYouControl'
+                                        ? state.battlefield.reduce((total, candidate) => {
+                                            if (
+                                              candidate === oid ||
+                                              controllerOf(state, candidate) !== controller ||
+                                              !hasCardType(state, candidate, 'creature')
+                                            ) {
+                                              return total;
+                                            }
+                                            const colors = characteristicsOf(state, candidate).colors;
+                                            return (
+                                              total +
+                                              (colors.includes('R') ? 1 : 0) +
+                                              (colors.includes('G') ? 1 : 0)
+                                            );
+                                          }, 0)
+                                        : printed.count.kind === 'delvedInstantOrSorceryCount'
+                                          ? (object.delvedInstantSorceryCount ?? 0)
+                                          : printed.count.kind === 'greatestControlledCreatures'
+                                            ? state.players.reduce((best, seat) => {
+                                                const count = state.battlefield.filter(
+                                                  (candidate) =>
+                                                    controllerOf(state, candidate) === seat.id &&
+                                                    hasCardType(state, candidate, 'creature'),
+                                                ).length;
+                                                return Math.max(best, count);
+                                              }, 0)
+                                            : lifeLostByOpponentsThisTurn(state, controller);
                 if (
                   base <= 0 ||
                   printed.counter !== 'plusOnePlusOne' ||
@@ -799,6 +835,7 @@ function arrivalOf(
   if ((event.oil ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'oil', event.oil!);
   if ((event.shield ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'shield', event.shield!);
   if ((event.fade ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'fade', event.fade!);
+  if ((event.suspect ?? 0) > 0) entryCounters = setCounterCount(entryCounters, 'suspect', event.suspect!);
   return {
     state: { ...withEffects, replacements: arrowheadOutcome.replacements },
     tapped: event.tapped,
@@ -1085,6 +1122,8 @@ export interface ArrivalEntry {
   readonly extraCounters?: { readonly counter: EntryCounterKind; readonly count: number };
   /** True when moving to graveyard as part of activating a cycling ability (Abandoned Sarcophagus). */
   readonly fromCycling?: true;
+  /** Optional as-entry card type override for `chooseCardType`. */
+  readonly chosenCardType?: Card['kind'];
 }
 
 export function moveObject(
@@ -1115,6 +1154,7 @@ export function finishResolvedSpell(trace: Trace, oid: ObjectId): Trace {
     spell.castFromHand === true &&
     (active.kind === 'instant' || active.kind === 'sorcery') &&
     (active.rebound === true ||
+      spell.reboundGranted === true ||
       staticPlayerRuleApplies(trace.state, spell.controller, 'instantAndSorcerySpellsHaveRebound'))
   ) {
     const moved = moveObject(trace, oid, 'exile');
@@ -1632,6 +1672,7 @@ function commitMoveObject(
   if (!(from === 'stack' && to === 'battlefield')) delete reset.bestowed;
   if (!(from === 'stack' && to === 'battlefield')) delete reset.suspendHasteFor;
   if (!(from === 'stack' && to === 'battlefield')) delete reset.evoked;
+  if (!(from === 'stack' && to === 'battlefield')) delete reset.dashed;
   delete reset.echoPending;
   delete reset.timeCounters;
   delete reset.gainedBloodthirst;
@@ -1666,6 +1707,14 @@ function commitMoveObject(
   }
   if (to !== 'battlefield') delete reset.exileInsteadOfLeavingBattlefield;
   if (to !== 'stack') delete reset.hastedBySpentMana;
+  const departingMutatedComponents =
+    from === 'battlefield' && to !== 'battlefield' ? object.mutatedComponentOids : undefined;
+  if (to !== 'battlefield' && object.mutatedBaseCard !== undefined) {
+    reset.card = object.mutatedBaseCard;
+  }
+  delete reset.mutatedCards;
+  delete reset.mutatedComponentOids;
+  delete reset.mutatedBaseCard;
   delete reset.exileCastPermission;
   delete reset.exilePlayPermission;
   delete reset.exileOnLeaveOrEndStep;
@@ -1683,6 +1732,12 @@ function commitMoveObject(
   delete reset.chosenCardName;
   delete reset.castFromHand;
   delete reset.chosenCreatureType;
+  delete reset.chosenCardType;
+  if (!(to === 'stack' || (from === 'stack' && to === 'battlefield'))) {
+    delete reset.convokedByOids;
+    delete reset.delvedInstantSorceryCount;
+    delete reset.sacrificeAtNextCleanup;
+  }
   const departingChosenPermanentOid = from === 'battlefield' ? object.chosenPermanentOid : undefined;
   const departingChosenPermanentIncarnation =
     from === 'battlefield' ? object.chosenPermanentIncarnation : undefined;
@@ -2078,16 +2133,27 @@ function commitMoveObject(
     }
     // CR 714.3a: a Saga enters the battlefield with a lore counter on it.
     const enteringCard = copiableValuesOf(state, oid);
-    if (enteringCard.kind === 'enchantment' && enteringCard.sagaChapters !== undefined) {
+    if (
+      (enteringCard.kind === 'enchantment' ||
+        (enteringCard.kind === 'land' && enteringCard.enchantment === true)) &&
+      enteringCard.sagaChapters !== undefined
+    ) {
       const counters = setCounterCount(completedArrival.counters, 'lore', 1);
       moved = { ...moved, counters };
       state = putObject(state, moved);
       completedArrival = { ...completedArrival, counters };
     }
-    // CR 702.145b: if a permanent with daybound enters and it is neither day nor night, it becomes day.
+    // CR 702.145b / CR 730.2: if a permanent with daybound or becomesDayIfNeither enters and it is neither day nor night, it becomes day.
+    const enteringEntry =
+      enteringCard.kind === 'creature' ||
+      enteringCard.kind === 'artifact' ||
+      enteringCard.kind === 'enchantment'
+        ? enteringCard.entryReplacement
+        : undefined;
     if (
       state.dayNight === undefined &&
-      (enteringCard.keywordAbilities ?? []).some((kw) => kw.kind === 'daybound')
+      ((enteringCard.keywordAbilities ?? []).some((kw) => kw.kind === 'daybound') ||
+        enteringEntry?.kind === 'becomesDayIfNeither')
     ) {
       state = { ...state, dayNight: 'day' };
     }
@@ -2228,6 +2294,13 @@ function commitMoveObject(
   if (expired.length > 0) {
     next = emit(next, { type: 'continuousEffectsExpired', ids: expired.map((effect) => effect.id) });
   }
+  if (departingMutatedComponents !== undefined && departingMutatedComponents.length > 0) {
+    for (const componentOid of departingMutatedComponents) {
+      if (tryObject(next.state, componentOid) !== undefined) {
+        next = moveObject(next, componentOid, to);
+      }
+    }
+  }
   if (returnOnDeparture !== undefined) {
     // CR 610.3: this second one-shot effect happens immediately, not as a trigger.
     return next.departureReturns === undefined
@@ -2329,7 +2402,15 @@ function commitMoveObject(
       }
     }
   }
-  if (currentEntryReplacement?.kind === 'riot') {
+  const riotObj = tryObject(arrived.state, oid);
+  const riotCount =
+    (currentEntryReplacement?.kind === 'riot' ? 1 : 0) +
+    (riotObj !== undefined &&
+    riotObj.token !== true &&
+    printedCardTypes(copiableValuesOf(arrived.state, oid)).includes('creature')
+      ? staticPlayerRuleInstances(arrived.state, nextController, 'nontokenCreaturesYouControlHaveRiot').length
+      : 0);
+  for (let riotIdx = 0; riotIdx < riotCount; riotIdx += 1) {
     // CR 702.136: enters with your choice of a +1/+1 counter or haste.
     const selfObj = tryObject(arrived.state, oid);
     if (selfObj !== undefined && selfObj.zone === 'battlefield') {
@@ -2411,6 +2492,66 @@ function commitMoveObject(
     const entered = tryObject(arrived.state, oid);
     if (entered?.zone === 'battlefield') {
       arrived = withState(arrived, putObject(arrived.state, { ...entered, chosenParity: 'even' }));
+    }
+  }
+  // CR 614.1c / chooseCardType: as this creature enters, choose a card type.
+  if (currentEntryReplacement?.kind === 'chooseCardType') {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield') {
+      arrived = withState(
+        arrived,
+        putObject(arrived.state, { ...entered, chosenCardType: entry.chosenCardType ?? 'creature' }),
+      );
+    }
+  }
+  // Dermotaxi: Imprint — As this Vehicle enters, exile a creature card from a graveyard.
+  if (currentEntryReplacement?.kind === 'imprintExileGraveyardCreature') {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield') {
+      const graveyardCreatures = [
+        ...arrived.state.players[nextController].graveyard,
+        ...arrived.state.players[opponentOf(nextController)].graveyard,
+      ].filter((cardOid) => {
+        const c = tryObject(arrived.state, cardOid)?.card;
+        return c !== undefined && printedCardTypes(c).includes('creature');
+      });
+      if (graveyardCreatures.length > 0) {
+        const chosenOid = [...graveyardCreatures].sort((a, b) => {
+          const ca = tryObject(arrived.state, a)?.card;
+          const cb = tryObject(arrived.state, b)?.card;
+          const pa = ca?.kind === 'creature' ? ca.power : 0;
+          const pb = cb?.kind === 'creature' ? cb.power : 0;
+          return pb - pa;
+        })[0]!;
+        arrived = moveObject(arrived, chosenOid, 'exile');
+        const exiledObj = tryObject(arrived.state, chosenOid);
+        const srcNow = tryObject(arrived.state, oid);
+        if (exiledObj?.zone === 'exile' && srcNow?.zone === 'battlefield') {
+          const linkId = arrived.state.nextLinkedExileId ?? 0;
+          arrived = withState(arrived, {
+            ...putObject(arrived.state, { ...exiledObj, linkedExileId: linkId }),
+            nextLinkedExileId: linkId + 1,
+          });
+          const srcAfter = tryObject(arrived.state, oid)!;
+          arrived = withState(
+            arrived,
+            putObject(arrived.state, {
+              ...srcAfter,
+              linkedExile: [...(srcAfter.linkedExile ?? []), { oid: chosenOid, linkId }],
+            }),
+          );
+        }
+      }
+    }
+  }
+  // Tibalt, Cosmic Impostor: As Tibalt enters, you get an emblem.
+  if (currentEntryReplacement?.kind === 'createTibaltEmblem') {
+    const entered = tryObject(arrived.state, oid);
+    if (entered?.zone === 'battlefield') {
+      arrived = withState(arrived, {
+        ...arrived.state,
+        tibaltEmblemPlayers: [...(arrived.state.tibaltEmblemPlayers ?? []), nextController],
+      });
     }
   }
   // Fate Reforged Siege cycle: as this enchantment enters, choose Khans or Dragons.
@@ -3763,16 +3904,34 @@ function createTokenCard(
   tapped = false,
   momirToken = false,
 ): Trace {
-  const count = 2 ** staticPlayerRuleInstances(trace.state, controller, 'doubleCreatedTokens').length;
-  if (count === 1) return createSingleTokenCard(trace, controller, card, tapped, momirToken);
-  const probe = mintTokenObject(trace.state, controller, card, momirToken);
+  const effectiveCard =
+    staticPlayerRuleApplies(trace.state, controller, 'replaceCreatureTokensWithAngels') &&
+    printedCardTypes(card).includes('creature')
+      ? tokenCard(
+          {
+            name: 'Angel',
+            power: 4,
+            toughness: 4,
+            colors: ['W'],
+            subtypes: ['Angel'],
+            keywords: ['flying', 'vigilance'],
+          },
+          card.set.code,
+        )
+      : card;
+  const doublers =
+    staticPlayerRuleInstances(trace.state, controller, 'doubleCreatedTokens').length +
+    (trace.state.turn.doubleCreatedTokensUntilEndOfTurn?.[controller] ?? 0);
+  const count = 2 ** doublers;
+  if (count === 1) return createSingleTokenCard(trace, controller, effectiveCard, tapped, momirToken);
+  const probe = mintTokenObject(trace.state, controller, effectiveCard, momirToken);
   const probeChoice = entryChoiceFor(probe.state, probe.object.oid, controller, {});
   if (probeChoice?.kind === 'auraUnavailable') return trace;
   if (probeChoice !== null) {
     let state = probe.state;
     const entries: PendingBattlefieldEntry[] = [{ oid: probe.object.oid, controller, tapped, chosenX: 0 }];
     for (let index = 1; index < count; index += 1) {
-      const minted = mintTokenObject(state, controller, card, momirToken);
+      const minted = mintTokenObject(state, controller, effectiveCard, momirToken);
       state = minted.state;
       entries.push({ oid: minted.object.oid, controller, tapped, chosenX: 0 });
     }
@@ -3781,7 +3940,7 @@ function createTokenCard(
   const from = trace.events.length;
   let current = trace;
   for (let index = 0; index < count; index += 1) {
-    current = createSingleTokenCard(current, controller, card, tapped, momirToken);
+    current = createSingleTokenCard(current, controller, effectiveCard, tapped, momirToken);
   }
   const cohort = current.events
     .slice(from)

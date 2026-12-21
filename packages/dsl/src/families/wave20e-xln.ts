@@ -377,7 +377,8 @@ export const wave20eXlnFamily = [
       target: TargetSpecSchema,
     }),
     render: (effect) => {
-      const fmt = (p: number, t: number) => `${p >= 0 ? '+' : ''}${String(p)}/${t >= 0 ? '+' : ''}${String(t)}`;
+      const fmt = (p: number, t: number) =>
+        `${p >= 0 ? '+' : ''}${String(p)}/${t >= 0 ? '+' : ''}${String(t)}`;
       return `Target creature gets ${fmt(effect.power, effect.toughness)} until end of turn. If you control ${withArticle(effect.planeswalkerSubtype)} planeswalker, that creature gets ${fmt(effect.bonusPower, effect.bonusToughness)} until end of turn instead.`;
     },
     rules: {
@@ -440,7 +441,8 @@ export const wave20eXlnFamily = [
     schema: z.strictObject({
       kind: z.literal('scheduleExileReturnSelfTransformedAtEndOfCombat'),
     }),
-    render: () => 'Exile it at end of combat, then return it to the battlefield transformed under your control.',
+    render: () =>
+      'Exile it at end of combat, then return it to the battlefield transformed under your control.',
     rules: { generatableTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),

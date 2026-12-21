@@ -33,9 +33,11 @@ import type {
 } from '@mtg/dsl';
 import { parseCard, phyrexianPips } from '@mtg/dsl';
 import { emblemTriggersFrom } from './emblems';
+import { hasQuickEmblem, quickEmblemTriggersFrom } from './quick-emblems';
 import { creaturesEnteringCauseTriggers, creaturesEnteringDontTrigger } from './game-rules';
 import { staticPlayerRuleApplies } from './player-rules';
 import { lastTurnSpellsHold } from './transform';
+import { effectiveCardColors } from './families/wave21-kld-aer-helpers';
 import {
   COLOR_CAST_TRIGGER_CONDITIONS,
   TRIGGERING_CREATURE_CONDITIONS,
@@ -1015,7 +1017,7 @@ function conditionsFrom(
       // the printed card because a spell on the stack is not a permanent — the
       // layer system does not reach it, and nothing in this vocabulary changes
       // a spell's color while it is there.
-      const castColors = cast === undefined ? [] : cast.card.colors;
+      const castColors = cast === undefined ? [] : effectiveCardColors(state, cast.card);
       const castIsHistoric =
         cast !== undefined &&
         (printedCardTypes(cast.card).includes('artifact') ||
@@ -1227,6 +1229,8 @@ function conditionsFrom(
       return [{ oid: event.oid, condition: 'selfBecomesUntapped' }];
     case 'becameMonstrous':
       return [{ oid: event.oid, condition: 'selfBecomesMonstrous', x: event.count }];
+    case 'creatureMutated':
+      return [{ oid: event.oid, condition: 'selfMutates' }];
     case 'becameRenowned': {
       const controller = controllerOf(state, event.oid);
       const isCreature = hasCardType(state, event.oid, 'creature');
@@ -1810,7 +1814,13 @@ function conditionsFrom(
       ];
     }
     case 'cardCycled':
-      return [{ oid: event.oid, condition: 'selfIsCycled' }];
+      return [
+        {
+          oid: event.oid,
+          condition: 'selfIsCycled',
+          ...(event.x === undefined ? {} : { x: event.x }),
+        },
+      ];
     case 'creatureExerted':
       return state.battlefield
         .filter((oid) => controllerOf(state, oid) === event.player)
@@ -2340,6 +2350,9 @@ function cascadeFrom(state: GameState, event: GameEvent): readonly PendingTrigge
       }
     }
   }
+  if (hasQuickEmblem(state, 'cascade') && (state.turn.spellsCastThisTurn?.[entry.controller] ?? 0) === 1) {
+    instances += 1;
+  }
   return Array.from({ length: instances }, () => ({
     sourceOid: event.oid,
     sourceCard: card,
@@ -2675,7 +2688,11 @@ function sagaChaptersFrom(state: GameState, event: GameEvent): readonly PendingT
   const object = tryObject(state, event.oid);
   if (object?.zone !== 'battlefield') return [];
   const sourceCard = copiableValuesOf(state, event.oid);
-  if (sourceCard.kind !== 'enchantment' || sourceCard.sagaChapters === undefined) return [];
+  if (
+    (sourceCard.kind !== 'enchantment' && !(sourceCard.kind === 'land' && sourceCard.enchantment === true)) ||
+    sourceCard.sagaChapters === undefined
+  )
+    return [];
   const after = counterCount(object.counters, 'lore');
   const before = Math.max(0, after - event.count);
   const current = characteristicsOf(state, event.oid);
@@ -2891,6 +2908,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
     ];
     fired = [...fired, ...attackDebuffsFrom(state, event)];
     fired = [...fired, ...emblemTriggersFrom(state, event)];
+    fired = [...fired, ...quickEmblemTriggersFrom(state, event)];
     // Keranos, God of Storms: reveal the first card drawn on each of your turns.
     if (
       event.type === 'cardDrawn' &&
@@ -2981,6 +2999,7 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
     fired = [...fired, ...delayedLifeGainLossFrom(state, event)];
     fired = [...fired, ...delayedOpponentGraveyardLifeLossFrom(state, event)];
     fired = [...fired, ...delayedLifeGainLossFrom(state, event), ...delayedDeathLifeGainFrom(state, event)];
+    fired = [...fired, ...turnDelayedTriggersFrom(state, event)];
     // A real cast is recorded as the physical card's move to the stack and
     // then `spellCast`, adjacently (`pushSpell`). A copied-card cast emits only
     // `spellCast` (`pushCopiedCardSpell`). Reading that public event sequence
@@ -3061,9 +3080,10 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
           match.condition === 'structured') &&
         object?.zone === 'graveyard';
       const exileSourceTrigger = match.condition === 'structured' && object?.zone === 'exile';
+      const commandSourceTrigger = match.condition === 'structured' && object?.zone === 'command';
       const controller = sourceCastTrigger
         ? object.controller
-        : destinationZoneTrigger || graveyardSourceTrigger || exileSourceTrigger
+        : destinationZoneTrigger || graveyardSourceTrigger || exileSourceTrigger || commandSourceTrigger
           ? (object?.owner ?? null)
           : controllerAsTriggered(state, match.oid);
       if (object === undefined || controller === null) continue;
@@ -3089,18 +3109,18 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
           ? characteristicsOf(state, match.oid)
           : undefined;
       const copied =
-        graveyardSourceTrigger || exileSourceTrigger
+        graveyardSourceTrigger || exileSourceTrigger || commandSourceTrigger
           ? copiableValuesOf(state, match.oid)
           : object.zone === 'battlefield' || destinationZoneTrigger
             ? copiableValuesOf(state, match.oid)
             : lastKnownCopiableCardOf(object);
       const sourceCharacteristics =
-        graveyardSourceTrigger || exileSourceTrigger || sourceCastTrigger
+        graveyardSourceTrigger || exileSourceTrigger || commandSourceTrigger || sourceCastTrigger
           ? { colors: [...copied.colors], subtypes: [...copied.subtypes], keywords: [...copied.keywords] }
           : (current ?? object.lastKnownSourceCharacteristics);
       if (sourceCharacteristics === undefined) continue;
       const sourceCard: Card =
-        graveyardSourceTrigger || exileSourceTrigger || sourceCastTrigger
+        graveyardSourceTrigger || exileSourceTrigger || commandSourceTrigger || sourceCastTrigger
           ? copied
           : current === undefined
             ? { ...copied, abilities: [...(object.lastKnownAbilities ?? copied.abilities)] }
@@ -3233,6 +3253,12 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
         ) {
           continue;
         }
+        if (
+          ability.triggeringPlayerIsChosenPlayer === true &&
+          (match.triggeringPlayer === undefined || object.chosenPlayer !== match.triggeringPlayer)
+        ) {
+          continue;
+        }
         if (ability.tappedLandIsNonbasic === true && match.tappedLandIsNonbasic !== true) continue;
         if (
           ability.tappedLandSubtype !== undefined &&
@@ -3265,7 +3291,9 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
               !(ability.event.orSelfEnters === true && object.zone === 'battlefield')
             : ability.triggerZone === 'graveyard'
               ? object.zone !== 'graveyard'
-              : object.zone !== 'battlefield')
+              : ability.triggerZone === 'commandOrBattlefield'
+                ? object.zone !== 'battlefield' && object.zone !== 'command'
+                : object.zone !== 'battlefield')
         ) {
           continue;
         }
@@ -3442,6 +3470,26 @@ export function collectTriggers(trace: Trace, from: number): readonly PendingTri
               'artifactOrCreatureEtbTriggersAdditionalTime',
             ).length;
           }
+          copies += staticPlayerRuleInstances(
+            eventState,
+            controller,
+            'permanentEtbTriggersAdditionalTime',
+          ).length;
+        }
+        if (
+          event.type === 'damageDealt' &&
+          object.zone === 'battlefield' &&
+          event.target.kind === 'permanent' &&
+          event.amount > 0 &&
+          tryObject(eventState, event.target.oid)?.zone === 'battlefield' &&
+          controllerOf(eventState, event.target.oid) === controller &&
+          wasCreature(eventState, event.target.oid)
+        ) {
+          copies += staticPlayerRuleInstances(
+            eventState,
+            controller,
+            'controlledCreatureDamageTriggersAdditionalTime',
+          ).length;
         }
         for (let c = 0; c < copies; c += 1) fired = [...fired, builtTrigger];
       }
@@ -3687,6 +3735,69 @@ function delayedCreatureDeathsFrom(state: GameState, event: GameEvent): readonly
     }));
 }
 
+/** CR 603.7: turn-scoped delayed triggers created by resolving spells/abilities this turn. */
+function turnDelayedTriggersFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
+  const entries = state.turn.turnDelayedTriggers;
+  if (entries === undefined || entries.length === 0) return [];
+  const out: PendingTrigger[] = [];
+  for (const rule of entries) {
+    const syntheticAbility = {
+      kind: 'triggered' as const,
+      condition: 'selfEnters' as const,
+      effects: [...rule.effects],
+    };
+    const syntheticCard = {
+      ...rule.sourceCard,
+      abilities: [...rule.sourceCard.abilities, syntheticAbility],
+    };
+    const idx = rule.sourceCard.abilities.length;
+    const baseTrigger = {
+      sourceOid: rule.sourceOid,
+      sourceCard: syntheticCard,
+      index: idx,
+      condition: 'selfEnters' as const,
+      controller: rule.controller,
+      sourceCharacteristics: rule.sourceCharacteristics,
+      sourceBattlefieldIncarnation: rule.sourceBattlefieldIncarnation,
+      sourceIncarnationAtStackCreation: rule.sourceBattlefieldIncarnation,
+    };
+    if (rule.watch === 'youCastSpell' && event.type === 'spellCast' && event.player === rule.controller) {
+      out.push(baseTrigger);
+    } else if (
+      rule.watch === 'youCastCreatureSpell' &&
+      event.type === 'spellCast' &&
+      event.player === rule.controller &&
+      tryObject(state, event.oid)?.card.kind === 'creature'
+    ) {
+      out.push(baseTrigger);
+    } else if (
+      rule.watch === 'creatureYouControlEnters' &&
+      event.type === 'permanentEntered' &&
+      controllerOf(state, event.oid) === rule.controller &&
+      isCreatureObject(state, event.oid)
+    ) {
+      const entered = tryObject(state, event.oid);
+      out.push({
+        ...baseTrigger,
+        triggeringCreature: event.oid,
+        triggeringCreatureIncarnation: entered?.incarnation ?? 0,
+      });
+    } else if (rule.watch === 'creatureAttacks' && event.type === 'attackersDeclared') {
+      for (const attack of event.attacks) {
+        const atk = tryObject(state, attack.oid);
+        if (atk?.zone === 'battlefield' && isCreatureObject(state, attack.oid)) {
+          out.push({
+            ...baseTrigger,
+            triggeringCreature: attack.oid,
+            triggeringCreatureIncarnation: atk.incarnation ?? 0,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /** CR 603.7a/c: turn-scoped delayed triggers fired whenever `player` gains life (Vizkopa Guildmage). */
 function delayedLifeGainLossFrom(state: GameState, event: GameEvent): readonly PendingTrigger[] {
   if (
@@ -3814,7 +3925,7 @@ function readsCombatDamageAmount(trigger: PendingTrigger): boolean {
     ability?.kind === 'triggered' &&
     ability.effects.some(
       (effect) =>
-        ((effect.kind === 'millCards' || effect.kind === 'createToken') &&
+        ((effect.kind === 'millCards' || effect.kind === 'createToken' || effect.kind === 'drawCards') &&
           typeof effect.count !== 'number' &&
           effect.count.kind === 'triggeringDamageAmount') ||
         (effect.kind === 'getEnergy' &&

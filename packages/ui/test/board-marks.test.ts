@@ -21,7 +21,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { EXAMPLE_CARDS } from '@mtg/dsl';
+import { EXAMPLE_CARDS, parseCard } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import { Battlefield, SICK_MARK_LABEL, permanentMarks } from '../src/board/Battlefield';
 import { uiStyleSheet } from '../src/styles/index';
@@ -391,9 +391,30 @@ describe('a counter kind a backend names in its own code', () => {
 });
 
 describe('planeswalker loyalty', () => {
-  it('is a named board mark rather than an invisible counter', () => {
-    const loyalty = permanentMarks(permanent({ loyalty: 4 })).find((mark) => mark.key === 'loyalty');
-    expect(loyalty).toMatchObject({ label: 'Loyalty 4', title: '4 loyalty counters.', tone: 'neutral' });
+  it('renders live loyalty directly on the card shield without a separate side pill', () => {
+    const walker = parseCard({
+      id: 'board-marks-walker',
+      name: 'Rowan, Shield Keeper',
+      kind: 'planeswalker',
+      rarity: 'mythic',
+      set: { code: 'TST', collectorNumber: 1 },
+      colors: ['W'],
+      subtypes: ['Rowan'],
+      manaCost: { generic: 2, W: 2 },
+      startingLoyalty: 4,
+      abilities: [],
+    });
+    const subject: BoardPermanent = { key: 'pw-1', card: walker, loyalty: 2 };
+    expect(permanentMarks(subject).find((mark) => mark.key === 'loyalty')).toBeUndefined();
+
+    const { container } = render(h(Battlefield, { label: 'Battlefield', permanents: [subject] }));
+    const root = container as unknown as {
+      querySelector(selector: string): { textContent: string | null } | null;
+    };
+    const shield = root.querySelector('.mtg-card__shield');
+    expect(shield?.textContent).toBe('2');
+    expect(root.querySelector(".mtg-slot__status [data-mark='loyalty']")).toBeNull();
+    expect(screen.getByRole('group', { name: /Loyalty 2\./ })).toBeTruthy();
   });
 });
 

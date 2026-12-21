@@ -127,6 +127,7 @@ export type ReplaceableEvent =
       readonly oil?: number;
       readonly shield?: number;
       readonly fade?: number;
+      readonly suspect?: number;
       readonly addSubtypes?: readonly string[];
     };
 
@@ -264,7 +265,9 @@ export type ReplacementModification =
         | 'oil'
         | 'shield'
         | 'scream'
-        | 'fade';
+        | 'fade'
+        | 'suspect'
+        | 'hour';
       readonly count: number;
     }
   | {

@@ -8,6 +8,7 @@
  */
 import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { ContextType, ReactElement, ReactNode, Ref } from 'react';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import { asClosest, asFocusable, focusedNode } from './focus';
 import type { FocusableNode } from './focus';
 import type { InspectedCard } from './inspect';
@@ -63,6 +64,7 @@ export interface PlaySurfaceProps {
   readonly steps: ReactNode;
   readonly stepText: string;
   readonly choicesMade: number;
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
   readonly decisions: number;
   readonly events: number;
   readonly opensItself: boolean;
@@ -160,7 +162,8 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }
-  const touchCard = usePhoneCard(coarse, `${props.decisions}:${props.projectionVersion ?? ''}`, openFullView);
+  const decisionRevision = `${String(props.decisions)}:${String(props.projectionVersion ?? '')}`;
+  const touchCard = usePhoneCard(coarse, decisionRevision, openFullView);
   const flyout = useAskFlyout({
     collapsed: ask.collapsed,
     slot: props.slot,
@@ -248,6 +251,7 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
         stepText: props.stepText,
         choicesMade: props.choicesMade,
         stepsDrawn: props.steps !== null,
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
       }),
       ask.collapsed ? null : props.panel,
       ask.collapsed ? askAlert(props.slot, flyout.open, flyout.toggle, coarse) : null,
@@ -294,6 +298,7 @@ export function PlaySurface(props: PlaySurfaceProps): ReactElement {
   const table = playTable({
     ...props.table,
     ...layout,
+    decisionRevision,
     selection: picker === null ? props.table.selection : { ...props.table.selection, pickerFor: () => null },
   });
   return createElement(

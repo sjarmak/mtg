@@ -152,12 +152,10 @@ function fillCurve(
     for (const candidate of candidates) {
       if (picked >= creatureQuota) break;
       if (taken.has(candidate.poolIndex) || !candidate.isCreature) continue;
-      if (bucket !== 1) {
-        const alt = overflowAlternative();
-        if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
-          yieldedSlots += 1;
-          break;
-        }
+      const alt = overflowAlternative();
+      if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
+        yieldedSlots += 1;
+        break;
       }
       taken.add(candidate.poolIndex);
       selected.push(candidate);
@@ -166,12 +164,10 @@ function fillCurve(
     for (const candidate of candidates) {
       if (picked >= target) break;
       if (taken.has(candidate.poolIndex)) continue;
-      if (bucket !== 1) {
-        const alt = overflowAlternative();
-        if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
-          yieldedSlots += 1;
-          break;
-        }
+      const alt = overflowAlternative();
+      if (alt !== undefined && alt.score > candidate.score + BUCKET_MAX_QUALITY_DELTA) {
+        yieldedSlots += 1;
+        break;
       }
       taken.add(candidate.poolIndex);
       selected.push(candidate);

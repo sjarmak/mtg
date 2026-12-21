@@ -136,6 +136,7 @@ function untapStep(trace: Trace): Trace {
     active,
     'creaturesPowerThreeOrMoreDontUntap',
   );
+  const allCreaturesDontUntap = staticPlayerRuleApplies(current.state, active, 'allCreaturesDontUntap');
   for (const oid of [...current.state.battlefield]) {
     const object = getObject(current.state, oid);
     const controller = controllerOf(current.state, oid);
@@ -210,7 +211,8 @@ function untapStep(trace: Trace): Trace {
     // untaps in its controller's untap step, whatever copiable values it has now.
     const holdsItself = printedEntryReplacement(copiableCardOf(object))?.kind === 'entersTappedDoesNotUntap';
     const meekstoneHeld =
-      meekstoneActive && hasCardType(current.state, oid, 'creature') && powerOf(current.state, oid) >= 3;
+      (allCreaturesDontUntap || (meekstoneActive && powerOf(current.state, oid) >= 3)) &&
+      hasCardType(current.state, oid, 'creature');
     const tappedSourceHeld = (current.state.tappedSourceUntapHolds ?? []).some((hold) => {
       if (hold.oid !== oid || hold.incarnation !== (object.incarnation ?? 0)) return false;
       const src = lookupObject(current.state.objects, hold.sourceOid);
@@ -382,6 +384,7 @@ export function cleanupTurnEffects(trace: Trace): Trace {
       damageSourcesToPlayersThisTurn: [],
       blockedPairsThisTurn: [],
       grantedCombatDrawTriggers: [],
+      turnDelayedTriggers: [],
       delayedEndOfCombatTapBlockedBy: [],
       damagedBySourceThisTurn: [],
       playersWhoCastSpellThisTurn: [],
@@ -389,6 +392,7 @@ export function cleanupTurnEffects(trace: Trace): Trace {
       attackedThisTurn: [],
       battlefieldToGraveyardThisTurn: [],
       castSpellsAsThoughFlashThisTurn: [],
+      nextChosenTypeFlashPermissions: [],
     },
   });
   let current = emit(withState(trace, cleaned), { type: 'damageCleared', turn: state.turn.number });
@@ -599,7 +603,7 @@ export function enterStep(trace: Trace, step: Step): Trace {
           if (controllerOf(current.state, oid) !== active) continue;
           const card = copiableValuesOf(current.state, oid);
           if (
-            card.kind === 'enchantment' &&
+            (card.kind === 'enchantment' || (card.kind === 'land' && card.enchantment === true)) &&
             card.sagaChapters !== undefined &&
             !card.abilities.some((a) => a.kind === 'triggered' && a.event?.kind === 'chapter')
           ) {
@@ -770,6 +774,16 @@ export function enterStep(trace: Trace, step: Step): Trace {
         for (const ret of returns) {
           const obj = lookupObject(current.state.objects, ret.oid);
           if (obj?.zone === 'exile' && obj.linkedExileId === ret.linkId && !obj.token) {
+            current = moveObject(current, ret.oid, 'battlefield', { controller: ret.controller });
+          }
+        }
+      }
+      const gyReturns = current.state.delayedEndStepGraveyardReturns ?? [];
+      if (gyReturns.length > 0) {
+        current = withState(current, { ...current.state, delayedEndStepGraveyardReturns: [] });
+        for (const ret of gyReturns) {
+          const obj = lookupObject(current.state.objects, ret.oid);
+          if (obj?.zone === 'graveyard' && (obj.incarnation ?? 0) === ret.incarnation && !obj.token) {
             current = moveObject(current, ret.oid, 'battlefield', { controller: ret.controller });
           }
         }
@@ -955,6 +969,16 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
   const retained = (permissions ?? []).filter((player) => player !== active);
   const retainedNoMax = (noMaxHandPermissions ?? []).filter((player) => player !== active);
   const retainedPreventSources = (preventSourceEntries ?? []).filter((entry) => entry.controller !== active);
+  const priorExtra = withoutPermissions.extraTurnSequence;
+  const withControlledExtraTurn =
+    nextControlEntry?.extraTurnAfter === true
+      ? {
+          extraTurnSequence: {
+            queue: [active, ...(priorExtra?.queue ?? [])],
+            resume: priorExtra?.resume ?? opponentOf(active),
+          },
+        }
+      : {};
   const beforeTurn =
     permissions === undefined &&
     noMaxHandPermissions === undefined &&
@@ -964,6 +988,7 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
       ? afterContinuous
       : withState(afterContinuous, {
           ...withoutPermissions,
+          ...withControlledExtraTurn,
           ...(retained.length === 0 ? {} : { sorceryFlashUntilNextTurn: retained }),
           ...(retainedNoMax.length === 0 ? {} : { noMaxHandSizeUntilNextTurn: retainedNoMax }),
           ...(retainedPreventSources.length === 0
@@ -992,11 +1017,13 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
     activeTurnController: _oldActiveControl,
     lockedActivatedAbilitiesUntilNextTurn: prevLocks,
     cantCastNoncreatureUntilNextTurn: prevCastLocks,
+    noncreatureSpellTaxes: prevNoncreatureTaxes,
     castSorceriesAsThoughFlashUntilNextTurn: prevSorceryFlash,
     ...withoutLocks
   } = withHistory;
   const remainingLocks = prevLocks?.filter((entry) => entry.expiresOnPlayer !== active);
   const remainingCastLocks = prevCastLocks?.filter((entry) => entry.expiresOnPlayer !== active);
+  const remainingNoncreatureTaxes = prevNoncreatureTaxes?.filter((entry) => entry.expiresOnPlayer !== active);
   const remainingSorceryFlash = prevSorceryFlash?.filter((entry) => entry.expiresOnPlayer !== active);
   const state: GameState = {
     ...withoutLocks,
@@ -1007,6 +1034,9 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
       : {}),
     ...(remainingCastLocks !== undefined && remainingCastLocks.length > 0
       ? { cantCastNoncreatureUntilNextTurn: remainingCastLocks }
+      : {}),
+    ...(remainingNoncreatureTaxes !== undefined && remainingNoncreatureTaxes.length > 0
+      ? { noncreatureSpellTaxes: remainingNoncreatureTaxes }
       : {}),
     ...(remainingSorceryFlash !== undefined && remainingSorceryFlash.length > 0
       ? { castSorceriesAsThoughFlashUntilNextTurn: remainingSorceryFlash }
@@ -1026,6 +1056,7 @@ export function beginTurn(trace: Trace, active: PlayerId, extraTurn = false): Tr
       damageSourcesToPlayersThisTurn: [],
       blockedPairsThisTurn: [],
       grantedCombatDrawTriggers: [],
+      turnDelayedTriggers: [],
       delayedEndOfCombatTapBlockedBy: [],
       ...(extraTurn ? { isExtraTurn: true as const } : {}),
       damagedBySourceThisTurn: [],

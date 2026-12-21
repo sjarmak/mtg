@@ -57,6 +57,8 @@ import { seatPossessive } from '../seat';
 import { poolPips } from './PlayerStatus';
 import type { PlayerStatusProps } from './PlayerStatus';
 
+export const LIFE_LABEL = 'Life';
+
 export interface SeatPodProps extends PlayerStatusProps {
   /** Named on the element, so a sheet can tell the two ends of the column apart. */
   readonly seat?: 'opponent' | 'you';
@@ -91,10 +93,65 @@ export interface SeatPodProps extends PlayerStatusProps {
  * the count that changes every turn while the library is the one that only ever
  * counts down.
  */
+function chipIcon(kind: 'hand' | 'library'): ReactElement {
+  if (kind === 'hand') {
+    return createElement(
+      'svg',
+      {
+        className: 'mtg-pod__chip-icon',
+        width: 12,
+        height: 12,
+        viewBox: '0 0 14 14',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.25,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      createElement('rect', {
+        x: 2.2,
+        y: 3.1,
+        width: 6.2,
+        height: 8.4,
+        rx: 1.1,
+        transform: 'rotate(-10 5.3 7.3)',
+      }),
+      createElement('rect', {
+        x: 5.5,
+        y: 2.5,
+        width: 6.2,
+        height: 8.4,
+        rx: 1.1,
+        fill: 'var(--mtg-surface-raised)',
+      }),
+    );
+  }
+  return createElement(
+    'svg',
+    {
+      className: 'mtg-pod__chip-icon',
+      width: 12,
+      height: 12,
+      viewBox: '0 0 14 14',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.25,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      'aria-hidden': true,
+    },
+    createElement('rect', { x: 2.5, y: 1.8, width: 7.4, height: 8.8, rx: 1.1 }),
+    createElement('path', { d: 'M4.3 12.2h6.4a1.1 1.1 0 0 0 1.1-1.1V4.1' }),
+  );
+}
+
 function chip(label: string, value: number | null): ReactElement {
+  const icon = label === 'hand' || label === 'library' ? chipIcon(label) : null;
   return createElement(
     'div',
-    { key: label, className: 'mtg-pod__chip' },
+    { key: label, className: 'mtg-pod__chip', ...(icon === null ? {} : { 'data-chip': label }) },
+    icon,
     createElement('span', { className: 'mtg-pod__chip-label' }, label),
     createElement(
       'span',
@@ -135,9 +192,14 @@ export function SeatPod(props: SeatPodProps): ReactElement {
       chip('library', props.libraryCount),
     ),
     createElement(
-      'span',
-      { className: 'mtg-pod__life', 'data-low': props.life <= lowAt, title: 'life total' },
-      String(props.life),
+      'div',
+      { className: 'mtg-pod__vitals' },
+      createElement('span', { className: 'mtg-pod__life-label', 'aria-hidden': true }, LIFE_LABEL),
+      createElement(
+        'span',
+        { className: 'mtg-pod__life', 'data-low': props.life <= lowAt, title: 'life total' },
+        String(props.life),
+      ),
     ),
     createElement('span', { className: 'mtg-pod__name' }, props.name),
     counters.length === 0

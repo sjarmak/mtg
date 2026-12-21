@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { parseCard, type Card, type CardInput } from '@mtg/dsl';
 import {
+  JHOIRA_AVATAR_NAME,
+  MOMIR_AVATAR_NAME,
   agentView,
   chooseAction,
   createSession,
@@ -15,9 +17,11 @@ import {
   type GameSetup,
 } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim';
+import { MOMIR_AVATAR_ART_URL } from '../../src/lab/compiled-momir';
 import { MOMIR_DECK } from '../../src/lab/curated-momir';
 import { CuratedMomirRoute } from '../../src/routes/play/CuratedMomirRoute';
 import { PlayView } from '../../src/routes/play/PlayView';
+import { stepCancelLabel } from '../../src/routes/play/step-panel';
 import { ActionSchema, EventSchema } from '../../src/routes/replay/log-schema';
 
 const BEAR_2 = parseCard({
@@ -115,7 +119,10 @@ function readyMoJhoStoSession(jhoiraPool: readonly Card[] = [BOLT, OPT_DRAW, SHA
     const pending = session.pending;
     if (pending === null) break;
     if (pending.kind === 'mulligan') {
-      session = chooseAction(session, pending.options.find((o) => o.type === 'keepHand')!);
+      session = chooseAction(
+        session,
+        pending.options.find((o) => o.type === 'keepHand')!,
+      );
       continue;
     }
     const p0Lands = session.state.battlefield.filter(
@@ -135,7 +142,10 @@ function readyMoJhoStoSession(jhoiraPool: readonly Card[] = [BOLT, OPT_DRAW, SHA
       }
       if (p0Lands >= 3) break;
     }
-    session = chooseAction(session, pending.options.find((o) => o.type === 'passPriority') ?? pending.options[0]!);
+    session = chooseAction(
+      session,
+      pending.options.find((o) => o.type === 'passPriority') ?? pending.options[0]!,
+    );
   }
   return session;
 }
@@ -206,12 +216,8 @@ describe('MoJho and MoJhoSto UI', () => {
     // Both Momir and Jhoira buttons are ready on the table (Stonehewer is passive, not a button).
     const avatarButtons = root.querySelectorAll(".mtg-avatar-action[data-ready='true']");
     expect(avatarButtons.length).toBe(2);
-    expect(
-      root.querySelector(`.mtg-avatar-action[data-avatar-key='${momirAvatarId(0)}']`),
-    ).not.toBeNull();
-    const jhoiraBtn = root.querySelector(
-      `.mtg-avatar-action[data-avatar-key='${jhoiraAvatarId(0)}']`,
-    );
+    expect(root.querySelector(`.mtg-avatar-action[data-avatar-key='${momirAvatarId(0)}']`)).not.toBeNull();
+    const jhoiraBtn = root.querySelector(`.mtg-avatar-action[data-avatar-key='${jhoiraAvatarId(0)}']`);
     expect(jhoiraBtn).not.toBeNull();
 
     // Activate Jhoira and resolve to reach the 3-spell `freeCast` overlay.
@@ -292,5 +298,39 @@ describe('MoJho and MoJhoSto UI', () => {
     }
     expect(sawJhoira).toBe(true);
     expect(sawStonehewerTrigger).toBe(true);
+  });
+
+  it('renders a concise Cancel Momir control after choosing X and resolves Momir avatar art', () => {
+    expect(stepCancelLabel(MOMIR_AVATAR_NAME)).toBe('Cancel Momir');
+    expect(stepCancelLabel(JHOIRA_AVATAR_NAME)).toBe('Cancel Jhoira');
+    expect(stepCancelLabel('UI Bear')).toBe('Cancel UI Bear');
+
+    const session = readyMoJhoStoSession();
+    const momirCardId = momirAvatarId(0);
+    const { container } = render(
+      h(PlayView, {
+        session,
+        viewer: 0,
+        names: ['You', 'Opponent'],
+        onChoose: () => undefined,
+      }),
+    );
+
+    const root = asEl(container);
+    const momirImg = root.querySelector(`img[alt="${MOMIR_AVATAR_NAME} illustration"]`);
+    expect(momirImg).not.toBeNull();
+    expect(momirImg?.getAttribute('src')).toBe(MOMIR_AVATAR_ART_URL);
+
+    const momirBtn = root.querySelector(`.mtg-avatar-action[data-avatar-key='${momirCardId}']`);
+    expect(momirBtn).not.toBeNull();
+    fireEvent.click(momirBtn as unknown as Element);
+
+    const chooseOne = screen.getByRole('button', { name: 'X = 1' });
+    fireEvent.click(chooseOne);
+
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel Momir' });
+    expect(cancelBtn).toBeTruthy();
+    fireEvent.click(cancelBtn);
+    expect(screen.queryByRole('button', { name: 'Cancel Momir' })).toBeNull();
   });
 });

@@ -365,6 +365,16 @@ ${TABLE} .mtg-board[data-ask='shut'] .mtg-pod { padding-inline: var(--mtg-space-
 ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-btn {
   width: 100%; min-width: 0; padding-inline: var(--mtg-space-1);
 }
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__dock,
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__note-slot {
+  min-height: 0; padding: 1px 2px; font-size: 0.625rem;
+}
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__note-slot[data-empty='true'],
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__dock[data-empty='true'],
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__turn,
+${TABLE} .mtg-board[data-ask='shut'] .mtg-priority__responding {
+  display: none;
+}
 /* The pass's destination lines (../../routes/play/pass-stop.ts) are the widest
    words this column holds: at 4px a side the shut column left 40px, and
    "combat" broke as "comba" over "t". Two pixels a side gives 44px, and the
@@ -384,7 +394,8 @@ ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority .mtg-play__pass[data-stop] { 
     min-inline-size: 0;
     flex-flow: row wrap;
   }
-  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > p { flex: 1 0 100%; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > :is(p, .mtg-priority__dock, .mtg-priority__note-slot) { flex: 1 0 100%; }
+  ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority :is(.mtg-priority__turn, .mtg-priority__responding) { display: inline; }
   /* The toolbar spends its width, not the height inside the Pass wrapper.
      Applying this basis to the nested button made both controls 64px tall. */
   ${TABLE} .mtg-board[data-ask='shut'] .mtg-priority > :is(.mtg-btn, .mtg-pass) {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "play-library-cubes",
-  "generatedAt": "2026-12-19T20:35:00.000Z",
+  "generatedAt": "2026-12-20T23:30:00.000Z",
   "officialCubes": [
     {
       "id": "legacy-cube-2021-08",
@@ -17,14 +17,14 @@
         "rounds": 3,
         "packSize": 15
       },
-      "nativeCompiled": 510,
+      "nativeCompiled": 549,
       "nativeTotal": 600,
       "readiness": {
         "compiled": false,
         "qualified": false,
         "bundled": true,
         "playable": true,
-        "notes": "Existing Forge-admitted route in packages/ui/src/routes/legacy-cube/model.ts (8 seats x 3x15); 510/600 compiled natively (+70 since #715 wave), 90 remaining for native parity."
+        "notes": "Existing Forge-admitted route in packages/ui/src/routes/legacy-cube/model.ts (8 seats x 3x15); 549/600 (91.5%) compiled natively in pinned catalog (548/600 via Scryfall oracle-cards), 51 remaining for native parity."
       }
     }
   ],
@@ -38,8 +38,8 @@
       "cardCount": 450,
       "likes": 3495,
       "numDecks": 13220,
-      "nativeCompiled": 169,
-      "nativeCoveragePct": 37.6,
+      "nativeCompiled": 178,
+      "nativeCoveragePct": 39.6,
       "selected": true,
       "snapshotFile": "packages/data/data/play-library/pauper-cube-v1.json"
     },
@@ -52,8 +52,8 @@
       "cardCount": 450,
       "likes": 302,
       "numDecks": 487,
-      "nativeCompiled": 135,
-      "nativeCoveragePct": 30,
+      "nativeCompiled": 149,
+      "nativeCoveragePct": 33.1,
       "selected": false
     },
     {
@@ -65,8 +65,8 @@
       "cardCount": 360,
       "likes": 458,
       "numDecks": 733,
-      "nativeCompiled": 33,
-      "nativeCoveragePct": 9.2,
+      "nativeCompiled": 37,
+      "nativeCoveragePct": 10.3,
       "selected": false
     }
   ]

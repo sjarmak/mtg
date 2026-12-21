@@ -3,7 +3,7 @@ import type { ConvokePayment } from './actions';
 import type { ObjectId, PlayerId } from './ids';
 import { characteristicsOf, controllerOf, isCreatureObject } from './layers';
 import { availableMana, canPay, producibleColors } from './mana';
-import type { GameState } from './state';
+import type { GameState, ManaColor } from './state';
 import { playerOf } from './trace';
 import { tryObject } from './zones';
 
@@ -18,6 +18,31 @@ function eligible(state: GameState, player: PlayerId, oid: ObjectId): boolean {
   );
 }
 
+/** Consume one convoke pip (`pip` from `remaining`), matching either a mono/generic pip or a matching hybrid pip. */
+function applyConvokePip(remaining: ManaCost, pip: ManaColor | 'generic'): ManaCost | null {
+  const count = remaining[pip] ?? 0;
+  if (count > 0) {
+    return { ...remaining, [pip]: count - 1 };
+  }
+  if (pip !== 'generic' && remaining.hybrid !== undefined) {
+    const hybrid = { ...remaining.hybrid };
+    const hybridKey = (Object.keys(hybrid) as (keyof typeof hybrid)[]).find(
+      (key) => (hybrid[key] ?? 0) > 0 && key.split('/').includes(pip),
+    );
+    if (hybridKey !== undefined) {
+      const nextCount = (hybrid[hybridKey] ?? 0) - 1;
+      if (nextCount > 0) hybrid[hybridKey] = nextCount;
+      else delete hybrid[hybridKey];
+      if (Object.keys(hybrid).length === 0) {
+        const { hybrid: _dropped, ...withoutHybrid } = remaining;
+        return withoutHybrid;
+      }
+      return { ...remaining, hybrid };
+    }
+  }
+  return null;
+}
+
 /** The residual cost after the player assigns each distinct creature to a pip. */
 export function costAfterConvoke(
   state: GameState,
@@ -26,13 +51,14 @@ export function costAfterConvoke(
   payments: readonly ConvokePayment[],
 ): ManaCost | null {
   const seen = new Set<ObjectId>();
-  const remaining = { ...cost };
+  let remaining: ManaCost = cost;
   for (const { oid, pip } of payments) {
     if (seen.has(oid) || !eligible(state, player, oid)) return null;
     if (pip !== 'generic' && !characteristicsOf(state, oid).colors.includes(pip)) return null;
-    if (!(remaining[pip] > 0)) return null;
+    const next = applyConvokePip(remaining, pip);
+    if (next === null) return null;
     seen.add(oid);
-    remaining[pip] -= 1;
+    remaining = next;
   }
   return remaining;
 }
@@ -49,7 +75,8 @@ export function convokePayments(
   const bodies = state.battlefield
     .filter((oid) => eligible(state, player, oid))
     .map((oid) => ({ oid, colors: characteristicsOf(state, oid).colors }));
-  const mana = availableMana(state, player);
+  const noMana = card.kind === 'creature' && card.cantSpendManaToCast === true;
+  const mana = noMana ? 0 : availableMana(state, player);
   const pool = playerOf(state, player).pool;
   const colors = new Set([...producibleColors(state, player), ...COLORS.filter((color) => pool[color] > 0)]);
   const items: (readonly ConvokePayment[])[] = [];
@@ -82,8 +109,9 @@ export function convokePayments(
     for (let index = start; index < bodies.length && complete; index++) {
       const body = bodies[index]!;
       for (const pip of [...body.colors, 'generic'] as const) {
-        if (remaining[pip] <= 0) continue;
-        search(index + 1, { ...remaining, [pip]: remaining[pip] - 1 }, [...paid, { oid: body.oid, pip }]);
+        const nextRemaining = applyConvokePip(remaining, pip);
+        if (nextRemaining === null) continue;
+        search(index + 1, nextRemaining, [...paid, { oid: body.oid, pip }]);
         if (!complete) break;
       }
     }

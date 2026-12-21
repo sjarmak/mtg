@@ -143,9 +143,9 @@ describe('Falkenrath Aristocrat', () => {
     const start = board();
     const done = run(start, oidOf(start, SHIFTER.name));
 
-    expect(counterCount(getObject(done.state, oidOf(done.state, ARISTOCRAT.name)).counters, 'plusOnePlusOne')).toBe(
-      1,
-    );
+    expect(
+      counterCount(getObject(done.state, oidOf(done.state, ARISTOCRAT.name)).counters, 'plusOnePlusOne'),
+    ).toBe(1);
   });
 
   it('can sacrifice itself, a Vampire Noble, for no counter', () => {

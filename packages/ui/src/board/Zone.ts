@@ -33,7 +33,7 @@ export interface ZoneProps {
   readonly controls?: ReactNode;
   readonly tone?: ZoneTone;
   readonly layout?: ZoneLayout;
-  readonly emptyText?: string;
+  readonly emptyText?: ReactNode;
   /** Receives the body element, for a caller that has to move its scroll (`./Hand.ts`). */
   readonly bodyRef?: (node: unknown) => void;
   /** Optional `data-*` attributes applied to the outer zone element. */

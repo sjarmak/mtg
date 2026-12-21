@@ -12,13 +12,7 @@ import { counterCount } from './continuous';
 import { applyDamage, gainLife } from './damage';
 import { destroyPermanent, sacrificePermanent } from './destruction';
 import { opponentOf, type ObjectId, type PlayerId } from './ids';
-import {
-  characteristicsOf,
-  controllerOf,
-  hasCardType,
-  powerOf,
-  toughnessOf,
-} from './layers';
+import { characteristicsOf, controllerOf, hasCardType, powerOf, toughnessOf } from './layers';
 import { loseLife, setLife } from './life';
 import type { GameState, StackEntry, Target } from './state';
 import { emit, withState, type Trace } from './trace';
@@ -29,6 +23,7 @@ import {
   isOnBattlefield,
   moveObject,
   putObjectsOnOwnersLibrariesThenShuffle,
+  revealTopCards,
   tapObject,
   tryObject,
   untapObject,
@@ -113,9 +108,7 @@ function chooseBestControlledPermanent(
     const scoreB =
       (cb.cardTypes.includes('creature') ? cb.power + cb.toughness : 2) +
       cardManaValue(getObject(state, b).card);
-    return preferWeakest
-      ? scoreA - scoreB || compareIds(a, b)
-      : scoreB - scoreA || compareIds(a, b);
+    return preferWeakest ? scoreA - scoreB || compareIds(a, b) : scoreB - scoreA || compareIds(a, b);
   })[0];
 }
 
@@ -250,7 +243,9 @@ export function wave18iEffectExecution(): { [K in Wave18iEffectKind]: Wave18iExe
       recheck: 'untargeted',
       apply: (_effect, ctx) => {
         const lands = ctx.trace.state.battlefield.filter(
-          (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && hasCardType(ctx.trace.state, oid, 'land'),
+          (oid) =>
+            controllerOf(ctx.trace.state, oid) === ctx.controller &&
+            hasCardType(ctx.trace.state, oid, 'land'),
         );
         const chosenLand = chooseBestControlledPermanent(ctx.trace.state, lands, true);
         if (chosenLand !== undefined) {
@@ -266,7 +261,9 @@ export function wave18iEffectExecution(): { [K in Wave18iEffectKind]: Wave18iExe
       recheck: 'untargeted',
       apply: (_effect, ctx) => {
         const lands = ctx.trace.state.battlefield.filter(
-          (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && hasCardType(ctx.trace.state, oid, 'land'),
+          (oid) =>
+            controllerOf(ctx.trace.state, oid) === ctx.controller &&
+            hasCardType(ctx.trace.state, oid, 'land'),
         );
         const chosenLand = chooseBestControlledPermanent(ctx.trace.state, lands, true);
         if (chosenLand !== undefined) {
@@ -324,11 +321,12 @@ export function wave18iEffectExecution(): { [K in Wave18iEffectKind]: Wave18iExe
         const defending = opponentOf(ctx.controller);
         const top = ctx.trace.state.players[defending].library[0];
         if (top === undefined) return ctx.trace;
-        const card = getObject(ctx.trace.state, top).card;
+        const shown = revealTopCards(ctx.trace, defending, 1);
+        const card = getObject(shown.state, top).card;
         if (printedCardTypes(card).includes('land')) {
-          return moveObject(ctx.trace, top, 'hand');
+          return moveObject(shown, top, 'hand');
         }
-        return ctx.trace;
+        return shown;
       },
     },
     untapAllAttackingCreatures: {
@@ -492,9 +490,7 @@ export function wave18iEffectExecution(): { [K in Wave18iEffectKind]: Wave18iExe
         const destroyed = destroyPermanent(ctx.trace, oid, 'destroyEffect');
         const after = tryObject(destroyed.state, oid);
         const died =
-          after !== undefined &&
-          after.zone === 'graveyard' &&
-          (after.incarnation ?? 0) !== beforeIncarnation;
+          after !== undefined && after.zone === 'graveyard' && (after.incarnation ?? 0) !== beforeIncarnation;
         if (!died) return destroyed;
         const name = effect.tokenSubtypes.join(' ');
         return createToken(destroyed, ctx.controller, {
@@ -544,10 +540,7 @@ export function wave18iEffectExecution(): { [K in Wave18iEffectKind]: Wave18iExe
           if (!entered.has(`${oid}:${obj.incarnation ?? 0}`)) continue;
           const chars = characteristicsOf(current.state, oid);
           if (!chars.cardTypes.includes('creature')) continue;
-          if (
-            effect.colors !== undefined &&
-            !effect.colors.some((color) => chars.colors.includes(color))
-          ) {
+          if (effect.colors !== undefined && !effect.colors.some((color) => chars.colors.includes(color))) {
             continue;
           }
           current = placeCounters(current, oid, effect.counter, effect.count);

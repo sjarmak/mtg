@@ -115,8 +115,7 @@ export function validateJhoira(
   if (state.momir!.jhoiraLastActivationTurn === state.turn.number)
     return 'Jhoira has already been activated this turn';
   if (action.kind !== 'instant' && action.kind !== 'sorcery') return 'Choose instant or sorcery for Jhoira';
-  if (!pool.some((card) => card.kind === action.kind))
-    return `Jhoira pool has no ${action.kind} cards`;
+  if (!pool.some((card) => card.kind === action.kind)) return `Jhoira pool has no ${action.kind} cards`;
   if (!state.players[action.player].hand.includes(action.discard)) return 'Discard a card from your hand';
   if (
     availableMana(state, action.player) < JHOIRA_ACTIVATION_MANA ||
@@ -132,11 +131,7 @@ export function jhoiraOptions(
   sorcerySpeed: boolean,
 ): readonly JhoiraActivation[] {
   const pool = state.momir?.jhoiraPool;
-  if (
-    pool === undefined ||
-    !sorcerySpeed ||
-    state.momir!.jhoiraLastActivationTurn === state.turn.number
-  ) {
+  if (pool === undefined || !sorcerySpeed || state.momir!.jhoiraLastActivationTurn === state.turn.number) {
     return [];
   }
   const hand = state.players[player].hand;
@@ -195,9 +190,7 @@ export function activateJhoira(trace: Trace, { player, kind, discard }: JhoiraAc
  */
 export function resolveJhoira(trace: Trace, player: PlayerId, kind: JhoiraSpellKind): Trace {
   const pool = trace.state.momir?.jhoiraPool ?? [];
-  const remaining = pool.filter(
-    (card): card is InstantCard | SorceryCard => card.kind === kind,
-  );
+  const remaining = pool.filter((card): card is InstantCard | SorceryCard => card.kind === kind);
   if (remaining.length === 0) return trace;
 
   let rng = trace.state.rng;

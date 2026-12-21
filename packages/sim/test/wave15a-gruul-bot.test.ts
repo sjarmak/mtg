@@ -193,10 +193,7 @@ describe('Wave 15A sim bot gameplay sweep', () => {
         index: i,
         startingPlayer: (i % 2) as 0 | 1,
         decks: [GRUUL_DECK, FIXTURE_DECK_RW],
-        agents: [
-          createBot(spec, agentSeed(runSeed, i, 0), 0),
-          createBot(spec, agentSeed(runSeed, i, 1), 1),
-        ],
+        agents: [createBot(spec, agentSeed(runSeed, i, 0), 0), createBot(spec, agentSeed(runSeed, i, 1), 1)],
         seed,
       });
       expect(['lifeZero', 'deckOut', 'turnLimit', 'effect']).toContain(result.reason);

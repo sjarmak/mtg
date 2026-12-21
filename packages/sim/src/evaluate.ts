@@ -22,7 +22,9 @@ import type {
 import {
   assertNever,
   cardManaValue,
+  isAttachingAbility,
   isGrantableKeywordAbilityKind,
+  isLayeredStaticModification,
   isSagaCard,
   KEYWORDS,
   manaValue,
@@ -235,6 +237,10 @@ export function modificationValue(config: CastPolicyConfig, modification: Static
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'preventAllDamageToSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':
@@ -474,6 +480,38 @@ export function printedCardValue(config: CastPolicyConfig, card: Card): number {
     return config.spellBaseValue + cardManaValue(card) * 0.5 + printedAbilitiesValue(config, card);
   }
   return config.spellBaseValue;
+}
+
+/**
+ * Value of putting a matching permanent card directly from hand onto the battlefield
+ * without paying its mana cost (accounting for ETB triggers, Living Weapon, and Equipment pump).
+ */
+export function handToBattlefieldCardValue(config: CastPolicyConfig, card: Card): number {
+  let total = printedCardValue(config, card) + cardManaValue(card) * 0.5;
+  if (card.keywordAbilities?.some((ka) => ka.kind === 'livingWeapon')) {
+    total += config.creatureBaseValue + 1;
+  }
+  for (const ability of card.abilities) {
+    if (isAttachingAbility(ability)) {
+      for (const mod of ability.attach.modifications) {
+        if (isLayeredStaticModification(mod)) {
+          total += modificationValue(config, mod);
+        } else if (mod.kind === 'yourTurnStatBonus') {
+          total += Math.max(0, mod.power * config.powerWeight + mod.toughness * config.toughnessWeight);
+        } else if (mod.kind === 'doubleEquippedCombatDamage') {
+          total += 2;
+        }
+      }
+    } else if (
+      ability.kind === 'triggered' &&
+      (ability.condition === 'selfEnters' ||
+        ability.condition === 'selfEntersOrAttacks' ||
+        ability.condition === 'selfEntersOrTransformsInto')
+    ) {
+      total += config.triggerValue[ability.condition];
+    }
+  }
+  return total;
 }
 
 /** Would `damage` from a source with `deathtouch` finish this creature off? */

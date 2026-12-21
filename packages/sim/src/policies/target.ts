@@ -45,9 +45,11 @@ import {
 import type { CastingCostChoice, GameState, ObjectId, PlayerId, StackEntry, Target } from '@mtg/kernel';
 import {
   abilityAt,
+  availableMana,
   canBlock,
   canCounterStackEntry,
   canPay,
+  conditionHolds,
   counterCount,
   countZoneCards,
   creaturesControlledBy,
@@ -123,6 +125,11 @@ interface TargetContext {
    * from the state.
    */
   readonly sacrifices: readonly ObjectId[];
+  /**
+   * True when scoring what a spell's controller loses if a soft-counter toll
+   * goes unpaid (`answerUnless`), so open mana does not zero out the denial.
+   */
+  readonly ignoreSoftCounterUnless?: boolean;
 }
 
 function isMine(state: GameState, oid: ObjectId, me: PlayerId): boolean {
@@ -960,13 +967,58 @@ function graveyardPermanentValue(context: TargetContext, card: Card): number {
   return Math.max(context.target.cardDrawValue, printedCardValue(context.cast, card));
 }
 
-function counterScore(context: TargetContext, target: Target | null): number {
+function counterSpellToll(
+  context: TargetContext,
+  effect: Effect,
+): { readonly toll: number; readonly isChosenX: boolean } | null {
+  if (effect.kind === 'counterSpell') {
+    if (effect.unlessCost === undefined) return null;
+    if (
+      effect.unconditionalIf !== undefined &&
+      conditionHolds(
+        {
+          state: context.state,
+          battlefield: context.state.battlefield,
+          map: derivedCharacteristics(context.state),
+        },
+        effect.unconditionalIf.condition,
+        context.castingOid ?? context.sourceOid ?? '',
+        context.me,
+      )
+    ) {
+      return null;
+    }
+    if ('kind' in effect.unlessCost) {
+      return { toll: Math.max(0, context.chosenX), isChosenX: true };
+    }
+    return {
+      toll: manaValue(effect.unlessCost),
+      isChosenX: false,
+    };
+  }
+  if (effect.kind === 'counterTriggeringSpellUnlessPays') {
+    return { toll: effect.generic, isChosenX: false };
+  }
+  return null;
+}
+
+const EXCESS_X_COUNTER_TIEBREAK = 0.1;
+
+function counterScore(context: TargetContext, effect: Effect, target: Target | null): number {
   const { state, target: weights } = context;
   if (target === null || target.kind !== 'spell') return 0;
   const entry = state.stack.find((item) => item.oid === target.oid);
   if (entry === undefined) return 0;
   if (entry.controller === context.me) return -weights.ownGoalPenalty;
-  return weights.counterValue + boardCreatureValue(context.cast, state, target.oid);
+  const baseScore = weights.counterValue + boardCreatureValue(context.cast, state, target.oid);
+  if (context.ignoreSoftCounterUnless === true) return baseScore;
+  const soft = counterSpellToll(context, effect);
+  if (soft === null) return baseScore;
+  if (soft.toll <= 0) return -weights.ownGoalPenalty;
+  const oppOpenMana = availableMana(state, entry.controller);
+  if (oppOpenMana >= soft.toll) return -(weights.ownGoalPenalty * 0.5 + soft.toll);
+  const excess = soft.isChosenX ? Math.max(0, soft.toll - (oppOpenMana + 1)) : 0;
+  return baseScore - excess * EXCESS_X_COUNTER_TIEBREAK;
 }
 
 /**
@@ -1764,8 +1816,14 @@ function effectScore(
         case 'pumpUntilEndOfTurn': {
           const power = number(effect.power);
           const toughness = number(effect.toughness);
+          const resolved =
+            target ??
+            ((effect.target.kind === 'selfCreature' || effect.target.kind === 'selfPermanent') &&
+            context.sourceOid !== undefined
+              ? ({ kind: 'permanent', oid: context.sourceOid } as const)
+              : null);
           return effect.scope === undefined
-            ? pumpScore(context, power, toughness, target)
+            ? pumpScore(context, power, toughness, resolved)
             : scopedBoardScore(context, effect.scope, effect.scopeFilter, target, (inner, member) =>
                 pumpScore(inner, power, toughness, member),
               );
@@ -1786,7 +1844,7 @@ function effectScore(
       return playerScore(context, target, number(scored.amount) * weights.lifeGainValue);
     }
     case 'counterSpell':
-      return counterScore(context, target);
+      return counterScore(context, effect, target);
     case 'token': {
       if (effect.kind !== 'createToken') return weights.pumpPowerWeight + weights.pumpToughnessWeight;
       const scored = effectOf(effect, 'createToken');
@@ -1820,7 +1878,7 @@ function effectScore(
           return pumpScore(context, moved, moved, target);
         }
         case 'counterSpellUnlessPaysGreatestPower':
-          return counterScore(context, target);
+          return counterScore(context, effect, target);
         case 'putCounterOnTargetAndOthersIfCastFromGraveyard':
         case 'putCounterAndGrantKeywordToCreatureOrVehicle':
         case 'putCounterOnTargetThenTransformIfToughnessAtLeast':
@@ -1835,9 +1893,15 @@ function effectScore(
         case 'putCounters': {
           const bonus = counterStatBonus(effect.counter);
           const placed = dividedDamage ?? number(effect.count);
+          const resolved =
+            target ??
+            ((effect.target.kind === 'selfCreature' || effect.target.kind === 'selfPermanent') &&
+            context.sourceOid !== undefined
+              ? ({ kind: 'permanent', oid: context.sourceOid } as const)
+              : null);
           const per = (at: Target | null): number =>
             pumpScore(context, placed * bonus.power, placed * bonus.toughness, at);
-          if (effect.scope === undefined) return per(target);
+          if (effect.scope === undefined) return per(resolved);
           if (effect.target.kind === 'noTarget')
             return scopedBoardScore(context, effect.scope, effect.scopeFilter, target, (_inner, member) =>
               per(member),
@@ -2542,6 +2606,7 @@ function targetContext(
   chosenX: number,
   sourceOid: ObjectId | undefined,
   sacrifices: readonly ObjectId[] = [],
+  ignoreSoftCounterUnless = false,
 ): TargetContext {
   return {
     state,
@@ -2553,6 +2618,7 @@ function targetContext(
     chosenX,
     sourceOid,
     sacrifices,
+    ignoreSoftCounterUnless,
   };
 }
 
@@ -2625,8 +2691,19 @@ export function scoreEffectTargets(
   damageAllocations?: Readonly<Record<number, readonly number[]>>,
   sacrifices?: readonly ObjectId[],
   includeWardTax = true,
+  ignoreSoftCounterUnless = false,
 ): number {
-  const context = targetContext(state, me, castConfig, targetConfig, race, chosenX, sourceOid, sacrifices);
+  const context = targetContext(
+    state,
+    me,
+    castConfig,
+    targetConfig,
+    race,
+    chosenX,
+    sourceOid,
+    sacrifices,
+    ignoreSoftCounterUnless,
+  );
   const raw = scoreEffectList(context, effects, targets, multiTargets, damageAllocations);
   return includeWardTax ? raw - wardTargetingTax(state, me, targets, multiTargets, targetConfig) : raw;
 }

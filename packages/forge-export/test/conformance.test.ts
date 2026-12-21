@@ -213,8 +213,8 @@ describe('vocabulary coverage', () => {
                       : kind === 'wish'
                         ? ['WISH']
                         : kind === 'loyalty'
-                        ? ['LOYALTY']
-                        : decompose(kind);
+                          ? ['LOYALTY']
+                          : decompose(kind);
       expect(mapped === null ? null : [...mapped], `Forge counters for "${kind}"`).toEqual(expected);
     }
     // The part counter is the case the two-counter form exists for.

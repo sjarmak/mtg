@@ -1586,6 +1586,18 @@ function applyTokenReplacementOrTrigger38b(effect: TokenRepTrig38b, ctx: Ctx): T
       }
       return next;
     }
+    case 'doubleTokensUntilEot': {
+      const prev = trace.state.turn.doubleCreatedTokensUntilEndOfTurn ?? [0, 0];
+      const nextCounts: readonly [number, number] =
+        ctrl === 0 ? [prev[0] + 1, prev[1]] : [prev[0], prev[1] + 1];
+      return withState(trace, {
+        ...trace.state,
+        turn: {
+          ...trace.state.turn,
+          doubleCreatedTokensUntilEndOfTurn: nextCounts,
+        },
+      });
+    }
     default:
       return trace;
   }

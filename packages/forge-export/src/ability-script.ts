@@ -411,6 +411,16 @@ function staticPlayerRuleScript(
           tokens: [],
         },
       };
+    case 'allCreaturesDontUntap':
+      return {
+        ok: true,
+        value: {
+          lines: [
+            `S:Mode$ Continuous | Affected$ Creature | AddHiddenKeyword$ CARDNAME doesn't untap during your untap step. | Description$ ${description}`,
+          ],
+          tokens: [],
+        },
+      };
     case 'creaturesPowerGreaterThanHandCantAttack':
       return {
         ok: true,
@@ -454,6 +464,7 @@ function staticPlayerRuleScript(
     case 'playLandsFromTopOfLibrary':
     case 'playLandsAndCastSpellsFromLinkedExile':
     case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
+    case 'cantCastSpellsDuringYourTurn':
     case 'preventAllDamageDuringYourTurn':
     case 'opponentsCantCastSameNameAsLinkedExile':
     case 'spellsCantBeCountered':
@@ -572,6 +583,7 @@ function staticPlayerRuleScript(
     case 'creatureTokensGetPlusOneZeroAndLifelink':
     case 'flashbackCostsYouPayTwoLess':
     case 'flashbackCostsOpponentsPayTwoMore':
+    case 'dashCostsYouPayTwoLess':
     case 'cantAttackOrBlockUnlessMaxSpeed':
     case 'maxSpeedTsaganDeathtouchAndOthersFirstStrike':
     case 'epharaLifelinkIndestructibleIfThreeOtherEnchantments':
@@ -607,6 +619,33 @@ function staticPlayerRuleScript(
     case 'preventAllDamageToAttackingCreaturesYouControl':
     case 'revealFirstDrawEachTurnLandDrawsNonlandDamages':
     case 'instantSorceryCostsLessPerCreatureTarget':
+    case 'unspentGreenManaDoesntEmpty':
+    case 'midnightOilMaxHandSize':
+    case 'chosenTypeOtherControlledEntersPlusCounter':
+    case 'selfCanOnlyAttackAlone':
+    case 'noncreatureSpellsCostTwoLess':
+    case 'creatureSpellsPower4OrMoreCostTwoLess':
+    case 'playAnyNumberOfLands':
+    case 'preventCombatDamageToAttackingArtifactCreatures':
+    case 'replaceCreatureTokensWithAngels':
+    case 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch':
+    case 'nontokenCreaturesYouControlHaveRiot':
+    case 'preventAllButOneDamageToOtherDinosaurs':
+    case 'controlledCreatureDamageTriggersAdditionalTime':
+    case 'creaturesYouControlCanBoastTwice':
+    case 'treasuresYouControlAddTwoMana':
+    case 'combatDamageByCreaturesYouControlCantBePrevented':
+    case 'oddManaValueSourcesYouControlDoubleDamage':
+    case 'youAndCreaturesYouControlHaveProtectionFromChosenCardType':
+    case 'eminenceOtherDragonSpellsCostOneLess':
+    case 'chosenTypeCreatureSpellsCostOneLess':
+    case 'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore':
+    case 'instantSorceryAndDragonSpellsCantBeCountered':
+    case 'elementalPermanentSpellsFromHandGainEvokeFour':
+    case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
+    case 'creatureTokensYouControlHaveTapAddAnyColor':
+    case 'permanentEtbTriggersAdditionalTime':
+    case 'chosenNameSpellsYouCastCostTwoLess':
       return {
         ok: false,
         rejections: [
@@ -763,6 +802,11 @@ function staticGameRuleScript(
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
     case 'exileNontokenCreaturesEnteringWithoutBeingCast':
+    case 'allNonlandPermanentsAreLegendary':
+    case 'briberyCountersCantAttackOrBlock':
+    case 'paintersServantChosenColor':
+    case 'duplicantImprintStats':
+    case 'trinisphereMinimumCostThree':
       return {
         ok: false,
         rejections: [
@@ -1078,7 +1122,9 @@ function modificationParams(
                     ? `${q.cardType.charAt(0).toUpperCase()}${q.cardType.slice(1)}`
                     : q.kind === 'multicolored'
                       ? 'multicolored'
-                      : 'colored spells';
+                      : q.kind === 'everything'
+                        ? 'everything'
+                        : 'colored spells';
           return `Protection from ${quality}`;
         }
         return FORGE_GRANTABLE_KEYWORDS[grant.keyword];
@@ -1389,6 +1435,10 @@ function modificationParams(
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'preventAllDamageToSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
       return {
         ok: false,
         rejections: [

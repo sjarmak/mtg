@@ -62,10 +62,17 @@ function resolveAll(trace: Trace, maxSteps = 40): Trace {
   return current;
 }
 
-function advanceToStep(state: GameState, targetStep: GameState['turn']['step'], activePlayer?: 0 | 1): GameState {
+function advanceToStep(
+  state: GameState,
+  targetStep: GameState['turn']['step'],
+  activePlayer?: 0 | 1,
+): GameState {
   let current = state;
   for (let i = 0; i < 80 && current.result === null; i += 1) {
-    if (current.turn.step === targetStep && (activePlayer === undefined || current.turn.active === activePlayer)) {
+    if (
+      current.turn.step === targetStep &&
+      (activePlayer === undefined || current.turn.active === activePlayer)
+    ) {
       return current;
     }
     const decision = pendingDecision(current);
@@ -752,7 +759,9 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
     expect(castFree).toBeDefined();
     const afterCast = resolveAll(apply({ state: start.state, events: [] }, castFree!));
     expect(
-      afterCast.state.battlefield.some((oid) => getObject(afterCast.state, oid).card.name === 'Diregraf Titan'),
+      afterCast.state.battlefield.some(
+        (oid) => getObject(afterCast.state, oid).card.name === 'Diregraf Titan',
+      ),
     ).toBe(true);
   });
 
@@ -863,9 +872,9 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
       trace.state.battlefield.some((oid) => getObject(trace.state, oid).card.name === 'Thraben Soldier'),
     ).toBe(true);
     expect(trace.state.players[0].hand).toHaveLength(0);
-    expect(trace.state.players[0].graveyard.some((oid) => getObject(trace.state, oid).card.name === 'Plains')).toBe(
-      true,
-    );
+    expect(
+      trace.state.players[0].graveyard.some((oid) => getObject(trace.state, oid).card.name === 'Plains'),
+    ).toBe(true);
   });
 
   it('Spare from Evil grants protection from non-Human creatures preventing non-Human blockers', () => {
@@ -909,15 +918,22 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
     );
     expect(castFlashback).toBeDefined();
     const afterFlashback = resolveAll(apply({ state: repStart.state, events: [] }, castFlashback!));
-    expect(afterFlashback.state.exile.some((oid) => getObject(afterFlashback.state, oid).card.name === 'Think Twice')).toBe(true);
+    expect(
+      afterFlashback.state.exile.some(
+        (oid) => getObject(afterFlashback.state, oid).card.name === 'Think Twice',
+      ),
+    ).toBe(true);
     const castRep = legalActions(afterFlashback.state).find(
-      (a) => a.type === 'castSpell' && getObject(afterFlashback.state, a.oid).card.name === 'Runic Repetition',
+      (a) =>
+        a.type === 'castSpell' && getObject(afterFlashback.state, a.oid).card.name === 'Runic Repetition',
     );
     expect(castRep).toBeDefined();
     const afterRep = resolveAll(apply(afterFlashback, castRep!));
-    expect(afterRep.state.players[0].hand.some((oid) => getObject(afterRep.state, oid).card.name === 'Think Twice')).toBe(
-      true,
-    );
+    expect(
+      afterRep.state.players[0].hand.some(
+        (oid) => getObject(afterRep.state, oid).card.name === 'Think Twice',
+      ),
+    ).toBe(true);
 
     // 2. Corpse Lunge exiles 5-power Diregraf Titan from graveyard to deal 5 damage.
     const lungeStart = scenario({
@@ -946,7 +962,11 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
     expect(castPara).toBeDefined();
     const afterPara = resolveAll(apply({ state: paraStart.state, events: [] }, castPara!));
     expect(afterPara.state.players[0].life).toBe(22);
-    expect(afterPara.state.battlefield.filter((oid) => characteristicsOf(afterPara.state, oid).cardTypes.includes('enchantment'))).toHaveLength(0);
+    expect(
+      afterPara.state.battlefield.filter((oid) =>
+        characteristicsOf(afterPara.state, oid).cardTypes.includes('enchantment'),
+      ),
+    ).toHaveLength(0);
   });
 
   it('Army of the Damned creates thirteen tapped 2/2 black Zombie tokens and Tree of Redemption exchanges life with toughness', () => {
@@ -958,7 +978,9 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
     expect(castArmy).toBeDefined();
     const afterArmy = resolveAll(apply({ state: armyStart.state, events: [] }, castArmy!));
     const zombies = afterArmy.state.battlefield.filter(
-      (oid) => getObject(afterArmy.state, oid).token && characteristicsOf(afterArmy.state, oid).subtypes.includes('Zombie'),
+      (oid) =>
+        getObject(afterArmy.state, oid).token &&
+        characteristicsOf(afterArmy.state, oid).subtypes.includes('Zombie'),
     );
     expect(zombies).toHaveLength(13);
     expect(zombies.every((oid) => getObject(afterArmy.state, oid).tapped)).toBe(true);
@@ -1025,14 +1047,13 @@ describe('Wave 20H: ISD Limited kernel mechanics', () => {
     });
     const soldierOid = oidOf(grimeStart.state, 'Thraben Soldier');
     const castShock = legalActions(grimeStart.state).find(
-      (a) =>
-        a.type === 'castSpell' &&
-        a.targets[0]?.kind === 'permanent' &&
-        a.targets[0].oid === soldierOid,
+      (a) => a.type === 'castSpell' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === soldierOid,
     );
     const afterGrime = resolveAll(apply({ state: grimeStart.state, events: [] }, castShock!));
     const oozeOid = afterGrime.state.battlefield.find(
-      (oid) => getObject(afterGrime.state, oid).token && characteristicsOf(afterGrime.state, oid).subtypes.includes('Ooze'),
+      (oid) =>
+        getObject(afterGrime.state, oid).token &&
+        characteristicsOf(afterGrime.state, oid).subtypes.includes('Ooze'),
     );
     expect(oozeOid).toBeDefined();
     expect(characteristicsOf(afterGrime.state, oozeOid!).power).toBe(1);

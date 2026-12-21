@@ -565,6 +565,7 @@ export const DEFAULT_TRIGGER_VALUE: Readonly<Record<TriggerCondition, number>> =
   aPlayerLosesTheGame: 0.1,
   subtypeCreatureDealsDamageToYou: 0.3,
   creatureEntersFromYourGraveyard: 0.5,
+  selfMutates: 0.8,
   selfSacrificed: 0.4,
   selfIsCycled: 0.6,
   youExertACreature: 0.6,

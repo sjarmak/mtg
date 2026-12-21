@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { CardInput } from '../src/index';
 import { parseCard, renderOracleText, safeParseCard } from '../src/index';
 
-const COUNTER = { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } };
+const COUNTER = {
+  kind: 'putCounters',
+  counter: 'plusOnePlusOne',
+  count: 1,
+  target: { kind: 'selfCreature' },
+};
 
 function grimgrin(overrides: Record<string, unknown> = {}): CardInput {
   return {
@@ -38,7 +43,10 @@ function grimgrin(overrides: Record<string, unknown> = {}): CardInput {
         kind: 'triggered',
         condition: 'selfAttacks',
         printedSourceReference: 'cardNameBeforeComma',
-        effects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } }, COUNTER],
+        effects: [
+          { kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } },
+          COUNTER,
+        ],
       },
     ],
     ...overrides,

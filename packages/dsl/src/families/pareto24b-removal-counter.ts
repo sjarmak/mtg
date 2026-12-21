@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SpellFilterSchema, TargetFilterSchema, TargetSpecSchema } from '../targets';
-import { joinWithOr, numberWord } from '../text-util';
+import { joinWithOr } from '../text-util';
 import {
   BasicLandTypeSchema,
   CardKindSchema,
@@ -476,10 +476,49 @@ export const pareto24bRemovalCounterFamily = [
         }),
       ]),
     }),
-    render: (effect) =>
-      effect.wholeGraveyard === true
-        ? "Exile target opponent's graveyard and resolve the follow-up."
-        : `Exile target card from a graveyard (${numberWord(1)}).`,
+    render: (effect, ctx) => {
+      const targetText =
+        effect.wholeGraveyard === true ? "target opponent's graveyard" : ctx.who(effect.target);
+      const exileClause = `Exile ${targetText}.`;
+      const formatToken = (token: z.infer<typeof TokenSpecSchema>): string => {
+        const colors =
+          token.colors.length === 0 ? 'colorless' : token.colors.map((c) => COLOR_WORDS[c]).join(' and ');
+        const kw =
+          token.keywords !== undefined && token.keywords.length > 0
+            ? ` with ${token.keywords.join(', ')}`
+            : '';
+        return `${String(token.power)}/${String(token.toughness)} ${colors} ${token.subtypes.join(' ')} creature token${kw}`;
+      };
+      const f = effect.followup;
+      switch (f.kind) {
+        case 'createTokensPerExiledCreature':
+          return `${exileClause} Create a ${formatToken(f.token)} for each creature card exiled this way.`;
+        case 'createTokensEqualToToughness':
+          return `${exileClause} Create X ${formatToken(f.token)}s, where X is that card's toughness.`;
+        case 'createTokenWithExiledStats': {
+          const colors =
+            f.colors.length === 0 ? 'colorless' : f.colors.map((c) => COLOR_WORDS[c]).join(' and ');
+          const article = /^[aeiou]/iu.test(colors) ? 'an' : 'a';
+          return `${exileClause} Create ${article} ${colors} ${f.subtypes.join(' ')} creature token. Its power is equal to that card's power and its toughness is equal to that card's toughness.`;
+        }
+        case 'searchLibraryAnySameNameToHand':
+          return `${exileClause} Search your library for any number of cards with the same name as that card, reveal them, put them into your hand, then shuffle.`;
+        case 'addManaAnyColor':
+          return `${exileClause} Add one mana of any color.`;
+        case 'putPlusOneCounterOnSourceIfPermanent':
+          return `${exileClause} If it was a permanent card, put a +1/+1 counter on this permanent.`;
+        case 'mayCastExiled': {
+          const verb = f.playLandToo === true ? 'play' : 'cast';
+          const window = f.untilNextEndStep === true ? 'until the end of your next turn' : 'this turn';
+          const anyMana = f.anyMana === true ? ', and mana of any type can be spent to cast that spell' : '';
+          const exileInstead =
+            f.exileInsteadOfGraveyard === true
+              ? ' If that spell would be put into a graveyard this turn, exile it instead.'
+              : '';
+          return `${exileClause} You may ${verb} that card ${window}${anyMana}.${exileInstead}`;
+        }
+      }
+    },
     rules: {
       generatableTargets: [],
       handAuthoredTargets: [

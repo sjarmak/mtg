@@ -95,6 +95,10 @@ function entryPlacesCounter(state: GameState, player: PlayerId, card: Card, coun
     case 'chooseAColor':
     case 'exileAnyNumberFromGraveyard':
     case 'chooseAnotherCreatureYouControl':
+    case 'chooseCardType':
+    case 'imprintExileGraveyardCreature':
+    case 'createTibaltEmblem':
+    case 'becomesDayIfNeither':
       return false;
     case 'entersWithCountersEqualToGreatestOtherCreaturePower':
     case 'removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne':

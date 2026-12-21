@@ -26,6 +26,7 @@ import type { CanonicalBasicName, LimitedDeck, LimitedDeckReport, PreparedPoolCa
 import { ratingText, useGeneratedRatingOf } from '../draft/DraftPack';
 import type { DraftCardRating } from '../draft/DraftPack';
 import { Card } from '../../card/Card';
+import { resolveCardArt } from '../../lab/art-manifest';
 import { FaceFlip } from '../../card/FaceFlip';
 import { BasicsPanel } from '../deck/BasicsPanel';
 import { dslSampleHand, physicalSampleHand } from '../deck/builder-sample-hand';
@@ -178,6 +179,10 @@ export interface SealedBuilderProps {
   readonly onPlay: () => void;
   /** Returns to the Play/Sealed landing screen when hosted on a touch screen whose shell bar is hidden. */
   readonly onBack?: () => void;
+  /** Label for the optional back button when `onBack` is passed; defaults to `'‹ Draft'` for draft and `'‹ Sealed'` for sealed. */
+  readonly backLabel?: string;
+  /** Optional inline action rendered inside the builder controls beside `Suggest` and `Clear`. */
+  readonly extraAction?: ReactElement;
   /**
    * The seed this pool was opened from, shown so the game has a name.
    *
@@ -255,7 +260,7 @@ export interface SealedBuilderProps {
   readonly setRef?: DeckSetRef;
 }
 
-export const SEALED_POOL_LABEL = 'Sealed pool';
+export const SEALED_POOL_LABEL = 'Sideboard';
 
 /** The deck pane's heading, which is also the name a reading looks it up by. */
 export const DECK_LABEL = 'Your deck';
@@ -899,6 +904,9 @@ interface LimitedBuilderSurfaceProps {
   readonly onClear: () => void;
   readonly onPlay: () => void;
   readonly onBack?: () => void;
+  readonly backLabel?: string;
+  readonly backAriaLabel?: string;
+  readonly extraAction?: ReactElement;
   readonly onAdd: (keys: readonly string[]) => void;
   readonly touchQuick?: boolean;
   readonly offeredGroupings?: readonly Grouping[];
@@ -969,10 +977,10 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
           {
             type: 'button',
             className: 'mtg-btn mtg-limited__back',
-            'aria-label': 'Back to Sealed',
+            ...(props.backAriaLabel === undefined ? {} : { 'aria-label': props.backAriaLabel }),
             onClick: props.onBack,
           },
-          '‹ Sealed',
+          props.backLabel ?? '‹ Sealed',
         ),
     props.title === undefined
       ? null
@@ -1013,6 +1021,7 @@ function LimitedBuilderSurface(props: LimitedBuilderSurfaceProps): ReactElement 
       },
       'Clear',
     ),
+    props.extraAction ?? null,
     createElement(
       'details',
       {
@@ -1331,6 +1340,7 @@ export function PhysicalLimitedBuilder<CardType>(props: PhysicalLimitedBuilderPr
           : physicalLastCuts({
               deck,
               printingOf,
+              manaCostOf: presentation.manaCostOf,
               ...(presentation.ratingOf === undefined ? {} : { ratingOf: presentation.ratingOf }),
               targetDeckSize: report.minimumDeckSize,
               onApplySuggestion: props.onSuggest,
@@ -1495,6 +1505,9 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
   const entries = useMemo(() => indexPool(build.pool, props.artFor ?? undefined), [build.pool, props.artFor]);
   const legal = deck.complete;
   const poolLabel = props.poolLabel ?? SEALED_POOL_LABEL;
+  const backLabel = props.backLabel ?? (props.source === 'draft' ? '‹ Draft' : '‹ Sealed');
+  const backAriaLabel =
+    props.backLabel !== undefined ? undefined : props.source === 'draft' ? 'Back to Draft' : 'Back to Sealed';
   const chosenName = (index: number): string => {
     const card = build.pool[index];
     if (card === undefined) throw new Error(`sealed pool has no card at index ${String(index)}`);
@@ -1575,7 +1588,14 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
       onSuggest: props.onSuggest,
       onClear: props.onClear,
       onPlay: props.onPlay,
-      ...(props.onBack === undefined ? {} : { onBack: props.onBack }),
+      ...(props.onBack === undefined
+        ? {}
+        : {
+            onBack: props.onBack,
+            backLabel,
+            ...(backAriaLabel === undefined ? {} : { backAriaLabel }),
+          }),
+      ...(props.extraAction === undefined ? {} : { extraAction: props.extraAction }),
       onAdd: (keys): void => {
         const indexes = keys.map(Number);
         if (props.onAdd !== undefined) props.onAdd(indexes);
@@ -1722,7 +1742,7 @@ export function SealedBuilder(props: SealedBuilderProps): ReactElement {
           card: {
             key: `sealed-${String(inspected)}`,
             card: inspectedCard,
-            art: props.artFor?.(inspectedCard) ?? null,
+            art: resolveCardArt(props.artFor, inspectedCard),
           },
           phone: touch,
           onClose: (): void => setInspected(null),

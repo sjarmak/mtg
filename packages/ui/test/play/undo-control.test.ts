@@ -114,4 +114,37 @@ describe('the take-back on the play surface', () => {
 
     expect(screen.queryByRole('button', { name: UNDO_LABEL })).toBe(null);
   });
+
+  it('replaces the icon with centered Undo? when armed on a coarse pointer', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (
+        query: string,
+      ): { matches: boolean; addEventListener: () => void; removeEventListener: () => void } => ({
+        matches: query.includes('pointer: coarse'),
+        addEventListener: (): void => undefined,
+        removeEventListener: (): void => undefined,
+      }),
+    );
+    try {
+      const onUndo = vi.fn();
+      draw({ canUndo: true, onUndo });
+      const control = screen.getByRole('button', { name: UNDO_LABEL }) as unknown as {
+        click(): void;
+        getAttribute(name: string): string | null;
+        querySelector(s: string): { textContent: string | null } | null;
+      };
+
+      fireEvent.click(control as never);
+      expect(onUndo).not.toHaveBeenCalled();
+      expect(control.getAttribute('data-armed')).toBe('true');
+      expect(control.querySelector('.mtg-undo__icon')).toBeNull();
+      expect(control.querySelector('.mtg-undo__confirm')?.textContent).toBe('Undo?');
+
+      fireEvent.click(control as never);
+      expect(onUndo).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -222,8 +222,7 @@ const SIDEBOARD_PREFIX = /^SB:\s*(.+)$/iu;
  * Optional Arena / Moxfield printing suffix at the end of a card name, e.g.
  * `Lightning Bolt (M11) 149` or `Lightning Bolt (M11) 149 *F*`.
  */
-const PRINTING_SUFFIX =
-  /^(.+?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+[A-Za-z0-9★†-]+(?:\s+\*[A-Za-z]+\*)?)?$/u;
+const PRINTING_SUFFIX = /^(.+?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+[A-Za-z0-9★†-]+(?:\s+\*[A-Za-z]+\*)?)?$/u;
 
 function stripPrintingSuffix(written: string): { readonly name: string; readonly setCode?: string } {
   const match = PRINTING_SUFFIX.exec(written);

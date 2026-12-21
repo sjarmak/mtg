@@ -38,6 +38,7 @@ import type { InviteLink, InviteResponse, InviteSeat } from '@mtg/netplay';
 import { OBSERVED_CLIENT_PROTOCOL } from './observed-table';
 import { CLIENT_PROTOCOL } from './snapshot';
 import { labFetch } from './lab-fetch';
+import { isStaticClient } from './static-client';
 
 /** How long between asks while a guest has still not opened their link. */
 const INVITE_POLL_MS = 3_000;
@@ -232,6 +233,13 @@ export function useTableServer(base: string): TableServer {
   const [observed, setObserved] = useState<readonly string[] | null>(null);
 
   useEffect(() => {
+    if (isStaticClient()) {
+      setState('none');
+      setRooms(false);
+      setDrafts(false);
+      setObserved(null);
+      return undefined;
+    }
     let live = true;
     const controller = new AbortController();
 

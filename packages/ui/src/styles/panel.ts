@@ -631,7 +631,7 @@ export const PANEL_CSS = `
    improvements on the desktop web version too, and a pack that scrolls inside a
    pane while the pick button stays put is the same improvement on a 1440px
    window as on an 844px one. */
-.mtg-shell:has(.mtg-screen) { block-size: 100%; overflow: hidden; }
+.mtg-shell:has(.mtg-screen) { block-size: 100dvh; overflow: hidden; }
 .mtg-shell:has(.mtg-screen) > .mtg-shell__main {
   display: flex; flex-direction: column; min-block-size: 0;
   padding: var(--mtg-space-3);
@@ -737,6 +737,7 @@ export const PANEL_CSS = `
   .mtg-shell:has(.mtg-screen) > .mtg-shell__bar,
   .mtg-shell:has(.mtg-screen) > .mtg-subs,
   .mtg-shell:has(.mtg-screen) > .mtg-shell__notice { display: none; }
+  .mtg-shell:has(.mtg-screen) > .mtg-shell__home-fab { display: inline-flex; }
   /* And the strip keeps the draft and drops the setup, which is the same cut
      \`./mobile.ts\` makes when it hides the dealer's toolbar and keeps the
      board. \`pack\`, \`pick\`, \`cards\` and \`drafted\` change with every pick

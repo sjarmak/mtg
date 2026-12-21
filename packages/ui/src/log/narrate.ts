@@ -316,6 +316,7 @@ const TRIGGER_WORDS = {
   aPlayerLosesTheGame: 'a player losing the game',
   subtypeCreatureDealsDamageToYou: 'a matching creature dealing damage to its controller',
   creatureEntersFromYourGraveyard: 'a creature entering from its controller graveyard',
+  selfMutates: 'mutating',
 } as const;
 
 /*
@@ -652,6 +653,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${acts(event.player, names, 'gains', 'gain')} ${event.amount} popularity, ${event.total} in all.`;
     case 'monarchChanged':
       return `${acts(event.player, names, 'becomes', 'become')} the monarch.`;
+    case 'dayNightChanged':
+      return `It becomes ${event.next}.`;
     case 'ringTempted':
       return event.ringBearer === null
         ? `The Ring tempts ${names.player(event.player)} (tier ${String(Math.min(4, event.count))}).`
@@ -740,6 +743,8 @@ export function describeEvent(event: GameEvent, names: LogNames): string {
       return `${names.card(event.source)} schedules ${event.count} ${COUNTER_DECLARATIONS[event.counter].printName} counter${event.count === 1 ? '' : 's'} for ${names.card(event.target)} at the beginning of turn ${event.dueTurn}'s end step.`;
     case 'delayedSpellCopyScheduled':
       return `${names.card(event.source)} schedules a copy of ${ownFor(event.player, names)} next instant or sorcery spell this turn.`;
+    case 'creatureMutated':
+      return `${names.card(event.oid)} mutates under ${whose(event.controller, names)} control.`;
     case 'playerLost':
       return `${acts(event.player, names, 'loses', 'lose')} the game: ${END_WORDS[event.reason]}.`;
     case 'gameEnded':
@@ -781,6 +786,8 @@ function castingCostWords(
       return 'its madness cost';
     case 'disturb':
       return 'its disturb cost';
+    case 'mutate':
+      return 'its mutate cost';
     case 'miracle':
       return 'its miracle cost';
     case 'withoutMana':
@@ -1070,6 +1077,9 @@ export function describeAction(action: Action, names: LogNames): string {
     case 'concede':
       return 'concede';
     case 'answerResolutionChoice':
+      if (action.option.startsWith('put:')) {
+        return `put ${names.card(action.option.slice(4))} onto the battlefield`;
+      }
       return action.option;
     default:
       return assertNever(action, 'describeAction');

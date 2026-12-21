@@ -109,9 +109,19 @@ export interface CollationBooster {
   readonly weight: number;
 }
 
+export interface CollationProduct {
+  readonly id: string;
+  readonly setCode?: string | undefined;
+  readonly sheets: readonly CollationSheet[];
+  readonly boosters: readonly CollationBooster[];
+}
+
 export interface PackCollation {
   readonly sheets: readonly CollationSheet[];
   readonly boosters: readonly CollationBooster[];
+  readonly products?: readonly CollationProduct[] | undefined;
+  readonly draftRounds?: readonly string[] | undefined;
+  readonly sealedBoosters?: readonly string[] | undefined;
 }
 
 /** Six packs, the same sealed pool `DEFAULT_BOOSTER_COUNT` opens. */
@@ -120,6 +130,7 @@ export const DEFAULT_COLLATED_BOOSTER_COUNT = 6;
 export interface CollatedOptions<CardType = Card> {
   readonly seed?: string;
   readonly boosters?: number;
+  readonly productId?: string;
   readonly colorsOf?: CollationColors<CardType>;
 }
 
@@ -255,6 +266,58 @@ function chooseBooster(boosters: readonly CollationBooster[], rng: Rng): readonl
   return [last, advanced];
 }
 
+interface ResolvedProduct<CardType> {
+  readonly product: CollationProduct;
+  readonly sheets: ReadonlyMap<string, ResolvedSheet<CardType>>;
+}
+
+function resolveProducts<CardType extends { readonly id: string }>(
+  set: readonly CardType[],
+  collation: PackCollation,
+  colorsOf: CollationColors<CardType> | undefined,
+): ReadonlyMap<string, ResolvedProduct<CardType>> {
+  const products = collation.products ?? [];
+  const resolved = new Map<string, ResolvedProduct<CardType>>();
+  for (const product of products) {
+    if (resolved.has(product.id)) {
+      throw new SealedPoolError(`a collation cannot carry the product ${product.id} twice`);
+    }
+    resolved.set(product.id, { product, sheets: resolve(set, product, colorsOf) });
+  }
+  for (const id of [...(collation.draftRounds ?? []), ...(collation.sealedBoosters ?? [])]) {
+    if (!resolved.has(id)) {
+      throw new SealedPoolError(`a collation references unknown product ${id}`);
+    }
+  }
+  return resolved;
+}
+
+function openOnePack<CardType>(
+  boosters: readonly CollationBooster[],
+  sheets: ReadonlyMap<string, ResolvedSheet<CardType>>,
+  startRng: Rng,
+  colorsOf: CollationColors<CardType> | undefined,
+): readonly [readonly CardType[], readonly SheetSlot[], Rng] {
+  const [booster, afterChoice] = chooseBooster(boosters, startRng);
+  let rng = afterChoice;
+  const cards: CardType[] = [];
+  const dealtOff: SheetSlot[] = [];
+  for (const [name, slot] of Object.entries(booster.contents)) {
+    const sheet = sheets.get(name);
+    if (sheet === undefined) throw new SealedPoolError(`sheet ${name} vanished between checks`);
+    const [drawn, advanced] =
+      sheet.printRuns !== null && canDrawPrintRun(sheet.printRuns, slot)
+        ? drawPrintRunSheet(sheet.printRuns, slot, rng)
+        : sheet.balanceColors
+          ? drawColorBalancedSheet(sheet.entries, slot, rng, colorsOf!)
+          : drawWeightedEntries(sheet.entries, slot, rng);
+    rng = advanced;
+    cards.push(...drawn);
+    dealtOff.push(...drawn.map(() => ({ sheet: sheet.name, foil: sheet.foil })));
+  }
+  return [cards, dealtOff, rng];
+}
+
 /**
  * Opens `boosters` packs from a set, dealt off the collation's own sheets.
  *
@@ -285,31 +348,42 @@ export function openCollatedPool<CardType extends { readonly id: string }>(
   if (!Number.isInteger(count) || count <= 0) {
     throw new SealedPoolError(`booster count must be a positive integer, got ${String(count)}`);
   }
-  const sheets = resolve(set, collation, options.colorsOf);
   const seed = options.seed ?? 'collated/v0';
   let rng = seedRng(seed);
   const opened: (readonly CardType[])[] = [];
   const slots: (readonly SheetSlot[])[] = [];
-  for (let pack = 0; pack < count; pack += 1) {
-    const [booster, afterChoice] = chooseBooster(collation.boosters, rng);
-    rng = afterChoice;
-    const cards: CardType[] = [];
-    const dealtOff: SheetSlot[] = [];
-    for (const [name, slot] of Object.entries(booster.contents)) {
-      const sheet = sheets.get(name);
-      if (sheet === undefined) throw new SealedPoolError(`sheet ${name} vanished between checks`);
-      const [drawn, advanced] =
-        sheet.printRuns !== null && canDrawPrintRun(sheet.printRuns, slot)
-          ? drawPrintRunSheet(sheet.printRuns, slot, rng)
-          : sheet.balanceColors
-            ? drawColorBalancedSheet(sheet.entries, slot, rng, options.colorsOf!)
-            : drawWeightedEntries(sheet.entries, slot, rng);
+
+  if (collation.products !== undefined && collation.products.length > 0) {
+    const products = resolveProducts(set, collation, options.colorsOf);
+    const productIds: readonly string[] =
+      options.productId !== undefined
+        ? Array.from({ length: count }, () => options.productId!)
+        : options.boosters === undefined &&
+            collation.sealedBoosters !== undefined &&
+            collation.sealedBoosters.length > 0
+          ? collation.sealedBoosters
+          : Array.from({ length: count }, () => collation.draftRounds?.[0] ?? collation.products![0]!.id);
+    for (const id of productIds) {
+      const target = products.get(id);
+      if (target === undefined) throw new SealedPoolError(`unknown collation product ${id}`);
+      const [cards, dealtOff, advanced] = openOnePack(
+        target.product.boosters,
+        target.sheets,
+        rng,
+        options.colorsOf,
+      );
       rng = advanced;
-      cards.push(...drawn);
-      dealtOff.push(...drawn.map(() => ({ sheet: sheet.name, foil: sheet.foil })));
+      opened.push(cards);
+      slots.push(dealtOff);
     }
-    opened.push(cards);
-    slots.push(dealtOff);
+  } else {
+    const sheets = resolve(set, collation, options.colorsOf);
+    for (let pack = 0; pack < count; pack += 1) {
+      const [cards, dealtOff, advanced] = openOnePack(collation.boosters, sheets, rng, options.colorsOf);
+      rng = advanced;
+      opened.push(cards);
+      slots.push(dealtOff);
+    }
   }
   const provenance: PoolProvenance = { kind: 'sheets', slots };
   return { seed, boosters: opened, cards: opened.flat(), provenance };
@@ -397,16 +471,20 @@ export function withoutBasicLands(
   return withoutBasicLandIds(collation, basics);
 }
 
-/** The same policy for printed catalogs, whose basic-land facts are supplied by their adapter. */
-export function withoutBasicLandIds(
-  collation: PackCollation,
+function stripBasicsFromSheets(
+  rawSheets: readonly CollationSheet[],
+  rawBoosters: readonly CollationBooster[],
   basics: ReadonlySet<string>,
-): readonly [PackCollation, BasicLandRemoval] {
+): {
+  readonly sheets: readonly CollationSheet[];
+  readonly boosters: readonly CollationBooster[];
+  readonly removal: BasicLandRemoval;
+} {
   const droppedSheets: string[] = [];
   const thinnedSheets: string[] = [];
   const kept: CollationSheet[] = [];
   const depth = new Map<string, number>();
-  for (const sheet of collation.sheets) {
+  for (const sheet of rawSheets) {
     const entries = Object.entries(sheet.weights).filter(([id]) => !basics.has(id));
     if (entries.length === Object.keys(sheet.weights).length) {
       kept.push(sheet);
@@ -425,7 +503,7 @@ export function withoutBasicLandIds(
   const dropped = new Set(droppedSheets);
   const boosters: CollationBooster[] = [];
   let unfillableBoosters = 0;
-  for (const booster of collation.boosters) {
+  for (const booster of rawBoosters) {
     const contents: Record<string, number> = {};
     let fills = true;
     for (const [name, count] of Object.entries(booster.contents)) {
@@ -444,14 +522,58 @@ export function withoutBasicLandIds(
     boosters.push({ contents, weight: booster.weight });
   }
 
-  return [
-    { sheets: kept, boosters },
-    {
+  return {
+    sheets: kept,
+    boosters,
+    removal: {
       droppedSheets,
       thinnedSheets,
       unfillableBoosters,
-      printedPackSizes: packSizes(collation.boosters),
+      printedPackSizes: packSizes(rawBoosters),
       dealtPackSizes: packSizes(boosters),
     },
-  ];
+  };
+}
+
+/** The same policy for printed catalogs, whose basic-land facts are supplied by their adapter. */
+export function withoutBasicLandIds(
+  collation: PackCollation,
+  basics: ReadonlySet<string>,
+): readonly [PackCollation, BasicLandRemoval] {
+  if (collation.products !== undefined && collation.products.length > 0) {
+    const stripped = collation.products.map((product) => ({
+      product,
+      ...stripBasicsFromSheets(product.sheets, product.boosters, basics),
+    }));
+    const products: CollationProduct[] = stripped.map(({ product, sheets, boosters }) => ({
+      ...product,
+      sheets,
+      boosters,
+    }));
+    const anyEmpty = products.some((product) => product.boosters.length === 0);
+    const primary = products[0]!;
+    return [
+      {
+        sheets: primary.sheets,
+        boosters: anyEmpty ? [] : primary.boosters,
+        products,
+        ...(collation.draftRounds === undefined ? {} : { draftRounds: collation.draftRounds }),
+        ...(collation.sealedBoosters === undefined ? {} : { sealedBoosters: collation.sealedBoosters }),
+      },
+      {
+        droppedSheets: [...new Set(stripped.flatMap((entry) => entry.removal.droppedSheets))],
+        thinnedSheets: [...new Set(stripped.flatMap((entry) => entry.removal.thinnedSheets))],
+        unfillableBoosters: stripped.reduce((sum, entry) => sum + entry.removal.unfillableBoosters, 0),
+        printedPackSizes: [...new Set(stripped.flatMap((entry) => entry.removal.printedPackSizes))].sort(
+          (a, b) => a - b,
+        ),
+        dealtPackSizes: anyEmpty
+          ? []
+          : [...new Set(stripped.flatMap((entry) => entry.removal.dealtPackSizes))].sort((a, b) => a - b),
+      },
+    ];
+  }
+
+  const single = stripBasicsFromSheets(collation.sheets, collation.boosters, basics);
+  return [{ sheets: single.sheets, boosters: single.boosters }, single.removal];
 }

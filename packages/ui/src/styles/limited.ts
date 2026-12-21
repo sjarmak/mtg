@@ -57,7 +57,9 @@ export const LIMITED_CSS = `
   max-block-size: 70dvh; overflow: auto;
 }
 [data-builder='limited'] .mtg-copies { display: flex; flex-direction: column; }
-[data-builder='limited'] .mtg-builder__bar { gap: var(--mtg-space-2); }
+[data-builder='limited'] .mtg-builder__bar {
+  gap: var(--mtg-space-2); min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box;
+}
 [data-builder='limited'] .mtg-builder__bar > .mtg-btn,
 [data-builder='limited'] .mtg-builder__bar > .mtg-limited__details {
   font-size: var(--mtg-text-xs); padding-inline: var(--mtg-space-2);
@@ -109,26 +111,46 @@ export const LIMITED_CSS = `
   [data-builder='limited'] .mtg-builder__above > .mtg-play__notes,
   [data-builder='limited'] .mtg-deck__pane-title,
   [data-builder='limited'] .mtg-deck__expand,
-  [data-builder='limited'] [data-pane='pool'] .mtg-deck__pane-note {
+  [data-builder='limited'] .mtg-deck__pane-note {
     display: none;
   }
   [data-builder='limited'] .mtg-deck__pane-head {
-    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
-    gap: 6px; padding: 3px 2px; min-block-size: 0;
-    overflow-x: auto; overflow-y: visible; scrollbar-width: none;
+    display: flex; flex-direction: column; align-items: stretch;
+    gap: 4px; padding: 3px 2px; min-block-size: 0;
+    overflow: visible;
     border-bottom: 1px solid var(--mtg-line);
   }
-  [data-builder='limited'] .mtg-deck__pane-head::-webkit-scrollbar { display: none; }
-  [data-builder='limited'] .mtg-limited__filters {
-    order: -1; flex: none; flex-wrap: nowrap; align-items: center; gap: 3px;
+  [data-builder='limited'] .mtg-limited__filters,
+  [data-builder='limited'] .mtg-limited__deck-tools,
+  [data-builder='limited'] .mtg-limited__organize {
+    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
+    inline-size: 100%; max-inline-size: 100%; min-inline-size: 0;
+    overflow-x: auto; overflow-y: visible; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
-  [data-builder='limited'] .mtg-limited__filters > * { flex: none; }
+  [data-builder='limited'] .mtg-limited__filters::-webkit-scrollbar,
+  [data-builder='limited'] .mtg-limited__deck-tools::-webkit-scrollbar,
+  [data-builder='limited'] .mtg-limited__organize::-webkit-scrollbar {
+    display: none;
+  }
+  [data-builder='limited'] .mtg-limited__filters::after,
+  [data-builder='limited'] .mtg-limited__deck-tools::after,
+  [data-builder='limited'] .mtg-limited__organize::after {
+    content: ''; position: sticky; inset-inline-end: 0; flex: 0 0 12px; align-self: stretch;
+    margin-inline-start: auto; pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--mtg-surface-page));
+  }
+  [data-builder='limited'] .mtg-limited__filters {
+    order: -1; gap: 3px;
+  }
+  [data-builder='limited'] .mtg-limited__filters > *,
+  [data-builder='limited'] .mtg-limited__deck-tools > * { flex: none; }
   [data-builder='limited'] .mtg-limited__filters .mtg-btn {
     min-inline-size: 30px; min-block-size: 30px; padding: 2px 6px;
     font-size: var(--mtg-text-xs); white-space: nowrap;
   }
   [data-builder='limited'] .mtg-limited__organize {
-    flex: none; flex-basis: auto; flex-wrap: nowrap; align-items: center; gap: 4px;
+    flex: none; flex-basis: auto; gap: 6px;
   }
   [data-builder='limited'] .mtg-limited__organize .mtg-toolbar {
     flex: none; flex-wrap: nowrap; gap: 3px;
@@ -138,11 +160,7 @@ export const LIMITED_CSS = `
     font-size: var(--mtg-text-xs); white-space: nowrap;
   }
   [data-builder='limited'] .mtg-limited__deck-tools {
-    order: -1; inline-size: auto; flex: none;
-    display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px;
-  }
-  [data-builder='limited'] [data-pane='deck'] .mtg-deck__pane-note {
-    flex: none; white-space: nowrap; font-size: var(--mtg-text-xs); color: var(--mtg-ink-muted);
+    order: -1; gap: 6px;
   }
   [data-builder='limited'] .mtg-limited__auto-lands {
     min-block-size: 30px; padding: 2px 10px; font-size: var(--mtg-text-xs);
@@ -276,17 +294,20 @@ export const LIMITED_CSS = `
     padding: 4px;
   }
   .mtg-builder[data-builder='limited'] {
-    flex: 1; min-block-size: 0; display: flex; flex-direction: column; gap: 2px;
+    flex: 1; min-block-size: 0; min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 2px;
     padding-inline-start: max(0px, calc(var(--shell-camera-inset, 0px) - var(--shell-safe-left, 0px)));
     padding-inline-end: max(0px, calc(var(--shell-camera-inset, 0px) - var(--shell-safe-right, 0px)));
   }
-  [data-builder='limited'] .mtg-builder__above { flex: none; gap: 2px; }
+  [data-builder='limited'] .mtg-builder__above { flex: none; gap: 2px; min-inline-size: 0; max-inline-size: 100%; }
   [data-builder='limited'] .mtg-builder__panes {
     flex: 1; min-block-size: 0; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: stretch;
   }
   .mtg-builder[data-builder='limited'] .mtg-builder__panes[data-showing='deck'] > [data-pane='pool'],
   .mtg-builder[data-builder='limited'] .mtg-builder__panes[data-showing='pool'] > [data-pane='deck'] { display: none; }
-  [data-builder='limited'] .mtg-builder__switch { display: flex; flex-basis: auto; padding: 0; gap: 4px; }
+  [data-builder='limited'] .mtg-builder__switch {
+    display: flex; flex-wrap: wrap; flex-basis: auto; max-inline-size: 100%; padding: 0; gap: 4px;
+  }
   [data-builder='limited'] .mtg-builder__switch-btn {
     font-size: var(--mtg-text-xs); min-block-size: 34px; padding: 2px 8px; flex: none;
   }
@@ -306,9 +327,11 @@ export const LIMITED_CSS = `
   }
   [data-builder='limited'] .mtg-builder__title { display: none; }
   [data-builder='limited'] .mtg-builder__bar {
-    flex-wrap: nowrap; align-items: center; gap: 4px;
+    flex-wrap: wrap; align-items: center; gap: 4px;
+    min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box;
     padding: 4px 2px;
   }
+  [data-builder='limited'] .mtg-builder__bar > .mtg-toolbar__spacer { display: none; }
   [data-builder='limited'] .mtg-builder__bar > .mtg-btn,
   [data-builder='limited'] .mtg-builder__bar > .mtg-limited__details > summary {
     min-block-size: 34px; padding: 2px 8px; font-size: var(--mtg-text-xs); white-space: nowrap;

@@ -279,7 +279,7 @@ export const pareto24aSearchLookFamily = [
       chooseCreatureOrLand: z.literal(true).optional(),
       printedClause: z.string().min(1).max(500).optional(),
     }),
-    render: (effect) => {
+    render: (effect, ctx) => {
       if (effect.printedClause !== undefined) return effect.printedClause;
       const verb = effect.revealAll === true ? 'Reveal' : 'Look at';
       const windowPhrase = isLiteralAmount(effect.count)
@@ -287,6 +287,49 @@ export const pareto24aSearchLookFamily = [
           ? 'card'
           : `${numberWord(effect.count)} cards`
         : 'X cards';
+      const hasFilter = Object.keys(effect.filter).length > 0;
+      const singularPhrase = hasFilter ? ctx.cardFilterPhrase(effect.filter) : 'a card';
+      const pluralPhrase = singularPhrase.replace(/^an? /u, '').replace(/\bcard\b/u, 'cards');
+      const mvClause = effect.maxManaValueFromChosenX === true ? ' with mana value X or less' : '';
+      const destPhrase = (dest: 'hand' | 'battlefield' | 'battlefieldTapped' | 'top') =>
+        dest === 'hand'
+          ? 'into your hand'
+          : dest === 'top'
+            ? 'on top of your library'
+            : dest === 'battlefieldTapped'
+              ? 'onto the battlefield tapped'
+              : 'onto the battlefield';
+      const takePlural = effect.take === 'any' || effect.take === 'chosenX' || effect.take > 1;
+      const qtyPhrase =
+        effect.take === 'any'
+          ? `any number of ${pluralPhrase}`
+          : effect.take === 'chosenX'
+            ? `up to X ${pluralPhrase}`
+            : effect.take === 1
+              ? singularPhrase
+              : `up to ${numberWord(effect.take)} ${pluralPhrase}`;
+      const primaryDest = destPhrase(effect.destination);
+      const secondPart =
+        effect.secondFilter === undefined
+          ? ''
+          : effect.secondDestination !== undefined && effect.secondDestination !== effect.destination
+            ? ` ${primaryDest} and ${ctx.cardFilterPhrase(effect.secondFilter)} from among them ${destPhrase(effect.secondDestination)}`
+            : ` and/or ${ctx.cardFilterPhrase(effect.secondFilter)}`;
+      const singleDestPart =
+        effect.secondFilter !== undefined &&
+        effect.secondDestination !== undefined &&
+        effect.secondDestination !== effect.destination
+          ? ''
+          : ` ${primaryDest}`;
+      const revealAction =
+        effect.revealChosen === true
+          ? `reveal ${qtyPhrase}${mvClause}${secondPart} from among them and put ${takePlural || effect.secondFilter !== undefined ? 'them' : 'it'}${singleDestPart}`
+          : `put ${qtyPhrase}${mvClause}${secondPart} from among them${singleDestPart}`;
+      const lead = effect.optional === true ? 'You may ' : '';
+      const pickClause =
+        lead.length > 0
+          ? `${lead}${revealAction}.`
+          : `${revealAction[0]!.toUpperCase()}${revealAction.slice(1)}.`;
       const restPhrase =
         effect.rest === 'graveyard'
           ? 'Put the rest into your graveyard.'
@@ -297,7 +340,7 @@ export const pareto24aSearchLookFamily = [
               : effect.rest === 'top'
                 ? 'Put the rest back on top of your library in any order.'
                 : `Put the rest on the bottom of your library in ${effect.rest === 'randomBottom' ? 'a random' : 'any'} order.`;
-      return `${verb} the top ${windowPhrase} of your library. ${restPhrase}`;
+      return `${verb} the top ${windowPhrase} of your library. ${pickClause} ${restPhrase}`;
     },
     rules: { generatableTargets: [], checkParams: noParams },
     capability: { harmfulness: 'beneficial', targetScoring: 'libraryDig' },

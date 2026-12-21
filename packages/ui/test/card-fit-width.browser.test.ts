@@ -60,6 +60,7 @@ function pageHtml(faceWidthPx: number): string {
         cards: flagship(),
         route: { mode: 'cards', sub: 'gallery', params: {} },
         onSetParams: () => undefined,
+        pageSize: null,
       }),
     }),
   );

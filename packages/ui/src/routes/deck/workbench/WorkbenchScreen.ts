@@ -25,6 +25,7 @@
  */
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { isStaticClient } from '../../../net/static-client';
 import { deckScreen } from '../deck-screen';
 import { DECK_DETAILS_LABEL } from '../OpenDeckScreen';
 import type { Answer, Issue, Job, Shelf, Variation, WorkbenchSet } from './client';
@@ -145,6 +146,10 @@ export function WorkbenchScreen(props: WorkbenchScreenProps): ReactElement {
   }, []);
 
   useEffect(() => {
+    if (isStaticClient()) {
+      setServer({ kind: 'unreachable', message: 'Static offline build has no deck-builder server.' });
+      return undefined;
+    }
     void (async (): Promise<void> => {
       const answer = await fetchSets();
       if (answer.kind !== 'ok') {

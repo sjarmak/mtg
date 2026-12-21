@@ -321,6 +321,7 @@ function main() {
       assetsPath,
       '--public-dir',
       publicDir,
+      '--native-only',
       '--app-title',
       'Taproom',
     ],

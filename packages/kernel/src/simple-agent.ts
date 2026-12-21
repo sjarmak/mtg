@@ -7,7 +7,7 @@
  * It scores enumerated options and takes the best, ties going to enumeration
  * order, so it is fully deterministic.
  */
-import type { Card, Effect, ManaCost, OverloadEffect, PumpAmount } from '@mtg/dsl';
+import type { ActivatedAbility, Card, Effect, ManaCost, OverloadEffect, PumpAmount } from '@mtg/dsl';
 import {
   assertNever,
   cardManaValue,
@@ -15,15 +15,24 @@ import {
   EFFECT_CAPABILITIES,
   effectsFor,
   effectsForActivatedAbility,
+  isAttachingAbility,
   isOverloadOnlyEffect,
   manaValue,
   overloadEffectForMember,
   printedEffects,
+  settlePhyrexian,
   spellEffectsFor,
 } from '@mtg/dsl';
 import type { Action } from './actions';
 import type { AgentView, PlayerAgent } from './agent';
 import { scoringAgent } from './agent';
+import {
+  beneficialPumpDetails,
+  isCombatPumpWindow,
+  pendingStackStatBonuses,
+  repeatablePumpSteps,
+  simulateCombatForCreature,
+} from './combat-pump';
 import { costAfterConvoke } from './convoke';
 import { effectiveActivationManaCost, effectiveManaCost, selectedCastingManaCost } from './cost';
 import { costAfterDelve } from './delve';
@@ -43,6 +52,49 @@ import { targetSlotEffect } from './target-choices';
 import { triggerOnStack } from './trigger-choice';
 import { creaturesControlledBy, getObject, isOnBattlefield } from './zones';
 import { lookupObject } from './object-table';
+
+function handToBattlefieldScore(card: Card): number {
+  let score = 1 + cardManaValue(card);
+  if (card.kind === 'creature') {
+    score += card.power + card.toughness + card.keywords.length;
+  } else if (card.kind === 'planeswalker') {
+    score += card.startingLoyalty;
+  }
+  for (const ka of card.keywordAbilities ?? []) {
+    score += ka.kind === 'livingWeapon' ? 4 : 1;
+  }
+  for (const ability of card.abilities) {
+    if (ability.kind === 'triggered') {
+      score +=
+        ability.condition === 'selfEnters' ||
+        ability.condition === 'selfEntersOrAttacks' ||
+        ability.condition === 'selfEntersOrTransformsInto'
+          ? 3
+          : 1.5;
+    } else if (ability.kind === 'static') {
+      score +=
+        1.5 +
+        (ability.modification.kind === 'statBonus'
+          ? Math.max(0, ability.modification.power + ability.modification.toughness)
+          : 0);
+    } else if (isAttachingAbility(ability)) {
+      for (const mod of ability.attach.modifications) {
+        if (mod.kind === 'statBonus') {
+          score += Math.max(0, mod.power + mod.toughness);
+        } else if (mod.kind === 'grantKeyword') {
+          score += 1;
+        } else if (mod.kind === 'grantKeywordAbilities') {
+          score += mod.grants.length;
+        } else if (mod.kind === 'doubleEquippedCombatDamage') {
+          score += 2;
+        }
+      }
+    } else {
+      score += 1;
+    }
+  }
+  return score;
+}
 
 function exchangeControlTargetScore(view: AgentView, target: Target): number | null {
   if (view.decision.kind !== 'pluralTargets' || target.kind !== 'permanent') return null;
@@ -577,15 +629,83 @@ function activationBreaksHold(
 ): boolean {
   const ability = currentActivatedAbilityAt(state, action.oid, action.abilityIndex);
   if (ability === undefined) return false;
-  const plan = planPayment(
-    state,
-    me,
-    effectiveActivationManaCost(state, me, action.oid, ability, action.x ?? 0, action.targets),
-    undefined,
-    [...(ability.cost.tapSelf ? [action.oid] : []), ...(action.taps ?? [])],
-  );
+  const resolved = effectiveActivationManaCost(state, me, action.oid, ability, action.x ?? 0, action.targets);
+  const settled = settlePhyrexian(resolved, action.lifePaid ?? []) ?? resolved;
+  const plan = planPayment(state, me, settled, undefined, [
+    ...(ability.cost.tapSelf ? [action.oid] : []),
+    ...(action.taps ?? []),
+  ]);
   if (plan === null) return false;
   return breaksHold(state, me, null, [...(action.taps ?? []), ...plan.taps]);
+}
+
+function simpleCombatPumpValue(
+  state: GameState,
+  me: PlayerId,
+  action: Extract<Action, { type: 'activateAbility' }>,
+  ability: ActivatedAbility,
+): number | null {
+  const pump = beneficialPumpDetails(state, action, ability);
+  if (pump === null) return null;
+  if (
+    pump.keywords.includes('haste') ||
+    pump.keywords.includes('flying') ||
+    pump.keywords.includes('menace')
+  ) {
+    return null;
+  }
+  if (!isCombatPumpWindow(state)) return -1;
+
+  const bonuses = pendingStackStatBonuses(state);
+  const steps = repeatablePumpSteps(state, me, ability, action, bonuses);
+  if (steps.length === 0) return -100;
+
+  const before = simulateCombatForCreature(state, pump.targetOid, bonuses);
+  if (!before.inCombat) return -1;
+
+  const beforeKills = new Set(before.killedOpponents);
+  const isUnblocked =
+    typeof before.defender === 'number' &&
+    state.combat.blocks.every((block) => block.attacker !== pump.targetOid);
+  const defenderLife =
+    typeof before.defender === 'number' ? state.players[before.defender].life : Number.POSITIVE_INFINITY;
+  if (isUnblocked && before.playerDamage >= defenderLife) return -1;
+
+  let best = -1;
+  for (let count = 1; count <= steps.length; count += 1) {
+    const step = steps[count - 1]!;
+    const after = simulateCombatForCreature(
+      state,
+      pump.targetOid,
+      bonuses,
+      pump.powerDelta * count,
+      pump.toughnessDelta * count,
+      pump.keywords,
+    );
+    const newKills = after.killedOpponents.filter((oid) => !beforeKills.has(oid)).length;
+    const savedSelf = before.selfDies && !after.selfDies ? 1 : 0;
+    const newlyLethal = before.playerDamage < defenderLife && after.playerDamage >= defenderLife;
+    const addedPlayerDamage = Math.max(0, after.playerDamage - before.playerDamage);
+
+    if (newlyLethal) {
+      const score = 60 - step.totalLifeCost - step.totalManaValue * 0.5;
+      if (score > best) best = score;
+      break;
+    }
+
+    if (newKills > 0 || savedSelf > 0) {
+      const gain = newKills * 25 + savedSelf * 25 + addedPlayerDamage * 2;
+      const score = gain - step.totalLifeCost - step.totalManaValue * 0.5;
+      if (score > best) best = score;
+      continue;
+    }
+
+    if (isUnblocked && count === 1 && step.stepLifeCost === 0 && addedPlayerDamage > 0) {
+      const score = 10 + addedPlayerDamage - step.totalManaValue * 0.5;
+      if (score > best) best = score;
+    }
+  }
+  return best;
 }
 
 /**
@@ -654,6 +774,8 @@ export function simpleAgent(name: string): PlayerAgent {
         // neither is a number to be traded off against a bigger creature.
         if (castBreaksHold(state, view.player, action)) return HELD_OPEN;
         {
+          const lifeCost = (action.lifePaid?.length ?? 0) * 2;
+          if (lifeCost > 0 && lifeCost >= playerOf(state, view.player).life) return -100;
           const physical = getObject(state, action.oid);
           const card =
             state.pendingFreeCast?.oid === action.oid
@@ -675,7 +797,7 @@ export function simpleAgent(name: string): PlayerAgent {
                   action.targets,
                   action.x ?? 0,
                 );
-          return aimedValue(castValue(card), bonus);
+          return aimedValue(castValue(card), bonus) - lifeCost;
         }
       case 'beginCastSpell':
         return castValue(
@@ -703,8 +825,14 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'chooseDamageSource':
       case 'chooseTapOrUntap':
       case 'chooseLinkedExileCreature':
-      case 'answerResolutionChoice':
         return 0;
+      case 'answerResolutionChoice': {
+        if (state.pendingResolutionChoice?.payload.kind !== 'putHandCardOntoBattlefield') return 0;
+        if (action.option === 'decline') return -1;
+        if (!action.option.startsWith('put:')) return 0;
+        const card = lookupObject(state.objects, action.option.slice(4))?.card;
+        return card === undefined ? 0 : handToBattlefieldScore(card);
+      }
       case 'adjustCounterKind': {
         const own = controllerOf(state, action.oid) === view.player;
         const bonus = counterStatBonus(action.counter);
@@ -734,15 +862,24 @@ export function simpleAgent(name: string): PlayerAgent {
         // exactly the reason the cast arm did.
         if (activationBreaksHold(state, view.player, action)) return HELD_OPEN;
         const ability = currentActivatedAbilityAt(state, action.oid, action.abilityIndex);
-        return aimedValue(
-          20,
-          effectTargetBonus(
-            state,
-            view.player,
-            ability === undefined ? [] : effectsForActivatedAbility(ability, action.mode ?? null),
-            action.targets,
-            action.x ?? 0,
-          ),
+        if (ability !== undefined) {
+          const lifeCost = (ability.cost.payLife ?? 0) + (action.lifePaid?.length ?? 0) * 2;
+          if (lifeCost > 0 && lifeCost >= playerOf(state, view.player).life) return -100;
+          const pumpValue = simpleCombatPumpValue(state, view.player, action, ability);
+          if (pumpValue !== null) return pumpValue;
+        }
+        const lifePenalty = (action.lifePaid?.length ?? 0) * 2;
+        return (
+          aimedValue(
+            20,
+            effectTargetBonus(
+              state,
+              view.player,
+              ability === undefined ? [] : effectsForActivatedAbility(ability, action.mode ?? null),
+              action.targets,
+              action.x ?? 0,
+            ),
+          ) - lifePenalty
         );
       }
       case 'chooseTriggerMode':
@@ -903,6 +1040,7 @@ export function simpleAgent(name: string): PlayerAgent {
       case 'chooseEntryPayLife':
         return action.pay
           ? playerOf(state, view.player).life > action.life &&
+            state.pendingEntryPayLifeChoice?.forcedTapped !== true &&
             state.pendingEntryPayLifeChoice?.entry.tapped !== true
             ? 1
             : -1

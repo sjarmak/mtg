@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import type { ReactElement, RefObject } from 'react';
 import { clockLabel, clockText, PICK_CLOCK_WARNING_SECONDS } from './pick-clock';
 import type { PackSortMode } from './pack-order';
+import type { DraftRatingMode } from './rating-switch';
 import { SET_GUIDE_BUTTON_LABEL } from './SetGuideSheet';
 
 interface AdviceJumpTarget {
@@ -26,14 +27,27 @@ function compactRemainingLabel(packSize: number): string {
   return `${String(packSize)} left`;
 }
 
+const RATING_MODE_OPTIONS: readonly {
+  readonly value: DraftRatingMode;
+  readonly label: string;
+  readonly title: string;
+}[] = [
+  { value: 'global', label: 'Global', title: 'True 0–5 global format power ratings' },
+  { value: 'recs', label: 'Recs', title: 'Pool-adjusted draft pick recommendations' },
+  { value: 'off', label: 'Off', title: 'Hide rating numbers' },
+];
+
 function orderLabel(props: {
   readonly hasRatingSource: boolean;
   readonly ratingSource: string | null;
-  readonly ratingsEnabled: boolean;
+  readonly ratingMode: DraftRatingMode;
 }): string | null {
   if (!props.hasRatingSource) return null;
-  if (!props.ratingsEnabled) return 'Rarest first';
-  return props.ratingSource === null ? null : `${props.ratingSource}: best rated first`;
+  if (props.ratingMode === 'off') return 'Rarest first';
+  if (props.ratingSource === null) return null;
+  return props.ratingMode === 'recs'
+    ? `${props.ratingSource}: pool-adjusted recs first`
+    : `${props.ratingSource}: best rated first`;
 }
 
 export interface DraftStripMeta {
@@ -56,8 +70,8 @@ export interface DraftStripProps {
   readonly surface: RefObject<HTMLDivElement | null>;
   readonly hasRatingSource: boolean;
   readonly ratingSource: string | null;
-  readonly ratingsEnabled: boolean;
-  readonly onToggleRatings: () => void;
+  readonly ratingMode: DraftRatingMode;
+  readonly onRatingModeChange: (mode: DraftRatingMode) => void;
   readonly sortMode?: PackSortMode;
   readonly onSortChange?: (mode: PackSortMode) => void;
   readonly onNewDraft: () => void;
@@ -100,11 +114,12 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
   const statusNote = touch
     ? (meta?.compactNote ?? compactRemainingLabel(props.next.packSize))
     : `${remainingLabel(props.next.packSize)} · ${passText}`;
+  const ratingsActive = props.ratingMode !== 'off';
   const sortMode = props.sortMode ?? 'rarity';
   const sortOptions: readonly { readonly value: PackSortMode; readonly label: string }[] = [
     { value: 'rarity', label: 'Rarity' },
     { value: 'color', label: 'Color' },
-    ...(props.hasRatingSource && props.ratingsEnabled ? [{ value: 'rating' as const, label: 'Rating' }] : []),
+    ...(props.hasRatingSource && ratingsActive ? [{ value: 'rating' as const, label: 'Rating' }] : []),
   ];
   return createElement(
     'div',
@@ -185,15 +200,22 @@ export function DraftStrip(props: DraftStripProps): ReactElement {
     !props.hasRatingSource
       ? null
       : createElement(
-          'button',
-          {
-            type: 'button',
-            className: 'mtg-btn mtg-draft__ratings',
-            'aria-label': props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
-            'aria-pressed': props.ratingsEnabled,
-            onClick: props.onToggleRatings,
-          },
-          touch ? 'Ratings' : props.ratingsEnabled ? 'Hide ratings' : 'Show ratings',
+          'div',
+          { className: 'mtg-draft__ratings', role: 'group', 'aria-label': 'Ratings mode' },
+          ...RATING_MODE_OPTIONS.map((option) =>
+            createElement(
+              'button',
+              {
+                key: option.value,
+                type: 'button',
+                className: 'mtg-btn mtg-draft__rating-pill',
+                'aria-pressed': props.ratingMode === option.value,
+                title: option.title,
+                onClick: (): void => props.onRatingModeChange(option.value),
+              },
+              option.label,
+            ),
+          ),
         ),
     createElement(
       'details',

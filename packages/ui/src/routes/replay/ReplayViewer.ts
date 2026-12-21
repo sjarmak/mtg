@@ -250,7 +250,12 @@ function savedGamesBar(
   );
 }
 
-function gamePicker(log: EventLog, index: number, onPick: (index: number) => void): ReactElement {
+function gamePicker(
+  log: EventLog,
+  index: number,
+  isInProgress: boolean,
+  onPick: (index: number) => void,
+): ReactElement {
   return createElement(
     'label',
     { className: 'mtg-field' },
@@ -270,7 +275,9 @@ function gamePicker(log: EventLog, index: number, onPick: (index: number) => voi
         createElement(
           'option',
           { key: game.index, value: String(game.index) },
-          `${game.index + 1}. ${game.seats[0].deck} vs ${game.seats[1].deck} · ${game.result.endedOnTurn} turns`,
+          isInProgress
+            ? `${game.index + 1}. ${game.seats[0].deck} vs ${game.seats[1].deck} · In progress · turn ${game.result.endedOnTurn}`
+            : `${game.index + 1}. ${game.seats[0].deck} vs ${game.seats[1].deck} · ${game.result.endedOnTurn} turns`,
         ),
       ),
     ),
@@ -291,6 +298,7 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
   const log = state.status === 'ready' ? state.log : null;
 
   const [playing, setPlaying] = useState(false);
+  const [phoneControlsOpen, setPhoneControlsOpen] = useState(false);
   const [setFilter, setSetFilter] = useState('');
   const [formatFilter, setFormatFilter] = useState('');
   const rail = useRailCollapse();
@@ -486,38 +494,65 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
   const board = boardFrame(game, step.state, step.active, priority, names, props.artFor ?? null);
   const notes = boardNotes(game, step.state, names);
 
+  const selectedSaved =
+    selectedSavedId === null ? null : (savedGames.find((entry) => entry.id === selectedSavedId) ?? null);
+  const isInProgress = selectedSaved?.status === 'saved' || log.source.startsWith('local-in-progress:');
+  const resultBadgeLabel = isInProgress
+    ? `In progress · turn ${String(game.result.endedOnTurn)}`
+    : describeResult(game.result, names);
+  const recordedSource = log.source.startsWith('local-in-progress:')
+    ? `local:${log.source.slice('local-in-progress:'.length)}`
+    : log.source;
+
   const head: ReactNode = createElement(
     'div',
     { className: 'mtg-toolbar' },
-    gamePicker(log, gameIndex, (picked) => {
+    gamePicker(log, gameIndex, isInProgress, (picked) => {
       setPlaying(false);
       onSetParams({ game: String(picked), seq: '0' });
     }),
     createElement(
       'span',
-      { className: 'mtg-badge', 'data-tone': game.result.winner === null ? 'pending' : 'positive' },
-      describeResult(game.result, names),
+      {
+        className: 'mtg-badge',
+        'data-tone': isInProgress || game.result.winner === null ? 'pending' : 'positive',
+      },
+      resultBadgeLabel,
     ),
     createElement('span', { className: 'mtg-toolbar__spacer' }),
-    props.exportNote === null || props.exportNote === undefined
-      ? null
-      : createElement('span', { className: 'mtg-page-note', role: 'status' }, props.exportNote),
-    props.onExportReplay === undefined
-      ? null
-      : createElement(
-          'button',
-          { type: 'button', className: 'mtg-btn', onClick: props.onExportReplay },
-          'Export Replay',
-        ),
-    // The file the log came from and the name of the game it holds, folded
-    // shut. Both were printed in full beside the transport, which put a
-    // filename and a seed in the chrome of a surface whose subject is a game.
-    createElement(GameDetails, {
-      details: [
-        { term: GAME_ID_LABEL, value: game.seed },
-        { term: 'Recorded in', value: log.source },
-      ],
-    }),
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'mtg-btn mtg-replay__controls-toggle',
+        'aria-expanded': phoneControlsOpen,
+        onClick: () => setPhoneControlsOpen((open) => !open),
+      },
+      phoneControlsOpen ? 'Hide options' : 'Options',
+    ),
+    createElement(
+      'div',
+      { className: 'mtg-replay__head-extra' },
+      props.exportNote === null || props.exportNote === undefined
+        ? null
+        : createElement('span', { className: 'mtg-page-note', role: 'status' }, props.exportNote),
+      props.onExportReplay === undefined
+        ? null
+        : createElement(
+            'button',
+            { type: 'button', className: 'mtg-btn', onClick: props.onExportReplay },
+            'Export Replay',
+          ),
+      // The file the log came from and the name of the game it holds, folded
+      // shut. Both were printed in full beside the transport, which put a
+      // filename and a seed in the chrome of a surface whose subject is a game.
+      createElement(GameDetails, {
+        details: [
+          { term: GAME_ID_LABEL, value: game.seed },
+          { term: 'Recorded in', value: recordedSource },
+        ],
+      }),
+    ),
   );
 
   const transport = createElement(Transport, {
@@ -580,6 +615,7 @@ export function ReplayViewer(props: ReplayViewerProps): ReactElement {
       className: 'mtg-replay',
       'data-replay-game': String(gameIndex),
       'data-replay-seq': String(seq),
+      'data-phone-controls': phoneControlsOpen ? 'open' : 'shut',
     },
     savedBar,
     head,

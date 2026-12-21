@@ -60,7 +60,9 @@ function blockPower(attacker: typeof FLYER): number | undefined {
   current = apply(current, {
     type: 'declareBlockers',
     player: 0,
-    blocks: [{ blocker: oidOf(current.state, 'Netcaster Spider'), attacker: oidOf(current.state, attacker.name) }],
+    blocks: [
+      { blocker: oidOf(current.state, 'Netcaster Spider'), attacker: oidOf(current.state, attacker.name) },
+    ],
   });
   const resolved = resolveAll(current);
   return characteristicsOf(resolved.state, oidOf(resolved.state, 'Netcaster Spider')).power;

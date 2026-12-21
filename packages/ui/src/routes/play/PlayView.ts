@@ -49,7 +49,7 @@ import type {
   SessionView,
   YieldBoundary,
 } from '@mtg/kernel';
-import { hasLandStation, holdsOwnTopOfStack, lookupObject, passIndex } from '@mtg/kernel';
+import { hasLandStation, holdsOwnTopOfStack, lookupObject, passIndex, quickEmblemsOf } from '@mtg/kernel';
 import { artCopies } from './art-copies';
 import { PlayRail } from './PlayRail';
 import { findInspected } from './inspect';
@@ -71,6 +71,7 @@ import type { IgnoredCard } from './ignored-cards';
 import { canIgnore, withIgnoredMarks } from './ignored-cards';
 import { useIgnoreKey } from './ignore-key';
 import type { IgnoreControl } from './PlayRail';
+import { resolveCardArt } from '../../lab/art-manifest';
 import { boardPosition, nameOf } from './position';
 import type { PositionArt, SeatNames } from './position';
 import { floatingManaNote } from './floating-mana';
@@ -91,6 +92,7 @@ import {
   kernelStackPresentationKey,
   LEARNING_FIRST_TIME_NOTE,
   READ_PAUSE_NO_RESPONSE_NOTE,
+  type ReadPace,
   useReadPace,
 } from './read-pace';
 import { useHandOrder, withHandOrder } from './hand-order';
@@ -209,6 +211,7 @@ export interface PlayViewProps {
   readonly ignoredCards?: readonly IgnoredCard[] | undefined;
   readonly onToggleIgnoredCard?: ((card: IgnoredCard) => void) | undefined;
   readonly onClearIgnoredCard?: ((key: string) => void) | undefined;
+  readonly defaultReadPace?: ReadPace | undefined;
 }
 
 // Re-exported from the shell so a caller has one import for the surface, and
@@ -276,8 +279,8 @@ export function PlayView(props: PlayViewProps): ReactElement {
   const stableNames = useMemo(() => names, [namesKey]);
   const artFor = props.artFor ?? null;
   const basePosition = useMemo(
-    () => boardPosition(session.state, viewer, stableNames, artFor),
-    [session.state, viewer, stableNames, artFor],
+    () => boardPosition(session.state, viewer, stableNames, artFor, session.events),
+    [session.state, viewer, stableNames, artFor, session.events],
   );
   const position = useMemo(
     () => withIgnoredMarks(withHandOrder(basePosition, handOrder), ignoredCards),
@@ -374,7 +377,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
     onContinue?.();
   }, [cutMotion, onContinue]);
   const onContinueNow = onContinue === null ? null : continuePress;
-  const readPace = useReadPace();
+  const readPace = useReadPace(props.defaultReadPace);
   const stackPresentationKey =
     beat?.kind === 'stack' ? kernelStackPresentationKey(beat, session.state) : null;
   const stackHold = useStackHold(
@@ -430,7 +433,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
       const object = lookupObject(session.state.objects, key);
       return object === undefined
         ? null
-        : (props.artFor?.(object.card, artCopies(session.state).get(key) ?? 0) ?? null);
+        : resolveCardArt(props.artFor, object.card, artCopies(session.state).get(key) ?? 0);
     },
     compactTargets,
     touch: coarse,
@@ -599,6 +602,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
   // The dealer's controls ride at the end of the phase bar on a desktop table
   // (desktop UI review, item 8), which gives the table back the row they took
   // above it. A phone keeps the row, and so does a finished game, which has no bar.
+  const quickEmblems = quickEmblemsOf(session.state);
   const dealerInBar = !coarse && props.toolbar !== undefined && props.toolbar !== null;
   const steps = gameOver
     ? null
@@ -619,10 +623,38 @@ export function PlayView(props: PlayViewProps): ReactElement {
         },
         triggerYields: props.triggerYields,
         onClearTriggerYield: props.onClearTriggerYield,
+        ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
         ...(onToggleIgnoredCard === undefined
           ? {}
           : { ignoredCards, onClearIgnoredCard: props.onClearIgnoredCard }),
       });
+
+  const topStackItem = position.stack.entries[position.stack.entries.length - 1];
+  const stackTop =
+    topStackItem === undefined
+      ? null
+      : {
+          name: topStackItem.card !== null ? topStackItem.card.name : topStackItem.emblem.name,
+          ...(topStackItem.targetLabel === undefined ? {} : { targetLabel: topStackItem.targetLabel }),
+        };
+  const actionHeadline =
+    selection.targetBar !== null || selection.targetPicker !== null
+      ? 'Choose targets'
+      : decision?.kind === 'declareAttackers'
+        ? 'Declare attackers'
+        : decision?.kind === 'declareBlockers'
+          ? 'Declare blockers'
+          : decision?.kind === 'mulligan'
+            ? 'Opening hand'
+            : decision?.kind === 'discard' || decision?.kind === 'handDiscard'
+              ? 'Choose discard'
+              : decision?.kind === 'orderBlockers' || decision?.kind === 'orderAttackers'
+                ? 'Order damage'
+                : decision?.kind === 'triggerOrder'
+                  ? 'Order triggers'
+                  : decision?.kind === 'spellTargets' || decision?.kind === 'triggerTargets'
+                    ? 'Choose targets'
+                    : null;
 
   const priority = (askCollapsed: boolean): ReactNode =>
     gameOver
@@ -646,6 +678,10 @@ export function PlayView(props: PlayViewProps): ReactElement {
           landNote: landDropNote(prompt, hasLandStation(session.state)),
           manaNote: floatingManaNote(session.state, decision),
           passStop: props.passStop ?? null,
+          activeSeat: session.state.turn.active,
+          awaitingName: props.awaitingName ?? null,
+          stackTop,
+          actionHeadline,
         });
 
   function ignoreControl(key: string | null): IgnoreControl | null {
@@ -667,6 +703,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
     steps,
     stepText: gameOver ? describeEnd(session.state, names) : stepText,
     choicesMade: session.choices.length,
+    ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
     decisions: session.decisions,
     events: session.events.length,
     openingHand: session.pending?.kind === 'mulligan',
@@ -674,7 +711,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
       !beatInRail &&
       (selection.targetBar ?? null) === null &&
       selection.libraryChoice === undefined &&
-      askOpensItself(decision),
+      (askOpensItself(decision) || askSlot.kind === 'report'),
     ...(capStanding === 'near'
       ? { status: createElement(Fragment, null, props.status ?? null, boardCapWarning(permanents, cap)) }
       : props.status === undefined
@@ -698,7 +735,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
         : {
             key,
             card: object.card,
-            art: props.artFor?.(object.card, artCopies(session.state).get(key) ?? 0) ?? null,
+            art: resolveCardArt(props.artFor, object.card, artCopies(session.state).get(key) ?? 0),
           };
     },
     contextRail: (inspected, reveal): ReactNode =>
@@ -713,6 +750,7 @@ export function PlayView(props: PlayViewProps): ReactElement {
         ...(props.gameUtilities === undefined ? {} : { gameUtilities: props.gameUtilities }),
         ignore: ignoreControl(inspected?.key ?? null),
         onPoint: pointing.onPoint,
+        ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
       }),
     table: {
       position,

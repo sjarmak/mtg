@@ -53,6 +53,7 @@ import type { ActivatedAbility, Card, CastableCard, Color, ManaCost } from '@mtg
 import {
   addManaCost,
   cardManaValue,
+  manaValue,
   selectedSpellModes,
   isCyclingFamilyAbility,
   printedCardTypes,
@@ -64,8 +65,16 @@ import { counterCount } from './continuous';
 import type { CastingCostChoice } from './actions';
 import { costModifierId, objectId } from './ids';
 import type { ObjectId, PlayerId } from './ids';
-import { conditionHolds, filteredCountValue } from './characteristics';
-import { controllerOf, derivedCharacteristics, hasCardType, hasSubtype, isCreatureObject } from './layers';
+import { conditionHolds, filteredCountValue, graveyardCardTypeCount } from './characteristics';
+import {
+  abilitiesOf,
+  controllerOf,
+  derivedCharacteristics,
+  hasCardType,
+  hasSubtype,
+  isCreatureObject,
+} from './layers';
+import { paintersServantAddedColors } from './families/wave21-kld-aer-helpers';
 import type { Target } from './state';
 import { availableMana, canPay } from './mana';
 import { lifeLostByOpponentsThisTurn } from './life-history';
@@ -77,6 +86,7 @@ import { lookupObject } from './object-table';
 import { bestowAuraOf } from './bestow';
 import { maySpendAnyColorForExiledCard } from './exile-casting';
 import { auraActivationCostIncreaseFor } from './attach';
+import { hasGrantedElementalEvokeFour, wave4SpellCostReduction } from './families/pareto43b-commander-wave4';
 import {
   spellCostIncreaseAmount,
   staticPlayerRuleApplies,
@@ -85,6 +95,7 @@ import {
 } from './player-rules';
 import { satisfiesTargetFilter } from './target-filter';
 import { cardHasImprovise, improviseArtifactCount } from './improvise';
+import { playersInSweep } from './player-sweep';
 import { selectPrintedByCardFilter } from './zone-filter';
 
 export interface CostModifierRegistration {
@@ -216,6 +227,7 @@ function effectiveSelectedManaCost(
   tax = 0,
   targets?: readonly (Target | null)[],
   extraGenericReduction = 0,
+  castingOid?: ObjectId,
 ): ManaCost {
   const resolved = resolveX(base, x ?? 0, xSymbols);
   // "Spend only black mana on X": the X share of the payment is that many pips of the color.
@@ -296,6 +308,9 @@ function effectiveSelectedManaCost(
     if (speed > 0) {
       reduction += speed * staticPlayerRuleInstances(state, player, 'noncreatureSpellsCostSpeedLess').length;
     }
+    reduction += 2 * staticPlayerRuleInstances(state, player, 'noncreatureSpellsCostTwoLess').length;
+  } else if (card.power >= 4) {
+    reduction += 2 * staticPlayerRuleInstances(state, player, 'creatureSpellsPower4OrMoreCostTwoLess').length;
   }
   if (
     (card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -327,6 +342,15 @@ function effectiveSelectedManaCost(
     });
     if (shares) reduction += cr.amount;
   }
+  for (const instance of staticPlayerRuleInstances(state, player, 'chosenNameSpellsYouCastCostTwoLess')) {
+    const chosen = lookupObject(state.objects, instance.sourceOid)?.chosenCardName;
+    if (
+      chosen !== undefined &&
+      chosen.trim().normalize('NFKC').toLowerCase() === card.name.trim().normalize('NFKC').toLowerCase()
+    ) {
+      reduction += 2;
+    }
+  }
   const self = card.selfCostReduction;
   if (self !== undefined) {
     const context = { state, battlefield: state.battlefield, map: derivedCharacteristics(state) };
@@ -337,6 +361,8 @@ function effectiveSelectedManaCost(
         (entry) => entry.player === player,
       ).length;
       reduction += self.amount * discarded;
+    } else if (self.forEachCardTypeInYourGraveyard === true) {
+      reduction += self.amount * graveyardCardTypeCount(state, player);
     } else if (self.forEachAttackingCreature === true) {
       const attacking = state.combat.attacks.filter(
         (attack) => controllerOf(state, attack.oid) === player,
@@ -355,6 +381,17 @@ function effectiveSelectedManaCost(
       ) {
         reduction += self.amount;
       }
+    } else if (self.ifTargetsTapped !== undefined) {
+      if (
+        targets?.some(
+          (target) =>
+            target?.kind === 'permanent' &&
+            lookupObject(state.objects, target.oid)?.tapped === true &&
+            (self.ifTargetsTapped === 'permanent' || hasCardType(state, target.oid, 'creature')),
+        ) === true
+      ) {
+        reduction += self.amount;
+      }
     } else if (self.devotion !== undefined) {
       reduction += devotionAmount(state, player, self.devotion);
     } else if (self.greatestControlledCreaturePower === true) {
@@ -368,6 +405,8 @@ function effectiveSelectedManaCost(
         }
       }
       reduction += maxPower;
+    } else if (self.undaunted === true) {
+      reduction += self.amount * playersInSweep(state, 'eachOpponent', player).length;
     } else if (self.condition !== undefined && conditionHolds(context, self.condition, objectId(0), player)) {
       reduction += self.amount;
     }
@@ -402,10 +441,16 @@ function effectiveSelectedManaCost(
     ) {
       continue;
     }
-    if (modifier.colors !== undefined && !modifier.colors.some((color) => card.colors.includes(color)))
+    const extraColors = paintersServantAddedColors(state);
+    const effectiveCardColors =
+      extraColors.length === 0 ? card.colors : [...new Set([...card.colors, ...extraColors])];
+    if (
+      modifier.colors !== undefined &&
+      !modifier.colors.some((color) => effectiveCardColors.includes(color))
+    )
       continue;
-    if (modifier.color !== undefined && !card.colors.includes(modifier.color)) continue;
-    if (modifier.colorless === true && card.colors.length !== 0) continue;
+    if (modifier.color !== undefined && !effectiveCardColors.includes(modifier.color)) continue;
+    if (modifier.colorless === true && effectiveCardColors.length !== 0) continue;
     if (modifier.minManaValue !== undefined && cardManaValue(card) < modifier.minManaValue) continue;
     if (
       modifier.historic === true &&
@@ -429,10 +474,31 @@ function effectiveSelectedManaCost(
       reduction += unit;
     }
   }
+  reduction += wave4SpellCostReduction(state, player, card, castingOid);
   const reducedColors = { ...increased };
   for (const color of coloredReduction) reducedColors[color] = Math.max(0, reducedColors[color] - 1);
-  if (reduction === 0) return reducedColors;
-  return { ...reducedColors, generic: Math.max(0, reducedColors.generic - reduction) };
+  const afterReduction =
+    reduction === 0
+      ? reducedColors
+      : { ...reducedColors, generic: Math.max(0, reducedColors.generic - reduction) };
+  return applyMinimumSpellCost(state, afterReduction);
+}
+
+function hasActiveTrinisphere(state: GameState): boolean {
+  return state.battlefield.some((oid) => {
+    const obj = lookupObject(state.objects, oid);
+    if (obj === undefined || obj.tapped) return false;
+    return abilitiesOf(state, oid).some(
+      (ab) => ab.kind === 'staticGameRule' && ab.rule === 'trinisphereMinimumCostThree',
+    );
+  });
+}
+
+function applyMinimumSpellCost(state: GameState, cost: ManaCost): ManaCost {
+  if (!hasActiveTrinisphere(state)) return cost;
+  const total = manaValue(cost);
+  if (total >= 3) return cost;
+  return { ...cost, generic: cost.generic + (3 - total) };
 }
 
 /**
@@ -509,6 +575,19 @@ export function effectiveActivationManaCost(
         first?.kind === 'permanent' &&
         context.map.get(first.oid)?.cardTypes.includes('creature') &&
         (context.map.get(first.oid)?.colors.length ?? 1) === 0
+      ) {
+        reduction += self.amount;
+      }
+    } else if (self.ifTargetsTwoCreaturesYouControl === true) {
+      if (
+        targets !== undefined &&
+        targets.length === 2 &&
+        targets.every(
+          (t) =>
+            t?.kind === 'permanent' &&
+            context.map.get(t.oid)?.cardTypes.includes('creature') &&
+            context.map.get(t.oid)?.controller === player,
+        )
       ) {
         reduction += self.amount;
       }
@@ -766,6 +845,7 @@ function selectedPrintedManaCost(
       tax,
       targets,
       extraGenericReduction,
+      oid,
     );
   }
   if (choice === 'escape' && card.escape !== undefined) {
@@ -796,7 +876,40 @@ function selectedPrintedManaCost(
   if (choice === 'evoke') {
     const evoke = card.keywordAbilities?.find((ability) => ability.kind === 'evoke');
     if (evoke?.kind === 'evoke') {
-      return effectiveSelectedManaCost(state, player, card, evoke.cost, x, undefined, targetCount, tax);
+      return effectiveSelectedManaCost(
+        state,
+        player,
+        card,
+        evoke.cost,
+        x,
+        undefined,
+        targetCount,
+        tax,
+        targets,
+        extraGenericReduction,
+        oid,
+      );
+    }
+    if (oid !== undefined && hasGrantedElementalEvokeFour(state, player, oid, card)) {
+      return effectiveSelectedManaCost(
+        state,
+        player,
+        card,
+        { generic: 4, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+        x,
+        undefined,
+        targetCount,
+        tax,
+        targets,
+        extraGenericReduction,
+        oid,
+      );
+    }
+  }
+  if (choice === 'mutate') {
+    const mutate = card.keywordAbilities?.find((ability) => ability.kind === 'mutate');
+    if (mutate?.kind === 'mutate') {
+      return effectiveSelectedManaCost(state, player, card, mutate.cost, x, undefined, targetCount, tax);
     }
   }
   if (choice === 'foretell') {
@@ -915,9 +1028,27 @@ function selectedPrintedManaCost(
       tax,
     );
   }
+  if (choice === 'alternative' && card.alternativeCost === undefined) {
+    const dash = card.keywordAbilities?.find((ability) => ability.kind === 'dash');
+    if (dash?.kind === 'dash') {
+      const dashReduction = 2 * staticPlayerRuleInstances(state, player, 'dashCostsYouPayTwoLess').length;
+      return effectiveSelectedManaCost(
+        state,
+        player,
+        card,
+        withKicker(dash.cost),
+        x,
+        undefined,
+        targetCount,
+        tax,
+        undefined,
+        dashReduction,
+      );
+    }
+  }
   const unkicked =
     tax === 0 ? ZERO_MANA_COST : effectiveSelectedManaCost(state, player, card, ZERO_MANA_COST, 0, 1, 0, tax);
-  return withKicker(unkicked);
+  return applyMinimumSpellCost(state, withKicker(unkicked));
 }
 
 /**

@@ -24,7 +24,10 @@ function passBoth(start: ReduceResult): ReduceResult {
     const secondPlayer = current.state.turn.priority;
     if (secondPlayer === firstPlayer) break;
     const next = apply(current, { type: 'passPriority', player: secondPlayer });
-    if (next.state.turn.step !== current.state.turn.step || next.state.stack.length < current.state.stack.length) {
+    if (
+      next.state.turn.step !== current.state.turn.step ||
+      next.state.stack.length < current.state.stack.length
+    ) {
       current = next;
       break;
     }
@@ -44,12 +47,18 @@ function resolveAll(start: ReduceResult): ReduceResult {
     const awaiting = current.state.turn.awaiting;
     if (awaiting === 'optionalTrigger') {
       const dec = pendingDecision(current.state)!;
-      current = apply(current, dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+      );
       continue;
     }
     if (awaiting === 'may') {
       const dec = pendingDecision(current.state)!;
-      current = apply(current, dec.options.find((o) => o.type === 'answerMay' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerMay' && o.accept)!,
+      );
       continue;
     }
     if (awaiting !== null) break;
@@ -543,7 +552,9 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
         targets: [{ kind: 'player', player: 0 }],
       }),
     );
-    expect(counterCount(lookupObject(afterSpell.state.objects, ammit2)!.counters, 'minusOneMinusOne')).toBe(1);
+    expect(counterCount(lookupObject(afterSpell.state.objects, ammit2)!.counters, 'minusOneMinusOne')).toBe(
+      1,
+    );
     expect(powerOf(afterSpell.state, ammit2)).toBe(4);
 
     // Pass to P0's turn & combat, hit P1 unblocked (deals 4 damage -> removes all -1/-1 counters -> back to 5/5!)
@@ -628,7 +639,9 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
       blocks: [{ blocker: oxOid, attacker: spiderOid }],
     });
     const afterCombat = resolveAll(passBoth(blk));
-    expect(counterCount(lookupObject(afterCombat.state.objects, oxOid)!.counters, 'minusOneMinusOne')).toBe(1);
+    expect(counterCount(lookupObject(afterCombat.state.objects, oxOid)!.counters, 'minusOneMinusOne')).toBe(
+      1,
+    );
     expect(afterCombat.state.players[0].life).toBe(19);
     expect(afterCombat.state.players[1].life).toBe(19);
   });
@@ -656,9 +669,7 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     const initHand = handOidOf(start.state, 0, 'Channeler Initiate');
     const wallOid = oidOf(start.state, 'Wall of Roots');
     const tapped = tapLand(tapLand(start, 0, 'Forest', 'G'), 0, 'Forest', 'G');
-    const afterCast = resolveAll(
-      apply(tapped, { type: 'castSpell', player: 0, oid: initHand, targets: [] }),
-    );
+    const afterCast = resolveAll(apply(tapped, { type: 'castSpell', player: 0, oid: initHand, targets: [] }));
     const afterEtb = resolveAll(chooseSingleTarget(afterCast, wallOid));
 
     expect(counterCount(lookupObject(afterEtb.state.objects, wallOid)!.counters, 'minusOneMinusOne')).toBe(3);
@@ -694,9 +705,15 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     ) {
       const dec = pendingDecision(cur.state)!;
       if (dec.kind === 'optionalTrigger') {
-        cur = apply(cur, dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+        cur = apply(
+          cur,
+          dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+        );
       } else if (dec.kind === 'may') {
-        cur = apply(cur, dec.options.find((o) => o.type === 'answerMay' && o.accept)!);
+        cur = apply(
+          cur,
+          dec.options.find((o) => o.type === 'answerMay' && o.accept)!,
+        );
       } else {
         cur = apply(
           cur,
@@ -731,7 +748,12 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     });
     let cur = tapLand(tapLand(start, 0, 'Forest', 'G'), 0, 'Forest', 'G');
     cur = resolveAll(
-      apply(cur, { type: 'castSpell', player: 0, oid: handOidOf(cur.state, 0, 'Channeler Initiate'), targets: [] }),
+      apply(cur, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(cur.state, 0, 'Channeler Initiate'),
+        targets: [],
+      }),
     );
     const initOid = oidOf(cur.state, 'Channeler Initiate');
     cur = resolveAll(chooseSingleTarget(cur, initOid));
@@ -776,7 +798,12 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     });
     let cur = tapLand(tapLand(tapLand(start, 0, 'Swamp', 'B'), 0, 'Swamp', 'B'), 0, 'Swamp', 'B');
     cur = resolveAll(
-      apply(cur, { type: 'castSpell', player: 0, oid: handOidOf(cur.state, 0, 'Banewhip Punisher'), targets: [] }),
+      apply(cur, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(cur.state, 0, 'Banewhip Punisher'),
+        targets: [],
+      }),
     );
     const punOid = oidOf(cur.state, 'Banewhip Punisher');
     const bearAOid = oidOf(cur.state, 'Bear A');
@@ -843,8 +870,18 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     const begin = legalActions(cur.state).find((a) => a.type === 'beginCastSpell' && a.oid === agonyOid);
     expect(begin).toBeDefined();
     cur = apply(cur, begin!);
-    cur = apply(cur, { type: 'choosePluralTarget', player: 0, oid: agonyOid, target: { kind: 'permanent', oid: bearAOid } });
-    cur = apply(cur, { type: 'choosePluralTarget', player: 0, oid: agonyOid, target: { kind: 'permanent', oid: bearBOid } });
+    cur = apply(cur, {
+      type: 'choosePluralTarget',
+      player: 0,
+      oid: agonyOid,
+      target: { kind: 'permanent', oid: bearAOid },
+    });
+    cur = apply(cur, {
+      type: 'choosePluralTarget',
+      player: 0,
+      oid: agonyOid,
+      target: { kind: 'permanent', oid: bearBOid },
+    });
     cur = apply(cur, { type: 'allocateDividedDamage', player: 0, oid: agonyOid, amount: 1 });
     cur = apply(cur, { type: 'allocateDividedDamage', player: 0, oid: agonyOid, amount: 1 });
     const after = resolveAll(cur);
@@ -924,7 +961,12 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
       'G',
     );
     pwCur = resolveAll(
-      apply(pwCur, { type: 'castSpell', player: 0, oid: handOidOf(pwCur.state, 0, 'Quarry Hauler'), targets: [] }),
+      apply(pwCur, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(pwCur.state, 0, 'Quarry Hauler'),
+        targets: [],
+      }),
     );
     pwCur = resolveAll(chooseSingleTarget(pwCur, pwOid));
     const kindsSeen: string[] = [];
@@ -970,11 +1012,14 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
     const bearOid = oidOf(nestStart.state, 'Towering Bear');
     let nCur = tapLand(tapLand(tapLand(nestStart, 0, 'Swamp', 'B'), 0, 'Swamp', 'B'), 0, 'Swamp', 'B');
     const agony2Oid = handOidOf(nCur.state, 0, 'Splendid Agony');
-    const bCast = legalActions(nCur.state).find(
-      (a) => a.type === 'beginCastSpell' && a.oid === agony2Oid,
-    )!;
+    const bCast = legalActions(nCur.state).find((a) => a.type === 'beginCastSpell' && a.oid === agony2Oid)!;
     nCur = apply(nCur, bCast);
-    nCur = apply(nCur, { type: 'choosePluralTarget', player: 0, oid: agony2Oid, target: { kind: 'permanent', oid: bearOid } });
+    nCur = apply(nCur, {
+      type: 'choosePluralTarget',
+      player: 0,
+      oid: agony2Oid,
+      target: { kind: 'permanent', oid: bearOid },
+    });
     nCur = apply(nCur, { type: 'choosePluralTarget', player: 0, oid: agony2Oid, target: null });
     nCur = apply(nCur, { type: 'allocateDividedDamage', player: 0, oid: agony2Oid, amount: 2 });
     nCur = resolveAll(nCur); // 2 -1/-1 counters on bear, Nest creates 2 Insects
@@ -988,7 +1033,12 @@ describe('Wave 16A AKH/HOU -1/-1 counters and Afflict semantics', () => {
       'G',
     );
     nCur = resolveAll(
-      apply(nCur, { type: 'castSpell', player: 0, oid: handOidOf(nCur.state, 0, 'Quarry Hauler'), targets: [] }),
+      apply(nCur, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(nCur.state, 0, 'Quarry Hauler'),
+        targets: [],
+      }),
     );
     nCur = resolveAll(chooseSingleTarget(nCur, bearOid));
     expect(pendingDecision(nCur.state)?.kind).toBe('adjustCounterKind');

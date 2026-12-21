@@ -45,7 +45,9 @@ function opening(options: {
 }
 
 const casts = (state: GameState) =>
-  legalActions(state).filter((action) => action.type === 'castSpell').map((action) => action.oid);
+  legalActions(state)
+    .filter((action) => action.type === 'castSpell')
+    .map((action) => action.oid);
 
 const nameOf = (state: GameState, oid: string) => lookupObject(state.objects, oid)?.card.name;
 
@@ -54,7 +56,10 @@ describe("Garruk's Horde", () => {
     const state = opening({ library: [TOP_BEAR, SECOND_BEAR] });
     const offered = casts(state);
     expect(offered.map((oid) => nameOf(state, oid))).toEqual(['Library Bear']);
-    const cast = reduce(state, legalActions(state).find((action) => action.type === 'castSpell')!);
+    const cast = reduce(
+      state,
+      legalActions(state).find((action) => action.type === 'castSpell')!,
+    );
     expect(cast.state.stack.map((entry) => nameOf(cast.state, entry.oid))).toEqual(['Library Bear']);
     expect(cast.state.players[0].library).toHaveLength(1);
     const tapped = cast.state.battlefield.filter((oid) => lookupObject(cast.state.objects, oid)?.tapped);
@@ -63,8 +68,14 @@ describe("Garruk's Horde", () => {
 
   it('then offers the next top creature once the first has left the library', () => {
     const state = opening({ library: [TOP_BEAR, SECOND_BEAR] });
-    const first = reduce(state, legalActions(state).find((action) => action.type === 'castSpell')!);
-    const resolved = apply(apply(first, { type: 'passPriority', player: 0 }), { type: 'passPriority', player: 1 });
+    const first = reduce(
+      state,
+      legalActions(state).find((action) => action.type === 'castSpell')!,
+    );
+    const resolved = apply(apply(first, { type: 'passPriority', player: 0 }), {
+      type: 'passPriority',
+      player: 1,
+    });
     expect(casts(resolved.state).map((oid) => nameOf(resolved.state, oid))).toEqual(['Second Library Bear']);
   });
 

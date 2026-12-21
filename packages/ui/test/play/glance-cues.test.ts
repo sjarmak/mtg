@@ -2,7 +2,8 @@
 import { createElement } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseCard } from '@mtg/dsl';
+import { EXAMPLE_CARDS, parseCard } from '@mtg/dsl';
+import type { Card } from '@mtg/dsl';
 import { Battlefield } from '../../src/board/Battlefield';
 import { Hand } from '../../src/board/Hand';
 import { GLANCE_CUES_READOUT_LABEL, MAX_GLANCE_CUES, glanceCuesFor } from '../../src/board/glance-cues';
@@ -99,6 +100,14 @@ const LAND = parseCard({
   producesMana: ['W'],
   abilities: [],
 });
+
+const EXAMPLE_TRAMPLER = EXAMPLE_CARDS.find(
+  (card) => card.kind === 'creature' && card.keywords.includes('trample'),
+);
+if (EXAMPLE_TRAMPLER === undefined || EXAMPLE_TRAMPLER.kind !== 'creature') {
+  throw new Error('the examples hold no creature with trample');
+}
+const TRAMPLER: Card = { ...EXAMPLE_TRAMPLER, keywords: ['trample'] };
 
 describe('minimal glanceable board and hand cues', () => {
   it('shows flying and next Saga chapter cues with readable seat-neutral tap labels', () => {
@@ -218,5 +227,36 @@ describe('minimal glanceable board and hand cues', () => {
     };
     expect(readout.textContent).toContain('Next II');
     expect(readout.textContent).toContain('Next Saga chapter: II of III');
+  });
+
+  it('spells out Trample in full instead of truncating to Tramp on compact hand and play pills', () => {
+    const handCues = glanceCuesFor({ card: TRAMPLER, zone: 'hand' });
+    const playCues = glanceCuesFor({ card: TRAMPLER, zone: 'play' });
+    expect(handCues[0]?.badge).toBe('Trample');
+    expect(playCues[0]?.badge).toBe('Trample');
+
+    const { container } = render(
+      createElement(
+        'div',
+        null,
+        createElement(Hand, {
+          label: 'Hand',
+          cards: [{ key: 'h-ram', card: TRAMPLER }],
+        }),
+        createElement(Battlefield, {
+          label: 'Battlefield',
+          permanents: [{ key: 'p-ram', card: TRAMPLER }],
+        }),
+      ),
+    );
+    const root = container as unknown as {
+      querySelector(selector: string): { readonly textContent: string | null } | null;
+    };
+    expect(
+      root.querySelector('[data-permanent-key="h-ram"] .mtg-cue[data-cue="kw-trample"]')?.textContent,
+    ).toBe('Trample');
+    expect(
+      root.querySelector('[data-permanent-key="p-ram"] .mtg-cue[data-cue="kw-trample"]')?.textContent,
+    ).toBe('Trample');
   });
 });

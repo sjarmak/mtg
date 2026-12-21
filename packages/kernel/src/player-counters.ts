@@ -62,7 +62,9 @@ export function spendEnergy(trace: Trace, player: PlayerId, count: number): Trac
   if (staticPlayerRuleApplies(trace.state, player, 'playersCantGetCounters')) return trace;
   const available = trace.state.players[player].energy ?? 0;
   if (available < count) {
-    throw new Error(`spendEnergy: player ${String(player)} has ${String(available)} energy, needs ${String(count)}`);
+    throw new Error(
+      `spendEnergy: player ${String(player)} has ${String(available)} energy, needs ${String(count)}`,
+    );
   }
   const total = available - count;
   const updated = withState(

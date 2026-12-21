@@ -16,6 +16,8 @@ import { askAlert, summarizePlayableChoices } from '../../src/routes/play/ask-fl
 import type { PlayChoice } from '../../src/routes/play/prompt';
 import type { SeatNames } from '../../src/routes/play/position';
 import { PlayView } from '../../src/routes/play/PlayView';
+import { Card } from '../../src/card/Card';
+import { Battlefield } from '../../src/board/Battlefield';
 import { uiStyleSheet } from '../../src/styles/index';
 
 afterEach(cleanup);
@@ -86,6 +88,19 @@ describe('safe-area chrome and sleek segmented navigation CSS', () => {
   it('styles opponent toggle as a single-track segmented control for both cell and direct children', () => {
     expect(css).toContain('.mtg-opponents__cell > .mtg-btn,\n.mtg-opponents > .mtg-btn');
     expect(css).toContain('border-radius: calc(var(--mtg-radius-md) - 2px)');
+  });
+
+  it('prevents iOS WKWebView zoom on inputs/selects and top-anchors the FormatSelect mobile sheet', () => {
+    expect(css).toContain('font-size: max(16px, var(--mtg-text-sm));');
+    expect(css).toContain('.mtg-format-select__trigger > .mtg-format-select__native { font-size: 0; }');
+    expect(css).toContain('.mtg-format-select__backdrop');
+    expect(css).toContain('justify-content: flex-start;');
+    expect(css).toContain('.mtg-format-select__sheet');
+    expect(css).toContain('max-block-size: min(48dvh, 24rem);');
+    expect(css).toContain('.mtg-set-guide__backdrop');
+    expect(css).toContain('inline-size: min(56rem, 100%);');
+    expect(css).toContain('max-block-size: min(100%, 52rem);');
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr);');
   });
 });
 
@@ -289,5 +304,84 @@ describe('grouped playable counts on Your move alert (AB1Fl2ZsPFgAOAeycbnrO08)',
         choice(2, 'activateManaAbility', ['land-2']),
       ]),
     ).toBe('2 mana');
+  });
+});
+
+describe('Build 67 HUD & board card fixes', () => {
+  const css = uiStyleSheet();
+
+  it('renders live planeswalker loyalty on the shield and in Card aria-label without a side pill', () => {
+    const { container } = render(
+      h(Battlefield, {
+        label: 'Battlefield',
+        permanents: [{ key: 'pw-live', card: TEST_WALKER, loyalty: 2 }],
+      }),
+    );
+    const root = asNode(container);
+    expect(root.querySelector('.mtg-card__shield')?.textContent).toBe('2');
+    expect(root.querySelector(".mtg-slot__status [data-mark='loyalty']")).toBeNull();
+    cleanup();
+
+    const full = render(h(Card, { card: TEST_WALKER, size: 'full', loyalty: 2 }));
+    expect(asNode(full.container).querySelector('.mtg-card__shield')?.textContent).toBe('2');
+    expect(screen.getByRole('group', { name: /Loyalty 2\./ })).toBeTruthy();
+  });
+
+  it('contains board-card mana pips and clears keyword cues from P/T and shield boxes on phone faces', () => {
+    expect(css).toContain(".mtg-card[data-size='board'] .mtg-cost");
+    expect(css).toContain('max-inline-size: 100%;');
+    expect(css).toContain('width: clamp(0.45rem,');
+    expect(css).toContain(
+      ".mtg-card[data-phone-face] > [data-region='title'] > :is(.mtg-cost, .mtg-card__mana)",
+    );
+    expect(css).toContain(
+      ".mtg-slot:not([data-tapped='true']):has(> .mtg-card[data-phone-face] .mtg-card__pt) > .mtg-slot__cues",
+    );
+    expect(css).toContain(
+      ".mtg-slot[data-tapped='true']:has(> .mtg-card[data-phone-face] :is(.mtg-card__pt, .mtg-card__shield)) > .mtg-slot__cues",
+    );
+  });
+
+  it('fits armed Undo?, labels life vs floating mana, and styles 1-tap Pass turn cleanly', () => {
+    expect(css).toContain(".mtg-undo[data-armed='true']");
+    expect(css).toContain('padding-inline: 2px;');
+    expect(css).toContain('.mtg-pod__vitals');
+    expect(css).toContain('.mtg-pod__life-label');
+    expect(css).toContain('border-block-start: 1px solid var(--mtg-line);');
+    expect(css).toContain('.mtg-play__pass-turn');
+    expect(css).toContain('white-space: normal;');
+    expect(css).toContain('line-height: 1.1;');
+  });
+
+  it('scales compact <=68px board card pips and P/T safely inside the art window without colliding', () => {
+    expect(css).toContain('@container (max-width: 4.25rem)');
+    expect(css).toContain('width: clamp(0.35rem, 11cqw, 0.5rem);');
+    expect(css).toContain('font-size: clamp(0.5rem, 15cqw, var(--mtg-text-xs));');
+  });
+
+  it('keeps the mobile play drawer collapse control clear of the top-right Home FAB in portrait, landscape, and tablet', () => {
+    expect(css).toContain('--play-rail-fab-clearance: 48px;');
+    expect(css).toContain(
+      '--play-rail-fab-clearance: max(48px, calc(max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px))) + 44px - var(--table-safe-right, 0px)));',
+    );
+    expect(css).toContain(
+      'padding: var(--mtg-space-1) max(var(--mtg-space-1), var(--play-rail-fab-clearance, 0px)) var(--mtg-space-1) var(--mtg-space-1);',
+    );
+    expect(css).toContain(
+      "[data-mtg-mode='play'] .mtg-board[data-rail='open'] > .mtg-board__rail > .mtg-rail__head[data-head='hand']",
+    );
+    expect(css).not.toContain(
+      ':not(:has(.mtg-rail-avatars)) > .mtg-rail__head:first-child {\n    position: absolute; inset-block-start: 1px; inset-inline-end: 1px;',
+    );
+  });
+
+  it('wraps portrait ask-alert pills, wraps step-panel controls, and prevents compact portrait First strike clipping', () => {
+    expect(css).toContain('word-break: normal; overflow-wrap: break-word; text-align: center;');
+    expect(css).toContain('.mtg-cast__controls { display: flex; flex-wrap: wrap; gap: var(--mtg-space-1); }');
+    expect(css).toContain(
+      '.mtg-cast__controls > .mtg-btn { flex: 1 1 auto; white-space: normal; text-align: center; }',
+    );
+    expect(css).toContain('max-inline-size: 3.125rem;');
+    expect(css).toContain('flex: 1 0 max-content; max-inline-size: none; padding-inline: 3px;');
   });
 });

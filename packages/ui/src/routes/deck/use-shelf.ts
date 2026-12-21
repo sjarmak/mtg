@@ -19,6 +19,7 @@
  * precons.
  */
 import { useEffect, useState } from 'react';
+import { isStaticClient } from '../../net/static-client';
 import { fetchSets, fetchShelf } from './workbench/client';
 import type { VariationSummary } from './workbench/client';
 
@@ -33,6 +34,10 @@ const EMPTY_SHELF: Shelf = { variations: [], setNames: new Map() };
 export function useShelf(): Shelf {
   const [shelf, setShelf] = useState<Shelf>(EMPTY_SHELF);
   useEffect(() => {
+    if (isStaticClient()) {
+      setShelf(EMPTY_SHELF);
+      return undefined;
+    }
     let live = true;
     void (async (): Promise<void> => {
       const [rows, sets] = await Promise.all([fetchShelf(), fetchSets()]);

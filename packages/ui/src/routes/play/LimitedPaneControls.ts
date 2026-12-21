@@ -15,6 +15,23 @@ export function LimitedPaneControls(props: LimitedPaneControlsProps): ReactEleme
     { className: 'mtg-limited__organize' },
     createElement(
       'div',
+      { className: 'mtg-toolbar', role: 'group', 'aria-label': `${pane}, View` },
+      ...(['compact', 'full'] as const).map((mode) =>
+        createElement(
+          'button',
+          {
+            key: mode,
+            type: 'button',
+            className: 'mtg-btn',
+            'aria-pressed': controls.view.mode === mode,
+            onClick: (): void => controls.view.setMode(mode),
+          },
+          mode === 'full' ? 'Separate cards' : 'Stacked columns',
+        ),
+      ),
+    ),
+    createElement(
+      'div',
       { className: 'mtg-toolbar', role: 'group', 'aria-label': `${pane}, Group by` },
       ...controls.offered.map((grouping) =>
         createElement(
@@ -27,23 +44,6 @@ export function LimitedPaneControls(props: LimitedPaneControlsProps): ReactEleme
             onClick: (): void => controls.grouping.setGrouping(grouping),
           },
           groupingLabel(grouping),
-        ),
-      ),
-    ),
-    createElement(
-      'div',
-      { className: 'mtg-toolbar', role: 'group', 'aria-label': `${pane}, View` },
-      ...(['full', 'compact'] as const).map((mode) =>
-        createElement(
-          'button',
-          {
-            key: mode,
-            type: 'button',
-            className: 'mtg-btn',
-            'aria-pressed': controls.view.mode === mode,
-            onClick: (): void => controls.view.setMode(mode),
-          },
-          mode === 'full' ? 'Separate cards' : 'Stacked columns',
         ),
       ),
     ),

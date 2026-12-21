@@ -56,7 +56,8 @@ describe('Delve UI payment visibility, stepwise selection, and cancel', () => {
 
     // Visible payment text names the exiled graveyard cards.
     const delvedOption = decision.options.find(
-      (option) => option.type === 'castSpell' && option.oid === cruiseOid && (option.delve?.length ?? 0) === 2,
+      (option) =>
+        option.type === 'castSpell' && option.oid === cruiseOid && (option.delve?.length ?? 0) === 2,
     )!;
     const text = choiceText(start.state, names, delvedOption);
     expect(text.detail).toContain('Delve: exile ');

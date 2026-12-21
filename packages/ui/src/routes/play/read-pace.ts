@@ -78,15 +78,25 @@ export interface ReadPacePreference {
   readonly setPace: (pace: ReadPace) => void;
 }
 
-export function useReadPace(): ReadPacePreference {
+export function writeReadPace(pace: ReadPace): boolean {
+  return writeStored(STORE_KEY, pace);
+}
+
+export function useReadPace(defaultPace?: ReadPace): ReadPacePreference {
   const [pace, setState] = useState<ReadPace>(() => {
+    if (defaultPace !== undefined) return defaultPace;
     const stored = readStored(STORE_KEY);
     return isReadPace(stored) ? stored : 'short';
   });
-  const setPace = useCallback((next: ReadPace): void => {
-    writeStored(STORE_KEY, next);
-    setState(next);
-  }, []);
+  const setPace = useCallback(
+    (next: ReadPace): void => {
+      if (defaultPace === undefined) {
+        writeStored(STORE_KEY, next);
+      }
+      setState(next);
+    },
+    [defaultPace],
+  );
   return { pace, setPace };
 }
 

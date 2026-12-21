@@ -37,7 +37,11 @@ function card<T extends Record<string, unknown>>(input: T): Card {
   );
 }
 
-function makeLand(id: string, name: string, basicLandType: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'): LandCard {
+function makeLand(
+  id: string,
+  name: string,
+  basicLandType: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+): LandCard {
   const colorMap = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' } as const;
   return card({
     id,
@@ -81,10 +85,18 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
       subtypes: ['Human', 'Soldier'],
       keywordAbilities: [{ kind: 'protection', quality: { kind: 'multicolored' } }],
     });
-    const crusher = makeCreature('ths-crusher', 'Crusher Test', { generic: 2, R: 1, G: 1 }, ['R', 'G'], 4, 4, {
-      subtypes: ['Cyclops'],
-      keywordAbilities: [{ kind: 'protection', quality: { kind: 'cardType', cardType: 'enchantment' } }],
-    });
+    const crusher = makeCreature(
+      'ths-crusher',
+      'Crusher Test',
+      { generic: 2, R: 1, G: 1 },
+      ['R', 'G'],
+      4,
+      4,
+      {
+        subtypes: ['Cyclops'],
+        keywordAbilities: [{ kind: 'protection', quality: { kind: 'cardType', cardType: 'enchantment' } }],
+      },
+    );
     const multiBear = makeCreature('ths-multi', 'Gold Bear', { R: 1, G: 1 }, ['R', 'G'], 2, 2);
     const monoBear = makeCreature('ths-mono', 'Mono Bear', { G: 1 }, ['G'], 2, 2);
     const enchBear = makeCreature('ths-ench-bear', 'Nyxborn Bear', { G: 1 }, ['G'], 2, 2, {
@@ -100,11 +112,21 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
         { card: enchBear, controller: 1 },
       ],
     });
-    const soldierOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-soldier')!;
-    const crusherOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-crusher')!;
-    const multiOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-multi')!;
-    const monoOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-mono')!;
-    const enchOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-ench-bear')!;
+    const soldierOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-soldier',
+    )!;
+    const crusherOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-crusher',
+    )!;
+    const multiOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-multi',
+    )!;
+    const monoOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-mono',
+    )!;
+    const enchOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-ench-bear',
+    )!;
 
     expect(isProtectedFrom(state, soldierOid, multiOid)).toBe(true);
     expect(isProtectedFrom(state, soldierOid, monoOid)).toBe(false);
@@ -146,8 +168,12 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
         { card: blocker3, controller: 1 },
       ],
     });
-    const giantOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-hundred')!;
-    const cerbOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-cerb')!;
+    const giantOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-hundred',
+    )!;
+    const cerbOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-cerb',
+    )!;
     const b1 = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'b1')!;
     const b2 = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'b2')!;
     const b3 = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'b3')!;
@@ -205,8 +231,12 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
         { card: plains, controller: 1 },
       ],
     });
-    const monsterOid = noIsland.battlefield.find((oid) => lookupObject(noIsland.objects, oid)?.card.id === 'ths-sealock')!;
-    const sphinxOid = noIsland.battlefield.find((oid) => lookupObject(noIsland.objects, oid)?.card.id === 'ths-medomai')!;
+    const monsterOid = noIsland.battlefield.find(
+      (oid) => lookupObject(noIsland.objects, oid)?.card.id === 'ths-sealock',
+    )!;
+    const sphinxOid = noIsland.battlefield.find(
+      (oid) => lookupObject(noIsland.objects, oid)?.card.id === 'ths-medomai',
+    )!;
     expect(eligibleAttackers(noIsland)).not.toContain(monsterOid);
     expect(eligibleAttackers(noIsland)).toContain(sphinxOid);
 
@@ -217,8 +247,12 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
         { card: island, controller: 1 },
       ],
     });
-    const monster2 = withIsland.battlefield.find((oid) => lookupObject(withIsland.objects, oid)?.card.id === 'ths-sealock')!;
-    const sphinx2 = withIsland.battlefield.find((oid) => lookupObject(withIsland.objects, oid)?.card.id === 'ths-medomai')!;
+    const monster2 = withIsland.battlefield.find(
+      (oid) => lookupObject(withIsland.objects, oid)?.card.id === 'ths-sealock',
+    )!;
+    const sphinx2 = withIsland.battlefield.find(
+      (oid) => lookupObject(withIsland.objects, oid)?.card.id === 'ths-medomai',
+    )!;
     expect(eligibleAttackers(withIsland)).toContain(monster2);
 
     const extraTurnState = { ...withIsland, turn: { ...withIsland.turn, isExtraTurn: true as const } };
@@ -275,7 +309,9 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
     });
     expect(devotionAmount(state, 0, 'U')).toBe(3);
 
-    const nykOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'ths-nykthos')!;
+    const nykOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'ths-nykthos',
+    )!;
     const afterMana = familyEffectExecution().addManaDevotionChosenColor.apply(
       { kind: 'addManaDevotionChosenColor' },
       {
@@ -295,7 +331,9 @@ describe('Wave 18E THS Limited kernel mechanics', () => {
       hands: [[presence], []],
     });
     const presOid = presenceState.players[0].hand[0]!;
-    const pOid = presenceState.battlefield.find((oid) => lookupObject(presenceState.objects, oid)?.card.id === 'p1')!;
+    const pOid = presenceState.battlefield.find(
+      (oid) => lookupObject(presenceState.objects, oid)?.card.id === 'p1',
+    )!;
     const moved = moveObject({ state: presenceState, events: [] }, presOid, 'battlefield', {
       controller: 0,
       auraHost: pOid,

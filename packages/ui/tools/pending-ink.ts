@@ -143,6 +143,7 @@ function galleryPage(extraCss: string): string {
         cards: GALLERY_CARDS,
         route: { mode: 'cards', sub: 'gallery', params: {} },
         onSetParams: () => undefined,
+        pageSize: null,
       }),
     }),
   );

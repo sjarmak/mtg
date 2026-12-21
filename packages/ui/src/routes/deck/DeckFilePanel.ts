@@ -217,7 +217,11 @@ export function DeckFilePanel(props: DeckFilePanelProps): ReactElement {
           LOAD_TEXT_LABEL,
         ),
         importing
-          ? createElement('button', { type: 'button', className: 'mtg-btn', onClick: paste }, PASTE_TEXT_LABEL)
+          ? createElement(
+              'button',
+              { type: 'button', className: 'mtg-btn', onClick: paste },
+              PASTE_TEXT_LABEL,
+            )
           : null,
         imported && onDone !== undefined
           ? createElement(

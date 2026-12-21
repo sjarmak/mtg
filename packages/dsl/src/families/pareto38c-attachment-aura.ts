@@ -722,16 +722,142 @@ export const pareto38cAttachmentAuraFamily = [
     }),
     render: (effect) => {
       switch (effect.mode) {
-        case 'dynamicPtScale':
-          return `Enchanted creature's power and toughness scale dynamically (${effect.scaleKind ?? 'dynamic'}).`;
-        case 'combatOrBlockRestriction':
-          return `Enchanted permanent has a combat or rules restriction (${effect.restrictionKind ?? 'restriction'}).`;
-        case 'protectionOrPrevention':
-          return `Enchanted permanent has protection or damage prevention (${effect.protKind ?? 'protection'}).`;
-        case 'polymorphOrCopyHost':
-          return `Enchanted permanent's characteristics are overwritten (${effect.polyKind ?? 'polymorph'}).`;
-        case 'costDiscountOrAltCast':
-          return `Casting or attachment cost rule (${effect.discountKind ?? 'discount'}).`;
+        case 'dynamicPtScale': {
+          switch (effect.scaleKind) {
+            case 'yourGraveyardMinusPower':
+              return 'Enchanted creature gets -X/-0, where X is the number of cards in your graveyard.';
+            case 'hostControllerGraveyardMinusPower':
+              return "Enchanted creature gets -X/-0, where X is the number of cards in its controller's graveyard.";
+            case 'yourPermanentGraveyardMinusPower':
+              return 'Enchanted creature gets -X/-0, where X is the number of permanent cards in your graveyard.';
+            case 'otherControlledCreaturesPlusOne':
+              return 'Enchanted creature gets +1/+1 for each other creature you control.';
+            case 'otherCreaturesYouControlMinusOne':
+              return 'Other creatures you control get -1/-1.';
+            case 'forestsHalfRounded':
+              return 'Enchanted creature gets +X/+X, where X is half the number of Forests you control, rounded down.';
+            case 'snowLandsMinusXY':
+              return 'Enchanted creature gets -X/-X, where X is the number of snow lands you control.';
+            case 'completedDungeonMinusFive':
+              return 'Enchanted creature gets -5/-0 as long as you have completed a dungeon.';
+            case 'plagueCountersMinusOne':
+              return 'Enchanted creature gets -1/-1 for each plague counter on this Aura.';
+            case 'nameStickersEightLetters':
+              return 'Enchanted creature gets +3/+3 as long as it has a name sticker with eight or more letters.';
+            default:
+              return 'Enchanted creature gets +1/+1 for each matching permanent you control.';
+          }
+        }
+        case 'combatOrBlockRestriction': {
+          switch (effect.restrictionKind) {
+            case 'blockLandwalkAsNormal':
+              return "Enchanted creature can block creatures with landwalk abilities as though they didn't have those abilities.";
+            case 'blockShadowAsNormal':
+              return 'Enchanted creature can block creatures with shadow as though they had shadow.';
+            case 'cantBlockPowerGteToughness':
+              return "Enchanted creature can't block creatures with power greater than or equal to its toughness.";
+            case 'cantBeBlockedUnlessPayPerBlocker':
+              return `Enchanted creature can't be blocked unless defending player pays {${String(effect.amount ?? 1)}} for each creature blocking it.`;
+            case 'cantBeBlockedExceptWalls':
+              return "Enchanted creature can't be blocked except by Walls.";
+            case 'cantBeBlockedByArtifactCreatures':
+              return "Enchanted creature can't be blocked by artifact creatures.";
+            case 'thresholdCantBlock':
+              return "As long as seven or more cards are in your graveyard, enchanted creature can't block.";
+            case 'cantBeSuspected':
+              return "Enchanted creature can't be suspected.";
+            case 'cantAttackOrBlockUnlessExileThreeGy':
+              return "Enchanted creature can't attack or block unless its controller exiles three cards from their graveyard.";
+            case 'hostControllerCantCastCreatures':
+              return "Enchanted permanent's controller can't cast creature spells.";
+            case 'mustBeBlockedIfAble':
+              return 'Enchanted creature must be blocked if able.';
+            case 'banding':
+              return 'Enchanted creature has banding.';
+            case 'phasing':
+              return 'Enchanted creature has phasing.';
+            case 'tantrum':
+              return 'Enchanted creature attacks each combat if able.';
+            case 'flagbearerRedirect':
+              return 'While choosing targets as part of casting a spell or activating an ability, your opponents must choose at least one Flagbearer on the battlefield if able.';
+            case 'doubleHostCombatDamage':
+              return 'If enchanted creature would deal combat damage, it deals double that damage instead.';
+            case 'exileCreaturesDamagedByHost':
+              return 'If a creature dealt damage by enchanted creature this turn would die, exile it instead.';
+            case 'hostUntapRequiresRemovePlusOne':
+              return "Enchanted creature doesn't untap during its controller's untap step unless they remove a +1/+1 counter from it.";
+            case 'noMaxHandSize':
+              return 'You have no maximum hand size.';
+            default:
+              return "Enchanted creature can't attack or block.";
+          }
+        }
+        case 'protectionOrPrevention': {
+          switch (effect.protKind) {
+            case 'preventDamageFromChosenColor':
+              return 'Prevent all damage that sources of the chosen color would deal to enchanted creature.';
+            case 'preventAndUntargetableByArtifacts':
+              return "Prevent all damage that artifacts would deal to enchanted creature, and it can't be the target of abilities from artifacts.";
+            case 'protectionFromEachColorYouControl':
+              return 'Enchanted creature has protection from each color among permanents you control.';
+            case 'protectionFromOxen':
+              return 'Enchanted creature has protection from Oxen.';
+            case 'emergenceIndestructibleSacShield':
+              return 'Enchanted permanent has indestructible.';
+            default:
+              return 'Prevent all damage that would be dealt to enchanted creature.';
+          }
+        }
+        case 'polymorphOrCopyHost': {
+          switch (effect.polyKind) {
+            case 'copyChosenCreature':
+              return 'Enchanted creature is a copy of the chosen creature.';
+            case 'colorlessClueArtifact':
+              return 'Enchanted permanent is a colorless Clue artifact and loses all other card types and abilities.';
+            case 'colorlessLandTapC':
+              return 'Enchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.';
+            case 'vehicleCrew5':
+              return 'Enchanted permanent is a Vehicle artifact with crew 5 and loses all other abilities.';
+            case 'solRing':
+              return 'Enchanted permanent is a colorless Sol Ring artifact with "{T}: Add {C}{C}" and loses all other abilities.';
+            case 'loseLandTypesTapCOrPayLifeAny':
+              return 'Enchanted land loses all land types and abilities and has "{T}: Add {C}" and "{T}, Pay 1 life: Add one mana of any color."';
+            case 'construct55':
+              return 'Enchanted permanent is a 5/5 colorless Construct artifact creature and loses all other abilities.';
+            case 'turtle01CantAttack':
+              return "Enchanted creature loses all abilities and is a blue Turtle with base power and toughness 0/1 that can't attack.";
+            case 'faceDownCantTurnFaceUp':
+              return "Enchanted creature is face down and can't be turned face up.";
+            case 'unstickerifyLock':
+              return 'Enchanted permanent loses all stickers and abilities.';
+            default:
+              return 'Enchanted permanent loses all abilities.';
+          }
+        }
+        case 'costDiscountOrAltCast': {
+          switch (effect.discountKind) {
+            case 'equipAndAuraTargetingHostCost3Less':
+              return 'Aura spells and equip abilities that target enchanted creature cost {3} less.';
+            case 'morbidCost3Less':
+              return 'This spell costs {3} less to cast if a creature died this turn.';
+            case 'cost1LessIfTargetingFlying':
+              return 'This spell costs {1} less to cast if it targets a creature with flying.';
+            case 'flashIfTargetingCommander':
+              return 'You may cast this spell as though it had flash if it targets a commander.';
+            case 'flashIfTeamwork':
+              return 'You may cast this spell as though it had flash.';
+            case 'surgeAltCost':
+              return 'Surge (You may cast this spell for its surge cost if you or a teammate has cast another spell this turn.)';
+            case 'plotAltCost':
+              return 'Plot (You may pay the plot cost and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost.)';
+            case 'enchantedCardInHandCost1Less':
+              return 'Spells you cast cost {1} less to cast.';
+            case 'giftCardPromise':
+              return 'Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)';
+            default:
+              return 'This spell costs {1} less to cast.';
+          }
+        }
         case 'enchantedLandOrHostLock':
           return effect.lockKind === 'cantBeBeamedUp'
             ? "Enchanted permanent can't be beamed up."

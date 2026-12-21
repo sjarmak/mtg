@@ -2,7 +2,24 @@ import type { ForgeEffectShape } from '../effect-fields';
 import type { ForgeEffectMapping } from '../effect-script';
 import { rejection } from '../rejection';
 
-type UnmappedApi = 'ChangeZone' | 'Destroy' | 'Pump' | 'DealDamage' | 'Token' | 'Counter' | 'Sacrifice' | 'Tap' | 'Untap' | 'PreventDamage' | 'GainLife' | 'LoseLife' | 'PutCounter' | 'Animate' | 'CopySpell' | 'Shuffle' | 'Reveal';
+type UnmappedApi =
+  | 'ChangeZone'
+  | 'Destroy'
+  | 'Pump'
+  | 'DealDamage'
+  | 'Token'
+  | 'Counter'
+  | 'Sacrifice'
+  | 'Tap'
+  | 'Untap'
+  | 'PreventDamage'
+  | 'GainLife'
+  | 'LoseLife'
+  | 'PutCounter'
+  | 'Animate'
+  | 'CopySpell'
+  | 'Shuffle'
+  | 'Reveal';
 
 function unmapped<K extends string>(kind: K, api: UnmappedApi = 'ChangeZone'): ForgeEffectMapping<K & never> {
   return {
@@ -60,7 +77,9 @@ const FIELDS = {
   imprintLookTopExileFaceDownRestBottom: { '': 'count kind' },
   turnLinkedExileFaceUpPutIfCreature: { '': 'kind' },
   imprintExileTriggeringCardReplacingPrevious: { '': 'kind printedSourceReference' },
-  createTokenCopyOfLinkedExile: { '': 'exileAtNextEndStep grantHaste kind printedSourceReference printedXIsManaValue' },
+  createTokenCopyOfLinkedExile: {
+    '': 'exileAtNextEndStep grantHaste kind printedSourceReference printedXIsManaValue',
+  },
   imprintSearchLibraryLand: { '': 'kind' },
   returnTriggeringCardAndAttachSelfIfPaid: { '': 'kind manaCost printedSourceReference' },
   sacrificeUnattachedPermanent: { '': 'kind' },
@@ -77,8 +96,14 @@ const row = <K extends keyof typeof FIELDS>(kind: K, api: UnmappedApi = 'ChangeZ
 export const wave19aSomLimitedForge = {
   fields: FIELDS,
   effects: {
-    destroyNonlandPermanentsMvXDamagedControllers: row('destroyNonlandPermanentsMvXDamagedControllers', 'Destroy'),
-    destroyNonlandPermanentsMvEqualsSourceCounters: row('destroyNonlandPermanentsMvEqualsSourceCounters', 'Destroy'),
+    destroyNonlandPermanentsMvXDamagedControllers: row(
+      'destroyNonlandPermanentsMvXDamagedControllers',
+      'Destroy',
+    ),
+    destroyNonlandPermanentsMvEqualsSourceCounters: row(
+      'destroyNonlandPermanentsMvEqualsSourceCounters',
+      'Destroy',
+    ),
     destroyAllOtherPermanentsExcept: row('destroyAllOtherPermanentsExcept', 'Destroy'),
     destroyAllTappedCreatures: row('destroyAllTappedCreatures', 'Destroy'),
     targetPlayerSacrificesAttackingCreatures: row('targetPlayerSacrificesAttackingCreatures', 'Sacrifice'),
@@ -95,29 +120,59 @@ export const wave19aSomLimitedForge = {
     loseLifeUnlessDiscard: row('loseLifeUnlessDiscard', 'LoseLife'),
     addCardTypeUntilEndOfTurn: row('addCardTypeUntilEndOfTurn', 'Animate'),
     grantProtectionFromCardTypeUntilEndOfTurn: row('grantProtectionFromCardTypeUntilEndOfTurn', 'Pump'),
-    creatureDealsPowerDamageToTargetWithKeyword: row('creatureDealsPowerDamageToTargetWithKeyword', 'DealDamage'),
+    creatureDealsPowerDamageToTargetWithKeyword: row(
+      'creatureDealsPowerDamageToTargetWithKeyword',
+      'DealDamage',
+    ),
     dealDamageToTwoDistinctTargets: row('dealDamageToTwoDistinctTargets', 'DealDamage'),
     destroyLandAndDamageController: row('destroyLandAndDamageController', 'Destroy'),
     destroyArtifactAndPumpSelfByManaValue: row('destroyArtifactAndPumpSelfByManaValue', 'Destroy'),
-    returnCardTypeFromGraveyardAndGainManaValueLife: row('returnCardTypeFromGraveyardAndGainManaValueLife', 'ChangeZone'),
-    destroyCreatureControllerLosesLifeCreaturesDiedThisTurn: row('destroyCreatureControllerLosesLifeCreaturesDiedThisTurn', 'Destroy'),
+    returnCardTypeFromGraveyardAndGainManaValueLife: row(
+      'returnCardTypeFromGraveyardAndGainManaValueLife',
+      'ChangeZone',
+    ),
+    destroyCreatureControllerLosesLifeCreaturesDiedThisTurn: row(
+      'destroyCreatureControllerLosesLifeCreaturesDiedThisTurn',
+      'Destroy',
+    ),
     eachOpponentLosesXLifeYouGainLifeLost: row('eachOpponentLosesXLifeYouGainLifeLost', 'LoseLife'),
     discardCardReturnSelfIfLand: row('discardCardReturnSelfIfLand', 'ChangeZone'),
     revealTopDealMvDamageAndReturnIfLand: row('revealTopDealMvDamageAndReturnIfLand', 'DealDamage'),
-    eachPlayerShufflesHandDrawsSameMetalcraftDamage: row('eachPlayerShufflesHandDrawsSameMetalcraftDamage', 'Shuffle'),
-    sacrificeTargetThenRevealUntilPutOntoBattlefield: row('sacrificeTargetThenRevealUntilPutOntoBattlefield', 'Reveal'),
-    revealTopXPutPermanentsMvAtMostXRestGraveyard: row('revealTopXPutPermanentsMvAtMostXRestGraveyard', 'Reveal'),
-    gainControlOfEquipmentAndAttachUntilEndOfTurn: row('gainControlOfEquipmentAndAttachUntilEndOfTurn', 'ChangeZone'),
+    eachPlayerShufflesHandDrawsSameMetalcraftDamage: row(
+      'eachPlayerShufflesHandDrawsSameMetalcraftDamage',
+      'Shuffle',
+    ),
+    sacrificeTargetThenRevealUntilPutOntoBattlefield: row(
+      'sacrificeTargetThenRevealUntilPutOntoBattlefield',
+      'Reveal',
+    ),
+    revealTopXPutPermanentsMvAtMostXRestGraveyard: row(
+      'revealTopXPutPermanentsMvAtMostXRestGraveyard',
+      'Reveal',
+    ),
+    gainControlOfEquipmentAndAttachUntilEndOfTurn: row(
+      'gainControlOfEquipmentAndAttachUntilEndOfTurn',
+      'ChangeZone',
+    ),
     tapXUntappedSubtypePumpAndDamage: row('tapXUntappedSubtypePumpAndDamage', 'DealDamage'),
-    returnOpponentGraveyardCardMvXTappedAndMillX: row('returnOpponentGraveyardCardMvXTappedAndMillX', 'ChangeZone'),
-    putCountersOnEachCreatureTargetPlayerControls: row('putCountersOnEachCreatureTargetPlayerControls', 'PutCounter'),
+    returnOpponentGraveyardCardMvXTappedAndMillX: row(
+      'returnOpponentGraveyardCardMvXTappedAndMillX',
+      'ChangeZone',
+    ),
+    putCountersOnEachCreatureTargetPlayerControls: row(
+      'putCountersOnEachCreatureTargetPlayerControls',
+      'PutCounter',
+    ),
     putCountersOnEachOtherCreature: row('putCountersOnEachOtherCreature', 'PutCounter'),
     putCountersOnAnyNumberControlledLands: row('putCountersOnAnyNumberControlledLands', 'PutCounter'),
     becomeArtifactCreatureWithCounterPt: row('becomeArtifactCreatureWithCounterPt', 'Animate'),
     imprintExileCardFromHand: row('imprintExileCardFromHand', 'ChangeZone'),
     imprintLookTopExileFaceDownRestBottom: row('imprintLookTopExileFaceDownRestBottom', 'ChangeZone'),
     turnLinkedExileFaceUpPutIfCreature: row('turnLinkedExileFaceUpPutIfCreature', 'ChangeZone'),
-    imprintExileTriggeringCardReplacingPrevious: row('imprintExileTriggeringCardReplacingPrevious', 'ChangeZone'),
+    imprintExileTriggeringCardReplacingPrevious: row(
+      'imprintExileTriggeringCardReplacingPrevious',
+      'ChangeZone',
+    ),
     createTokenCopyOfLinkedExile: row('createTokenCopyOfLinkedExile', 'Token'),
     imprintSearchLibraryLand: row('imprintSearchLibraryLand', 'ChangeZone'),
     returnTriggeringCardAndAttachSelfIfPaid: row('returnTriggeringCardAndAttachSelfIfPaid', 'ChangeZone'),
@@ -125,7 +180,10 @@ export const wave19aSomLimitedForge = {
     copySpellTargetingOnlySingleSubtype: row('copySpellTargetingOnlySingleSubtype', 'CopySpell'),
     tapTargetArtifactLockWhileSourceTapped: row('tapTargetArtifactLockWhileSourceTapped', 'Tap'),
     untapEachOtherMatchingYouControl: row('untapEachOtherMatchingYouControl', 'Untap'),
-    counterTargetSpellTargetingControlledPermanent: row('counterTargetSpellTargetingControlledPermanent', 'Counter'),
+    counterTargetSpellTargetingControlledPermanent: row(
+      'counterTargetSpellTargetingControlledPermanent',
+      'Counter',
+    ),
     nameNonlandCardAndExileAllPlayerZones: row('nameNonlandCardAndExileAllPlayerZones', 'ChangeZone'),
   },
 } as const;

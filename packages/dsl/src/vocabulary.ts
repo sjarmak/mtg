@@ -157,6 +157,8 @@ export const KEYWORD_ABILITY_KINDS = [
   'madness',
   'disturb',
   'saddle',
+  'dash',
+  'mutate',
 ] as const;
 
 /**
@@ -1729,6 +1731,8 @@ export const TARGET_KINDS = [
   'targetPermanentTriggeringPlayerControls',
   /** A face-up exiled card owned by the resolving controller (e.g. Runic Repetition). */
   'targetExiledCardYouOwn',
+  /** A face-up card in exile linked to the ability's source (e.g. Bronzebeak Foragers). */
+  'targetExiledCardWithSource',
   /** The player or planeswalker that the triggering attacking creature is attacking. */
   'triggeringAttackersTarget',
 ] as const;
@@ -1851,6 +1855,8 @@ export const STATIC_PLAYER_RULES = [
   'playLandsAndCastSpellsFromLinkedExile',
   /** During controller's turn, affected opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments. */
   'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn',
+  /** During controller's turn, affected opponents can't cast spells (e.g. Dragonlord Dromoka, Voice of Victory). */
+  'cantCastSpellsDuringYourTurn',
   /** CR 615: during affected player's turn, prevent all damage that would be dealt to them. */
   'preventAllDamageDuringYourTurn',
   /** CR 607.2a: opponents can't cast spells with the same name as a card exiled with this source. */
@@ -2021,6 +2027,8 @@ export const STATIC_PLAYER_RULES = [
   'spellsCostMoreOnOpponentsTurn',
   /** CR 302.6 / Meekstone: creatures with power 3 or greater don't untap during their controllers' untap steps. */
   'creaturesPowerThreeOrMoreDontUntap',
+  /** CR 502.3 / Intruder Alarm: creatures don't untap during their controllers' untap steps. */
+  'allCreaturesDontUntap',
   /** CR 508.1c / Ensnaring Bridge: creatures with power greater than cards in controller's hand can't attack. */
   'creaturesPowerGreaterThanHandCantAttack',
   /** CR 502.3 / Static Orb: while untapped, players can't untap more than two permanents during their untap steps. */
@@ -2085,6 +2093,62 @@ export const STATIC_PLAYER_RULES = [
   'lazotepConvertEnterCopyGraveyard',
   /** CR 614.1c: each other creature you control enters with an additional X +1/+1 counters, where X is the number of +1/+1 counters on this creature (Bloodspore Thrinax). */
   'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters',
+  /** CR 106.4 / Omnath, Locus of Mana: unspent green mana doesn't empty from your mana pool as steps and phases end. */
+  'unspentGreenManaDoesntEmpty',
+  /** CR 402.2 / Midnight Oil: your maximum hand size is equal to the number of hour counters on this enchantment. */
+  'midnightOilMaxHandSize',
+  /** CR 614.1c / Metallic Mimic: each other creature you control of the chosen type enters with an additional +1/+1 counter on it. */
+  'chosenTypeOtherControlledEntersPlusCounter',
+  /** CR 702.109 / Warbringer: dash costs you pay cost {2} less. */
+  'dashCostsYouPayTwoLess',
+  /** CR 508.1c: this creature can only attack alone. */
+  'selfCanOnlyAttackAlone',
+  /** CR 601.2f / Blood Funnel: noncreature spells you cast cost {2} less to cast. */
+  'noncreatureSpellsCostTwoLess',
+  /** CR 601.2f / Goreclaw: creature spells you cast with power 4 or greater cost {2} less to cast. */
+  'creatureSpellsPower4OrMoreCostTwoLess',
+  /** CR 305.2 / Fastbond: you may play any number of lands on each of your turns. */
+  'playAnyNumberOfLands',
+  /** CR 615.1 / Losheel: prevent all combat damage that would be dealt to attacking artifact creatures you control. */
+  'preventCombatDamageToAttackingArtifactCreatures',
+  /** CR 614.1a / Divine Visitation: if one or more creature tokens would be created under your control, that many 4/4 white Angel creature tokens with flying and vigilance are created instead. */
+  'replaceCreatureTokensWithAngels',
+  /** CR 613 / Death Baron: Skeletons you control and other Zombies you control get +1/+1 and have deathtouch. */
+  'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch',
+  /** CR 702.136 / Rhythm of the Wild: nontoken creatures you control have riot. */
+  'nontokenCreaturesYouControlHaveRiot',
+  /** CR 615.1 / Temple Altisaur: if a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage. */
+  'preventAllButOneDamageToOtherDinosaurs',
+  /** CR 603.2d / Wayta, Trainer Prodigy: if a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. */
+  'controlledCreatureDamageTriggersAdditionalTime',
+  /** CR 702.142 / Birgi: creatures controller controls can boast twice during each of controller's turns rather than once. */
+  'creaturesYouControlCanBoastTwice',
+  /** CR 613.1f / Goldspan Dragon: Treasures controller controls have "{T}, Sacrifice this artifact: Add two mana of any one color." */
+  'treasuresYouControlAddTwoMana',
+  /** CR 615 / Questing Beast: combat damage that would be dealt by creatures controller controls can't be prevented. */
+  'combatDamageByCreaturesYouControlCantBePrevented',
+  /** CR 614.1a / Obosh: if a source controller controls with an odd mana value would deal damage to a permanent or player, it deals double that damage instead. */
+  'oddManaValueSourcesYouControlDoubleDamage',
+  /** CR 702.16 / chooseCardType: controller and creatures controller controls have protection from the chosen card type. */
+  'youAndCreaturesYouControlHaveProtectionFromChosenCardType',
+  /** CR 113.6m / The Ur-Dragon: Eminence — other Dragon spells you cast cost {1} less to cast. */
+  'eminenceOtherDragonSpellsCostOneLess',
+  /** CR 601.2f / Herald's Horn: creature spells you cast of the chosen type cost {1} less to cast. */
+  'chosenTypeCreatureSpellsCostOneLess',
+  /** CR 601.2f / Monastery Siege (Dragons): spells your opponents cast targeting you or a permanent you control cost {2} more to cast. */
+  'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore',
+  /** CR 101.2 / Taigam: instant, sorcery, and Dragon spells you control can't be countered. */
+  'instantSorceryAndDragonSpellsCantBeCountered',
+  /** CR 702.74 / Ashling, the Limitless: Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. */
+  'elementalPermanentSpellsFromHandGainEvokeFour',
+  /** CR 601.3 / Realmwalker: you may cast creature spells of the chosen type from the top of your library. */
+  'castChosenTypeCreatureSpellsFromTopOfLibrary',
+  /** CR 613.1f / Springleaf Parade: creature tokens you control have "{T}: Add one mana of any color." */
+  'creatureTokensYouControlHaveTapAddAnyColor',
+  /** CR 603.2d / Yarok, the Desecrated: if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. */
+  'permanentEtbTriggersAdditionalTime',
+  /** CR 601.2f / Council of the Absolute: spells with the chosen name you cast cost {2} less to cast. */
+  'chosenNameSpellsYouCastCostTwoLess',
 ] as const;
 export const StaticPlayerRuleSchema = z.enum(STATIC_PLAYER_RULES);
 export type StaticPlayerRule = z.infer<typeof StaticPlayerRuleSchema>;
@@ -2149,6 +2213,16 @@ export const STATIC_GAME_RULES = [
   'redInstantSorcerySpellsHaveLifelink',
   /** CR 614.1a / Containment Priest: if a nontoken creature would enter and it wasn't cast, exile it instead. */
   'exileNontokenCreaturesEnteringWithoutBeingCast',
+  /** CR 205.4 / Leyline of Singularity: all nonland permanents are legendary. */
+  'allNonlandPermanentsAreLegendary',
+  /** CR 508.1 / 509.1 / Gwafa Hazid: creatures with bribery counters can't attack or block. */
+  'briberyCountersCantAttackOrBlock',
+  /** CR 613.1e / Painter's Servant: all cards not on battlefield, spells, and permanents are the chosen color in addition. */
+  'paintersServantChosenColor',
+  /** CR 613.1d / 613.4b / Duplicant: power, toughness, and creature types of last linked creature card, still a Shapeshifter. */
+  'duplicantImprintStats',
+  /** CR 601.2f / Trinisphere: while untapped, each spell that would cost less than three mana costs three mana. */
+  'trinisphereMinimumCostThree',
 ] as const;
 export const StaticGameRuleSchema = z.enum(STATIC_GAME_RULES);
 export type StaticGameRule = z.infer<typeof StaticGameRuleSchema>;
@@ -2547,6 +2621,10 @@ export const STATIC_MODIFICATION_KINDS = [
   'preventDamageFromBlockedCreatures',
   'redirectAllDamageFromControllerToSelf',
   'exileNoncastNontokenCreatures',
+  'dynamicSelfStatBonus',
+  'animateSelfDuringYourTurn',
+  'preventAllDamageToSelfDuringYourTurn',
+  'copyLinkedExileCreatureStatsAndTypesKeepingSubtype',
 ] as const;
 export const StaticModificationKindSchema = z.enum(STATIC_MODIFICATION_KINDS);
 export type StaticModificationKind = z.infer<typeof StaticModificationKindSchema>;
@@ -3248,6 +3326,8 @@ export const TRIGGER_CONDITIONS = [
   'aPlayerLosesTheGame',
   'subtypeCreatureDealsDamageToYou',
   'creatureEntersFromYourGraveyard',
+  /** CR 702.140d: triggers whenever this permanent mutates. */
+  'selfMutates',
 ] as const;
 export type NamedTriggerCondition = (typeof TRIGGER_CONDITIONS)[number];
 export const TriggerConditionSchema = z.enum([...TRIGGER_CONDITIONS, 'structured']);
@@ -3520,6 +3600,7 @@ export const TRIGGER_PRINT_TEMPLATES: Readonly<Record<NamedTriggerCondition, str
   aPlayerLosesTheGame: 'Whenever a player loses the game,',
   subtypeCreatureDealsDamageToYou: 'Whenever a {subtype} deals damage to you,',
   creatureEntersFromYourGraveyard: 'Whenever this creature or another creature enters from your graveyard,',
+  selfMutates: 'Whenever {name} mutates,',
 };
 
 /**

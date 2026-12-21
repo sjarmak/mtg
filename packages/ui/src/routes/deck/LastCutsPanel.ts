@@ -11,7 +11,18 @@
 import { createElement, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard, Color, ManaColor, ManaCost } from '@mtg/dsl';
-import { COLORS, isCreature, isLand, manaValue } from '@mtg/dsl';
+import {
+  BASIC_LAND_COLOR,
+  BASIC_LAND_TYPES,
+  COLORS,
+  HYBRID_MANA_COLORS,
+  colorsFromCost,
+  hybridPips,
+  isCreature,
+  isLand,
+  manaSourceColors,
+  manaValue,
+} from '@mtg/dsl';
 import type { ManualDeck } from '@mtg/deckbuild';
 import type { CanonicalBasicName, LimitedDeck } from '@mtg/limited';
 import type { PrintedCardCatalogEntry } from '@mtg/printed-card';
@@ -22,6 +33,7 @@ import type { ContainerNode } from '../play/focus';
 import type { SealedBuild } from '../play/sealed';
 import { analyzeLastCuts } from './last-cuts';
 import type { LastCutsCard, LastCutsInput, LeftoverSwapSuggestion, WeaknessFlag } from './last-cuts';
+import { printedManaCost } from './sample-hand';
 import { dslSwapFacts, printedSwapFacts } from './swap-compare';
 
 export const LAST_CUTS_LABEL = 'Last cuts to 40';
@@ -40,26 +52,142 @@ const BASIC_NAME_BY_COLOR: Readonly<Record<Color, CanonicalBasicName>> = {
 function coloredMana(colors: Iterable<ManaColor>): readonly Color[] {
   const result: Color[] = [];
   for (const color of colors) {
-    if (color !== 'C') result.push(color);
+    if (color !== 'C' && !result.includes(color)) result.push(color);
   }
   return result;
 }
 
-function pipsFromCost(cost: ManaCost | null): {
+interface ParsedPipProfile {
   readonly colors: readonly Color[];
   readonly pips: Readonly<Partial<Record<Color, number>>>;
-} {
-  if (cost === null) return { colors: [], pips: {} };
+  readonly hybridPips: readonly (readonly [Color, Color])[];
+}
+
+function pipsFromCost(cost: ManaCost | null): ParsedPipProfile {
+  if (cost === null) return { colors: [], pips: {}, hybridPips: [] };
   const pips: Partial<Record<Color, number>> = {};
-  const colors: Color[] = [];
   for (const color of COLORS) {
     const count = cost[color] ?? 0;
-    if (count > 0) {
-      pips[color] = count;
-      colors.push(color);
+    if (count > 0) pips[color] = count;
+  }
+  const hybrid: [Color, Color][] = [];
+  for (const [pair, count] of hybridPips(cost)) {
+    const [first, second] = HYBRID_MANA_COLORS[pair];
+    for (let i = 0; i < count; i += 1) {
+      hybrid.push([first, second]);
     }
   }
-  return { colors, pips };
+  return { colors: colorsFromCost(cost), pips, hybridPips: hybrid };
+}
+
+function mergePipProfiles(profiles: readonly ParsedPipProfile[]): ParsedPipProfile {
+  const pips: Partial<Record<Color, number>> = {};
+  const hybrid: (readonly [Color, Color])[] = [];
+  const colorSet = new Set<Color>();
+  for (const profile of profiles) {
+    for (const color of profile.colors) colorSet.add(color);
+    for (const color of COLORS) {
+      const count = profile.pips[color] ?? 0;
+      if (count > (pips[color] ?? 0)) pips[color] = count;
+    }
+    hybrid.push(...profile.hybridPips);
+  }
+  return {
+    colors: COLORS.filter((color) => colorSet.has(color)),
+    pips,
+    hybridPips: hybrid,
+  };
+}
+
+function dslEffectsOf(card: DslCard): readonly DslCard['effects'][number][] {
+  switch (card.kind) {
+    case 'instant':
+    case 'sorcery':
+      return card.effects;
+    case 'artifact':
+    case 'creature':
+    case 'enchantment':
+    case 'land':
+    case 'planeswalker':
+      return card.abilities.flatMap((ability) => ('effects' in ability ? ability.effects : []));
+    case 'battle':
+      return [];
+  }
+}
+
+function dslSearchLandColors(card: DslCard): readonly Color[] {
+  const effects = dslEffectsOf(card);
+  const found = new Set<Color>();
+  for (const effect of effects) {
+    if (effect.kind !== 'searchLibrary' || effect.searcher !== undefined) continue;
+    const filters =
+      effect.filter !== undefined
+        ? [effect.filter]
+        : (effect.filterQuotas?.map((quota) => quota.filter) ?? []);
+    for (const filter of filters) {
+      const findsLand =
+        filter.supertypes?.includes('basic') === true || filter.cardTypes?.includes('land') === true;
+      if (!findsLand) continue;
+      if (filter.subtypes !== undefined && filter.subtypes.length > 0) {
+        for (const basicType of BASIC_LAND_TYPES) {
+          if (filter.subtypes.includes(basicType)) found.add(BASIC_LAND_COLOR[basicType]);
+        }
+      } else {
+        for (const color of COLORS) found.add(color);
+      }
+    }
+  }
+  return COLORS.filter((color) => found.has(color));
+}
+
+function parsePrintedPipProfile(
+  printing: PrintedCardCatalogEntry,
+  manaCostOverride?: string | null,
+): ParsedPipProfile {
+  const rawCost = manaCostOverride ?? printing.manaCost ?? printing.faces[0]?.manaCost ?? null;
+  if (rawCost !== null && rawCost !== '') {
+    const halves = rawCost.includes('//') ? rawCost.split(/\s*\/\/\s*/u) : [rawCost];
+    const parsedHalves: ParsedPipProfile[] = [];
+    for (const half of halves) {
+      if (half === '') continue;
+      const cost = printedManaCost(half);
+      if (cost !== null) parsedHalves.push(pipsFromCost(cost));
+    }
+    if (parsedHalves.length > 0) {
+      const merged = mergePipProfiles(parsedHalves);
+      if (merged.colors.length > 0 || printing.colors.length === 0) return merged;
+      return { ...merged, colors: printing.colors };
+    }
+  }
+  return {
+    colors: printing.colors,
+    pips: Object.fromEntries(printing.colors.map((color) => [color, 1] as const)),
+    hybridPips: [],
+  };
+}
+
+function printedFixerColors(printing: PrintedCardCatalogEntry, isLandCard: boolean): readonly Color[] {
+  const produced = coloredMana(printing.producedMana ?? []);
+  const oracle = printing.oracleText;
+  if (isLandCard) {
+    if (produced.length > 0) return produced;
+    if (
+      oracle !== null &&
+      /\b(?:search your library for (?:up to \w+ )?(?:a )?basic land|add (?:one mana of )?any color)\b/iu.test(
+        oracle,
+      )
+    ) {
+      return [...COLORS];
+    }
+    return [];
+  }
+  const isPermanent = /\b(?:Artifact|Creature|Enchantment|Planeswalker)\b/iu.test(printing.typeLine);
+  if (isPermanent && produced.length > 0) return produced;
+  if (oracle !== null) {
+    if (isPermanent && /\badd (?:one mana of )?any color\b/iu.test(oracle)) return [...COLORS];
+    if (/\bsearch your library for (?:up to \w+ )?(?:a )?basic land\b/iu.test(oracle)) return [...COLORS];
+  }
+  return [];
 }
 
 function summaryBadgeText(cardsInDeck: number, targetDeckSize: number, flagCount: number): string | null {
@@ -243,7 +371,9 @@ function dslCardEntry(
 ): LastCutsCard {
   const facts = dslSwapFacts(card);
   const rated = ratingOf?.(card) ?? null;
+  const searchFix = dslSearchLandColors(card);
   if (facts.kind === 'land') {
+    const produces = coloredMana([...facts.produces, ...searchFix]);
     return {
       id,
       name: card.name,
@@ -251,22 +381,31 @@ function dslCardEntry(
       isLand: true,
       isCreature: false,
       colors: [],
-      produces: coloredMana(facts.produces),
+      produces,
       rating: rated?.value ?? null,
       ratingSource: rated?.source ?? null,
       appliable,
     };
   }
-  const { colors, pips } = pipsFromCost(facts.cost);
+  const { colors, pips, hybridPips: cardHybrids } = pipsFromCost(facts.cost);
+  const isPermanent =
+    card.kind === 'artifact' ||
+    card.kind === 'creature' ||
+    card.kind === 'enchantment' ||
+    card.kind === 'planeswalker';
+  const permanentMana = isPermanent ? coloredMana(manaSourceColors(card)) : [];
+  const produces = coloredMana([...permanentMana, ...searchFix]);
   return {
     id,
     name: card.name,
     manaValue: facts.cost === null ? 0 : manaValue(facts.cost),
     isLand: false,
     isCreature: isCreature(card),
-    colors,
+    colors: colors.length > 0 || facts.cost !== null ? colors : card.colors,
     pips,
-    produces: [],
+    hybridPips: cardHybrids,
+    produces,
+    ...(produces.length > 0 ? { isManaFixer: true } : {}),
     rating: rated?.value ?? null,
     ratingSource: rated?.source ?? null,
     appliable,
@@ -350,10 +489,12 @@ function physicalCardEntry<CardType>(
   card: CardType,
   printing: PrintedCardCatalogEntry,
   ratingOf: ((card: CardType) => DraftCardRating | null) | undefined,
+  manaCostOf?: (card: CardType) => string | null,
 ): LastCutsCard {
   const facts = printedSwapFacts(printing);
   const rated = ratingOf?.(card) ?? null;
   if (facts.kind === 'land') {
+    const produces = printedFixerColors(printing, true);
     return {
       id,
       name: printing.name,
@@ -361,13 +502,14 @@ function physicalCardEntry<CardType>(
       isLand: true,
       isCreature: false,
       colors: [],
-      produces: coloredMana(facts.produces),
+      produces: produces.length > 0 ? produces : coloredMana(facts.produces),
       rating: rated?.value ?? null,
       ratingSource: rated?.source ?? null,
       appliable: true,
     };
   }
-  const { colors, pips } = pipsFromCost(facts.cost);
+  const { colors, pips, hybridPips: cardHybrids } = parsePrintedPipProfile(printing, manaCostOf?.(card));
+  const produces = printedFixerColors(printing, false);
   return {
     id,
     name: printing.name,
@@ -376,7 +518,9 @@ function physicalCardEntry<CardType>(
     isCreature: /\bcreature\b/iu.test(printing.typeLine),
     colors,
     pips,
-    produces: [],
+    hybridPips: cardHybrids,
+    produces,
+    ...(produces.length > 0 ? { isManaFixer: true } : {}),
     rating: rated?.value ?? null,
     ratingSource: rated?.source ?? null,
     appliable: true,
@@ -389,6 +533,7 @@ export function physicalLastCutsInput<CardType>(
   printingOf: (card: CardType) => PrintedCardCatalogEntry,
   ratingOf?: (card: CardType) => DraftCardRating | null,
   targetDeckSize = 40,
+  manaCostOf?: (card: CardType) => string | null,
 ): LastCutsInput {
   const chosenSet = new Set(deck.selectedPhysicalIds);
   const chosenCards: LastCutsCard[] = [];
@@ -400,7 +545,7 @@ export function physicalLastCutsInput<CardType>(
     const existingId = seenChosenByName.get(printing.name);
     const id = existingId ?? `copy:${entry.physicalId}`;
     if (existingId === undefined) seenChosenByName.set(printing.name, id);
-    chosenCards.push(physicalCardEntry(id, entry.payload, printing, ratingOf));
+    chosenCards.push(physicalCardEntry(id, entry.payload, printing, ratingOf, manaCostOf));
   }
 
   const leftovers: LastCutsCard[] = [];
@@ -411,7 +556,9 @@ export function physicalLastCutsInput<CardType>(
     if (/\bBasic\b/u.test(printing.typeLine)) continue;
     if (seenLeftoverNames.has(printing.name)) continue;
     seenLeftoverNames.add(printing.name);
-    leftovers.push(physicalCardEntry(`copy:${entry.physicalId}`, entry.payload, printing, ratingOf));
+    leftovers.push(
+      physicalCardEntry(`copy:${entry.physicalId}`, entry.payload, printing, ratingOf, manaCostOf),
+    );
   }
 
   const basicsByColor: Record<Color, number> = {
@@ -435,6 +582,7 @@ export function physicalLastCutsInput<CardType>(
 export interface PhysicalLastCutsProps<CardType> {
   readonly deck: LimitedDeck<CardType>;
   readonly printingOf: (card: CardType) => PrintedCardCatalogEntry;
+  readonly manaCostOf?: (card: CardType) => string | null;
   readonly ratingOf?: (card: CardType) => DraftCardRating | null;
   readonly targetDeckSize?: number;
   readonly onApplySuggestion?: () => void;
@@ -443,7 +591,13 @@ export interface PhysicalLastCutsProps<CardType> {
 
 export function physicalLastCuts<CardType>(props: PhysicalLastCutsProps<CardType>): ReactElement {
   return createElement(LastCutsPanel, {
-    input: physicalLastCutsInput(props.deck, props.printingOf, props.ratingOf, props.targetDeckSize),
+    input: physicalLastCutsInput(
+      props.deck,
+      props.printingOf,
+      props.ratingOf,
+      props.targetDeckSize,
+      props.manaCostOf,
+    ),
     ...(props.onApplySuggestion === undefined ? {} : { onApplySuggestion: props.onApplySuggestion }),
     ...(props.onCompareSwap === undefined ? {} : { onCompareSwap: props.onCompareSwap }),
   });

@@ -35,6 +35,7 @@ import {
   spellCount,
 } from './config';
 import { checkUnknownConfigKeys } from './config-unknown-keys';
+import { normalizeExternalRatings } from './evaluate';
 import type { CurveBucket, CurveHistogram } from './curve-bucket';
 import { CURVE_BUCKETS, curveTotal } from './curve-bucket';
 
@@ -194,6 +195,7 @@ export function resolveConfig(input: DeckBuildConfigInput = {}): DeckBuildConfig
     weights: mergeWeights(input.weights),
     manaBase: mergeManaBase(input.manaBase),
     set: input.set ?? null,
+    externalRatings: normalizeExternalRatings(input.externalRatings),
   };
 
   if (!Number.isInteger(config.deckSize) || config.deckSize <= 0) {

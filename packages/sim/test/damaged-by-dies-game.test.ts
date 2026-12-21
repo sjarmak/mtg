@@ -24,9 +24,14 @@ function vampire(): Card {
       {
         kind: 'triggered',
         condition: 'structured',
-        event: { kind: 'dies', subject: { damagedBySourceThisTurn: true, filter: { cardTypes: ['creature'] } } },
+        event: {
+          kind: 'dies',
+          subject: { damagedBySourceThisTurn: true, filter: { cardTypes: ['creature'] } },
+        },
         printedSourceReference: 'thisCreature',
-        effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } }],
+        effects: [
+          { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } },
+        ],
       },
     ],
   };
@@ -71,13 +76,17 @@ const OUTCOMES: readonly GameOutcome[] = Array.from({ length: GAMES }, (_ignored
 describe('a damaged-by-this-source dies trigger in a seeded game', () => {
   it('plays every game to a real result', () => {
     for (const outcome of OUTCOMES) {
-      expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(outcome.reason);
+      expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(
+        outcome.reason,
+      );
     }
   });
 
   it('fires for a damaged creature dying and puts a counter on the source', () => {
     const fires = OUTCOMES.flatMap((outcome) =>
-      (outcome.events ?? []).filter((event) => event.type === 'abilityTriggered' && event.condition === 'structured'),
+      (outcome.events ?? []).filter(
+        (event) => event.type === 'abilityTriggered' && event.condition === 'structured',
+      ),
     );
     const counters = OUTCOMES.flatMap((outcome) =>
       (outcome.events ?? []).filter((event) => event.type === 'countersChanged'),

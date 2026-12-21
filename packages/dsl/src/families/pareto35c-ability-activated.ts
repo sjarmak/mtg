@@ -366,14 +366,30 @@ export const pareto35cActivatedZoneActionDeclaration = defineEffectKind({
     checkParams: noParams,
   },
   capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
-  render: (effect) => {
+  render: (effect, ctx) => {
     switch (effect.mode) {
       case 'lookTopPick': {
         const n = effect.lookCount === 'chosenX' ? 'X' : numberWord(effect.lookCount ?? 2);
         const dest = effect.destination === 'battlefield' ? 'onto the battlefield' : 'into your hand';
         const rest =
           effect.restDestination === 'graveyard' ? 'into your graveyard' : 'on the bottom of your library';
-        return `Look at the top ${n} cards of your library. Put up to ${numberWord(effect.pickCount ?? 1)} ${dest} and the rest ${rest}.`;
+        const mvClause =
+          effect.maxMvEqualsLands === true
+            ? ' with mana value less than or equal to the number of lands you control'
+            : '';
+        if (effect.cardFilter !== undefined) {
+          const phrase = ctx.cardFilterPhrase(effect.cardFilter);
+          const pickCount = effect.pickCount ?? 1;
+          const pluralPhrase = phrase.replace(/^an? /u, '').replace(/\bcard\b/u, 'cards');
+          const pickWord = pickCount === 1 ? phrase : `up to ${numberWord(pickCount)} ${pluralPhrase}`;
+          return `Look at the top ${n} cards of your library. You may reveal ${pickWord}${mvClause} from among them and put ${pickCount === 1 ? 'it' : 'them'} ${dest}. Put the rest ${rest}.`;
+        }
+        const pickCount = effect.pickCount ?? 1;
+        const pickPhrase =
+          effect.lookCount === 'chosenX'
+            ? `up to ${numberWord(pickCount)} of them`
+            : `${numberWord(pickCount)} of them`;
+        return `Look at the top ${n} cards of your library. Put ${pickPhrase}${mvClause} ${dest} and the rest ${rest}.`;
       }
       case 'revealTopIfLandBonus':
         return 'Reveal the top card of your library. If it is a land card, this creature gets a combat bonus until end of turn.';
@@ -392,7 +408,12 @@ export const pareto35cActivatedZoneActionDeclaration = defineEffectKind({
           return `Return a ${effect.subtype ?? 'Creature'} card at random from your graveyard ${dest}.`;
         }
         if (effect.who === 'allMatching') {
-          return `Each player returns all matching creature cards from their graveyard ${dest}.`;
+          const colorPrefix =
+            effect.colors !== undefined && effect.colors.length > 0
+              ? `${effect.colors.map((c) => COLOR_WORDS[c]).join(' or ')} `
+              : '';
+          const subPrefix = effect.subtype !== undefined ? `${effect.subtype} ` : '';
+          return `Each player returns all ${colorPrefix}${subPrefix}creature cards from their graveyard ${dest}.`;
         }
         return `Return target card from your graveyard ${dest}.`;
       }

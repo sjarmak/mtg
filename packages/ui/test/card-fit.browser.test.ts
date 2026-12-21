@@ -122,6 +122,7 @@ function pageHtml(step: number | null): string {
         cards: FACES,
         route: { mode: 'cards', sub: 'gallery', params: {} },
         onSetParams: () => undefined,
+        pageSize: null,
       }),
     }),
   );

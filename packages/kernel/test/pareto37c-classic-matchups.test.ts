@@ -103,7 +103,7 @@ function bear(
 
 function resolveAll(res: ReduceResult): ReduceResult {
   let cur = res;
-  for (let i = 0; i < 40 && cur.state.stack.length > 0; i += 1) {
+  for (let i = 0; i < 40 && (cur.state.stack.length > 0 || cur.state.turn.awaiting !== null); i += 1) {
     const actions = legalActions(cur.state);
     const pass = actions.find((a) => a.type === 'passPriority');
     if (pass !== undefined) {

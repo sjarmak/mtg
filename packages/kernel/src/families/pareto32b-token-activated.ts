@@ -4,8 +4,10 @@
  */
 import {
   BASIC_LAND_TYPES,
+  cardFilterPhrase,
   cardManaValue,
   COLORS,
+  isPermanentCard,
   KEYWORDS,
   mana,
   printedCardTypes,
@@ -19,10 +21,12 @@ import {
   type ArtifactCard,
   type BasicLandType,
   type Card,
+  type CardFilter,
   type CardKind,
   type Color,
   type CreatureCard,
   type GrantableKeyword,
+  type InstantCard,
   type Keyword,
   type KeywordAbility,
   type LandCard,
@@ -32,6 +36,7 @@ import {
   type Pareto32bTokenBody,
   type Pareto32bTokenCondition,
   type Pareto32bTokenSpec,
+  type SorceryCard,
   type TokenSpec,
 } from '@mtg/dsl';
 import { attachAuraTo, attachEquipmentByEffect } from '../attach';
@@ -68,6 +73,9 @@ import type { ReplacementEffect } from '../replacement-effects';
 import type { GameState } from '../state';
 import { scheduleTokenDeparture } from '../token-departure';
 import { playerOf, withState, type Trace } from '../trace';
+import { selectPrintedByCardFilter } from '../zone-filter';
+import { pauseWithChoice } from './wave18h-resolution-choices';
+import type { ResolutionPause } from './pause';
 import {
   createCopiedToken,
   createToken,
@@ -2940,41 +2948,17 @@ export const pareto32bTokenActivatedExecution = {
       const opp = opponentOf(ctx.controller);
       switch (effect.mode) {
         case 'putCardFromHandOntoBattlefield': {
-          const hand = current.state.players[ctx.controller].hand;
-          const x = ctx.x ?? 0;
-          const chosen = hand.find((oid) => {
-            const obj = tryObject(current.state, oid);
-            if (obj === undefined) return false;
-            if (effect.mvEqualsX === true && cardManaValue(obj.card) !== x) return false;
-            if (effect.cardFilter?.cardTypes !== undefined) {
-              const types = printedCardTypes(obj.card);
-              if (!effect.cardFilter.cardTypes.some((t) => types.includes(t))) return false;
-            }
-            if (effect.cardFilter?.subtypes !== undefined) {
-              if (!effect.cardFilter.subtypes.some((s) => obj.card.subtypes.includes(s))) return false;
-            }
-            return true;
-          });
-          if (chosen !== undefined) {
-            current = moveObject(current, chosen, 'battlefield');
-            if (effect.sacrificeNextEndStep === true) {
-              current = scheduleDepartureHelper(
-                current,
-                ctx,
-                ctx.controller,
-                chosen,
-                'sacrifice',
-                'nextEndStep',
-              );
-            }
-            if (
-              effect.returnSelfToHandIfDo === true &&
-              tryObject(current.state, ctx.sourceOid)?.zone === 'battlefield'
-            ) {
-              current = moveObject(current, ctx.sourceOid, 'hand');
-            }
-          }
-          return current;
+          const candidates = putCardFromHandOntoBattlefieldCandidates(
+            current.state,
+            ctx.controller,
+            effect.cardFilter,
+            effect.mvEqualsX === true,
+            ctx.x ?? null,
+          );
+          if (candidates.length === 0) return current;
+          throw new Error(
+            'activatedCardZoneAction(putCardFromHandOntoBattlefield) with candidates must pause before apply',
+          );
         }
         case 'lookTopMayExile': {
           const top = current.state.players[ctx.controller].library[0];
@@ -3306,3 +3290,94 @@ export const pareto32bTokenActivatedExecution = {
     },
   },
 } satisfies Partial<{ readonly [K in keyof EffectExecutionTable]: EffectExecution<K> }>;
+
+/** Hand cards eligible for `activatedCardZoneAction` (`mode: 'putCardFromHandOntoBattlefield'`). */
+export function putCardFromHandOntoBattlefieldCandidates(
+  state: GameState,
+  controller: PlayerId,
+  cardFilter: CardFilter | undefined,
+  mvEqualsX: boolean,
+  x: number | null,
+): readonly ObjectId[] {
+  const hand = state.players[controller].hand;
+  const scoped = cardFilter === undefined ? hand : selectPrintedByCardFilter(state, hand, cardFilter);
+  const targetMv = x ?? 0;
+  return scoped.filter((oid) => {
+    const obj = tryObject(state, oid);
+    if (obj === undefined || !isPermanentCard(obj.card)) return false;
+    if (mvEqualsX && cardManaValue(obj.card) !== targetMv) return false;
+    return true;
+  });
+}
+
+/** Places a chosen hand card onto the battlefield and applies delayed-sacrifice / self-bounce riders. */
+export function applyPutHandCardOntoBattlefieldOption(
+  trace: Trace,
+  controller: PlayerId,
+  sourceOid: ObjectId,
+  oid: ObjectId,
+  opts: {
+    readonly sacrificeNextEndStep?: true;
+    readonly returnSelfToHandIfDo?: true;
+    readonly sourceIncarnation?: number;
+    readonly sourceCard?: InstantCard | SorceryCard;
+  },
+): Trace {
+  const obj = tryObject(trace.state, oid);
+  if (obj === undefined || obj.zone !== 'hand' || !isPermanentCard(obj.card)) return trace;
+  let current = moveObject(trace, oid, 'battlefield', { controller });
+  if (opts.sacrificeNextEndStep === true) {
+    current = scheduleDepartureHelper(
+      current,
+      {
+        sourceOid,
+        ...(opts.sourceCard === undefined ? {} : { sourceCard: opts.sourceCard }),
+      },
+      controller,
+      oid,
+      'sacrifice',
+      'nextEndStep',
+    );
+  }
+  if (opts.returnSelfToHandIfDo === true) {
+    const src = tryObject(current.state, sourceOid);
+    if (
+      src?.zone === 'battlefield' &&
+      (opts.sourceIncarnation === undefined || (src.incarnation ?? 0) === opts.sourceIncarnation)
+    ) {
+      current = moveObject(current, sourceOid, 'hand');
+    }
+  }
+  return current;
+}
+
+/** Interactive resolution pause for `activatedCardZoneAction` (`mode: 'putCardFromHandOntoBattlefield'`). */
+export const pareto32bTokenActivatedPause = {
+  activatedCardZoneAction: (ctx) => {
+    const effect = ctx.step.effect;
+    if (effect.kind !== 'activatedCardZoneAction') return 'continue';
+    if (effect.mode !== 'putCardFromHandOntoBattlefield') return 'apply';
+    const candidates = putCardFromHandOntoBattlefieldCandidates(
+      ctx.current.state,
+      ctx.controller,
+      effect.cardFilter,
+      effect.mvEqualsX === true,
+      ctx.x,
+    );
+    if (candidates.length === 0) return 'continue';
+    const cardPhrase = effect.cardFilter === undefined ? 'a card' : cardFilterPhrase(effect.cardFilter);
+    const src = tryObject(ctx.current.state, ctx.sourceOid);
+    return pauseWithChoice(
+      ctx,
+      ctx.controller,
+      `Choose ${cardPhrase} from your hand to put onto the battlefield, or decline`,
+      [...candidates.map((oid) => `put:${oid}`), 'decline'],
+      {
+        kind: 'putHandCardOntoBattlefield',
+        ...(effect.sacrificeNextEndStep === true ? { sacrificeNextEndStep: true as const } : {}),
+        ...(effect.returnSelfToHandIfDo === true ? { returnSelfToHandIfDo: true as const } : {}),
+        ...(src?.zone === 'battlefield' ? { sourceIncarnation: src.incarnation ?? 0 } : {}),
+      },
+    );
+  },
+} satisfies { readonly activatedCardZoneAction: ResolutionPause };

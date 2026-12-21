@@ -40,6 +40,8 @@ export type {
   CardScoreWeights,
   CardScoreWeightsInput,
   EffectWeight,
+  ExternalRatings,
+  ExternalRatingsInput,
   KeywordAbilityWeight,
   DeckBuildConfig,
   DeckBuildConfigInput,
@@ -78,9 +80,11 @@ export { priceAgainstDeck, readsTheDeck } from './deck-pricing';
 
 export {
   abilityValue,
+  applyExternalRating,
   bodyEffectValue,
   bodyValue,
   cardColors,
+  castColors,
   comparePoolCards,
   DEFAULT_EFFECT_VALUE,
   DEFAULT_TOP_END_REACHABILITY,
@@ -89,11 +93,20 @@ export {
   effectMagnitude,
   evaluateCard,
   evaluatePool,
+  externalRatingAdjustment,
   isRemovalCard,
+  normalizeExternalRatings,
   reachabilityOf,
   removalPremiumFor,
 } from './evaluate';
-export type { CardEvaluation, EffectPricing, EffectPricingTable, PoolCard, ScoreComponent } from './evaluate';
+export type {
+  CardEvaluation,
+  EffectPricing,
+  EffectPricingTable,
+  EvaluateCardOptions,
+  PoolCard,
+  ScoreComponent,
+} from './evaluate';
 
 export {
   COLOR_PAIRS,
@@ -203,6 +216,7 @@ export type {
   BasicLandRemoval,
   CollatedOptions,
   CollationBooster,
+  CollationProduct,
   CollationSheet,
   PackCollation,
 } from './collation';

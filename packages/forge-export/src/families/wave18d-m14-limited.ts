@@ -81,7 +81,11 @@ export const wave18dM14LimitedForge = {
       [],
     ),
     returnResolvingSpellToOwnerHand: unmapped('returnResolvingSpellToOwnerHand', 'ChangeZone', []),
-    redirectAndCopyInstantOrSorcerySpell: unmapped('redirectAndCopyInstantOrSorcerySpell', 'ChangeTargets', []),
+    redirectAndCopyInstantOrSorcerySpell: unmapped(
+      'redirectAndCopyInstantOrSorcerySpell',
+      'ChangeTargets',
+      [],
+    ),
     loseDefenderAndGainTrample: unmapped('loseDefenderAndGainTrample', 'Pump', []),
     damageTargetAndControlledCreatureCantBlock: unmapped(
       'damageTargetAndControlledCreatureCantBlock',

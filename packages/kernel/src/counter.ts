@@ -10,7 +10,8 @@ import { emit, withState } from './trace';
 import { moveObject, tryObject } from './zones';
 import { clearSiegeDefeatPending } from './siege';
 import { spellCard } from './stack-spell';
-import { staticPlayerRuleInstances } from './player-rules';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
+import { printedCardSubtypes } from './characteristics';
 import { cardMatchesCardFilter } from './zone-filter';
 import { abilitiesOf } from './layers';
 import { hasCounterExileRule } from './game-rules';
@@ -43,6 +44,16 @@ export function canCounterStackEntry(state: GameState, oid: ObjectId, source: Ru
         cardMatchesCardFilter(card, entry.controller, ability.spellFilter)
       );
     })
+  ) {
+    return false;
+  }
+  if (
+    card !== null &&
+    staticPlayerRuleApplies(state, entry.controller, 'instantSorceryAndDragonSpellsCantBeCountered') &&
+    (card.kind === 'instant' ||
+      card.kind === 'sorcery' ||
+      printedCardSubtypes(card, true).includes('Dragon') ||
+      card.keywordAbilities?.some((k) => k.kind === 'changeling') === true)
   ) {
     return false;
   }

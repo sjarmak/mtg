@@ -1,0 +1,328 @@
+/**
+ * Curated 20-card Jumpstart half-deck theme specifications.
+ *
+ * Every card in every half-deck is compiled from the native card catalog
+ * (`jumpstart-bundle.json`).
+ */
+import type { Color } from '@mtg/dsl';
+
+export interface JumpstartSlotSpec {
+  readonly name: string;
+  readonly count: number;
+  readonly category: 'Creature' | 'Instant' | 'Sorcery' | 'Enchantment' | 'Artifact' | 'Land';
+}
+
+export type JumpstartPlayStyle = 'Aggro' | 'Control' | 'Midrange' | 'Ramp';
+
+export interface JumpstartThemeSpec {
+  readonly id: string;
+  readonly name: string;
+  readonly subtitle: string;
+  readonly blurb: string;
+  readonly colors: readonly Color[];
+  readonly style: JumpstartPlayStyle;
+  readonly keyCards: readonly string[];
+  readonly slots: readonly JumpstartSlotSpec[];
+}
+
+export const JUMPSTART_THEME_SPECS: readonly JumpstartThemeSpec[] = [
+  {
+    id: 'angels',
+    name: 'Angels',
+    subtitle: 'Seraphic flyers, lifelink, & white removal',
+    blurb:
+      'Hold the ground early, remove key threats, and close the sky with Serra Angel and Baneslayer Angel.',
+    colors: ['W'],
+    style: 'Midrange',
+    keyCards: ['Baneslayer Angel', 'Serra Angel', 'Banishing Light'],
+    slots: [
+      { name: 'Thraben Inspector', count: 1, category: 'Creature' },
+      { name: 'Fencing Ace', count: 1, category: 'Creature' },
+      { name: 'Aerial Responder', count: 1, category: 'Creature' },
+      { name: 'Emancipation Angel', count: 1, category: 'Creature' },
+      { name: 'Seraph of Dawn', count: 1, category: 'Creature' },
+      { name: 'Seraph of the Sword', count: 1, category: 'Creature' },
+      { name: 'Serra Angel', count: 2, category: 'Creature' },
+      { name: 'Baneslayer Angel', count: 1, category: 'Creature' },
+      { name: 'Aegis Angel', count: 1, category: 'Creature' },
+      { name: 'Pacifism', count: 1, category: 'Enchantment' },
+      { name: 'Banishing Light', count: 1, category: 'Enchantment' },
+      { name: 'Thriving Heath', count: 1, category: 'Land' },
+      { name: 'Plains', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'lifegain',
+    name: 'Lifegain',
+    subtitle: 'Soul Sisters, Pridemates, & Archangel engines',
+    blurb:
+      "Trigger lifegain every turn with Soul Warden and grow Ajani's Pridemate and Archangel of Thune out of reach.",
+    colors: ['W'],
+    style: 'Midrange',
+    keyCards: ["Ajani's Pridemate", 'Archangel of Thune', 'Soul Warden'],
+    slots: [
+      { name: 'Soul Warden', count: 2, category: 'Creature' },
+      { name: "Soul's Attendant", count: 1, category: 'Creature' },
+      { name: "Ajani's Pridemate", count: 2, category: 'Creature' },
+      { name: "Ajani's Sunstriker", count: 1, category: 'Creature' },
+      { name: 'Charming Prince', count: 1, category: 'Creature' },
+      { name: 'Cleric of the Forward Order', count: 1, category: 'Creature' },
+      { name: 'Aerial Responder', count: 1, category: 'Creature' },
+      { name: 'Archangel of Thune', count: 1, category: 'Creature' },
+      { name: "Ajani's Mantra", count: 1, category: 'Enchantment' },
+      { name: 'Pacifism', count: 1, category: 'Enchantment' },
+      { name: 'Thriving Heath', count: 1, category: 'Land' },
+      { name: 'Plains', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'wizards',
+    name: 'Wizards',
+    subtitle: 'Enter-the-battlefield tricks, Baral, & countermagic',
+    blurb:
+      'Chain Wizard triggers with Naban, Sea Gate Oracle, and Aether Adept while backing them up with Wizard’s Retort.',
+    colors: ['U'],
+    style: 'Control',
+    keyCards: ['Baral, Chief of Compliance', 'Naban, Dean of Iteration', "Wizard's Retort"],
+    slots: [
+      { name: 'Siren Stormtamer', count: 2, category: 'Creature' },
+      { name: 'Vodalian Arcanist', count: 1, category: 'Creature' },
+      { name: 'Stonybrook Banneret', count: 1, category: 'Creature' },
+      { name: 'Baral, Chief of Compliance', count: 1, category: 'Creature' },
+      { name: 'Naban, Dean of Iteration', count: 1, category: 'Creature' },
+      { name: 'Sea Gate Oracle', count: 2, category: 'Creature' },
+      { name: 'Aether Adept', count: 1, category: 'Creature' },
+      { name: 'Archaeomancer', count: 1, category: 'Creature' },
+      { name: "Wizard's Retort", count: 1, category: 'Instant' },
+      { name: 'Unsummon', count: 1, category: 'Instant' },
+      { name: 'Thriving Isle', count: 1, category: 'Land' },
+      { name: 'Island', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'spellslinger',
+    name: 'Spellslinger',
+    subtitle: 'Cantrips, tempo bounce, & Drake/Bird tokens',
+    blurb:
+      'Velocity through Opt, Consider, and Preordain to flood the air with tokens from Talrand and Murmuring Mystic.',
+    colors: ['U'],
+    style: 'Control',
+    keyCards: ['Talrand, Sky Summoner', 'Murmuring Mystic', 'Mana Leak'],
+    slots: [
+      { name: 'Augur of Bolas', count: 1, category: 'Creature' },
+      { name: 'Spellweaver Eternal', count: 1, category: 'Creature' },
+      { name: 'Murmuring Mystic', count: 1, category: 'Creature' },
+      { name: 'Talrand, Sky Summoner', count: 1, category: 'Creature' },
+      { name: 'Opt', count: 2, category: 'Instant' },
+      { name: 'Consider', count: 1, category: 'Instant' },
+      { name: 'Preordain', count: 1, category: 'Sorcery' },
+      { name: 'Unsummon', count: 1, category: 'Instant' },
+      { name: 'Chart a Course', count: 1, category: 'Sorcery' },
+      { name: 'Mana Leak', count: 1, category: 'Instant' },
+      { name: 'Blink of an Eye', count: 1, category: 'Instant' },
+      { name: 'Thriving Isle', count: 1, category: 'Land' },
+      { name: 'Island', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'zombies',
+    name: 'Zombies',
+    subtitle: 'Undead lords, recursion, & graveyard pressure',
+    blurb:
+      'Swarm early with Diregraf Ghoul and Gravecrawler, then buff the horde with Cemetery Reaper and Death Baron.',
+    colors: ['B'],
+    style: 'Aggro',
+    keyCards: ['Death Baron', 'Diregraf Colossus', 'Gravecrawler'],
+    slots: [
+      { name: 'Diregraf Ghoul', count: 2, category: 'Creature' },
+      { name: 'Gravecrawler', count: 1, category: 'Creature' },
+      { name: 'Cryptbreaker', count: 1, category: 'Creature' },
+      { name: 'Butcher Ghoul', count: 1, category: 'Creature' },
+      { name: 'Cemetery Reaper', count: 1, category: 'Creature' },
+      { name: 'Death Baron', count: 1, category: 'Creature' },
+      { name: 'Diregraf Colossus', count: 1, category: 'Creature' },
+      { name: 'Fleshbag Marauder', count: 1, category: 'Creature' },
+      { name: "Geralf's Messenger", count: 1, category: 'Creature' },
+      { name: 'Cast Down', count: 1, category: 'Instant' },
+      { name: 'Sign in Blood', count: 1, category: 'Sorcery' },
+      { name: 'Thriving Moor', count: 1, category: 'Land' },
+      { name: 'Swamp', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'vampires',
+    name: 'Vampires',
+    subtitle: 'Lifelink flyers, drain, & black removal',
+    blurb:
+      'Attack relentlessly with lifelink flyers like Vampire Nighthawk and Gifted Aetherborn backed by Captivating Vampire.',
+    colors: ['B'],
+    style: 'Aggro',
+    keyCards: ['Vampire Nighthawk', 'Captivating Vampire', 'Gifted Aetherborn'],
+    slots: [
+      { name: 'Vampire Lacerator', count: 2, category: 'Creature' },
+      { name: 'Pulse Tracker', count: 1, category: 'Creature' },
+      { name: 'Child of Night', count: 1, category: 'Creature' },
+      { name: 'Gifted Aetherborn', count: 1, category: 'Creature' },
+      { name: 'Blood Artist', count: 1, category: 'Creature' },
+      { name: 'Vampire Nighthawk', count: 2, category: 'Creature' },
+      { name: 'Captivating Vampire', count: 1, category: 'Creature' },
+      { name: 'Gatekeeper of Malakir', count: 1, category: 'Creature' },
+      { name: 'Go for the Throat', count: 1, category: 'Instant' },
+      { name: 'Sign in Blood', count: 1, category: 'Sorcery' },
+      { name: 'Thriving Moor', count: 1, category: 'Land' },
+      { name: 'Swamp', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'goblins',
+    name: 'Goblins',
+    subtitle: 'Go-wide haste tokens, lords, & Lightning Bolt',
+    blurb: 'Explode out of the gate with Goblin Guide, token spells, Goblin Chieftain, and Krenko, Mob Boss.',
+    colors: ['R'],
+    style: 'Aggro',
+    keyCards: ['Krenko, Mob Boss', 'Goblin Chieftain', 'Lightning Bolt'],
+    slots: [
+      { name: 'Foundry Street Denizen', count: 2, category: 'Creature' },
+      { name: 'Goblin Guide', count: 1, category: 'Creature' },
+      { name: 'Goblin Arsonist', count: 1, category: 'Creature' },
+      { name: 'Goblin Bushwhacker', count: 1, category: 'Creature' },
+      { name: 'Dragon Fodder', count: 1, category: 'Sorcery' },
+      { name: "Krenko's Command", count: 1, category: 'Sorcery' },
+      { name: 'Goblin Chieftain', count: 1, category: 'Creature' },
+      { name: 'Goblin Warchief', count: 1, category: 'Creature' },
+      { name: 'Beetleback Chief', count: 1, category: 'Creature' },
+      { name: 'Krenko, Mob Boss', count: 1, category: 'Creature' },
+      { name: 'Lightning Bolt', count: 1, category: 'Instant' },
+      { name: 'Thriving Bluff', count: 1, category: 'Land' },
+      { name: 'Mountain', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'dragons',
+    name: 'Dragons',
+    subtitle: 'Cost reduction, burn spells, & winged finishers',
+    blurb:
+      'Discount your skyborne monsters with Dragonlord’s Servant and Dragonspeaker Shaman, then dominate with Glorybringer and Goldspan Dragon.',
+    colors: ['R'],
+    style: 'Ramp',
+    keyCards: ['Goldspan Dragon', 'Glorybringer', 'Thunderbreak Regent'],
+    slots: [
+      { name: 'Dragon Hatchling', count: 1, category: 'Creature' },
+      { name: 'Dragon Egg', count: 1, category: 'Creature' },
+      { name: "Dragonlord's Servant", count: 2, category: 'Creature' },
+      { name: 'Dragonspeaker Shaman', count: 1, category: 'Creature' },
+      { name: 'Furnace Whelp', count: 1, category: 'Creature' },
+      { name: 'Thunderbreak Regent', count: 1, category: 'Creature' },
+      { name: 'Glorybringer', count: 1, category: 'Creature' },
+      { name: 'Goldspan Dragon', count: 1, category: 'Creature' },
+      { name: 'Demanding Dragon', count: 1, category: 'Creature' },
+      { name: 'Shock', count: 1, category: 'Instant' },
+      { name: 'Abrade', count: 1, category: 'Instant' },
+      { name: 'Thriving Bluff', count: 1, category: 'Land' },
+      { name: 'Mountain', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'elves',
+    name: 'Elves',
+    subtitle: 'Mana dorks, Elvish Archdruid, & Ezuri overrun',
+    blurb:
+      'Accelerate into Elvish Archdruid, Beast Whisperer, and Ezuri, Renegade Leader to overwhelm the board.',
+    colors: ['G'],
+    style: 'Aggro',
+    keyCards: ['Elvish Archdruid', 'Ezuri, Renegade Leader', 'Beast Whisperer'],
+    slots: [
+      { name: 'Llanowar Elves', count: 2, category: 'Creature' },
+      { name: 'Elvish Mystic', count: 1, category: 'Creature' },
+      { name: 'Fyndhorn Elves', count: 1, category: 'Creature' },
+      { name: 'Elvish Visionary', count: 2, category: 'Creature' },
+      { name: "Dwynen's Elite", count: 1, category: 'Creature' },
+      { name: 'Elvish Archdruid', count: 1, category: 'Creature' },
+      { name: 'Imperious Perfect', count: 1, category: 'Creature' },
+      { name: 'Reclamation Sage', count: 1, category: 'Creature' },
+      { name: 'Ezuri, Renegade Leader', count: 1, category: 'Creature' },
+      { name: 'Beast Whisperer', count: 1, category: 'Creature' },
+      { name: 'Thriving Grove', count: 1, category: 'Land' },
+      { name: 'Forest', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'ramp',
+    name: 'Ramp',
+    subtitle: 'Land search, mana acceleration, & massive threats',
+    blurb:
+      'Power out lands with Sakura-Tribe Elder and Cultivate to slam Colossal Dreadmaw, Pelakka Wurm, and Avenger of Zendikar.',
+    colors: ['G'],
+    style: 'Ramp',
+    keyCards: ['Avenger of Zendikar', 'Cultivate', 'Pelakka Wurm'],
+    slots: [
+      { name: 'Birds of Paradise', count: 1, category: 'Creature' },
+      { name: 'Arbor Elf', count: 1, category: 'Creature' },
+      { name: 'Sakura-Tribe Elder', count: 2, category: 'Creature' },
+      { name: 'Rampant Growth', count: 1, category: 'Sorcery' },
+      { name: 'Explore', count: 1, category: 'Sorcery' },
+      { name: 'Cultivate', count: 1, category: 'Sorcery' },
+      { name: 'Harmonize', count: 1, category: 'Sorcery' },
+      { name: 'Acidic Slime', count: 1, category: 'Creature' },
+      { name: 'Colossal Dreadmaw', count: 1, category: 'Creature' },
+      { name: 'Pelakka Wurm', count: 1, category: 'Creature' },
+      { name: 'Avenger of Zendikar', count: 1, category: 'Creature' },
+      { name: 'Thriving Grove', count: 1, category: 'Land' },
+      { name: 'Forest', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'counters',
+    name: 'Counters',
+    subtitle: '+1/+1 counter synergies, proliferate, & hydras',
+    blurb:
+      'Stack counters onto Experiment One, Managorger Hydra, and Champion of Lambholt with Hardened Scales and Verdurous Gearhulk.',
+    colors: ['G'],
+    style: 'Midrange',
+    keyCards: ['Hardened Scales', 'Verdurous Gearhulk', 'Managorger Hydra'],
+    slots: [
+      { name: 'Experiment One', count: 2, category: 'Creature' },
+      { name: 'Bond Beetle', count: 1, category: 'Creature' },
+      { name: 'Hardened Scales', count: 1, category: 'Enchantment' },
+      { name: 'Pollenbright Druid', count: 1, category: 'Creature' },
+      { name: 'Rishkar, Peema Renegade', count: 1, category: 'Creature' },
+      { name: 'Champion of Lambholt', count: 1, category: 'Creature' },
+      { name: 'Managorger Hydra', count: 1, category: 'Creature' },
+      { name: 'Evolution Sage', count: 1, category: 'Creature' },
+      { name: 'Armorcraft Judge', count: 1, category: 'Creature' },
+      { name: 'Verdurous Gearhulk', count: 1, category: 'Artifact' },
+      { name: 'Prey Upon', count: 1, category: 'Sorcery' },
+      { name: 'Thriving Grove', count: 1, category: 'Land' },
+      { name: 'Forest', count: 7, category: 'Land' },
+    ],
+  },
+  {
+    id: 'artifacts',
+    name: 'Artifacts',
+    subtitle: 'Colorless synergies, Steel Overseer, & Myr army',
+    blurb:
+      'Pairs seamlessly with any color: curve cheap flyers into Steel Overseer, Chief of the Foundry, and Myr Battlesphere.',
+    colors: [],
+    style: 'Midrange',
+    keyCards: ['Steel Overseer', "Smuggler's Copter", 'Myr Battlesphere'],
+    slots: [
+      { name: 'Ornithopter', count: 2, category: 'Artifact' },
+      { name: 'Signal Pest', count: 1, category: 'Artifact' },
+      { name: 'Bomat Courier', count: 1, category: 'Artifact' },
+      { name: 'Steel Overseer', count: 1, category: 'Artifact' },
+      { name: "Smuggler's Copter", count: 1, category: 'Artifact' },
+      { name: 'Mind Stone', count: 1, category: 'Artifact' },
+      { name: 'Alloy Myr', count: 1, category: 'Artifact' },
+      { name: 'Chief of the Foundry', count: 1, category: 'Artifact' },
+      { name: 'Foundry Inspector', count: 1, category: 'Artifact' },
+      { name: 'Solemn Simulacrum', count: 1, category: 'Artifact' },
+      { name: 'Myr Battlesphere', count: 1, category: 'Artifact' },
+      { name: 'Darksteel Citadel', count: 2, category: 'Land' },
+      { name: 'Radiant Fountain', count: 2, category: 'Land' },
+      { name: 'Foundry of the Consuls', count: 1, category: 'Land' },
+      { name: 'Buried Ruin', count: 1, category: 'Land' },
+      { name: "Inventors' Fair", count: 1, category: 'Land' },
+      { name: 'Reliquary Tower', count: 1, category: 'Land' },
+    ],
+  },
+];

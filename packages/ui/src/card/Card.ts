@@ -139,6 +139,14 @@ export interface FaceStats {
   readonly toughness: number;
 }
 
+export type ArtCropFraming =
+  | 'split-combined'
+  | 'split-left'
+  | 'split-right'
+  | 'aftermath-combined'
+  | 'aftermath-left'
+  | 'aftermath-right';
+
 export interface CardProps {
   readonly card: DslCard;
   /** `null` (or omitted) renders the labeled pending frame. */
@@ -201,6 +209,8 @@ export interface CardProps {
   readonly stats?: FaceStats;
   /** Current lore counter count on a Saga permanent; absent outside the battlefield. */
   readonly lore?: number;
+  /** Current planeswalker loyalty; absent prints the card's starting loyalty. */
+  readonly loyalty?: number;
   /**
    * Which glyph set the rules box paints its brace tokens with. Absent takes
    * the registry's own default (`./symbols.ts`), which is what every call site
@@ -218,6 +228,13 @@ export interface CardProps {
    * argument for why this is the card's caller's fact rather than the card's.
    */
   readonly foil?: boolean;
+  /**
+   * True when rendering the transformed back face of a double-faced card,
+   * whose `{0}` DSL mana cost is bookkeeping rather than a printed cost.
+   */
+  readonly omitManaCost?: boolean;
+  /** Optional split/aftermath art-window framing override when viewing a single half. */
+  readonly artCrop?: ArtCropFraming;
 }
 
 /**
@@ -227,9 +244,24 @@ export interface CardProps {
  */
 export const SCREEN_SEAL = { box: 20, cx: 10, cy: 10, radius: 9 } as const;
 
-/** A land has no cost line, and neither does a token (CR 111.4): its `{0}` is bookkeeping. */
-function printsManaCost(card: DslCard): card is CastableCard {
-  return isCastable(card) && !isTokenCard(card);
+function isTransformedBackFaceArt(card: DslCard, art: CardArt | null | undefined): boolean {
+  if (art === null || art === undefined) return false;
+  const alt = art.alt.trim();
+  if (alt.length === 0) return false;
+  if (/\bback face\b/i.test(alt)) return true;
+  const title = alt.replace(/\s+illustration.*$/i, '').trim();
+  const parts = title.split(' // ');
+  if (parts.length < 2) return false;
+  const backName = parts.slice(1).join(' // ').trim().toLocaleLowerCase();
+  return backName.length > 0 && card.name.trim().toLocaleLowerCase() === backName;
+}
+
+/** A land has no cost line, and neither does a token (CR 111.4) or transformed DFC back face: `{0}` is bookkeeping. */
+function printsManaCost(card: DslCard, art?: CardArt | null, omitManaCost?: boolean): card is CastableCard {
+  if (!isCastable(card) || isTokenCard(card)) return false;
+  if (omitManaCost === true) return false;
+  if (formatManaCost(card.manaCost) === '{0}' && isTransformedBackFaceArt(card, art)) return false;
+  return true;
 }
 
 /**
@@ -363,13 +395,12 @@ function secondaryFacesSummary(card: DslCard): readonly string[] {
     }
     return lines;
   }
-  const other =
-    modalLandFaceOf(card) ??
-    modalBackFaceOf(card) ??
-    adventureFaceOf(card) ??
-    (card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null);
+  const transformedBack =
+    card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null;
+  const other = modalLandFaceOf(card) ?? modalBackFaceOf(card) ?? adventureFaceOf(card) ?? transformedBack;
   if (other !== null) {
-    const cost = printsManaCost(other) ? ` (${formatManaCost(other.manaCost)})` : '';
+    const cost =
+      other !== transformedBack && printsManaCost(other) ? ` (${formatManaCost(other.manaCost)})` : '';
     const text = shownOracleText(other, null).replaceAll('\n', ' ');
     lines.push(
       `Other face: ${other.name}${cost} — ${renderTypeLine(other)}${text.length === 0 ? '' : ` — ${text}`}`,
@@ -454,16 +485,23 @@ export function faceDetailText(card: DslCard, art?: CardArt | null, lore?: numbe
  * system pumping it the way power and toughness do (`FaceStats` above), so the
  * name always says what the corner badge says.
  */
-export function faceAccessibleName(card: DslCard, stats?: FaceStats, lore?: number): string {
+export function faceAccessibleName(
+  card: DslCard,
+  stats?: FaceStats,
+  lore?: number,
+  loyalty?: number,
+  art?: CardArt | null,
+  omitManaCost?: boolean,
+): string {
   const fields = [card.name];
-  if (printsManaCost(card)) fields.push(manaCostLabel(card.manaCost));
+  if (printsManaCost(card, art, omitManaCost)) fields.push(manaCostLabel(card.manaCost));
   fields.push(renderTypeLine(card));
   if (isLand(card) && card.producesMana.length > 0) {
     fields.push(`Produces ${manaOutputLabel(card.producesMana)} mana`);
   }
   if (stats !== undefined) fields.push(formatStats(stats));
   else if (isCreature(card)) fields.push(printedPowerToughness(card));
-  if (isPlaneswalker(card)) fields.push(`Loyalty ${String(card.startingLoyalty)}`);
+  if (isPlaneswalker(card)) fields.push(`Loyalty ${String(loyalty ?? card.startingLoyalty)}`);
   if (isSagaCard(card) && lore !== undefined) {
     const final = sagaFinalChapter(card.abilities);
     fields.push(`Lore ${String(lore)}${final === null ? '' : ` of ${String(final)}`}`);
@@ -840,7 +878,13 @@ function printedManaCost(manaCost: string, symbols: SymbolSet): ReactElement {
  * `../../test/card-face-detail.test.ts` fails on, because the name above is
  * argued from it.
  */
-function cornerCost(card: DslCard, symbols: SymbolSet, printed?: PrintedFrame): ReactNode {
+function cornerCost(
+  card: DslCard,
+  symbols: SymbolSet,
+  printed?: PrintedFrame,
+  art?: CardArt | null,
+  omitManaCost?: boolean,
+): ReactNode {
   if (printed !== undefined) {
     if (printed.manaCost === null || printed.manaCost.length === 0) return null;
     return createElement(
@@ -849,7 +893,7 @@ function cornerCost(card: DslCard, symbols: SymbolSet, printed?: PrintedFrame): 
       printedManaCost(printed.manaCost, symbols),
     );
   }
-  if (!printsManaCost(card)) return null;
+  if (!printsManaCost(card, art, omitManaCost)) return null;
   return createElement(
     'span',
     { className: 'mtg-card__corner', 'aria-hidden': true },
@@ -908,7 +952,12 @@ function landPip(card: DslCard, symbols: SymbolSet): ReactNode {
  * creature's element is unchanged down to its class name so no rule, test or
  * printed face that was reading it had to move.
  */
-function statBadge(card: DslCard, stats: FaceStats | undefined, printed?: PrintedFrame): ReactNode {
+function statBadge(
+  card: DslCard,
+  stats: FaceStats | undefined,
+  printed?: PrintedFrame,
+  loyalty?: number,
+): ReactNode {
   if (stats !== undefined) {
     return createElement('span', { className: 'mtg-card__pt' }, formatStats(stats));
   }
@@ -917,13 +966,17 @@ function statBadge(card: DslCard, stats: FaceStats | undefined, printed?: Printe
       return createElement('span', { className: 'mtg-card__pt' }, `${printed.power}/${printed.toughness}`);
     }
     if (printed.loyalty !== null) {
-      return createElement('span', { className: 'mtg-card__shield' }, printed.loyalty);
+      return createElement(
+        'span',
+        { className: 'mtg-card__shield' },
+        loyalty === undefined ? printed.loyalty : String(loyalty),
+      );
     }
   }
   if (isCreature(card))
     return createElement('span', { className: 'mtg-card__pt' }, printedPowerToughness(card));
   if (isPlaneswalker(card)) {
-    return createElement('span', { className: 'mtg-card__shield' }, String(card.startingLoyalty));
+    return createElement('span', { className: 'mtg-card__shield' }, String(loyalty ?? card.startingLoyalty));
   }
   return null;
 }
@@ -950,8 +1003,9 @@ function footRow(
   footnote: string | undefined,
   stats: FaceStats | undefined,
   printed?: PrintedFrame,
+  loyalty?: number,
 ): ReactNode {
-  const pt = size === 'board' ? null : statBadge(card, stats, printed);
+  const pt = size === 'board' ? null : statBadge(card, stats, printed, loyalty);
   if (footnote === undefined && pt === null) return null;
   return createElement(
     'span',
@@ -976,8 +1030,13 @@ function footRow(
  * text to a screen reader, to a find-in-page, and to the parity suite's reading
  * of what words the card prints.
  */
-function cornerStats(card: DslCard, stats: FaceStats | undefined, printed?: PrintedFrame): ReactNode {
-  const pt = statBadge(card, stats, printed);
+function cornerStats(
+  card: DslCard,
+  stats: FaceStats | undefined,
+  printed?: PrintedFrame,
+  loyalty?: number,
+): ReactNode {
+  const pt = statBadge(card, stats, printed, loyalty);
   if (pt === null) return null;
   return createElement('span', { className: 'mtg-card__stats' }, pt);
 }
@@ -1017,7 +1076,10 @@ function areCardPropsEqual(prev: CardProps, next: CardProps): boolean {
     prev.footnote === next.footnote &&
     prev.symbols === next.symbols &&
     prev.foil === next.foil &&
+    prev.omitManaCost === next.omitManaCost &&
+    prev.artCrop === next.artCrop &&
     prev.lore === next.lore &&
+    prev.loyalty === next.loyalty &&
     prev.onSelect === next.onSelect &&
     prev.onActivate === next.onActivate &&
     prev.onMenu === next.onMenu &&
@@ -1103,9 +1165,11 @@ function CardFace(props: CardProps): ReactElement {
   // sheet decides what each face does with it.
   const faceName = printedFrame?.name ?? card.name;
   const doubleFaced =
+    props.omitManaCost === true ||
     ('modalLand' in card && card.modalLand !== undefined) ||
     ('modalBackFace' in card && card.modalBackFace !== undefined) ||
-    ('backFace' in card && card.backFace !== undefined);
+    ('backFace' in card && card.backFace !== undefined) ||
+    isTransformedBackFaceArt(card, art);
   const nameStep = printedFrame === undefined ? nameFitStep(card) : nameFitStepOf(printedFrame.name);
   // Past the ladder's floor a full face sizes the name against its own box,
   // which needs the run as an element of its own and its length on the box
@@ -1127,7 +1191,7 @@ function CardFace(props: CardProps): ReactElement {
     doubleFaced ? createElement('span', { className: 'mtg-card__dfc', 'aria-hidden': true }, '⇄') : null,
     costOnTitleRow
       ? printedFrame === undefined
-        ? printsManaCost(card)
+        ? printsManaCost(card, art, props.omitManaCost)
           ? createElement(ManaPips, { cost: card.manaCost, symbols })
           : null
         : printedFrame.manaCost === null || printedFrame.manaCost.length === 0
@@ -1197,8 +1261,8 @@ function CardFace(props: CardProps): ReactElement {
               overlay: createElement(
                 Fragment,
                 null,
-                phoneHand ? null : cornerCost(card, symbols, printedFrame),
-                cornerStats(card, props.stats, printedFrame),
+                phoneHand ? null : cornerCost(card, symbols, printedFrame, art, props.omitManaCost),
+                cornerStats(card, props.stats, printedFrame, props.loyalty),
                 phoneHand ? null : landPip(card, symbols),
               ),
             }
@@ -1217,7 +1281,7 @@ function CardFace(props: CardProps): ReactElement {
       if (halves === null && track === null) return box;
       return createElement(Fragment, null, halves, track, box);
     },
-    footer: () => footRow(card, size, footnote, props.stats, printedFrame),
+    footer: () => footRow(card, size, footnote, props.stats, printedFrame, props.loyalty),
   };
   // A board face puts its badge in the art window so it cannot cover rules
   // text. A full face places it over the rules panel's corner and the CSS
@@ -1229,7 +1293,7 @@ function CardFace(props: CardProps): ReactElement {
       : [];
   const body: ReactNode[] = [
     ...REGIONS_BY_SIZE[size].map((region) => regions[region]()),
-    ...(size === 'full' || boardWalker ? [cornerStats(card, props.stats, printedFrame)] : []),
+    ...(size === 'full' || boardWalker ? [cornerStats(card, props.stats, printedFrame, props.loyalty)] : []),
     // Last, so it lies over the regions rather than under them, and only on the
     // copy the pool named. `../styles/card.ts` paints it and holds the
     // reduced-motion arm, which is a static tint rather than nothing: a viewer
@@ -1252,14 +1316,24 @@ function CardFace(props: CardProps): ReactElement {
   const bands = typeBands(card);
   const displayedCost =
     printedFrame === undefined
-      ? isCastable(card)
+      ? printsManaCost(card, art, props.omitManaCost)
         ? formatManaCost(card.manaCost)
         : null
       : printedFrame.manaCost;
+  const defaultArtCrop: ArtCropFraming | undefined =
+    isSpellCard(card) && card.splitSpell !== undefined
+      ? card.splitSpell.aftermath === true
+        ? 'aftermath-combined'
+        : 'split-combined'
+      : isSplitRoom(card)
+        ? 'split-combined'
+        : undefined;
+  const artCrop = props.artCrop ?? defaultArtCrop;
   const shared = {
     className: 'mtg-card',
     ...faceAttributes(card, treatment),
     'data-frame-pair': framePair(treatment.colors.join(''), displayedCost),
+    ...(artCrop === undefined ? {} : { 'data-art-crop': artCrop }),
     ...(bands.subtypes === null ? {} : { 'data-type-sub': bands.subtypes }),
     ...(bands.supertypes === null ? {} : { 'data-type-super': bands.supertypes }),
     'data-type-hide': bands.hidden,
@@ -1314,7 +1388,7 @@ function CardFace(props: CardProps): ReactElement {
         }),
     'data-selected': props.selected === true,
     'data-interactive': onSelect !== undefined,
-    'aria-label': `${printed ? (art.printedLabel ?? faceAccessibleName(card, props.stats, props.lore)) : faceAccessibleName(card, props.stats, props.lore)}${props.foil === true ? ', foil' : ''}`,
+    'aria-label': `${printed ? (art.printedLabel ?? faceAccessibleName(card, props.stats, props.lore, props.loyalty, art, props.omitManaCost)) : faceAccessibleName(card, props.stats, props.lore, props.loyalty, art, props.omitManaCost)}${props.foil === true ? ', foil' : ''}`,
     // Keep the uncut text accessible without a native tooltip over the preview.
     'aria-description': `${doubleFaced ? 'Double-faced card. ' : ''}${printed ? (art.printedDetail ?? faceDetailText(card, art, props.lore)) : faceDetailText(card, art, props.lore)}`,
   };

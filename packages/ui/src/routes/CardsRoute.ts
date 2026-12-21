@@ -81,13 +81,24 @@
  * two sets both print, which is the failure `LabApp`'s `useArt` clears its
  * resolver to avoid.
  */
-import { createElement, useMemo, useState } from 'react';
+import {
+  createElement,
+  Fragment,
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard, CardKind, Rarity } from '@mtg/dsl';
 import { CARD_KINDS, RARITIES, setBasics, setTokenCards, typeLineParts } from '@mtg/dsl';
-import { Card } from '../card/Card';
+import { Card, sameCardArt } from '../card/Card';
 import type { CardSize } from '../card/Card';
 import type { CardArt } from '../card/ArtSlot';
+import { FaceFlip } from '../card/FaceFlip';
 import { cardColorIdentity } from '../card/identity';
 import { manaPip, registryPip } from '../card/ManaPips';
 import { DEFAULT_SYMBOL_SET } from '../card/symbols';
@@ -99,8 +110,9 @@ import { CenteredCardViewer, useCardViewer } from './deck/CardPreview';
 import { WHOLE_POOL, filterPool, indexPool, withText } from './deck/pool-filter';
 import { COLOR_IDENTITIES, IDENTITY_LABELS } from '../styles/tokens';
 import type { ColorIdentity } from '../styles/tokens';
-import { setOptionLabel } from '../app/SetPicker';
+import { setOptionLabels } from '../app/SetPicker';
 import type { SetPickerRow } from '../app/SetPicker';
+import { resolveCardArt } from '../lab/art-manifest';
 import { groupSetsByOrigin } from '../lab/set-origin';
 import type { SetOrigin } from '../lab/set-origin';
 import type { UiRoute } from '../app/router';
@@ -109,6 +121,8 @@ import type { SetReduction } from '../lab/reduced-notice';
 import { useGeneratedRatingOf } from './draft/DraftPack';
 import { buildDslSetGuide } from './draft/set-guide';
 import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './draft/SetGuideSheet';
+import { inspectFaceEntriesFor } from './play/full-view';
+import type { InspectedFace } from './play/full-view';
 
 /**
  * Where the cards below came from, when the caller knows (`mtg-ihtz`).
@@ -153,6 +167,19 @@ export interface CardsLibrarySet {
   readonly cards: readonly DslCard[];
   /** This set's own art lookup; `null` from it renders the pending frame. */
   readonly artFor?: (card: DslCard) => CardArt | null;
+  /** Optional pool classification; `'format-pool'` entries are grouped separately and excluded from `All kernel sets`. */
+  readonly kind?: 'set' | 'format-pool';
+  /** Optional subtitle shown in the page head when browsing a format pool. */
+  readonly subtitle?: string;
+  /** Optional hash link back to the format's Play landing when browsing a format pool. */
+  readonly playHref?: string;
+}
+
+export const FORMAT_POOL_PREFIX = 'pool:';
+export const CARDS_FORMAT_POOLS_LABEL = 'Format Pools';
+
+export function isFormatPoolSet(set: Pick<CardsLibrarySet, 'stem' | 'kind'>): boolean {
+  return set.kind === 'format-pool' || set.stem.startsWith(FORMAT_POOL_PREFIX);
 }
 
 /**
@@ -205,7 +232,19 @@ export interface CardsRouteProps {
    * ordinary set, which is the ordinary case rather than a failure.
    */
   readonly reduction?: SetReduction | null;
+  /**
+   * Initial card slice and incremental increment; `null` renders every card at
+   * once for static HTML census tools.
+   */
+  readonly pageSize?: number | null;
 }
+
+/**
+ * Cards drawn per incremental slice in `.mtg-gallery`. Keeps initial DOM node
+ * count under ~1,200 nodes even when browsing `All kernel sets` (12,000+ cards)
+ * while dividing cleanly across 2, 3, 4, 5, and 6-column layouts.
+ */
+export const CARDS_GALLERY_PAGE_SIZE = 60;
 
 /**
  * The two titles this route shows instead of a gallery.
@@ -216,7 +255,9 @@ export interface CardsRouteProps {
  * one route's copy edit the other's, which is not a coupling either page wants.
  */
 export const CARDS_LOADING_TITLE = 'Opening the set';
+export const CARDS_POOL_LOADING_TITLE = 'Opening format pool';
 export const CARDS_UNREADABLE_TITLE = 'Could not read the staged set';
+export const CARDS_POOL_UNAVAILABLE_TITLE = 'Format pool not staged';
 
 /** What the head says these cards are, or `null` when the caller did not say. */
 function sourceLabel(source: CardsSource | undefined): string | null {
@@ -237,16 +278,20 @@ function sourceLabel(source: CardsSource | undefined): string | null {
  */
 function subject(
   source: CardsSource | undefined,
-  sets: readonly CardsLibrarySet[],
+  regularSets: readonly CardsLibrarySet[],
+  activeSet: CardsLibrarySet | undefined,
   stem: string | null,
   selected: string | null,
 ): string | null {
-  if (stem === null && sets.length > 1) return `every set the kernel runs, ${String(sets.length)} of them`;
+  if (stem === null && regularSets.length > 1) {
+    return `every set the kernel runs, ${String(regularSets.length)} of them`;
+  }
+  if (activeSet !== undefined && isFormatPoolSet(activeSet)) return activeSet.name;
   // The caller's own sentence wins for the set it is about. `source` is the
   // fetch of the header's set and carries that *document's* name; a library row
   // carries the index's, and the two can differ by a restaging.
   if (stem === null || stem === selected) return sourceLabel(source);
-  return sets.find((set) => set.stem === stem)?.name ?? sourceLabel(source);
+  return regularSets.find((set) => set.stem === stem)?.name ?? sourceLabel(source);
 }
 
 interface SelectOption {
@@ -474,7 +519,12 @@ function setFilter(
   elsewhere: readonly SetPickerRow[],
   onPick: (next: string) => void,
 ): ReactElement {
-  const rows: readonly SetPickerRow[] = [...sets, ...elsewhere];
+  const regularSets = sets.filter((set) => !isFormatPoolSet(set));
+  const formatPools = sets.filter((set) => isFormatPoolSet(set));
+  const regularRows: readonly SetPickerRow[] = [...regularSets, ...elsewhere];
+  const allRows: readonly SetPickerRow[] = [...regularRows, ...formatPools];
+  const labels = setOptionLabels(allRows);
+  const labelByStem = new Map(allRows.map((row, index) => [row.stem, labels[index]!]));
   return createElement(
     'label',
     { className: 'mtg-field' },
@@ -493,15 +543,32 @@ function setFilter(
         { key: 'all', value: CARDS_ALL_SETS },
         elsewhere.length === 0 ? CARDS_ALL_SETS_LABEL : CARDS_ALL_KERNEL_SETS_LABEL,
       ),
-      ...groupSetsByOrigin(rows).map((group) =>
+      ...groupSetsByOrigin(regularRows).map((group) =>
         createElement(
           'optgroup',
           { key: group.origin, label: group.label },
           ...group.rows.map((row) =>
-            createElement('option', { key: row.stem, value: row.stem }, setOptionLabel(row, rows)),
+            createElement(
+              'option',
+              { key: row.stem, value: row.stem },
+              labelByStem.get(row.stem) ?? row.name,
+            ),
           ),
         ),
       ),
+      formatPools.length === 0
+        ? null
+        : createElement(
+            'optgroup',
+            { key: 'format-pools', label: CARDS_FORMAT_POOLS_LABEL },
+            ...formatPools.map((pool) =>
+              createElement(
+                'option',
+                { key: pool.stem, value: pool.stem },
+                labelByStem.get(pool.stem) ?? pool.name,
+              ),
+            ),
+          ),
     ),
   );
 }
@@ -548,8 +615,52 @@ export interface CardsPool {
  * played with nothing, so it is played with no basics, and minting five for it
  * would put Plains in a gallery of examples.
  */
+const surfacesCache = new WeakMap<readonly DslCard[], readonly DslCard[]>();
+const setSearchIndexCache = new WeakMap<
+  readonly DslCard[],
+  {
+    readonly artFor: ((card: DslCard) => CardArt | null) | undefined;
+    readonly entries: ReturnType<typeof indexPool>;
+  }
+>();
+
+function dedupeById(cards: readonly DslCard[]): readonly DslCard[] {
+  const cached = surfacesCache.get(cards);
+  if (cached !== undefined) return cached;
+  const seen = new Set<string>();
+  const unique: DslCard[] = [];
+  for (const card of cards) {
+    if (seen.has(card.id)) continue;
+    seen.add(card.id);
+    unique.push(card);
+  }
+  surfacesCache.set(cards, unique);
+  return unique;
+}
+
 function setSurfaces(cards: readonly DslCard[]): readonly DslCard[] {
-  return [...cards, ...setTokenCards(cards), ...setBasics(cards)];
+  const cached = surfacesCache.get(cards);
+  if (cached !== undefined) return cached;
+  const seen = new Set<string>();
+  const unique: DslCard[] = [];
+  for (const card of [...cards, ...setTokenCards(cards), ...setBasics(cards)]) {
+    if (seen.has(card.id)) continue;
+    seen.add(card.id);
+    unique.push(card);
+  }
+  surfacesCache.set(cards, unique);
+  return unique;
+}
+
+function indexedSurfaces(
+  cards: readonly DslCard[],
+  artFor: ((card: DslCard) => CardArt | null) | undefined,
+): ReturnType<typeof indexPool> {
+  const cached = setSearchIndexCache.get(cards);
+  if (cached !== undefined && cached.artFor === artFor) return cached.entries;
+  const entries = indexPool(cards, artFor);
+  setSearchIndexCache.set(cards, { artFor, entries });
+  return entries;
 }
 
 export function cardsPool(cards: readonly DslCard[], library: CardsLibrary | undefined): CardsPool {
@@ -557,6 +668,7 @@ export function cardsPool(cards: readonly DslCard[], library: CardsLibrary | und
   const owner = new Map<DslCard, CardsLibrarySet>();
   const all: DslCard[] = [];
   for (const set of library.sets) {
+    if (isFormatPoolSet(set)) continue;
     for (const card of setSurfaces(set.cards)) {
       owner.set(card, set);
       all.push(card);
@@ -622,16 +734,28 @@ function emptyState(hasCards: boolean): ReactElement {
  * separate spans because only one of them is a live region — the count is what a
  * filter press changes, and the set is not.
  */
-function pageHead(subject: string | null, count: string | null, onOpenSetGuide?: () => void): ReactElement {
+function pageHead(
+  subject: string | null,
+  count: string | null,
+  onOpenSetGuide?: () => void,
+  subtitle?: string | null,
+  backLink?: { readonly href: string; readonly label: string } | null,
+): ReactElement {
   return createElement(
     'div',
     { className: 'mtg-page-head' },
     createElement('h1', { className: 'mtg-page-title' }, 'Cards'),
     subject === null ? null : createElement('span', { className: 'mtg-page-note' }, subject),
+    subtitle === null || subtitle === undefined
+      ? null
+      : createElement('span', { className: 'mtg-page-note' }, subtitle),
     // The one place a filter reports what it did. `role="status"` is what
     // carries that to a reader who pressed the button without watching the
     // gallery redraw under it.
     count === null ? null : createElement('span', { className: 'mtg-page-note', role: 'status' }, count),
+    backLink === null || backLink === undefined
+      ? null
+      : createElement('a', { className: 'mtg-btn', href: backLink.href }, backLink.label),
     onOpenSetGuide === undefined
       ? null
       : createElement(
@@ -705,18 +829,130 @@ function searchField(value: string, onSearch: (next: string) => void): ReactElem
   );
 }
 
+interface ObserverHost {
+  readonly IntersectionObserver?: new (
+    callback: (entries: readonly { readonly isIntersecting: boolean }[]) => void,
+    options?: { readonly rootMargin?: string },
+  ) => {
+    readonly observe: (target: unknown) => void;
+    readonly disconnect: () => void;
+  };
+}
+
+function dedupeAcrossLibrarySets(
+  list: readonly DslCard[],
+  pool: CardsPool,
+  preferred: string,
+  artFor: (card: DslCard) => CardArt | null,
+): readonly DslCard[] {
+  const byId = new Map<string, DslCard>();
+  const order: string[] = [];
+  for (const card of list) {
+    const existing = byId.get(card.id);
+    if (existing === undefined) {
+      byId.set(card.id, card);
+      order.push(card.id);
+      continue;
+    }
+    const existingSelected = pool.owner.get(existing)?.stem === preferred;
+    const candidateSelected = pool.owner.get(card)?.stem === preferred;
+    const existingHasArt = (artFor(existing)?.src.length ?? 0) > 0;
+    const candidateHasArt = (artFor(card)?.src.length ?? 0) > 0;
+    if (
+      (!existingSelected && candidateSelected) ||
+      (existingSelected === candidateSelected && !existingHasArt && candidateHasArt)
+    ) {
+      byId.set(card.id, card);
+    }
+  }
+  return order.map((id) => byId.get(id)!);
+}
+
+interface GalleryDfcTileProps {
+  readonly cardKey: string;
+  readonly card: DslCard;
+  readonly cardFaces: readonly InspectedFace[];
+  readonly faceIndex: number;
+  readonly baseArt: CardArt | null;
+  readonly size: CardSize;
+  readonly selected: boolean;
+  readonly onInspect: (card: DslCard) => void;
+  readonly onFlipKey: (key: string, next: number) => void;
+}
+
+function areDfcTilePropsEqual(prev: GalleryDfcTileProps, next: GalleryDfcTileProps): boolean {
+  return (
+    prev.cardKey === next.cardKey &&
+    prev.card === next.card &&
+    prev.cardFaces === next.cardFaces &&
+    prev.faceIndex === next.faceIndex &&
+    prev.size === next.size &&
+    prev.selected === next.selected &&
+    prev.onInspect === next.onInspect &&
+    prev.onFlipKey === next.onFlipKey &&
+    sameCardArt(prev.baseArt, next.baseArt) &&
+    sameCardArt(prev.baseArt?.backArt, next.baseArt?.backArt)
+  );
+}
+
+const GalleryDfcTile = memo(function GalleryDfcTile(props: GalleryDfcTileProps): ReactElement {
+  const { cardKey, card, cardFaces, faceIndex, baseArt, size, selected, onInspect, onFlipKey } = props;
+  const activeIndex = faceIndex < cardFaces.length ? faceIndex : 0;
+  const active = cardFaces[activeIndex] ?? { card, isTransformedBackFace: false };
+  const faceArt = activeIndex === 0 ? baseArt : activeIndex === 1 ? (baseArt?.backArt ?? null) : null;
+  const faceNames = useMemo(() => cardFaces.map((entry) => entry.card.name), [cardFaces]);
+  const handleFlip = useCallback(
+    (next: number): void => {
+      onFlipKey(cardKey, next);
+    },
+    [cardKey, onFlipKey],
+  );
+  return createElement(
+    'div',
+    {
+      className: 'mtg-gallery__dfc',
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 'var(--mtg-space-2)',
+      },
+    },
+    createElement(Card, {
+      card: active.card,
+      size,
+      art: faceArt,
+      ...(active.isTransformedBackFace ? { omitManaCost: true } : {}),
+      // A whole library of faces at once: the browser fetches the
+      // pictures it is showing rather than all of them (`mtg-xkuq`).
+      deferArt: true,
+      selected,
+      onSelect: onInspect,
+      onMenu: onInspect,
+    }),
+    createElement(FaceFlip, {
+      cardName: card.name,
+      faces: faceNames,
+      index: activeIndex,
+      onFlip: handleFlip,
+    }),
+  );
+}, areDfcTilePropsEqual);
+
 export function CardsRoute(props: CardsRouteProps): ReactElement {
   const { cards, library, route, onSetParams, source } = props;
   const [query, setQuery] = useState('');
-  // Shut, because the only width at which this is read is the one where the
-  // bank costs five rows; `../styles/cards-mobile.ts` draws it open at every
-  // other width and never draws the control that would shut it.
-  const [bankOpen, setBankOpen] = useState(false);
+  const deferredQuery = useDeferredValue(query);
+  // Open by default so the available filters are immediately visible without
+  // needing to click Filters first; still collapsible on mobile via the toggle.
+  const [bankOpen, setBankOpen] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [faces, setFaces] = useState<Readonly<Record<string, number>>>({});
   // The card open in the viewer, by object rather than by id: an id is unique
   // inside a set and nothing makes it unique across the library.
   const viewer = useCardViewer<DslCard>();
   const reading = viewer.reading;
+  const open = viewer.open;
   // The haystack per card is built once per set rather than once per keystroke;
   // it is the pool document's own index (`./deck/pool-filter.ts`), so a word
   // typed here finds what the same word finds in the deck builder.
@@ -726,42 +962,16 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   // every time the filter moved.
   const pool = useMemo(() => cardsPool(cards, library), [cards, library]);
   const routeArt = props.artFor;
-  // Its own set's resolver, never the shell's, whenever the card came from the
-  // library: an id two sets both print would otherwise be painted with whichever
-  // manifest the header happens to hold.
-  const artFor = useMemo(
-    () =>
-      (card: DslCard): CardArt | null => {
-        const set = pool.owner.get(card);
-        if (set !== undefined) return set.artFor === undefined ? null : set.artFor(card);
-        return routeArt === undefined ? null : routeArt(card);
-      },
-    [pool, routeArt],
-  );
-  const entries = useMemo(() => indexPool(pool.cards, artFor), [pool, artFor]);
-  const guideRatingOf = useGeneratedRatingOf(source?.status === 'ready' ? pool.cards : undefined);
-  // Nothing is drawn over a set that is still coming or that could not be read.
-  // The gallery under either of those is the caller's stand-in list, and a
-  // gallery is exactly the shape of the thing it is standing in for.
-  if (source?.status === 'loading') {
-    return createElement(
-      'div',
-      null,
-      pageHead(null, null),
-      notice(CARDS_LOADING_TITLE, 'Reading the staged set.'),
-    );
-  }
-  if (source?.status === 'failed') {
-    return createElement('div', null, pageHead(null, null), notice(CARDS_UNREADABLE_TITLE, source.message));
-  }
+  const librarySets = library?.sets ?? [];
+  const regularSets = useMemo(() => librarySets.filter((set) => !isFormatPoolSet(set)), [librarySets]);
+  const hasRegularLibrary = library !== undefined && regularSets.length > 0;
+  const elsewhere = library?.elsewhere ?? [];
+
   const identity = pick(COLOR_IDENTITIES, route.params['identity'] ?? '');
   const rarity = pick(RARITIES, route.params['rarity'] ?? '');
   const kind = pick(CARD_KINDS, route.params['type'] ?? '');
   const band = pick(MANA_BANDS, route.params['mv'] ?? '');
   const size: CardSize = route.params['size'] === 'compact' ? 'compact' : 'full';
-  const filters: CardFilters = { identity, rarity, kind, band };
-  const librarySets = library?.sets ?? [];
-  const elsewhere = library?.elsewhere ?? [];
   // A stem the library no longer lists reads as unset, the way every other
   // parameter on this route does: a link shared before a restaging opens on the
   // set the header is on rather than on an empty gallery.
@@ -770,18 +980,236 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     librarySets.map((set) => set.stem),
     asked,
   );
-  const searching = query.trim() !== '';
-  // Widened either because somebody asked for the whole library, or because they
-  // searched without pinning a set and the answer is not in one set to give.
-  const spanning = librarySets.length > 1 && (asked === CARDS_ALL_SETS || (pinned === null && searching));
-  const stem = spanning ? null : (pinned ?? library?.selected ?? null);
+  const searchingImmediate = query.trim() !== '';
+  const searching = deferredQuery.trim() !== '';
+  // Widened either because somebody asked for the whole regular library, or
+  // because they searched without pinning a set or format pool and the answer is
+  // not in one set to give. Format pools (`pool:*`) are excluded from spanning.
+  const spanning = regularSets.length > 1 && (asked === CARDS_ALL_SETS || (pinned === null && searching));
+  const stem = spanning ? null : (pinned ?? (hasRegularLibrary ? library.selected : null));
   const narrowed =
-    searching || identity !== null || rarity !== null || kind !== null || band !== null || asked !== '';
-  const inSet = (card: DslCard): boolean => stem === null || pool.owner.get(card)?.stem === stem;
-  const visible = filterPool(entries, withText(WHOLE_POOL, query))
-    .map((entry) => entry.card)
-    .filter((card) => matches(card, filters) && inSet(card));
-  const poolSize = stem === null ? pool.cards.length : pool.cards.filter(inSet).length;
+    searchingImmediate ||
+    identity !== null ||
+    rarity !== null ||
+    kind !== null ||
+    band !== null ||
+    asked !== '';
+
+  const activeSet = useMemo(
+    () =>
+      stem === null || library === undefined ? undefined : library.sets.find((set) => set.stem === stem),
+    [stem, library],
+  );
+  // Its own set's resolver, never the shell's, whenever the card came from the
+  // library or an active format pool: an id two sets both print would otherwise
+  // be painted with whichever manifest the header happens to hold.
+  const artFor = useMemo(
+    () =>
+      (card: DslCard): CardArt | null => {
+        if (activeSet !== undefined) return resolveCardArt(activeSet.artFor, card);
+        const set = pool.owner.get(card);
+        if (set !== undefined) return resolveCardArt(set.artFor, card);
+        return resolveCardArt(routeArt, card);
+      },
+    [activeSet, pool, routeArt],
+  );
+  const guideRatingOf = useGeneratedRatingOf(source?.status === 'ready' ? pool.cards : undefined);
+  const activeCards = useMemo(
+    () =>
+      stem === null
+        ? hasRegularLibrary
+          ? pool.cards
+          : cards
+        : activeSet !== undefined
+          ? isFormatPoolSet(activeSet)
+            ? dedupeById(activeSet.cards)
+            : setSurfaces(activeSet.cards)
+          : library === undefined
+            ? cards
+            : stem === library.selected
+              ? setSurfaces(cards)
+              : [],
+    [stem, hasRegularLibrary, pool.cards, activeSet, library, cards],
+  );
+  // Memoize whole-library deduplication only when spanning all regular sets (`stem === null`),
+  // avoiding a 14,000-card pass while browsing a single set or format pool.
+  const dedupedWholePool = useMemo(
+    () =>
+      stem !== null || !hasRegularLibrary
+        ? activeCards
+        : dedupeAcrossLibrarySets(pool.cards, pool, library.selected, artFor),
+    [stem, hasRegularLibrary, activeCards, pool, artFor],
+  );
+  const poolSize = stem === null && hasRegularLibrary ? dedupedWholePool.length : activeCards.length;
+  // Build search haystacks lazily only when a search query is active, and cache
+  // per-set indexes so switching sets or clearing search never re-walks 14k cards.
+  const activeEntries = useMemo(() => {
+    if (!searching) return null;
+    if (stem !== null) {
+      const resolver = activeSet !== undefined ? (activeSet.artFor ?? null) : routeArt;
+      return indexedSurfaces(activeCards, resolver ?? undefined);
+    }
+    if (!hasRegularLibrary) return indexedSurfaces(cards, routeArt);
+    return regularSets.flatMap((set) => indexedSurfaces(setSurfaces(set.cards), set.artFor));
+  }, [searching, stem, activeSet, activeCards, routeArt, hasRegularLibrary, regularSets, cards]);
+  const visible = useMemo(() => {
+    const needle = deferredQuery.trim();
+    if (
+      stem === null &&
+      hasRegularLibrary &&
+      needle === '' &&
+      identity === null &&
+      rarity === null &&
+      kind === null &&
+      band === null
+    ) {
+      return dedupedWholePool;
+    }
+    const textMatched =
+      needle === '' || activeEntries === null
+        ? activeCards
+        : filterPool(activeEntries, withText(WHOLE_POOL, deferredQuery)).map((entry) => entry.card);
+    const hasFacet = identity !== null || rarity !== null || kind !== null || band !== null;
+    const narrowedCards = hasFacet
+      ? textMatched.filter((card) => matches(card, { identity, rarity, kind, band }))
+      : textMatched;
+    return stem === null && hasRegularLibrary
+      ? dedupeAcrossLibrarySets(narrowedCards, pool, library.selected, artFor)
+      : narrowedCards;
+  }, [
+    activeCards,
+    activeEntries,
+    dedupedWholePool,
+    deferredQuery,
+    identity,
+    rarity,
+    kind,
+    band,
+    stem,
+    hasRegularLibrary,
+    library,
+    pool,
+    artFor,
+  ]);
+
+  const effectivePageSize = props.pageSize === undefined ? CARDS_GALLERY_PAGE_SIZE : props.pageSize;
+  const filterKey = [
+    stem ?? CARDS_ALL_SETS,
+    asked,
+    identity ?? '',
+    rarity ?? '',
+    kind ?? '',
+    band ?? '',
+    deferredQuery.trim().toLowerCase(),
+    String(effectivePageSize ?? 'all'),
+  ].join('\u0000');
+  const [paging, setPaging] = useState<{ readonly filterKey: string; readonly limit: number }>({
+    filterKey,
+    limit: effectivePageSize ?? Number.POSITIVE_INFINITY,
+  });
+  useEffect(() => {
+    setPaging((current) =>
+      current.filterKey === filterKey
+        ? current
+        : { filterKey, limit: effectivePageSize ?? Number.POSITIVE_INFINITY },
+    );
+  }, [filterKey, effectivePageSize]);
+  const limit =
+    effectivePageSize === null
+      ? visible.length
+      : paging.filterKey === filterKey
+        ? paging.limit
+        : effectivePageSize;
+  const drawn = useMemo(() => (visible.length > limit ? visible.slice(0, limit) : visible), [visible, limit]);
+  const remaining = visible.length - drawn.length;
+  const loadMore = useCallback((): void => {
+    if (effectivePageSize === null) return;
+    setPaging((current) => {
+      const base = current.filterKey === filterKey ? current.limit : effectivePageSize;
+      return { filterKey, limit: base + effectivePageSize };
+    });
+  }, [effectivePageSize, filterKey]);
+  const loadMoreRef = useRef<unknown>(null);
+  const galleryPaused = source?.status === 'loading' || source?.status === 'failed';
+  useEffect((): (() => void) | undefined => {
+    if (galleryPaused || remaining <= 0) return undefined;
+    const target = loadMoreRef.current;
+    const Observer = (globalThis as ObserverHost).IntersectionObserver;
+    if (target === null || Observer === undefined) return undefined;
+    const watcher = new Observer(
+      (observed) => {
+        if (observed.some((entry) => entry.isIntersecting)) loadMore();
+      },
+      { rootMargin: '400px 0px' },
+    );
+    watcher.observe(target);
+    return (): void => {
+      watcher.disconnect();
+    };
+  }, [galleryPaused, remaining, drawn.length, loadMore]);
+
+  const drawnFaceEntries = useMemo(() => {
+    const map = new Map<DslCard, readonly InspectedFace[]>();
+    for (const card of drawn) {
+      map.set(card, inspectFaceEntriesFor(card));
+    }
+    return map;
+  }, [drawn]);
+  const drawnArt = useMemo(() => {
+    const map = new Map<DslCard, CardArt | null>();
+    for (const card of drawn) {
+      map.set(card, artFor(card));
+    }
+    return map;
+  }, [drawn, artFor]);
+  const ownerByRenderedCard = useMemo(() => {
+    const map = new Map<DslCard, DslCard>();
+    for (const [card, cardFaces] of drawnFaceEntries) {
+      map.set(card, card);
+      for (const entry of cardFaces) {
+        map.set(entry.card, card);
+      }
+    }
+    return map;
+  }, [drawnFaceEntries]);
+  const ownerByRenderedCardRef = useRef(ownerByRenderedCard);
+  ownerByRenderedCardRef.current = ownerByRenderedCard;
+  const handleCardInspect = useCallback(
+    (renderedCard: DslCard): void => {
+      open(ownerByRenderedCardRef.current.get(renderedCard) ?? renderedCard);
+    },
+    [open],
+  );
+  const handleFlipKey = useCallback((key: string, next: number): void => {
+    setFaces((current) => (current[key] === next ? current : { ...current, [key]: next }));
+  }, []);
+  const guideCards = activeCards;
+
+  // Nothing is drawn over a set that is still coming or that could not be read.
+  // The gallery under either of those is the caller's stand-in list, and a
+  // gallery is exactly the shape of the thing it is standing in for.
+  if (source?.status === 'loading') {
+    const isPool = asked.startsWith(FORMAT_POOL_PREFIX);
+    return createElement(
+      'div',
+      null,
+      pageHead(null, null),
+      notice(
+        isPool ? CARDS_POOL_LOADING_TITLE : CARDS_LOADING_TITLE,
+        isPool ? 'Loading the compiled format card pool.' : 'Reading the staged set.',
+      ),
+    );
+  }
+  if (source?.status === 'failed') {
+    const isPool = asked.startsWith(FORMAT_POOL_PREFIX);
+    return createElement(
+      'div',
+      null,
+      pageHead(null, null),
+      notice(isPool ? CARDS_POOL_UNAVAILABLE_TITLE : CARDS_UNREADABLE_TITLE, source.message),
+    );
+  }
+
   const identityFilters = filterGroup(
     'Identity',
     filterButton(null, identity, () => {
@@ -883,14 +1311,29 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
   );
 
   // Only over the set the reduction is about: unset or pinned to the header's
-  // own set, never over the widened library.
-  const onOwnSet = !spanning && (stem === null || stem === (library?.selected ?? stem));
+  // own set, never over the widened library or a format pool.
+  const viewingFormatPool = activeSet !== undefined && isFormatPoolSet(activeSet);
+  const onOwnSet = !spanning && !viewingFormatPool && (stem === null || stem === (library?.selected ?? stem));
   const missing = onOwnSet ? missingCards(props.reduction ?? null, query, rarity) : null;
 
   // Qualified by the set, because a card id is unique inside a set and nothing
   // makes it unique across them.
-  const cardKey = (card: DslCard): string => `${pool.owner.get(card)?.stem ?? ''}:${card.id}`;
-  const open = viewer.open;
+  const cardKey = (card: DslCard): string => `${(activeSet ?? pool.owner.get(card))?.stem ?? ''}:${card.id}`;
+  const faceView = (card: DslCard, key: string) => {
+    const cardFaces = drawnFaceEntries.get(card) ?? inspectFaceEntriesFor(card);
+    const rawIndex = faces[key] ?? 0;
+    const faceIndex = rawIndex < cardFaces.length ? rawIndex : 0;
+    const active = cardFaces[faceIndex] ?? { card, isTransformedBackFace: false };
+    const baseArt = drawnArt.has(card) ? (drawnArt.get(card) ?? null) : artFor(card);
+    const faceArt = faceIndex === 0 ? baseArt : faceIndex === 1 ? (baseArt?.backArt ?? null) : null;
+    return {
+      cardFaces,
+      faceIndex,
+      active,
+      faceArt,
+      onFlip: (next: number): void => handleFlipKey(key, next),
+    };
+  };
 
   const gallery =
     visible.length === 0
@@ -900,7 +1343,7 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
           // pane draws it (`mtg-mxkrk`): name strips in mana-value columns, not a
           // second small card-shaped tile under the same word.
           createElement(StripColumns<DslCard>, {
-            groups: groupMembers(visible, cardGroupingFacts, () => 1, 'manaValue'),
+            groups: groupMembers(drawn, cardGroupingFacts, () => 1, 'manaValue'),
             factsOf: (card: DslCard) => cardStripFacts(card, cardKey(card), 1),
             density: 'compact',
             unstacked: true,
@@ -916,26 +1359,68 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
         : createElement(
             'div',
             { className: 'mtg-gallery' },
-            ...visible.map((card) =>
-              createElement(Card, {
-                key: cardKey(card),
+            ...drawn.map((card) => {
+              const key = cardKey(card);
+              const cardFaces = drawnFaceEntries.get(card) ?? inspectFaceEntriesFor(card);
+              const baseArt = drawnArt.get(card) ?? null;
+              if (cardFaces.length > 1) {
+                return createElement(GalleryDfcTile, {
+                  key,
+                  cardKey: key,
+                  card,
+                  cardFaces,
+                  faceIndex: faces[key] ?? 0,
+                  baseArt,
+                  size,
+                  selected: card === reading,
+                  onInspect: handleCardInspect,
+                  onFlipKey: handleFlipKey,
+                });
+              }
+              return createElement(Card, {
+                key,
                 card,
                 size,
-                art: artFor(card),
+                art: baseArt,
                 // A whole library of faces at once: the browser fetches the
                 // pictures it is showing rather than all of them (`mtg-xkuq`).
                 deferArt: true,
                 selected: card === reading,
-                onSelect: open,
-                onMenu: open,
-              }),
-            ),
+                onSelect: handleCardInspect,
+                onMenu: handleCardInspect,
+              });
+            }),
           );
 
-  const guideSubject = subject(source, librarySets, stem, library?.selected ?? null);
-  const guideCards =
-    stem !== null ? pool.cards.filter((card) => pool.owner.get(card)?.stem === stem) : pool.cards;
-  const canShowGuide = !spanning && guideCards.length > 0 && source?.status === 'ready';
+  const pager =
+    remaining <= 0
+      ? null
+      : createElement(
+          'div',
+          { ref: loadMoreRef, className: 'mtg-gallery__pager' },
+          createElement(
+            'span',
+            { className: 'mtg-page-note' },
+            `Showing ${String(drawn.length)} of ${String(visible.length)}`,
+          ),
+          createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-gallery__more',
+              onClick: loadMore,
+            },
+            `Show more cards (${String(remaining)} remaining)`,
+          ),
+        );
+
+  const guideSubject = subject(source, regularSets, activeSet, stem, library?.selected ?? null);
+  const activeSubtitle = viewingFormatPool ? (activeSet.subtitle ?? null) : null;
+  const activeBackLink =
+    viewingFormatPool && activeSet.playHref !== undefined
+      ? { href: activeSet.playHref, label: `Play ${activeSet.name}` }
+      : null;
+  const canShowGuide = !spanning && !viewingFormatPool && guideCards.length > 0 && source?.status === 'ready';
   const activeGuide =
     guideOpen && canShowGuide ? buildDslSetGuide(guideSubject ?? 'Set', guideCards, guideRatingOf) : null;
 
@@ -946,10 +1431,13 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
       guideSubject,
       `${visible.length} of ${poolSize} shown`,
       canShowGuide ? (): void => setGuideOpen(true) : undefined,
+      activeSubtitle,
+      activeBackLink,
     ),
     toolbar,
     missing,
     gallery,
+    pager,
     activeGuide === null
       ? null
       : createElement(SetGuideSheet, {
@@ -959,8 +1447,27 @@ export function CardsRoute(props: CardsRouteProps): ReactElement {
     reading === null ? null : createElement('div', { className: 'mtg-cards__scrim', 'aria-hidden': true }),
     reading === null
       ? null
-      : createElement(CenteredCardViewer, {
-          children: createElement(Card, { card: reading, size: 'full', art: artFor(reading) }),
-        }),
+      : (() => {
+          const view = faceView(reading, cardKey(reading));
+          return createElement(CenteredCardViewer, {
+            interactive: view.cardFaces.length > 1,
+            children: createElement(
+              Fragment,
+              null,
+              createElement(Card, {
+                card: view.active.card,
+                size: 'full',
+                art: view.faceArt,
+                ...(view.active.isTransformedBackFace ? { omitManaCost: true } : {}),
+              }),
+              createElement(FaceFlip, {
+                cardName: reading.name,
+                faces: view.cardFaces.map((entry) => entry.card.name),
+                index: view.faceIndex,
+                onFlip: view.onFlip,
+              }),
+            ),
+          });
+        })(),
   );
 }

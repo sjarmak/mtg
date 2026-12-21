@@ -4,6 +4,7 @@ import {
   COLORS,
   isAuraCard,
   mana,
+  printedCardTypes,
   printedEntryReplacement,
   type Card,
   type BasicLandType,
@@ -13,7 +14,8 @@ import {
 } from '@mtg/dsl';
 import { isLegalAuraEntryHost } from './attach';
 import { opponentOf, type ObjectId, type PlayerId } from './ids';
-import { controllerOf, copiableValuesOf, hasCardType, isCreatureObject } from './layers';
+import { abilitiesOf, controllerOf, copiableValuesOf, hasCardType, isCreatureObject } from './layers';
+import { staticPlayerRuleApplies } from './player-rules';
 import { printedCardSubtypes } from './characteristics';
 import type { ReplacementEffect } from './replacement-effects';
 import {
@@ -73,7 +75,7 @@ export type EntryChoiceRequest =
   | { readonly kind: 'payLife'; readonly life: number }
   | { readonly kind: 'revealSubtype'; readonly subtype: string }
   | { readonly kind: 'landSacrifice' }
-  | { readonly kind: 'player' }
+  | { readonly kind: 'player'; readonly opponentOnly?: true }
   | { readonly kind: 'cardName' }
   | { readonly kind: 'creatureType' }
   | { readonly kind: 'basicLandType' }
@@ -159,6 +161,56 @@ export function entryCardOf(object: GameObject, resolved: ResolvedEntryChoices):
     : cardWithEntryCharacteristics(copied, resolved.characteristicsMode);
 }
 
+/** Returns true when an external effect already forces `entry` to enter tapped regardless of life payment. */
+export function isEntryForcedTapped(state: GameState, entry: PendingBattlefieldEntry): boolean {
+  if (entry.tapped) return true;
+  if (state.turn.permanentsEnterTappedThisTurn === true) return true;
+  const obj = lookupObject(state.objects, entry.oid);
+  if (obj === undefined) return false;
+  const enteringCard = entry.copiedCard ?? entry.modalLandFace ?? copiableCardOf(obj);
+  const gatesUntapped =
+    enteringCard.subtypes.includes('Gate') &&
+    state.battlefield.some((candidate) => {
+      if (controllerOf(state, candidate) !== entry.controller) return false;
+      const c = copiableCardOf(objectAt(state, candidate));
+      return c.kind === 'land' && c.gatesEnterUntapped === true;
+    });
+  if (gatesUntapped) return false;
+  const enteringTypes = printedCardTypes(enteringCard);
+  if (
+    enteringTypes.some((type) => type === 'artifact' || type === 'creature' || type === 'land') &&
+    staticPlayerRuleApplies(state, entry.controller, 'artifactsCreaturesAndLandsOpponentsControlEnterTapped')
+  ) {
+    return true;
+  }
+  if (
+    (enteringTypes.includes('artifact') || enteringTypes.includes('creature')) &&
+    staticPlayerRuleApplies(state, entry.controller, 'artifactsAndCreaturesEnterTapped')
+  ) {
+    return true;
+  }
+  if (
+    enteringTypes.includes('creature') &&
+    (staticPlayerRuleApplies(state, entry.controller, 'creaturesEnterTapped') ||
+      staticPlayerRuleApplies(state, entry.controller, 'creaturesOpponentsControlEnterTapped') ||
+      state.battlefield.some((sourceOid) => {
+        const sourceObj = lookupObject(state.objects, sourceOid);
+        if (sourceObj === undefined || sourceObj.zone !== 'battlefield') return false;
+        if (controllerOf(state, sourceOid) === entry.controller) return false;
+        return abilitiesOf(state, sourceOid).some(
+          (ability) =>
+            ability.kind === 'static' && ability.modification.kind === 'opponentsCreaturesEnterTapped',
+        );
+      }))
+  ) {
+    return true;
+  }
+  return (
+    enteringTypes.includes('artifact') &&
+    staticPlayerRuleApplies(state, entry.controller, 'opponentArtifactsEnterTapped')
+  );
+}
+
 /** The next as-entry decision, read without moving the object. */
 export function entryChoiceFor(
   state: GameState,
@@ -195,20 +247,25 @@ export function entryChoiceFor(
   if (!copiedCardWasChosen(resolved) && entryReplacement?.kind === 'entersAsCopyOfCreature') {
     const copyFilter = entryReplacement.filter;
     const copyController = entryReplacement.controller;
-    const includeArtifacts = entryReplacement.artifactOrCreature === true;
+    const includeArtifacts =
+      entryReplacement.artifactOrCreature === true || entryReplacement.artifactOnly === true;
     return {
       kind: 'copy',
       creatures: state.battlefield.filter(
         (candidate) =>
-          (isCreatureObject(state, candidate) ||
-            (includeArtifacts && hasCardType(state, candidate, 'artifact'))) &&
+          (entryReplacement.artifactOnly === true
+            ? hasCardType(state, candidate, 'artifact')
+            : (isCreatureObject(state, candidate) ||
+                (includeArtifacts && hasCardType(state, candidate, 'artifact'))) &&
+              (entryReplacement.anyNonlandPermanent === true
+                ? !hasCardType(state, candidate, 'land')
+                : entryReplacement.artifactOrCreature === true
+                  ? isCreatureObject(state, candidate) || hasCardType(state, candidate, 'artifact')
+                  : isCreatureObject(state, candidate))) &&
           (copyController === undefined ||
             (copyController === 'you'
               ? controllerOf(state, candidate) === controller
               : controllerOf(state, candidate) !== controller)) &&
-          (entryReplacement.anyNonlandPermanent === true
-            ? !hasCardType(state, candidate, 'land')
-            : isCreatureObject(state, candidate)) &&
           (copyFilter === undefined || satisfiesTargetFilter(state, candidate, copyFilter)),
       ),
     };
@@ -259,7 +316,10 @@ export function entryChoiceFor(
     return permanents.length === 0 ? null : { kind: 'counter', permanents };
   }
   if (resolved.chosenPlayer === undefined && current?.kind === 'choosePlayer') {
-    return { kind: 'player' };
+    return {
+      kind: 'player',
+      ...(current.opponentOnly === true ? { opponentOnly: true as const } : {}),
+    };
   }
   if (
     resolved.chosenCardName === undefined &&
@@ -421,6 +481,7 @@ export function awaitEntryChoice(
           player: item.controller,
           entry: item,
           life: choice.life,
+          ...(isEntryForcedTapped(trace.state, item) ? { forcedTapped: true as const } : {}),
         },
       });
     case 'revealSubtype':
@@ -471,6 +532,7 @@ export function awaitEntryChoice(
         pendingEntryPlayerChoice: {
           ...common,
           copiedCard: item.copiedCard ?? null,
+          ...(choice.opponentOnly === true ? { opponentOnly: true as const } : {}),
         },
       });
     case 'creatureType':

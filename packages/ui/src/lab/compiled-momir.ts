@@ -52,6 +52,7 @@ export const CompiledMomirSchema = z
     jhoiraCards: z.array(CardSchema).optional(),
     stonehewerCards: z.array(CardSchema).optional(),
     art: z.record(z.string(), z.string().min(1)).optional(),
+    backArt: z.record(z.string(), z.string().min(1)).optional(),
   })
   .refine(
     ({ cards, creatures }) => cards.length <= creatures && cards.every((card) => card.kind === 'creature'),

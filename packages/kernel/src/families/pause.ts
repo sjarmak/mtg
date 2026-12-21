@@ -11,7 +11,7 @@ import type { ObjectId, PlayerId } from '../ids';
 import type { PendingResolutionEffect, ResolutionTally } from '../state';
 import type { Trace } from '../trace';
 import type { PendingTrigger } from '../triggers';
-import type { InstantCard, SorceryCard } from '@mtg/dsl';
+import type { Amount, InstantCard, SorceryCard } from '@mtg/dsl';
 
 export interface ResolutionPauseContext {
   /** The trace as the loop holds it when it reaches this effect. */
@@ -24,6 +24,8 @@ export interface ResolutionPauseContext {
   readonly remaining: readonly PendingResolutionEffect[];
   readonly x: number | null;
   readonly objectToGraveyard: ObjectId | null;
+  /** Evaluates a DSL `Amount` against the current resolution state. */
+  readonly number?: (amount: Amount) => number;
   /** What this resolution has already done, banked at the pause. */
   readonly tally: () => ResolutionTally;
   /** Triggers raised so far, banked at the pause (see `applyResolutionEffects`). */

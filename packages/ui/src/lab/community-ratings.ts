@@ -20,6 +20,7 @@ interface RawCommunityRatingsDoc {
 
 export interface CommunitySetRatings {
   readonly source: string;
+  readonly sourceUrl?: string;
   readonly byName: ReadonlyMap<string, number>;
 }
 
@@ -47,6 +48,7 @@ export function communityRatingsForSet(setCode: string): CommunitySetRatings | u
   }
   const entry: CommunitySetRatings = {
     source: raw.source,
+    ...(raw.sourceUrl === undefined ? {} : { sourceUrl: raw.sourceUrl }),
     byName: new Map(Object.entries(raw.ratings)),
   };
   COMMUNITY_CACHE.set(code, entry);

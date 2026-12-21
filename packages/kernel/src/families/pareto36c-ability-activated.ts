@@ -864,7 +864,11 @@ export const pareto36cAbilityActivatedExecution: Pick<
               (oid) => controllerOf(current.state, oid) === p && hasCardType(current.state, oid, 'land'),
             );
           } else {
-            targets = tOids.filter((oid) => current.state.battlefield.includes(oid));
+            targets = tOids.filter(
+              (oid) =>
+                current.state.battlefield.includes(oid) &&
+                (!effect.excludeSourceTarget || oid !== ctx.sourceOid),
+            );
           }
           if (targets.length === 0) return current;
 
@@ -1071,7 +1075,11 @@ export const pareto36cAbilityActivatedExecution: Pick<
                 controllerOf(current.state, oid) === ctx.controller && isCreatureObject(current.state, oid),
             );
           } else {
-            targets = tOids.filter((oid) => current.state.battlefield.includes(oid));
+            targets = tOids.filter(
+              (oid) =>
+                current.state.battlefield.includes(oid) &&
+                (!effect.excludeSourceTarget || oid !== ctx.sourceOid),
+            );
           }
           if (targets.length === 0) return current;
           const affects = objectFilter({ oids: targets });
@@ -1894,7 +1902,11 @@ export const pareto36cAbilityActivatedExecution: Pick<
                 isCreatureObject(current.state, oid) && (toughnessOf(current.state, oid) ?? 99) <= maxT,
             );
           } else {
-            targets = tOids.filter((oid) => current.state.battlefield.includes(oid));
+            targets = tOids.filter(
+              (oid) =>
+                current.state.battlefield.includes(oid) &&
+                (!effect.excludeSourceTarget || oid !== ctx.sourceOid),
+            );
           }
 
           for (const oid of targets) {

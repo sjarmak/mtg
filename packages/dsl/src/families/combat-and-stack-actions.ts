@@ -57,7 +57,8 @@ export const combatAndStackActionsFamily = [
         effect.action === 'drawCard'
           ? '"Whenever this creature deals combat damage to a player, draw a card."'
           : '"Whenever this creature deals combat damage to a player, that player discards a card."';
-      const subject = effect.selection === 'creaturesYouControl' ? 'creatures you control' : 'those creatures';
+      const subject =
+        effect.selection === 'creaturesYouControl' ? 'creatures you control' : 'those creatures';
       const kw = effect.alsoKeyword !== undefined ? `${effect.alsoKeyword} and ` : '';
       return `Until end of turn, ${subject} gain ${kw}${triggerText}`;
     },
@@ -205,7 +206,12 @@ export const combatAndStackActionsFamily = [
       target: TargetSpecSchema,
     }),
     render: (effect, ctx) => {
-      const label = effect.counter === 'minusOneMinusOne' ? '-1/-1' : effect.counter === 'plusOnePlusOne' ? '+1/+1' : effect.counter;
+      const label =
+        effect.counter === 'minusOneMinusOne'
+          ? '-1/-1'
+          : effect.counter === 'plusOnePlusOne'
+            ? '+1/+1'
+            : effect.counter;
       return `Put a ${label} counter on ${ctx.who(effect.target)} for each ${label} counter on this creature.`;
     },
     rules: {
@@ -237,7 +243,12 @@ export const combatAndStackActionsFamily = [
       target: TargetSpecSchema,
     }),
     render: (effect) => {
-      const label = effect.counter === 'minusOneMinusOne' ? '-1/-1' : effect.counter === 'plusOnePlusOne' ? '+1/+1' : effect.counter;
+      const label =
+        effect.counter === 'minusOneMinusOne'
+          ? '-1/-1'
+          : effect.counter === 'plusOnePlusOne'
+            ? '+1/+1'
+            : effect.counter;
       return `Remove a ${label} counter from target creature you control and put a ${label} counter on up to one target creature defending player controls.`;
     },
     rules: {

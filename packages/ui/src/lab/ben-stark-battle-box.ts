@@ -240,7 +240,7 @@ export const BEN_STARK_BATTLE_BOX_CARDS: readonly string[] = [
   'Slagstorm',
   'Voice of the Provinces',
   'Purge the Profane',
-  'Black Sun\'s Zenith',
+  "Black Sun's Zenith",
   "Faith's Fetters",
   "Nylea's Disciple",
   "Executioner's Capsule",

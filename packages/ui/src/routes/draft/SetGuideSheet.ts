@@ -34,6 +34,9 @@ export function SetGuideSheet({ guide, onClose }: SetGuideSheetProps): ReactElem
       role: 'dialog',
       'aria-modal': true,
       'aria-label': `${guide.setName} Set Guide`,
+      onClick: (event: { target: unknown; currentTarget: unknown }): void => {
+        if (event.target === event.currentTarget) onClose();
+      },
     },
     h(
       'div',

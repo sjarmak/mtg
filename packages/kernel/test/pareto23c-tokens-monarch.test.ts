@@ -153,15 +153,10 @@ describe('Pareto 23C: Predefined Artifact Tokens (Food, Clue, Blood, Treasure, P
     // Give player 0 {2} in pool so Food activation is legal
     state = {
       ...state,
-      players: [
-        { ...state.players[0], pool: { ...state.players[0].pool, C: 2 } },
-        state.players[1],
-      ],
+      players: [{ ...state.players[0], pool: { ...state.players[0].pool, C: 2 } }, state.players[1]],
     };
     const lifeBefore = state.players[0].life;
-    const act = legalActions(state).find(
-      (a) => a.type === 'activateAbility' && a.oid === foodOid,
-    );
+    const act = legalActions(state).find((a) => a.type === 'activateAbility' && a.oid === foodOid);
     expect(act).toBeDefined();
     state = reduce(state, act!).state;
     // Pass priority to resolve
@@ -179,15 +174,10 @@ describe('Pareto 23C: Predefined Artifact Tokens (Food, Clue, Blood, Treasure, P
     const clueOid = state.battlefield.find((oid) => getObject(state, oid).card.name === 'Clue')!;
     state = {
       ...state,
-      players: [
-        { ...state.players[0], pool: { ...state.players[0].pool, C: 2 } },
-        state.players[1],
-      ],
+      players: [{ ...state.players[0], pool: { ...state.players[0].pool, C: 2 } }, state.players[1]],
     };
     const handBefore = state.players[0].hand.length;
-    const act = legalActions(state).find(
-      (a) => a.type === 'activateAbility' && a.oid === clueOid,
-    );
+    const act = legalActions(state).find((a) => a.type === 'activateAbility' && a.oid === clueOid);
     expect(act).toBeDefined();
     state = reduce(state, act!).state;
     for (let i = 0; i < 4 && state.stack.length > 0; i += 1) {
@@ -204,16 +194,11 @@ describe('Pareto 23C: Predefined Artifact Tokens (Food, Clue, Blood, Treasure, P
     const bloodOid = state.battlefield.find((oid) => getObject(state, oid).card.name === 'Blood')!;
     state = {
       ...state,
-      players: [
-        { ...state.players[0], pool: { ...state.players[0].pool, C: 1 } },
-        state.players[1],
-      ],
+      players: [{ ...state.players[0], pool: { ...state.players[0].pool, C: 1 } }, state.players[1]],
     };
     const handBefore = state.players[0].hand.length;
     const gyBefore = state.players[0].graveyard.length;
-    const act = legalActions(state).find(
-      (a) => a.type === 'activateAbility' && a.oid === bloodOid,
-    );
+    const act = legalActions(state).find((a) => a.type === 'activateAbility' && a.oid === bloodOid);
     expect(act).toBeDefined();
     state = reduce(state, act!).state;
     for (let i = 0; i < 4 && state.stack.length > 0; i += 1) {
@@ -401,10 +386,7 @@ describe('Pareto 23C: Team, Food, and Monarch Payoff Effects', () => {
     let state = baseState();
     state = {
       ...state,
-      players: [
-        { ...state.players[0], pool: { ...state.players[0].pool, C: 1 } },
-        state.players[1],
-      ],
+      players: [{ ...state.players[0], pool: { ...state.players[0].pool, C: 1 } }, state.players[1]],
     };
     const handBefore = state.players[0].hand.length;
     const after = pareto23cTokensMonarchExecution.optionalPayManaLookTopRevealCardToHandRestBottom.apply(
@@ -455,9 +437,9 @@ describe('Pareto 23C: Team, Food, and Monarch Payoff Effects', () => {
       },
       { trace: beginTrace(state), sourceOid: src, controller: 0, target: null, number: () => 0 } as never,
     ).state;
-    expect(baseTokenState.battlefield.some((oid) => getObject(baseTokenState, oid).card.name === 'Spirit')).toBe(
-      true,
-    );
+    expect(
+      baseTokenState.battlefield.some((oid) => getObject(baseTokenState, oid).card.name === 'Spirit'),
+    ).toBe(true);
 
     // Monarch Court of Grace -> 4/4 Angel
     state = becomeMonarch(beginTrace(state), 0).state;
@@ -469,9 +451,9 @@ describe('Pareto 23C: Team, Food, and Monarch Payoff Effects', () => {
       },
       { trace: beginTrace(state), sourceOid: src, controller: 0, target: null, number: () => 0 } as never,
     ).state;
-    expect(monarchTokenState.battlefield.some((oid) => getObject(monarchTokenState, oid).card.name === 'Angel')).toBe(
-      true,
-    );
+    expect(
+      monarchTokenState.battlefield.some((oid) => getObject(monarchTokenState, oid).card.name === 'Angel'),
+    ).toBe(true);
 
     // Monarch Court of Ire -> 7 damage to opponent
     const lifeBefore = state.players[1].life;

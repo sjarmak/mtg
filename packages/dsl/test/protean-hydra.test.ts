@@ -83,9 +83,7 @@ describe('Protean Hydra DSL', () => {
           counter: 'plusOnePlusOne',
           count: { kind: 'otherSubtypeControlledAndInGraveyard', subtype: 'Zombie' },
         },
-        abilities: [
-          { ...PREVENT_DAMAGE, modification: { ...PREVENT_DAMAGE.modification, removeOne: true } },
-        ],
+        abilities: [{ ...PREVENT_DAMAGE, modification: { ...PREVENT_DAMAGE.modification, removeOne: true } }],
       }),
     );
     expect(renderOracleText(horde)).toBe(

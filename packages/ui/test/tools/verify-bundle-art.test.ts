@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MOMIR_AVATAR_ART_URL } from '../../src/lab/compiled-momir';
+import { SET_INDEX_VERSION } from '../../src/lab/set-index';
 import { OFFICIAL_TOKENS_URL } from '../../src/lab/token-art';
 import { assertBundleArtComplete, auditBundleArt } from '../../tools/verify-bundle-art';
 
@@ -195,5 +196,296 @@ describe('verify-bundle-art', () => {
     expect(() =>
       assertBundleArtComplete({ clientDir, printedArtAliases: aliases, requireLocal: true }),
     ).toThrow(/Missing Momir card art: Skywatch Sentinel/);
+  });
+
+  it('audits Historical and Set DFC back-face art completeness and localization', () => {
+    const { clientDir, aliases } = makeFixtureBundle({});
+    const frontLocal = 'sets/dka/art/huntmaster-front.jpg';
+    const backLocal = 'sets/dka/art/ravager-back.jpg';
+    const frontUri = 'https://cards.scryfall.io/art_crop/front/d/d/dddddddd-dddd-dddd-dddd-dddddddddddd.jpg';
+    const backUri = 'https://cards.scryfall.io/art_crop/back/e/e/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee.jpg';
+    mkdirSync(join(clientDir, 'sets/dka/art'), { recursive: true });
+    writeFileSync(join(clientDir, frontLocal), 'jpg-bytes');
+    writeFileSync(join(clientDir, backLocal), 'jpg-bytes');
+
+    const dfcCard = {
+      id: 'dka-140-huntmaster',
+      name: 'Huntmaster of the Fells',
+      kind: 'creature',
+      rarity: 'mythic',
+      set: { code: 'DKA', collectorNumber: 140 },
+      colors: ['R', 'G'],
+      supertypes: [],
+      subtypes: ['Human', 'Werewolf'],
+      keywords: [],
+      effects: [],
+      abilities: [],
+      costReduction: null,
+      power: 2,
+      toughness: 2,
+      manaCost: { generic: 2, R: 1, G: 1, W: 0, U: 0, B: 0, hasX: false },
+      backFace: {
+        kind: 'creature',
+        name: 'Ravager of the Fells',
+        colors: ['R', 'G'],
+        supertypes: [],
+        subtypes: ['Werewolf'],
+        power: 4,
+        toughness: 4,
+        keywords: ['trample'],
+        effects: [],
+        abilities: [],
+      },
+    };
+
+    writeFileSync(
+      join(clientDir, 'compiled-historical-decks.json'),
+      JSON.stringify({
+        cards: [dfcCard],
+        art: { 'dka-140-huntmaster': frontUri },
+      }),
+    );
+
+    const missingBack = auditBundleArt({
+      clientDir,
+      printedArtAliases: { ...aliases, [frontUri]: frontLocal, [backUri]: backLocal },
+      requireLocal: true,
+    });
+    expect(missingBack.ok).toBe(false);
+    expect(missingBack.issues).toContain(
+      'Missing Historical DFC back-face art: Huntmaster of the Fells (dka-140-huntmaster)',
+    );
+
+    writeFileSync(
+      join(clientDir, 'compiled-historical-decks.json'),
+      JSON.stringify({
+        cards: [dfcCard],
+        art: { 'dka-140-huntmaster': frontUri },
+        backArt: { 'dka-140-huntmaster': backUri },
+      }),
+    );
+    const unlocalizedBack = auditBundleArt({
+      clientDir,
+      printedArtAliases: { ...aliases, [frontUri]: frontLocal },
+      requireLocal: true,
+    });
+    expect(unlocalizedBack.ok).toBe(false);
+    expect(
+      unlocalizedBack.issues.some(
+        (line) => line.includes('Unlocalized remote art') && line.includes('Huntmaster of the Fells'),
+      ),
+    ).toBe(true);
+
+    writeFileSync(
+      join(clientDir, 'sets/index.json'),
+      JSON.stringify({
+        formatVersion: SET_INDEX_VERSION,
+        selected: 'dka',
+        sets: [
+          {
+            stem: 'dka',
+            code: 'DKA',
+            name: 'Dark Ascension',
+            what: 'official DKA reference build',
+            cardCount: 1,
+            reduced: false,
+            origin: 'official',
+            setUrl: 'sets/dka/set.json',
+            artUrl: 'sets/dka/art.json',
+          },
+        ],
+      }),
+    );
+    writeFileSync(join(clientDir, 'sets/dka/set.json'), JSON.stringify({ cards: [dfcCard] }));
+    writeFileSync(
+      join(clientDir, 'sets/dka/art.json'),
+      JSON.stringify({
+        formatVersion: 2,
+        art: {
+          'dka-140-huntmaster': [
+            { href: frontLocal, alt: 'Huntmaster of the Fells // Ravager of the Fells front' },
+          ],
+        },
+      }),
+    );
+    const missingSetBack = auditBundleArt({
+      clientDir,
+      printedArtAliases: { ...aliases, [frontUri]: frontLocal, [backUri]: backLocal },
+      requireLocal: true,
+    });
+    expect(missingSetBack.ok).toBe(false);
+    expect(missingSetBack.issues).toContain(
+      'Missing DFC back-face art in dka: Huntmaster of the Fells (dka-140-huntmaster)',
+    );
+
+    writeFileSync(
+      join(clientDir, 'sets/dka/art.json'),
+      JSON.stringify({
+        formatVersion: 2,
+        art: {
+          'dka-140-huntmaster': [
+            { href: frontLocal, alt: 'Huntmaster of the Fells // Ravager of the Fells, front face' },
+            { href: backLocal, alt: 'Huntmaster of the Fells // Ravager of the Fells, back face' },
+          ],
+        },
+      }),
+    );
+    writeFileSync(
+      join(clientDir, 'client-build.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        files: [
+          { path: 'compiled-momir.json' },
+          { path: 'compiled-historical-decks.json' },
+          { path: OFFICIAL_TOKENS_URL },
+          { path: 'sets/momir/art/fixture-card.jpg' },
+          { path: 'sets/momir/art/avatar.jpg' },
+          { path: 'sets/tokens/art/fixture-bird.jpg' },
+          { path: 'sets/index.json' },
+          { path: 'sets/dka/set.json' },
+          { path: 'sets/dka/art.json' },
+          { path: frontLocal },
+          { path: backLocal },
+        ],
+      }),
+    );
+    const passed = assertBundleArtComplete({
+      clientDir,
+      printedArtAliases: { ...aliases, [frontUri]: frontLocal, [backUri]: backLocal },
+      requireLocal: true,
+    });
+    expect(passed.dslSets).toBe(1);
+  });
+
+  it('allows single-faced split/aftermath cards in Constructed inventories while still requiring back faces for true DFCs', () => {
+    const { clientDir, aliases } = makeFixtureBundle({});
+    const splitUri = 'https://cards.scryfall.io/art_crop/front/a/4/a4b32135-7061-4278-a01a-4fcbaadc9706.jpg';
+    const splitLocal = 'sets/akh-hou/art/split.jpg';
+    const dfcFrontUri =
+      'https://cards.scryfall.io/art_crop/front/c/c/cccccccc-cccc-cccc-cccc-cccccccccccc.jpg';
+    const dfcFrontLocal = 'sets/akh-hou/art/dfc-front.jpg';
+    mkdirSync(join(clientDir, 'sets/akh-hou/art'), { recursive: true });
+    writeFileSync(join(clientDir, splitLocal), 'jpg-bytes');
+    writeFileSync(join(clientDir, dfcFrontLocal), 'jpg-bytes');
+
+    writeFileSync(
+      join(clientDir, 'sets/index.json'),
+      JSON.stringify({
+        formatVersion: SET_INDEX_VERSION,
+        selected: 'akh-hou',
+        sets: [
+          {
+            stem: 'akh-hou',
+            code: 'AKH-HOU',
+            name: 'Amonkhet / Hour of Devastation',
+            what: 'fixture constructed bundle',
+            cardCount: 1,
+            reduced: true,
+            origin: 'official',
+            setUrl: 'sets/akh-hou/set.json',
+            nativeConstructedSetUrl: 'sets/akh-hou/native-constructed-set.json',
+            nativeConstructedInventoryUrl: 'sets/akh-hou/native-constructed-inventory.json',
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(clientDir, 'sets/akh-hou/native-constructed-set.json'),
+      JSON.stringify({
+        cards: [
+          {
+            id: 'akh-212',
+            name: 'Never // Return',
+            kind: 'sorcery',
+            rarity: 'rare',
+            set: { code: 'AKH', collectorNumber: 212 },
+            colors: ['B'],
+            supertypes: [],
+            subtypes: [],
+            keywords: [],
+            effects: [],
+            abilities: [],
+            costReduction: null,
+            manaCost: { generic: 1, W: 0, U: 0, B: 2, R: 0, G: 0, hasX: false },
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(clientDir, 'sets/akh-hou/native-constructed-inventory.json'),
+      JSON.stringify({
+        formats: [
+          {
+            decks: [
+              {
+                cards: [
+                  {
+                    name: 'Never // Return',
+                    art: { images: [{ face: null, uris: { art_crop: splitUri } }] },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(clientDir, 'client-build.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        files: [
+          { path: 'compiled-momir.json' },
+          { path: OFFICIAL_TOKENS_URL },
+          { path: 'sets/momir/art/fixture-card.jpg' },
+          { path: 'sets/momir/art/avatar.jpg' },
+          { path: 'sets/tokens/art/fixture-bird.jpg' },
+          { path: 'sets/index.json' },
+          { path: 'sets/akh-hou/native-constructed-set.json' },
+          { path: 'sets/akh-hou/native-constructed-inventory.json' },
+          { path: splitLocal },
+        ],
+      }),
+    );
+
+    const splitOnly = auditBundleArt({
+      clientDir,
+      printedArtAliases: { ...aliases, [splitUri]: splitLocal },
+      requireLocal: true,
+    });
+    expect(splitOnly.ok).toBe(true);
+
+    writeFileSync(
+      join(clientDir, 'sets/akh-hou/native-constructed-inventory.json'),
+      JSON.stringify({
+        formats: [
+          {
+            decks: [
+              {
+                cards: [
+                  {
+                    name: 'Never // Return',
+                    art: { images: [{ face: null, uris: { art_crop: splitUri } }] },
+                  },
+                  {
+                    name: 'Huntmaster of the Fells',
+                    art: { images: [{ face: 0, uris: { art_crop: dfcFrontUri } }] },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const missingDfcBack = auditBundleArt({
+      clientDir,
+      printedArtAliases: { ...aliases, [splitUri]: splitLocal, [dfcFrontUri]: dfcFrontLocal },
+      requireLocal: true,
+    });
+    expect(missingDfcBack.ok).toBe(false);
+    expect(missingDfcBack.issues).toContain(
+      'Missing Constructed inventory DFC back-face art in akh-hou: Huntmaster of the Fells',
+    );
   });
 });

@@ -10,7 +10,6 @@ import {
   type CardKind,
 } from '@mtg/dsl';
 import { onlyObject } from '../continuous';
-import { placeCounters } from '../counters';
 import type { EffectExecution } from '../effects';
 import { opponentOf, type ObjectId, type PlayerId } from '../ids';
 import { characteristicsOf, controllerOf, hasCardType } from '../layers';
@@ -22,6 +21,12 @@ import { emit, playerOf, putObject, updatePlayer, withState, type Trace } from '
 import type { GameState } from '../state';
 import { cardMatchesCardFilter } from '../zone-filter';
 import { moveObject, putOnLibrary, shuffleLibrary, tryObject } from '../zones';
+import {
+  pauseLookTargetPlayerTop,
+  pauseLookTopPickSelect,
+  uninterruptibleResolutionError,
+} from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function searchableLibrary(state: GameState, player: PlayerId): readonly ObjectId[] {
   const lib = playerOf(state, player).library;
@@ -522,180 +527,7 @@ export const pareto24aSearchLookExecution = {
 
   lookTopSelect: {
     recheck: 'untargeted' as const,
-    apply: (effect, ctx) => {
-      let current = ctx.trace;
-      const lookCount = Math.max(0, ctx.number(effect.count));
-      const chosenX =
-        effect.take === 'chosenX' || effect.maxManaValueFromChosenX === true
-          ? ctx.number({ kind: 'chosenX' })
-          : undefined;
-      const top = [...playerOf(current.state, ctx.controller).library.slice(0, lookCount)];
-
-      if (effect.revealAll === true && top.length > 0) {
-        current = emit(current, {
-          type: 'libraryCardsRevealed',
-          player: ctx.controller,
-          oids: top,
-        });
-      }
-
-      // Winding Way: choose creature or land based on which matches more in the window.
-      let primaryFilter = effect.filter;
-      if (effect.chooseCreatureOrLand === true) {
-        const creatureCount = top.filter(
-          (oid) => tryObject(current.state, oid)?.card.kind === 'creature',
-        ).length;
-        const landCount = top.filter((oid) => tryObject(current.state, oid)?.card.kind === 'land').length;
-        primaryFilter = { cardTypes: [creatureCount >= landCount ? 'creature' : 'land'] };
-      }
-
-      const maxTake =
-        effect.take === 'any'
-          ? top.length
-          : effect.take === 'chosenX'
-            ? Math.max(0, chosenX ?? 0)
-            : effect.take;
-
-      const primaryCandidates = top.filter((oid) => {
-        const obj = tryObject(current.state, oid);
-        if (obj === undefined) return false;
-        if (!cardMatchesCardFilter(obj.card, ctx.controller, primaryFilter)) return false;
-        if (
-          effect.maxManaValueFromChosenX === true &&
-          chosenX !== undefined &&
-          cardManaValue(obj.card) > chosenX
-        ) {
-          return false;
-        }
-        return true;
-      });
-      primaryCandidates.sort((a, b) => {
-        const ca = tryObject(current.state, a)?.card;
-        const cb = tryObject(current.state, b)?.card;
-        return (cb ? cardScore(cb) : 0) - (ca ? cardScore(ca) : 0);
-      });
-
-      const primaryChosen = primaryCandidates.slice(0, maxTake);
-      const takenSet = new Set<ObjectId>(primaryChosen);
-
-      let secondaryChosen: ObjectId | undefined;
-      if (effect.secondFilter !== undefined) {
-        const secondaryCandidates = top.filter((oid) => {
-          if (takenSet.has(oid)) return false;
-          const obj = tryObject(current.state, oid);
-          return obj !== undefined && cardMatchesCardFilter(obj.card, ctx.controller, effect.secondFilter!);
-        });
-        secondaryCandidates.sort((a, b) => {
-          const ca = tryObject(current.state, a)?.card;
-          const cb = tryObject(current.state, b)?.card;
-          return (cb ? cardScore(cb) : 0) - (ca ? cardScore(ca) : 0);
-        });
-        secondaryChosen = secondaryCandidates[0];
-        if (secondaryChosen !== undefined) takenSet.add(secondaryChosen);
-      }
-
-      if (effect.revealChosen === true && takenSet.size > 0) {
-        current = emit(current, {
-          type: 'libraryCardsRevealed',
-          player: ctx.controller,
-          oids: [...takenSet],
-        });
-      }
-
-      for (const oid of primaryChosen) {
-        const cardBefore = tryObject(current.state, oid)?.card;
-        if (effect.destination === 'top') {
-          current = putCardOnTopAt(current, ctx.controller, oid, 0);
-        } else {
-          current = moveSearchedCard(current, oid, effect.destination, ctx.controller);
-          if (
-            effect.bonusIfPutMvAtMost !== undefined &&
-            cardBefore !== undefined &&
-            cardManaValue(cardBefore) <= effect.bonusIfPutMvAtMost.maxMv &&
-            tryObject(current.state, oid)?.zone === 'battlefield'
-          ) {
-            current = placeCounters(
-              current,
-              oid,
-              'plusOnePlusOne',
-              effect.bonusIfPutMvAtMost.plusOneCounters,
-              ctx.controller,
-            );
-          }
-        }
-      }
-
-      if (secondaryChosen !== undefined) {
-        const secondDest = effect.secondDestination ?? effect.destination;
-        if (secondDest === 'top') {
-          current = putCardOnTopAt(current, ctx.controller, secondaryChosen, 0);
-        } else {
-          current = moveSearchedCard(current, secondaryChosen, secondDest, ctx.controller);
-        }
-      }
-
-      // Planar Genesis fallback: if no land put onto battlefield, put a card into hand.
-      if (takenSet.size === 0 && effect.fallbackPutAnyToHand === true && top.length > 0) {
-        const sorted = [...top].sort((a, b) => {
-          const ca = tryObject(current.state, a)?.card;
-          const cb = tryObject(current.state, b)?.card;
-          return (cb ? cardScore(cb) : 0) - (ca ? cardScore(ca) : 0);
-        });
-        const best = sorted[0];
-        if (best !== undefined) {
-          takenSet.add(best);
-          current = moveObject(current, best, 'hand', { controller: ctx.controller });
-        }
-      }
-
-      // Rosecot Knight fallback: if none taken, put a +1/+1 counter on source creature.
-      if (takenSet.size === 0 && effect.fallbackCounterOnSelf === true) {
-        if (tryObject(current.state, ctx.sourceOid)?.zone === 'battlefield') {
-          current = placeCounters(current, ctx.sourceOid, 'plusOnePlusOne', 1, ctx.controller);
-        }
-      }
-
-      const restOids = top.filter((oid) => !takenSet.has(oid));
-      if (effect.rest === 'shuffle') {
-        current = shuffleLibrary(current, ctx.controller);
-      } else if (effect.rest === 'graveyard') {
-        for (const oid of restOids) {
-          if (tryObject(current.state, oid)?.zone === 'library') {
-            current = moveObject(current, oid, 'graveyard');
-          }
-        }
-      } else if (effect.rest === 'hand') {
-        for (const oid of restOids) {
-          if (tryObject(current.state, oid)?.zone === 'library') {
-            current = moveObject(current, oid, 'hand', { controller: ctx.controller });
-          }
-        }
-      } else if (effect.rest === 'bottom' || effect.rest === 'randomBottom') {
-        for (const oid of restOids) {
-          if (tryObject(current.state, oid)?.zone === 'library') {
-            current = putOnLibrary(current, oid, 'bottom');
-          }
-        }
-      }
-      // effect.rest === 'top' leaves remaining cards on top of library.
-
-      if (
-        effect.winIfCountAtLeastLibrary === true &&
-        lookCount >= playerOf(current.state, ctx.controller).library.length
-      ) {
-        current = withState(current, {
-          ...current.state,
-          result: {
-            winner: ctx.controller,
-            loser: opponentOf(ctx.controller),
-            reason: 'spellOrAbility',
-            endedOnTurn: current.state.turn.number,
-          },
-        });
-      }
-
-      return current;
-    },
+    apply: uninterruptibleResolutionError('lookTopSelect'),
   },
 
   lookTopSplitZones: {
@@ -781,88 +613,7 @@ export const pareto24aSearchLookExecution = {
 
   lookTargetPlayerTopLibrary: {
     recheck: 'printedMode' as const,
-    apply: (effect, ctx) => {
-      if (ctx.target?.kind !== 'player') return ctx.trace;
-      const targetPlayer = ctx.target.player;
-      let current = ctx.trace;
-      const count = Math.max(0, ctx.number(effect.count));
-      const top = [...playerOf(current.state, targetPlayer).library.slice(0, count)];
-      if (top.length === 0) return current;
-
-      const isOpponent = targetPlayer !== ctx.controller;
-      switch (effect.action) {
-        case 'mayGraveyard': {
-          const oid = top[0]!;
-          const card = tryObject(current.state, oid)?.card;
-          if (card !== undefined && isOpponent && cardScore(card) >= 2) {
-            current = moveObject(current, oid, 'graveyard');
-          }
-          return current;
-        }
-        case 'mayBottom': {
-          const oid = top[0]!;
-          const card = tryObject(current.state, oid)?.card;
-          if (card !== undefined && isOpponent && cardScore(card) >= 2) {
-            current = putOnLibrary(current, oid, 'bottom');
-          }
-          return current;
-        }
-        case 'oneGraveyardRestTop': {
-          const sorted = [...top].sort((a, b) => {
-            const ca = tryObject(current.state, a)?.card;
-            const cb = tryObject(current.state, b)?.card;
-            return (cb ? cardScore(cb) : 0) - (ca ? cardScore(ca) : 0);
-          });
-          const toMill = isOpponent ? sorted[0] : sorted[sorted.length - 1];
-          if (toMill !== undefined) {
-            current = moveObject(current, toMill, 'graveyard');
-          }
-          return current;
-        }
-        case 'exileAnyRestTop': {
-          if (isOpponent) {
-            for (const oid of top) {
-              const card = tryObject(current.state, oid)?.card;
-              if (card !== undefined && cardScore(card) >= 2) {
-                current = moveObject(current, oid, 'exile');
-              }
-            }
-          }
-          return current;
-        }
-        case 'exileOneRestTop': {
-          const sorted = [...top].sort((a, b) => {
-            const ca = tryObject(current.state, a)?.card;
-            const cb = tryObject(current.state, b)?.card;
-            return (cb ? cardScore(cb) : 0) - (ca ? cardScore(ca) : 0);
-          });
-          const toExile = isOpponent ? sorted[0] : sorted[sorted.length - 1];
-          if (toExile !== undefined) {
-            current = moveObject(current, toExile, 'exile');
-          }
-          return current;
-        }
-        case 'reorderMayShuffle':
-        case 'mayShuffle': {
-          const topCard = tryObject(current.state, top[0]!)?.card;
-          if (topCard !== undefined && isOpponent && cardScore(topCard) >= 3) {
-            current = shuffleLibrary(current, targetPlayer);
-          }
-          return current;
-        }
-        case 'bottomAnyRestTop': {
-          if (isOpponent) {
-            for (const oid of top) {
-              const card = tryObject(current.state, oid)?.card;
-              if (card !== undefined && cardScore(card) >= 2) {
-                current = putOnLibrary(current, oid, 'bottom');
-              }
-            }
-          }
-          return current;
-        }
-      }
-    },
+    apply: uninterruptibleResolutionError('lookTargetPlayerTopLibrary'),
   },
 
   lookTopOneBranch: {
@@ -904,4 +655,86 @@ export const pareto24aSearchLookExecution = {
   readonly lookTopSplitZones: EffectExecution<'lookTopSplitZones'>;
   readonly lookTargetPlayerTopLibrary: EffectExecution<'lookTargetPlayerTopLibrary'>;
   readonly lookTopOneBranch: EffectExecution<'lookTopOneBranch'>;
+};
+
+export const pareto24aSearchLookPause = {
+  lookTopSelect: (ctx) => {
+    const effect = ctx.step.effect;
+    if (effect.kind !== 'lookTopSelect') return 'continue';
+    const evalNumber =
+      ctx.number ?? ((amount: typeof effect.count) => (typeof amount === 'number' ? amount : 0));
+    const lookCount = Math.max(0, evalNumber(effect.count));
+    const chosenX =
+      effect.take === 'chosenX' || effect.maxManaValueFromChosenX === true
+        ? Math.max(0, ctx.x ?? 0)
+        : undefined;
+    const top = [...playerOf(ctx.current.state, ctx.controller).library.slice(0, lookCount)];
+    const maxTake =
+      effect.take === 'any'
+        ? top.length
+        : effect.take === 'chosenX'
+          ? Math.max(0, chosenX ?? 0)
+          : effect.take;
+    const optional =
+      effect.optional === true ||
+      effect.take === 'any' ||
+      effect.take === 'chosenX' ||
+      (effect.printedClause !== undefined
+        ? /\b(?:you may|up to)\b/iu.test(effect.printedClause)
+        : Object.keys(effect.filter).length > 0);
+    const candidates = top.filter((oid) => {
+      const obj = tryObject(ctx.current.state, oid);
+      if (obj === undefined) return false;
+      if (!cardMatchesCardFilter(obj.card, ctx.controller, effect.filter)) return false;
+      if (
+        effect.maxManaValueFromChosenX === true &&
+        chosenX !== undefined &&
+        cardManaValue(obj.card) > chosenX
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const secondCandidates =
+      effect.secondFilter === undefined
+        ? undefined
+        : top.filter((oid) => {
+            const obj = tryObject(ctx.current.state, oid);
+            return obj !== undefined && cardMatchesCardFilter(obj.card, ctx.controller, effect.secondFilter!);
+          });
+    return pauseLookTopPickSelect(ctx, {
+      top,
+      candidates,
+      maxTake,
+      optional,
+      destination: effect.destination,
+      rest: effect.rest,
+      ...(effect.revealAll === true ? { revealAll: true as const } : {}),
+      ...(effect.revealChosen === true ? { revealChosen: true as const } : {}),
+      ...(effect.chooseCreatureOrLand === true ? { chooseCreatureOrLand: true as const } : {}),
+      ...(secondCandidates === undefined ? {} : { secondCandidates }),
+      ...(effect.secondDestination === undefined ? {} : { secondDestination: effect.secondDestination }),
+      ...(effect.bonusIfPutMvAtMost === undefined ? {} : { bonusIfPutMvAtMost: effect.bonusIfPutMvAtMost }),
+      ...(effect.fallbackCounterOnSelf === true ? { fallbackCounterOnSelf: true as const } : {}),
+      ...(effect.fallbackPutAnyToHand === true ? { fallbackPutAnyToHand: true as const } : {}),
+      ...(effect.winIfCountAtLeastLibrary === true
+        ? { winIfCountAtLeastLibrary: true as const, lookCountForWinCheck: lookCount }
+        : {}),
+    });
+  },
+
+  lookTargetPlayerTopLibrary: (ctx) => {
+    const effect = ctx.step.effect;
+    if (effect.kind !== 'lookTargetPlayerTopLibrary') return 'continue';
+    if (ctx.step.target?.kind !== 'player') return 'continue';
+    const targetPlayer = ctx.step.target.player;
+    const evalNumber =
+      ctx.number ?? ((amount: typeof effect.count) => (typeof amount === 'number' ? amount : 0));
+    const count = Math.max(0, evalNumber(effect.count));
+    const top = [...playerOf(ctx.current.state, targetPlayer).library.slice(0, count)];
+    return pauseLookTargetPlayerTop(ctx, targetPlayer, effect.action, top);
+  },
+} satisfies {
+  readonly lookTopSelect: ResolutionPause;
+  readonly lookTargetPlayerTopLibrary: ResolutionPause;
 };

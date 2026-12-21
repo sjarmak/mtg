@@ -143,6 +143,12 @@ describe('Pareto 33A kernel: Classic Standard unlocks, Traps, alt-cost & activat
     );
     expect(act).toBeDefined();
     res = passUntilEmpty(apply(res, act!));
+    expect(res.state.turn.awaiting).toBe('resolutionChoice');
+    const sfmPick = legalActions(res.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('hand:'),
+    );
+    expect(sfmPick).toBeDefined();
+    res = passUntilEmpty(apply(res, sfmPick!));
     expect(
       res.state.battlefield.some(
         (oid) => lookupObject(res.state.objects, oid)?.card.name === 'Batterskull Test',
@@ -772,6 +778,12 @@ describe('Pareto 33A kernel: Classic Standard unlocks, Traps, alt-cost & activat
       (a) => a.type === 'activateAbility' && a.oid === mayaelOid,
     );
     mayaelRes = passUntilEmpty(apply(mayaelRes, mayaelAct!));
+    expect(mayaelRes.state.turn.awaiting).toBe('resolutionChoice');
+    const mayaelPick = legalActions(mayaelRes.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('bf:'),
+    );
+    expect(mayaelPick).toBeDefined();
+    mayaelRes = passUntilEmpty(apply(mayaelRes, mayaelPick!));
     expect(
       mayaelRes.state.battlefield.some(
         (oid) => lookupObject(mayaelRes.state.objects, oid)?.card.name === 'Behemoth',
@@ -831,6 +843,12 @@ describe('Pareto 33A kernel: Classic Standard unlocks, Traps, alt-cost & activat
     const pbOid = oidOf(pbRes.state, 'Planebound Accomplice');
     const pbAct = legalActions(pbRes.state).find((a) => a.type === 'activateAbility' && a.oid === pbOid);
     pbRes = passUntilEmpty(apply(pbRes, pbAct!));
+    expect(pbRes.state.turn.awaiting).toBe('resolutionChoice');
+    const pbPick = legalActions(pbRes.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('hand:'),
+    );
+    expect(pbPick).toBeDefined();
+    pbRes = passUntilEmpty(apply(pbRes, pbPick!));
     expect(
       pbRes.state.battlefield.some(
         (oid) => lookupObject(pbRes.state.objects, oid)?.card.name === 'Test Walker',
@@ -1058,6 +1076,15 @@ describe('Pareto 33A kernel: Classic Standard unlocks, Traps, alt-cost & activat
       (a) => a.type === 'activateAbility' && a.oid === witchOid,
     );
     witchRes = passUntilEmpty(apply(witchRes, witchAct!));
+    expect(witchRes.state.turn.awaiting).toBe('resolutionChoice');
+    const bombPick = legalActions(witchRes.state).find(
+      (a) =>
+        a.type === 'answerResolutionChoice' &&
+        a.option.startsWith('exile:') &&
+        lookupObject(witchRes.state.objects, a.option.slice(6))?.card.name === 'Bomb',
+    );
+    expect(bombPick).toBeDefined();
+    witchRes = passUntilEmpty(apply(witchRes, bombPick!));
     expect(
       witchRes.state.exile.some((oid) => lookupObject(witchRes.state.objects, oid)?.card.name === 'Bomb'),
     ).toBe(true);

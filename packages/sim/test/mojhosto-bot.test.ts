@@ -15,9 +15,7 @@ import {
 import { greedyBot, STRONG_BOT_CONFIG, strongBot } from '../src';
 import type { Action } from '@mtg/kernel';
 
-const MOMIR_DECK: readonly Card[] = BASIC_LANDS.flatMap((land) =>
-  Array.from({ length: 12 }, () => land),
-);
+const MOMIR_DECK: readonly Card[] = BASIC_LANDS.flatMap((land) => Array.from({ length: 12 }, () => land));
 
 function makeCreature(name: string, mv: number, power: number, toughness: number): Card {
   return parseCard({
@@ -185,7 +183,10 @@ describe('MoJho and MoJhoSto bot policies', () => {
     for (let guard = 0; guard < 150; guard += 1) {
       const pending = session.pending!;
       if (pending.kind === 'mulligan') {
-        session = chooseAction(session, pending.options.find((o) => o.type === 'keepHand')!);
+        session = chooseAction(
+          session,
+          pending.options.find((o) => o.type === 'keepHand')!,
+        );
         continue;
       }
       const p0Lands = session.state.battlefield.filter(
@@ -199,7 +200,10 @@ describe('MoJho and MoJhoSto bot policies', () => {
         }
         if (p0Lands >= 3 && session.state.turn.step === 'precombatMain') break;
       }
-      session = chooseAction(session, pending.options.find((o) => o.type === 'passPriority') ?? pending.options[0]!);
+      session = chooseAction(
+        session,
+        pending.options.find((o) => o.type === 'passPriority') ?? pending.options[0]!,
+      );
     }
     const jhoiraOpt = session.pending!.options.find((o) => o.type === 'activateJhoira')!;
     session = chooseAction(session, jhoiraOpt);

@@ -553,8 +553,12 @@ export const pareto28aCloseLimitedFamily = [
   defineEffectKind({
     schema: z.strictObject({
       kind: z.literal('addOneManaOfAnyTypeLandProduced'),
+      printedControllerPhrase: z.literal('itsController').optional(),
     }),
-    render: () => 'That player adds one mana of any type that land produced.',
+    render: (effect) =>
+      effect.printedControllerPhrase === 'itsController'
+        ? 'Its controller adds one mana of any type that land produced.'
+        : 'That player adds one mana of any type that land produced.',
     rules: { generatableTargets: [], checkParams: noParams },
     listings: { mana: true },
     capability: { harmfulness: 'beneficial', targetScoring: 'mana' },

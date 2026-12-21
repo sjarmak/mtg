@@ -39,6 +39,8 @@ import {
   tryObject,
   updateObject,
 } from '../zones';
+import { pausePutHandCardOntoBattlefield, uninterruptibleResolutionError } from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function makeDamage(
   sourceOid: ObjectId,
@@ -603,25 +605,7 @@ export const domMechanicsExecution = {
   },
   putCardFromHandOntoBattlefield: {
     recheck: 'untargeted',
-    apply: (effect, ctx) => {
-      const hand = playerOf(ctx.trace.state, ctx.controller).hand;
-      const matching = selectPrintedByCardFilter(ctx.trace.state, hand, effect.filter).filter((oid) => {
-        const obj = tryObject(ctx.trace.state, oid);
-        return obj !== undefined && isPermanentCard(obj.card);
-      });
-      if (matching.length === 0) return ctx.trace;
-      // Pick highest mana value permanent card from hand for deterministic bot/engine execution.
-      let best = matching[0]!;
-      let bestMv = cardManaValue(tryObject(ctx.trace.state, best)!.card);
-      for (const oid of matching.slice(1)) {
-        const mv = cardManaValue(tryObject(ctx.trace.state, oid)!.card);
-        if (mv > bestMv) {
-          best = oid;
-          bestMv = mv;
-        }
-      }
-      return moveObject(ctx.trace, best, 'battlefield', { controller: ctx.controller });
-    },
+    apply: uninterruptibleResolutionError('putCardFromHandOntoBattlefield'),
   },
   discardUnlessExileFromGraveyard: {
     recheck: 'untargeted',
@@ -1026,3 +1010,23 @@ export const domMechanicsExecution = {
   readonly putCountersOnOpponentsNonenchantments: EffectExecution<'putCountersOnOpponentsNonenchantments'>;
   readonly destroyRandomOpponentPermanentWithCounter: EffectExecution<'destroyRandomOpponentPermanentWithCounter'>;
 };
+
+export const domMechanicsPause = {
+  putCardFromHandOntoBattlefield: (ctx) => {
+    if (ctx.step.effect.kind !== 'putCardFromHandOntoBattlefield') return 'continue';
+    const hand = playerOf(ctx.current.state, ctx.controller).hand;
+    const matching = selectPrintedByCardFilter(ctx.current.state, hand, ctx.step.effect.filter).filter(
+      (oid) => {
+        const obj = tryObject(ctx.current.state, oid);
+        return obj !== undefined && isPermanentCard(obj.card);
+      },
+    );
+    const optional = ctx.step.effect.optional === true;
+    return pausePutHandCardOntoBattlefield(ctx, matching, {
+      optional,
+      prompt: optional
+        ? 'You may put a matching card from your hand onto the battlefield'
+        : 'Choose a matching card from your hand to put onto the battlefield',
+    });
+  },
+} satisfies { readonly putCardFromHandOntoBattlefield: ResolutionPause };

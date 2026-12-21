@@ -143,7 +143,9 @@ describe('Goblin Battle Jester', () => {
       settled = apply(settled, { type: 'passPriority', player: decision.player });
     }
     expect(
-      settled.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject === target),
+      settled.state.turnCombatRules.some(
+        (candidate) => 'subject' in candidate && candidate.subject === target,
+      ),
     ).toBe(false);
   });
 });
@@ -206,7 +208,9 @@ describe('Predatory Rampage', () => {
       current.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject === late),
     ).toBe(false);
     expect(
-      current.state.turnCombatRules.some((candidate) => 'subject' in candidate && candidate.subject !== opposing),
+      current.state.turnCombatRules.some(
+        (candidate) => 'subject' in candidate && candidate.subject !== opposing,
+      ),
     ).toBe(false);
 
     const startedOn = current.state.turn.number;

@@ -2106,6 +2106,7 @@ const BASE_EFFECT_RULES: Omit<EffectRulesTable, FamilyEffectKind> = {
                       effect.target.kind === 'targetCreature' ||
                       effect.target.kind === 'targetCreatureYouControl' ||
                       effect.target.kind === 'targetCreatureYouDontControl' ||
+                      effect.target.kind === 'targetPermanentYouControl' ||
                       effect.target.kind === 'targetArtifactOrEnchantment' ||
                       effect.target.kind === 'targetCardInAGraveyard'
                     )
@@ -3805,6 +3806,13 @@ export function effectUsesChosenX(effect: unknown): boolean {
     if ('kind' in value && value.kind === 'banefireVariableDamage') return true;
     if (
       'kind' in value &&
+      value.kind === 'wave21CommanderAction' &&
+      'mode' in value &&
+      (value.mode === 'drawXThenDiscardUnlessSacrifice' || value.mode === 'exileTopXOpponentLibraryPlayFree')
+    )
+      return true;
+    if (
+      'kind' in value &&
       value.kind === 'putTargetsOnTopOfOwnersLibraries' &&
       'beneathTopX' in value &&
       value.beneathTopX === true
@@ -5218,7 +5226,15 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
     effect.kind === 'swordBlinkAndRampBasicLand' ||
     (effect as Effect).kind === 'reanimateWithRiders' ||
     (effect as Effect).kind === 'exileFromGraveyardAdvanced' ||
-    (effect as Effect).kind === 'shuffleGraveyardCardsIntoLibrary';
+    (effect as Effect).kind === 'shuffleGraveyardCardsIntoLibrary' ||
+    (effect as Effect).kind === 'pareto40cSpellAndTriggerActions' ||
+    (effect as Effect).kind === 'wave21CommanderAction' ||
+    (effect as Effect).kind === 'pareto42CreatureAndTriggerAction' ||
+    (effect as Effect).kind === 'pareto42SpellAndRemovalAction' ||
+    (effect as Effect).kind === 'wave22CommanderAction' ||
+    (effect as Effect).kind === 'wave22LegacyAction' ||
+    (effect as Effect).kind === 'pareto43bCommanderWave4Action' ||
+    (effect as Effect).kind === 'pareto43aDgmLegacyAction';
   if (count !== null && !countKindIsLegal) {
     found.push(
       violation(
@@ -5290,7 +5306,8 @@ export function checkTargetCardinality(effect: TargetedEffect, path: string): Vi
       effect.target.kind === 'targetCreature') ||
     ((effect.kind === 'striveTargetsBecomeCopyOfChosenCreatureUntilEndOfTurn' ||
       effect.kind === 'striveCreateHasteTokenCopiesExileAtEndStep') &&
-      effect.target.kind === 'targetCreatureYouControl');
+      effect.target.kind === 'targetCreatureYouControl') ||
+    (effect as Effect).kind === 'pareto40cSpellAndTriggerActions';
   if (anyNumber && !anyNumberKindIsLegal) {
     found.push(
       violation(
@@ -5560,6 +5577,7 @@ const SCOPES_LEGAL_ON = {
   grantFlashbackUntilEndOfTurn: ['yourGraveyardInstantOrSorcery'],
   transformCreatureUntilEndOfTurn: ['creaturesThatPlayerControls'],
   eldraziGrantProtectionFromEachColor: ['permanentsYouControl'],
+  pareto43aDgmLegacyAction: ['permanentsYouControl'],
 } as const satisfies Readonly<Record<ScopedEffectKind, readonly EffectScope[]>>;
 
 /**
@@ -5652,6 +5670,7 @@ const UNSCOPED_MAY_NAME_A_PLAYER: Readonly<Record<ScopedEffectKind, boolean>> = 
   grantFlashbackUntilEndOfTurn: false,
   transformCreatureUntilEndOfTurn: false,
   eldraziGrantProtectionFromEachColor: false,
+  pareto43aDgmLegacyAction: true,
   preventNextDamage: true,
 };
 
@@ -5810,6 +5829,7 @@ export function checkEffectScope(
     return [];
   }
   if (effect.kind === 'preventNextDamage' && effect.scope === undefined) return [];
+  if (effect.kind === 'pareto43aDgmLegacyAction' && effect.scope === undefined) return [];
   if (!isScopedEffect(effect)) return [];
   const resolvesToPlayer =
     targetKindNamesAPlayer(effect.target.kind) ||

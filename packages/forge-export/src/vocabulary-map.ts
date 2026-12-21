@@ -478,6 +478,7 @@ export const FORGE_VALID_TARGETS: Readonly<Record<TargetKind, string | null>> = 
   targetPermanentYouDontControl: 'Permanent.YouDontCtrl',
   targetPermanentTriggeringPlayerControls: 'Permanent.ControlledBy TriggeredPlayer',
   targetExiledCardYouOwn: 'Card.Exiled+YouOwn',
+  targetExiledCardWithSource: 'Card.ExiledWithSource',
   targetNonlandPermanentOpponentControls: 'Permanent.nonLand+OppCtrl',
   // Rite of Undoing attests the wider multiplayer-safe controller qualifier:
   // `ValidTgts$ Permanent.YouDontCtrl+nonLand`.
@@ -686,9 +687,13 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
     ];
   }
   if (event.kind === 'hauntedCreatureDies') return null;
+  if (event.kind === 'selfHasCountersAtLeast') return null;
   if (event.kind === 'explores') return null;
   if (event.kind === 'draws') return null;
   if (event.kind === 'becomesMonarch') return null;
+  if (event.kind === 'dayBecomesNightOrNightBecomesDay') return null;
+  if (event.kind === 'facedDilemma') return null;
+  if (event.kind === 'controlledChosenTypeEntersOrAttacks') return null;
   if (event.kind === 'ringTemptsYou') return null;
   if (event.kind === 'chooseRingBearer') return null;
   if (event.kind === 'selfHasNoCounters') return null;
@@ -818,7 +823,7 @@ export function forgeStructuredTrigger(event: StructuredTrigger): readonly Forge
     ];
   }
   if (event.kind === 'scry') return null;
-  if (event.subject.orEnchanted === true) return null;
+  if (event.subject.orEnchanted === true || event.subject.chosenCreatureType === true) return null;
   const cast = event.kind === 'casts';
   const members = forgeFilteredTargets(cast ? 'Card' : 'Permanent', event.subject.filter, 'base');
   if (!members) return null;
@@ -917,6 +922,11 @@ export const FORGE_TRIGGER_MODES: Readonly<Record<NamedTriggerCondition, readonl
   equippedCreatureDies: null,
   selfBecomesMonstrous: [
     ['Mode', 'BecomeMonstrous'],
+    ['ValidCard', 'Card.Self'],
+    ['TriggerZones', 'Battlefield'],
+  ],
+  selfMutates: [
+    ['Mode', 'Mutates'],
     ['ValidCard', 'Card.Self'],
     ['TriggerZones', 'Battlefield'],
   ],
@@ -1820,7 +1830,9 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   blood: ['BLOOD'],
   stun: null,
   flying: ['Flying'],
+  reach: ['Reach'],
   trample: ['Trample'],
+  vigilance: ['Vigilance'],
   cage: ['CAGE'],
   plague: ['PLAGUE'],
   fury: ['FURY'],
@@ -1836,6 +1848,10 @@ export const FORGE_COUNTER_TYPES: Readonly<Record<CounterKind, readonly [string,
   indestructible: ['INDESTRUCTIBLE'],
   shadow: ['SHADOW'],
   spore: ['SPORE'],
+  story: ['STORY'],
+  suspect: null,
+  page: ['PAGE'],
+  bribery: ['BRIBERY'],
 };
 
 /** Optional Forge AI hint for a chosen counter bearer, indexed by counter semantics. */

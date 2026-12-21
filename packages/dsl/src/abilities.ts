@@ -183,15 +183,20 @@ export const ActivationCostReductionSchema = z
     forEach: FilteredCountSchema.optional(),
     /** CR 602.2b: equip/activation costs less if it targets a colorless creature (Ghostfire Blade). */
     ifTargetsColorlessCreature: z.literal(true).optional(),
+    /** CR 602.2b: activation costs less if it targets two creatures you control (Wayta, Trainer Prodigy). */
+    ifTargetsTwoCreaturesYouControl: z.literal(true).optional(),
   })
   .refine(
     (reduction) =>
-      [reduction.condition, reduction.forEach, reduction.ifTargetsColorlessCreature].filter(
-        (v) => v !== undefined,
-      ).length === 1,
+      [
+        reduction.condition,
+        reduction.forEach,
+        reduction.ifTargetsColorlessCreature,
+        reduction.ifTargetsTwoCreaturesYouControl,
+      ].filter((v) => v !== undefined).length === 1,
     {
       message:
-        'an activation cost reduction names exactly one of condition, forEach, and ifTargetsColorlessCreature',
+        'an activation cost reduction names exactly one of condition, forEach, ifTargetsColorlessCreature, and ifTargetsTwoCreaturesYouControl',
     },
   );
 
@@ -257,6 +262,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
           'thisAura',
           'thisLand',
           'cardNameBeforeComma',
+          'cardNameFirstWord',
         ])
         .optional(),
       effects: z.array(CardEffectSchema).max(3),
@@ -325,6 +331,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       castFromGraveyard: z.literal(true).optional(),
       /** CR 205.3m: matches cast spells that have this permanent's chosen creature type. */
       castOfChosenCreatureType: z.literal(true).optional(),
+      /** CR 205.3m: matches cast spells that have the specified subtype (e.g. Diregraf Colossus). */
+      castSpellSubtype: z.string().regex(SUBTYPE_PATTERN).optional(),
       /** Filter for `opponentDealtDamageByControlledSource`: matching colors and source kinds. */
       damageSourceFilter: z
         .strictObject({
@@ -367,6 +375,8 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       enchantedControllerDrawStepAdditionalDraw: z.literal(true).optional(),
       /** Engine-only opponent-only refinement of each-player upkeep. */
       triggeringPlayerIsOpponent: z.literal(true).optional(),
+      /** Engine-only chosen-player refinement of each-player upkeep. */
+      triggeringPlayerIsChosenPlayer: z.literal(true).optional(),
       tappedLandIsNonbasic: z.literal(true).optional(),
       tappedLandSubtype: BasicLandTypeSchema.optional(),
       printedAdditionalMana: z.literal(true).optional(),
@@ -375,7 +385,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       /** Desecration Demon's closed opponent-choice and conditional source update. */
       opponentMaySacrificeCreatureThenTapAndCounterSelf: z.literal(true).optional(),
       /** CR 113.6: an explicit exception to the battlefield ability default. */
-      triggerZone: z.literal('graveyard').optional(),
+      triggerZone: z.enum(['graveyard', 'commandOrBattlefield']).optional(),
       /**
        * Source-faithful modern Oracle reference for a creature, artifact, enchantment,
        * or Aura trigger whose ordinary template names its source. This changes
@@ -401,6 +411,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
           'cardNameBeforeComma',
           'cardNameBeforeCommaEnters',
           'cardNameWithoutAlchemyPrefix',
+          'cardNameFirstWord',
         ])
         .optional(),
       printedAbilityWord: z
@@ -517,7 +528,7 @@ function objectAbilitiesOver<M extends ZodType>(staticModification: M) {
       filter: StaticScopeFilterSchema.optional(),
       /** Engine-only source-faithful presentation for a self static on a creature. */
       printedSubjectReference: z
-        .enum(['thisCreature', 'thisArtifact', 'thisVehicle', 'cardNameBeforeComma'])
+        .enum(['thisCreature', 'thisArtifact', 'thisVehicle', 'cardNameBeforeComma', 'cardNameFirstWord'])
         .optional(),
       /** Hand-authored modern Oracle source reference for an in-hand replacement. */
       printedSourceReference: z.literal('thisCard').optional(),
@@ -583,6 +594,13 @@ export const TriggeredAbilitySchema = ObjectAbilityWithoutTriggeredGrantSchema.o
         code: 'custom',
         path: ['spellWasKicked'],
         message: 'spellWasKicked is legal only on youCastSpell',
+      });
+    }
+    if (ability.castSpellSubtype !== undefined && ability.condition !== 'youCastSpell') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['castSpellSubtype'],
+        message: 'castSpellSubtype is legal only on youCastSpell',
       });
     }
     if (
@@ -841,6 +859,8 @@ export const StaticPlayerRuleAbilitySchema = z
     ).optional(),
     /** Printed only on source cards whose filtered-flash line carries this reminder. */
     flashTimingReminder: z.literal(true).optional(),
+    /** Printed only when an existing rule omits its reminder text (e.g. Vivien, Monsters' Advocate). */
+    printedOmitReminder: z.literal(true).optional(),
     costIncrease: z.int().positive().optional(),
     /** Optional CR 611.2c condition gating when this static player rule applies. */
     enabledWhile: ConditionSchema.optional(),
@@ -1891,7 +1911,6 @@ export function payLifeCyclingAbility(life: number, omitReminder = false): Activ
 export function isCyclingAbility(ability: Ability): boolean {
   return (
     ability.kind === 'activated' &&
-    !ability.cost.mana.hasX &&
     canonicalJson(ability) ===
       canonicalJson(cyclingAbility(ability.cost.mana, ability.omitKeywordReminder === true))
   );

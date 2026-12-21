@@ -11,6 +11,7 @@ import {
   type SorceryCard,
 } from '@mtg/dsl';
 import {
+  attackDeclarationTriggers,
   beginTrace,
   controllerOf,
   createGame,
@@ -19,10 +20,15 @@ import {
   hasCardType,
   moveObject,
   pendingDecision,
+  publiclyIdentified,
+  putTriggersOnStack,
   reduce,
+  resolveTop,
   scenario,
+  seatEvent,
   shuffleLibrary,
   type GameState,
+  type ObjectId,
 } from '../src';
 import { counterStackEntry } from '../src/counter';
 import { beginTurn } from '../src/turn';
@@ -198,7 +204,9 @@ describe('wave 18i ZEN limited mechanics', () => {
           kind: 'triggered',
           condition: 'opponentShufflesLibrary',
           optional: true,
-          effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } }],
+          effects: [
+            { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } },
+          ],
         },
       ],
     }) as CreatureCard;
@@ -210,7 +218,9 @@ describe('wave 18i ZEN limited mechanics', () => {
       libraries: [[basicLand('w18-l0', 'U')], [basicLand('w18-l1a', 'R'), basicLand('w18-l1b', 'R')]],
     });
     const shuffled = shuffleLibrary(beginTrace(start.state), 1);
-    expect(shuffled.events.some((event) => event.type === 'libraryShuffled' && event.player === 1)).toBe(true);
+    expect(shuffled.events.some((event) => event.type === 'libraryShuffled' && event.player === 1)).toBe(
+      true,
+    );
     expect(controllerOf(shuffled.state, shuffled.state.battlefield[0]!)).toBe(0);
   });
 
@@ -283,5 +293,76 @@ describe('wave 18i ZEN limited mechanics', () => {
     expect(decision).not.toBeNull();
     const next = reduce(game.state, decision!.options[0]!);
     expect(next.state.turn.number).toBeGreaterThanOrEqual(0);
+  });
+
+  it('defendingPlayerRevealsTopIfLandToHand emits libraryTopRevealed for lands and nonlands alike', () => {
+    const guide = card({
+      id: 'w18-gg',
+      set: { code: 'W18', collectorNumber: 31 },
+      rarity: 'rare',
+      kind: 'creature',
+      name: 'Goblin Guide',
+      manaCost: mana({ R: 1 }),
+      colors: ['R'],
+      subtypes: ['Goblin', 'Scout'],
+      power: 2,
+      toughness: 2,
+      keywords: ['haste'],
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'selfAttacks',
+          effects: [{ kind: 'defendingPlayerRevealsTopIfLandToHand' }],
+        },
+      ],
+    }) as CreatureCard;
+    const island = basicLand('w18-gg-isl', 'U');
+    const bolt = card({
+      id: 'w18-gg-bolt',
+      set: { code: 'W18', collectorNumber: 32 },
+      rarity: 'common',
+      kind: 'instant',
+      name: 'Lightning Bolt',
+      manaCost: mana({ R: 1 }),
+      colors: ['R'],
+      effects: [{ kind: 'dealDamage', amount: 3, target: { kind: 'anyTarget' } }],
+    }) as InstantCard;
+
+    const triggerStack = (topCard: Card | null) => {
+      const start = scenario({
+        active: 0,
+        step: 'declareAttackers',
+        battlefield: [{ card: guide, controller: 0 }],
+        libraries: [[basicLand('w18-gg-p0', 'R')], topCard === null ? [] : [topCard]],
+      });
+      const guideOid = start.state.battlefield[0]!;
+      return putTriggersOnStack(
+        beginTrace(start.state),
+        attackDeclarationTriggers(start.state, 0, [{ oid: guideOid, defender: 1 }]),
+      );
+    };
+
+    const landTop = triggerStack(island);
+    const landOid = landTop.state.players[1].library[0] as ObjectId;
+    const landDone = resolveTop(landTop);
+    const landReveal = landDone.events.filter((event) => event.type === 'libraryTopRevealed');
+    expect(landReveal).toEqual([{ type: 'libraryTopRevealed', player: 1, oids: [landOid] }]);
+    expect(seatEvent(landReveal[0]!, 0, 'attacker', 0)).toEqual(landReveal[0]);
+    expect(publiclyIdentified(landReveal[0]!)).toEqual([landOid]);
+    expect(landDone.state.players[1].hand).toContain(landOid);
+    expect(landDone.state.players[1].library).toEqual([]);
+
+    const nonlandTop = triggerStack(bolt);
+    const nonlandOid = nonlandTop.state.players[1].library[0] as ObjectId;
+    const nonlandDone = resolveTop(nonlandTop);
+    const nonlandReveal = nonlandDone.events.filter((event) => event.type === 'libraryTopRevealed');
+    expect(nonlandReveal).toEqual([{ type: 'libraryTopRevealed', player: 1, oids: [nonlandOid] }]);
+    expect(seatEvent(nonlandReveal[0]!, 0, 'attacker', 0)).toEqual(nonlandReveal[0]);
+    expect(publiclyIdentified(nonlandReveal[0]!)).toEqual([nonlandOid]);
+    expect(nonlandDone.state.players[1].hand).toEqual([]);
+    expect(nonlandDone.state.players[1].library).toEqual([nonlandOid]);
+
+    const emptyDone = resolveTop(triggerStack(null));
+    expect(emptyDone.events.filter((event) => event.type === 'libraryTopRevealed')).toEqual([]);
   });
 });

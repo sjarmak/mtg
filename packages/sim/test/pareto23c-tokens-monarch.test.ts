@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BASIC_LANDS,
-  mana,
-  parseCard,
-  STANDARD_FOOD_TOKEN,
-  ZERO_MANA_COST,
-  type Card,
-} from '@mtg/dsl';
+import { BASIC_LANDS, mana, parseCard, STANDARD_FOOD_TOKEN, ZERO_MANA_COST, type Card } from '@mtg/dsl';
 import { type DeckList } from '@mtg/kernel';
 import { greedyBot, playSimGame } from '@mtg/sim';
 
@@ -105,7 +98,12 @@ const RETREAT_ENCHANTMENT: Card = parseCard({
         },
         {
           effects: [
-            { kind: 'putCountersAndGrantKeywordTeam', counter: 'plusOnePlusOne', count: 1, keyword: 'vigilance' },
+            {
+              kind: 'putCountersAndGrantKeywordTeam',
+              counter: 'plusOnePlusOne',
+              count: 1,
+              keyword: 'vigilance',
+            },
           ],
         },
       ],

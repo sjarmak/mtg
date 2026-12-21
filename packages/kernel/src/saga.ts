@@ -84,7 +84,10 @@ export function crossedChaptersForEvent(
 
 function isPendingChapterFor(trigger: PendingTrigger, oid: ObjectId, incarnation: number): boolean {
   if (trigger.sourceOid !== oid) return false;
-  if (trigger.sourceBattlefieldIncarnation !== undefined && trigger.sourceBattlefieldIncarnation !== incarnation) {
+  if (
+    trigger.sourceBattlefieldIncarnation !== undefined &&
+    trigger.sourceBattlefieldIncarnation !== incarnation
+  ) {
     return false;
   }
   const ability = trigger.sourceCard.abilities[trigger.index];
@@ -105,7 +108,10 @@ export function hasUnresolvedChapterAbility(trace: Trace, oid: ObjectId, scanned
 
   for (const entry of state.stack) {
     if (entry.ability === null || entry.ability.sourceOid !== oid) continue;
-    if (entry.sourceBattlefieldIncarnation !== undefined && entry.sourceBattlefieldIncarnation !== incarnation) {
+    if (
+      entry.sourceBattlefieldIncarnation !== undefined &&
+      entry.sourceBattlefieldIncarnation !== incarnation
+    ) {
       continue;
     }
     const sourceCard = entry.sourceCard ?? object.card;

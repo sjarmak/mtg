@@ -2,7 +2,7 @@
 import type { Card, KeywordAbility } from '@mtg/dsl';
 import type { Action } from './actions';
 import type { ObjectId, PlayerId } from './ids';
-import { controllerOf } from './layers';
+import { controllerOf, hasSubtype } from './layers';
 import { canPay, executePayment, planPayment } from './mana';
 import type { GameState } from './state';
 import { withState, type Trace } from './trace';
@@ -23,14 +23,21 @@ export function isNinjutsuStep(state: GameState): boolean {
   );
 }
 
-export function unblockedAttackersOf(state: GameState, player: PlayerId): readonly ObjectId[] {
+export function unblockedAttackersOf(
+  state: GameState,
+  player: PlayerId,
+  requiredSubtype?: string,
+): readonly ObjectId[] {
   if (!isNinjutsuStep(state) || state.combat === null || state.turn.active !== player) return [];
   return state.combat.attacks
     .filter((attack) => {
       const obj = tryObject(state, attack.oid);
       if (obj === undefined || obj.zone !== 'battlefield') return false;
       if (controllerOf(state, attack.oid) !== player) return false;
-      return !state.combat!.blocks.some((block) => block.attacker === attack.oid && block.blockers.length > 0);
+      if (requiredSubtype !== undefined && !hasSubtype(state, attack.oid, requiredSubtype)) return false;
+      return !state.combat!.blocks.some(
+        (block) => block.attacker === attack.oid && block.blockers.length > 0,
+      );
     })
     .map((attack) => attack.oid);
 }
@@ -50,8 +57,8 @@ export function activateNinjutsuError(
   }
   const ability = ninjutsuAbilityOf(object.card);
   if (ability === undefined) return 'this card has no ninjutsu';
-  if (!unblockedAttackersOf(state, player).includes(returnAttacker)) {
-    return 'that creature is not an unblocked attacker you control';
+  if (!unblockedAttackersOf(state, player, ability.subtype).includes(returnAttacker)) {
+    return 'that creature is not an eligible unblocked attacker you control';
   }
   return canPay(state, player, ability.cost) ? null : 'cannot pay the ninjutsu cost';
 }

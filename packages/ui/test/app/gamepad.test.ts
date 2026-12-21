@@ -33,7 +33,9 @@ function makeFakeElement(opts: {
     textContent: opts.textContent ?? null,
     scrollTop: 0,
     scrollLeft: 0,
-    ...(opts.scrollable === true ? { scrollHeight: 800, clientHeight: 200, scrollWidth: 400, clientWidth: 400 } : {}),
+    ...(opts.scrollable === true
+      ? { scrollHeight: 800, clientHeight: 200, scrollWidth: 400, clientWidth: 400 }
+      : {}),
     clicked: 0,
     focused: 0,
     getAttribute: (name: string) => attrs.get(name) ?? null,
@@ -116,7 +118,7 @@ describe('gamepad navigation helpers', () => {
       querySelectorAll: (selector: string) => {
         if (selector === '.mtg-work__scroll') return [scrollBox];
         if (selector === '.mtg-pass > button') return [passBtn];
-        if (selector.includes("Undo")) return [undoBtn];
+        if (selector.includes('Undo')) return [undoBtn];
         if (selector === 'button') return [passBtn, inspectBtn, undoBtn];
         if (selector.includes("data-slot='hand'")) return [focusedCard];
         if (selector.includes("data-seat='you'")) return [yourBfCard];
@@ -134,7 +136,12 @@ describe('gamepad navigation helpers', () => {
 
     const host: GamepadHostLike = {
       document: doc,
-      getComputedStyle: () => ({ display: 'block', visibility: 'visible', overflowY: 'auto', overflowX: 'hidden' }),
+      getComputedStyle: () => ({
+        display: 'block',
+        visibility: 'visible',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+      }),
       KeyboardEvent: class FakeKeyboardEvent {
         readonly key: string;
         constructor(_type: string, init?: { readonly key?: string }) {
@@ -195,7 +202,8 @@ describe('gamepad navigation helpers', () => {
       return createElement('div');
     }
 
-    const doc = (globalThis as unknown as { readonly document: { createElement(tag: string): HTMLElement } }).document;
+    const doc = (globalThis as unknown as { readonly document: { createElement(tag: string): HTMLElement } })
+      .document;
     const container = doc.createElement('div');
     const root = createRoot(container);
     act(() => {

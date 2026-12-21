@@ -5,8 +5,10 @@ import {
   isTriggeredManaAbility,
   manaValue,
   printedCardTypes,
+  type Color,
   type StructuredTrigger,
 } from '@mtg/dsl';
+import { eligibleBlockers } from './combat';
 import { counterCount, hasAnyCounter } from './continuous';
 import { isModifiedPermanent } from './attach';
 import { cardMatchesCardFilter } from './zone-filter';
@@ -26,6 +28,7 @@ import {
   triggerBearingPermanents,
 } from './layers';
 import { lookupObject } from './object-table';
+import { effectiveCardColors } from './families/wave21-kld-aer-helpers';
 import { roomDoorForAbilityIndex } from './pareto27b-triggers-split';
 import { staticPlayerRuleApplies } from './player-rules';
 import { crossedChaptersForEvent } from './saga';
@@ -174,10 +177,14 @@ function matchStructuredRule(
     return matching.map(() => ({ ...match, triggeringPlayer: event.player }));
   }
   if (rule.kind === 'attacksAndIsntBlocked') {
-    if (event.type !== 'blockersDeclared') return [];
+    const autoUnblocked =
+      event.type === 'stepBegan' && event.step === 'declareBlockers' && eligibleBlockers(state).length === 0;
+    if (event.type !== 'blockersDeclared' && !autoUnblocked) return [];
     const attacking = state.combat.attacks.find((a) => a.oid === oid);
     if (attacking === undefined) return [];
-    const isBlocked = event.blocks.some((b) => b.attacker === oid && b.blockers.length > 0);
+    const isBlocked =
+      event.type === 'blockersDeclared' &&
+      event.blocks.some((b) => b.attacker === oid && b.blockers.length > 0);
     if (isBlocked) return [];
     const defendingPlayer =
       typeof attacking.defender === 'number' ? attacking.defender : opponentOf(controller);
@@ -269,6 +276,11 @@ function matchStructuredRule(
       : [];
   }
   if (rule.kind === 'becomesTarget') {
+    if (rule.orSelfAttacks === true && event.type === 'attackersDeclared') {
+      return event.attacks.some((attack) => attack.oid === oid)
+        ? [{ ...match, triggeringCreature: oid }]
+        : [];
+    }
     if (rule.firstTimeEachTurn === true) {
       const inc = lookupObject(state.objects, oid)?.incarnation ?? 0;
       const onceKey = `${String(oid)}:${String(inc)}:${String(index)}`;
@@ -829,6 +841,47 @@ function matchStructuredRule(
     if (!controllerMatches(rule.controller, controller, event.player)) return [];
     return [{ ...match, triggeringPlayer: event.player }];
   }
+  if (rule.kind === 'dayBecomesNightOrNightBecomesDay') {
+    return event.type === 'dayNightChanged' ? [match] : [];
+  }
+  if (rule.kind === 'facedDilemma') {
+    if (event.type === 'triggerModeChosen') {
+      const entry = state.stack.find((item) => item.oid === event.oid);
+      return entry?.controller === controller ? [match] : [];
+    }
+    if (event.type === 'spellCast' && event.player === controller) {
+      const obj = lookupObject(state.objects, event.oid);
+      return obj?.card.modes !== undefined ? [match] : [];
+    }
+    return [];
+  }
+  if (rule.kind === 'controlledChosenTypeEntersOrAttacks') {
+    const chosenType = lookupObject(state.objects, oid)?.chosenCreatureType;
+    if (chosenType === undefined) return [];
+    if (event.type === 'permanentEntered') {
+      return controllerOf(state, event.oid) === controller &&
+        isCreatureObject(state, event.oid) &&
+        hasSubtype(state, event.oid, chosenType)
+        ? [
+            {
+              ...match,
+              triggeringCreature: event.oid,
+              triggeringCreatureIncarnation: lookupObject(state.objects, event.oid)?.incarnation ?? 0,
+            },
+          ]
+        : [];
+    }
+    if (event.type === 'attackersDeclared' && event.player === controller) {
+      return event.attacks
+        .filter((a) => isCreatureObject(state, a.oid) && hasSubtype(state, a.oid, chosenType))
+        .map((a) => ({
+          ...match,
+          triggeringCreature: a.oid,
+          triggeringCreatureIncarnation: lookupObject(state.objects, a.oid)?.incarnation ?? 0,
+        }));
+    }
+    return [];
+  }
   if (rule.kind === 'ringTemptsYou') {
     if (event.type !== 'ringTempted' || event.player !== controller) return [];
     if (rule.choseOtherThanSelf === true) {
@@ -845,6 +898,12 @@ function matchStructuredRule(
     const obj = lookupObject(state.objects, oid);
     if (obj?.zone !== 'battlefield') return [];
     return counterCount(obj.counters, rule.counter) === 0 ? [match] : [];
+  }
+  if (rule.kind === 'selfHasCountersAtLeast') {
+    if (event.type !== 'countersPlaced' || event.oid !== oid || event.counter !== rule.counter) return [];
+    const obj = lookupObject(state.objects, oid);
+    if (obj?.zone !== 'battlefield') return [];
+    return counterCount(obj.counters, rule.counter) >= rule.count ? [match] : [];
   }
   if (rule.kind === 'cardsExiledFromGraveyard') {
     return event.type === 'cardsExiledFromGraveyard' &&
@@ -927,13 +986,35 @@ function matchStructuredRule(
     const tappedOid = event.sourceOid;
     const tappedObj = lookupObject(state.objects, tappedOid);
     if (tappedObj?.zone !== 'battlefield') return [];
-    const { controller: relation, filter, orSubtypes } = rule.subject;
+    const { self, controller: relation, filter, orSubtypes } = rule.subject;
+    if (self === true && tappedOid !== oid) return [];
     if (!controllerMatches(relation, controller, event.player)) return [];
     const matchesOrSub =
       orSubtypes === undefined ||
       orSubtypes.length === 0 ||
       orSubtypes.some((s) => hasSubtype(state, tappedOid, s));
     if (!satisfiesTargetFilter(state, tappedOid, filter) || !matchesOrSub) return [];
+    if (rule.basicOnly === true && !characteristicsOf(state, tappedOid).supertypes.includes('basic')) {
+      return [];
+    }
+    if (
+      rule.chosenColorMana === true &&
+      lookupObject(state.objects, oid)?.chosenColors?.includes(event.color as Color) !== true
+    ) {
+      return [];
+    }
+    if (rule.sameNameAsLinkedExile === true) {
+      const sourceObj = lookupObject(state.objects, oid);
+      const tappedName = copiableValuesOf(state, tappedOid).name;
+      const hasLinked =
+        sourceObj?.linkedExile?.some((ref) => {
+          const exiled = lookupObject(state.objects, ref.oid);
+          return (
+            exiled?.zone === 'exile' && exiled.linkedExileId === ref.linkId && exiled.card.name === tappedName
+          );
+        }) ?? false;
+      if (!hasLinked) return [];
+    }
     return [
       {
         ...match,
@@ -1176,7 +1257,8 @@ function matchStructuredRule(
     const obj = lookupObject(state.objects, event.oid);
     if (obj === undefined || controllerOf(state, event.oid) !== controller) return [];
     const maxChapter =
-      obj.card.kind === 'enchantment' && obj.card.sagaChapters !== undefined
+      (obj.card.kind === 'enchantment' || (obj.card.kind === 'land' && obj.card.enchantment === true)) &&
+      obj.card.sagaChapters !== undefined
         ? Math.max(...obj.card.sagaChapters.flatMap((ch) => ch.chapters))
         : 0;
     if (maxChapter === 0 || counterCount(obj.counters, 'lore') < maxChapter) return [];
@@ -1297,7 +1379,7 @@ function matchStructuredRule(
     if (
       spellObj === undefined ||
       (spellObj.card.kind !== 'instant' && spellObj.card.kind !== 'sorcery') ||
-      !spellObj.card.colors.includes('W')
+      !effectiveCardColors(state, spellObj.card).includes('W')
     ) {
       return [];
     }
@@ -1661,6 +1743,17 @@ function matchStructuredRule(
     return [match];
   }
   if (
+    rule.kind === 'attacks' &&
+    rule.orSelfDies === true &&
+    rule.subject.self === true &&
+    event.type === 'zoneChanged' &&
+    event.from === 'battlefield' &&
+    event.to === 'graveyard' &&
+    event.oid === oid
+  ) {
+    return [match];
+  }
+  if (
     rule.kind === 'casts' &&
     rule.orPlayLand === true &&
     event.type === 'landPlayed' &&
@@ -1742,7 +1835,8 @@ function matchStructuredRule(
     const spellOid = subjects.oids[0];
     if (spellOid === undefined) return [];
     const spellObj = lookupObject(state.objects, spellOid);
-    const spellColors = spellObj?.faceCard?.colors ?? spellObj?.card.colors ?? [];
+    const spellCardObj = spellObj?.faceCard ?? spellObj?.card;
+    const spellColors = spellCardObj === undefined ? [] : effectiveCardColors(state, spellCardObj);
     if (!spellColors.some((c) => chosen.includes(c))) return [];
   }
   if (
@@ -1801,16 +1895,21 @@ function matchStructuredRule(
   if (rule.kind === 'casts' && rule.fromGraveyard === true) {
     if (event.type !== 'spellCast' || event.fromZone !== 'graveyard') return [];
   }
+  if (rule.kind === 'casts' && rule.fromExile === true) {
+    if (event.type !== 'spellCast' || event.fromZone !== 'exile') return [];
+  }
   if (rule.kind === 'casts' && rule.colorless === true) {
     const spellOid = subjects.oids[0];
     const spellObj = spellOid === undefined ? undefined : lookupObject(state.objects, spellOid);
-    const spellColors = spellObj?.faceCard?.colors ?? spellObj?.card.colors ?? [];
+    const spellCardObj = spellObj?.faceCard ?? spellObj?.card;
+    const spellColors = spellCardObj === undefined ? [] : effectiveCardColors(state, spellCardObj);
     if (spellColors.length > 0) return [];
   }
   if (rule.kind === 'casts' && rule.multiColors !== undefined && rule.multiColors.length > 0) {
     const spellOid = subjects.oids[0];
     const spellObj = spellOid === undefined ? undefined : lookupObject(state.objects, spellOid);
-    const spellColors = spellObj?.faceCard?.colors ?? spellObj?.card.colors ?? [];
+    const spellCardObj = spellObj?.faceCard ?? spellObj?.card;
+    const spellColors = spellCardObj === undefined ? [] : effectiveCardColors(state, spellCardObj);
     if (!spellColors.some((c) => rule.multiColors!.includes(c))) return [];
   }
   if (rule.kind === 'casts' && rule.instantSorceryOrSubtype !== undefined) {
@@ -2141,6 +2240,10 @@ function matchStructuredRule(
                             triggeringCreature: subject,
                             triggeringCreatureIncarnation:
                               lookupObject(state.objects, subject)?.incarnation ?? 0,
+                            ...(rule.kind === 'sacrifices' &&
+                            lookupObject(state.objects, subject)?.token === true
+                              ? { triggeringCreatureWasToken: true as const }
+                              : {}),
                           }
                         : rule.kind === 'attacks' && self
                           ? { ...match, triggeringPlayer: opponentOf(controller) }
@@ -2181,6 +2284,7 @@ export function structuredTriggerMatches(
     event.type !== 'energyChanged' &&
     event.type !== 'spellCountered' &&
     event.type !== 'monarchChanged' &&
+    event.type !== 'dayNightChanged' &&
     event.type !== 'ringTempted' &&
     event.type !== 'counterRemoved' &&
     event.type !== 'librarySearched' &&
@@ -2192,6 +2296,7 @@ export function structuredTriggerMatches(
     event.type !== 'landPlayed' &&
     event.type !== 'libraryShuffled' &&
     event.type !== 'cardsMilled' &&
+    event.type !== 'triggerModeChosen' &&
     damageBatch === undefined
   )
     return [];
@@ -2200,7 +2305,7 @@ export function structuredTriggerMatches(
     return abilitiesOf(state, oid).flatMap((ability, index) =>
       ability.kind === 'triggered' &&
       ability.event !== undefined &&
-      ability.triggerZone === undefined &&
+      (ability.triggerZone === undefined || ability.triggerZone === 'commandOrBattlefield') &&
       !(ability.event.kind === 'phase' && ability.event.ifExiledWithCounter !== undefined)
         ? matchStructuredRule(
             state,
@@ -2235,6 +2340,22 @@ export function structuredTriggerMatches(
       ),
     ),
   );
+  const selfDeathAttackMatches =
+    event.type === 'zoneChanged' && event.from === 'battlefield' && event.to === 'graveyard'
+      ? (() => {
+          const departing = lookupObject(state.objects, event.oid);
+          const departingAbilities =
+            departing?.lastKnownAbilities ?? copiableValuesOf(state, event.oid).abilities;
+          return departingAbilities.flatMap((ability, index) =>
+            ability.kind === 'triggered' &&
+            ability.event?.kind === 'attacks' &&
+            ability.event.orSelfDies === true &&
+            ability.event.subject.self === true
+              ? [{ oid: event.oid, structuredIndex: index, condition: 'structured' as const }]
+              : [],
+          );
+        })()
+      : [];
   const exileMatches =
     event.type === 'zoneChanged' && event.from === 'battlefield' && event.to === 'graveyard'
       ? state.exile.flatMap((oid) => {
@@ -2277,7 +2398,35 @@ export function structuredTriggerMatches(
             );
           })
         : [];
-  return [...battlefieldMatches, ...graveyardMatches, ...exileMatches];
+  const commandMatches = (state.commander?.cards ?? []).flatMap((cmdOid) => {
+    const obj = lookupObject(state.objects, cmdOid);
+    if (obj?.zone !== 'command') return [];
+    const controller = obj.owner;
+    return copiableValuesOf(state, cmdOid).abilities.flatMap((ability, index) =>
+      ability.kind === 'triggered' &&
+      ability.event !== undefined &&
+      ability.triggerZone === 'commandOrBattlefield'
+        ? matchStructuredRule(
+            state,
+            event,
+            subjects,
+            blocked,
+            damageBatch,
+            cmdOid,
+            controller,
+            ability.event,
+            index,
+          )
+        : [],
+    );
+  });
+  return [
+    ...battlefieldMatches,
+    ...graveyardMatches,
+    ...commandMatches,
+    ...selfDeathAttackMatches,
+    ...exileMatches,
+  ];
 }
 
 export function emblemTriggerMatchCount(

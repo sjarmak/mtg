@@ -18,6 +18,7 @@ import type { BoardSide } from '../src/board/Board';
 import { CommandZone, commanderTaxText } from '../src/board/CommandZone';
 import type { CommanderCard } from '../src/board/CommandZone';
 import { BOARD_CSS } from '../src/styles/board/index';
+import { MOBILE_CSS } from '../src/styles/mobile';
 
 afterEach(cleanup);
 
@@ -26,6 +27,7 @@ interface Element {
   readonly className: string;
   readonly textContent: string | null;
   readonly children: ArrayLike<Element>;
+  readonly childNodes?: ArrayLike<{ readonly nodeType: number; readonly textContent: string | null }>;
   getAttribute(name: string): string | null;
   hasAttribute(name: string): boolean;
   querySelector(selector: string): Element | null;
@@ -111,14 +113,24 @@ describe('command zone', () => {
     expect(onMenu).toHaveBeenCalledWith(expect.objectContaining({ key: 'c1' }));
   });
 
-  it('draws its empty sentence once the commander has left the zone', () => {
+  it('draws its empty sentence once the commander has left the zone, symbolizing commander tax', () => {
     const { container } = render(h(CommandZone, { label: 'Zone', commanders: [] }));
     expect(asElement(container).querySelector('.mtg-zone__empty')?.textContent).toBe('commander in play');
     cleanup();
     const { container: taxed } = render(h(CommandZone, { label: 'Zone', commanders: [], tally: 1 }));
-    expect(asElement(taxed).querySelector('.mtg-zone__empty')?.textContent).toBe(
-      'commander in play · cast 1× · tax {2}',
-    );
+    const empty = asElement(taxed).querySelector('.mtg-zone__empty');
+    const casts = empty?.querySelector('.mtg-command__casts');
+    const symbol = empty?.querySelector('.mtg-symbol');
+    expect(casts).not.toBeNull();
+    expect(symbol).not.toBeNull();
+    expect(symbol?.getAttribute('data-symbol')).toBe('{2}');
+    expect(symbol?.getAttribute('data-letter')).toBe('2');
+    const rawTextNodes = Array.from(casts?.childNodes ?? [])
+      .filter((node) => node.nodeType === 3)
+      .map((node) => node.textContent ?? '')
+      .join('');
+    expect(rawTextNodes).toBe('commander in play · cast 1× · tax ');
+    expect(rawTextNodes).not.toContain('{2}');
   });
 
   it('draws a single compact arrow toggle when both seats carry command zones and constrains panel overflow', () => {
@@ -160,5 +172,7 @@ describe('command zone', () => {
 
     expect(BOARD_CSS).toContain('min-width: 0; min-height: 0; max-width: 100%; overflow: hidden;');
     expect(BOARD_CSS).toContain('white-space: normal; overflow-wrap: anywhere;');
+    expect(BOARD_CSS).toContain(".mtg-board__side > .mtg-command[data-collapsed='true'] > .mtg-zone");
+    expect(MOBILE_CSS).toContain(".mtg-command:not([data-collapsed='true']) > .mtg-zone");
   });
 });

@@ -1,4 +1,11 @@
-import { mana, parseCard, STANDARD_ELDRAZI_SPAWN_TOKEN, type AbilityInput, type Card, type Color } from '@mtg/dsl';
+import {
+  mana,
+  parseCard,
+  STANDARD_ELDRAZI_SPAWN_TOKEN,
+  type AbilityInput,
+  type Card,
+  type Color,
+} from '@mtg/dsl';
 import {
   controllerOf,
   hasKeyword,
@@ -70,11 +77,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -271,11 +274,21 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
       players: [{ battlefield: [PLAINS, PLAINS], hand: [c1, c2] }, {}],
     });
     state = tapLand(state, 0, 'Plains', 'W');
-    state = apply(state, { type: 'castSpell', player: 0, oid: handOidOf(state.state, 0, 'First Bear'), targets: [] });
+    state = apply(state, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(state.state, 0, 'First Bear'),
+      targets: [],
+    });
     state = resolveAll(state);
     expect(state.state.turn.creatureSpellsCastThisTurn?.[0] ?? 0).toBe(1);
     state = tapLand(state, 0, 'Plains', 'W');
-    state = apply(state, { type: 'castSpell', player: 0, oid: handOidOf(state.state, 0, 'Second Bear'), targets: [] });
+    state = apply(state, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(state.state, 0, 'Second Bear'),
+      targets: [],
+    });
     state = resolveAll(state);
     expect(state.state.turn.creatureSpellsCastThisTurn?.[0] ?? 0).toBe(2);
   });
@@ -295,7 +308,9 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
         {
           kind: 'activated',
           attach: {
-            modifications: [{ kind: 'statBonusPer', power: 1, toughness: 1, each: { kind: 'hostManaValue' } }],
+            modifications: [
+              { kind: 'statBonusPer', power: 1, toughness: 1, each: { kind: 'hostManaValue' } },
+            ],
           },
           cost: { mana: mana({ generic: 1 }), tapSelf: false, sacrificeSelf: false },
           activateOnlyAsSorcery: true,
@@ -326,20 +341,23 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
   });
 
   it('prevents N damage to controller and creatures they control', () => {
-    const shield = enchantment('Ward Field', { generic: 1, W: 1 }, ['W'], [
-      {
-        kind: 'static',
-        scope: 'self',
-        subtype: null,
-        modification: { kind: 'preventDamageToYouAndCreaturesYouControl', amount: 1 },
-      },
-    ]);
-    const ally = creature('Small Ally', 1, 2, { cost: { W: 1 }, subtypes: ['Soldier'] });
-    const bolt = instant(
-      'Test Bolt',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
+    const shield = enchantment(
+      'Ward Field',
+      { generic: 1, W: 1 },
+      ['W'],
+      [
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'preventDamageToYouAndCreaturesYouControl', amount: 1 },
+        },
+      ],
     );
+    const ally = creature('Small Ally', 1, 2, { cost: { W: 1 }, subtypes: ['Soldier'] });
+    const bolt = instant('Test Bolt', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     let state = pos({
       active: 1,
       step: 'precombatMain',
@@ -360,14 +378,15 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
   });
 
   it('exiles instant and sorcery spells with rebound via static player rule', () => {
-    const castThrough = enchantment('Rebound Field', { generic: 3, U: 1 }, ['U'], [
-      { kind: 'staticPlayerRule', players: 'controller', rule: 'instantAndSorcerySpellsHaveRebound' },
-    ]);
-    const ping = instant(
-      'Mini Ping',
-      [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }],
-      { R: 1 },
+    const castThrough = enchantment(
+      'Rebound Field',
+      { generic: 3, U: 1 },
+      ['U'],
+      [{ kind: 'staticPlayerRule', players: 'controller', rule: 'instantAndSorcerySpellsHaveRebound' }],
     );
+    const ping = instant('Mini Ping', [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     let state = pos({
       active: 0,
       step: 'precombatMain',
@@ -488,10 +507,7 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
     let state = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [c1, c2, MOUNTAIN, MOUNTAIN], hand: [sacSpell], life: 20 },
-        { life: 7 },
-      ],
+      players: [{ battlefield: [c1, c2, MOUNTAIN, MOUNTAIN], hand: [sacSpell], life: 20 }, { life: 7 }],
     });
     state = tapLand(state, 0, 'Mountain', 'R');
     state = tapLand(state, 0, 'Mountain', 'R');
@@ -518,11 +534,9 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
       subtypes: ['Wall'],
       keywordAbilities: [{ kind: 'protection', quality: { kind: 'coloredSpells' } }],
     });
-    const redSpell = instant(
-      'Red Ping',
-      [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const redSpell = instant('Red Ping', [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const colorlessSpell = instant(
       'Colorless Ping',
       [{ kind: 'dealDamage', amount: 1, target: { kind: 'anyTarget' } }],
@@ -531,10 +545,7 @@ describe('wave 19c ROE Limited kernel mechanics', () => {
     const state = pos({
       active: 1,
       step: 'precombatMain',
-      players: [
-        { battlefield: [protectedGuy] },
-        { hand: [redSpell, colorlessSpell] },
-      ],
+      players: [{ battlefield: [protectedGuy] }, { hand: [redSpell, colorlessSpell] }],
     });
     const guyOid = oidOf(state.state, 'Colorproof');
     const redOid = handOidOf(state.state, 1, 'Red Ping');

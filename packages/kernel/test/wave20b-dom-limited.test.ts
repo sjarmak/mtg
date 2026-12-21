@@ -60,8 +60,7 @@ function resolveAll(start: ReduceResult): ReduceResult {
       if (!dec || dec.options.length === 0) break;
       const opt =
         dec.options.find(
-          (o) =>
-            (o.type === 'answerOptionalTrigger' && o.accept) || (o.type === 'answerMay' && o.accept),
+          (o) => (o.type === 'answerOptionalTrigger' && o.accept) || (o.type === 'answerMay' && o.accept),
         ) ?? dec.options[0]!;
       current = apply(current, opt);
       continue;
@@ -131,22 +130,34 @@ function saga(
 
 describe('Wave 20B (DOM Limited) kernel mechanics', () => {
   it('Sagas (CR 714 + CR 704.5s): enter with 1 lore counter, advance on precombatMain, sacrifice after final chapter resolves', () => {
-    const testSaga = saga('History of Test', { generic: 1, W: 1 }, ['W'], [
-      {
-        chapters: [1, 2],
-        effects: [
-          {
-            kind: 'createToken',
-            token: { name: 'Knight', power: 2, toughness: 2, colors: ['W'], subtypes: ['Knight'], keywords: ['vigilance'] },
-            count: 1,
-          },
-        ],
-      },
-      {
-        chapters: [3],
-        effects: [{ kind: 'gainLife', amount: 4, target: { kind: 'noTarget' } }],
-      },
-    ]);
+    const testSaga = saga(
+      'History of Test',
+      { generic: 1, W: 1 },
+      ['W'],
+      [
+        {
+          chapters: [1, 2],
+          effects: [
+            {
+              kind: 'createToken',
+              token: {
+                name: 'Knight',
+                power: 2,
+                toughness: 2,
+                colors: ['W'],
+                subtypes: ['Knight'],
+                keywords: ['vigilance'],
+              },
+              count: 1,
+            },
+          ],
+        },
+        {
+          chapters: [3],
+          effects: [{ kind: 'gainLife', amount: 4, target: { kind: 'noTarget' } }],
+        },
+      ],
+    );
 
     const s0 = pos({
       active: 0,
@@ -254,9 +265,11 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
     });
     const resolved = resolveAll(cast);
     expect(resolved.state.players[0].hand).toHaveLength(1);
-    expect(resolved.state.battlefield.some((o) => lookupObject(resolved.state.objects, o)?.card.name === 'Costly Relic')).toBe(
-      true,
-    );
+    expect(
+      resolved.state.battlefield.some(
+        (o) => lookupObject(resolved.state.objects, o)?.card.name === 'Costly Relic',
+      ),
+    ).toBe(true);
   });
 
   it('Hexproof from color (CR 702.11d): blocks opposing black targeting while allowing red targeting', () => {
@@ -362,12 +375,12 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
       targets: [null],
     });
     const after = resolveAll(cast);
-    expect(after.state.battlefield.some((o) => lookupObject(after.state.objects, o)?.card.name === 'Baird Test')).toBe(
-      true,
-    );
-    expect(after.state.battlefield.some((o) => lookupObject(after.state.objects, o)?.card.name === 'Grizzly Bear')).toBe(
-      false,
-    );
+    expect(
+      after.state.battlefield.some((o) => lookupObject(after.state.objects, o)?.card.name === 'Baird Test'),
+    ).toBe(true);
+    expect(
+      after.state.battlefield.some((o) => lookupObject(after.state.objects, o)?.card.name === 'Grizzly Bear'),
+    ).toBe(false);
   });
 
   it('Kicker sacrifice cost & mana spending restrictions (CR 702.33): Vicious Offering & Vodalian Arcanist', () => {
@@ -381,7 +394,9 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
       colors: ['B'],
       kicker: { cost: mana({}), sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] } } },
       effects: [{ kind: 'pumpUntilEndOfTurn', power: -2, toughness: -2, target: { kind: 'targetCreature' } }],
-      kickedInstead: [{ kind: 'pumpUntilEndOfTurn', power: -5, toughness: -5, target: { kind: 'targetCreature' } }],
+      kickedInstead: [
+        { kind: 'pumpUntilEndOfTurn', power: -5, toughness: -5, target: { kind: 'targetCreature' } },
+      ],
     });
     const fodder = creature('Fodder', 1, 1, { cost: { B: 1 } });
     const bigEnemy = creature('Big Enemy', 5, 5, { cost: { generic: 4, G: 1 } });
@@ -389,10 +404,7 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [SWAMP, SWAMP, fodder], hand: [offering] },
-        { battlefield: [bigEnemy] },
-      ],
+      players: [{ battlefield: [SWAMP, SWAMP, fodder], hand: [offering] }, { battlefield: [bigEnemy] }],
     });
 
     const voOid = handOidOf(s0.state, 0, 'Vicious Offering');
@@ -433,7 +445,12 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
                 kind: 'statBonusPer',
                 power: 1,
                 toughness: 1,
-                each: { kind: 'filteredCount', zone: 'battlefield', whose: 'you', filter: { cardTypes: ['land'] } },
+                each: {
+                  kind: 'filteredCount',
+                  zone: 'battlefield',
+                  whose: 'you',
+                  filter: { cardTypes: ['land'] },
+                },
               },
             ],
           },
@@ -579,7 +596,9 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
       toughness: 1,
       castFromGraveyard: { alsoFromExile: true },
     });
-    const banish = instant('Banish Test', [{ kind: 'exileTarget', target: { kind: 'targetCreature' } }], { W: 1 });
+    const banish = instant('Banish Test', [{ kind: 'exileTarget', target: { kind: 'targetCreature' } }], {
+      W: 1,
+    });
     const ex0 = pos({
       active: 0,
       step: 'precombatMain',
@@ -601,7 +620,9 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
     expect(castFromExile).toBeDefined();
     const afterSquee = resolveAll(apply(exPos, castFromExile!));
     expect(
-      afterSquee.state.battlefield.some((o) => lookupObject(afterSquee.state.objects, o)?.card.name === 'Squee, the Immortal'),
+      afterSquee.state.battlefield.some(
+        (o) => lookupObject(afterSquee.state.objects, o)?.card.name === 'Squee, the Immortal',
+      ),
     ).toBe(true);
 
     // The Flame of Keld III (+2 red damage bonus this turn) + Shock deals 4 instead of 2!
@@ -610,18 +631,21 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
       [{ kind: 'damageBonusFromColorThisTurn', color: 'R', amount: 2 }],
       { R: 1 },
     );
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const f0 = pos({
       active: 0,
       step: 'precombatMain',
       players: [{ battlefield: [MOUNTAIN, MOUNTAIN], hand: [keldBoost, shock] }, {}],
     });
     const f1 = resolveAll(
-      apply(f0, { type: 'castSpell', player: 0, oid: handOidOf(f0.state, 0, 'Flame Boost'), targets: [null] }),
+      apply(f0, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(f0.state, 0, 'Flame Boost'),
+        targets: [null],
+      }),
     );
     const f2 = resolveAll(
       apply(f1, {
@@ -633,6 +657,8 @@ describe('Wave 20B (DOM Limited) kernel mechanics', () => {
     );
     expect(f2.state.players[1].life).toBe(16);
     expect(controllerOf(afterSquee.state, oidOf(afterSquee.state, 'Squee, the Immortal'))).toBe(0);
-    expect(hasKeyword(afterSquee.state, oidOf(afterSquee.state, 'Squee, the Immortal'), 'flying')).toBe(false);
+    expect(hasKeyword(afterSquee.state, oidOf(afterSquee.state, 'Squee, the Immortal'), 'flying')).toBe(
+      false,
+    );
   });
 });

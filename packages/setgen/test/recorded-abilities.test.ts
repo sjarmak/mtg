@@ -343,7 +343,11 @@ function playStatic(card: Card, ability: StaticAbility): string {
     ability.modification.kind === 'preventNoncombatDamageToOtherControlledCreatures' ||
     ability.modification.kind === 'preventDamageFromBlockedCreatures' ||
     ability.modification.kind === 'redirectAllDamageFromControllerToSelf' ||
-    ability.modification.kind === 'exileNoncastNontokenCreatures'
+    ability.modification.kind === 'exileNoncastNontokenCreatures' ||
+    ability.modification.kind === 'dynamicSelfStatBonus' ||
+    ability.modification.kind === 'animateSelfDuringYourTurn' ||
+    ability.modification.kind === 'preventAllDamageToSelfDuringYourTurn' ||
+    ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype'
   ) {
     throw new Error(
       `${card.name}: ${ability.modification.kind} is off the generator's schema and should never reach a recorded fixture`,

@@ -10,8 +10,10 @@
  * card that once covered the table while a shared screen changed hands left
  * with the shared-screen arm; two human seats survive only as a test fixture.
  */
-import { createElement, Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import type { Card } from '@mtg/dsl';
+import type { GameSetup, PlayerId } from '@mtg/kernel';
 import { RenderBoundary } from '../../app/RenderBoundary';
 import { routeHash } from '../../app/router';
 import type { GameplayReport } from '../../net/gameplay';
@@ -24,10 +26,12 @@ import {
   type SavedGameBotPolicy,
   type SavedGameFormat,
 } from '../../replay/saved-games';
+import { resolveCardArt } from '../../lab/art-manifest';
 import type { PositionArt } from './position';
 import { OpeningRollBeat } from './OpeningRoll';
 import { openingRollText, rollForFirst } from './opening-roll';
 import { PlayView } from './PlayView';
+import type { ReadPace } from './read-pace';
 import { useGameplayReport } from './use-gameplay-report';
 import { usePlaySession } from './use-session';
 import type { PlayConfig } from './use-session';
@@ -54,6 +58,13 @@ export interface LiveGameProps {
   readonly format?: SavedGameFormat;
   /** Optional navigation override when "Watch Replay" is pressed. */
   readonly onWatchReplay?: (savedGameId: string) => void;
+  /** Optional initial card read pace override (e.g. `learning` for Learn to Play). */
+  readonly defaultReadPace?: ReadPace;
+  /** Optional callback fired once when the live game reaches a finished result. */
+  readonly onGameFinished?: (result?: {
+    readonly winner: PlayerId | null;
+    readonly viewer: PlayerId;
+  }) => void;
 }
 
 function navigateToSavedReplay(id: string): void {
@@ -68,6 +79,46 @@ function botPolicyOf(config: PlayConfig): SavedGameBotPolicy {
   if (config.seats[0].kind === 'human' && config.seats[1].kind === 'human') return 'human';
   if (config.botPolicy !== undefined) return config.botPolicy;
   return config.botThinks === true ? 'strong' : 'greedy';
+}
+
+function collectSetupArtMaps(
+  setup: GameSetup,
+  artFor: PositionArt | undefined,
+): {
+  readonly artById?: Readonly<Record<string, string>>;
+  readonly backArtById?: Readonly<Record<string, string>>;
+} {
+  if (artFor === undefined || artFor === null) return {};
+  const seen = new Set<string>();
+  const artById: Record<string, string> = {};
+  const backArtById: Record<string, string> = {};
+  const recordCard = (card: Card): void => {
+    if (seen.has(card.id)) return;
+    seen.add(card.id);
+    const resolved = resolveCardArt(artFor, card, 0);
+    if (resolved !== null && resolved.src.length > 0) {
+      artById[card.id] = resolved.src;
+    }
+    if (resolved?.backArt !== undefined && resolved.backArt.src.length > 0) {
+      backArtById[card.id] = resolved.backArt.src;
+    }
+  };
+  for (const deck of setup.decks) {
+    if (deck.commander !== undefined) recordCard(deck.commander);
+    for (const card of deck.cards) recordCard(card);
+  }
+  if (setup.landStation !== undefined) {
+    const station = setup.landStation;
+    const stationCards =
+      station.length === 2 && Array.isArray(station[0])
+        ? [...(station[0] as readonly Card[]), ...(station[1] as readonly Card[])]
+        : (station as readonly Card[]);
+    for (const card of stationCards) recordCard(card);
+  }
+  return {
+    ...(Object.keys(artById).length === 0 ? {} : { artById }),
+    ...(Object.keys(backArtById).length === 0 ? {} : { backArtById }),
+  };
 }
 
 /**
@@ -140,6 +191,7 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
   const [rolled, setRolled] = useState(props.checkpoint?.saved?.rolled ?? false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [saveWarningDismissed, setSaveWarningDismissed] = useState(false);
+  const finishedReported = useRef(false);
   const checkpointKey = props.checkpoint?.key;
   const strong = props.config.botThinks === true;
   const setCode = props.setCode !== undefined ? props.setCode : inferSetCodeFromSetup(props.config.setup);
@@ -147,8 +199,12 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
     props.format ?? props.report?.format ?? inferFormatFromSetup(props.config.setup);
   const replayId = savedGameId(setCode, format, props.config.setup.seed);
   const botPolicy = botPolicyOf(props.config);
+  const { artById, backArtById } = useMemo(
+    () => collectSetupArtMaps(props.config.setup, props.artFor),
+    [props.config.setup, props.artFor],
+  );
   const canReplay = session.result !== null || session.choices.length > 0;
-  const watchReplay = useCallback((): void => {
+  const persistReplayRecord = useCallback((): void => {
     saveLocalGameRecord({
       schemaVersion: SAVED_GAME_SCHEMA_VERSION,
       id: replayId,
@@ -165,17 +221,13 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
       turns: session.state.turn.number,
       decisions: session.decisions,
       status: session.result === null ? 'saved' : 'finished',
+      ...(artById === undefined ? {} : { artById }),
+      ...(backArtById === undefined ? {} : { backArtById }),
     });
-    if (props.onWatchReplay !== undefined) {
-      props.onWatchReplay(replayId);
-    } else {
-      navigateToSavedReplay(replayId);
-    }
   }, [
     replayId,
     props.config.setup,
     props.config.viewer,
-    props.onWatchReplay,
     session.choices,
     session.result,
     session.state.turn.number,
@@ -184,27 +236,25 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
     format,
     names,
     botPolicy,
+    artById,
+    backArtById,
   ]);
+  const watchReplay = useCallback((): void => {
+    persistReplayRecord();
+    if (props.onWatchReplay !== undefined) {
+      props.onWatchReplay(replayId);
+    } else {
+      navigateToSavedReplay(replayId);
+    }
+  }, [persistReplayRecord, props.onWatchReplay, replayId]);
   const markDrawn = useCallback(() => {
     drawn.current = session;
-    if (session.result !== null || session.choices.length > 0 || checkpointKey !== undefined) {
-      saveLocalGameRecord({
-        schemaVersion: SAVED_GAME_SCHEMA_VERSION,
-        id: replayId,
-        setup: props.config.setup,
-        seed: props.config.setup.seed,
-        choices: [...session.choices],
-        setCode,
-        format,
-        timestamp: new Date().toISOString(),
-        result: session.result,
-        viewer: props.config.viewer,
-        names: [names[0], names[1]],
-        botPolicy,
-        turns: session.state.turn.number,
-        decisions: session.decisions,
-        status: session.result === null ? 'saved' : 'finished',
-      });
+    if (session.result !== null && !finishedReported.current) {
+      finishedReported.current = true;
+      props.onGameFinished?.({ winner: session.result.winner, viewer: props.config.viewer });
+    }
+    if (session.result !== null || session.choices.length > 0) {
+      persistReplayRecord();
     }
     if (checkpointKey === undefined) return;
     const { seats: _seats, ...position } = session;
@@ -226,13 +276,8 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
     strong,
     autoPass,
     watchBeats,
-    replayId,
-    props.config.setup,
-    props.config.viewer,
-    setCode,
-    format,
-    names,
-    botPolicy,
+    persistReplayRecord,
+    props.onGameFinished,
   ]);
   const finishRoll = useCallback((): void => {
     setRolled(true);
@@ -271,13 +316,6 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
             },
             'Dismiss',
           ),
-        )
-      : null,
-    thinking
-      ? createElement(
-          'p',
-          { className: 'mtg-page-note', role: 'status', 'aria-live': 'polite' },
-          `${names[props.config.viewer === 0 ? 1 : 0]} is thinking…`,
         )
       : null,
     rollBeat
@@ -340,6 +378,10 @@ function LiveGameTable(props: LiveGameProps & { readonly onNewGame: () => void }
               ),
             }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+        ...(props.defaultReadPace === undefined ? {} : { defaultReadPace: props.defaultReadPace }),
+        ...(thinking && session.result === null
+          ? { awaitingName: names[props.config.viewer === 0 ? 1 : 0] }
+          : {}),
         ...(rollNote === undefined ? {} : { status: rollNote }),
       }),
     ),

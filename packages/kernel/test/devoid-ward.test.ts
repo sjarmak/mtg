@@ -2,14 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardColorIdentity, parseCard, type AbilityInput, type KeywordAbility } from '@mtg/dsl';
 import type { ObjectId, ReduceResult } from '@mtg/kernel';
-import {
-  colorsOf,
-  devotionAmount,
-  eventsOfType,
-  lookupObject,
-  pendingDecision,
-  scenario,
-} from '@mtg/kernel';
+import { colorsOf, devotionAmount, eventsOfType, lookupObject, pendingDecision, scenario } from '@mtg/kernel';
 import { artifact, creature, FOREST, instant, lands, MOUNTAIN } from './cards';
 import { apply, handOidOf, oidOf } from './helpers';
 
@@ -55,7 +48,11 @@ describe('CR 702.114a Devoid in the kernel', () => {
     expect(cardColorIdentity(devoidCreature)).toEqual(['R']);
     expect(cardColorIdentity(devoidBolt)).toEqual(['R']);
 
-    const exileSpell = instant('Banish Probe', [{ kind: 'exileTarget', target: { kind: 'targetCreature' } }], {});
+    const exileSpell = instant(
+      'Banish Probe',
+      [{ kind: 'exileTarget', target: { kind: 'targetCreature' } }],
+      {},
+    );
     const start = scenario({
       battlefield: [
         { card: devoidCreature, controller: 0 },

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BROWSER_BACKEND_PROTOCOL, isRecord } from './backend-gateway';
 import { labFetch } from './lab-fetch';
+import { isStaticClient } from './static-client';
 
 export const FORGE_LOADING_MESSAGE = 'Forge is still loading this format';
 
@@ -32,7 +33,7 @@ export function useGatewayReadiness(format: string | null): GatewayReadiness {
   }, [format]);
 
   useEffect(() => {
-    if (format === null) {
+    if (format === null || isStaticClient()) {
       setRead({ format, state: { status: 'unknown' } });
       return undefined;
     }

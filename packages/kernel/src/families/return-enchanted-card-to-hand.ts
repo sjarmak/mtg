@@ -9,7 +9,11 @@ export const returnEnchantedCardToHandExecution = {
       const target = ctx.enchantedGraveyardCard;
       if (target === undefined) return ctx.trace;
       const object = tryObject(ctx.trace.state, target.oid);
-      if (object === undefined || object.zone !== 'graveyard' || (object.incarnation ?? 0) !== target.incarnation) {
+      if (
+        object === undefined ||
+        object.zone !== 'graveyard' ||
+        (object.incarnation ?? 0) !== target.incarnation
+      ) {
         return ctx.trace;
       }
       return moveObject(ctx.trace, target.oid, 'hand');

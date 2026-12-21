@@ -1,9 +1,4 @@
-import {
-  mana,
-  parseCard,
-  STANDARD_GOLD_TOKEN,
-  ZERO_MANA_COST,
-} from '@mtg/dsl';
+import { mana, parseCard, STANDARD_GOLD_TOKEN, ZERO_MANA_COST } from '@mtg/dsl';
 import {
   canPlayerLoseGame,
   canPlayerWinGame,
@@ -70,11 +65,9 @@ function resolveAll(start: ReduceResult): ReduceResult {
 
 const BEAR = creature('Test Bear', 2, 2, { cost: { generic: 1, G: 1 } });
 const FLYER = creature('Test Flyer', 2, 2, { cost: { generic: 1, U: 1 }, keywords: ['flying'] });
-const SHOCK = instant(
-  'Test Shock',
-  [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-  { R: 1 },
-);
+const SHOCK = instant('Test Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+  R: 1,
+});
 
 describe('wave 20g WWK + BNG + JOU kernel rules', () => {
   it('Archetype loseAndCantHaveKeyword strips flying and blocks later flying grants (CR 613.1f + CR 101.2)', () => {
@@ -436,7 +429,13 @@ describe('wave 20g WWK + BNG + JOU kernel rules', () => {
         {
           kind: 'triggered',
           condition: 'selfEnters',
-          effects: [{ kind: 'gainLife', amount: { kind: 'timesKicked', multiplier: 2 }, target: { kind: 'noTarget' } }],
+          effects: [
+            {
+              kind: 'gainLife',
+              amount: { kind: 'timesKicked', multiplier: 2 },
+              target: { kind: 'noTarget' },
+            },
+          ],
         },
       ],
     });
@@ -552,7 +551,10 @@ describe('wave 20g WWK + BNG + JOU kernel rules', () => {
           effects: [
             {
               kind: 'destroyPermanent',
-              target: { kind: 'targetPermanent', filter: { cardTypes: ['land'], excludeSupertypes: ['basic'] } },
+              target: {
+                kind: 'targetPermanent',
+                filter: { cardTypes: ['land'], excludeSupertypes: ['basic'] },
+              },
             },
           ],
         },

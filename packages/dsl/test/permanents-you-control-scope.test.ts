@@ -31,7 +31,13 @@ describe('permanents you control, narrowed by card type', () => {
     );
     expect(
       renderOracleText(
-        parseCard(card('permanentsYouControl', { cardTypes: ['artifact', 'creature', 'enchantment', 'land'] }, 'indestructible')),
+        parseCard(
+          card(
+            'permanentsYouControl',
+            { cardTypes: ['artifact', 'creature', 'enchantment', 'land'] },
+            'indestructible',
+          ),
+        ),
       ),
     ).toBe('Artifacts, creatures, enchantments, and lands you control have indestructible.');
   });

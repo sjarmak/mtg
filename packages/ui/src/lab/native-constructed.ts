@@ -135,7 +135,7 @@ const QUALIFIED: Readonly<
   rtr: {
     format: 'e7e7e007c9f7782b30aa460cb1f5e2f28c3e10f8fd8cfe173b4a2e131f4fb7c3',
     inventory: '72acc2cc082f36861286a791ac247224723039f8dfe8a52632728a9f49cbc525',
-    cards: 'e0c83156dfe618d5d509a0ae0aa3601cacef0f2e41f7a1a981551b630861c414',
+    cards: '752dcd8d708f1a6486ac709023ba2fba4f3fdd4ff73ceb3c796734390b946910',
   },
 };
 

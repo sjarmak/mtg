@@ -61,6 +61,7 @@ interface Host {
     readonly lineHeight: string;
     readonly getPropertyValue: (name: string) => string;
   };
+  readonly requestAnimationFrame?: (callback: () => void) => number;
 }
 
 const overflows = (element: FitElement): boolean => element.scrollHeight > element.clientHeight + 0.5;
@@ -126,17 +127,24 @@ const fittedAt = new WeakMap<FitElement, RulesBox>();
 const watched = new Set<FitElement>();
 /** Miniatures keep their readable type and fit whole lines, never partial glyphs. */
 const miniatures = new WeakSet<FitElement>();
+/** Coalesces ResizeObserver and font-arrival refits into one rAF layout pass. */
+const pendingBoxes = new Map<FitElement, RulesBox>();
+let pendingRaf: number | null = null;
 let shared: Observer | null | undefined;
+let sharedConstruct: Host['ResizeObserver'] | undefined;
 
 interface FontsHost {
   readonly document?: { readonly fonts?: { readonly ready?: Promise<unknown> } };
 }
 
 function observer(): Observer | null {
-  if (shared !== undefined) return shared;
   const host = globalThis as Host;
   const Construct = host.ResizeObserver;
   const styleOf = host.getComputedStyle;
+  if (shared !== undefined && sharedConstruct === Construct) return shared;
+  sharedConstruct = Construct;
+  pendingBoxes.clear();
+  pendingRaf = null;
   if (Construct === undefined || styleOf === undefined) {
     shared = null;
     return shared;
@@ -156,24 +164,37 @@ function observer(): Observer | null {
     if (full.length > 0) fitFullFaces(full, styleOf);
     for (const update of updates) update();
   };
+  const flushPending = (): void => {
+    pendingRaf = null;
+    if (pendingBoxes.size === 0) return;
+    const batch = [...pendingBoxes.entries()];
+    pendingBoxes.clear();
+    fitBoxes(batch);
+  };
+  const scheduleFlush = (): void => {
+    if (pendingRaf !== null || pendingBoxes.size === 0) return;
+    if (typeof host.requestAnimationFrame === 'function') {
+      pendingRaf = host.requestAnimationFrame(flushPending);
+    } else {
+      flushPending();
+    }
+  };
   shared = new Construct((entries) => {
-    const boxes: [FitElement, RulesBox][] = [];
     for (const { target, contentRect } of entries) {
       const element = target as FitElement;
       const previous = fittedAt.get(element);
       if (previous?.width === contentRect.width && previous.height === contentRect.height) continue;
       fittedAt.set(element, contentRect);
-      boxes.push([element, contentRect]);
+      pendingBoxes.set(element, contentRect);
     }
-    fitBoxes(boxes);
+    scheduleFlush();
   });
   void (globalThis as FontsHost).document?.fonts?.ready?.then(() => {
-    const boxes: [FitElement, RulesBox][] = [];
     for (const element of watched) {
       const box = fittedAt.get(element);
-      if (box !== undefined) boxes.push([element, box]);
+      if (box !== undefined) pendingBoxes.set(element, box);
     }
-    fitBoxes(boxes);
+    scheduleFlush();
   });
   return shared;
 }
@@ -201,6 +222,7 @@ export function useRulesFit(
       return () => {
         watching.unobserve(box);
         watched.delete(box);
+        pendingBoxes.delete(box);
         miniatures.delete(box);
         fittedAt.delete(box);
         miniatureState.delete(box);

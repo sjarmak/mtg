@@ -38,6 +38,12 @@ import {
   untapObject,
 } from '../zones';
 import type { StepEntryHooks } from './step-hooks';
+import {
+  pauseChooseFromRevealedZone,
+  pausePutHandCardsOnLibrary,
+  uninterruptibleResolutionError,
+} from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function noncombatDamage(
   sourceOid: ObjectId,
@@ -247,30 +253,13 @@ export const pareto31aCubePreconsExecution = {
   // 1. Brainstorm / Jace TMS 0
   drawAndPutFromHandOnTopOfLibrary: {
     recheck: 'untargeted',
-    apply: (effect: EffectOf<'drawAndPutFromHandOnTopOfLibrary'>, ctx) => {
-      let current = drawCards(ctx.trace, ctx.controller, effect.drawCount);
-      for (let i = 0; i < effect.putCount; i += 1) {
-        const hand = playerOf(current.state, ctx.controller).hand;
-        if (hand.length === 0) break;
-        const chosen = hand[hand.length - 1]!;
-        current = putOnLibrary(current, chosen, 'top');
-      }
-      return current;
-    },
+    apply: uninterruptibleResolutionError('drawAndPutFromHandOnTopOfLibrary'),
   } satisfies EffectExecution<'drawAndPutFromHandOnTopOfLibrary'>,
 
   // 2. Jace TMS +2 (Fateseal 1)
   lookAtTopOfTargetPlayersLibraryMayPutOnBottom: {
     recheck: 'printedMode',
-    apply: (_effect: EffectOf<'lookAtTopOfTargetPlayersLibraryMayPutOnBottom'>, ctx) => {
-      const targetPlayer = ctx.target?.kind === 'player' ? ctx.target.player : opponentOf(ctx.controller);
-      const lib = playerOf(ctx.trace.state, targetPlayer).library;
-      if (lib.length === 0) return ctx.trace;
-      const topOid = lib[0]!;
-      const topCard = getObject(ctx.trace.state, topOid).card;
-      const shouldBottom = targetPlayer !== ctx.controller ? topCard.kind !== 'land' : false;
-      return shouldBottom ? putOnLibrary(ctx.trace, topOid, 'bottom') : ctx.trace;
-    },
+    apply: uninterruptibleResolutionError('lookAtTopOfTargetPlayersLibraryMayPutOnBottom'),
   } satisfies EffectExecution<'lookAtTopOfTargetPlayersLibraryMayPutOnBottom'>,
 
   // 3. Jace TMS -12
@@ -590,18 +579,7 @@ export const pareto31aCubePreconsExecution = {
   // 17. Fire Prophecy
   mayPutCardFromHandOnBottomThenDraw: {
     recheck: 'untargeted',
-    apply: (effect: EffectOf<'mayPutCardFromHandOnBottomThenDraw'>, ctx) => {
-      const hand = playerOf(ctx.trace.state, ctx.controller).hand;
-      if (hand.length === 0) return ctx.trace;
-      const n = Math.min(effect.count ?? 1, hand.length);
-      let current = ctx.trace;
-      for (let i = 0; i < n; i += 1) {
-        const curHand = playerOf(current.state, ctx.controller).hand;
-        if (curHand.length === 0) break;
-        current = putOnLibrary(current, curHand[curHand.length - 1]!, 'bottom');
-      }
-      return drawCards(current, ctx.controller, n);
-    },
+    apply: uninterruptibleResolutionError('mayPutCardFromHandOnBottomThenDraw'),
   } satisfies EffectExecution<'mayPutCardFromHandOnBottomThenDraw'>,
 
   // 18. Chandra, Awakened Inferno +2
@@ -1500,3 +1478,50 @@ export const pareto31aCubePreconsExecution = {
     },
   } satisfies EffectExecution<'pumpOtherControlledCreaturesAndGrantKeywordUntilEot'>,
 } as const;
+
+export const pareto31aCubePreconsPause = {
+  drawAndPutFromHandOnTopOfLibrary: (ctx) => {
+    if (ctx.step.effect.kind !== 'drawAndPutFromHandOnTopOfLibrary') return 'continue';
+    const afterDraw = drawCards(ctx.current, ctx.controller, ctx.step.effect.drawCount);
+    return pausePutHandCardsOnLibrary(ctx, afterDraw, {
+      position: 'top',
+      putCount: ctx.step.effect.putCount,
+      optional: false,
+      prompt: 'Choose a card from your hand to put on top of your library',
+    });
+  },
+  lookAtTopOfTargetPlayersLibraryMayPutOnBottom: (ctx) => {
+    if (ctx.step.effect.kind !== 'lookAtTopOfTargetPlayersLibraryMayPutOnBottom') return 'continue';
+    const targetPlayer =
+      ctx.step.target?.kind === 'player' ? ctx.step.target.player : opponentOf(ctx.controller);
+    const lib = playerOf(ctx.current.state, targetPlayer).library;
+    if (lib.length === 0) return 'continue';
+    const topOid = lib[0]!;
+    return pauseChooseFromRevealedZone(ctx, ctx.current, {
+      player: ctx.controller,
+      prompt: "You may put the top card of that player's library on the bottom of their library",
+      action: 'putOnBottom',
+      prefix: 'bottom',
+      candidates: [topOid],
+      optional: true,
+      revealedOids: [topOid],
+    });
+  },
+  mayPutCardFromHandOnBottomThenDraw: (ctx) => {
+    if (ctx.step.effect.kind !== 'mayPutCardFromHandOnBottomThenDraw') return 'continue';
+    const hand = playerOf(ctx.current.state, ctx.controller).hand;
+    if (hand.length === 0) return 'continue';
+    const n = ctx.step.effect.count ?? 1;
+    return pausePutHandCardsOnLibrary(ctx, ctx.current, {
+      position: 'bottom',
+      putCount: Math.min(n, hand.length),
+      optional: true,
+      prompt: 'You may put a card from your hand on the bottom of your library',
+      drawAfterCount: n,
+    });
+  },
+} satisfies {
+  readonly drawAndPutFromHandOnTopOfLibrary: ResolutionPause;
+  readonly lookAtTopOfTargetPlayersLibraryMayPutOnBottom: ResolutionPause;
+  readonly mayPutCardFromHandOnBottomThenDraw: ResolutionPause;
+};

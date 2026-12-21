@@ -153,6 +153,7 @@ function page(list: readonly DslCard[]): string {
         cards: list,
         route: { mode: 'cards', sub: 'gallery', params: {} },
         onSetParams: () => undefined,
+        pageSize: null,
       }),
     }),
   );

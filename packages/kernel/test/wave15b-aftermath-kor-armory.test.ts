@@ -131,7 +131,9 @@ function adventuringGear(): Card {
       {
         kind: 'triggered',
         condition: 'controlledLandEnters',
-        effects: [{ kind: 'pumpUntilEndOfTurn', power: 2, toughness: 2, target: { kind: 'equippedCreature' } }],
+        effects: [
+          { kind: 'pumpUntilEndOfTurn', power: 2, toughness: 2, target: { kind: 'equippedCreature' } },
+        ],
       },
       {
         kind: 'activated',
@@ -563,7 +565,9 @@ describe('wave 15b Aftermath & ZEN Kor Armory mechanics', () => {
       )!;
       state = step(state, pickA);
       // Cannot finish with only 1 target chosen (minimum is 2).
-      expect(legalActions(state).some((a) => a.type === 'choosePluralTarget' && a.target === null)).toBe(false);
+      expect(legalActions(state).some((a) => a.type === 'choosePluralTarget' && a.target === null)).toBe(
+        false,
+      );
       const pickB = legalActions(state).find(
         (a) => a.type === 'choosePluralTarget' && a.target?.kind === 'permanent' && a.target.oid === korBOid,
       )!;

@@ -473,11 +473,9 @@ describe('wave 14b ZEN Vampires & XLN Merfolk mechanics', () => {
     const afterAbove = resolveAll(aRes);
     expect(afterAbove.state.players[0].life).toBe(19);
 
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const responds = scenario({
       active: 1,
       step: 'end',
@@ -796,7 +794,9 @@ describe('wave 14b ZEN Vampires & XLN Merfolk mechanics', () => {
     const trigOid = trigDec?.kind === 'pluralTargets' ? trigDec.oid : mysticBoardOid;
     if (trigDec?.kind === 'pluralTargets') {
       const targetOids = trigDec.options
-        .filter((opt): opt is Extract<Action, { type: 'choosePluralTarget' }> => opt.type === 'choosePluralTarget')
+        .filter(
+          (opt): opt is Extract<Action, { type: 'choosePluralTarget' }> => opt.type === 'choosePluralTarget',
+        )
         .map((opt) => (opt.target?.kind === 'permanent' ? opt.target.oid : null));
       expect(targetOids).toContain(merfolkAOid);
       expect(targetOids).toContain(mysticBoardOid);
@@ -816,7 +816,9 @@ describe('wave 14b ZEN Vampires & XLN Merfolk mechanics', () => {
     });
     mRes = resolveAll(mRes);
     expect(counterCount(lookupObject(mRes.state.objects, merfolkAOid)!.counters, 'plusOnePlusOne')).toBe(1);
-    expect(counterCount(lookupObject(mRes.state.objects, mysticBoardOid)!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(mRes.state.objects, mysticBoardOid)!.counters, 'plusOnePlusOne')).toBe(
+      1,
+    );
     expect(counterCount(lookupObject(mRes.state.objects, bearOid)!.counters, 'plusOnePlusOne')).toBe(0);
   });
 });

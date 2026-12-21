@@ -18,7 +18,12 @@ import type { GameOutcome } from '@mtg/sim';
 import { FIXTURE_DECK_RW, agentSeed, createBot, gameSeed, greedySpec, playSimGame } from '@mtg/sim';
 
 const GAMES = 6;
-const COUNTER = { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } };
+const COUNTER = {
+  kind: 'putCounters',
+  counter: 'plusOnePlusOne',
+  count: 1,
+  target: { kind: 'selfCreature' },
+};
 const NO_MANA = { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false };
 
 interface Subject {
@@ -50,131 +55,186 @@ const SUBJECTS: readonly Subject[] = [
     // sacrificePermanent.ifNoneSacrificed + a loss read off the sacrificed creature.
     name: 'xathrid',
     land: 'Swamp',
-    input: creature('Test Xathrid', {
-      abilities: [
-        {
-          kind: 'triggered',
-          condition: 'beginningOfYourUpkeep',
-          printedSourceReference: 'thisCreature',
-          effects: [
-            {
-              kind: 'sacrificePermanent',
-              target: { kind: 'noTarget' },
-              excludeSource: true,
-              filter: { cardTypes: ['creature'] },
-              ifNoneSacrificed: { tapSource: true, loseLife: 2 },
-            },
-            {
-              kind: 'loseLife',
-              amount: { kind: 'sacrificedPermanentPowerThisResolution' },
-              players: 'eachOpponent',
-              target: { kind: 'noTarget' },
-            },
-          ],
-        } as AbilityInput,
-      ],
-    }, ['B'], { generic: 1, B: 1 }),
+    input: creature(
+      'Test Xathrid',
+      {
+        abilities: [
+          {
+            kind: 'triggered',
+            condition: 'beginningOfYourUpkeep',
+            printedSourceReference: 'thisCreature',
+            effects: [
+              {
+                kind: 'sacrificePermanent',
+                target: { kind: 'noTarget' },
+                excludeSource: true,
+                filter: { cardTypes: ['creature'] },
+                ifNoneSacrificed: { tapSource: true, loseLife: 2 },
+              },
+              {
+                kind: 'loseLife',
+                amount: { kind: 'sacrificedPermanentPowerThisResolution' },
+                players: 'eachOpponent',
+                target: { kind: 'noTarget' },
+              },
+            ],
+          } as AbilityInput,
+        ],
+      },
+      ['B'],
+      { generic: 1, B: 1 },
+    ),
   },
   {
     // The paired block trigger and an amount read off the retained creature.
     name: 'slagwurm',
     land: 'Forest',
-    input: creature('Test Slagwurm', {
-      abilities: [
-        {
-          kind: 'triggered',
-          condition: 'selfBlocksOrIsBlockedByCreature',
-          printedSourceReference: 'thisCreature',
-          effects: [
-            { kind: 'destroyPermanent', target: { kind: 'triggeringCreature' } },
-            { kind: 'gainLife', amount: { kind: 'triggeringCreatureToughness' }, target: { kind: 'noTarget' } },
-          ],
-        } as AbilityInput,
-      ],
-    }, ['G'], { generic: 1, G: 1 }),
+    input: creature(
+      'Test Slagwurm',
+      {
+        abilities: [
+          {
+            kind: 'triggered',
+            condition: 'selfBlocksOrIsBlockedByCreature',
+            printedSourceReference: 'thisCreature',
+            effects: [
+              { kind: 'destroyPermanent', target: { kind: 'triggeringCreature' } },
+              {
+                kind: 'gainLife',
+                amount: { kind: 'triggeringCreatureToughness' },
+                target: { kind: 'noTarget' },
+              },
+            ],
+          } as AbilityInput,
+        ],
+      },
+      ['G'],
+      { generic: 1, G: 1 },
+    ),
   },
   {
     // The entering creature as the damage source (controlledCreatureEnters retains it).
     name: 'surge',
     land: 'Mountain',
-    input: creature('Test Surge', {
-      kind: 'creature',
-      abilities: [
-        {
-          kind: 'triggered',
-          condition: 'controlledCreatureEnters',
-          effects: [
-            {
-              kind: 'dealDamage',
-              amount: { kind: 'triggeringCreaturePower' },
-              target: { kind: 'targetPlayer' },
-              sourceIsTriggeringCreature: true,
-            },
-          ],
-        } as AbilityInput,
-      ],
-    }, ['R'], { generic: 1, R: 1 }),
+    input: creature(
+      'Test Surge',
+      {
+        kind: 'creature',
+        abilities: [
+          {
+            kind: 'triggered',
+            condition: 'controlledCreatureEnters',
+            effects: [
+              {
+                kind: 'dealDamage',
+                amount: { kind: 'triggeringCreaturePower' },
+                target: { kind: 'targetPlayer' },
+                sourceIsTriggeringCreature: true,
+              },
+            ],
+          } as AbilityInput,
+        ],
+      },
+      ['R'],
+      { generic: 1, R: 1 },
+    ),
   },
   {
     // A subtype rider read off the creature paid for the activation.
     name: 'aristocrat',
     land: 'Swamp',
-    input: creature('Test Aristocrat', {
-      abilities: [
-        {
-          kind: 'activated',
-          printedSourceReference: 'thisCreature',
-          cost: { mana: NO_MANA, tapSelf: false, sacrificeSelf: false, sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] } } },
-          effects: [
-            { kind: 'grantKeywordUntilEndOfTurn', keyword: 'indestructible', target: { kind: 'selfCreature' } },
-            { ...COUNTER, onlyIfPaidSacrificeHadSubtype: 'Zombie' },
-          ],
-        } as AbilityInput,
-      ],
-    }, ['B'], { generic: 1, B: 1 }),
+    input: creature(
+      'Test Aristocrat',
+      {
+        abilities: [
+          {
+            kind: 'activated',
+            printedSourceReference: 'thisCreature',
+            cost: {
+              mana: NO_MANA,
+              tapSelf: false,
+              sacrificeSelf: false,
+              sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] } },
+            },
+            effects: [
+              {
+                kind: 'grantKeywordUntilEndOfTurn',
+                keyword: 'indestructible',
+                target: { kind: 'selfCreature' },
+              },
+              { ...COUNTER, onlyIfPaidSacrificeHadSubtype: 'Zombie' },
+            ],
+          } as AbilityInput,
+        ],
+      },
+      ['B'],
+      { generic: 1, B: 1 },
+    ),
   },
   {
     // A creature that enters tapped and never untaps, with a sacrifice that frees it.
     name: 'grimgrin',
     land: 'Swamp',
-    input: creature('Test Grimgrin', {
-      printedEntryReference: 'cardNameBeforeComma',
-      entryReplacement: { kind: 'entersTappedDoesNotUntap' },
-      abilities: [
-        {
-          kind: 'activated',
-          cost: { mana: NO_MANA, tapSelf: false, sacrificeSelf: false, sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] }, excludeSource: true } },
-          effects: [{ kind: 'untapPermanent', target: { kind: 'selfCreature' } }, COUNTER],
-        } as AbilityInput,
-        {
-          kind: 'triggered',
-          condition: 'selfAttacks',
-          effects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } }, COUNTER],
-        } as AbilityInput,
-      ],
-    }, ['B'], { generic: 1, B: 1 }),
+    input: creature(
+      'Test Grimgrin',
+      {
+        printedEntryReference: 'cardNameBeforeComma',
+        entryReplacement: { kind: 'entersTappedDoesNotUntap' },
+        abilities: [
+          {
+            kind: 'activated',
+            cost: {
+              mana: NO_MANA,
+              tapSelf: false,
+              sacrificeSelf: false,
+              sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] }, excludeSource: true },
+            },
+            effects: [{ kind: 'untapPermanent', target: { kind: 'selfCreature' } }, COUNTER],
+          } as AbilityInput,
+          {
+            kind: 'triggered',
+            condition: 'selfAttacks',
+            effects: [
+              { kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } },
+              COUNTER,
+            ],
+          } as AbilityInput,
+        ],
+      },
+      ['B'],
+      { generic: 1, B: 1 },
+    ),
   },
   {
     // An entry count read off the board and graveyard, and a prevention that removes one counter.
     name: 'unbreathing-horde',
     land: 'Swamp',
-    input: creature('Test Horde', {
-      power: 0,
-      toughness: 0,
-      entryReplacement: {
-        kind: 'entersWithCounters',
-        counter: 'plusOnePlusOne',
-        count: { kind: 'otherSubtypeControlledAndInGraveyard', subtype: 'Zombie' },
+    input: creature(
+      'Test Horde',
+      {
+        power: 0,
+        toughness: 0,
+        entryReplacement: {
+          kind: 'entersWithCounters',
+          counter: 'plusOnePlusOne',
+          count: { kind: 'otherSubtypeControlledAndInGraveyard', subtype: 'Zombie' },
+        },
+        abilities: [
+          {
+            kind: 'static',
+            scope: 'self',
+            subtype: null,
+            modification: {
+              kind: 'preventDamageToSelfAndRemoveCounters',
+              counter: 'plusOnePlusOne',
+              removeOne: true,
+            },
+          } as AbilityInput,
+        ],
       },
-      abilities: [
-        {
-          kind: 'static',
-          scope: 'self',
-          subtype: null,
-          modification: { kind: 'preventDamageToSelfAndRemoveCounters', counter: 'plusOnePlusOne', removeOne: true },
-        } as AbilityInput,
-      ],
-    }, ['B'], { generic: 1, B: 1 }),
+      ['B'],
+      { generic: 1, B: 1 },
+    ),
   },
 ];
 
@@ -213,7 +273,9 @@ describe.each(SUBJECTS)('$name in a seeded bot game', (subject) => {
 
   it('plays every game to a real result', () => {
     for (const outcome of outcomes) {
-      expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(outcome.reason);
+      expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(
+        outcome.reason,
+      );
       expect(outcome.turns).toBeGreaterThan(0);
     }
   });

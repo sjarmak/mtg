@@ -25,9 +25,10 @@ import {
   lookupObject,
 } from '@mtg/kernel';
 import { observeState } from '@mtg/kernel';
-import { mana } from '@mtg/dsl';
-import { creature, FOREST, lands, SWAMP } from './cards';
-import { apply, handOidOf, oidsOf } from './helpers';
+import type { Card, ManaColor } from '@mtg/dsl';
+import { mana, parseCard } from '@mtg/dsl';
+import { creature, FOREST, lands, MOUNTAIN, SWAMP } from './cards';
+import { apply, handOidOf, oidOf, oidsOf } from './helpers';
 
 const threeDrop = creature('Colorless Three Drop', 3, 3, { cost: { generic: 3 } });
 const greenOneDrop = creature('Green One Drop', 1, 1, { cost: { G: 1 } });
@@ -233,5 +234,92 @@ describe('a played game still replays', () => {
       );
     expect(tapped(replayed)).toEqual(tapped(played));
     expect(tapped(played).length).toBeGreaterThan(10);
+  });
+});
+
+describe('spell follow-up abilities and remaining mana', () => {
+  function dualLand(id: string, name: string, producesMana: readonly ManaColor[]): Card {
+    return parseCard({
+      kind: 'land',
+      id,
+      name,
+      rarity: 'common',
+      set: { code: 'TST', collectorNumber: 1 },
+      producesMana: [...producesMana],
+    });
+  }
+
+  const rgDual = dualLand('tst-rg-dual', 'RG Dual', ['R', 'G']);
+  const wuDual = dualLand('tst-wu-dual', 'WU Dual', ['W', 'U']);
+  const flinthoofBoar = creature('Flinthoof Boar', 2, 2, {
+    cost: { generic: 1, G: 1 },
+    abilities: [
+      {
+        kind: 'activated',
+        cost: { mana: { R: 1 }, tapSelf: false },
+        effects: [{ kind: 'grantKeywordUntilEndOfTurn', keyword: 'haste', target: { kind: 'selfCreature' } }],
+      },
+    ],
+  });
+  const vanillaBear = creature('Vanilla Bear', 2, 2, { cost: { generic: 1, G: 1 } });
+  const whiteOneDrop = creature('White One Drop', 1, 1, { cost: { W: 1 } });
+  const whiteThreeDrop = creature('White Three Drop', 2, 2, { cost: { generic: 2, W: 1 } });
+
+  function threeLandBoard(seed: string, hand: readonly Card[]) {
+    return scenario({
+      seed,
+      battlefield: [
+        { card: rgDual, controller: 0 },
+        { card: wuDual, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
+      hands: [[...hand], []],
+    });
+  }
+
+  it('reserves {R} for Flinthoof Boar’s haste ability and leaves Mountain untapped', () => {
+    const start = threeLandBoard('boar-empty-hand', [flinthoofBoar]);
+    const casting = handOidOf(start.state, 0, 'Flinthoof Boar');
+    const rgOid = oidOf(start.state, 'RG Dual');
+    const wuOid = oidOf(start.state, 'WU Dual');
+    const mountainOid = oidOf(start.state, 'Mountain');
+
+    const plan = planPayment(start.state, 0, mana({ generic: 1, G: 1 }), casting);
+    expect(plan?.taps).toEqual([rgOid, wuOid]);
+
+    const cast = apply(start, { type: 'castSpell', player: 0, oid: casting, targets: [] });
+    expect(lookupObject(cast.state.objects, rgOid)?.tapped).toBe(true);
+    expect(lookupObject(cast.state.objects, wuOid)?.tapped).toBe(true);
+    expect(lookupObject(cast.state.objects, mountainOid)?.tapped).toBe(false);
+    expect(planPayment(cast.state, 0, mana({ R: 1 }))?.taps).toEqual([mountainOid]);
+  });
+
+  it('does not reserve {W} for an unpayable {2}{W} spell when casting Flinthoof Boar', () => {
+    const start = threeLandBoard('boar-with-three-drop', [flinthoofBoar, whiteThreeDrop]);
+    const casting = handOidOf(start.state, 0, 'Flinthoof Boar');
+    const rgOid = oidOf(start.state, 'RG Dual');
+    const wuOid = oidOf(start.state, 'WU Dual');
+    const mountainOid = oidOf(start.state, 'Mountain');
+
+    const plan = planPayment(start.state, 0, mana({ generic: 1, G: 1 }), casting);
+    expect(plan?.taps).toEqual([rgOid, wuOid]);
+
+    const cast = apply(start, { type: 'castSpell', player: 0, oid: casting, targets: [] });
+    expect(lookupObject(cast.state.objects, mountainOid)?.tapped).toBe(false);
+  });
+
+  it('leaves WU Dual untapped for a payable {W} one-drop when casting a vanilla {1}{G} bear', () => {
+    const start = threeLandBoard('bear-with-one-drop', [vanillaBear, whiteOneDrop]);
+    const casting = handOidOf(start.state, 0, 'Vanilla Bear');
+    const rgOid = oidOf(start.state, 'RG Dual');
+    const wuOid = oidOf(start.state, 'WU Dual');
+    const mountainOid = oidOf(start.state, 'Mountain');
+
+    const plan = planPayment(start.state, 0, mana({ generic: 1, G: 1 }), casting);
+    expect(plan?.taps).toEqual([rgOid, mountainOid]);
+
+    const cast = apply(start, { type: 'castSpell', player: 0, oid: casting, targets: [] });
+    expect(lookupObject(cast.state.objects, wuOid)?.tapped).toBe(false);
+    expect(planPayment(cast.state, 0, mana({ W: 1 }))?.taps).toEqual([wuOid]);
   });
 });

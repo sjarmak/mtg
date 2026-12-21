@@ -3842,6 +3842,10 @@ export function applyResolutionEffects(
         remaining: effects.slice(index + 1),
         x,
         objectToGraveyard,
+        number: (amount) =>
+          !isLiteralAmount(amount) && amount.kind === 'chosenX'
+            ? Math.max(0, x ?? 0)
+            : evaluateAmount(current, amount, since, controller, before, sourceOid, step.target),
         tally: () => tallyThrough(current, since, before),
         bankedTriggers: () => [...deferredTriggers, ...collectTriggers(current, bankFrom)],
       });
@@ -3999,6 +4003,7 @@ export function applyResolutionEffects(
         step.referentPower,
         step.referentManaValue,
         step.paidRevealManaValue,
+        step.triggeringDamageAmount,
       );
       if (drawCalls.some((call) => eligibleDredgeCandidates(current.state, call.player).length > 0)) {
         const continuation = {
@@ -4080,6 +4085,8 @@ export function applyResolutionEffects(
       step.sourceChosenPermanentIncarnation,
       step.triggeringStackOid,
       step.paidDiscardSubtypes,
+      step.triggeringCreatureIncarnation,
+      step.triggeringCreatureWasToken,
     );
     if (
       step.effect.kind === 'counterSpell' &&

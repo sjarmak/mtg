@@ -167,7 +167,9 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'blood',
   'stun',
   'flying',
+  'reach',
   'trample',
+  'vigilance',
   'cage',
   'plague',
   'fury',
@@ -183,6 +185,10 @@ const ENGINE_ONLY_COUNTER_KINDS = [
   'indestructible',
   'shadow',
   'spore',
+  'story',
+  'suspect',
+  'page',
+  'bribery',
 ] as const;
 
 /**
@@ -452,9 +458,17 @@ const DECLARATIONS = {
     printName: 'flying',
     modifications: [{ kind: 'grantKeyword', keyword: 'flying' }],
   },
+  reach: {
+    printName: 'reach',
+    modifications: [{ kind: 'grantKeyword', keyword: 'reach' }],
+  },
   trample: {
     printName: 'trample',
     modifications: [{ kind: 'grantKeyword', keyword: 'trample' }],
+  },
+  vigilance: {
+    printName: 'vigilance',
+    modifications: [{ kind: 'grantKeyword', keyword: 'vigilance' }],
   },
   cage: {
     printName: 'cage',
@@ -538,6 +552,22 @@ const DECLARATIONS = {
   },
   spore: {
     printName: 'spore',
+    modifications: [],
+  },
+  story: {
+    printName: 'story',
+    modifications: [],
+  },
+  suspect: {
+    printName: 'suspect',
+    modifications: [],
+  },
+  page: {
+    printName: 'page',
+    modifications: [],
+  },
+  bribery: {
+    printName: 'bribery',
     modifications: [],
   },
 } as const satisfies Readonly<Record<CounterKind, CounterDeclaration>>;

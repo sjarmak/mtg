@@ -50,7 +50,10 @@ const FORTIFY = instant(
 );
 
 /** Player 0 attacks with the named creatures, player 1 holds the rest; stops at the block decision. */
-function toBlocks(battlefield: Parameters<typeof scenario>[0], attackerNames: readonly string[]): ReduceResult {
+function toBlocks(
+  battlefield: Parameters<typeof scenario>[0],
+  attackerNames: readonly string[],
+): ReduceResult {
   const start = scenario({ ...battlefield, active: 0, turn: 2, step: 'declareAttackers' });
   let current = apply(start, {
     type: 'declareAttackers',
@@ -106,7 +109,12 @@ describe('a creature that blocks or becomes blocked by a creature', () => {
   it('retains the attacker it blocked and destroys it, then gains its toughness', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: BEAR, controller: 0 }, { card: SLAGWURM, controller: 1 }] },
+        {
+          battlefield: [
+            { card: BEAR, controller: 0 },
+            { card: SLAGWURM, controller: 1 },
+          ],
+        },
         [BEAR.name],
       ),
       [[SLAGWURM.name, BEAR.name]],
@@ -133,7 +141,12 @@ describe('a creature that blocks or becomes blocked by a creature', () => {
   it('triggers when it is the blocked creature, for its own controller', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: SLAGWURM, controller: 0 }, { card: OX, controller: 1 }] },
+        {
+          battlefield: [
+            { card: SLAGWURM, controller: 0 },
+            { card: OX, controller: 1 },
+          ],
+        },
         [SLAGWURM.name],
       ),
       [[OX.name, SLAGWURM.name]],
@@ -173,7 +186,12 @@ describe('a creature that blocks or becomes blocked by a creature', () => {
   it('does not trigger for an attacker nobody blocks', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: SLAGWURM, controller: 0 }, { card: BEAR, controller: 1 }] },
+        {
+          battlefield: [
+            { card: SLAGWURM, controller: 0 },
+            { card: BEAR, controller: 1 },
+          ],
+        },
         [SLAGWURM.name],
       ),
       [],
@@ -185,7 +203,12 @@ describe('a creature that blocks or becomes blocked by a creature', () => {
   it('still gains the life when the destroy does nothing to an indestructible creature', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: STONE, controller: 0 }, { card: SLAGWURM, controller: 1 }] },
+        {
+          battlefield: [
+            { card: STONE, controller: 0 },
+            { card: SLAGWURM, controller: 1 },
+          ],
+        },
         [STONE.name],
       ),
       [[SLAGWURM.name, STONE.name]],
@@ -196,7 +219,7 @@ describe('a creature that blocks or becomes blocked by a creature', () => {
     expect(done.state.players[1].life).toBe(blocked.state.players[1].life + 4);
   });
 
-  it("gains the toughness the creature has when the trigger resolves, not when it was declared", () => {
+  it('gains the toughness the creature has when the trigger resolves, not when it was declared', () => {
     const blocked = block(
       toBlocks(
         {
@@ -237,7 +260,12 @@ describe('a creature that deals damage to the creature it is paired with', () =>
   it('kills a one-toughness attacker before combat damage, so the blocker takes none', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: GLASS, controller: 0 }, { card: HOUND, controller: 1 }] },
+        {
+          battlefield: [
+            { card: GLASS, controller: 0 },
+            { card: HOUND, controller: 1 },
+          ],
+        },
         [GLASS.name],
       ),
       [[HOUND.name, GLASS.name]],
@@ -253,7 +281,12 @@ describe('a creature that deals damage to the creature it is paired with', () =>
   it('only marks damage on a sturdier creature that blocks it', () => {
     const blocked = block(
       toBlocks(
-        { battlefield: [{ card: HOUND, controller: 0 }, { card: OX, controller: 1 }] },
+        {
+          battlefield: [
+            { card: HOUND, controller: 0 },
+            { card: OX, controller: 1 },
+          ],
+        },
         [HOUND.name],
       ),
       [[OX.name, HOUND.name]],
@@ -265,4 +298,3 @@ describe('a creature that deals damage to the creature it is paired with', () =>
     expect(lookupObject(done.state.objects, ox)?.zone).toBe('battlefield');
   });
 });
-

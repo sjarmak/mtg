@@ -190,4 +190,36 @@ describe('commander color identity mana selector in @mtg/dsl', () => {
     };
     expect(validateCard(fixedDistribution).map((v) => v.code)).toContain('MANA_ABILITY_INVALID');
   });
+
+  it('renders countMatching any-color mana without inflating color identity', () => {
+    const channeler = parseCard({
+      kind: 'creature',
+      id: 'tst-elf-channeler',
+      name: 'Probe Elf Channeler',
+      rarity: 'uncommon',
+      set: { code: 'TST', collectorNumber: 21 },
+      manaCost: { generic: 3, G: 1 },
+      colors: ['G'],
+      subtypes: ['Elf', 'Druid'],
+      power: 2,
+      toughness: 2,
+      abilities: [
+        {
+          kind: 'activated',
+          cost: { mana: { generic: 0, hasX: false }, tapSelf: true, sacrificeSelf: false },
+          effects: [
+            {
+              kind: 'addMana',
+              produces: ['W', 'U', 'B', 'R', 'G'],
+              amount: { kind: 'countMatching', filter: { subtypes: ['Elf'] }, whose: 'each' },
+            },
+          ],
+        },
+      ],
+    });
+    expect(renderOracleText(channeler)).toBe(
+      '{T}: Add X mana of any one color, where X is the number of Elves on the battlefield.',
+    );
+    expect(cardColorIdentity(channeler)).toEqual(['G']);
+  });
 });

@@ -25,7 +25,9 @@ const BURIAL = enchantment('Proper Burial', { generic: 3, W: 1 }, [
   {
     kind: 'triggered',
     condition: 'controlledCreatureDies',
-    effects: [{ kind: 'gainLife', amount: { kind: 'triggeringCreatureToughness' }, target: { kind: 'noTarget' } }],
+    effects: [
+      { kind: 'gainLife', amount: { kind: 'triggeringCreatureToughness' }, target: { kind: 'noTarget' } },
+    ],
   },
 ]);
 const BEAR = creature('Burial Bear', 2, 3);

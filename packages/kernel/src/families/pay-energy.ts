@@ -38,8 +38,7 @@ export const payEnergyPause = {
         return spendEnergy(current, controller, cost);
       }
       const selfObj = tryObject(current.state, sourceOid);
-      const bounced =
-        selfObj?.zone === 'battlefield' ? moveObject(current, sourceOid, 'hand') : current;
+      const bounced = selfObj?.zone === 'battlefield' ? moveObject(current, sourceOid, 'hand') : current;
       return givePlayerCounters(bounced, controller, 'energy', effect.fallbackEnergy ?? 1, sourceOid);
     }
 

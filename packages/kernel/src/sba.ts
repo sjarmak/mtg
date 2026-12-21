@@ -89,7 +89,11 @@ function completedSagas(trace: Trace): readonly ObjectId[] {
     const object = lookupObject(state.objects, oid);
     if (object === undefined) return false;
     const card = copiableValuesOf(state, oid);
-    if (card.kind !== 'enchantment' || card.sagaChapters === undefined) return false;
+    if (
+      (card.kind !== 'enchantment' && !(card.kind === 'land' && card.enchantment === true)) ||
+      card.sagaChapters === undefined
+    )
+      return false;
     const finalChapter = Math.max(...card.sagaChapters.flatMap((chapter) => chapter.chapters));
     if (counterCount(object.counters, 'lore') < finalChapter) return false;
     const pendingOrder = state.pendingTriggerOrder;

@@ -70,13 +70,20 @@ it('keeps draft setup behind Details and ratings beside the pack faces', () => {
   expect(order.closest('details')?.open).toBe(false);
   expect(clock.closest('details')?.open).toBe(false);
   expect(screen.getAllByText('3.5/5')).toHaveLength(PACK.length);
-  fireEvent.click(screen.getByRole('button', { name: 'Hide ratings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Off' }));
   expect(screen.queryByText('3.5/5')).toBeNull();
 });
 
 it('states rarest-first, with no source named, once the switch is off', () => {
   mount(() => ({ value: 3.5, source: 'Forge Limited ranking' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Hide ratings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Off' }));
   expect(screen.getByText('Rarest first')).toBeTruthy();
   expect(screen.queryByText(/Forge Limited ranking/)).toBeNull();
+});
+
+it('states pool-adjusted recs when switched to Recs', () => {
+  mount(() => ({ value: 3.5, source: 'Forge Limited ranking' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Recs' }));
+  expect(screen.getByText('Forge Limited ranking: pool-adjusted recs first')).toBeTruthy();
+  expect(screen.getAllByText('Rec 3.5')).toHaveLength(PACK.length);
 });

@@ -185,7 +185,10 @@ export const gtcGeneralEffectsFamily = [
       printedNameBeforeComma: z.literal(true).optional(),
     }),
     render: (effect, ctx) => {
-      const ref = effect.printedNameBeforeComma === true ? (ctx.cardName.split(',')[0] ?? ctx.cardName) : 'this creature';
+      const ref =
+        effect.printedNameBeforeComma === true
+          ? (ctx.cardName.split(',')[0] ?? ctx.cardName)
+          : 'this creature';
       return `Exile ${ref}. If you do, return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.`;
     },
     rules: { generatableTargets: [], checkParams: () => [] },

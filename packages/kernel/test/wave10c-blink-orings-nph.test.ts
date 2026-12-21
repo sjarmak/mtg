@@ -180,9 +180,7 @@ function immolatingSouleater(): Card {
         cost: { mana: mana({ phyrexian: { R: 1 } }), tapSelf: false, sacrificeSelf: false },
         printedSourceReference: 'thisCreature',
         printedPhyrexianReminder: true,
-        effects: [
-          { kind: 'pumpUntilEndOfTurn', target: { kind: 'selfCreature' }, power: 1, toughness: 0 },
-        ],
+        effects: [{ kind: 'pumpUntilEndOfTurn', target: { kind: 'selfCreature' }, power: 1, toughness: 0 }],
       },
     ],
   });
@@ -349,7 +347,9 @@ describe('wave10c: blink under owner control & two-slot permanent bounce', () =>
     const decision = pendingDecision(entered.state);
     expect(decision?.kind).toBe('triggerTargets');
     const targetedOids = (decision?.options ?? [])
-      .filter((a): a is Extract<Action, { type: 'chooseTriggerTargets' }> => a.type === 'chooseTriggerTargets')
+      .filter(
+        (a): a is Extract<Action, { type: 'chooseTriggerTargets' }> => a.type === 'chooseTriggerTargets',
+      )
       .map((a) => (a.targets[0]?.kind === 'permanent' ? a.targets[0].oid : null));
     expect(targetedOids).toHaveLength(4);
     expect(targetedOids).not.toContain(guardianOid);
@@ -384,11 +384,7 @@ describe('wave10c: blink under owner control & two-slot permanent bounce', () =>
     const bear = creature('Grizzly Bears', 2, 2, { cost: { generic: 1, G: 1 } });
     const start = scenario({
       active: 0,
-      battlefield: [
-        ...lands(MOUNTAIN, 3, 0),
-        ...lands(PLAINS, 3, 0),
-        { card: bear, controller: 1 },
-      ],
+      battlefield: [...lands(MOUNTAIN, 3, 0), ...lands(PLAINS, 3, 0), { card: bear, controller: 1 }],
       hands: [[actOfTreason(), maneuver], []],
       libraries: [[ISLAND], [PLAINS]],
     });
@@ -628,7 +624,10 @@ describe('wave10c: Phyrexian mana in activated ability costs (Immolating Souleat
     const withMountain = scenario({
       active: 0,
       life: [20, 20],
-      battlefield: [{ card: souleater, controller: 0 }, { card: MOUNTAIN, controller: 0 }],
+      battlefield: [
+        { card: souleater, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
       libraries: [[MOUNTAIN], [PLAINS]],
     });
 
@@ -834,11 +833,7 @@ describe('wave10c: Sword of War and Peace (dual protection + combat damage hand-
       active: 0,
       life: [15, 20],
       hands: [[PLAINS, PLAINS], []],
-      battlefield: [
-        { card: bear, controller: 0 },
-        { card: sword, controller: 0 },
-        ...lands(PLAINS, 2, 0),
-      ],
+      battlefield: [{ card: bear, controller: 0 }, { card: sword, controller: 0 }, ...lands(PLAINS, 2, 0)],
       libraries: [[PLAINS], [ISLAND]],
     });
 

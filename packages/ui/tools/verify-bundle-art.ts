@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tokenCard, type Card, type TokenSpec } from '@mtg/dsl';
 import { parsePrintedTokenPrintings, type PrintedTokenPrinting } from '@mtg/printed-card';
+import { backFaceNamesOf } from '../src/lab/art-manifest';
 import { MOMIR_AVATAR_ART_URL } from '../src/lab/compiled-momir';
 import { PrintedFormatIndexSchema, type PrintedFormatRow } from '../src/lab/printed-format';
 import { readSetIndex } from '../src/lab/set-index';
@@ -203,29 +204,62 @@ export function auditBundleArt(options: BundleArtAuditOptions): BundleArtAuditRe
     }
   };
 
-  // 3. Audit compiled Momir cards, avatar, and token producers
-  let momirCards = 0;
-  const momirPath = join(clientDir, 'compiled-momir.json');
-  if (existsSync(momirPath)) {
-    const momir = readJson<{ cards?: Card[]; art?: Record<string, string> }>(momirPath);
-    const cards = momir.cards ?? [];
-    const artMap = momir.art ?? {};
-    momirCards = cards.length;
+  const auditArtMapBundle = (
+    sourceLabel: string,
+    cards: readonly Card[],
+    artMap: Readonly<Record<string, string>>,
+    backArtMap: Readonly<Record<string, string>> | undefined,
+    fallbackByName: boolean,
+  ): void => {
     const byName = new Map<string, string>();
-    for (const card of cards) {
-      const u = artMap[card.id];
-      if (u !== undefined && u.length > 0 && !byName.has(card.name.toLocaleLowerCase())) {
-        byName.set(card.name.toLocaleLowerCase(), u);
+    const backByName = new Map<string, string>();
+    if (fallbackByName) {
+      for (const card of cards) {
+        const u = artMap[card.id];
+        if (u !== undefined && u.length > 0 && !byName.has(card.name.toLocaleLowerCase())) {
+          byName.set(card.name.toLocaleLowerCase(), u);
+        }
+        const b = backArtMap?.[card.id];
+        if (b !== undefined && b.length > 0 && !backByName.has(card.name.toLocaleLowerCase())) {
+          backByName.set(card.name.toLocaleLowerCase(), b);
+        }
       }
     }
     for (const card of cards) {
       const href = artMap[card.id] ?? byName.get(card.name.toLocaleLowerCase());
       if (href === undefined || href.length === 0) {
-        issues.push(`Missing Momir card art: ${card.name} (${card.id})`);
+        issues.push(`Missing ${sourceLabel} card art: ${card.name} (${card.id})`);
       } else {
-        verifyHref(href, `Momir card "${card.name}"`);
+        verifyHref(href, `${sourceLabel} card "${card.name}"`);
+      }
+      if (backFaceNamesOf(card).length > 0) {
+        const backHref = backArtMap?.[card.id] ?? backByName.get(card.name.toLocaleLowerCase());
+        if (backHref === undefined || backHref.length === 0) {
+          issues.push(`Missing ${sourceLabel} DFC back-face art: ${card.name} (${card.id})`);
+        } else {
+          verifyHref(backHref, `${sourceLabel} card "${card.name}" back face`);
+        }
       }
     }
+    for (const [id, backHref] of Object.entries(backArtMap ?? {})) {
+      if (backHref.length > 0) {
+        verifyHref(backHref, `${sourceLabel} backArt (${id})`);
+      }
+    }
+  };
+
+  // 3. Audit compiled Momir cards, avatar, and token producers
+  let momirCards = 0;
+  const momirPath = join(clientDir, 'compiled-momir.json');
+  if (existsSync(momirPath)) {
+    const momir = readJson<{
+      cards?: Card[];
+      art?: Record<string, string>;
+      backArt?: Record<string, string>;
+    }>(momirPath);
+    const cards = momir.cards ?? [];
+    momirCards = cards.length;
+    auditArtMapBundle('Momir', cards, momir.art ?? {}, momir.backArt, true);
     verifyHref(MOMIR_AVATAR_ART_URL, 'Momir Vig avatar');
     checkTokenProducers('momir', cards, loadTokenPoolFor(null));
   }
@@ -237,21 +271,27 @@ export function auditBundleArt(options: BundleArtAuditOptions): BundleArtAuditRe
       lands?: Card[];
       presets?: Array<{ name?: string; cards?: Card[] }>;
       art?: Record<string, string>;
+      backArt?: Record<string, string>;
     }>(battleBoxPath);
-    const artMap = battleBox.art ?? {};
     const allCards = [
       ...(battleBox.lands ?? []),
       ...(battleBox.presets ?? []).flatMap((preset) => preset.cards ?? []),
     ];
-    for (const card of allCards) {
-      const href = artMap[card.id];
-      if (href === undefined || href.length === 0) {
-        issues.push(`Missing Battle Box card art: ${card.name} (${card.id})`);
-      } else {
-        verifyHref(href, `Battle Box card "${card.name}"`);
-      }
-    }
+    auditArtMapBundle('Battle Box', allCards, battleBox.art ?? {}, battleBox.backArt, false);
     checkTokenProducers('battle-box', allCards, loadTokenPoolFor(null));
+  }
+
+  // 3c. Audit compiled Historical decks
+  const historicalPath = join(clientDir, 'compiled-historical-decks.json');
+  if (existsSync(historicalPath)) {
+    const historical = readJson<{
+      cards?: Card[];
+      art?: Record<string, string>;
+      backArt?: Record<string, string>;
+    }>(historicalPath);
+    const cards = historical.cards ?? [];
+    auditArtMapBundle('Historical', cards, historical.art ?? {}, historical.backArt, true);
+    checkTokenProducers('historical', cards, loadTokenPoolFor(null));
   }
 
   // 4. Audit official DSL sets in sets/index.json
@@ -284,10 +324,37 @@ export function auditBundleArt(options: BundleArtAuditOptions): BundleArtAuditRe
               if (!Array.isArray(entries) || entries.length === 0 || !entries[0]?.href) {
                 issues.push(`Missing DSL card art in ${row.stem}: ${card.name} (${card.id})`);
               } else {
-                verifyHref(entries[0].href, `${row.stem} card "${card.name}"`);
+                for (const entry of entries) {
+                  if (entry?.href) {
+                    verifyHref(entry.href, `${row.stem} card "${card.name}"`);
+                  }
+                }
+                if (backFaceNamesOf(card as Card).length > 0 && (!entries[1]?.href || entries.length < 2)) {
+                  issues.push(`Missing DFC back-face art in ${row.stem}: ${card.name} (${card.id})`);
+                }
               }
             }
           }
+        }
+
+        const commanderTableRel = row.commanderTableUrl ?? `sets/${row.stem}/commander-table.json`;
+        const commanderTableFull = join(clientDir, commanderTableRel);
+        if (existsSync(commanderTableFull)) {
+          const table = readJson<{
+            decks?: Array<{
+              commander?: Card;
+              alternativeCommanders?: Card[];
+              cards?: Card[];
+            }>;
+            art?: Record<string, string>;
+            backArt?: Record<string, string>;
+          }>(commanderTableFull);
+          const tableCards = (table.decks ?? []).flatMap((deck) => [
+            ...(deck.commander === undefined ? [] : [deck.commander]),
+            ...(deck.alternativeCommanders ?? []),
+            ...(deck.cards ?? []),
+          ]);
+          auditArtMapBundle(`Commander (${row.stem})`, tableCards, table.art ?? {}, table.backArt, false);
         }
 
         if (
@@ -303,21 +370,53 @@ export function auditBundleArt(options: BundleArtAuditOptions): BundleArtAuditRe
           row.nativeConstructedInventoryUrl !== undefined &&
           existsSync(join(clientDir, row.nativeConstructedInventoryUrl))
         ) {
+          const constructedDfcNames = new Set<string>();
+          for (const compiledCard of setCards) {
+            const dslCard = compiledCard as Card;
+            const backNames = backFaceNamesOf(dslCard);
+            if (backNames.length > 0) {
+              constructedDfcNames.add(dslCard.name);
+              constructedDfcNames.add(`${dslCard.name} // ${backNames.join(' // ')}`);
+            }
+          }
           const inv = readJson<{
             formats?: Array<{
               decks?: Array<{
-                cards?: Array<{ name: string; art?: { images?: Array<{ uris?: { art_crop?: string } }> } }>;
+                cards?: Array<{
+                  name: string;
+                  art?: { images?: Array<{ face?: unknown; uris?: { art_crop?: string } }> };
+                }>;
               }>;
             }>;
           }>(join(clientDir, row.nativeConstructedInventoryUrl));
           for (const fmt of inv.formats ?? []) {
             for (const deck of fmt.decks ?? []) {
               for (const card of deck.cards ?? []) {
-                const crop = card.art?.images?.[0]?.uris?.art_crop;
+                const images = card.art?.images ?? [];
+                const crop = images[0]?.uris?.art_crop;
                 if (crop === undefined || crop.length === 0) {
                   issues.push(`Missing Constructed inventory art in ${row.stem}: ${card.name}`);
                 } else {
-                  verifyHref(crop, `${row.stem} constructed card "${card.name}"`);
+                  for (const image of images) {
+                    const imgCrop = image?.uris?.art_crop;
+                    if (imgCrop !== undefined && imgCrop.length > 0) {
+                      verifyHref(imgCrop, `${row.stem} constructed card "${card.name}"`);
+                    }
+                  }
+                  const isDfcCard =
+                    constructedDfcNames.has(card.name) ||
+                    images.some(
+                      (img) =>
+                        img?.face === 0 || img?.face === 1 || img?.face === 'front' || img?.face === 'back',
+                    );
+                  if (
+                    isDfcCard &&
+                    (!images.some((img) => img?.uris?.art_crop && img !== images[0]) || images.length < 2)
+                  ) {
+                    issues.push(
+                      `Missing Constructed inventory DFC back-face art in ${row.stem}: ${card.name}`,
+                    );
+                  }
                 }
               }
             }

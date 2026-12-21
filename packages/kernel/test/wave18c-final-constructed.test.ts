@@ -42,10 +42,7 @@ function setupBoard(spec: { readonly players: readonly [SeatSpec, SeatSpec] }): 
     ],
     hands: [[...(p0.hand ?? [])], [...(p1.hand ?? [])]],
     graveyards: [[...(p0.graveyard ?? [])], [...(p1.graveyard ?? [])]],
-    libraries: [
-      [...(p0.library ?? [ISLAND, ISLAND, ISLAND])],
-      [...(p1.library ?? [ISLAND, ISLAND, ISLAND])],
-    ],
+    libraries: [[...(p0.library ?? [ISLAND, ISLAND, ISLAND])], [...(p1.library ?? [ISLAND, ISLAND, ISLAND])]],
   });
 }
 
@@ -367,7 +364,11 @@ const mirrorEntity: Card = {
   abilities: [
     {
       kind: 'activated',
-      cost: { mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: true }, tapSelf: false, sacrificeSelf: false },
+      cost: {
+        mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: true },
+        tapSelf: false,
+        sacrificeSelf: false,
+      },
       effects: [
         {
           kind: 'setControlledCreaturesBasePtAndAllTypesUntilEndOfTurn',
@@ -843,9 +844,7 @@ describe('Wave 18C kernel mechanics', () => {
       targets: [{ kind: 'player', player: 1 }],
     });
     cur = apply(cur, { type: 'passPriority', player: 0 });
-    const trickeryCast = legalActions(cur.state).find(
-      (a) => a.type === 'castSpell' && a.oid === trickeryOid,
-    );
+    const trickeryCast = legalActions(cur.state).find((a) => a.type === 'castSpell' && a.oid === trickeryOid);
     expect(trickeryCast).toBeDefined();
     cur = apply(cur, trickeryCast!);
     cur = passBoth(cur);
@@ -877,7 +876,9 @@ describe('Wave 18C kernel mechanics', () => {
       ],
     });
     const adept2 = handOidOf(cur2.state, 0, 'Silvergill Adept');
-    expect(legalActions(cur2.state).filter((a) => a.type === 'castSpell' && a.oid === adept2)).toHaveLength(0);
+    expect(legalActions(cur2.state).filter((a) => a.type === 'castSpell' && a.oid === adept2)).toHaveLength(
+      0,
+    );
 
     // Case 3: {4}{U} available + NO Merfolk in hand -> legal by paying {3} extra!
     let cur3 = setupBoard({

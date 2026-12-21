@@ -141,6 +141,7 @@ function reportWithCritique(critique: CritiqueRecord): GenerationReport {
     duplicateEffectsDropped: 0,
     triggerConditions: {
       selfEnters: 0,
+      selfMutates: 0,
       selfAttacks: 0,
       selfDies: 0,
       selfLeavesBattlefield: 0,

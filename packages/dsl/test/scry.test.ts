@@ -1,12 +1,20 @@
 /** The source-bound scry primitive stays exact and outside model generation. */
 import { describe, expect, it } from 'vitest';
-import { CardEffectSchema, MAX_SCRY_COUNT, ModelEffectSchema, parseCard, renderOracleText } from '@mtg/dsl';
+import {
+  CardEffectSchema,
+  MAX_SCRY_COUNT,
+  MAX_SURVEIL_COUNT,
+  ModelEffectSchema,
+  parseCard,
+  renderOracleText,
+} from '@mtg/dsl';
 
 describe('typed scry', () => {
   it('keeps bounded Surveil distinct from scry and outside model generation', () => {
-    for (const count of [1, 2, 3, 4])
+    expect(MAX_SURVEIL_COUNT).toBe(5);
+    for (const count of [1, 2, 3, 4, 5])
       expect(CardEffectSchema.parse({ kind: 'surveil', count })).toEqual({ kind: 'surveil', count });
-    for (const count of [0, 5, -1, 1.5])
+    for (const count of [0, 6, -1, 1.5])
       expect(CardEffectSchema.safeParse({ kind: 'surveil', count }).success).toBe(false);
     expect(ModelEffectSchema.safeParse({ kind: 'surveil', count: 2 }).success).toBe(false);
     const card = parseCard({

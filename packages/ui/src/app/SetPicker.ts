@@ -38,7 +38,7 @@
  * to in order to change what every other page is showing is a worse control than
  * a control that is on every other page.
  */
-import { createElement } from 'react';
+import { createElement, memo, useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { setDisplayName } from '../lab/set-label';
 import { setKindLabel } from '../lab/set-origin';
@@ -86,9 +86,34 @@ export function setOptionLabel(row: SetPickerRow, sets: readonly SetPickerRow[])
     : `${name} — ${String(row.cardCount)} cards`;
 }
 
-export function SetPicker(props: SetPickerProps): ReactElement | null {
+/** O(N) label resolution across a full picker list so large set catalogs stay lag-free. */
+export function setOptionLabels(sets: readonly SetPickerRow[]): readonly string[] {
+  const nameCounts = new Map<string, number>();
+  const names = sets.map((row) => {
+    const name = setDisplayName(row);
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+    return name;
+  });
+  return sets.map((row, index) => {
+    const name = names[index]!;
+    if ((nameCounts.get(name) ?? 0) <= 1) return name;
+    return row.cardCount === undefined
+      ? `${name} — ${setKindLabel(row.origin)}`
+      : `${name} — ${String(row.cardCount)} cards`;
+  });
+}
+
+export const SetPicker = memo(function SetPicker(props: SetPickerProps): ReactElement | null {
   const { sets, selected, onSelect } = props;
   const current = sets.find((row) => row.stem === selected) ?? sets[0];
+  const options = useMemo(() => {
+    const labels = setOptionLabels(sets);
+    return sets.map((row, index) => ({
+      value: row.stem,
+      label: labels[index]!,
+      group: row.origin === 'custom' ? ('Custom' as const) : ('Official' as const),
+    }));
+  }, [sets]);
   if (current === undefined) return null;
   if (sets.length === 1) {
     return createElement(
@@ -107,11 +132,7 @@ export function SetPicker(props: SetPickerProps): ReactElement | null {
       selectClassName: 'mtg-setpick__select',
       selected: current.stem,
       onSelect,
-      options: sets.map((row) => ({
-        value: row.stem,
-        label: setOptionLabel(row, sets),
-        group: row.origin === 'custom' ? ('Custom' as const) : ('Official' as const),
-      })),
+      options,
     }),
   );
-}
+});

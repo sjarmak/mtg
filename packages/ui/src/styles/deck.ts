@@ -312,6 +312,12 @@ const DECK = `
 /* A written deck has one pane and no ".mtg-deck__panes" around it, so it is
    floored here rather than by the grid track above. */
 .mtg-deck-screen .mtg-deck > .mtg-deck__pane { flex: 1 1 auto; min-block-size: 0; }
+/* Keep the deck-screen header non-shrinking and vertically centered across every
+   viewport so tall touch buttons ('All decks') never drop below the header box
+   and collide with the Main deck border. */
+.mtg-deck-screen > .mtg-page-head {
+  flex: none; align-items: center;
+}
 /* On a short screen the head is one row. An open Commander deck's head carries
    the page's whole play band (both deck selects, Play, network play and the
    sentences about them), and wrapped at 844x390 it took 113px in three rows of
@@ -1616,7 +1622,8 @@ const BUILDER_INSPECTOR = `
   color: var(--mtg-accent);
 }
 .mtg-deck-screen:has(.mtg-deck--touch) > .mtg-page-head {
-  padding: 2px 0; min-block-size: 36px; gap: 8px;
+  flex: none; align-items: center;
+  padding: 2px 0; min-block-size: ${String(TOUCH_TARGET_PX + 4)}px; gap: 8px;
 }
 .mtg-deck-screen:has(.mtg-deck--touch) .mtg-page-title {
   font-family: var(--mtg-font-card); font-size: 18px;
@@ -1627,7 +1634,7 @@ const BUILDER_INSPECTOR = `
 }
 .mtg-deck-screen:has(.mtg-deck--touch) .mtg-work__scroll { padding: 2px 0; }
 @media (max-height: 30rem) {
-  .mtg-deck-screen:has(.mtg-deck--touch) > .mtg-page-head { min-block-size: 32px; }
+  .mtg-deck-screen:has(.mtg-deck--touch) > .mtg-page-head { min-block-size: ${String(TOUCH_TARGET_PX)}px; }
   .mtg-deck-screen:has(.mtg-deck--touch) .mtg-page-title { font-size: 16px; }
   .mtg-deck--touch .mtg-deck__pane-note { display: none; }
   .mtg-deck--touch > .mtg-deck__pane { padding: 4px 6px; gap: 4px; }

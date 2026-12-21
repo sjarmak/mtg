@@ -5,16 +5,32 @@ import {
   createGame,
   getObject,
   hasKeyword,
+  legalActions,
+  lookupObject,
   objectId,
   powerOf,
+  scenario,
   toughnessOf,
   withObjects,
   type GameState,
   type ObjectId,
   type PlayerId,
+  type ReduceResult,
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { pareto24aSearchLookExecution } from '../src/families/pareto24a-search-look';
+import { apply, handOidOf } from './helpers';
+
+function passUntilPausedOrEmpty(cur: ReduceResult): ReduceResult {
+  let current = cur;
+  for (let i = 0; i < 30; i += 1) {
+    if (current.state.stack.length === 0 || current.state.turn.awaiting !== null) break;
+    const pass = legalActions(current.state).find((a) => a.type === 'passPriority');
+    if (!pass) break;
+    current = apply(current, pass);
+  }
+  return current;
+}
 
 type ApplyContext = Parameters<typeof pareto24aSearchLookExecution.searchLibraryToGraveyard.apply>[1];
 
@@ -298,53 +314,160 @@ describe('Pareto 24A kernel execution', () => {
     const l1 = makeLand('l1', 'Forest', 'Forest');
     const l2 = makeLand('l2', 'Forest', 'Forest');
     const l3 = makeLand('l3', 'Forest', 'Forest');
-    const state = makeGameWithLibraries([l1, c1, c3, l2, c2, l3]);
 
     // Collected Company: top 6, put up to 2 creatures MV <= 3 onto battlefield, rest bottom.
-    const coco: Extract<Effect, { kind: 'lookTopSelect' }> = {
-      kind: 'lookTopSelect',
-      count: 6,
-      filter: { cardTypes: ['creature'], maxManaValue: 3 },
-      take: 2,
-      destination: 'battlefield',
-      rest: 'bottom',
-    };
-    const tCoco = pareto24aSearchLookExecution.lookTopSelect.apply(coco, makeCtx(state));
-    const bfNames = tCoco.state.battlefield.map((oid) => getObject(tCoco.state, oid).card.name);
+    const cocoCard = parseCard({
+      id: 'p24-coco',
+      name: 'Coco Spell',
+      kind: 'instant',
+      manaCost: mana({ G: 1 }),
+      colors: ['G'],
+      rarity: 'rare',
+      set: SET,
+      effects: [
+        {
+          kind: 'lookTopSelect',
+          count: 6,
+          filter: { cardTypes: ['creature'], maxManaValue: 3 },
+          take: 2,
+          destination: 'battlefield',
+          rest: 'bottom',
+        },
+      ],
+    });
+    const cocoStart = scenario({
+      seed: 'p24-coco',
+      active: 0,
+      step: 'precombatMain',
+      battlefield: [{ card: l1, controller: 0 }],
+      hands: [[cocoCard], []],
+      libraries: [
+        [l1, c1, c3, l2, c2, l3],
+        [l1, l2],
+      ],
+    });
+    let cocoRes = passUntilPausedOrEmpty(
+      apply(cocoStart, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(cocoStart.state, 0, 'Coco Spell'),
+        targets: [null],
+      }),
+    );
+    expect(cocoRes.state.turn.awaiting).toBe('resolutionChoice');
+    const pickKnight = legalActions(cocoRes.state).find(
+      (a) =>
+        a.type === 'answerResolutionChoice' &&
+        a.option.startsWith('bf:') &&
+        lookupObject(cocoRes.state.objects, a.option.slice(3))?.card.name === 'Knight',
+    );
+    expect(pickKnight).toBeDefined();
+    cocoRes = apply(cocoRes, pickKnight!);
+    expect(cocoRes.state.turn.awaiting).toBe('resolutionChoice');
+    const pickRanger = legalActions(cocoRes.state).find(
+      (a) =>
+        a.type === 'answerResolutionChoice' &&
+        a.option.startsWith('bf:') &&
+        lookupObject(cocoRes.state.objects, a.option.slice(3))?.card.name === 'Ranger',
+    );
+    expect(pickRanger).toBeDefined();
+    cocoRes = passUntilPausedOrEmpty(apply(cocoRes, pickRanger!));
+    const bfNames = cocoRes.state.battlefield.map((oid) => getObject(cocoRes.state, oid).card.name);
     expect(bfNames).toEqual(expect.arrayContaining(['Knight', 'Ranger']));
-    expect(tCoco.state.players[0].library).toHaveLength(4);
+    expect(cocoRes.state.players[0].library).toHaveLength(4);
 
     // Turntimber Symbiosis: MV <= 3 creature enters with three +1/+1 counters.
-    const turntimberState = makeGameWithLibraries([l1, c1, l2]);
-    const turntimber: Extract<Effect, { kind: 'lookTopSelect' }> = {
-      kind: 'lookTopSelect',
-      count: 7,
-      filter: { cardTypes: ['creature'] },
-      take: 1,
-      optional: true,
-      destination: 'battlefield',
-      rest: 'randomBottom',
-      bonusIfPutMvAtMost: { maxMv: 3, plusOneCounters: 3 },
-    };
-    const tTurn = pareto24aSearchLookExecution.lookTopSelect.apply(turntimber, makeCtx(turntimberState));
-    expect(tTurn.state.battlefield).toHaveLength(1);
-    expect(counterCount(getObject(tTurn.state, tTurn.state.battlefield[0]!).counters, 'plusOnePlusOne')).toBe(
-      3,
+    const turntimberCard = parseCard({
+      id: 'p24-turn',
+      name: 'Turn Spell',
+      kind: 'sorcery',
+      manaCost: mana({ G: 1 }),
+      colors: ['G'],
+      rarity: 'mythic',
+      set: SET,
+      effects: [
+        {
+          kind: 'lookTopSelect',
+          count: 7,
+          filter: { cardTypes: ['creature'] },
+          take: 1,
+          optional: true,
+          destination: 'battlefield',
+          rest: 'randomBottom',
+          bonusIfPutMvAtMost: { maxMv: 3, plusOneCounters: 3 },
+        },
+      ],
+    });
+    const turnStart = scenario({
+      seed: 'p24-turn',
+      active: 0,
+      step: 'precombatMain',
+      battlefield: [{ card: l1, controller: 0 }],
+      hands: [[turntimberCard], []],
+      libraries: [
+        [l1, c1, l2],
+        [l1, l2],
+      ],
+    });
+    let turnRes = passUntilPausedOrEmpty(
+      apply(turnStart, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(turnStart.state, 0, 'Turn Spell'),
+        targets: [null],
+      }),
     );
+    expect(turnRes.state.turn.awaiting).toBe('resolutionChoice');
+    const pickC1 = legalActions(turnRes.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('bf:'),
+    );
+    expect(pickC1).toBeDefined();
+    turnRes = passUntilPausedOrEmpty(apply(turnRes, pickC1!));
+    const enteredKnight = turnRes.state.battlefield.find(
+      (oid) => getObject(turnRes.state, oid).card.name === 'Knight',
+    );
+    expect(enteredKnight).toBeDefined();
+    expect(counterCount(getObject(turnRes.state, enteredKnight!).counters, 'plusOnePlusOne')).toBe(3);
 
-    // Thassa's Oracle: devotion >= library size wins the game.
-    const emptyLibState = makeGameWithLibraries([]);
-    const oracleEffect: Extract<Effect, { kind: 'lookTopSelect' }> = {
-      kind: 'lookTopSelect',
-      count: { kind: 'devotion', color: 'U' },
-      filter: {},
-      take: 1,
-      optional: true,
-      destination: 'top',
-      rest: 'randomBottom',
-      winIfCountAtLeastLibrary: true,
-    };
-    const tWin = pareto24aSearchLookExecution.lookTopSelect.apply(oracleEffect, makeCtx(emptyLibState));
+    // Thassa's Oracle: devotion >= library size wins the game when library is empty.
+    const oracleCard = parseCard({
+      id: 'p24-oracle',
+      name: 'Oracle Trigger',
+      kind: 'sorcery',
+      manaCost: mana({ U: 1 }),
+      colors: ['U'],
+      rarity: 'rare',
+      set: SET,
+      effects: [
+        {
+          kind: 'lookTopSelect',
+          count: { kind: 'devotion', color: 'U' },
+          filter: {},
+          take: 1,
+          optional: true,
+          destination: 'top',
+          rest: 'randomBottom',
+          winIfCountAtLeastLibrary: true,
+        },
+      ],
+    });
+    const island = makeLand('u1', 'Island', 'Island');
+    const winStart = scenario({
+      seed: 'p24-win',
+      active: 0,
+      step: 'precombatMain',
+      battlefield: [{ card: island, controller: 0 }],
+      hands: [[oracleCard], []],
+      libraries: [[], [l1]],
+    });
+    const tWin = passUntilPausedOrEmpty(
+      apply(winStart, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(winStart.state, 0, 'Oracle Trigger'),
+        targets: [null],
+      }),
+    );
     expect(tWin.state.result?.winner).toBe(0);
     expect(tWin.state.result?.reason).toBe('spellOrAbility');
   });
@@ -384,18 +507,49 @@ describe('Pareto 24A kernel execution', () => {
   it('lookTargetPlayerTopLibrary and lookTopOneBranch resolve accurately', () => {
     const oppThreat = makeCreature('ot', 'Threat', 5, 5, { manaCost: mana({ generic: 4 }) });
     const oppLand = makeLand('ol', 'Plains', 'Plains');
-    const state = makeGameWithLibraries([makeLand('my-land', 'Forest', 'Forest')], [oppThreat, oppLand]);
+    const forest = makeLand('my-land', 'Forest', 'Forest');
+    const island = makeLand('u2', 'Island', 'Island');
+    const state = makeGameWithLibraries([forest], [oppThreat, oppLand]);
 
-    const eyeSpy: Extract<Effect, { kind: 'lookTargetPlayerTopLibrary' }> = {
-      kind: 'lookTargetPlayerTopLibrary',
-      target: { kind: 'targetOpponent' },
-      count: 1,
-      action: 'mayGraveyard',
-    };
-    const tEye = pareto24aSearchLookExecution.lookTargetPlayerTopLibrary.apply(
-      eyeSpy,
-      makeCtx(state, { target: { kind: 'player', player: 1 } }),
+    const eyeSpyCard = parseCard({
+      id: 'p24-eyespy',
+      name: 'Eye Spy',
+      kind: 'sorcery',
+      manaCost: mana({ U: 1 }),
+      colors: ['U'],
+      rarity: 'uncommon',
+      set: SET,
+      effects: [
+        {
+          kind: 'lookTargetPlayerTopLibrary',
+          target: { kind: 'targetOpponent' },
+          count: 1,
+          action: 'mayGraveyard',
+        },
+      ],
+    });
+    const eyeStart = scenario({
+      seed: 'p24-eye',
+      active: 0,
+      step: 'precombatMain',
+      battlefield: [{ card: island, controller: 0 }],
+      hands: [[eyeSpyCard], []],
+      libraries: [[forest], [oppThreat, oppLand]],
+    });
+    let tEye = passUntilPausedOrEmpty(
+      apply(eyeStart, {
+        type: 'castSpell',
+        player: 0,
+        oid: handOidOf(eyeStart.state, 0, 'Eye Spy'),
+        targets: [{ kind: 'player', player: 1 }],
+      }),
     );
+    expect(tEye.state.turn.awaiting).toBe('resolutionChoice');
+    const millTop = legalActions(tEye.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('mill:'),
+    );
+    expect(millTop).toBeDefined();
+    tEye = passUntilPausedOrEmpty(apply(tEye, millTop!));
     expect(tEye.state.players[1].graveyard).toHaveLength(1);
 
     const lantern: Extract<Effect, { kind: 'lookTopOneBranch' }> = {

@@ -246,7 +246,11 @@ function resolveTop(start: ReduceResult): ReduceResult {
   return apply(afterFirst, { type: 'passPriority', player: second.player });
 }
 
-function pairFor<T>(seat: 0 | 1, mine: readonly T[], theirs: readonly T[]): readonly [readonly T[], readonly T[]] {
+function pairFor<T>(
+  seat: 0 | 1,
+  mine: readonly T[],
+  theirs: readonly T[],
+): readonly [readonly T[], readonly T[]] {
   return seat === 0 ? [mine, theirs] : [theirs, mine];
 }
 
@@ -257,9 +261,7 @@ describe('wave 9b: counterspell follow-ups and poisoned check', () => {
     expect(renderOracleText(psychicBarrier())).toBe(
       'Counter target creature spell. Its controller loses 1 life.',
     );
-    expect(renderOracleText(corruptedResolve())).toBe(
-      'Counter target spell if its controller is poisoned.',
-    );
+    expect(renderOracleText(corruptedResolve())).toBe('Counter target spell if its controller is poisoned.');
   });
 
   it.each([0, 1] as const)(

@@ -79,6 +79,7 @@ const CastingCostChoiceSchema = z.enum([
   'foretell',
   'madness',
   'disturb',
+  'mutate',
 ]);
 
 export const STEP_NAMES = [
@@ -185,6 +186,7 @@ export const CASTING_COST_CHOICES = [
   'foretell',
   'madness',
   'disturb',
+  'mutate',
 ] as const;
 
 /** One of `CASTING_COST_CHOICES`. */
@@ -1295,10 +1297,20 @@ export const EventSchema = z.discriminatedUnion('type', [
     previous: PlayerIdSchema.nullable(),
   }),
   z.strictObject({
+    type: z.literal('dayNightChanged'),
+    next: z.enum(['day', 'night']),
+  }),
+  z.strictObject({
     type: z.literal('ringTempted'),
     player: PlayerIdSchema,
     count: CountSchema,
     ringBearer: ObjectIdSchema.nullable(),
+  }),
+  z.strictObject({
+    type: z.literal('creatureMutated'),
+    oid: ObjectIdSchema,
+    mutatingOid: ObjectIdSchema,
+    controller: PlayerIdSchema,
   }),
   z.strictObject({
     type: z.literal('cardsDiscarded'),

@@ -19,6 +19,8 @@ export type DraftMode = 'standard' | typeof CHAOS_DRAFT_MODE | typeof SUPREME_DR
 export interface DraftRouteParams {
   readonly seed?: string;
   readonly picks?: string;
+  /** Optional JSON array of 0-based pack indices matching `picks`, to distinguish duplicate copies (e.g. foil). */
+  readonly pickIndices?: string;
   readonly bot?: string;
   /** `review` opens a finished draft's review instead of its builder (`./DraftReview.ts`). */
   readonly view?: string;
@@ -36,6 +38,7 @@ export type DraftInputs =
       readonly ok: true;
       readonly seed: string;
       readonly picks: readonly string[];
+      readonly pickIndices?: readonly (number | null)[];
       readonly botPolicy: NativeDraftBotPolicy;
       readonly mode?: typeof CHAOS_DRAFT_MODE | typeof SUPREME_DRAFT_MODE;
       readonly packs?: readonly [string, string, string];
@@ -44,6 +47,10 @@ export type DraftInputs =
 
 export function encodePickLog(picks: readonly string[]): string {
   return JSON.stringify(picks);
+}
+
+export function encodePickIndices(indices: readonly (number | null)[]): string {
+  return JSON.stringify(indices);
 }
 
 export function encodeChaosPacks(packs: readonly [string, string, string]): string {
@@ -111,6 +118,33 @@ function readPicks(value: string | undefined): readonly string[] | string {
   return picks;
 }
 
+function readPickIndices(value: string | undefined): readonly (number | null)[] | string | undefined {
+  if (value === undefined || value.length === 0) return undefined;
+  if (value.length > MAX_PICK_LOG_LENGTH) return 'The pick index log is longer than 16 KiB.';
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return 'The pick index log is not valid JSON.';
+  }
+  if (!Array.isArray(raw)) return 'The pick index log must be a JSON array.';
+  if (raw.length > MAX_HUMAN_PICKS) {
+    return `The pick index log has ${String(raw.length)} entries; at most ${String(MAX_HUMAN_PICKS)} are accepted.`;
+  }
+  const indices: (number | null)[] = [];
+  for (const [at, entry] of raw.entries()) {
+    if (entry === null) {
+      indices.push(null);
+      continue;
+    }
+    if (typeof entry !== 'number' || !Number.isInteger(entry) || entry < 0 || entry > 100) {
+      return `Pick index ${String(at + 1)} must be null or a non-negative integer.`;
+    }
+    indices.push(entry);
+  }
+  return indices;
+}
+
 function readBotPolicy(value: string | undefined): NativeDraftBotPolicy | null {
   if (value === undefined || value.length === 0) return DRAFTMANCER_SIMPLE_BOT_POLICY;
   if (value === DEFAULT_NATIVE_DRAFT_BOT_POLICY || value === DRAFTMANCER_SIMPLE_BOT_POLICY) {
@@ -137,13 +171,16 @@ export function readDraftInputs(params: DraftRouteParams, fallbackSeed: string):
   }
   const picks = readPicks(params.picks);
   if (typeof picks === 'string') return { ok: false, message: picks };
+  const pickIndices = readPickIndices(params.pickIndices);
+  if (typeof pickIndices === 'string') return { ok: false, message: pickIndices };
+  const indexField = pickIndices === undefined ? {} : { pickIndices };
   if (mode === CHAOS_DRAFT_MODE) {
     const packs = readChaosPacks(params.packs);
     if (typeof packs === 'string') return { ok: false, message: packs };
-    return { ok: true, seed, picks, botPolicy, mode, packs };
+    return { ok: true, seed, picks, ...indexField, botPolicy, mode, packs };
   }
   if (mode === SUPREME_DRAFT_MODE) {
-    return { ok: true, seed, picks, botPolicy, mode };
+    return { ok: true, seed, picks, ...indexField, botPolicy, mode };
   }
-  return { ok: true, seed, picks, botPolicy };
+  return { ok: true, seed, picks, ...indexField, botPolicy };
 }

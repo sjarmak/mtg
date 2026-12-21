@@ -7,7 +7,7 @@
 import { createElement as h } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { exampleCard, parseCard } from '@mtg/dsl';
+import { EXAMPLE_SET, exampleCard, parseCard } from '@mtg/dsl';
 import { botSeat, choose, createSession, humanSeat, type Action, type GameSession } from '@mtg/kernel';
 import { strongBot } from '@mtg/sim/strong';
 import type { UiRouter } from '../../src/app/router';
@@ -20,9 +20,7 @@ import * as liveGame from '../../src/routes/play/LiveGame';
 import { LocalCommander } from '../../src/routes/play/LocalCommander';
 import { writeOpponent } from '../../src/routes/play/opponent';
 import type { PlayConfig } from '../../src/routes/play/use-session';
-import { stageCuratedMomir } from '../../tools/stage-curated-momir';
-
-const momirPool = stageCuratedMomir(process.cwd()).entries.map(({ card }) => card);
+const momirPool = EXAMPLE_SET.filter((card) => card.kind === 'creature');
 
 interface StoreLike {
   clear(): void;
@@ -205,8 +203,8 @@ describe('strong bot defaults across play modes', { timeout: 60_000 }, () => {
     } as unknown as UiRouter;
 
     render(h(LocalCommander, { table, router, artFor: () => null, sourceStem: 'commander:scd' }));
-    fireEvent.click(screen.getByRole('button', { name: 'First Flight' }));
-    fireEvent.click(screen.getByRole('button', { name: `Play ${base.decks[0]!.commander.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Choose opponent — ${base.decks[0]!.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: /Play vs First Flight/ }));
     expect(currentParams['source']).toBe('commander:scd');
     expect(currentParams['opponent']).toBe('blue-cmd');
 

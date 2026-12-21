@@ -112,4 +112,35 @@ describe('a pod dealt from a collation', () => {
       }),
     ).toThrowError(/not both/);
   });
+
+  it('opens each draft round from its configured product in multi-product collations', () => {
+    const roundOneSet = new Set(COMMONS.slice(0, 6));
+    const roundTwoSet = new Set(UNCOMMONS);
+    const multi: PackCollation = {
+      sheets: [{ name: 'c', weights: evenWeights([...roundOneSet]) }],
+      boosters: [{ contents: { c: 1 }, weight: 1 }],
+      products: [
+        {
+          id: 'pack-a',
+          sheets: [{ name: 'c', weights: evenWeights([...roundOneSet]) }],
+          boosters: [{ contents: { c: 1 }, weight: 1 }],
+        },
+        {
+          id: 'pack-b',
+          sheets: [{ name: 'u', weights: evenWeights([...roundTwoSet]) }],
+          boosters: [{ contents: { u: 1 }, weight: 1 }],
+        },
+      ],
+      draftRounds: ['pack-a', 'pack-b', 'pack-b'],
+      sealedBoosters: ['pack-a', 'pack-a', 'pack-b', 'pack-b', 'pack-b', 'pack-b'],
+    };
+
+    const drafted = runDraft(SET, { seed: 'collated/multi-round', collation: multi });
+    expect(drafted.rounds).toBe(3);
+    for (const seat of drafted.seats) {
+      expect(roundOneSet.has(seat.picks[0]!.card.id)).toBe(true);
+      expect(roundTwoSet.has(seat.picks[1]!.card.id)).toBe(true);
+      expect(roundTwoSet.has(seat.picks[2]!.card.id)).toBe(true);
+    }
+  });
 });

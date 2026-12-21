@@ -168,6 +168,7 @@ async function main() {
           join(snapshotDir, 'assets.json'),
           '--public-dir',
           join(snapshotDir, 'resources'),
+          '--native-only',
           '--app-title',
           'Taproom',
         ],

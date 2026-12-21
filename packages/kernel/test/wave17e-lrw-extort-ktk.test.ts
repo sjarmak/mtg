@@ -41,7 +41,13 @@ function basicLand(id: string, name: 'Swamp' | 'Forest' | 'Island' | 'Mountain' 
   };
 }
 
-function vanilla(id: string, name: string, power = 2, toughness = 2, subtypes: string[] = ['Bear']): CreatureCard {
+function vanilla(
+  id: string,
+  name: string,
+  power = 2,
+  toughness = 2,
+  subtypes: string[] = ['Bear'],
+): CreatureCard {
   return {
     id,
     name,
@@ -75,7 +81,9 @@ function morphCard(id: string): CreatureCard {
     power: 5,
     toughness: 5,
     keywords: ['trample'],
-    keywordAbilities: [{ kind: 'morph', cost: mana({ generic: 2, G: 1, U: 1, R: 1 }), printedReminder: true }],
+    keywordAbilities: [
+      { kind: 'morph', cost: mana({ generic: 2, G: 1, U: 1, R: 1 }), printedReminder: true },
+    ],
     abilities: [],
     effects: [],
     costReduction: null,
@@ -207,7 +215,13 @@ function deckOf(cards: readonly Card[], fill: Card): Card[] {
 }
 
 function startState(d0: Card[], d1: Card[], seed: number): GameState {
-  return createGame({ decks: [{ name: 'd0', cards: d0 }, { name: 'd1', cards: d1 }], seed: String(seed) }).state;
+  return createGame({
+    decks: [
+      { name: 'd0', cards: d0 },
+      { name: 'd1', cards: d1 },
+    ],
+    seed: String(seed),
+  }).state;
 }
 
 describe('wave 17e kernel mechanics', () => {
@@ -334,7 +348,15 @@ describe('wave 17e kernel mechanics', () => {
   });
 
   it('enforces subtype-restricted mana spending (Smokebraider)', () => {
-    const pool = addMana({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, 'R', 2, false, false, undefined, 'Elemental');
+    const pool = addMana(
+      { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 },
+      'R',
+      2,
+      false,
+      false,
+      undefined,
+      'Elemental',
+    );
     expect(payFromPool(pool, mana({ R: 1, generic: 1 }), true, true, [], ['Bear'])).toBeNull();
     const paid = payFromPool(pool, mana({ R: 1, generic: 1 }), true, true, [], ['Elemental']);
     expect(paid).not.toBeNull();

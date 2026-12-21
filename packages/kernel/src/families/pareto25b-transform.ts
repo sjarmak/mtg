@@ -87,7 +87,10 @@ export function advanceDayNightOnTurnStart(
     nextDesignation = 'day';
   }
   if (nextDesignation === trace.state.dayNight) return trace;
-  const updated = withState(trace, { ...trace.state, dayNight: nextDesignation });
+  const updated = emit(withState(trace, { ...trace.state, dayNight: nextDesignation }), {
+    type: 'dayNightChanged',
+    next: nextDesignation,
+  });
   return syncDayNightTransformations(updated);
 }
 

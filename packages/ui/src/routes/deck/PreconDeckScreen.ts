@@ -13,6 +13,7 @@ import type { Card as DslCard } from '@mtg/dsl';
 import type { PreconFile } from '@mtg/deckbuild';
 import { buildPrecon } from '@mtg/deckbuild';
 import { Card } from '../../card/Card';
+import { resolveCardArt } from '../../lab/art-manifest';
 import { symbolizeLine } from '../../card/SymbolText';
 import type { CardArt } from '../../card/ArtSlot';
 import { DeckInspector } from './DeckInspector';
@@ -252,7 +253,7 @@ export function PreconDeckView(props: {
             card: {
               key: `precon-${selected.member.card.id}`,
               card: selected.member.card,
-              art: props.artFor?.(selected.member.card) ?? null,
+              art: resolveCardArt(props.artFor, selected.member.card),
             },
             phone: true,
             onClose: (): void => setSelected(null),

@@ -24,6 +24,41 @@ import { recordChoices, writeEventLog, type RecordedGame } from './record-kernel
 export const SAVED_GAME_STORAGE_PREFIX = 'mtg.replay.saved.v1:';
 export const SAVED_GAME_SCHEMA_VERSION = 1;
 const MAX_STORED_SAVED_GAMES = 40;
+const MAX_EPHEMERAL_SAVED_GAMES = 12;
+const CHECKPOINT_PREFIX = 'mtg.play.checkpoint.v1:';
+const CHECKPOINT_RECENT_KEY = 'mtg.play.checkpoint.recent.v1';
+
+/** In-session fallback when localStorage quota is exhausted (e.g. WKWebView 5 MB cap). */
+const ephemeralSavedGames = new Map<string, SavedGameRecord>();
+
+function rememberEphemeralSavedGame(record: SavedGameRecord): void {
+  ephemeralSavedGames.delete(record.id);
+  ephemeralSavedGames.set(record.id, record);
+  while (ephemeralSavedGames.size > MAX_EPHEMERAL_SAVED_GAMES) {
+    const oldestKey = ephemeralSavedGames.keys().next().value;
+    if (oldestKey === undefined) break;
+    ephemeralSavedGames.delete(oldestKey);
+  }
+}
+
+function evictOldestCheckpointsToFit(key: string, encoded: string): boolean {
+  let recent: string[];
+  try {
+    const parsed: unknown = JSON.parse(readStored(CHECKPOINT_RECENT_KEY) ?? 'null');
+    recent = Array.isArray(parsed)
+      ? parsed.filter((entry): entry is string => typeof entry === 'string')
+      : [...listStoredKeys(CHECKPOINT_PREFIX)];
+  } catch {
+    recent = [...listStoredKeys(CHECKPOINT_PREFIX)];
+  }
+  while (recent.length > 0) {
+    const oldest = recent.pop()!;
+    removeStored(oldest);
+    writeStored(CHECKPOINT_RECENT_KEY, JSON.stringify(recent));
+    if (writeStored(key, encoded)) return true;
+  }
+  return false;
+}
 
 export const SAVED_GAME_FORMATS = [
   'constructed',
@@ -32,6 +67,7 @@ export const SAVED_GAME_FORMATS = [
   'commander',
   'momir',
   'battle-box',
+  'jumpstart',
 ] as const;
 export type SavedGameFormat = (typeof SAVED_GAME_FORMATS)[number];
 export type SavedGameBotPolicy = 'greedy' | 'strong' | 'human';
@@ -62,6 +98,8 @@ const StoredSavedGameSchema = z.object({
   turns: z.number().int().nonnegative(),
   decisions: z.number().int().nonnegative(),
   status: z.enum(['saved', 'finished']),
+  artById: z.record(z.string(), z.string()).optional(),
+  backArtById: z.record(z.string(), z.string()).optional(),
 });
 
 export interface SavedGameRecord {
@@ -80,6 +118,8 @@ export interface SavedGameRecord {
   readonly turns: number;
   readonly decisions: number;
   readonly status: SavedGameStatus;
+  readonly artById?: Readonly<Record<string, string>>;
+  readonly backArtById?: Readonly<Record<string, string>>;
 }
 
 /** Lightweight summary handed to the Replay viewer route (no kernel types needed). */
@@ -110,16 +150,27 @@ const BASIC_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 
 /** Infers the primary set code from a game's decks when the caller did not supply one. */
 export function inferSetCodeFromSetup(setup: GameSetup): string | null {
   let fallback: string | null = null;
+  const counts = new Map<string, number>();
   for (const deck of setup.decks) {
     const all = deck.commander === undefined ? deck.cards : [deck.commander, ...deck.cards];
     for (const card of all) {
       const code = card.set?.code;
       if (typeof code !== 'string' || code.length === 0) continue;
       if (fallback === null) fallback = code;
-      if (!BASIC_NAMES.has(card.name)) return code;
+      if (!BASIC_NAMES.has(card.name)) {
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
     }
   }
-  return fallback;
+  let bestCode: string | null = null;
+  let bestCount = 0;
+  for (const [code, count] of counts) {
+    if (count > bestCount) {
+      bestCode = code;
+      bestCount = count;
+    }
+  }
+  return bestCode ?? fallback;
 }
 
 /** Infers the game format from a game's setup when the caller did not supply one. */
@@ -127,6 +178,7 @@ export function inferFormatFromSetup(setup: GameSetup): SavedGameFormat {
   if (setup.momirPool !== undefined) return 'momir';
   if (setup.landStation !== undefined) return 'battle-box';
   if (setup.decks[0].commander !== undefined || setup.decks[1].commander !== undefined) return 'commander';
+  if (setup.seed.startsWith('jumpstart')) return 'jumpstart';
   return 'constructed';
 }
 
@@ -193,51 +245,94 @@ export function saveLocalGameRecord(record: SavedGameRecord): boolean {
     for (const stale of toDrop) removeStored(storageKeyFor(stale.id));
   }
 
-  if (writeStored(key, encoded)) return true;
+  if (writeStored(key, encoded)) {
+    ephemeralSavedGames.delete(record.id);
+    return true;
+  }
 
   // Quota eviction: drop oldest other saved games until it fits.
   const others = existing.filter((entry) => entry.id !== record.id).reverse();
   for (const oldest of others) {
     removeStored(storageKeyFor(oldest.id));
-    if (writeStored(key, encoded)) return true;
+    if (writeStored(key, encoded)) {
+      ephemeralSavedGames.delete(record.id);
+      return true;
+    }
   }
+
+  // Retry without cached art URLs (ReplayViewer still resolves art from staged manifests).
+  if (record.artById !== undefined) {
+    const { artById: _dropped, ...withoutArt } = record;
+    if (writeStored(key, JSON.stringify(withoutArt))) {
+      ephemeralSavedGames.delete(record.id);
+      return true;
+    }
+  }
+
+  // Evict oldest play checkpoints if WKWebView quota is saturated by checkpoints.
+  if (evictOldestCheckpointsToFit(key, encoded)) {
+    ephemeralSavedGames.delete(record.id);
+    return true;
+  }
+  if (record.artById !== undefined) {
+    const { artById: _dropped, ...withoutArt } = record;
+    if (evictOldestCheckpointsToFit(key, JSON.stringify(withoutArt))) {
+      ephemeralSavedGames.delete(record.id);
+      return true;
+    }
+  }
+
+  rememberEphemeralSavedGame(record);
   return false;
 }
 
 /** Reads one locally persisted saved game record by id, or null if absent/corrupt. */
 export function readSavedGameRecord(id: string): SavedGameRecord | null {
   const raw = readStored(storageKeyFor(id));
-  if (raw === null) return null;
-  return parseSavedGame(raw);
+  if (raw !== null) {
+    const parsed = parseSavedGame(raw);
+    if (parsed !== null) return parsed;
+  }
+  return ephemeralSavedGames.get(id) ?? null;
 }
 
 /** Removes one locally persisted saved game record by id. */
 export function deleteSavedGameRecord(id: string): void {
   removeStored(storageKeyFor(id));
+  ephemeralSavedGames.delete(id);
 }
 
 /** Lists locally persisted saved & finished games, newest first, optionally filtered by set & format. */
 export function listSavedGameRecords(filter?: SavedGameFilter): readonly SavedGameRecord[] {
   const keys = listStoredKeys(SAVED_GAME_STORAGE_PREFIX);
-  const records: SavedGameRecord[] = [];
-  for (const key of keys) {
-    const raw = readStored(key);
-    if (raw === null) continue;
-    const parsed = parseSavedGame(raw);
-    if (parsed === null) continue;
+  const byId = new Map<string, SavedGameRecord>();
+  const matchesFilter = (record: SavedGameRecord): boolean => {
     if (
       filter?.setCode !== undefined &&
       filter.setCode !== null &&
       filter.setCode !== '' &&
-      parsed.setCode?.toUpperCase() !== filter.setCode.toUpperCase()
+      record.setCode?.toUpperCase() !== filter.setCode.toUpperCase()
     ) {
-      continue;
+      return false;
     }
-    if (filter?.format !== undefined && filter.format !== null && parsed.format !== filter.format) {
-      continue;
+    if (filter?.format !== undefined && filter.format !== null && record.format !== filter.format) {
+      return false;
     }
-    records.push(parsed);
+    return true;
+  };
+  for (const key of keys) {
+    const raw = readStored(key);
+    if (raw === null) continue;
+    const parsed = parseSavedGame(raw);
+    if (parsed === null || !matchesFilter(parsed)) continue;
+    byId.set(parsed.id, parsed);
   }
+  for (const [id, record] of ephemeralSavedGames) {
+    if (!byId.has(id) && matchesFilter(record)) {
+      byId.set(id, record);
+    }
+  }
+  const records = [...byId.values()];
   records.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   return records;
 }
@@ -294,7 +389,8 @@ export function reconstructSavedGameRecorded(record: SavedGameRecord): RecordedG
  */
 export function reconstructSavedGameEventLog(record: SavedGameRecord): EventLog {
   const recorded = reconstructSavedGameRecorded(record);
-  const source = `local:${record.id}`;
+  const prefix = record.status === 'saved' || record.result === null ? 'local-in-progress:' : 'local:';
+  const source = `${prefix}${record.id}`;
   const jsonl = writeEventLog(source, [recorded]);
   return readEventLog(jsonl);
 }
@@ -322,6 +418,8 @@ export function exportSavedGameReplayJson(record: SavedGameRecord): string {
         choices: record.choices,
         result: record.result,
         setup: record.setup,
+        ...(record.artById === undefined ? {} : { artById: record.artById }),
+        ...(record.backArtById === undefined ? {} : { backArtById: record.backArtById }),
       },
       eventLog: {
         game: recorded.game,

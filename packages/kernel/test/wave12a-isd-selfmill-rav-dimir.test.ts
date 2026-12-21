@@ -72,7 +72,9 @@ function memorysJourney(): Card {
     kind: 'instant',
     manaCost: mana({ generic: 1, U: 1 }),
     flashback: mana({ G: 1 }),
-    effects: [{ kind: 'shuffleTargetCardsFromGraveyardIntoLibrary', upTo: 3, target: { kind: 'targetPlayer' } }],
+    effects: [
+      { kind: 'shuffleTargetCardsFromGraveyardIntoLibrary', upTo: 3, target: { kind: 'targetPlayer' } },
+    ],
   });
 }
 
@@ -92,7 +94,12 @@ function gnawToTheBone(): Card {
         amount: {
           kind: 'ratePer',
           rate: 2,
-          each: { kind: 'filteredCount', zone: 'graveyard', whose: 'you', filter: { cardTypes: ['creature'] } },
+          each: {
+            kind: 'filteredCount',
+            zone: 'graveyard',
+            whose: 'you',
+            filter: { cardTypes: ['creature'] },
+          },
         },
         target: { kind: 'noTarget' },
       },
@@ -256,11 +263,9 @@ const MIND_CONTROL = parseCard({
   effects: [{ kind: 'gainControl', target: { kind: 'targetCreature' } }],
 });
 
-const DOOM_BLADE = instant(
-  'Doom Blade',
-  [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-  { B: 1 },
-);
+const DOOM_BLADE = instant('Doom Blade', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+  B: 1,
+});
 
 const EXILE_GY_CARD = instant(
   'Tormod Snap',
@@ -459,7 +464,9 @@ describe("Wave 12a: Memory's Journey (shuffle up to N target graveyard cards + F
     const cardDecision = pendingDecision(afterPlayer.state);
     expect(cardDecision?.kind).toBe('pluralTargets');
     const offeredCardOids = (cardDecision?.options ?? [])
-      .filter((opt): opt is Extract<Action, { type: 'choosePluralTarget' }> => opt.type === 'choosePluralTarget')
+      .filter(
+        (opt): opt is Extract<Action, { type: 'choosePluralTarget' }> => opt.type === 'choosePluralTarget',
+      )
       .map((opt) => (opt.target?.kind === 'card' ? opt.target.oid : null));
     expect(offeredCardOids).toContain(bearOid);
     expect(offeredCardOids).not.toContain(mjOid);
@@ -501,7 +508,12 @@ describe("Wave 12a: Memory's Journey (shuffle up to N target graveyard cards + F
       player: 0,
       oid: mjOid,
       targets: [null],
-      multiTargets: { 0: [{ kind: 'player', player: 0 }, { kind: 'card', oid: bearOid }] },
+      multiTargets: {
+        0: [
+          { kind: 'player', player: 0 },
+          { kind: 'card', oid: bearOid },
+        ],
+      },
     });
     const passed = apply(cast, { type: 'passPriority', player: 0 });
     const respond = apply(passed, {
@@ -675,7 +687,9 @@ describe('Wave 12a: Compulsive Research & Thirst for Knowledge (unlessDiscardCar
     const landOid = handOidOf(paused.state, 0, 'Island');
     expect(decision.unlessSingleOids).toEqual([landOid]);
     expect(
-      decision.options.some((o) => o.type === 'chooseDiscards' && o.oids.length === 1 && o.oids[0] === landOid),
+      decision.options.some(
+        (o) => o.type === 'chooseDiscards' && o.oids.length === 1 && o.oids[0] === landOid,
+      ),
     ).toBe(true);
     expect(decision.options.some((o) => o.type === 'chooseDiscards' && o.oids.length === 2)).toBe(true);
 
@@ -707,7 +721,9 @@ describe('Wave 12a: Compulsive Research & Thirst for Knowledge (unlessDiscardCar
     expect(noLandDecision?.kind).toBe('handDiscard');
     if (noLandDecision?.kind !== 'handDiscard') return;
     expect(noLandDecision.unlessSingleOids).toBeUndefined();
-    expect(noLandDecision.options.every((o) => o.type === 'chooseDiscards' && o.oids.length === 2)).toBe(true);
+    expect(noLandDecision.options.every((o) => o.type === 'chooseDiscards' && o.oids.length === 2)).toBe(
+      true,
+    );
   });
 
   it('supports Thirst for Knowledge artifact single-discard escape hatch', () => {

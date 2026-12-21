@@ -15,6 +15,7 @@ import { httpObservedBackend } from '../../src/net/backend-gateway';
 import { LabApp } from '../../src/dev/LabApp';
 import { hashSource } from '../../src/app/router';
 import * as deal from '../../src/routes/play/deal';
+import * as nativeConstructed from '../../src/lab/native-constructed';
 import {
   cardBelongsToFormat,
   nativeConstructedQualified,
@@ -506,4 +507,89 @@ it('matches transform DFC printed names (Front // Back) when resolving native Co
   );
   expect(setup.decks[0].cards).toHaveLength(4);
   expect(setup.decks[0].cards[0]!.id).toBe('isd-114');
+});
+
+it('launches seeded autoplay=1 native Constructed match cleanly without a React #185 update loop', async () => {
+  hashSource()!.location.hash =
+    '#/play/constructed?against=red-green-ramp&autoplay=1&deck=blue-black-control&seed=autoplay-seed-1&source=printed%3Am11';
+  vi.spyOn(nativeConstructed, 'nativeConstructedQualified').mockResolvedValue(true);
+  vi.spyOn(nativeConstructed, 'nativeFormatPinned').mockReturnValue(true);
+  const mirror = deal.dealMirrorGame(EXAMPLE_CARDS).config;
+  const dealSpy = vi.spyOn(deal, 'dealNativeConstructedGame').mockReturnValue(mirror);
+  vi.stubGlobal('fetch', async (url: string) => {
+    const body =
+      url === 'formats/index.json'
+        ? { schemaVersion: 2, formats: [row] }
+        : url === row.constructedAdmissionUrl
+          ? { schemaVersion: 1, formatId: loaded.format.id, cards: [...loaded.printings.keys()] }
+          : url.startsWith('formats/m11/')
+            ? JSON.parse(readFileSync(`packages/data/data/m11/${url.split('/').at(-1)!}`, 'utf8'))
+            : url === 'inventory.json'
+              ? {
+                  schemaVersion: 1,
+                  formats: [
+                    {
+                      id: 'm11',
+                      name: row.name,
+                      origin: 'printed',
+                      startingLife: 20,
+                      decks: loaded.format.decks.map(({ id, name }) => ({
+                        id,
+                        name,
+                        cards: [
+                          {
+                            physicalId: 'fixture',
+                            name: EXAMPLE_CARDS[0]!.name,
+                            count: 60,
+                            art: [...loaded.printings.values()][0]!.art,
+                          },
+                        ],
+                        native: {
+                          kind: 'available',
+                          cardIds: Array<string>(60).fill(EXAMPLE_CARDS[0]!.id),
+                        },
+                      })),
+                    },
+                  ],
+                }
+              : url === 'set.json'
+                ? {
+                    set: { code: 'M11', name: row.name, origin: 'official' },
+                    cards: EXAMPLE_CARDS,
+                  }
+                : null;
+    return {
+      ok: body !== null,
+      status: body === null ? 404 : 200,
+      headers: { get: () => 'application/json' },
+      json: async () => body,
+    };
+  });
+
+  render(
+    h(LabApp, {
+      cards: [],
+      printedFormatIndexUrl: 'formats/index.json',
+      setUrl: 'set.json',
+      nativeConstructedInventoryUrl: 'inventory.json',
+    }),
+  );
+
+  const rollBtn = await screen.findByRole('button', { name: 'Roll for first' });
+  expect(rollBtn).toBeTruthy();
+  expect(dealSpy).toHaveBeenCalledTimes(1);
+  expect(hashSource()!.location.hash).not.toContain('autoplay=1');
+
+  // Advance past the opening roll into the live board (DrawnMark) without any update loop.
+  fireEvent.click(rollBtn);
+  const skipBtn = screen.queryByRole('button', { name: 'Skip the roll' });
+  if (skipBtn !== null) fireEvent.click(skipBtn);
+  fireEvent.click(await screen.findByRole('button', { name: 'Begin' }));
+  expect(await screen.findByRole('button', { name: 'Keep this hand' })).toBeTruthy();
+  expect(dealSpy).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Game' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Back to Constructed decks' }));
+  expect(await screen.findByRole('button', { name: 'Play against bot' })).toBeTruthy();
+  expect(dealSpy).toHaveBeenCalledTimes(1);
 });

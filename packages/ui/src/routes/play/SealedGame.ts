@@ -16,6 +16,7 @@ import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactElement } from 'react';
 import type { PackCollation } from '@mtg/deckbuild';
 import type { Card, Color } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
 import { playButton } from './PlayLanding';
@@ -80,6 +81,7 @@ export interface SealedGameProps {
    * builder: it says where a *saved deck* came from and nothing about the deal.
    */
   readonly setRef?: DeckSetRef;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
 }
 
 export function SealedGame(props: SealedGameProps): ReactElement {
@@ -165,6 +167,7 @@ export function SealedGame(props: SealedGameProps): ReactElement {
       ...(props.youName === undefined ? {} : { youName: props.youName }),
       ...(props.opponentName === undefined ? {} : { opponentName: props.opponentName }),
       ...(props.collation === undefined ? {} : { collation: props.collation }),
+      ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
     });
     setPlaying(dealt.config);
     props.onPlayingChange?.(true);

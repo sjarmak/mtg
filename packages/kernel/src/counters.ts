@@ -45,7 +45,11 @@ export function placeCounters(
     ) ||
     (kind === 'minusOneMinusOne' &&
       isCreatureObject(trace.state, oid) &&
-      staticPlayerRuleApplies(trace.state, object.controller, 'creaturesYouControlCantHaveMinusOneMinusOneCounters'))
+      staticPlayerRuleApplies(
+        trace.state,
+        object.controller,
+        'creaturesYouControlCantHaveMinusOneMinusOneCounters',
+      ))
   ) {
     return trace;
   }

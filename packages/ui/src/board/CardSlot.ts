@@ -123,6 +123,8 @@ export interface CardSlotProps {
   readonly stats?: FaceStats;
   /** Current lore counters on a Saga permanent. */
   readonly lore?: number;
+  /** Current planeswalker loyalty; absent prints the card's starting loyalty. */
+  readonly loyalty?: number;
   /** The kernel object id, so a caller can match a rendered card back. */
   readonly permanentKey?: string;
   /**
@@ -445,6 +447,7 @@ export function CardSlot(props: CardSlotProps): ReactElement {
     ...(props.footnote === undefined ? {} : { footnote: props.footnote }),
     ...(props.stats === undefined ? {} : { stats: props.stats }),
     ...(props.lore === undefined ? {} : { lore: props.lore }),
+    ...(props.loyalty === undefined ? {} : { loyalty: props.loyalty }),
   };
   const face =
     onSelect === undefined
@@ -497,6 +500,7 @@ export function CardSlot(props: CardSlotProps): ReactElement {
       art,
       ...(props.stats === undefined ? {} : { stats: props.stats }),
       ...(props.lore === undefined ? {} : { lore: props.lore }),
+      ...(props.loyalty === undefined ? {} : { loyalty: props.loyalty }),
     }),
     props.picker ?? null,
     props.cover ?? null,

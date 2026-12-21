@@ -80,8 +80,13 @@ export { openPack, openPackFromLayouts } from './packs';
 export { printedCards, printedLayouts, printedSheets, printingNotes } from './printing';
 export type { PrintedSheet } from './printing';
 
-export { collationPackSource, layoutPackSource } from './pack-source';
-export type { PackSource } from './pack-source';
+export {
+  collationPackDealSource,
+  collationPackSource,
+  layoutPackDealSource,
+  layoutPackSource,
+} from './pack-source';
+export type { PackDeal, PackDealSource, PackSource } from './pack-source';
 
 export {
   DEFAULT_DRAFT_SEED,

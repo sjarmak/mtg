@@ -16,7 +16,7 @@
  * replayed one line are one piece of evidence, and every confidence interval
  * below is computed over the distinct count for exactly that reason.
  */
-import { createElement, useCallback, useMemo, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { UiRoute, UiRouter } from '../../app/router';
 import { renderCopy } from '../../copy';
@@ -40,10 +40,13 @@ import type { CalibrationState, ReferenceCode, RetuneState } from './calibration
 import { EVIDENCE_SECTION_LABEL, EvidencePanel } from './evidence-panel';
 import type { EvidenceState } from './evidence-record';
 import {
+  LOCAL_ANALYSIS_TABS,
+  LOCAL_TAB_LABELS,
   LocalSetAnalysisPanel,
   buildAnalysisExportCsv,
   buildAnalysisExportJson,
   computeLocalSetAnalysis,
+  type LocalAnalysisTab,
   type LocalPlayedGameSummary,
   type LocalSetSubject,
 } from './local-set-analysis';
@@ -138,6 +141,8 @@ export interface AnalysisSurfaceProps {
   readonly localGames?: readonly LocalPlayedGameSummary[];
   /** Navigate to `#/analysis/replay?saved=<id>` for a local game. */
   readonly onWatchReplay?: (savedGameId: string) => void;
+  /** Optional callback when switching client-side Explorer tabs. */
+  readonly onSelectTab?: (tab: LocalAnalysisTab) => void;
   /** Optional hook to intercept Export Analysis downloads/shares (useful in tests). */
   readonly onExportAnalysis?: (payload: {
     readonly format: 'json' | 'csv';
@@ -164,6 +169,13 @@ function intParam(route: UiRoute, key: string): number | null {
 export function sectionFromRoute(route: UiRoute): AnalysisSection {
   const raw = route.params['section'];
   return ANALYSIS_SECTIONS.find((section) => section === raw) ?? DEFAULT_SECTION;
+}
+
+type LocalFallbackTab = LocalAnalysisTab | 'calibration' | 'evidence';
+
+function localTabFromRoute(route: UiRoute): LocalAnalysisTab | null {
+  const raw = route.params['tab'];
+  return LOCAL_ANALYSIS_TABS.find((candidate) => candidate === raw) ?? null;
 }
 
 function pickRun(views: readonly AnalysisRunView[], id: string | undefined): AnalysisRunView | null {
@@ -589,7 +601,7 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
   const exportControls = (runView: AnalysisRunView | null): ReactElement =>
     createElement(
       'div',
-      { className: 'mtg-toolbar', 'aria-label': 'Export analysis' },
+      { className: 'mtg-toolbar mtg-analysis__export', 'aria-label': 'Export analysis' },
       createElement(
         'button',
         {
@@ -612,6 +624,111 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
         ? null
         : createElement('span', { className: 'mtg-page-note', role: 'status' }, exportNote),
     );
+
+  const blocked = nonRunState(props.runs, props.sourceHint);
+  const canFallback =
+    blocked !== null &&
+    localAnalysis !== null &&
+    (props.runs.status === 'absent' || (props.runs.status === 'ready' && props.runs.runs.length === 0));
+
+  const fallbackTabs: readonly { readonly id: LocalFallbackTab; readonly label: string }[] = [
+    ...LOCAL_ANALYSIS_TABS.map((id) => ({ id, label: LOCAL_TAB_LABELS[id] })),
+    ...(calibration.status === 'ready'
+      ? [{ id: 'calibration' as const, label: SECTION_LABELS.calibration }]
+      : []),
+    ...(props.evidence?.status === 'ready'
+      ? [{ id: 'evidence' as const, label: SECTION_LABELS.evidence }]
+      : []),
+  ];
+
+  const routeFallbackTab = (): LocalFallbackTab => {
+    if (section === 'calibration' && calibration.status === 'ready') return 'calibration';
+    if (section === 'evidence' && props.evidence?.status === 'ready') return 'evidence';
+    return localTabFromRoute(props.route) ?? 'overview';
+  };
+  const [activeFallbackTab, setActiveFallbackTab] = useState<LocalFallbackTab>(routeFallbackTab);
+  useEffect(() => {
+    setActiveFallbackTab(routeFallbackTab());
+  }, [props.route.params['section'], props.route.params['tab'], calibration.status, props.evidence?.status]);
+
+  const fallbackNav = createElement(
+    'nav',
+    { className: 'mtg-subnav mtg-subnav--tabs', 'aria-label': 'Analysis sections' },
+    ...fallbackTabs.map((tab) =>
+      createElement(
+        'button',
+        {
+          key: tab.id,
+          type: 'button',
+          className: 'mtg-subnav__item',
+          ...(tab.id === activeFallbackTab ? { 'aria-current': 'page' as const } : {}),
+          onClick: () => {
+            setActiveFallbackTab(tab.id);
+            if (tab.id === 'calibration' || tab.id === 'evidence') {
+              props.onSetParams({ section: tab.id, tab: '' });
+            } else {
+              props.onSelectTab?.(tab.id);
+              props.onSetParams({ section: '', tab: tab.id });
+            }
+          },
+        },
+        tab.label,
+      ),
+    ),
+  );
+
+  if (canFallback) {
+    const requested = props.route.params['reference'];
+    const referenceCode: ReferenceCode = REFERENCE_CODES.find((code) => code === requested) ?? 'M11';
+    const body =
+      activeFallbackTab === 'calibration'
+        ? [
+            createElement(CalibrationEvidencePanel, {
+              key: 'cal',
+              state: calibration,
+              referenceCode,
+              onSelectReference: (code: ReferenceCode) => {
+                props.onSetParams({ reference: code });
+              },
+            }),
+            createElement(RetuneEvidencePanel, { key: 'retune', state: retune }),
+          ]
+        : activeFallbackTab === 'evidence'
+          ? [
+              createElement(EvidencePanel, {
+                key: 'evidence',
+                state: props.evidence ?? { status: 'absent' },
+                subjectKey: props.subjectKey ?? null,
+              }),
+            ]
+          : [
+              createElement(LocalSetAnalysisPanel, {
+                key: 'local',
+                analysis: localAnalysis,
+                tab: activeFallbackTab,
+                ...(props.onWatchReplay === undefined ? {} : { onWatchReplay: props.onWatchReplay }),
+              }),
+            ];
+    return createElement(
+      'div',
+      { className: 'mtg-analysis' },
+      createElement(AnalysisStyles, null),
+      pageHead,
+      createElement(
+        'div',
+        { className: 'mtg-toolbar mtg-analysis__bar' },
+        createElement(
+          'span',
+          { className: 'mtg-page-note' },
+          'Client-side set analysis (no staged simulation sweep for this set)',
+        ),
+        createElement('span', { className: 'mtg-toolbar__spacer' }),
+        exportControls(null),
+      ),
+      fallbackNav,
+      ...body,
+    );
+  }
 
   if (section === 'calibration') {
     const requested = props.route.params['reference'];
@@ -645,35 +762,7 @@ export function AnalysisSurface(props: AnalysisSurfaceProps): ReactElement {
       }),
     );
   }
-  const blocked = nonRunState(props.runs, props.sourceHint);
   if (blocked !== null) {
-    const canFallback =
-      localAnalysis !== null &&
-      (props.runs.status === 'absent' || (props.runs.status === 'ready' && props.runs.runs.length === 0));
-    if (canFallback) {
-      return createElement(
-        'div',
-        { className: 'mtg-analysis' },
-        createElement(AnalysisStyles, null),
-        pageHead,
-        createElement(
-          'div',
-          { className: 'mtg-toolbar' },
-          createElement(
-            'span',
-            { className: 'mtg-page-note' },
-            'Client-side set analysis (no staged simulation sweep for this set)',
-          ),
-          createElement('span', { className: 'mtg-toolbar__spacer' }),
-          exportControls(null),
-        ),
-        navigation,
-        createElement(LocalSetAnalysisPanel, {
-          analysis: localAnalysis,
-          ...(props.onWatchReplay === undefined ? {} : { onWatchReplay: props.onWatchReplay }),
-        }),
-      );
-    }
     return createElement('div', null, createElement(AnalysisStyles, null), pageHead, navigation, blocked);
   }
   const views = props.runs.status === 'ready' ? props.runs.runs : [];

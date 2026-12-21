@@ -26,7 +26,7 @@
  * sparse card is a short card in the same grid rather than a second tile shape
  * with its own spacing.
  */
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { COLORS } from '@mtg/dsl';
 import type { Color } from '@mtg/dsl';
@@ -78,6 +78,10 @@ export interface DeckCardProps {
   readonly centerpiece?: string;
   /** The secondary counts, already composed into one line. */
   readonly counts?: string;
+  /** Optional hero artwork URL matching `.mtg-lib-card__hero` for deck showcase tiles. */
+  readonly artSrc?: string | null;
+  /** Optional set/year badge shown in the hero header or metadata footer. */
+  readonly setLabel?: string;
   readonly selected?: boolean;
   readonly opponentSelected?: boolean;
   readonly unavailable?: boolean;
@@ -188,9 +192,12 @@ export function preconCountsLine(counts: DeckCardCounts): string {
 }
 
 export function DeckCard(props: DeckCardProps): ReactElement {
+  const [failedArtSrc, setFailedArtSrc] = useState<string | null>(null);
   const selected = props.selected === true;
   const unavailable = props.unavailable === true;
   const interactive = props.actions === undefined;
+  const showArt =
+    typeof props.artSrc === 'string' && props.artSrc.length > 0 && failedArtSrc !== props.artSrc;
   const colors = COLORS.filter((color) => props.colors.includes(color));
   const frameColors = colors.join('').toLowerCase();
   return createElement(
@@ -199,6 +206,7 @@ export function DeckCard(props: DeckCardProps): ReactElement {
       ...(interactive ? (props.href === undefined ? { type: 'button' as const } : { href: props.href }) : {}),
       className: 'mtg-deckcard',
       'aria-pressed': interactive && props.href === undefined ? props.selected : undefined,
+      'data-has-art': showArt ? 'true' : undefined,
       'data-selected': selected ? 'true' : undefined,
       'data-opponent': props.opponentSelected === true ? 'true' : undefined,
       'data-unavailable': unavailable ? 'true' : undefined,
@@ -209,11 +217,34 @@ export function DeckCard(props: DeckCardProps): ReactElement {
       'aria-label': interactive ? props.actionLabel : props.name,
       onClick: interactive ? props.onSelect : undefined,
     },
+    showArt
+      ? createElement(
+          'span',
+          { className: 'mtg-deckcard__hero', 'data-has-art': 'true' },
+          createElement('img', {
+            className: 'mtg-deckcard__hero-img',
+            src: props.artSrc,
+            alt: '',
+            'aria-hidden': 'true',
+            loading: 'lazy',
+            onError: () => setFailedArtSrc(props.artSrc ?? null),
+          }),
+          createElement('span', { className: 'mtg-deckcard__hero-scrim', 'aria-hidden': 'true' }),
+          createElement(
+            'span',
+            { className: 'mtg-deckcard__hero-top' },
+            props.setLabel === undefined
+              ? null
+              : createElement('span', { className: 'mtg-deckcard__set-pill' }, props.setLabel),
+            deckColorPips(props.colors),
+          ),
+        )
+      : null,
     createElement(
       'span',
       { className: 'mtg-deckcard__head' },
       createElement('span', { className: 'mtg-deckcard__name' }, props.name),
-      deckColorPips(props.colors),
+      showArt ? null : deckColorPips(props.colors),
     ),
     !interactive && (selected || props.opponentSelected === true || unavailable)
       ? createElement(

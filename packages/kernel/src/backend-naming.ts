@@ -22,6 +22,7 @@ import {
   momirAvatarId,
   stonehewerAvatarId,
 } from './momir';
+import { quickEmblemNameFromSourceId } from './quick-emblems';
 
 /** `Legendary Artifact Creature — Golem`, joined the way a card prints it. */
 export function typeLineOf(card: Card): string {
@@ -40,10 +41,7 @@ export function typeLineOf(card: Card): string {
 export function nameOf(state: GameState, oid: ObjectId): string {
   if (state.momir !== undefined) {
     if (oid === momirAvatarId(0) || oid === momirAvatarId(1)) return MOMIR_AVATAR_NAME;
-    if (
-      state.momir.jhoiraPool !== undefined &&
-      (oid === jhoiraAvatarId(0) || oid === jhoiraAvatarId(1))
-    )
+    if (state.momir.jhoiraPool !== undefined && (oid === jhoiraAvatarId(0) || oid === jhoiraAvatarId(1)))
       return JHOIRA_AVATAR_NAME;
     if (
       state.momir.stonehewerPool !== undefined &&
@@ -51,6 +49,8 @@ export function nameOf(state: GameState, oid: ObjectId): string {
     )
       return STONEHEWER_AVATAR_NAME;
   }
+  const quickEmblemName = quickEmblemNameFromSourceId(oid);
+  if (quickEmblemName !== null) return quickEmblemName;
   const pendingFace = state.pendingFreeCast?.oid === oid ? state.pendingFreeCast.card : undefined;
   const object = lookupObject(state.objects, oid);
   return (

@@ -441,7 +441,9 @@ describe('CR 702.66 Delve', () => {
       battlefield: [{ card: creature('Sac Fodder', 1, 1), controller: 0 }, ...lands(SWAMP, 1, 0)],
     });
     const cardOid = handOidOf(start.state, 0, 'Blood Delve');
-    const sacOid = start.state.battlefield.find((oid) => getObject(start.state, oid).card.name === 'Sac Fodder')!;
+    const sacOid = start.state.battlefield.find(
+      (oid) => getObject(start.state, oid).card.name === 'Sac Fodder',
+    )!;
     const casts = castsFor(start.state, cardOid);
     const altCasts = casts.filter((action) => action.castingCost === 'alternative');
     expect(altCasts).toHaveLength(1);
@@ -500,13 +502,12 @@ describe('CR 702.66 Delve', () => {
     const start = scenario({
       hands: [[CONVOKE_DELVE_BEAST], []],
       graveyards: [distinctFodder(4, 'CD'), []],
-      battlefield: [
-        { card: GREEN_MANA_ELF, controller: 0 },
-        ...lands(FOREST, 1, 0),
-      ],
+      battlefield: [{ card: GREEN_MANA_ELF, controller: 0 }, ...lands(FOREST, 1, 0)],
     });
     const beast = handOidOf(start.state, 0, 'Gravewood Titan');
-    const elf = start.state.battlefield.find((oid) => getObject(start.state, oid).card.name === 'Llanowar Elves')!;
+    const elf = start.state.battlefield.find(
+      (oid) => getObject(start.state, oid).card.name === 'Llanowar Elves',
+    )!;
     const grave = start.state.players[0].graveyard;
     const casts = castsFor(start.state, beast);
     // Two legal lines: Elf taps for {G} (mana ability) + Delve 4, OR Elf convokes {G} + Delve 4.
@@ -521,10 +522,7 @@ describe('CR 702.66 Delve', () => {
     const twoForests = scenario({
       hands: [[CONVOKE_DELVE_BEAST], []],
       graveyards: [distinctFodder(4, 'CD2'), []],
-      battlefield: [
-        { card: GREEN_MANA_ELF, controller: 0 },
-        ...lands(FOREST, 2, 0),
-      ],
+      battlefield: [{ card: GREEN_MANA_ELF, controller: 0 }, ...lands(FOREST, 2, 0)],
     });
     const beast2 = handOidOf(twoForests.state, 0, 'Gravewood Titan');
     const elf2 = twoForests.state.battlefield.find(
@@ -575,21 +573,53 @@ describe('CR 702.66 Delve', () => {
     });
     const cut = handOidOf(start.state, 0, 'Murderous Cut');
     const plain = handOidOf(start.state, 0, 'Divination');
-    const bear = start.state.battlefield.find((oid) => getObject(start.state, oid).card.name === 'Target Bear')!;
+    const bear = start.state.battlefield.find(
+      (oid) => getObject(start.state, oid).card.name === 'Target Bear',
+    )!;
     const [g0, g1, g2, g3, g4] = start.state.players[0].graveyard;
     const [oppG0] = start.state.players[1].graveyard;
     const stale = objectId(999_999);
 
     const illegalActions: readonly Action[] = [
       // Duplicate object IDs
-      { type: 'castSpell', player: 0, oid: cut, targets: [{ kind: 'permanent', oid: bear }], delve: [g0!, g0!] },
+      {
+        type: 'castSpell',
+        player: 0,
+        oid: cut,
+        targets: [{ kind: 'permanent', oid: bear }],
+        delve: [g0!, g0!],
+      },
       // Stale / nonexistent object ID
-      { type: 'castSpell', player: 0, oid: cut, targets: [{ kind: 'permanent', oid: bear }], delve: [g0!, stale] },
+      {
+        type: 'castSpell',
+        player: 0,
+        oid: cut,
+        targets: [{ kind: 'permanent', oid: bear }],
+        delve: [g0!, stale],
+      },
       // Opponent's graveyard card
-      { type: 'castSpell', player: 0, oid: cut, targets: [{ kind: 'permanent', oid: bear }], delve: [g0!, oppG0!] },
+      {
+        type: 'castSpell',
+        player: 0,
+        oid: cut,
+        targets: [{ kind: 'permanent', oid: bear }],
+        delve: [g0!, oppG0!],
+      },
       // Card in hand / battlefield instead of graveyard
-      { type: 'castSpell', player: 0, oid: cut, targets: [{ kind: 'permanent', oid: bear }], delve: [g0!, plain] },
-      { type: 'castSpell', player: 0, oid: cut, targets: [{ kind: 'permanent', oid: bear }], delve: [g0!, bear] },
+      {
+        type: 'castSpell',
+        player: 0,
+        oid: cut,
+        targets: [{ kind: 'permanent', oid: bear }],
+        delve: [g0!, plain],
+      },
+      {
+        type: 'castSpell',
+        player: 0,
+        oid: cut,
+        targets: [{ kind: 'permanent', oid: bear }],
+        delve: [g0!, bear],
+      },
       // Beyond generic cost ({4}{B} has generic 4, trying 5)
       {
         type: 'castSpell',

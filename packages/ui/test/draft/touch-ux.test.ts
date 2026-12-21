@@ -109,9 +109,10 @@ describe('draft back navigation and touch pack UX', () => {
     // Compact header labels on touch
     expect(screen.getByText('Pack 1 · Pick 1')).toBeTruthy();
     expect(screen.getByText(/^\d+ left$/u)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Hide ratings' }) as unknown as ElementLike).textContent).toBe(
-      'Ratings',
-    );
+    const ratingsGroup = screen.getByRole('group', { name: 'Ratings mode' });
+    expect(within(ratingsGroup).getByRole('button', { name: 'Global' })).toBeTruthy();
+    expect(within(ratingsGroup).getByRole('button', { name: 'Recs' })).toBeTruthy();
+    expect(within(ratingsGroup).getByRole('button', { name: 'Off' })).toBeTruthy();
 
     // Inspect button starts disabled until a card is selected
     const inspect = screen.getByRole('button', { name: 'Inspect card' }) as unknown as ElementLike;

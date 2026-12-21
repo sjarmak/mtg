@@ -7,8 +7,7 @@ import { basicLand, BASIC_LAND_TYPES, parseCard } from '@mtg/dsl';
 import type { Card, Color, Rarity } from '@mtg/dsl';
 import { preparePrintedLimitedFormat, runDraft } from '../src/index';
 
-const sha256 = async (text: string): Promise<string> =>
-  createHash('sha256').update(text).digest('hex');
+const sha256 = async (text: string): Promise<string> => createHash('sha256').update(text).digest('hex');
 
 function isCyclicSubsequence(run: readonly string[], slice: readonly string[]): boolean {
   if (slice.length === 0) return true;
@@ -141,9 +140,9 @@ describe('print-run collation across Draft pods and Sealed pools', () => {
         readonly colors: readonly string[];
       }[];
     };
-    const format = JSON.parse(
-      readFileSync('packages/data/data/rtr/rtr-limited-format-v1.json', 'utf8'),
-    ) as { readonly products: readonly { readonly collation: PackCollation }[] };
+    const format = JSON.parse(readFileSync('packages/data/data/rtr/rtr-limited-format-v1.json', 'utf8')) as {
+      readonly products: readonly { readonly collation: PackCollation }[];
+    };
 
     const rawCollation = format.products[0]!.collation;
     const commonIds = new Set(Object.keys(rawCollation.sheets.find((s) => s.name === 'common')!.weights));
@@ -222,7 +221,9 @@ describe('print-run collation across Draft pods and Sealed pools', () => {
     // Every pack-1-pick-1 offered to every seat across all 3 rounds (24 packs) has 14 cards
     // and its common slice matches Lethe's verified RTR print runs!
     const commonPrintRuns = read.collation.sheets.find((s) => s.name === 'common')!.printRuns!;
-    const commonDslIds = new Set(Object.keys(read.collation.sheets.find((s) => s.name === 'common')!.weights));
+    const commonDslIds = new Set(
+      Object.keys(read.collation.sheets.find((s) => s.name === 'common')!.weights),
+    );
     let checkedPacks = 0;
     for (const seat of draft.seats) {
       for (const pick of seat.picks) {

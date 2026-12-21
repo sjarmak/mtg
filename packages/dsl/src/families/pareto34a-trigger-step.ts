@@ -617,10 +617,81 @@ export const pareto34aTriggerStepFamily = [
                               : effect.costKind === 'payXLifeOpponentsDealtCombatDamage'
                                 ? 'you may pay X life, where X is the number of opponents that were dealt combat damage this turn'
                                 : 'you may pay {X}, where X is at most the life you gained this turn';
+      const outAmt = effect.outcomeAmount ?? 1;
+      const outCounter = COUNTER_DECLARATIONS[effect.outcomeCounter ?? 'plusOnePlusOne'].printName;
+      const outCounterPhrase =
+        outAmt === 1
+          ? `${/^[aeiou]/iu.test(outCounter) ? 'an' : 'a'} ${outCounter} counter`
+          : `${numberWord(outAmt)} ${outCounter} counters`;
+      const targetPhrase = effect.target !== undefined ? ctx.who(effect.target) : 'target creature';
+      const renderIfDont = (kind: NonNullable<typeof effect.ifDontKind>): string => {
+        switch (kind) {
+          case 'tapSelf':
+            return `tap ${src}`;
+          case 'tapSelfAndDamageYou':
+            return `tap ${src} and it deals ${String(outAmt)} damage to you`;
+          case 'loseLife':
+            return `you lose ${String(outAmt)} life`;
+          case 'sacrificeSelf':
+            return `sacrifice ${src}`;
+          case 'mayDraw':
+            return 'you may draw a card';
+        }
+      };
+      const renderIfDo = (kind: Exclude<typeof effect.ifDoKind, 'none'>): string => {
+        switch (kind) {
+          case 'transformSelf':
+            return `transform ${src}`;
+          case 'gainLife':
+            return `you gain ${String(outAmt)} life`;
+          case 'putCounterSelf':
+            return `put ${outCounterPhrase} on ${src}`;
+          case 'putCounterTarget':
+            return `put ${outCounterPhrase} on ${targetPhrase}`;
+          case 'supportN':
+            return `support ${String(outAmt)}`;
+          case 'dealDamageFixed':
+            return `${src} deals ${String(outAmt)} damage to ${targetPhrase}`;
+          case 'dealDamageShrines':
+            return `${src} deals damage equal to the number of Shrines you control to ${targetPhrase}`;
+          case 'dealDamageDiscardedCardTypes':
+            return `${src} deals damage equal to the number of card types among cards in your graveyard to ${targetPhrase}`;
+          case 'destroyCreatureToughnessAtMostShrines':
+            return 'destroy target creature with toughness less than or equal to the number of Shrines you control';
+          case 'returnGraveyardCreatureMaxPower':
+            return `return target creature card with power ${String(outAmt)} or less from your graveyard to the battlefield`;
+          case 'returnLinkedExiledToBattlefield':
+            return 'return the exiled card to the battlefield under your control';
+          case 'grantKeywordTargetUntilEot':
+            return `${targetPhrase} gains ${GRANTABLE_KEYWORD_PRINT_NAMES[effect.outcomeKeyword ?? 'flying']} until end of turn`;
+          case 'drawFixed':
+            return `draw ${outAmt === 1 ? 'a card' : `${numberWord(outAmt)} cards`}`;
+          case 'drawX':
+            return 'draw X cards';
+          case 'putCounterSelfAndImpulseExile':
+            return `put ${outCounterPhrase} on ${src} and exile the top card of your library. You may play that card this turn`;
+          case 'searchBasicLandToHandSkipDraw':
+            return 'search your library for a basic land card, reveal it, put it into your hand, then shuffle. Skip your draw step this turn';
+          case 'searchSubtypeToHand': {
+            const sub = effect.outcomeSubtype ?? 'creature';
+            const art = /^[aeiou]/iu.test(sub) ? 'an' : 'a';
+            return `search your library for ${art} ${sub} card, reveal it, put it into your hand, then shuffle`;
+          }
+          case 'untapAndHasteTarget':
+            return `untap ${targetPhrase}. It gains haste until end of turn`;
+          case 'opponentGainsControlSelf':
+            return `its controller gains control of ${src}`;
+        }
+      };
       if (effect.ifDoKind === 'none') {
-        return effect.ifDontKind ? `${cap(costText)}. If you don't, apply the penalty.` : `${cap(costText)}.`;
+        return effect.ifDontKind !== undefined
+          ? `${cap(costText)}. If you don't, ${renderIfDont(effect.ifDontKind)}.`
+          : `${cap(costText)}.`;
       }
-      return `${cap(costText)}. ${link}, resolve ${effect.ifDoKind}.${effect.ifDontKind ? ` If you don't, resolve ${effect.ifDontKind}.` : ''}`;
+      const doClause = `${link}, ${renderIfDo(effect.ifDoKind)}.`;
+      const dontClause =
+        effect.ifDontKind !== undefined ? ` If you don't, ${renderIfDont(effect.ifDontKind)}.` : '';
+      return `${cap(costText)}. ${doClause}${dontClause}`;
     },
     rules: { generatableTargets: [], handAuthoredTargets: [...HAND_TARGETS], checkParams: noParams },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
@@ -690,8 +761,23 @@ export const pareto34aTriggerStepFamily = [
     render: (effect, ctx) => {
       const src = sourceNounLabel(effect.sourceNoun, ctx.cardName);
       switch (effect.mode) {
-        case 'addManaForCount':
-          return `Add mana for each matching ${effect.subtype ?? effect.countKind ?? 'permanent'}.`;
+        case 'addManaForCount': {
+          const manaText = effect.anyOneColor
+            ? 'one mana of any color'
+            : effect.mana !== undefined
+              ? formatManaCost(effect.mana)
+              : 'one mana';
+          if (effect.countKind === 'creaturesPower4OrGreater') {
+            return `Add ${manaText} for each creature you control with power 4 or greater.`;
+          }
+          if (effect.countKind === 'opponentsLostLifeThisTurn') {
+            return `If an opponent lost life this turn, add ${manaText}.`;
+          }
+          if (effect.countKind === 'opponentSubtype') {
+            return `Add ${manaText} for each ${effect.subtype ?? 'Island'} your opponents control.`;
+          }
+          return `Add ${manaText} for each ${effect.subtype ?? 'Shrine'} you control.`;
+        }
         case 'addRestrictedMana':
           return `${effect.may ? 'You may add' : 'Add'} ${effect.mana ? formatManaCost(effect.mana) : '{C}{C}'}.`;
         case 'scalingDiscard':
@@ -716,8 +802,18 @@ export const pareto34aTriggerStepFamily = [
           return `Distribute ${numberWord(effect.amount ?? 2)} +1/+1 counters among up to two target creatures. Then if you're the monarch, double the number of +1/+1 counters on each creature you control.`;
         case 'moveAnyNumberCountersFromSelf':
           return `You may move any number of +1/+1 counters from ${src} onto other creatures.`;
-        case 'pumpSubtypesAndDebuffOpponents':
-          return `Matching creatures you control get +${String(effect.power ?? 2)}/+${String(effect.toughness ?? 2)} until end of turn.`;
+        case 'pumpSubtypesAndDebuffOpponents': {
+          const fmtDelta = (n: number) => (n >= 0 ? `+${String(n)}` : String(n));
+          const subs = effect.subtypes ?? (effect.subtype !== undefined ? [effect.subtype] : []);
+          const teamSubject = subs.length > 0 ? `Other ${subs.join(' and ')} creatures` : 'Other creatures';
+          const p = fmtDelta(effect.power ?? 2);
+          const t = fmtDelta(effect.toughness ?? 2);
+          const ownClause = `${teamSubject} you control get ${p}/${t} until end of turn.`;
+          if (effect.oppPower === undefined && effect.oppToughness === undefined) return ownClause;
+          const op = fmtDelta(effect.oppPower ?? -1);
+          const ot = fmtDelta(effect.oppToughness ?? -1);
+          return `${ownClause} Creatures your opponents control get ${op}/${ot} until end of turn.`;
+        }
         case 'animateOtherSubtypeUntilEot':
           return `Other ${effect.subtype ?? 'Clue'}s you control become ${String(effect.power ?? 6)}/${String(effect.toughness ?? 6)} creatures in addition to their other types until end of turn.`;
         case 'animateTargetArtifactWithCounters':
@@ -726,8 +822,24 @@ export const pareto34aTriggerStepFamily = [
           return `You may attach any number of ${effect.attachKind === 'aurasAndEquipment' ? 'Auras and Equipment' : 'Equipment'} you control to target creature.`;
         case 'flickerTarget':
           return "Exile up to one target artifact or creature you control, then return that card to the battlefield under its owner's control.";
-        case 'returnFromGraveyardFiltered':
-          return `Return matching card(s) from your graveyard to ${effect.destination === 'battlefield' ? 'the battlefield' : 'your hand'}.`;
+        case 'returnFromGraveyardFiltered': {
+          const dest = effect.destination === 'battlefield' ? 'the battlefield' : 'your hand';
+          const count = effect.amount ?? 1;
+          const subs = effect.subtypes ?? (effect.subtype !== undefined ? [effect.subtype] : []);
+          const plural = count === 1 ? '' : 's';
+          const noun =
+            subs.length > 0
+              ? `${subs.join(' or ')} card${plural}`
+              : effect.power !== undefined
+                ? `creature card${plural} with power ${String(effect.power)} or less`
+                : `creature card${plural}`;
+          const countPrefix = count === 1 ? 'a' : `up to ${numberWord(count)}`;
+          const counterClause =
+            effect.destination === 'battlefield' && effect.counter !== undefined
+              ? ` with a ${COUNTER_DECLARATIONS[effect.counter].printName} counter on it`
+              : '';
+          return `Return ${countPrefix} ${noun} from your graveyard to ${dest}${counterClause}.`;
+        }
         case 'returnLinkedExiledToHand':
           return `${effect.may ? 'You may put' : 'Return'} ${effect.all ? 'all cards' : 'a card'} you own exiled with ${src} into your hand${effect.alsoDraw ? ', then draw a card' : ''}.`;
         case 'millAndDrawForLands':

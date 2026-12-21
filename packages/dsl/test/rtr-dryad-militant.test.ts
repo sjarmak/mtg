@@ -53,7 +53,7 @@ describe('Dryad Militant authoring', () => {
     ).toThrow(/instantOrSorceryCardsToGraveyardAreExiled requires the eachPlayer player scope/);
   });
 
-  it('refuses the printed hybrid reminder without exactly one matching hybrid pip', () => {
+  it('refuses the printed hybrid reminder without exactly one matching hybrid pip symbol type', () => {
     expect(() =>
       parseCard({
         ...DRYAD_MILITANT,
@@ -63,7 +63,7 @@ describe('Dryad Militant authoring', () => {
     expect(() =>
       parseCard({
         ...DRYAD_MILITANT,
-        manaCost: { hybrid: { 'G/W': 2 } },
+        manaCost: { hybrid: { 'G/W': 1, 'W/U': 1 } },
       }),
     ).toThrow(/printed hybrid mana reminder requires exactly one hybrid mana symbol/);
   });

@@ -19,7 +19,10 @@ import {
 } from '@mtg/kernel';
 import { describe, expect, it } from 'vitest';
 import { activateNinjutsu } from '../src/ninjutsu';
-import { pareto22aBattleboxExecution, pareto22aBattleboxStepHooks } from '../src/families/pareto22a-battlebox';
+import {
+  pareto22aBattleboxExecution,
+  pareto22aBattleboxStepHooks,
+} from '../src/families/pareto22a-battlebox';
 
 const SET = { code: 'P22', collectorNumber: 1 } as const;
 
@@ -229,10 +232,7 @@ describe('pareto 22a kernel — Battle Box mechanics and family effects', () => 
 
   it('Echo (CR 702.30) marks echoPending on entry', () => {
     const grunts = makeCreature('grunts', 'Simian Grunts', 3, 4, {
-      keywordAbilities: [
-        { kind: 'flash' },
-        { kind: 'echo', cost: { ...ZERO_MANA_COST, generic: 2, G: 1 } },
-      ],
+      keywordAbilities: [{ kind: 'flash' }, { kind: 'echo', cost: { ...ZERO_MANA_COST, generic: 2, G: 1 } }],
     });
     const entered = putOnBattlefield(baseState(), grunts, 0);
     expect(getObject(entered.state, entered.oid).echoPending).toBe(true);
@@ -257,10 +257,7 @@ describe('pareto 22a kernel — Battle Box mechanics and family effects', () => 
         firstStrikeDamageDone: false,
         regularDamageDone: false,
       },
-      players: [
-        { ...n.state.players[0], pool: { W: 0, U: 2, B: 0, R: 0, G: 0, C: 0 } },
-        n.state.players[1],
-      ],
+      players: [{ ...n.state.players[0], pool: { W: 0, U: 2, B: 0, R: 0, G: 0, C: 0 } }, n.state.players[1]],
     };
 
     const actions = legalActions(state, 0);

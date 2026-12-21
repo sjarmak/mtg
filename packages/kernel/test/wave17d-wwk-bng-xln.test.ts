@@ -67,7 +67,10 @@ function resolveAll(start: ReduceResult): ReduceResult {
     const awaiting = current.state.turn.awaiting;
     if (awaiting === 'optionalTrigger') {
       const dec = pendingDecision(current.state)!;
-      current = apply(current, dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+      );
       continue;
     }
     if (awaiting === 'discard' || awaiting === 'handDiscard') {
@@ -95,11 +98,9 @@ const ELF_TWO = creature('Test Elf', 2, 2, {
   cost: { generic: 1, G: 1 },
   subtypes: ['Elf'],
 });
-const SHOCK = instant(
-  'Test Shock',
-  [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-  { R: 1 },
-);
+const SHOCK = instant('Test Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+  R: 1,
+});
 
 const ASHIOK = parseCard({
   id: 'test-ashiok',
@@ -229,7 +230,11 @@ const BLOODCRAZED_PALADIN = parseCard({
   toughness: 1,
   keywords: [],
   keywordAbilities: [{ kind: 'flash' }],
-  entryReplacement: { kind: 'entersWithCounters', counter: 'plusOnePlusOne', count: { kind: 'creaturesDiedThisTurn' } },
+  entryReplacement: {
+    kind: 'entersWithCounters',
+    counter: 'plusOnePlusOne',
+    count: { kind: 'creaturesDiedThisTurn' },
+  },
   effects: [],
   abilities: [],
 });
@@ -254,7 +259,10 @@ const VONA = parseCard({
       activateOnlyDuringYourTurn: true,
       cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: false, payLife: 7 },
       effects: [
-        { kind: 'destroyPermanent', target: { kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } } },
+        {
+          kind: 'destroyPermanent',
+          target: { kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } },
+        },
       ],
     },
   ],
@@ -378,7 +386,12 @@ const SAVAGE_STOMP = parseCard({
   manaCost: mana({ generic: 2, G: 1 }),
   selfCostReduction: { amount: 2, ifTargetsControlledSubtype: 'Dinosaur' },
   effects: [
-    { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreatureYouControl' } },
+    {
+      kind: 'putCounters',
+      counter: 'plusOnePlusOne',
+      count: 1,
+      target: { kind: 'targetCreatureYouControl' },
+    },
     { kind: 'fight', fighter: { kind: 'thatCreature' }, target: { kind: 'targetCreatureYouDontControl' } },
   ],
   abilities: [],
@@ -483,7 +496,14 @@ const HUATLI = parseCard({
         {
           kind: 'createToken',
           count: 1,
-          token: { name: 'Dinosaur', power: 3, toughness: 3, colors: ['G'], subtypes: ['Dinosaur'], keywords: ['trample'] },
+          token: {
+            name: 'Dinosaur',
+            power: 3,
+            toughness: 3,
+            colors: ['G'],
+            subtypes: ['Dinosaur'],
+            keywords: ['trample'],
+          },
         },
       ],
     },
@@ -560,7 +580,13 @@ describe('wave 17d kernel CR semantics', () => {
             counters: { ...lookupObject(current.state.objects, ashiokOid)!.counters, loyalty: 10 },
           },
         }),
-        turn: { ...current.state.turn, number: current.state.turn.number + 1, active: 0, step: 'precombatMain', priority: 0 },
+        turn: {
+          ...current.state.turn,
+          number: current.state.turn.number + 1,
+          active: 0,
+          step: 'precombatMain',
+          priority: 0,
+        },
       },
     };
     current = resolveAll(
@@ -591,7 +617,13 @@ describe('wave 17d kernel CR semantics', () => {
             counters: { ...lookupObject(current.state.objects, ashiokOid)!.counters, loyalty: 10 },
           },
         }),
-        turn: { ...current.state.turn, number: current.state.turn.number + 1, active: 0, step: 'precombatMain', priority: 0 },
+        turn: {
+          ...current.state.turn,
+          number: current.state.turn.number + 1,
+          active: 0,
+          step: 'precombatMain',
+          priority: 0,
+        },
       },
     };
     current = resolveAll(
@@ -608,10 +640,9 @@ describe('wave 17d kernel CR semantics', () => {
     expect(current.state.players[1].graveyard).toHaveLength(0);
     expect(current.state.players[0].hand).toHaveLength(1);
     // Player 0's original Forest remains in the graveyard alongside Ashiok (0 loyalty -> CR 704.5i).
-    expect(current.state.players[0].graveyard.map((id) => lookupObject(current.state.objects, id)?.card.name)).toEqual([
-      'Forest',
-      'Ashiok, Nightmare Weaver',
-    ]);
+    expect(
+      current.state.players[0].graveyard.map((id) => lookupObject(current.state.objects, id)?.card.name),
+    ).toEqual(['Forest', 'Ashiok, Nightmare Weaver']);
   });
 
   it("Ixalan's Binding prevents opponents from casting spells with the same name as the exiled card", () => {
@@ -646,7 +677,13 @@ describe('wave 17d kernel CR semantics', () => {
       ...current,
       state: {
         ...current.state,
-        turn: { ...current.state.turn, number: current.state.turn.number + 1, active: 1, step: 'precombatMain', priority: 1 },
+        turn: {
+          ...current.state.turn,
+          number: current.state.turn.number + 1,
+          active: 1,
+          step: 'precombatMain',
+          priority: 1,
+        },
       },
     };
     const oppCastDinos = legalActions(current.state).filter((a) => a.type === 'castSpell');
@@ -657,10 +694,7 @@ describe('wave 17d kernel CR semantics', () => {
     const start = mk({
       active: 0,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [MAVREN_FEIN, VAMPIRE_BEAR] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [MAVREN_FEIN, VAMPIRE_BEAR] }, { battlefield: [] }],
     });
     const mavren = oidOf(start, 0, 'Mavren Fein, Dusk Apostle');
     const bear = oidOf(start, 0, 'Vampire Bear');
@@ -674,7 +708,9 @@ describe('wave 17d kernel CR semantics', () => {
         ],
       }),
     );
-    const vampireTokens = attacked.state.battlefield.filter((oid) => lookupObject(attacked.state.objects, oid)?.token);
+    const vampireTokens = attacked.state.battlefield.filter(
+      (oid) => lookupObject(attacked.state.objects, oid)?.token,
+    );
     expect(vampireTokens).toHaveLength(1);
     expect(characteristicsOf(attacked.state, vampireTokens[0]!).keywords).toContain('lifelink');
   });
@@ -683,10 +719,7 @@ describe('wave 17d kernel CR semantics', () => {
     const start = mk({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { hand: [BLOODCRAZED_PALADIN], battlefield: [SWAMP, SWAMP] },
-        { battlefield: [] },
-      ],
+      players: [{ hand: [BLOODCRAZED_PALADIN], battlefield: [SWAMP, SWAMP] }, { battlefield: [] }],
     });
     const withDeaths: ReduceResult = {
       ...start,
@@ -712,17 +745,14 @@ describe('wave 17d kernel CR semantics', () => {
     const start = mk({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [VONA, ADANTO_VANGUARD] },
-        { battlefield: [ELF_TWO] },
-      ],
+      players: [{ battlefield: [VONA, ADANTO_VANGUARD] }, { battlefield: [ELF_TWO] }],
     });
     const vonaOid = oidOf(start, 0, 'Vona, Butcher of Magan');
     const vanguardOid = oidOf(start, 0, 'Adanto Vanguard');
     expect(powerOf(start.state, vanguardOid)).toBe(1);
-    expect(
-      legalActions(start.state).some((a) => a.type === 'activateAbility' && a.oid === vonaOid),
-    ).toBe(true);
+    expect(legalActions(start.state).some((a) => a.type === 'activateAbility' && a.oid === vonaOid)).toBe(
+      true,
+    );
 
     // On opponent's turn, Vona cannot be activated.
     const oppTurn: ReduceResult = {
@@ -732,16 +762,22 @@ describe('wave 17d kernel CR semantics', () => {
         turn: { ...start.state.turn, active: 1, priority: 0 },
       },
     };
-    expect(
-      legalActions(oppTurn.state).some((a) => a.type === 'activateAbility' && a.oid === vonaOid),
-    ).toBe(false);
+    expect(legalActions(oppTurn.state).some((a) => a.type === 'activateAbility' && a.oid === vonaOid)).toBe(
+      false,
+    );
 
     // Attacking with Adanto Vanguard grants +2/+0.
     const attackStart: ReduceResult = {
       ...start,
       state: {
         ...start.state,
-        turn: { ...start.state.turn, step: 'declareAttackers', priority: null, awaiting: 'attackers', awaitingPlayer: 0 },
+        turn: {
+          ...start.state.turn,
+          step: 'declareAttackers',
+          priority: null,
+          awaiting: 'attackers',
+          awaitingPlayer: 0,
+        },
       },
     };
     const attacked = apply(attackStart, {
@@ -795,7 +831,9 @@ describe('wave 17d kernel CR semantics', () => {
     if (current.state.turn.awaiting === 'triggerTargets') {
       const dec = pendingDecision(current.state)!;
       if (dec.kind === 'triggerTargets') {
-        const opt = dec.options.find((o) => o.type === 'chooseTriggerTargets' && JSON.stringify(o).includes(elfGy));
+        const opt = dec.options.find(
+          (o) => o.type === 'chooseTriggerTargets' && JSON.stringify(o).includes(elfGy),
+        );
         current = resolveAll(apply(current, opt!));
       }
     }
@@ -809,7 +847,13 @@ describe('wave 17d kernel CR semantics', () => {
         objects: withObjects(current.state.objects, {
           [scavOid]: { ...lookupObject(current.state.objects, scavOid)!, summoningSick: false },
         }),
-        turn: { ...current.state.turn, step: 'declareAttackers', priority: null, awaiting: 'attackers', awaitingPlayer: 0 },
+        turn: {
+          ...current.state.turn,
+          step: 'declareAttackers',
+          priority: null,
+          awaiting: 'attackers',
+          awaitingPlayer: 0,
+        },
       },
     };
     current = apply(current, {
@@ -818,12 +862,17 @@ describe('wave 17d kernel CR semantics', () => {
       attackers: [{ oid: scavOid, defender: 1 }],
     });
     if (current.state.turn.awaiting === 'optionalTrigger') {
-      current = apply(current, pendingDecision(current.state)!.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+      current = apply(
+        current,
+        pendingDecision(current.state)!.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+      );
     }
     if (current.state.turn.awaiting === 'triggerTargets') {
       const dec = pendingDecision(current.state)!;
       if (dec.kind === 'triggerTargets') {
-        const opt = dec.options.find((o) => o.type === 'chooseTriggerTargets' && JSON.stringify(o).includes(shockGy));
+        const opt = dec.options.find(
+          (o) => o.type === 'chooseTriggerTargets' && JSON.stringify(o).includes(shockGy),
+        );
         current = resolveAll(apply(current, opt!));
       }
     }
@@ -835,10 +884,7 @@ describe('wave 17d kernel CR semantics', () => {
     const withDino = mk({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { hand: [SAVAGE_STOMP], battlefield: [FOREST, DINO_TWO] },
-        { battlefield: [ELF_TWO] },
-      ],
+      players: [{ hand: [SAVAGE_STOMP], battlefield: [FOREST, DINO_TWO] }, { battlefield: [ELF_TWO] }],
     });
     const stompOid = handOidOf(withDino, 0, 'Savage Stomp');
     const dinoOid = oidOf(withDino, 0, 'Test Dino');
@@ -932,10 +978,7 @@ describe('wave 17d kernel CR semantics', () => {
     const start = mk({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [HUATLI] },
-        { battlefield: [DINO_TWO, ELF_TWO] },
-      ],
+      players: [{ battlefield: [HUATLI] }, { battlefield: [DINO_TWO, ELF_TWO] }],
     });
     const huatli = oidOf(start, 0, 'Huatli, Warrior Poet');
     const dino = oidOf(start, 1, 'Test Dino');

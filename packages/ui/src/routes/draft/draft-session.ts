@@ -59,6 +59,10 @@ const SessionSchema = z.object({
   seed: z.string().min(1),
   /** The ids the person chose, in order. The one underivable part. */
   picks: z.array(z.string().min(1)).max(MAX_HUMAN_PICKS),
+  /** Optional 0-based pack indices chosen, in order, to disambiguate duplicate copies (e.g. foil). */
+  pickIndices: z.array(z.number().int().min(0).nullable()).max(MAX_HUMAN_PICKS).optional(),
+  /** Optional per-pick foil flags (`true`/`false`, or `null` when unmeasured), in pick order. */
+  pickFoils: z.array(z.boolean().nullable()).max(MAX_HUMAN_PICKS).optional(),
   /** Pack 1 pick 1, as ids: the guard, not the pack. */
   packIds: z.array(z.string().min(1)).min(1),
   botPolicy: z.enum([DEFAULT_NATIVE_DRAFT_BOT_POLICY, DRAFTMANCER_SIMPLE_BOT_POLICY]),
@@ -103,20 +107,47 @@ export function readDraftSession(): DraftSession | null {
  * caller decides what to say about that; the draft tab says nothing, because the
  * pick that was just made is on screen and in the URL either way.
  */
+export interface DraftSessionMeta {
+  readonly pickIndices?: readonly (number | null)[];
+  readonly pickFoils?: readonly (boolean | null)[];
+}
+
 export function writeDraftSession(
   seed: string,
   picks: readonly string[],
   packIds: readonly string[],
   botPolicy: NativeDraftBotPolicy = DEFAULT_NATIVE_DRAFT_BOT_POLICY,
+  meta?: DraftSessionMeta,
 ): boolean {
   const session: DraftSession = {
     version: DRAFT_SESSION_VERSION,
     seed,
     picks: [...picks],
+    ...(meta?.pickIndices === undefined ? {} : { pickIndices: [...meta.pickIndices] }),
+    ...(meta?.pickFoils === undefined ? {} : { pickFoils: [...meta.pickFoils] }),
     packIds: [...packIds],
     botPolicy,
   };
   return writeStored(DRAFT_SESSION_KEY, JSON.stringify(session));
+}
+
+/** Where a kernel draft's deck and sideboard split is kept. */
+export function kernelDraftSplitKey(seed: string): string {
+  return `kernel:${seed}`;
+}
+
+export function draftBuildStorageKey(seed: string): string {
+  return `mtg.draft.build:${kernelDraftSplitKey(seed)}`;
+}
+
+export function draftTotalPicks(session: Pick<DraftSession, 'packIds'>): number {
+  return session.packIds.length >= 10 ? session.packIds.length * 3 : 42;
+}
+
+export function isDraftSessionComplete(session: DraftSession): boolean {
+  if (session.packIds.length === 0) return false;
+  if (session.picks.length >= draftTotalPicks(session)) return true;
+  return readStored(draftBuildStorageKey(session.seed)) !== null;
 }
 
 /** Forgets the session, the way `clearSealedSession` does and for the same reason. */
@@ -136,6 +167,8 @@ export type DraftResume =
       readonly ok: true;
       readonly seed: string;
       readonly picks: readonly string[];
+      readonly pickIndices?: readonly (number | null)[];
+      readonly pickFoils?: readonly (boolean | null)[];
       readonly botPolicy: NativeDraftBotPolicy;
       /** How many picks the whole draft is, so the offer can say where it stopped. */
       readonly totalPicks: number;
@@ -175,13 +208,22 @@ export function resumeDraft(
   // pass the same packs, so every round is one pick per card in a pack.
   const totalPicks = opened.length * fresh.rounds;
   if (session.picks.length === 0) {
-    return { ok: true, seed: session.seed, picks: [], botPolicy: session.botPolicy, totalPicks };
+    return {
+      ok: true,
+      seed: session.seed,
+      picks: [],
+      ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
+      ...(session.pickFoils === undefined ? {} : { pickFoils: session.pickFoils }),
+      botPolicy: session.botPolicy,
+      totalPicks,
+    };
   }
   try {
     runHumanDraft(set, {
       ...deal,
       seed: session.seed,
       picks: session.picks,
+      ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
       botPolicy: session.botPolicy,
     });
   } catch (cause: unknown) {
@@ -192,6 +234,8 @@ export function resumeDraft(
     ok: true,
     seed: session.seed,
     picks: session.picks,
+    ...(session.pickIndices === undefined ? {} : { pickIndices: session.pickIndices }),
+    ...(session.pickFoils === undefined ? {} : { pickFoils: session.pickFoils }),
     botPolicy: session.botPolicy,
     totalPicks,
   };

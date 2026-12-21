@@ -33,6 +33,7 @@
  * they were played.
  */
 import { hasAttachmentModification } from './attach';
+import { effectiveCardColors } from './families/wave21-kld-aer-helpers';
 import type { ActivatedAbility, Amount, Card, Color, ManaCost, ManaProduces } from '@mtg/dsl';
 import {
   BASIC_LAND_COLOR,
@@ -41,6 +42,7 @@ import {
   COLORS,
   isArtifact,
   isManaAbility,
+  isPermanentCard,
   isStaticManaProduces,
   isTriggeredManaAbility,
   manaSourceColors,
@@ -205,7 +207,7 @@ export function resolveManaProduces(
     for (const ref of source?.linkedExile ?? []) {
       const exiled = lookupObject(state.objects, ref.oid);
       if (exiled?.zone !== 'exile' || exiled.linkedExileId !== ref.linkId) continue;
-      for (const color of exiled.card.colors) colors.add(color);
+      for (const color of effectiveCardColors(state, exiled.card)) colors.add(color);
     }
     return COLORS.filter((color) => colors.has(color));
   }
@@ -680,6 +682,48 @@ function spendRestrictionTags(
   ];
 }
 
+/**
+ * Follow-up mana costs on a permanent spell being cast: non-mana activated
+ * abilities usable the turn it enters (ignoring `{T}` abilities on
+ * summoning-sick creatures without printed haste) and optional/unless ETB
+ * trigger payments.
+ */
+function spellFollowUpCosts(spell?: Card): readonly ManaCost[] {
+  if (spell === undefined || !isPermanentCard(spell)) return [];
+  const costs: ManaCost[] = [];
+  const hasPrintedHaste = spell.keywords.includes('haste');
+  for (const ability of spell.abilities) {
+    if (
+      ability.kind === 'activated' &&
+      ability.activationZone === undefined &&
+      !isManaAbility(ability) &&
+      (!ability.cost.tapSelf || spell.kind !== 'creature' || hasPrintedHaste)
+    ) {
+      costs.push(ability.cost.mana);
+      continue;
+    }
+    if (
+      ability.kind === 'triggered' &&
+      (ability.condition === 'selfEnters' ||
+        ability.condition === 'selfEntersOrAttacks' ||
+        ability.condition === 'selfEntersOrTransformsInto')
+    ) {
+      if (ability.optionalControllerPayment !== undefined) {
+        costs.push(ability.optionalControllerPayment.cost);
+      }
+      if (ability.sacrificeSelfUnlessControllerPays !== undefined) {
+        costs.push(ability.sacrificeSelfUnlessControllerPays.cost);
+      }
+      for (const effect of ability.effects) {
+        if ('mayPay' in effect && effect.mayPay !== undefined) costs.push(effect.mayPay);
+        if ('payMana' in effect && effect.payMana !== undefined) costs.push(effect.payMana);
+        if ('mayPayMana' in effect && effect.mayPayMana !== undefined) costs.push(effect.mayPayMana);
+      }
+    }
+  }
+  return costs;
+}
+
 export function planPayment(
   state: GameState,
   player: PlayerId,
@@ -689,6 +733,9 @@ export function planPayment(
   spell = casting === undefined ? undefined : lookupObject(state.objects, casting)?.card,
   kicked = false,
 ): PaymentPlan | null {
+  if (spell?.kind === 'creature' && spell.cantSpendManaToCast === true) {
+    return manaValue(cost) === 0 ? { taps: [], produces: [], amounts: [] } : null;
+  }
   const seat = playerOf(state, player);
   const sources = untappedManaSources(state, player, excludedSources, spell);
   const nonartifact = spell !== undefined && !isArtifact(spell);
@@ -704,16 +751,19 @@ export function planPayment(
     .map((oid) => lookupObject(state.objects, oid)?.card)
     .filter((card): card is Card => card !== undefined);
 
-  const activationCosts = battlefieldObjects(state)
-    .filter((object) => controllerOf(state, object.oid) === player)
-    .flatMap((object) =>
-      abilitiesOf(state, object.oid).flatMap((ability) =>
-        ability.kind === 'activated' && ability.activationZone === undefined && !isManaAbility(ability)
-          ? [ability.cost.mana]
-          : [],
+  const activationCosts = [
+    ...battlefieldObjects(state)
+      .filter((object) => controllerOf(state, object.oid) === player)
+      .flatMap((object) =>
+        abilitiesOf(state, object.oid).flatMap((ability) =>
+          ability.kind === 'activated' && ability.activationZone === undefined && !isManaAbility(ability)
+            ? [ability.cost.mana]
+            : [],
+        ),
       ),
-    );
-  const reserve = handReserve(hand, seat.pool, sources, activationCosts);
+    ...spellFollowUpCosts(spell),
+  ];
+  const reserve = handReserve(hand, seat.pool, sources, activationCosts, cost);
   const preferredCost = augmentedCostForPreferredColors(cost, preferredSpentColorsOf(spell));
   if (preferredCost !== null) {
     const bonusPlan =
@@ -775,6 +825,9 @@ export function canPay(
   casting?: ObjectId,
   kicked = false,
 ): boolean {
+  if (spell?.kind === 'creature' && spell.cantSpendManaToCast === true) {
+    return manaValue(cost) === 0;
+  }
   const seat = playerOf(state, player);
   const sources = untappedManaSources(state, player, excludedSources, spell);
   const nonartifact = spell !== undefined && !isArtifact(spell);
@@ -909,8 +962,40 @@ function triggeredManaBonusesFor(
         event.subject.orSubtypes === undefined ||
         event.subject.orSubtypes.length === 0 ||
         event.subject.orSubtypes.some((s) => hasSubtype(state, sourceOid, s));
-      if (!matchesTypes || !matchesSubtypes || !matchesOrSubtypes) continue;
+      const matchesBasic =
+        event.basicOnly !== true || characteristicsOf(state, sourceOid).supertypes.includes('basic');
+      const matchesChosenMana =
+        event.chosenColorMana !== true ||
+        (producedColor !== undefined &&
+          lookupObject(state.objects, permanentOid)?.chosenColors?.includes(producedColor as Color) === true);
+      const matchesSameNameAsExiled =
+        event.sameNameAsLinkedExile !== true ||
+        (lookupObject(state.objects, permanentOid)?.linkedExile?.some((ref) => {
+          const exiled = lookupObject(state.objects, ref.oid);
+          return (
+            exiled?.zone === 'exile' &&
+            exiled.linkedExileId === ref.linkId &&
+            exiled.card.name === copiableValuesOf(state, sourceOid).name
+          );
+        }) ??
+          false);
+      if (
+        !matchesTypes ||
+        !matchesSubtypes ||
+        !matchesOrSubtypes ||
+        !matchesBasic ||
+        !matchesChosenMana ||
+        !matchesSameNameAsExiled
+      ) {
+        continue;
+      }
       for (const effect of ability.effects) {
+        if (effect.kind === 'addManaOfChosenColor') {
+          if (producedColor !== undefined && event.chosenColorMana === true) {
+            bonuses.push({ sourceOid: permanentOid, color: producedColor, amount: 1 });
+          }
+          continue;
+        }
         if (effect.kind === 'addOneManaOfAnyTypeLandProduced') {
           if (producedColor !== undefined) {
             bonuses.push({ sourceOid: permanentOid, color: producedColor, amount: 1 });
@@ -1100,14 +1185,40 @@ export function emptyManaPools(trace: Trace): Trace {
   for (const seat of current.state.players) {
     const wasted = poolTotal(seat.pool);
     if (wasted === 0) continue;
-    if (staticPlayerRuleApplies(current.state, seat.id, 'unspentManaBecomesColorless')) {
-      const converted = seat.pool.W + seat.pool.U + seat.pool.B + seat.pool.R + seat.pool.G;
-      if (converted > 0) {
+    const keepUnspentColorless = staticPlayerRuleApplies(
+      current.state,
+      seat.id,
+      'unspentManaBecomesColorless',
+    );
+    const keepUnspentGreen = staticPlayerRuleApplies(current.state, seat.id, 'unspentGreenManaDoesntEmpty');
+    const keepUnspentRed = current.state.turn.retainedRedManaUntilEotPlayers?.includes(seat.id) === true;
+    if (keepUnspentColorless || keepUnspentGreen || keepUnspentRed) {
+      const keptGreen = keepUnspentGreen ? seat.pool.G : 0;
+      const keptRed = keepUnspentRed ? seat.pool.R : 0;
+      const converted = keepUnspentColorless
+        ? seat.pool.W +
+          seat.pool.U +
+          seat.pool.B +
+          (keepUnspentRed ? 0 : seat.pool.R) +
+          (keepUnspentGreen ? 0 : seat.pool.G)
+        : 0;
+      const keptColorless = keepUnspentColorless ? seat.pool.C + converted : 0;
+      const remainingPool = { ...EMPTY_MANA_POOL, G: keptGreen, R: keptRed, C: keptColorless };
+      const keptTotal = keptGreen + keptRed + keptColorless;
+      const lost = wasted - keptTotal;
+      if (converted > 0 || keptTotal !== wasted) {
         const state = updatePlayer(current.state, seat.id, (player) => ({
           ...player,
-          pool: { ...EMPTY_MANA_POOL, C: player.pool.C + converted },
+          pool: remainingPool,
         }));
         current = withState(current, state);
+      }
+      if (lost > 0) {
+        current = emit(current, {
+          type: 'manaPoolEmptied',
+          player: seat.id,
+          wasted: lost,
+        });
       }
       continue;
     }

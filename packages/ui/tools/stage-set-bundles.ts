@@ -66,7 +66,6 @@ import type { CachedSetArt, StagedSetArt } from './stage-set-art';
 import { DEFAULT_WEB_RASTER_CACHE_DIR } from './web-raster';
 import { printedCardIdsOf, surfaceIdsOf } from './set-surfaces';
 import { choosePreconFile, PRECON_FILENAME, preconCandidatesFor } from './stage-precons';
-import { stageNativeLimited } from './stage-native-limited';
 import { readCommanderTable } from './local-commander';
 import { stageNativeConstructed } from './stage-native-constructed';
 import {
@@ -522,9 +521,6 @@ export async function stageSetBundles(
 
     const identity = identityOf(entry.set.json);
     const commanderTableFilename = stageBundleCommanderTable(printedIds, identity.code, repoRoot, dir);
-    const qualification =
-      identity.origin === 'official' ? stageNativeLimited(entry.set) : { modes: [], refused: [] };
-    refused.push(...qualification.refused);
     const constructed = await stageNativeConstructed(entry.set, identity.code, repoRoot, dir);
     if (constructed.refusal !== undefined) refused.push(constructed.refusal);
     bundles.push({
@@ -537,7 +533,6 @@ export async function stageSetBundles(
         cardCount: entry.set.cardCount,
         reduced: identity.reduced,
         origin: identity.origin,
-        ...(qualification.modes.length === 0 ? {} : { nativeLimitedModes: [...qualification.modes] }),
         ...(constructed.filename === undefined
           ? {}
           : { nativeConstructedInventoryUrl: `${url}/${constructed.filename}` }),

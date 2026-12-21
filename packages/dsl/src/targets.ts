@@ -653,6 +653,8 @@ export const TargetSpecSchema = z
     (target) =>
       target.filter?.minManaValue === undefined ||
       ((target.kind === 'targetPermanent' ||
+        target.kind === 'targetPermanentOpponentControls' ||
+        target.kind === 'targetPermanentYouDontControl' ||
         target.kind === 'targetCreature' ||
         target.kind === 'targetCreatureOpponentControls') &&
         target.count === undefined &&

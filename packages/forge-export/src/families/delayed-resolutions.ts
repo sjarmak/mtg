@@ -29,12 +29,22 @@ export const delayedResolutionsForge = {
     exileAndReturnAtNextEndStep: { '': 'kind target' },
   } satisfies Readonly<Record<string, ForgeEffectShape>>,
   effects: {
-    returnSelfToHandAtNextEndStep: unmapped('returnSelfToHandAtNextEndStep') satisfies ForgeEffectMapping<'returnSelfToHandAtNextEndStep'>,
+    returnSelfToHandAtNextEndStep: unmapped(
+      'returnSelfToHandAtNextEndStep',
+    ) satisfies ForgeEffectMapping<'returnSelfToHandAtNextEndStep'>,
     delayedLoseGame: unmapped('delayedLoseGame') satisfies ForgeEffectMapping<'delayedLoseGame'>,
-    skipControlledLandsNextUntap: unmapped('skipControlledLandsNextUntap') satisfies ForgeEffectMapping<'skipControlledLandsNextUntap'>,
-    setLifeTotalToStarting: unmapped('setLifeTotalToStarting') satisfies ForgeEffectMapping<'setLifeTotalToStarting'>,
-    doubleDamageAndCantPreventThisTurn: unmapped('doubleDamageAndCantPreventThisTurn') satisfies ForgeEffectMapping<'doubleDamageAndCantPreventThisTurn'>,
-    chooseCardNameOpponentsCantCastUntilNextTurn: unmapped('chooseCardNameOpponentsCantCastUntilNextTurn') satisfies ForgeEffectMapping<'chooseCardNameOpponentsCantCastUntilNextTurn'>,
+    skipControlledLandsNextUntap: unmapped(
+      'skipControlledLandsNextUntap',
+    ) satisfies ForgeEffectMapping<'skipControlledLandsNextUntap'>,
+    setLifeTotalToStarting: unmapped(
+      'setLifeTotalToStarting',
+    ) satisfies ForgeEffectMapping<'setLifeTotalToStarting'>,
+    doubleDamageAndCantPreventThisTurn: unmapped(
+      'doubleDamageAndCantPreventThisTurn',
+    ) satisfies ForgeEffectMapping<'doubleDamageAndCantPreventThisTurn'>,
+    chooseCardNameOpponentsCantCastUntilNextTurn: unmapped(
+      'chooseCardNameOpponentsCantCastUntilNextTurn',
+    ) satisfies ForgeEffectMapping<'chooseCardNameOpponentsCantCastUntilNextTurn'>,
     grantDeathReturnTappedUntilEndOfTurn: {
       ...unmapped('grantDeathReturnTappedUntilEndOfTurn'),
       targets: ['targetCreature'] as const,

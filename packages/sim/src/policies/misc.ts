@@ -3,7 +3,16 @@
  */
 import { cardManaValue } from '@mtg/dsl';
 import type { AttackerOrdering, Block, BlockerOrdering, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { availableMana, getObject, hasKeyword, hasKeywordAbility, lethalDamageFor, powerOf } from '@mtg/kernel';
+import {
+  availableMana,
+  freeCastFromHandPermissionApplies,
+  getObject,
+  hasKeyword,
+  hasKeywordAbility,
+  hasQuickEmblem,
+  lethalDamageFor,
+  powerOf,
+} from '@mtg/kernel';
 import type { CastPolicyConfig, DiscardPolicyConfig } from '../config';
 import { DEFAULT_GREEDY_CONFIG } from '../config';
 import { boardCreatureValue } from '../evaluate';
@@ -26,7 +35,10 @@ function compareByValueThenLethal(a: DamageRecipient, b: DamageRecipient): numbe
   return a.oid.localeCompare(b.oid);
 }
 
-function selectExactKillSubset(candidates: readonly DamageRecipient[], budget: number): ReadonlySet<ObjectId> {
+function selectExactKillSubset(
+  candidates: readonly DamageRecipient[],
+  budget: number,
+): ReadonlySet<ObjectId> {
   let bestMask = 0;
   let bestValue = 0;
   let bestCount = 0;
@@ -69,7 +81,10 @@ function selectExactKillSubset(candidates: readonly DamageRecipient[], budget: n
   return chosen;
 }
 
-function selectGreedyKillSubset(candidates: readonly DamageRecipient[], budget: number): ReadonlySet<ObjectId> {
+function selectGreedyKillSubset(
+  candidates: readonly DamageRecipient[],
+  budget: number,
+): ReadonlySet<ObjectId> {
   const ranked = [...candidates].sort((a, b) => {
     const ratioDiff = b.value / Math.max(1, b.lethal) - a.value / Math.max(1, a.lethal);
     if (Math.abs(ratioDiff) > VALUE_EPSILON) return ratioDiff;
@@ -99,7 +114,8 @@ function orderDamageRecipients(
   if (recipients.length <= 1) return [...recipients];
 
   const deathtouch = hasKeyword(state, source, 'deathtouch');
-  const budget = Math.max(0, powerOf(state, source)) * (hasKeywordAbility(state, source, 'doubleStrike') ? 2 : 1);
+  const budget =
+    Math.max(0, powerOf(state, source)) * (hasKeywordAbility(state, source, 'doubleStrike') ? 2 : 1);
 
   const items: DamageRecipient[] = recipients.map((oid) => {
     const indestructible = hasKeywordAbility(state, oid, 'indestructible');
@@ -185,11 +201,14 @@ function keepValue(
   config: DiscardPolicyConfig,
 ): number {
   const card = getObject(state, oid).card;
-  const reach = availableMana(state, player);
+  const freeFromHand = freeCastFromHandPermissionApplies(state, player);
+  const reach = availableMana(state, player) + (hasQuickEmblem(state, 'treasure-per-upkeep') ? 1 : 0);
   if (card.kind === 'land') {
+    if (freeFromHand) return config.surplusLandKeepValue;
     return highestCostInHand(state, hand) > reach ? config.landKeepValue : config.surplusLandKeepValue;
   }
   const cost = cardManaValue(card);
+  if (freeFromHand) return Math.max(cost, config.castableSpellFloor);
   const shortfall = Math.max(0, cost - reach);
   if (shortfall > 0) return cost - shortfall * config.uncastablePenalty;
   return Math.max(cost, config.castableSpellFloor);

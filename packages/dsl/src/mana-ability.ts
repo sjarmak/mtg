@@ -99,6 +99,7 @@ export function isTriggeredManaAbility(ability: Ability): boolean {
       (effect) =>
         effect.kind === 'addMana' ||
         effect.kind === 'addOneManaOfAnyTypeLandProduced' ||
+        effect.kind === 'addManaOfChosenColor' ||
         (effect.kind === 'addBonusManaFromTappedLand' && effect.alsoDamagePlayer === undefined),
     )
   );
@@ -169,6 +170,16 @@ export function manaSourceColors(card: Card): readonly ManaColor[] {
         for (const color of effect.baseProduces) colors.add(color);
         for (const color of effect.bonusProduces) colors.add(color);
       } else if (effect.kind === 'addManaDifferentColors') {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (effect.kind === 'pareto41bManaAction') {
+        for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
+      } else if (
+        effect.kind === 'pareto43bCommanderWave4Action' &&
+        (effect.mode === 'addRemovedCountersManaForSubtype' ||
+          effect.mode === 'addTwoOfEachColor' ||
+          effect.mode === 'addWubrgNoGeneric' ||
+          effect.mode === 'addManaEqualGreatestControlledPower')
+      ) {
         for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);
       } else if (effect.kind === 'addManaOfChosenColorPerCounter') {
         for (const color of ['W', 'U', 'B', 'R', 'G'] as const) colors.add(color);

@@ -13,14 +13,15 @@
  * padding a face-down count out to seven would be inventing cards the opponent
  * does not hold.
  */
-import { createElement, useCallback, useEffect, useRef } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useRef } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
+import { ReadCard } from '../routes/play/full-view';
 import { CardSlot } from './CardSlot';
 import { glanceCuesFor } from './glance-cues';
 import { useHandDrag } from './hand-drag';
-import type { AvatarDrop, HandMove } from './hand-drag';
+import type { AvatarDrop, HandMove, LiftToPlay } from './hand-drag';
 import { Zone } from './Zone';
 
 export interface HandCard {
@@ -67,6 +68,8 @@ export interface HandProps {
   readonly onMove?: HandMove;
   /** Dragging a qualifying hand card onto the ready avatar button (e.g. Momir). */
   readonly avatarDrop?: AvatarDrop | undefined;
+  /** Decision/projection revision used to abort active drags safely if state advances. */
+  readonly decisionRevision?: string | number | undefined;
 }
 
 function faceDown(index: number): ReactElement {
@@ -259,7 +262,27 @@ function useRevealArrivals(keys: readonly string[]): (node: unknown) => void {
 
 export function Hand(props: HandProps): ReactElement {
   const reveal = useRevealArrivals(props.cards.map((entry) => entry.key));
-  const drag = useHandDrag(props.onMove, props.avatarDrop);
+  const liftToPlay = useMemo<LiftToPlay | undefined>(() => {
+    const onSelect = props.onSelect;
+    if (onSelect === undefined) return undefined;
+    const playableKeys = new Set<string>();
+    const byKey = new Map<string, HandCard>();
+    for (const entry of props.cards) {
+      if (entry.playable !== false) {
+        playableKeys.add(entry.key);
+        byKey.set(entry.key, entry);
+      }
+    }
+    if (playableKeys.size === 0) return undefined;
+    return {
+      playableKeys,
+      onPlay: (key: string): void => {
+        const entry = byKey.get(key);
+        if (entry !== undefined) onSelect(entry);
+      },
+    };
+  }, [props.cards, props.onSelect]);
+  const drag = useHandDrag(props.onMove, props.avatarDrop, liftToPlay, props.decisionRevision);
   const latestReveal = useRef(reveal);
   latestReveal.current = reveal;
   // One stable ref for the row, so neither the scroll nor the drag is detached
@@ -267,9 +290,9 @@ export function Hand(props: HandProps): ReactElement {
   const bodyRef = useCallback(
     (node: unknown): void => {
       latestReveal.current(node);
-      drag(node);
+      drag.ref(node);
     },
-    [drag],
+    [drag.ref],
   );
   const hidden = props.hiddenCount ?? 0;
   // A hand with anything hidden in it is somebody else's, and its face-down
@@ -280,28 +303,89 @@ export function Hand(props: HandProps): ReactElement {
     ...Array.from({ length: hidden }, (_unused, index) => faceDown(index)),
     ...Array.from({ length: spare }, (_unused, index) => emptySlot(index)),
   ];
-  return createElement(Zone, {
-    label: props.label,
-    items,
-    count: props.cards.length + hidden,
-    // Normally the face itself is the row's label. Constrained layouts expose
-    // the zone head and this note so the deliberately small cards are stated
-    // as thumbnails rather than presented as failed full-size faces.
-    note: 'thumbnails',
-    tone: 'rail',
-    // One row that runs off the edge rather than a grid that reflows: a hand
-    // that breaks onto a second row stops reading as a hand. On the played table
-    // that row is also what *sizes* the cards in it — `../styles/board/hand.ts`
-    // makes a hand slot a seventh of the row and takes the height from the trim,
-    // because the hand is the thing you are deciding from and the measurement
-    // says its ceiling is the width of this row rather than the height it was
-    // left. Everywhere else the rail keeps the fixed compact width it had.
-    layout: 'rail',
-    emptyText: 'no cards in hand',
-    bodyAttributes: {
-      ...(props.cards.length >= 6 ? { 'data-hand-six': 'true' } : {}),
-      ...(props.cards.length >= 8 ? { 'data-hand-fit': String(Math.min(12, props.cards.length)) } : {}),
-    },
-    bodyRef,
-  });
+  const scrubCard =
+    drag.scrubKey === null ? undefined : props.cards.find((entry) => entry.key === drag.scrubKey);
+  const liftCard =
+    drag.liftCue === null ? undefined : props.cards.find((entry) => entry.key === drag.liftCue?.key);
+  const viewportHeight = (globalThis as { readonly innerHeight?: unknown }).innerHeight;
+  const aboveHandPx =
+    drag.rowTopPx !== null && typeof viewportHeight === 'number' && viewportHeight > 0
+      ? Math.max(8, Math.round(viewportHeight - drag.rowTopPx + 8))
+      : null;
+  const scrubStyle =
+    aboveHandPx === null || drag.rowTopPx === null
+      ? undefined
+      : ({
+          '--hand-scrub-bottom': `${String(aboveHandPx)}px`,
+          '--hand-scrub-space': `${String(Math.max(120, Math.round(drag.rowTopPx - 16)))}px`,
+        } as CSSProperties);
+  const cueStyle =
+    aboveHandPx === null
+      ? undefined
+      : ({ '--hand-lift-cue-bottom': `${String(aboveHandPx)}px` } as CSSProperties);
+  return createElement(
+    Fragment,
+    null,
+    createElement(Zone, {
+      label: props.label,
+      items,
+      count: props.cards.length + hidden,
+      // Normally the face itself is the row's label. Constrained layouts expose
+      // the zone head and this note so the deliberately small cards are stated
+      // as thumbnails rather than presented as failed full-size faces.
+      note: 'thumbnails',
+      tone: 'rail',
+      // One row that runs off the edge rather than a grid that reflows: a hand
+      // that breaks onto a second row stops reading as a hand. On the played table
+      // that row is also what *sizes* the cards in it — `../styles/board/hand.ts`
+      // makes a hand slot a seventh of the row and takes the height from the trim,
+      // because the hand is the thing you are deciding from and the measurement
+      // says its ceiling is the width of this row rather than the height it was
+      // left. Everywhere else the rail keeps the fixed compact width it had.
+      layout: 'rail',
+      emptyText: 'no cards in hand',
+      bodyAttributes: {
+        ...(props.cards.length >= 6 ? { 'data-hand-six': 'true' } : {}),
+        ...(props.cards.length >= 8 ? { 'data-hand-fit': String(Math.min(12, props.cards.length)) } : {}),
+      },
+      bodyRef,
+    }),
+    scrubCard === undefined
+      ? null
+      : createElement(
+          'div',
+          {
+            className: 'mtg-hand-scrub',
+            'data-hand-scrub': 'true',
+            'data-card-key': scrubCard.key,
+            ...(scrubStyle === undefined ? {} : { style: scrubStyle }),
+          },
+          createElement(
+            'div',
+            { className: 'mtg-hand-scrub__card' },
+            createElement(ReadCard, {
+              key: scrubCard.key,
+              inspected: {
+                key: scrubCard.key,
+                card: scrubCard.card,
+                art: scrubCard.art ?? null,
+                zone: 'hand',
+              },
+            }),
+          ),
+        ),
+    liftCard === undefined || drag.liftCue === null
+      ? null
+      : createElement(
+          'div',
+          {
+            className: 'mtg-hand-lift-cue',
+            role: 'status',
+            'aria-live': 'polite',
+            'data-ready': drag.liftCue.ready ? 'true' : 'false',
+            ...(cueStyle === undefined ? {} : { style: cueStyle }),
+          },
+          drag.liftCue.ready ? `Release to play ${liftCard.card.name}` : 'Drop back to cancel',
+        ),
+  );
 }

@@ -360,4 +360,38 @@ describe('taking the basic lands out of a printing', () => {
       /not a sheet here/,
     );
   });
+
+  it('opens multi-product sealed recipes per pack product and strips basics from every product', () => {
+    const alpha = ids(2, 6);
+    const beta = ids(10, 6);
+    const multi: PackCollation = {
+      sheets: [sheet('basic', BASIC_IDS), sheet('common', alpha)],
+      boosters: [{ contents: { basic: 1, common: 2 }, weight: 1 }],
+      products: [
+        {
+          id: 'alpha-pack',
+          sheets: [sheet('basic', BASIC_IDS), sheet('common', alpha)],
+          boosters: [{ contents: { basic: 1, common: 2 }, weight: 1 }],
+        },
+        {
+          id: 'beta-pack',
+          sheets: [sheet('basic', BASIC_IDS), sheet('common', beta)],
+          boosters: [{ contents: { basic: 1, common: 2 }, weight: 1 }],
+        },
+      ],
+      draftRounds: ['alpha-pack', 'beta-pack', 'beta-pack'],
+      sealedBoosters: ['alpha-pack', 'alpha-pack', 'beta-pack', 'beta-pack', 'beta-pack', 'beta-pack'],
+    };
+
+    const [dealable, removal] = withoutBasicLands(LANDED, multi);
+    expect(removal.droppedSheets).toEqual(['basic']);
+    expect(removal.dealtPackSizes).toEqual([2]);
+
+    const opened = openCollatedPool(LANDED, dealable, { seed: 'multi-sealed' });
+    expect(opened.boosters).toHaveLength(6);
+    expect(opened.boosters[0]!.every((card) => alpha.includes(card.id))).toBe(true);
+    expect(opened.boosters[1]!.every((card) => alpha.includes(card.id))).toBe(true);
+    expect(opened.boosters[2]!.every((card) => beta.includes(card.id))).toBe(true);
+    expect(opened.boosters[5]!.every((card) => beta.includes(card.id))).toBe(true);
+  });
 });

@@ -271,7 +271,7 @@ export const pareto39cChoiceModalFamily = [
           if (effect.subOp === 'whosThatPraetor') {
             return "Choose one Praetor at random and create a token that's a copy of the chosen card.";
           }
-          return 'Choose one mode at random and resolve it.';
+          return 'Choose one of the listed modes at random.';
         }
         case 'chooseUpToTwoTypedGraveyardReturn':
           return 'Choose up to two target artifact, creature, enchantment, or land cards in your graveyard and return them to your hand.';
@@ -523,8 +523,63 @@ export const pareto39cChoiceModalFamily = [
           return 'Choose target creature and roll a d20. Deal 5 damage to that creature; on 10–20, also create a Treasure token.';
         case 'scryingGlassGuessHand':
           return 'Choose a number greater than 0 and a color. Target opponent reveals their hand; if they reveal exactly that many cards of that color, draw a card.';
-        case 'sagaChapterAction':
-          return `Resolve Saga chapter (${effect.subOp ?? 'chapter'}).`;
+        case 'sagaChapterAction': {
+          switch (effect.subOp) {
+            case 'innerLightI':
+              return 'Create a 1/1 white Human creature token.';
+            case 'innerLightII':
+              return 'Scry 2, then draw a card.';
+            case 'innerLightIII':
+              return 'Creatures you control gain vigilance and get +2/+2 until end of turn.';
+            case 'cloneSagaII':
+              return 'Put a +1/+1 counter on target creature you control.';
+            case 'cloneSagaIII':
+              return "Create a token that's a copy of target creature you control.";
+            case 'brothersWarI':
+              return 'Create two tapped Powerstone tokens.';
+            case 'brothersWarII':
+              return 'Create two tapped Powerstone tokens.';
+            case 'brothersWarIII':
+              return 'Choose target player. This Saga deals damage to that player equal to the number of artifacts you control.';
+            case 'bearsLittjaraI':
+              return 'Create a 2/2 blue Shapeshifter creature token with changeling.';
+            case 'bearsLittjaraII':
+              return 'Any number of target Shapeshifters you control have base power and toughness 4/4.';
+            case 'bearsLittjaraIII':
+              return "Choose up to one target creature you control with power 4 or greater. It fights up to one target creature you don't control.";
+            case 'worldWarHulkI':
+              return 'Create a 4/4 green Beast creature token.';
+            case 'worldWarHulkIII':
+              return 'Creatures you control get +3/+3 and gain trample until end of turn.';
+            case 'threeSeasonsII':
+              return 'Return up to two target snow permanent cards from your graveyard to your hand.';
+            case 'threeSeasonsIII':
+              return 'Choose two target permanents you control and two target permanents an opponent controls. Exchange control of them.';
+            case 'dayOfDoctorI':
+              return 'Exile cards from the top of your library until you exile a Doctor card. Put that card into your hand and the rest on the bottom in a random order.';
+            case 'dayOfDoctorIV':
+              return 'Exile all nonland permanents an opponent controls.';
+            case 'ascentOfWorthyI':
+              return 'Choose up to one target creature you control. Until your next turn, all damage that would be dealt to you is dealt to that creature instead, and it gains indestructible.';
+            case 'ascentOfWorthyIII':
+              return 'Return target creature card from your graveyard to the battlefield with a flying counter on it.';
+            case 'medomaiProphecyII':
+              return 'Choose a card name.';
+            case 'medomaiProphecyIII':
+              return 'When you cast a spell with the chosen name for the first time this turn, draw two cards.';
+            case 'medomaiProphecyIV':
+              return "Look at the top card of each player's library.";
+            case 'apprenticesFollyI':
+              return "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token that's a copy of it, except it isn't legendary, is a Reflection in addition to its other types, and has haste.";
+            case 'apprenticesFollyIII':
+              return 'Sacrifice all Reflection tokens you control.';
+            case 'blinkI':
+              return 'Investigate.';
+            case 'blinkII':
+            default:
+              return "Exile target nonland permanent, then return it to the battlefield under its owner's control.";
+          }
+        }
         case 'planeswalkerLoyaltyAction': {
           switch (effect.subOp) {
             case 'jayaPlus1':
@@ -554,7 +609,7 @@ export const pareto39cChoiceModalFamily = [
             case 'tamiyoMinus7':
               return 'Draw three cards. You get an emblem with "You may cast spells from your hand without paying their mana costs."';
             default:
-              return 'Resolve planeswalker loyalty ability.';
+              return 'Draw a card.';
           }
         }
       }
@@ -677,7 +732,7 @@ export const pareto39cChoiceModalFamily = [
         case 'spellbinderCastImprintedCopy':
           return 'You may copy the imprinted card and cast the copy without paying its mana cost.';
         case 'sortOfSwordCombatDamage':
-          return 'Resolve the chosen pair of Sword combat damage triggers.';
+          return 'Trigger each of the two chosen Sword combat damage abilities.';
         case 'nazgulBattleMaceAnnihilatorReanimate':
           return 'Equipped creature has annihilator 1 and steals sacrificed nontoken permanents unless their controller pays 3 life.';
         case 'fishingPoleUntapRemoveBaitCreateFish':

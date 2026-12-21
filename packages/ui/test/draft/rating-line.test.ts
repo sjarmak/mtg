@@ -86,21 +86,21 @@ it('blames the card, not the set, when the source covers the set but misses the 
 
 it('draws no switch for a presentation with no rating source', () => {
   readFirstCard();
-  expect(screen.queryByRole('button', { name: /ratings$/i })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Ratings mode' })).toBeNull();
 });
 
-it('hides the rating line, and stops calling ratingOf, once the switch is pressed', () => {
+it('hides the rating line, and stops calling ratingOf, once Off is selected', () => {
   const ratingOf = vi.fn((): DraftCardRating => ({ value: 3.5, source: 'Forge Limited ranking' }));
   readFirstCard(ratingOf);
   expect(screen.getByText('Forge Limited ranking: 3.5/5')).toBeTruthy();
   expect(ratingOf).toHaveBeenCalled();
   ratingOf.mockClear();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Hide ratings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Off' }));
   expect(screen.queryByText(/\/5$/)).toBeNull();
   expect(ratingOf).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Show ratings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Global' }));
   expect(screen.getByText('Forge Limited ranking: 3.5/5')).toBeTruthy();
 });
 

@@ -63,8 +63,9 @@
  * uncastable and the most expensive one goes first — the right instinct for a
  * hand that has already paid a card to be seen at all.
  */
+import { cardManaValue } from '@mtg/dsl';
 import type { Action, Decision, GameState, ObjectId, PlayerId } from '@mtg/kernel';
-import { getObject, hasLandStation } from '@mtg/kernel';
+import { getObject, hasLandStation, hasQuickEmblem } from '@mtg/kernel';
 import type { GreedyBotConfig, MulliganPolicyConfig } from '../config';
 import { readCastability } from './castability';
 import { chooseDiscards } from './misc';
@@ -115,7 +116,13 @@ export function castsSomething(
 ): boolean {
   if (config.castableByTurn <= 0) return true;
   const cards = kept.map((oid) => getObject(state, oid).card);
-  return readCastability(cards, config.castableByTurn).castable;
+  if (readCastability(cards, config.castableByTurn).castable) return true;
+  if (hasQuickEmblem(state, 'treasure-per-upkeep')) {
+    const lands = landsIn(state, kept);
+    const maxReach = Math.min(config.castableByTurn, lands) + config.castableByTurn;
+    return cards.some((card) => card.kind !== 'land' && cardManaValue(card) <= maxReach);
+  }
+  return false;
 }
 
 /** True when the hand that would be kept sits inside the band. */
@@ -125,9 +132,13 @@ export function keepsHand(
   config: MulliganPolicyConfig,
 ): boolean {
   if (state.momir !== undefined || hasLandStation(state)) return true;
+  if (hasQuickEmblem(state, 'omniscience')) {
+    return kept.some((oid) => getObject(state, oid).card.kind !== 'land');
+  }
   const band = landsWantedFor(kept.length, state.config.openingHandSize, config);
   const lands = landsIn(state, kept);
-  if (lands < band.min || lands > band.max) return false;
+  const minLands = hasQuickEmblem(state, 'treasure-per-upkeep') ? Math.max(0, band.min - 1) : band.min;
+  if (lands < minLands || lands > band.max) return false;
   return castsSomething(state, kept, config);
 }
 

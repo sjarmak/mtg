@@ -55,7 +55,9 @@ describe('Saga card scripts (CR 714)', () => {
     expect(result.value.lines).toContain('Types:Enchantment Saga');
     expect(result.value.lines).toContain('K:Chapter:3:DBChapter1Effect1,DBChapter1Effect1,DBChapter2Effect1');
     expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter1Effect1:DB$ Token'))).toBe(true);
-    expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter2Effect1:DB$ PumpAll'))).toBe(true);
+    expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter2Effect1:DB$ PumpAll'))).toBe(
+      true,
+    );
     expect(result.value.lines).toContain('DeckHas:Ability$Token');
     expect(result.value.tokens).toHaveLength(1);
   });
@@ -98,7 +100,9 @@ describe('Saga card scripts (CR 714)', () => {
           line.includes('SubAbility$ DBChapter1Effect2'),
       ),
     ).toBe(true);
-    expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter1Effect2:DB$ GainLife'))).toBe(true);
+    expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter1Effect2:DB$ GainLife'))).toBe(
+      true,
+    );
     expect(result.value.lines.some((line) => line.startsWith('SVar:DBChapter2Effect1:DB$ Draw'))).toBe(true);
   });
 });

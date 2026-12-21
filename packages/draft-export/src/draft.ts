@@ -42,8 +42,8 @@ import {
   nativeDraftPick,
   type NativeDraftBotPolicy,
 } from './native-draft-bot';
-import type { PackSource } from './pack-source';
-import { collationPackSource, layoutPackSource } from './pack-source';
+import type { PackDeal, PackDealSource, PackSource } from './pack-source';
+import { collationPackDealSource, layoutPackDealSource } from './pack-source';
 import type { EvaluatorRating } from './rating';
 import { rateCards } from './rating';
 import { createRng } from './rng';
@@ -91,6 +91,8 @@ export interface HumanDraftOptions extends Omit<DraftOptions, 'evidence'> {
   readonly humanSeat?: number;
   /** Card ids in pick order. An omitted next entry pauses the draft for a choice. */
   readonly picks?: readonly string[];
+  /** Optional 0-based pack indices in pick order to disambiguate duplicate copies (e.g. foil vs ordinary). */
+  readonly pickIndices?: readonly (number | null)[];
 }
 
 export interface DraftPick {
@@ -118,6 +120,8 @@ export interface DraftPick {
    * back.
    */
   readonly openedBy: number;
+  /** Whether this picked copy came off a foil sheet, omitted when the pack had no foil provenance. */
+  readonly foil?: boolean;
 }
 
 export interface DraftSeat {
@@ -146,6 +150,11 @@ export interface HumanDraftChoice {
   readonly packSize: number;
   readonly openedBy: number;
   readonly cards: readonly Card[];
+  /**
+   * Parallel to `cards`: `true` if that slot came off a foil sheet, `false` if ordinary,
+   * or `null` when the pack had no foil provenance.
+   */
+  readonly foils?: readonly boolean[] | null;
 }
 
 /**
@@ -183,6 +192,8 @@ export interface SeatedDraftOptions extends Omit<DraftOptions, 'evidence'> {
   readonly humanSeats?: readonly number[];
   /** Card ids in pick order, per seat. A seat with no log owes pick one. */
   readonly picks?: Readonly<Record<number, readonly string[]>>;
+  /** Optional 0-based pack indices in pick order, per seat, to disambiguate duplicate copies. */
+  readonly pickIndices?: Readonly<Record<number, readonly (number | null)[]>>;
 }
 
 /** A pack in front of one person, and the pick it is waiting on. */
@@ -214,7 +225,7 @@ export interface SeatedDraftProgress {
 }
 
 interface DraftContext {
-  readonly openPackForRound: (round: number, stream: string) => readonly Card[];
+  readonly openPackForRound: (round: number, stream: string) => PackDeal;
   readonly ratings: ReadonlyMap<string, EvaluatorRating>;
   readonly contextFree: ReadonlyMap<string, CardEvaluation>;
   readonly seed: string;
@@ -226,6 +237,7 @@ interface DraftContext {
 interface Pack {
   readonly openedBy: number;
   readonly cards: readonly Card[];
+  readonly foils: readonly boolean[] | null;
 }
 
 interface SeatState {
@@ -259,6 +271,7 @@ function takePick(state: SeatState, context: DraftContext, round: number, pickNu
         });
   const card = cards[index];
   if (card === undefined) throw new DraftError('the bot chose a card its pack does not hold');
+  const foil = state.pack.foils === null ? undefined : (state.pack.foils[index] ?? false);
   const pick: DraftPick = {
     round,
     pickNumber,
@@ -267,11 +280,16 @@ function takePick(state: SeatState, context: DraftContext, round: number, pickNu
     packSize: cards.length,
     offered: cards,
     openedBy: state.pack.openedBy,
+    ...(foil === undefined ? {} : { foil }),
   };
   return {
     seat: state.seat,
     picks: [...state.picks, pick],
-    pack: { openedBy: state.pack.openedBy, cards: cards.filter((_unused, at) => at !== index) },
+    pack: {
+      openedBy: state.pack.openedBy,
+      cards: cards.filter((_unused, at) => at !== index),
+      foils: state.pack.foils === null ? null : state.pack.foils.filter((_unused, at) => at !== index),
+    },
   };
 }
 
@@ -281,8 +299,16 @@ function takeHumanPick(
   round: number,
   pickNumber: number,
   logIndex: number,
+  expectedIndex?: number | null,
 ): SeatState {
-  const index = state.pack.cards.findIndex((card) => card.id === cardId);
+  const index =
+    expectedIndex !== undefined &&
+    expectedIndex !== null &&
+    expectedIndex >= 0 &&
+    expectedIndex < state.pack.cards.length &&
+    state.pack.cards[expectedIndex]?.id === cardId
+      ? expectedIndex
+      : state.pack.cards.findIndex((card) => card.id === cardId);
   if (index < 0) {
     throw new DraftError(
       `human pick ${String(logIndex + 1)} (${cardId}) is not in round ${String(round)}, pick ${String(pickNumber)}`,
@@ -290,6 +316,7 @@ function takeHumanPick(
   }
   const card = state.pack.cards[index];
   if (card === undefined) throw new DraftError('the human chose a card its pack does not hold');
+  const foil = state.pack.foils === null ? undefined : (state.pack.foils[index] ?? false);
   const pick: DraftPick = {
     round,
     pickNumber,
@@ -298,6 +325,7 @@ function takeHumanPick(
     packSize: state.pack.cards.length,
     offered: state.pack.cards,
     openedBy: state.pack.openedBy,
+    ...(foil === undefined ? {} : { foil }),
   };
   return {
     seat: state.seat,
@@ -305,6 +333,7 @@ function takeHumanPick(
     pack: {
       openedBy: state.pack.openedBy,
       cards: state.pack.cards.filter((_unused, at) => at !== index),
+      foils: state.pack.foils === null ? null : state.pack.foils.filter((_unused, at) => at !== index),
     },
   };
 }
@@ -321,7 +350,11 @@ function passPacks(states: readonly SeatState[], direction: PassDirection): read
 function openRound(states: readonly SeatState[], context: DraftContext, round: number): readonly SeatState[] {
   return states.map((state) => {
     const stream = `${context.seed}/pack/${String(round)}/${String(state.seat)}`;
-    return { ...state, pack: { openedBy: state.seat, cards: context.openPackForRound(round, stream) } };
+    const deal = context.openPackForRound(round, stream);
+    return {
+      ...state,
+      pack: { openedBy: state.seat, cards: deal.cards, foils: deal.foils },
+    };
   });
 }
 
@@ -432,7 +465,15 @@ const MAX_CACHED_PREPARED_DRAFTS_PER_SET = 8;
 
 export function prepareDraft(cards: readonly Card[], options: DraftOptions = {}): PreparedDraft {
   const seats = options.seats ?? DEFAULT_SEATS;
-  const rounds = options.packs ?? DEFAULT_PACKS_PER_SEAT;
+  const multiProductRounds =
+    options.packs === undefined &&
+    options.collation?.products !== undefined &&
+    options.collation.products.length > 0 &&
+    options.collation.draftRounds !== undefined &&
+    options.collation.draftRounds.length > 0
+      ? options.collation.draftRounds
+      : undefined;
+  const rounds = options.packs ?? multiProductRounds?.length ?? DEFAULT_PACKS_PER_SEAT;
   assertPodFits(seats, rounds);
   if (cards.length === 0) throw new DraftError('cannot draft an empty set');
 
@@ -450,12 +491,14 @@ export function prepareDraft(cards: readonly Card[], options: DraftOptions = {})
     const hit = PREPARED_DRAFT_CACHE.get(cards)?.get(cacheKey);
     if (hit !== undefined) return hit;
   }
-  const openPack = resolvePackSource(cards, options);
-  const prepared = prepareDraftWithRoundSources(
-    cards,
-    Array.from({ length: rounds }, () => openPack),
-    options,
-  );
+  const roundSources: readonly PackDealSource[] =
+    multiProductRounds !== undefined
+      ? multiProductRounds.map((productId) => collationPackDealSource(cards, options.collation!, productId))
+      : (() => {
+          const openPack = resolvePackDealSource(cards, options);
+          return Array.from({ length: rounds }, () => openPack);
+        })();
+  const prepared = prepareDraftWithRoundSources(cards, roundSources, options);
   if (cacheKey !== null) {
     let bySet = PREPARED_DRAFT_CACHE.get(cards);
     if (bySet === undefined) {
@@ -503,7 +546,7 @@ function evaluationsForCards(
 /** Prepares a pod where each round can open packs from its own pack source (e.g. Chaos Draft). */
 export function prepareDraftWithRoundSources(
   cards: readonly Card[],
-  roundSources: readonly PackSource[],
+  roundSources: readonly (PackSource | PackDealSource)[],
   options: Pick<DraftOptions, 'seed' | 'seats' | 'weights' | 'botPolicy' | 'ratingOverrides'>,
 ): PreparedDraft {
   const seats = options.seats ?? DEFAULT_SEATS;
@@ -526,12 +569,13 @@ export function prepareDraftWithRoundSources(
     rounds,
     ratings,
     context: {
-      openPackForRound: (round, stream): readonly Card[] => {
+      openPackForRound: (round, stream): PackDeal => {
         const source = roundSources[round - 1];
         if (source === undefined) {
           throw new DraftError(`no pack source configured for round ${String(round)}`);
         }
-        return source(stream);
+        const dealt = source(stream);
+        return Array.isArray(dealt) ? { cards: dealt, foils: null } : (dealt as PackDeal);
       },
       ratings: ratingsById(ratings),
       contextFree: evaluationsForCards(cards, options.weights),
@@ -546,7 +590,7 @@ function emptySeats(seats: number): readonly SeatState[] {
   return Array.from({ length: seats }, (_unused, seat) => ({
     seat,
     picks: [],
-    pack: { openedBy: seat, cards: [] },
+    pack: { openedBy: seat, cards: [], foils: null },
   }));
 }
 
@@ -575,16 +619,24 @@ function draftResult(
  * every slot up front for the same reason, so neither arm discovers a short
  * pack on round three.
  */
+export function resolvePackDealSource(
+  cards: readonly Card[],
+  options: Pick<DraftOptions, 'collation' | 'recipe'>,
+): PackDealSource {
+  if (options.collation !== undefined && options.recipe !== undefined) {
+    throw new DraftError("a draft takes either the printing's collation or a booster recipe, not both");
+  }
+  if (options.collation !== undefined) return collationPackDealSource(cards, options.collation);
+  const sheets = buildSheets(cards);
+  return layoutPackDealSource(sheets, resolveLayouts(options.recipe ?? boosterRecipeFor(cards), sheets));
+}
+
 export function resolvePackSource(
   cards: readonly Card[],
   options: Pick<DraftOptions, 'collation' | 'recipe'>,
 ): PackSource {
-  if (options.collation !== undefined && options.recipe !== undefined) {
-    throw new DraftError("a draft takes either the printing's collation or a booster recipe, not both");
-  }
-  if (options.collation !== undefined) return collationPackSource(cards, options.collation);
-  const sheets = buildSheets(cards);
-  return layoutPackSource(sheets, resolveLayouts(options.recipe ?? boosterRecipeFor(cards), sheets));
+  const deal = resolvePackDealSource(cards, options);
+  return (stream: string): readonly Card[] => deal(stream).cards;
 }
 
 function resolveLayouts(recipe: BoosterRecipe, sheets: readonly DraftmancerSheet[]): DraftmancerLayouts {
@@ -661,13 +713,18 @@ export function runDraft(cards: readonly Card[], options: DraftOptions = {}): Dr
  */
 export function runPreparedHumanDraft(
   prepared: PreparedDraft,
-  options: { readonly humanSeat?: number; readonly picks?: readonly string[] } = {},
+  options: {
+    readonly humanSeat?: number;
+    readonly picks?: readonly string[];
+    readonly pickIndices?: readonly (number | null)[];
+  } = {},
 ): HumanDraftProgress {
   const humanSeat = options.humanSeat ?? 0;
   const picks = options.picks ?? [];
   const progress = runPreparedSeatedDraft(prepared, {
     humanSeats: [humanSeat],
     picks: { [humanSeat]: picks },
+    ...(options.pickIndices === undefined ? {} : { pickIndices: { [humanSeat]: options.pickIndices } }),
   });
   const owed = progress.owed[0];
   return {
@@ -688,16 +745,18 @@ export function runPreparedHumanDraft(
             packSize: owed.packSize,
             openedBy: owed.openedBy,
             cards: owed.cards,
+            foils: owed.foils ?? null,
           },
     result: progress.result,
   };
 }
 
 export function runHumanDraft(cards: readonly Card[], options: HumanDraftOptions = {}): HumanDraftProgress {
-  const { humanSeat, picks, ...rest } = options;
+  const { humanSeat, picks, pickIndices, ...rest } = options;
   return runPreparedHumanDraft(prepareDraft(cards, rest), {
     ...(humanSeat === undefined ? {} : { humanSeat }),
     ...(picks === undefined ? {} : { picks }),
+    ...(pickIndices === undefined ? {} : { pickIndices }),
   });
 }
 
@@ -743,15 +802,24 @@ const MAX_CHECKPOINTS_PER_DRAFT = 64;
 function checkpointKey(
   humanSeats: readonly number[],
   logs: ReadonlyMap<number, readonly string[]>,
+  indexLogs: ReadonlyMap<number, readonly (number | null)[]>,
   upTo: number,
 ): string {
-  return `${humanSeats.join(',')}|${humanSeats.map((s) => (logs.get(s) ?? []).slice(0, upTo).join('\u001f')).join('\u001e')}`;
+  return `${humanSeats.join(',')}|${humanSeats.map((s) => (logs.get(s) ?? []).slice(0, upTo).join('\u001f')).join('\u001e')}|${humanSeats
+    .map((s) =>
+      (indexLogs.get(s) ?? [])
+        .slice(0, upTo)
+        .map((i) => (i === null ? '' : String(i)))
+        .join(','),
+    )
+    .join(';')}`;
 }
 
 function storeCheckpoint(
   prepared: PreparedDraft,
   humanSeats: readonly number[],
   logs: ReadonlyMap<number, readonly string[]>,
+  indexLogs: ReadonlyMap<number, readonly (number | null)[]>,
   checkpoint: SeatedDraftCheckpoint,
 ): void {
   let byDraft = SEATED_CHECKPOINT_CACHE.get(prepared);
@@ -759,7 +827,7 @@ function storeCheckpoint(
     byDraft = new Map();
     SEATED_CHECKPOINT_CACHE.set(prepared, byDraft);
   }
-  const key = checkpointKey(humanSeats, logs, checkpoint.logIndex);
+  const key = checkpointKey(humanSeats, logs, indexLogs, checkpoint.logIndex);
   if (!byDraft.has(key) && byDraft.size >= MAX_CHECKPOINTS_PER_DRAFT) {
     const oldest = byDraft.keys().next().value;
     if (oldest !== undefined) byDraft.delete(oldest);
@@ -770,7 +838,7 @@ function storeCheckpoint(
 /** Replays a prepared pod (single-set or multi-set Chaos) until a human owes a pick or every pack empties. */
 export function runPreparedSeatedDraft(
   prepared: PreparedDraft,
-  options: Pick<SeatedDraftOptions, 'humanSeats' | 'picks'> = {},
+  options: Pick<SeatedDraftOptions, 'humanSeats' | 'picks' | 'pickIndices'> = {},
 ): SeatedDraftProgress {
   const humanSeats = options.humanSeats ?? [0];
   if (new Set(humanSeats).size !== humanSeats.length) {
@@ -780,6 +848,9 @@ export function runPreparedSeatedDraft(
   const logs = new Map<number, readonly string[]>(
     humanSeats.map((seat) => [seat, options.picks?.[seat] ?? []]),
   );
+  const indexLogs = new Map<number, readonly (number | null)[]>(
+    humanSeats.map((seat) => [seat, options.pickIndices?.[seat] ?? []]),
+  );
   const picks: Record<number, readonly string[]> = Object.fromEntries(logs);
   const minLogLen =
     humanSeats.length === 0 ? 0 : Math.min(...humanSeats.map((seat) => logs.get(seat)?.length ?? 0));
@@ -787,7 +858,7 @@ export function runPreparedSeatedDraft(
   let hit: SeatedDraftCheckpoint | undefined;
   if (cachedByDraft !== undefined) {
     for (let upTo = minLogLen; upTo >= 0; upTo -= 1) {
-      const candidate = cachedByDraft.get(checkpointKey(humanSeats, logs, upTo));
+      const candidate = cachedByDraft.get(checkpointKey(humanSeats, logs, indexLogs, upTo));
       if (candidate !== undefined) {
         hit = candidate;
         break;
@@ -826,7 +897,7 @@ export function runPreparedSeatedDraft(
       states.some((state) => state.pack.cards.length > 0);
       pickNumber += 1
     ) {
-      storeCheckpoint(prepared, humanSeats, logs, { states, round, pickNumber, logIndex });
+      storeCheckpoint(prepared, humanSeats, logs, indexLogs, { states, round, pickNumber, logIndex });
       // Each person's pick is taken the moment it is logged rather than when
       // the round completes. Two things depend on it: a pick that is not in
       // that seat's pack is refused *while the person who sent it is still
@@ -847,11 +918,15 @@ export function runPreparedSeatedDraft(
             packSize: state.pack.cards.length,
             openedBy: state.pack.openedBy,
             cards: state.pack.cards,
+            foils: state.pack.foils,
           });
           continue;
         }
+        const expectedIndex = indexLogs.get(seat)?.[logIndex];
         taken = taken.map((entry) =>
-          entry.seat === seat ? takeHumanPick(state, logged, round, pickNumber, logIndex) : entry,
+          entry.seat === seat
+            ? takeHumanPick(state, logged, round, pickNumber, logIndex, expectedIndex)
+            : entry,
         );
       }
       if (owed.length > 0) return progressAt(taken, owed, null);
@@ -865,7 +940,7 @@ export function runPreparedSeatedDraft(
     }
   }
 
-  storeCheckpoint(prepared, humanSeats, logs, {
+  storeCheckpoint(prepared, humanSeats, logs, indexLogs, {
     states,
     round: prepared.rounds + 1,
     pickNumber: 1,

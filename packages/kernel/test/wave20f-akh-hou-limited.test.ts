@@ -239,7 +239,9 @@ function oidOf(state: GameState, name: string): ObjectId {
 }
 
 function gyOidOf(state: GameState, player: PlayerId, name: string): ObjectId {
-  const oid = state.players[player].graveyard.find((id) => lookupObject(state.objects, id)?.card.name === name);
+  const oid = state.players[player].graveyard.find(
+    (id) => lookupObject(state.objects, id)?.card.name === name,
+  );
   if (!oid) throw new Error(`missing graveyard card ${name}`);
   return oid;
 }
@@ -267,19 +269,19 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
         {
           kind: 'triggered',
           condition: 'structured',
-          event: { kind: 'enters', subject: { controller: 'you', token: true, filter: { cardTypes: ['creature'] } } },
+          event: {
+            kind: 'enters',
+            subject: { controller: 'you', token: true, filter: { cardTypes: ['creature'] } },
+          },
           effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
         },
       ],
     });
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [PLAINS, priest], graveyard: [sacredCat] },
-          { battlefield: [] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [{ battlefield: [PLAINS, priest], graveyard: [sacredCat] }, { battlefield: [] }],
+    });
     const catGy = gyOidOf(start.state, 0, 'Sacred Cat');
     const embalmAction = legalActions(start.state).find(
       (a) => a.type === 'activateAbility' && a.oid === catGy && a.abilityIndex === 0,
@@ -306,13 +308,13 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       abilities: [eternalizeAbility(mana({ generic: 3, W: 2 }))],
     });
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [PLAINS, PLAINS, PLAINS, PLAINS, PLAINS], graveyard: [pouncer] },
-          { battlefield: [] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        { battlefield: [PLAINS, PLAINS, PLAINS, PLAINS, PLAINS], graveyard: [pouncer] },
+        { battlefield: [] },
+      ],
+    });
     const gyId = gyOidOf(start.state, 0, 'Adorned Pouncer');
     const act = legalActions(start.state).find(
       (a) => a.type === 'activateAbility' && a.oid === gyId && a.abilityIndex === 0,
@@ -341,20 +343,27 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
             {
               kind: 'createToken',
               count: 1,
-              token: { name: 'Warrior', power: 1, toughness: 1, colors: ['W'], subtypes: ['Warrior'], keywords: ['vigilance'] },
+              token: {
+                name: 'Warrior',
+                power: 1,
+                toughness: 1,
+                colors: ['W'],
+                subtypes: ['Warrior'],
+                keywords: ['vigilance'],
+              },
             },
           ],
         },
       ],
     });
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [steward], library: [PLAINS, PLAINS] },
-          { battlefield: [], library: [SWAMP, SWAMP] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        { battlefield: [steward], library: [PLAINS, PLAINS] },
+        { battlefield: [], library: [SWAMP, SWAMP] },
+      ],
+    });
     const stewardOid = oidOf(start.state, 'Steward of Solidarity');
     const act = legalActions(start.state).find((a) => a.type === 'activateAbility' && a.oid === stewardOid);
     expect(act).toBeDefined();
@@ -398,17 +407,17 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       },
     ]);
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          {
-            battlefield: [MOUNTAIN, PLAINS, PLAINS, PLAINS, watcher],
-            hand: [cycler, hollowOne],
-            library: [PLAINS],
-          },
-          { battlefield: [] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        {
+          battlefield: [MOUNTAIN, PLAINS, PLAINS, PLAINS, watcher],
+          hand: [cycler, hollowOne],
+          library: [PLAINS],
+        },
+        { battlefield: [] },
+      ],
+    });
     // Before cycling, Hollow One costs 5 and player only has 4 lands -> cannot cast Hollow One yet.
     const hollowOid = handOidOf(start.state, 0, 'Hollow One');
     expect(legalActions(start.state).some((a) => a.type === 'castSpell' && a.oid === hollowOid)).toBe(false);
@@ -456,13 +465,10 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
     });
     const desert = desertLand('Hashep Oasis');
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [excavator, camel], graveyard: [desert] },
-          { battlefield: [] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [{ battlefield: [excavator, camel], graveyard: [desert] }, { battlefield: [] }],
+    });
     // Desert is in graveyard -> Solitary Camel has lifelink!
     expect(hasKeyword(start.state, oidOf(start.state, 'Solitary Camel'), 'lifelink')).toBe(true);
     // Ramunap Excavator allows playing the Desert straight from the graveyard!
@@ -484,7 +490,10 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
         {
           kind: 'triggered',
           condition: 'structured',
-          event: { kind: 'dies', subject: { withCounter: 'minusOneMinusOne', filter: { cardTypes: ['creature'] } } },
+          event: {
+            kind: 'dies',
+            subject: { withCounter: 'minusOneMinusOne', filter: { cardTypes: ['creature'] } },
+          },
           effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
         },
         {
@@ -508,17 +517,17 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['B'],
     );
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          {
-            battlefield: [SWAMP, SWAMP, scorpionGod],
-            hand: [putMinus, killGod],
-            library: [PLAINS, ISLAND, MOUNTAIN],
-          },
-          { battlefield: [bear] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        {
+          battlefield: [SWAMP, SWAMP, scorpionGod],
+          hand: [putMinus, killGod],
+          library: [PLAINS, ISLAND, MOUNTAIN],
+        },
+        { battlefield: [bear] },
+      ],
+    });
     // Kill bear with -1/-1 counters -> Scorpion God draws a card!
     const bearOid = oidOf(start.state, 'Grizzly Bears');
     const afterBear = resolveAll(
@@ -559,13 +568,10 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['B'],
     );
     const sSol = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [SWAMP, solemnity, bear], hand: [counterSpell] },
-          { battlefield: [] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [{ battlefield: [SWAMP, solemnity, bear], hand: [counterSpell] }, { battlefield: [] }],
+    });
     const bearOid = oidOf(sSol.state, 'Grizzly Bears');
     const rSol = resolveAll(
       apply(sSol, {
@@ -609,13 +615,10 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['R'],
     );
     const sMage = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [MOUNTAIN, soulScar], hand: [bolt] },
-          { battlefield: [vizier, hillGiant] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [{ battlefield: [MOUNTAIN, soulScar], hand: [bolt] }, { battlefield: [vizier, hillGiant] }],
+    });
     const giantOid = oidOf(sMage.state, 'Hill Giant');
     const rMage = resolveAll(
       apply(sMage, {
@@ -641,13 +644,13 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['R'],
     );
     const sWorship = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [MOUNTAIN, MOUNTAIN], hand: [insult, lavaAxe] },
-          { battlefield: [worship, bear] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        { battlefield: [MOUNTAIN, MOUNTAIN], hand: [insult, lavaAxe] },
+        { battlefield: [worship, bear] },
+      ],
+    });
     const afterInsult = resolveAll(
       apply(sWorship, {
         type: 'castSpell',
@@ -685,13 +688,13 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       },
     ]);
     const start = createPosition({
-        active: 0,
-        step: 'upkeep',
-        players: [
-          { battlefield: [bounty], library: [PLAINS, ISLAND, FOREST, SWAMP, MOUNTAIN] },
-          { battlefield: [], library: [PLAINS, ISLAND, FOREST, SWAMP, MOUNTAIN] },
-        ],
-      });
+      active: 0,
+      step: 'upkeep',
+      players: [
+        { battlefield: [bounty], library: [PLAINS, ISLAND, FOREST, SWAMP, MOUNTAIN] },
+        { battlefield: [], library: [PLAINS, ISLAND, FOREST, SWAMP, MOUNTAIN] },
+      ],
+    });
     const firstMain1 = resolveAll(stepTo(start, 'precombatMain', 0));
     const bountyOid = oidOf(firstMain1.state, 'Bounty of the Luxa');
     expect(counterCount(lookupObject(firstMain1.state.objects, bountyOid)!.counters, 'flood')).toBe(1);
@@ -711,7 +714,14 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
     const bear = creature('Grizzly Bears', 2, 2);
     const stamina = instant(
       'Supernatural Stamina',
-      [{ kind: 'grantDeathReturnTappedUntilEndOfTurn', target: { kind: 'targetCreature' }, power: 2, toughness: 0 }],
+      [
+        {
+          kind: 'grantDeathReturnTappedUntilEndOfTurn',
+          target: { kind: 'targetCreature' },
+          power: 2,
+          toughness: 0,
+        },
+      ],
       { B: 1 },
       ['B'],
     );
@@ -725,13 +735,16 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['R'],
     );
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [SWAMP, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, bear], hand: [stamina, hourOfDev] },
-          { battlefield: [god] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        {
+          battlefield: [SWAMP, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, bear],
+          hand: [stamina, hourOfDev],
+        },
+        { battlefield: [god] },
+      ],
+    });
     const bearOid = oidOf(start.state, 'Grizzly Bears');
     const godOid = oidOf(start.state, 'Indestructible God');
     const withStamina = resolveAll(
@@ -777,13 +790,13 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
       ['R'],
     );
     const start = createPosition({
-        active: 0,
-        step: 'precombatMain',
-        players: [
-          { battlefield: [MOUNTAIN], hand: [shock], library: [MOUNTAIN, MOUNTAIN] },
-          { battlefield: [ISLAND], hand: [pact], library: [ISLAND, ISLAND] },
-        ],
-      });
+      active: 0,
+      step: 'precombatMain',
+      players: [
+        { battlefield: [MOUNTAIN], hand: [shock], library: [MOUNTAIN, MOUNTAIN] },
+        { battlefield: [ISLAND], hand: [pact], library: [ISLAND, ISLAND] },
+      ],
+    });
     const afterShockCast = apply(start, {
       type: 'castSpell',
       player: 0,
@@ -827,7 +840,10 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
           {
             kind: 'triggered',
             condition: 'structured',
-            event: { kind: 'enters', subject: { controller: 'you', token: true, filter: { cardTypes: ['creature'] } } },
+            event: {
+              kind: 'enters',
+              subject: { controller: 'you', token: true, filter: { cardTypes: ['creature'] } },
+            },
             effects: [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
           },
         ],
@@ -942,7 +958,8 @@ describe('wave20f AKH + HOU Limited kernel mechanics', () => {
         else if (playLand) chosen = playLand;
         else if (attacks.length > 0) chosen = attacks[attacks.length - 1]!;
         else if (casts.length > 0) chosen = casts[nextRand() % casts.length]!;
-        else if (activates.length > 0 && nextRand() % 3 === 0) chosen = activates[nextRand() % activates.length]!;
+        else if (activates.length > 0 && nextRand() % 3 === 0)
+          chosen = activates[nextRand() % activates.length]!;
         else if (pass) chosen = pass;
         else chosen = actions[nextRand() % actions.length]!;
         state = reduce(state, chosen).state;

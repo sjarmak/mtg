@@ -24,7 +24,11 @@ export const lookAtFamily = [
       generatableTargets: [],
       handAuthoredTargets: ['targetOpponent', 'targetPlayer', 'targetCreature'],
       checkParams: (effect, path) => {
-        if (effect.aspect === 'hand' && effect.target.kind !== 'targetOpponent' && effect.target.kind !== 'targetPlayer') {
+        if (
+          effect.aspect === 'hand' &&
+          effect.target.kind !== 'targetOpponent' &&
+          effect.target.kind !== 'targetPlayer'
+        ) {
           return [
             violation(
               'ILLEGAL_TARGET_FOR_EFFECT',

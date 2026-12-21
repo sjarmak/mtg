@@ -250,8 +250,8 @@ export const pareto33aClassicStandardUnlocksFamily = [
       count: z.int().min(1).max(10),
       target: TargetSpecSchema,
     }),
-    render: (effect) =>
-      `Look at the top ${numberWord(effect.count)} cards of target opponent's library, then exile one of them.`,
+    render: (effect, ctx) =>
+      `Look at the top ${numberWord(effect.count)} cards of ${ctx.who(effect.target)}'s library, then exile one of them.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetOpponent', 'targetPlayer'],

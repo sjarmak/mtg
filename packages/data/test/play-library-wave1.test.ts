@@ -27,27 +27,56 @@ describe('Wave 1 Play Library collections and provenance', () => {
     const doc = HistoricalStandardWave1Schema.parse(
       readJson('play-library/historical-standard-wave1-v1.json'),
     );
-    expect(doc.highestQualifiedCohortId).toBe('pt-ktk-2014');
+    expect(doc.highestQualifiedCohortId).toBe('wmc-2017');
     expect(doc.cohorts.map((cohort) => cohort.id)).toEqual([
       'caw-blade-2011',
+      'pt-dka-2012',
+      'scg-atl-2012',
+      'pt-gtc-2013',
       'gp-miami-2013',
+      'pt-ths-2013',
+      'scg-atl-2014',
       'pt-ktk-2014',
+      'ori-2015',
+      'worlds-2017',
+      'pt-xln-2017',
+      'wmc-2017',
       'worlds-xxvi-2020',
     ]);
 
     const byId = new Map(doc.cohorts.map((cohort) => [cohort.id, cohort]));
-    const ptKtk = byId.get('pt-ktk-2014')!;
-    expect(ptKtk.summary.totalDecks).toBe(8);
-    expect(ptKtk.summary.completeFullDecks).toBe(8);
-    expect(ptKtk.summary.complete60Plus15Decks).toBe(8);
-    expect(ptKtk.summary.highestCompleteMatchupQualified).toBe(true);
+    for (const fullTop8Id of [
+      'pt-dka-2012',
+      'pt-gtc-2013',
+      'gp-miami-2013',
+      'scg-atl-2014',
+      'pt-ktk-2014',
+      'pt-xln-2017',
+    ]) {
+      const cohort = byId.get(fullTop8Id)!;
+      expect(cohort.priorityTier).toBe('primary-2011-2017');
+      expect(cohort.summary.totalDecks).toBe(8);
+      expect(cohort.summary.completeMainDecks).toBe(8);
+      expect(cohort.summary.completeFullDecks).toBe(8);
+      expect(cohort.summary.complete60Plus15Decks).toBe(8);
+      expect(cohort.summary.highestCompleteMatchupQualified).toBe(true);
+      expect(cohort.summary.topMissingCards).toEqual([]);
+    }
 
-    const gpMiami = byId.get('gp-miami-2013')!;
-    expect(gpMiami.summary.totalDecks).toBe(8);
-    expect(gpMiami.summary.completeMainDecks).toBe(8);
-    expect(gpMiami.summary.completeFullDecks).toBe(8);
-    expect(gpMiami.summary.complete60Plus15Decks).toBe(8);
-    expect(gpMiami.summary.highestCompleteMatchupQualified).toBe(true);
+    const scgAtl2012 = byId.get('scg-atl-2012')!;
+    expect(scgAtl2012.priorityTier).toBe('primary-2011-2017');
+    expect(scgAtl2012.summary.totalDecks).toBe(8);
+    expect(scgAtl2012.summary.completeFullDecks).toBe(8);
+    expect(scgAtl2012.summary.complete60Plus15Decks).toBe(7);
+    expect(scgAtl2012.summary.highestCompleteMatchupQualified).toBe(true);
+
+    const ptThs = byId.get('pt-ths-2013')!;
+    expect(ptThs.priorityTier).toBe('primary-2011-2017');
+    expect(ptThs.summary.totalDecks).toBe(8);
+    expect(ptThs.summary.completeFullDecks).toBe(6);
+    expect(ptThs.summary.complete60Plus15Decks).toBe(6);
+    expect(ptThs.summary.highestCompleteMatchupQualified).toBe(true);
+    expect(ptThs.summary.topMissingCards.map((card) => card.name)).toContain('Blood Baron of Vizkopa');
 
     const cawBlade = byId.get('caw-blade-2011')!;
     expect(cawBlade.priorityTier).toBe('primary-2011-2017');
@@ -55,6 +84,27 @@ describe('Wave 1 Play Library collections and provenance', () => {
     expect(cawBlade.summary.completeFullDecks).toBe(26);
     expect(cawBlade.summary.complete60Plus15Decks).toBe(25);
     expect(cawBlade.summary.highestCompleteMatchupQualified).toBe(true);
+
+    const ori2015 = byId.get('ori-2015')!;
+    expect(ori2015.priorityTier).toBe('primary-2011-2017');
+    expect(ori2015.summary.totalDecks).toBe(2);
+    expect(ori2015.summary.completeFullDecks).toBe(2);
+    expect(ori2015.summary.highestCompleteMatchupQualified).toBe(true);
+    expect(ori2015.summary.topMissingCards).toEqual([]);
+
+    const worlds2017 = byId.get('worlds-2017')!;
+    expect(worlds2017.priorityTier).toBe('primary-2011-2017');
+    expect(worlds2017.summary.totalDecks).toBe(15);
+    expect(worlds2017.summary.completeFullDecks).toBe(15);
+    expect(worlds2017.summary.highestCompleteMatchupQualified).toBe(true);
+    expect(worlds2017.summary.topMissingCards).toEqual([]);
+
+    const wmc2017 = byId.get('wmc-2017')!;
+    expect(wmc2017.priorityTier).toBe('primary-2011-2017');
+    expect(wmc2017.summary.totalDecks).toBe(24);
+    expect(wmc2017.summary.completeFullDecks).toBe(24);
+    expect(wmc2017.summary.highestCompleteMatchupQualified).toBe(true);
+    expect(wmc2017.summary.topMissingCards).toEqual([]);
 
     const worlds = byId.get('worlds-xxvi-2020')!;
     expect(worlds.summary.totalDecks).toBe(9);
@@ -87,10 +137,20 @@ describe('Wave 1 Play Library collections and provenance', () => {
     }
   });
 
-  it('validates Historical Modern Classics (2012–2016) Top 8 cohorts, provenance URLs, and 32/32 readiness', () => {
+  it('validates Historical Modern Classics (2012–2016) cohorts, provenance URLs, and zero-substitution readiness', () => {
     const doc = HistoricalModernWave1Schema.parse(readJson('play-library/historical-modern-wave1-v1.json'));
     expect(doc.highestQualifiedCohortId).toBe('gp-la-2016-modern');
     expect(doc.cohorts.map((cohort) => cohort.id)).toEqual([
+      'pt-rtr-2012-modern',
+      'gp-chicago-2012-modern',
+      'gp-antwerp-2013-modern',
+      'pt-bng-2014-modern',
+      'pt-frf-2015-modern',
+      'gp-pittsburgh-2015-modern',
+      'gp-la-2016-modern',
+    ]);
+
+    const fullTop8Ids = new Set([
       'pt-rtr-2012-modern',
       'pt-bng-2014-modern',
       'pt-frf-2015-modern',
@@ -101,11 +161,17 @@ describe('Wave 1 Play Library collections and provenance', () => {
     for (const cohort of doc.cohorts) {
       expect(cohort.decks).toHaveLength(8);
       expect(cohort.summary.totalDecks).toBe(8);
-      expect(cohort.summary.completeMainDecks).toBe(8);
-      expect(cohort.summary.completeFullDecks).toBe(8);
-      expect(cohort.summary.complete60Plus15Decks).toBe(8);
       expect(cohort.summary.highestCompleteMatchupQualified).toBe(true);
-      expect(cohort.summary.topMissingCards).toEqual([]);
+      if (fullTop8Ids.has(cohort.id)) {
+        expect(cohort.summary.completeMainDecks).toBe(8);
+        expect(cohort.summary.completeFullDecks).toBe(8);
+        expect(cohort.summary.complete60Plus15Decks).toBe(8);
+        expect(cohort.summary.topMissingCards).toEqual([]);
+      } else {
+        expect(cohort.summary.completeFullDecks).toBe(4);
+        expect(cohort.summary.complete60Plus15Decks).toBe(4);
+        expect(cohort.summary.topMissingCards.length).toBeGreaterThan(0);
+      }
       expect(cohort.provenance.length).toBeGreaterThan(0);
       for (const entry of cohort.provenance) {
         expect(entry.sourceUrl).toMatch(/^https:\/\/www\.mtgtop8\.com\/event\?e=\d+&f=MO$/u);
@@ -126,7 +192,9 @@ describe('Wave 1 Play Library collections and provenance', () => {
         expect(deck.nativeStatus.compiledMain + missingMain).toBe(mainTotal);
         expect(deck.nativeStatus.compiledSideboard + missingSb).toBe(sbTotal);
         expect(deck.nativeStatus.completeFull).toBe(missingMain === 0 && missingSb === 0);
-        expect(deck.nativeStatus.completeFull).toBe(true);
+        if (fullTop8Ids.has(cohort.id)) {
+          expect(deck.nativeStatus.completeFull).toBe(true);
+        }
       }
     }
 

@@ -97,7 +97,13 @@ import type { CardScoreWeights, DeckBuildConfig } from './config';
 import type { DeckContext } from './deck-context';
 import { deckContextOf, deckContextWith } from './deck-context';
 import type { PoolCard, ScoreComponent } from './evaluate';
-import { comparePoolCards, evaluateCard, isRemovalCard, reachabilityOf } from './evaluate';
+import {
+  applyExternalRating,
+  comparePoolCards,
+  evaluateCard,
+  isRemovalCard,
+  reachabilityOf,
+} from './evaluate';
 
 /**
  * True when anything printed on `value` counts permanents carrying a counter
@@ -230,7 +236,7 @@ export function priceAgainstDeck(
   const priced = playables.map((candidate) => {
     const joined = inDeck.has(candidate.poolIndex);
     const context = joined ? base : deckContextWith(base, candidate.card, weights);
-    const own = evaluateCard(candidate.card, weights, context);
+    const own = applyExternalRating(evaluateCard(candidate.card, weights, context), config.externalRatings);
     if (joined) return withComponent(own, candidate.poolIndex, 0);
 
     let unlock = 0;

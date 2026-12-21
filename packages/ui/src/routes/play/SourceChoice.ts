@@ -86,7 +86,9 @@ export function SourceChoice(props: SourceChoiceProps): ReactElement | null {
             group:
               (source.kind === 'kernel' || source.kind === 'commander-table') && source.origin === 'custom'
                 ? ('Custom' as const)
-                : playSourceEngineLabel(source),
+                : showEngine
+                  ? playSourceEngineLabel(source)
+                  : ('Official' as const),
             disabled: reason !== undefined,
           };
         }),

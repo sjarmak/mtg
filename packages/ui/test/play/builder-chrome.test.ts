@@ -21,7 +21,7 @@
  */
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,11 @@ import { parseCard } from '@mtg/dsl';
 import { DECK_LABEL, SealedBuilder } from '../../src/routes/play/SealedBuilder';
 import { deckFor, openSealed } from '../../src/routes/play/sealed';
 import { GAME_DETAILS_LABEL, GAME_SETUP_LABEL } from '../../src/routes/game-details';
+import { LIMITED_CSS } from '../../src/styles/limited';
+import { uiStyleSheet } from '../../src/styles';
+import { PHONE_MAX_REM } from '../../src/styles/mobile';
+import { SCREEN_MAX_REM } from '../../src/styles/panel';
+import { TOUCH_TARGET_PX } from '../../src/styles/touch';
 
 afterEach(cleanup);
 
@@ -172,5 +177,70 @@ describe('the builder keeps its prose out of the workspace', () => {
     expect(detailsEl?.open).toBe(true);
     fireEvent.keyDown(container, { key: 'Escape' });
     expect(detailsEl?.open).toBe(false);
+  });
+
+  it('renders view and sort controls inside Your deck and stacks mobile pane heads into two rows', () => {
+    const root = builder();
+    const deckPane = root.querySelector('[data-pane="deck"]');
+    expect(deckPane).not.toBeNull();
+    const organize = (deckPane as NodeLike).querySelector('.mtg-limited__organize');
+    expect(organize).not.toBeNull();
+    const organizeText = organize?.textContent ?? '';
+    expect(organizeText).toContain('Stacked columns');
+    expect(organizeText).toContain('Separate cards');
+    expect(organizeText).toContain('Mana value');
+    expect(organizeText).toContain('Color');
+    expect(organizeText).toContain('Card type');
+
+    // View toggle precedes Group by pills so Stacked/Separate + sort options are immediately visible on narrow phones.
+    const groups = (organize as NodeLike).querySelectorAll('[role="group"]');
+    expect(groups.length).toBe(2);
+    expect(
+      within(organize as never)
+        .getAllByRole('button')
+        .map((button) => (button as unknown as NodeLike).textContent),
+    ).toEqual(
+      expect.arrayContaining(['Stacked columns', 'Separate cards', 'Mana value', 'Color', 'Card type']),
+    );
+    expect(organizeText.indexOf('Stacked columns')).toBeLessThan(organizeText.indexOf('Mana value'));
+
+    // Mobile stylesheet stacks pane-head vertically with independent scrollable rows so organize never hides past deck-tools/filters.
+    const mobileHeader = `@media (max-width: ${String(PHONE_MAX_REM)}rem), (max-height: ${String(SCREEN_MAX_REM)}rem)`;
+    const mobileStart = LIMITED_CSS.indexOf(mobileHeader);
+    expect(mobileStart).toBeGreaterThan(-1);
+    const mobileSlice = LIMITED_CSS.slice(
+      mobileStart,
+      LIMITED_CSS.indexOf(`@media (max-width: ${String(PHONE_MAX_REM)}rem) {`, mobileStart),
+    );
+    expect(mobileSlice).toContain('flex-direction: column; align-items: stretch;');
+    expect(mobileSlice).toContain("[data-builder='limited'] .mtg-limited__organize");
+    expect(mobileSlice).toContain("[data-builder='limited'] .mtg-limited__deck-tools");
+    expect(mobileSlice).toContain("[data-builder='limited'] .mtg-limited__filters");
+    expect(mobileSlice).toContain('overflow-x: auto;');
+    expect(LIMITED_CSS).toContain(`min-inline-size: ${String(TOUCH_TARGET_PX)}px;`);
+    expect(LIMITED_CSS).toContain(`min-block-size: ${String(TOUCH_TARGET_PX)}px;`);
+  });
+
+  it('wraps the limited builder toolbar in landscape and clears the floating d20 Home FAB', () => {
+    const landscapeHeader = `@media (max-height: ${String(SCREEN_MAX_REM)}rem) {`;
+    const landscapeStart = LIMITED_CSS.indexOf(landscapeHeader);
+    expect(landscapeStart).toBeGreaterThan(-1);
+    const landscapeSlice = LIMITED_CSS.slice(
+      landscapeStart,
+      LIMITED_CSS.indexOf('@media ', landscapeStart + landscapeHeader.length),
+    );
+    expect(landscapeSlice).toContain("[data-builder='limited'] .mtg-builder__bar");
+    expect(landscapeSlice).toContain('flex-wrap: wrap;');
+    expect(landscapeSlice).not.toContain('flex-wrap: nowrap;');
+    expect(landscapeSlice).toContain(
+      "[data-builder='limited'] .mtg-builder__bar > .mtg-toolbar__spacer { display: none; }",
+    );
+    expect(landscapeSlice).toContain('max-inline-size: 100%;');
+
+    const fullCss = uiStyleSheet();
+    expect(fullCss).toContain(".mtg-shell:has(.mtg-screen) [data-builder='limited'] .mtg-builder__bar");
+    expect(fullCss).toContain(
+      'padding-inline-end: calc(52px + max(0px, var(--shell-safe-right, env(safe-area-inset-right, 0px))));',
+    );
   });
 });

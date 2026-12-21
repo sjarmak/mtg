@@ -28,10 +28,22 @@ import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { EXAMPLE_CARDS, parseCard } from '@mtg/dsl';
+import { basicLand, EXAMPLE_CARDS, parseCard } from '@mtg/dsl';
 import type { Card, CardInput } from '@mtg/dsl';
 import type { GameEvent, GameEventType, PlayerId } from '@mtg/kernel';
-import { botSeat, choose, createSession, FULL_CONTROL, humanSeat, simpleAgent } from '@mtg/kernel';
+import {
+  attackDeclarationTriggers,
+  beginTrace,
+  botSeat,
+  choose,
+  createSession,
+  FULL_CONTROL,
+  humanSeat,
+  putTriggersOnStack,
+  resolveTop,
+  scenario,
+  simpleAgent,
+} from '@mtg/kernel';
 import { PlayRoute } from '../../src/routes/PlayRoute';
 import { dealMirrorGame } from '../../src/routes/play/deal';
 import { TWO_HUMAN_NAMES, twoHumanMirror } from '../support/two-human';
@@ -760,6 +772,65 @@ describe('a log the other seat may read', () => {
     expect(privateTo(event)).toBeNull();
     expect(namesVisibleTo(event, 0)).toBe(true);
     expect(namesVisibleTo(event, 1)).toBe(true);
+  });
+
+  it('narrates Goblin Guide top-library reveals in the story log for both land and nonland cards', () => {
+    const guide = parseCard({
+      kind: 'creature',
+      id: 'log-goblin-guide',
+      name: 'Goblin Guide',
+      rarity: 'rare',
+      set: { code: 'LOG', collectorNumber: 10 },
+      manaCost: { generic: 0, R: 1 },
+      colors: ['R'],
+      subtypes: ['Goblin', 'Scout'],
+      power: 2,
+      toughness: 2,
+      keywords: ['haste'],
+      abilities: [
+        {
+          kind: 'triggered',
+          condition: 'selfAttacks',
+          effects: [{ kind: 'defendingPlayerRevealsTopIfLandToHand' }],
+        },
+      ],
+    } satisfies CardInput);
+    const island = basicLand('Island', 'LOG', 11);
+    const bolt = parseCard({
+      kind: 'instant',
+      id: 'log-bolt',
+      name: 'Lightning Bolt',
+      rarity: 'common',
+      set: { code: 'LOG', collectorNumber: 12 },
+      manaCost: { generic: 0, R: 1 },
+      colors: ['R'],
+      effects: [{ kind: 'dealDamage', amount: 3, target: { kind: 'anyTarget' } }],
+    } satisfies CardInput);
+
+    const resolveReveal = (topCard: Card) => {
+      const start = scenario({
+        active: 0,
+        step: 'declareAttackers',
+        battlefield: [{ card: guide, controller: 0 }],
+        libraries: [[], [topCard]],
+      });
+      const guideOid = start.state.battlefield[0]!;
+      const done = resolveTop(
+        putTriggersOnStack(
+          beginTrace(start.state),
+          attackDeclarationTriggers(start.state, 0, [{ oid: guideOid, defender: 1 }]),
+        ),
+      );
+      const book: LogNames = {
+        player: (id) => SEATS[id],
+        card: (oid) => nameOf(done.state, oid),
+        target: (oid) => ownedName(done.state, SEATS, oid),
+      };
+      return allLines(buildLog({ events: done.events, names: book, viewer: 0, density: 'story' }));
+    };
+
+    expect(resolveReveal(island)).toContain('Bot reveals Island off the top of their library.');
+    expect(resolveReveal(bolt)).toContain('Bot reveals Lightning Bolt off the top of their library.');
   });
 
   it('never hides a player name, because the opposing status line prints one', () => {

@@ -172,18 +172,19 @@ describe('the pool pane is the limited sideboard', () => {
   });
 
   // The three rejected builds all ended in a third pane or a fourth producer.
-  // Two panes is the whole of the decision, and it is the cheap thing to check.
+  // Two panes is the whole of the decision, and the pool pane itself carries
+  // the `Sideboard` label across both Sealed and Draft.
   it('grows no pane for the leftovers on either host', () => {
     const { container } = sealed();
     expect(panes(container), 'the sealed builder drew a pane it was not given').toHaveLength(2);
-    expect(screen.queryByRole('region', { name: SIDEBOARD_LABEL })).toBeNull();
-    expect(screen.queryByRole('group', { name: SIDEBOARD_LABEL })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Your deck' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: SIDEBOARD_LABEL })).toBeTruthy();
     cleanup();
 
     const drafted = render(h(DraftGame, { draft: draft(), set: SET }));
     expect(panes(drafted.container), 'the draft builder drew a pane it was not given').toHaveLength(2);
-    expect(screen.queryByRole('region', { name: SIDEBOARD_LABEL })).toBeNull();
-    expect(screen.queryByRole('group', { name: SIDEBOARD_LABEL })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Your deck' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: SIDEBOARD_LABEL })).toBeTruthy();
   });
 });
 

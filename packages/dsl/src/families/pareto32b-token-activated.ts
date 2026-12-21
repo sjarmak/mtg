@@ -995,10 +995,22 @@ export const pareto32bTokenActivatedFamily = [
         .enum(['destroyTargetAttacking', 'returnOwnGyCreature', 'destroyTargetArtifactOrEnchantment'])
         .optional(),
     }),
-    render: (effect) => {
+    render: (effect, ctx) => {
       switch (effect.mode) {
-        case 'putCardFromHandOntoBattlefield':
-          return 'You may put a matching card from your hand onto the battlefield.';
+        case 'putCardFromHandOntoBattlefield': {
+          const cardPhrase =
+            effect.cardFilter === undefined ? 'a card' : ctx.cardFilterPhrase(effect.cardFilter);
+          const mvClause = effect.mvEqualsX === true ? ' with mana value X' : '';
+          const sacClause =
+            effect.sacrificeNextEndStep === true
+              ? ' Sacrifice it at the beginning of the next end step.'
+              : '';
+          const returnClause =
+            effect.returnSelfToHandIfDo === true
+              ? ` If you do, return this ${ctx.sourceKind ?? 'creature'} to its owner's hand.`
+              : '';
+          return `You may put ${cardPhrase}${mvClause} from your hand onto the battlefield.${sacClause}${returnClause}`;
+        }
         case 'lookTopMayExile':
           return 'Look at the top card of your library. You may exile that card.';
         case 'targetOpponentExilesTopMayPlayThisTurn':

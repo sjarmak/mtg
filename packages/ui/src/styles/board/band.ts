@@ -420,8 +420,28 @@ ${PLAY} .mtg-board__lanes:has(.mtg-combat__entry) .mtg-board__side[data-seat='op
    Centering is safe center, because a centered overflowing flex row puts its
    first item off the scroller's start edge where nothing can scroll back to it. */
 .mtg-combat__entry {
+  position: relative;
   display: flex; flex: none; align-items: stretch;
   border-radius: var(--mtg-radius-md);
+}
+.mtg-combat__cue {
+  position: absolute;
+  inset-block-end: calc(${cssNumber(SEAT_EDGE_PX)}px + 2px);
+  inset-inline: 2px;
+  z-index: 2;
+  pointer-events: none;
+  padding: 1px 4px;
+  border: 1px solid var(--mtg-line-strong);
+  border-radius: var(--mtg-radius-pill);
+  background: color-mix(in oklab, var(--mtg-surface-raised) 92%, transparent);
+  color: var(--mtg-ink);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* Which half it came from, in that half's own paper.
    The room the strip needs, reserved on the entry, and the strip itself drawn
@@ -511,6 +531,7 @@ ${hostSlot('you', '::before')} {
 .mtg-combat__controls {
   position: sticky; inset-inline-end: 0; z-index: 2;
   display: flex; flex: none; align-self: center; align-items: center;
+  min-height: 2.25rem;
   gap: var(--mtg-space-2);
   padding-inline: var(--mtg-space-2) var(--mtg-space-1);
   background: linear-gradient(
@@ -547,6 +568,7 @@ ${hostSlot('you', '::before')} {
    (mtg-biz), so it is stated here rather than inherited from a rule written for
    a rail entry. */
 @media (pointer: coarse) {
+  .mtg-combat__controls { min-height: 2.75rem; }
   .mtg-combat__button { min-height: 44px; min-width: 44px; padding: var(--mtg-space-2) var(--mtg-space-3); }
 }
 @keyframes mtg-combat-enter-far {

@@ -59,7 +59,13 @@
  */
 import type { Card } from '@mtg/dsl';
 import { openCollatedPool, withoutBasicLands } from './collation';
-import type { BasicLandRemoval, CollationBooster, CollationSheet, PackCollation } from './collation';
+import type {
+  BasicLandRemoval,
+  CollationBooster,
+  CollationProduct,
+  CollationSheet,
+  PackCollation,
+} from './collation';
 import { enrichCollationWithOfficialPrintRuns } from './official-print-runs';
 import type { CollationPrintRuns, PrintRunLayout, PrintRunSlice } from './print-run-sheet';
 import { SealedPoolError } from './sealed';
@@ -230,6 +236,33 @@ function readBooster(value: unknown): CollationBooster | null {
   return { contents, weight };
 }
 
+function readProduct(value: unknown): CollationProduct | null {
+  const record = asObject(value);
+  const id = record?.['id'];
+  const setCode = record?.['setCode'];
+  const sheetRows = record?.['sheets'];
+  const boosterRows = record?.['boosters'];
+  if (typeof id !== 'string' || id.length === 0) return null;
+  if (setCode !== undefined && (typeof setCode !== 'string' || setCode.trim().length === 0)) return null;
+  if (!Array.isArray(sheetRows) || !Array.isArray(boosterRows)) return null;
+  const sheets = sheetRows.map(readSheet);
+  const boosters = boosterRows.map(readBooster);
+  if (sheets.some((sheet) => sheet === null) || boosters.some((booster) => booster === null)) return null;
+  return {
+    id,
+    ...(setCode === undefined ? {} : { setCode }),
+    sheets: sheets.filter((sheet): sheet is CollationSheet => sheet !== null),
+    boosters: boosters.filter((booster): booster is CollationBooster => booster !== null),
+  };
+}
+
+function readProductList(value: unknown): readonly string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  return value.every((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    ? value
+    : null;
+}
+
 /**
  * The collation on a staged set document, checked against the cards beside it.
  *
@@ -258,9 +291,42 @@ export function readStagedCollation(raw: unknown, cards: readonly Card[]): Stage
       message: `This set's collation has a sheet or a configuration this lab cannot read. ${REEMIT}.`,
     };
   }
+  let products: readonly CollationProduct[] | undefined;
+  if (record['products'] !== undefined) {
+    if (!Array.isArray(record['products']) || record['products'].length === 0) {
+      return {
+        kind: 'unusable',
+        message: `This set's collation has a sheet or a configuration this lab cannot read. ${REEMIT}.`,
+      };
+    }
+    const parsedProducts = record['products'].map(readProduct);
+    if (parsedProducts.some((product) => product === null)) {
+      return {
+        kind: 'unusable',
+        message: `This set's collation has a sheet or a configuration this lab cannot read. ${REEMIT}.`,
+      };
+    }
+    products = parsedProducts.filter((product): product is CollationProduct => product !== null);
+  }
+  const draftRounds =
+    record['draftRounds'] === undefined ? undefined : readProductList(record['draftRounds']);
+  const sealedBoosters =
+    record['sealedBoosters'] === undefined ? undefined : readProductList(record['sealedBoosters']);
+  if (
+    (record['draftRounds'] !== undefined && draftRounds === null) ||
+    (record['sealedBoosters'] !== undefined && sealedBoosters === null)
+  ) {
+    return {
+      kind: 'unusable',
+      message: `This set's collation has a sheet or a configuration this lab cannot read. ${REEMIT}.`,
+    };
+  }
   const collation: PackCollation = {
     sheets: sheets.filter((sheet): sheet is CollationSheet => sheet !== null),
     boosters: boosters.filter((booster): booster is CollationBooster => booster !== null),
+    ...(products === undefined ? {} : { products }),
+    ...(draftRounds === undefined || draftRounds === null ? {} : { draftRounds }),
+    ...(sealedBoosters === undefined || sealedBoosters === null ? {} : { sealedBoosters }),
   };
   const [dealable, basicLands] = withoutBasicLands(cards, collation);
   if (dealable.boosters.length === 0) {
@@ -283,19 +349,55 @@ export function readStagedCollation(raw: unknown, cards: readonly Card[]): Stage
     };
   }
   const setCode = inferSetCode(raw, cards);
-  const enriched =
-    setCode === null
-      ? dealable
-      : enrichCollationWithOfficialPrintRuns(dealable, setCode, collectorNumberMap(cards, setCode), {
+  const enrichProduct = (target: PackCollation, productCode: string | null): PackCollation =>
+    productCode === null
+      ? target
+      : enrichCollationWithOfficialPrintRuns(target, productCode, collectorNumberMap(cards, productCode), {
           cards,
           colorsOf: (card) => card.colors,
         });
-  try {
-    openCollatedPool(cards, enriched, {
-      seed: 'collation/probe',
-      boosters: 1,
-      colorsOf: (card) => card.colors,
+  let enriched: PackCollation;
+  if (dealable.products !== undefined && dealable.products.length > 0) {
+    const enrichedProducts = dealable.products.map((product) => {
+      const next = enrichProduct(
+        { sheets: product.sheets, boosters: product.boosters },
+        product.setCode ?? setCode,
+      );
+      return { ...product, sheets: next.sheets, boosters: next.boosters };
     });
+    const primary = enrichedProducts[0]!;
+    enriched = {
+      ...dealable,
+      sheets: primary.sheets,
+      boosters: primary.boosters,
+      products: enrichedProducts,
+    };
+  } else {
+    enriched = enrichProduct(dealable, setCode);
+  }
+  try {
+    if (enriched.products !== undefined && enriched.products.length > 0) {
+      for (const product of enriched.products) {
+        openCollatedPool(cards, enriched, {
+          seed: `collation/probe/${product.id}`,
+          boosters: 1,
+          productId: product.id,
+          colorsOf: (card) => card.colors,
+        });
+      }
+      if (enriched.sealedBoosters !== undefined) {
+        openCollatedPool(cards, enriched, {
+          seed: 'collation/probe/sealed',
+          colorsOf: (card) => card.colors,
+        });
+      }
+    } else {
+      openCollatedPool(cards, enriched, {
+        seed: 'collation/probe',
+        boosters: 1,
+        colorsOf: (card) => card.colors,
+      });
+    }
   } catch (cause: unknown) {
     if (cause instanceof SealedPoolError) return { kind: 'unusable', message: `${cause.message}.` };
     throw cause;

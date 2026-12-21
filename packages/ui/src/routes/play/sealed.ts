@@ -22,6 +22,9 @@ import type { Card, Color } from '@mtg/dsl';
 import { isLand } from '@mtg/dsl';
 import { buildDeck, buildFromSpells, foilPositions, openCollatedPool, openSealedPool } from '@mtg/deckbuild';
 import type { BasicLandCounts, ManualDeck, PackCollation, SealedPool } from '@mtg/deckbuild';
+import { ratingValueOf } from '@mtg/draft-export';
+import { communityRatingsForSet } from '../../lab/community-ratings';
+import { seventeenLandsRatingsByNameFor } from '../../lab/seventeen-lands-ratings';
 import { tallyNames } from '../deck/deck-diff';
 import type { Tally } from '../deck/deck-diff';
 
@@ -94,6 +97,78 @@ export function openSealed(set: readonly Card[], seed: string, options: OpenSeal
   };
 }
 
+const EXTERNAL_RATINGS_CACHE = new Map<string, ReadonlyMap<string, number> | null>();
+
+/**
+ * Resolves calibrated 0-5 Limited ratings keyed by lowercase card name for
+ * `setCode`, preferring staged 17Lands data and falling back to staged
+ * community Limited ratings (`communityRatingsForSet`).
+ */
+export function externalRatingsForSet(setCode: string): ReadonlyMap<string, number> | undefined {
+  const code = setCode.trim().toUpperCase();
+  if (code.length === 0) return undefined;
+  const cached = EXTERNAL_RATINGS_CACHE.get(code);
+  if (cached !== undefined) return cached ?? undefined;
+
+  const community = communityRatingsForSet(code);
+  const seventeenLands = seventeenLandsRatingsByNameFor(code);
+  if (community === undefined && seventeenLands === undefined) {
+    EXTERNAL_RATINGS_CACHE.set(code, null);
+    return undefined;
+  }
+  if (seventeenLands === undefined) {
+    EXTERNAL_RATINGS_CACHE.set(code, community!.byName);
+    return community!.byName;
+  }
+
+  const merged = new Map<string, number>(community?.byName ?? []);
+  for (const [name, rating] of seventeenLands.entries()) {
+    merged.set(name, ratingValueOf(rating));
+  }
+  EXTERNAL_RATINGS_CACHE.set(code, merged);
+  return merged;
+}
+
+function ratingLookup(map: ReadonlyMap<string, number>, name: string): number | undefined {
+  const lower = name.trim().toLowerCase();
+  const direct = map.get(lower);
+  if (direct !== undefined) return direct;
+  const slash = lower.indexOf(' // ');
+  if (slash > 0) return map.get(lower.slice(0, slash));
+  return undefined;
+}
+
+/**
+ * Resolves external ratings for a Sealed/Draft pool from its set (or from the
+ * pool cards themselves when `set` is null or spans multiple sets like Chaos).
+ */
+export function externalRatingsForPool(
+  pool: readonly Card[],
+  set: readonly Card[] | null = null,
+): ReadonlyMap<string, number> | undefined {
+  const source = set !== null && set.length > 0 ? set : pool;
+  const codes = new Set<string>();
+  for (const card of source) {
+    const code = card.set.code.trim().toUpperCase();
+    if (code.length > 0) codes.add(code);
+  }
+  if (codes.size === 0) return undefined;
+  if (codes.size === 1) {
+    const [onlyCode] = codes;
+    return onlyCode === undefined ? undefined : externalRatingsForSet(onlyCode);
+  }
+
+  const merged = new Map<string, number>();
+  for (const card of pool) {
+    const setRatings = externalRatingsForSet(card.set.code);
+    if (setRatings === undefined) continue;
+    const rating = ratingLookup(setRatings, card.name);
+    if (rating === undefined) continue;
+    merged.set(card.name.trim().toLowerCase(), rating);
+  }
+  return merged.size === 0 ? undefined : merged;
+}
+
 /**
  * The indices `buildDeck` would play out of this pool.
  *
@@ -107,7 +182,11 @@ export function suggestSelection(
   pool: readonly Card[],
   set: readonly Card[] | null = null,
 ): readonly number[] {
-  const suggestion = buildDeck(pool, { set });
+  const externalRatings = externalRatingsForPool(pool, set);
+  const suggestion = buildDeck(pool, {
+    set,
+    ...(externalRatings === undefined ? {} : { externalRatings }),
+  });
   const taken = new Set<number>();
   for (const spell of suggestion.spells) {
     const index = pool.findIndex((card, at) => !taken.has(at) && card.id === spell.id);

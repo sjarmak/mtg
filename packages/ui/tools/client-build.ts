@@ -202,6 +202,37 @@ export async function buildClient(options: ClientBuildOptions): Promise<void> {
   );
   if (requiredArtIds.size > 0) validateTableArt(assets?.files ?? {}, requiredArtIds);
   const commanderJson = JSON.stringify(commanderTable);
+  const selectedFiles: Readonly<Record<string, Uint8Array>> = {
+    ...assets?.files,
+    ...(momir === null ? {} : { [CURATED_MOMIR_FILE]: Buffer.from(JSON.stringify(momir)) }),
+    ...(options.compiledMomir === undefined
+      ? {}
+      : {
+          [COMPILED_MOMIR_FILE]: Buffer.from(
+            JSON.stringify(CompiledMomirSchema.parse(options.compiledMomir)),
+          ),
+        }),
+    ...(options.compiledBattleBox === undefined
+      ? {}
+      : {
+          [COMPILED_BATTLE_BOX_FILE]: Buffer.from(
+            JSON.stringify(CompiledBattleBoxSchema.parse(options.compiledBattleBox)),
+          ),
+        }),
+    ...(options.compiledHistoricalDecks === undefined
+      ? {}
+      : {
+          [COMPILED_HISTORICAL_DECKS_FILE]: Buffer.from(
+            JSON.stringify(CompiledHistoricalDecksSchema.parse(options.compiledHistoricalDecks)),
+          ),
+        }),
+  };
+  const staticManifestAssets = [
+    ...new Set([
+      'set.json',
+      ...Object.keys(selectedFiles).filter((path) => path.endsWith('.json') || path.endsWith('.jsonl')),
+    ]),
+  ].sort();
   await mkdir(outDir);
   await build({
     configFile: resolve(UI_ROOT, 'vite.config.ts'),
@@ -213,6 +244,8 @@ export async function buildClient(options: ClientBuildOptions): Promise<void> {
       __MTG_APP_TITLE__: JSON.stringify(options.appTitle ?? null),
       __MTG_HIDE_COMMANDER__: JSON.stringify(options.hideCommander === true),
       __MTG_NATIVE_ONLY__: JSON.stringify(options.nativeOnly === true),
+      __MTG_STATIC_CLIENT__: 'true',
+      __MTG_STATIC_ASSETS__: JSON.stringify(staticManifestAssets),
     },
     plugins: [
       ...(options.rewriteChunk === undefined
@@ -226,36 +259,7 @@ export async function buildClient(options: ClientBuildOptions): Promise<void> {
               }),
             } satisfies Plugin,
           ]),
-      offlineClient(
-        set.json,
-        {
-          ...assets?.files,
-          ...(momir === null ? {} : { [CURATED_MOMIR_FILE]: Buffer.from(JSON.stringify(momir)) }),
-          ...(options.compiledMomir === undefined
-            ? {}
-            : {
-                [COMPILED_MOMIR_FILE]: Buffer.from(
-                  JSON.stringify(CompiledMomirSchema.parse(options.compiledMomir)),
-                ),
-              }),
-          ...(options.compiledBattleBox === undefined
-            ? {}
-            : {
-                [COMPILED_BATTLE_BOX_FILE]: Buffer.from(
-                  JSON.stringify(CompiledBattleBoxSchema.parse(options.compiledBattleBox)),
-                ),
-              }),
-          ...(options.compiledHistoricalDecks === undefined
-            ? {}
-            : {
-                [COMPILED_HISTORICAL_DECKS_FILE]: Buffer.from(
-                  JSON.stringify(CompiledHistoricalDecksSchema.parse(options.compiledHistoricalDecks)),
-                ),
-              }),
-        },
-        options.appTitle,
-        options.iconSvg,
-      ),
+      offlineClient(set.json, selectedFiles, options.appTitle, options.iconSvg),
     ],
     build: { outDir, emptyOutDir: false, rollupOptions: { input: resolve(UI_ROOT, 'index.html') } },
   });

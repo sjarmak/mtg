@@ -54,6 +54,7 @@ import {
   isDetained,
   pendingDecision,
   powerOf,
+  quickEmblemNameFromSourceId,
   reduce,
   seatName,
   settleAgentAction,
@@ -85,6 +86,7 @@ export interface RecordGameOptions {
   readonly maximumTurns: number;
   readonly landStation?: GameSetup['landStation'];
   readonly openingHandSize?: number;
+  readonly quickEmblems?: GameSetup['quickEmblems'];
   /** How many enumerated options a decision record carries. */
   readonly optionLimit?: number;
   /** Enumeration cap handed to the kernel; the recorder wants the full list. */
@@ -162,6 +164,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'siegeDefeat',
   'reflexiveDestroy',
   'commanderTypeScryCount',
+  'vivienSearchLesserMv',
   'cascadeManaValue',
   'miracle',
   'bloodthirstGrant',
@@ -210,6 +213,7 @@ export const STACK_ENTRY_KEYS_HANDLED = [
   'exileInsteadOfLeavingBattlefield',
   'sourceChosenPermanentOid',
   'sourceChosenPermanentIncarnation',
+  'sourceAttachedTo',
   'triggeringStackOid',
   'splicedEffects',
 ] as const satisfies readonly (keyof StackEntry)[];
@@ -270,14 +274,20 @@ export function snapshotOf(state: GameState): LogSnapshot {
       const active = entry.ability === null ? spellCardByOid(state, entry.oid) : null;
       const sourceCard = entry.sourceCard ?? (active !== null && active !== physical ? active : undefined);
       const emblem = state.emblems.find((candidate) => candidate.id === entry.ability?.sourceOid);
+      const quickEmblemName =
+        entry.ability === null ? null : quickEmblemNameFromSourceId(entry.ability.sourceOid);
+      const sourceEmblem =
+        emblem !== undefined
+          ? { id: emblem.id, name: emblem.spec.name, controller: emblem.controller }
+          : quickEmblemName !== null && entry.ability !== null
+            ? { id: entry.ability.sourceOid, name: quickEmblemName, controller: entry.controller }
+            : undefined;
       return {
         oid: entry.oid,
         controller: entry.controller,
         card: entry.ability?.sourceOid ?? entry.copiedSpell?.sourceOid ?? entry.oid,
         ...(sourceCard === undefined ? {} : { sourceCard }),
-        ...(emblem === undefined
-          ? {}
-          : { sourceEmblem: { id: emblem.id, name: emblem.spec.name, controller: emblem.controller } }),
+        ...(sourceEmblem === undefined ? {} : { sourceEmblem }),
         source: entry.ability === null ? null : entry.ability.sourceOid,
         ...(entry.ability === null ? {} : { abilityIndex: entry.ability.index }),
         copiedFrom: entry.copiedSpell?.copiedFrom ?? null,
@@ -401,6 +411,7 @@ export function recordGame(options: RecordGameOptions): RecordedGame {
     maximumTurns: options.maximumTurns,
     ...(options.landStation === undefined ? {} : { landStation: options.landStation }),
     ...(options.openingHandSize === undefined ? {} : { openingHandSize: options.openingHandSize }),
+    ...(options.quickEmblems === undefined ? {} : { quickEmblems: options.quickEmblems }),
   };
   const created = createGame(setup);
 

@@ -12,15 +12,10 @@ import { executePayment, planPayment } from '../mana';
 import { discardFromHand } from '../scry';
 import type { GameState, Target } from '../state';
 import { emit, playerOf, putObject, withState, type Trace } from '../trace';
-import {
-  drawCards,
-  getObject,
-  moveObject,
-  putOnLibrary,
-  tryObject,
-  untapObject,
-} from '../zones';
+import { drawCards, getObject, moveObject, tryObject, untapObject } from '../zones';
 import type { StepEntryHooks } from './step-hooks';
+import { pauseTellingTimePick, uninterruptibleResolutionError } from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function basicLandTypesControlledCount(state: GameState, player: PlayerId): number {
   let count = 0;
@@ -196,17 +191,7 @@ export const pareto22aBattleboxExecution = {
 
   lookAtTopThreeOneHandOneTopOneBottom: {
     recheck: 'untargeted' as const,
-    apply: (_effect, ctx) => {
-      const lib = playerOf(ctx.trace.state, ctx.controller).library;
-      if (lib.length === 0) return ctx.trace;
-      const looked = lib.slice(0, Math.min(3, lib.length));
-      // Pick the first card into hand, second stays on top, third goes to bottom.
-      let current = moveObject(ctx.trace, looked[0]!, 'hand');
-      if (looked.length >= 3) {
-        current = putOnLibrary(current, looked[2]!, 'bottom');
-      }
-      return current;
-    },
+    apply: uninterruptibleResolutionError('lookAtTopThreeOneHandOneTopOneBottom'),
   },
 
   reorderTopCardsOfTargetPlayerLibrary: {
@@ -250,8 +235,8 @@ export const pareto22aBattleboxExecution = {
       const sorted = [...hand].sort((a, b) => {
         const ca = getObject(current.state, a).card;
         const cb = getObject(current.state, b).card;
-        const sa = (ca.kind === 'land' ? -1 : cardManaValue(ca));
-        const sb = (cb.kind === 'land' ? -1 : cardManaValue(cb));
+        const sa = ca.kind === 'land' ? -1 : cardManaValue(ca);
+        const sb = cb.kind === 'land' ? -1 : cardManaValue(cb);
         return morbid ? sb - sa : sa - sb;
       });
       const toDiscard = sorted.slice(0, Math.min(effect.count, sorted.length));
@@ -305,7 +290,10 @@ export const pareto22aBattleboxExecution = {
       );
       // Choose black by default (dodges Doom Blade / Terror) or green if already black.
       const chosenColor: Color = source.card.colors.includes('B') ? 'G' : 'B';
-      return withState(ctx.trace, addColorChangeUntilEndOfTurn(pumped, ctx.sourceOid, ctx.sourceOid, chosenColor));
+      return withState(
+        ctx.trace,
+        addColorChangeUntilEndOfTurn(pumped, ctx.sourceOid, ctx.sourceOid, chosenColor),
+      );
     },
   },
 
@@ -401,9 +389,7 @@ export const pareto22aBattleboxExecution = {
       );
       const copied = targetObj.card;
       const mergedCard =
-        copyAbility !== undefined
-          ? { ...copied, abilities: [...copied.abilities, copyAbility] }
-          : copied;
+        copyAbility !== undefined ? { ...copied, abilities: [...copied.abilities, copyAbility] } : copied;
       return withState(exiled, putObject(exiled.state, { ...source, copiableCard: mergedCard }));
     },
   },
@@ -499,3 +485,11 @@ export const pareto22aBattleboxExecution = {
   readonly counterTargetSpellExileWithSuspend: EffectExecution<'counterTargetSpellExileWithSuspend'>;
   readonly changeSingleTargetSpellTarget: EffectExecution<'changeSingleTargetSpellTarget'>;
 };
+
+export const pareto22aBattleboxPause = {
+  lookAtTopThreeOneHandOneTopOneBottom: (ctx) => {
+    const lib = playerOf(ctx.current.state, ctx.controller).library;
+    const looked = lib.slice(0, Math.min(3, lib.length));
+    return pauseTellingTimePick(ctx, looked);
+  },
+} satisfies { readonly lookAtTopThreeOneHandOneTopOneBottom: ResolutionPause };

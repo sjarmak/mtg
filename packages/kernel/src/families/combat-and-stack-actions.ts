@@ -80,8 +80,7 @@ export const combatAndStackActionsExecution = {
     apply: (effect, ctx) => {
       const iterations = effect.repeat === 'chosenX' ? (ctx.x ?? 0) : (effect.repeat ?? 1);
       if (iterations <= 0) return ctx.trace;
-      const victim: PlayerId =
-        ctx.target?.kind === 'player' ? ctx.target.player : opponentOf(ctx.controller);
+      const victim: PlayerId = ctx.target?.kind === 'player' ? ctx.target.player : opponentOf(ctx.controller);
       let current = ctx.trace;
       for (let i = 0; i < iterations; i += 1) {
         current = applySingleTorment(current, victim, effect.lifeLoss, ctx.sourceOid, ctx.controller);
@@ -95,7 +94,9 @@ export const combatAndStackActionsExecution = {
       const oids: ObjectId[] =
         effect.selection === 'creaturesYouControl'
           ? ctx.trace.state.battlefield.filter(
-              (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && isCreatureObject(ctx.trace.state, oid),
+              (oid) =>
+                controllerOf(ctx.trace.state, oid) === ctx.controller &&
+                isCreatureObject(ctx.trace.state, oid),
             )
           : (ctx.multiTarget ?? (ctx.target !== null ? [ctx.target] : [])).flatMap((t) =>
               t.kind === 'permanent' ? [t.oid] : [],
@@ -427,16 +428,27 @@ export const combatAndStackActionsExecution = {
         );
         if (entry === undefined) return current;
         const obj = lookupObject(current.state.objects, entry.oid);
-        if (obj !== undefined && obj.card.kind === 'planeswalker' && obj.card.subtypes.includes(effect.bonusSubtype)) {
+        if (
+          obj !== undefined &&
+          obj.card.kind === 'planeswalker' &&
+          obj.card.subtypes.includes(effect.bonusSubtype)
+        ) {
           matchedBonus = true;
         }
         const nextStack = current.state.stack.filter((e) => e.oid !== entry.oid);
-        current = moveObject(withState(current, { ...current.state, stack: nextStack }), entry.oid, 'graveyard');
+        current = moveObject(
+          withState(current, { ...current.state, stack: nextStack }),
+          entry.oid,
+          'graveyard',
+        );
         current = emit(current, { type: 'spellCountered', oid: entry.oid, by: ctx.sourceOid });
       } else if (ctx.target?.kind === 'permanent') {
         const oid = ctx.target.oid;
         bonusOwner = controllerOf(current.state, oid);
-        if (hasCardType(current.state, oid, 'planeswalker') && hasSubtype(current.state, oid, effect.bonusSubtype)) {
+        if (
+          hasCardType(current.state, oid, 'planeswalker') &&
+          hasSubtype(current.state, oid, effect.bonusSubtype)
+        ) {
           matchedBonus = true;
         }
         if (effect.action === 'damage') {
@@ -465,7 +477,10 @@ export const combatAndStackActionsExecution = {
         const seat = playerOf(current.state, ctx.controller);
         const nextLife = seat.life + 5;
         return emit(
-          withState(current, updatePlayer(current.state, ctx.controller, (p) => ({ ...p, life: nextLife }))),
+          withState(
+            current,
+            updatePlayer(current.state, ctx.controller, (p) => ({ ...p, life: nextLife })),
+          ),
           { type: 'lifeChanged', player: ctx.controller, delta: 5, life: nextLife, reason: 'gainLife' },
         );
       }

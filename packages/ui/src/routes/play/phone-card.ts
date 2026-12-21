@@ -29,7 +29,15 @@ export function usePhoneCard(
 } {
   const down = useRef<Point | null>(null);
   const suppressClick = useRef(false);
-  useEffect(() => () => clearTimeout(down.current?.timer), [enabled, revision]);
+  const movedPress = useRef(false);
+  const moveClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      clearTimeout(down.current?.timer);
+      if (moveClearTimer.current !== null) clearTimeout(moveClearTimer.current);
+    },
+    [enabled, revision],
+  );
 
   function endPress(event: PointerEvent): void {
     if (down.current?.id !== event.pointerId) return;
@@ -40,8 +48,13 @@ export function usePhoneCard(
   return {
     onPointerDownCapture(event): void {
       clearTimeout(down.current?.timer);
+      if (moveClearTimer.current !== null) {
+        clearTimeout(moveClearTimer.current);
+        moveClearTimer.current = null;
+      }
       down.current = null;
       suppressClick.current = false;
+      movedPress.current = false;
       if (!enabled) return;
       const { target, pointerId, pointerType, isPrimary, clientX, clientY } = event;
       if (pointerType !== 'touch' || !isPrimary || phoneCardKey(target) === null) return;
@@ -56,13 +69,30 @@ export function usePhoneCard(
       if (start?.id !== event.pointerId) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) <= PRESS_SLOP_PX) return;
       suppressClick.current = true;
+      movedPress.current = true;
       endPress(event);
     },
-    onPointerUpCapture: endPress,
-    onPointerCancelCapture: endPress,
+    onPointerUpCapture(event): void {
+      endPress(event);
+      if (movedPress.current) {
+        if (moveClearTimer.current !== null) clearTimeout(moveClearTimer.current);
+        moveClearTimer.current = setTimeout(() => {
+          movedPress.current = false;
+          moveClearTimer.current = null;
+        }, 80);
+      }
+    },
+    onPointerCancelCapture(event): void {
+      if (down.current?.id === event.pointerId) {
+        suppressClick.current = false;
+        movedPress.current = false;
+      }
+      endPress(event);
+    },
     onTouchClick(event): void {
       if (!enabled) return;
-      if (event.detail > 0 && suppressClick.current) {
+      if (movedPress.current || (event.detail > 0 && suppressClick.current)) {
+        movedPress.current = false;
         event.preventDefault();
         event.stopPropagation();
         return;

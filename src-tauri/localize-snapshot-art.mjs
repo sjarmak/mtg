@@ -172,6 +172,25 @@ async function main() {
           .map((s) => s.trim().toLowerCase())
           .filter(Boolean);
 
+  function localizeArtMap(artMap, stem, aliasByBare, catalogAliases, seenBare, jobs) {
+    let updated = false;
+    for (const [cardId, href] of Object.entries(artMap)) {
+      if (typeof href !== 'string' || !href.startsWith('http')) continue;
+      const cdn = toCdnUrl(href);
+      const bare = bareUrl(cdn);
+      const existingLocal = aliasByBare.get(bare);
+      const relPath = existingLocal ?? `sets/${stem}/art/${stableFilename(bare)}`;
+      artMap[cardId] = relPath;
+      updated = true;
+      const aliasKeys = new Set([href, cdn, bare, ...(catalogAliases.get(bare) ?? [])]);
+      if (!seenBare.has(bare)) {
+        seenBare.add(bare);
+        jobs.push({ stem, downloadUrl: cdn, relPath, aliasKeys });
+      }
+    }
+    return updated;
+  }
+
   const assets = JSON.parse(await readFile(assetsPath, 'utf8'));
   const aliases = { ...(assets.printedArtAliases ?? {}) };
   const aliasByBare = new Map();
@@ -212,31 +231,24 @@ async function main() {
       }
     }
 
-    // 1c. Commander table art map entries (sets/<stem>/commander-table.json)
+    // 1c. Commander table art and backArt map entries (sets/<stem>/commander-table.json)
     const cmdTableRel = `sets/${stem}/commander-table.json`;
     const cmdTablePath = join(resourcesDir, cmdTableRel);
     if (existsSync(cmdTablePath)) {
       existingCmdTables.add(cmdTableRel);
       const cmdTable = JSON.parse(await readFile(cmdTablePath, 'utf8'));
+      let cmdTableUpdated = false;
       if (cmdTable.art && typeof cmdTable.art === 'object') {
-        let cmdTableUpdated = false;
-        for (const [cardId, href] of Object.entries(cmdTable.art)) {
-          if (typeof href !== 'string' || !href.startsWith('http')) continue;
-          const cdn = toCdnUrl(href);
-          const bare = bareUrl(cdn);
-          const existingLocal = aliasByBare.get(bare);
-          const relPath = existingLocal ?? `sets/${stem}/art/${stableFilename(bare)}`;
-          cmdTable.art[cardId] = relPath;
-          cmdTableUpdated = true;
-          const aliasKeys = new Set([href, cdn, bare, ...(catalogAliases.get(bare) ?? [])]);
-          if (!seenBare.has(bare)) {
-            seenBare.add(bare);
-            jobs.push({ stem, downloadUrl: cdn, relPath, aliasKeys });
-          }
-        }
-        if (cmdTableUpdated && !values['dry-run']) {
-          cmdTableDocs.set(cmdTableRel, { rel: cmdTableRel, path: cmdTablePath, doc: cmdTable });
-        }
+        cmdTableUpdated =
+          localizeArtMap(cmdTable.art, stem, aliasByBare, catalogAliases, seenBare, jobs) || cmdTableUpdated;
+      }
+      if (cmdTable.backArt && typeof cmdTable.backArt === 'object') {
+        cmdTableUpdated =
+          localizeArtMap(cmdTable.backArt, stem, aliasByBare, catalogAliases, seenBare, jobs) ||
+          cmdTableUpdated;
+      }
+      if (cmdTableUpdated && !values['dry-run']) {
+        cmdTableDocs.set(cmdTableRel, { rel: cmdTableRel, path: cmdTablePath, doc: cmdTable });
       }
     }
 
@@ -288,6 +300,24 @@ async function main() {
     }
   }
 
+
+  // 3d. Jumpstart Half-Deck bundle art (read-only bundle URIs -> offline aliases)
+  const jumpstartBundlePath = join(repoRoot, 'packages/ui/src/lab/jumpstart-bundle.json');
+  if (existsSync(jumpstartBundlePath)) {
+    const jumpstart = JSON.parse(await readFile(jumpstartBundlePath, 'utf8'));
+    const seenJumpstart = new Set(jobs.map((job) => bareUrl(job.downloadUrl)));
+    for (const crop of [...Object.values(jumpstart.art ?? {}), ...Object.values(jumpstart.backArt ?? {})]) {
+      if (typeof crop !== 'string' || !crop.startsWith('https://')) continue;
+      const cdn = toCdnUrl(crop);
+      const bare = bareUrl(cdn);
+      if (seenJumpstart.has(bare)) continue;
+      seenJumpstart.add(bare);
+      const existingLocal = aliasByBare.get(bare);
+      const relPath = existingLocal ?? `sets/jumpstart/art/${stableFilename(bare)}`;
+      const aliasKeys = new Set([crop, cdn, bare]);
+      jobs.push({ stem: 'jumpstart', downloadUrl: cdn, relPath, aliasKeys });
+    }
+  }
 
   // 4. Unified official token sheet + full token localization across all formats & DSL/Momir producers
   const includeTokens = values.tokens && !values['no-tokens'];
@@ -347,6 +377,12 @@ async function main() {
     };
 
     const producerSpecs = [];
+    if (existsSync(jumpstartBundlePath)) {
+      const jumpstart = JSON.parse(await readFile(jumpstartBundlePath, 'utf8'));
+      if (Array.isArray(jumpstart.cards)) {
+        producerSpecs.push(...collectCreateTokens(jumpstart.cards));
+      }
+    }
     const setsRoot = join(resourcesDir, 'sets');
     if (existsSync(setsRoot)) {
       const setDirs = (await readdir(setsRoot, { withFileTypes: true }))
@@ -519,7 +555,7 @@ async function main() {
 
       const seenAll = new Set(jobs.map((job) => bareUrl(job.downloadUrl)));
       const allowedTokenReuse = new RegExp(
-        `^sets/(?:${[...stems, 'momir', 'battle-box', 'tokens'].join('|')})/art/`,
+        `^sets/(?:${[...stems, 'momir', 'battle-box', 'jumpstart', 'tokens'].join('|')})/art/`,
       );
       for (const tok of unifiedTokenDoc.tokens) {
         for (const image of tok?.art?.images ?? []) {

@@ -141,7 +141,10 @@ export const gtcGeneralEffectsExecution = {
     apply: (_effect, ctx) => {
       const targetOid = ctx.target?.kind === 'permanent' ? ctx.target.oid : null;
       if (targetOid === null) return ctx.trace;
-      const amount = Math.max(0, powerOf(ctx.trace.state, targetOid) + toughnessOf(ctx.trace.state, targetOid));
+      const amount = Math.max(
+        0,
+        powerOf(ctx.trace.state, targetOid) + toughnessOf(ctx.trace.state, targetOid),
+      );
       return gainLife(ctx.trace, ctx.controller, amount, false);
     },
   },
@@ -153,7 +156,8 @@ export const gtcGeneralEffectsExecution = {
       let current = ctx.trace;
       for (const cardType of effect.cardTypes) {
         const candidate = current.state.battlefield.find(
-          (oid) => controllerOf(current.state, oid) === targetPlayer && hasCardType(current.state, oid, cardType),
+          (oid) =>
+            controllerOf(current.state, oid) === targetPlayer && hasCardType(current.state, oid, cardType),
         );
         if (candidate !== undefined) {
           current = sacrificePermanent(current, candidate, targetPlayer);
@@ -201,7 +205,9 @@ export const gtcGeneralEffectsExecution = {
       if (targetOid === null) return ctx.trace;
       const defender = controllerOf(ctx.trace.state, targetOid);
       const untapped = untapObject(ctx.trace, targetOid);
-      const otherCreatures = creaturesControlledBy(untapped.state, defender).filter((c) => c.oid !== targetOid);
+      const otherCreatures = creaturesControlledBy(untapped.state, defender).filter(
+        (c) => c.oid !== targetOid,
+      );
       const rules = [
         ...untapped.state.turnCombatRules,
         { subject: targetOid, rule: 'blocksThisTurnIfAble' as const, sourceOid: ctx.sourceOid },

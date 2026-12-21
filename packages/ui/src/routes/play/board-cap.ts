@@ -39,7 +39,7 @@ export function boardCapPanel(
 ): ReactElement {
   return createElement(
     'section',
-    { className: 'mtg-panel mtg-prompt' },
+    { className: 'mtg-panel mtg-prompt', 'data-result': 'true' },
     createElement(
       'div',
       { className: 'mtg-panel__head' },

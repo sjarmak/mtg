@@ -273,7 +273,11 @@ export function checkAura(card: Card): Violation[] {
         ),
       );
     }
-    if (MIXED_HOST_AURAS.has(card.aura.enchant) && modification.kind === 'grantActivatedAbility') {
+    if (
+      MIXED_HOST_AURAS.has(card.aura.enchant) &&
+      modification.kind === 'grantActivatedAbility' &&
+      !modification.ability.effects.every((effect) => effect.kind === 'addMana')
+    ) {
       found.push(
         violation(
           'AURA_INVALID',

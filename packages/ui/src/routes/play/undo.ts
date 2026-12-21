@@ -84,8 +84,9 @@ function UndoControl(props: UndoProps): ReactElement {
       ...(armed ? { 'data-armed': 'true' } : {}),
       onClick: handleClick,
     },
-    createElement('span', { className: 'mtg-undo__icon', 'aria-hidden': 'true' }, '↶'),
-    armed ? createElement('span', { className: 'mtg-undo__confirm', 'aria-hidden': 'true' }, 'Undo?') : null,
+    armed
+      ? createElement('span', { className: 'mtg-undo__confirm', 'aria-hidden': 'true' }, 'Undo?')
+      : createElement('span', { className: 'mtg-undo__icon', 'aria-hidden': 'true' }, '↶'),
     createElement('span', { className: 'mtg-undo__label' }, UNDO_LABEL),
   );
 }

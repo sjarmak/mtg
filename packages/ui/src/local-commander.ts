@@ -1,7 +1,12 @@
 import { createElement } from 'react';
 import { strongBot } from '@mtg/sim/strong';
 import { artResolver, readArtManifest } from './lab/art-manifest';
-import { CommanderDecks, seatedCommander } from './lab/commander-table';
+import {
+  CommanderDecks,
+  CommanderTableSchema,
+  commanderTableName,
+  seatedCommander,
+} from './lab/commander-table';
 import { mount } from './mount';
 import { LiveGame } from './routes/play/LiveGame';
 import { GlobalStyles } from './styles/index';
@@ -12,7 +17,11 @@ try {
   const query = new URLSearchParams(location?.search);
   const response = await fetch('/commander-table.json');
   if (!response.ok) throw new Error(`Table request failed (${String(response.status)})`);
-  const [first, second] = CommanderDecks.parse(await response.json());
+  const rawTable: unknown = await response.json();
+  const parsedTable = CommanderTableSchema.safeParse(rawTable);
+  const decks = parsedTable.success ? parsedTable.data.decks : CommanderDecks.parse(rawTable);
+  const tableName = commanderTableName(parsedTable.success ? parsedTable.data : { setCode: '', decks });
+  const [first, second] = decks;
   if (first === undefined || second === undefined) {
     throw new Error('Commander table requires at least two decks');
   }
@@ -30,7 +39,7 @@ try {
   const links = createElement(
     'nav',
     { className: 'mtg-playhead', 'aria-label': 'Choose your commander' },
-    createElement('strong', { className: 'mtg-playhead__name' }, 'Local Commander'),
+    createElement('strong', { className: 'mtg-playhead__name' }, tableName),
     createElement('span', { className: 'mtg-playhead__kind' }, 'Rule 0 · vs. bot'),
     ...[first, second].flatMap((deck) =>
       [deck.commander, ...deck.alternativeCommanders].map((commander) =>

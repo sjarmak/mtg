@@ -60,7 +60,8 @@ export const pareto23dLandsExecution = {
       current = shuffleLibrary(current, ctx.controller);
       if (found !== undefined && tryObject(current.state, found)?.zone === 'battlefield') {
         const landCount = current.state.battlefield.filter(
-          (oid) => controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'land'),
+          (oid) =>
+            controllerOf(current.state, oid) === ctx.controller && hasCardType(current.state, oid, 'land'),
         ).length;
         if (landCount >= effect.landCount) {
           current = untapObject(current, found);

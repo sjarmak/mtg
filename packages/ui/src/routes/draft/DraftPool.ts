@@ -114,6 +114,7 @@ export function poolStripKey<CardType>(
  */
 export function poolColumns<CardType>(props: {
   readonly pool: readonly CardType[];
+  readonly poolFoils?: readonly boolean[] | null;
   readonly sideboard: ReadonlySet<number>;
   readonly grouping: Grouping;
   readonly selectedKey: string | null;
@@ -153,8 +154,10 @@ export function poolColumns<CardType>(props: {
       ),
       ...sideColumn,
     ],
-    factsOf: (pick) =>
-      props.presentation.stripFactsOf(pick.card, poolPickKey(pick, props.presentation.keyOf)),
+    factsOf: (pick) => ({
+      ...props.presentation.stripFactsOf(pick.card, poolPickKey(pick, props.presentation.keyOf)),
+      ...(props.poolFoils == null ? {} : { foil: props.poolFoils[pick.index] ?? false }),
+    }),
     ...(props.selectedKey === null ? {} : { selectedKey: props.selectedKey }),
     onSelect: (strip: Strip<PoolPick<CardType>>) => {
       props.onSelect(strip.member);

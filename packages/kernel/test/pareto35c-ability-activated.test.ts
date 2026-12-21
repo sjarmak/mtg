@@ -230,9 +230,22 @@ describe('Pareto 35C ability.activated kernel execution', () => {
     const start = setupBoard({
       players: [{ battlefield: [looker, ISLAND], library: [bear('Lib Card 1'), bear('Lib Card 2')] }, {}],
     });
-    const after = activateFirst(start, 'Top Looker');
+    const paused = activateFirst(start, 'Top Looker');
+    expect(paused.state.turn.awaiting).toBe('resolutionChoice');
+    const pickSecond = legalActions(paused.state).find(
+      (a) =>
+        a.type === 'answerResolutionChoice' &&
+        a.option.startsWith('take:') &&
+        lookupObject(paused.state.objects, a.option.slice(5))?.card.name === 'Lib Card 2',
+    );
+    expect(pickSecond).toBeDefined();
+    const after = passBoth(apply(paused, pickSecond!));
     expect(after.state.players[0].hand.length).toBe(1);
+    expect(lookupObject(after.state.objects, after.state.players[0].hand[0]!)?.card.name).toBe('Lib Card 2');
     expect(after.state.players[0].graveyard.length).toBe(1);
+    expect(lookupObject(after.state.objects, after.state.players[0].graveyard[0]!)?.card.name).toBe(
+      'Lib Card 1',
+    );
   });
 
   it('pareto35cActivatedZoneAction handles searchNamedToBattlefield and playFromGraveyardUntilEot', () => {

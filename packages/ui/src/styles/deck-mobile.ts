@@ -80,4 +80,9 @@ export const DECK_MOBILE_CSS = `
     padding-block-end: calc(var(--mtg-space-3) + ${BOTTOM_NAV_SPACE});
   }
 }
+/* Give Constructed deck tiles generous bottom scroll clearance across mobile/tablet
+   viewports, overriding the 4px padding floor in mobile.ts/views.ts. */
+.mtg-shell > .mtg-shell__main:has(.mtg-precon-picker) {
+  padding-block-end: var(--mtg-space-5);
+}
 `;

@@ -11,8 +11,6 @@ import {
   type PlayerId,
 } from '@mtg/kernel';
 import { creature, FOREST, lands } from './cards';
-import { ForgeEffects } from '../../dsl-coverage/src/forge-import-effects';
-import { fields } from '../../dsl-coverage/src/forge-import-syntax';
 
 const source = (target: string): CardInput =>
   ({
@@ -33,33 +31,12 @@ const source = (target: string): CardInput =>
   }) as unknown as CardInput;
 
 const other = (seat: PlayerId): PlayerId => (seat === 0 ? 1 : 0);
-const lower = (text: string) => new ForgeEffects({}, {}, false).effects(fields(text));
 
 describe('put counters on target creature an opponent controls', () => {
   it('validates and keeps the other creature spellings on their own kinds', () => {
     expect(safeParseCard(source('targetCreatureOpponentControls')).ok).toBe(true);
     expect(safeParseCard(source('targetCreatureYouDontControl')).ok).toBe(true);
     expect(safeParseCard(source('targetArtifactOrEnchantment')).ok).toBe(false);
-  });
-
-  it('lowers Creature.OppCtrl to the opponent kind and leaves Creature.YouDontCtrl alone', () => {
-    const counters = 'CounterType$ P1P1 | CounterNum$ 2';
-    expect(lower(`DB$ PutCounter | ValidTgts$ Creature.OppCtrl | ${counters}`)).toEqual([
-      {
-        kind: 'putCounters',
-        counter: 'plusOnePlusOne',
-        count: 2,
-        target: { kind: 'targetCreatureOpponentControls' },
-      },
-    ]);
-    expect(lower(`DB$ PutCounter | ValidTgts$ Creature.YouDontCtrl | ${counters}`)).toEqual([
-      {
-        kind: 'putCounters',
-        counter: 'plusOnePlusOne',
-        count: 2,
-        target: { kind: 'targetCreatureYouDontControl' },
-      },
-    ]);
   });
 
   it.each([0, 1] as const)(

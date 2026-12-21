@@ -2,7 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ALL_EFFECT_KINDS, EFFECT_KINDS, UNPRICED_EFFECT_KINDS, parseCard, triggerChoosesTargets, validateCard } from '@mtg/dsl';
+import {
+  ALL_EFFECT_KINDS,
+  EFFECT_KINDS,
+  UNPRICED_EFFECT_KINDS,
+  parseCard,
+  triggerChoosesTargets,
+  validateCard,
+} from '@mtg/dsl';
 import type { AnyEffectKind, CardInput, EffectKind } from '@mtg/dsl';
 import { allowedEffectKinds, ROLE_PROFILES } from '@mtg/setgen';
 
@@ -504,9 +511,7 @@ describe('the substitution notes in ROLE_PROFILES', () => {
       Object.values(ROLE_PROFILES).flatMap((profile) => profile.effectKinds),
     );
     const closes = (kind: AnyEffectKind): readonly string[] => CLOSES_NOTE[kind] ?? [];
-    const unreachable = EFFECT_KINDS.filter(
-      (kind) => !emitted.has(kind) && closes(kind).length === 0,
-    );
+    const unreachable = EFFECT_KINDS.filter((kind) => !emitted.has(kind) && closes(kind).length === 0);
     expect(unreachable).toStrictEqual(['putCounters']);
 
     const unpricedSet = new Set<AnyEffectKind>(UNPRICED_EFFECT_KINDS);

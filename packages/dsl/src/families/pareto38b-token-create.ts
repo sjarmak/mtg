@@ -727,7 +727,7 @@ export const pareto38bTokenReplacementOrTriggerDeclaration = defineEffectKind({
       case 'opponentBeyondFirstTreasureDraw':
         return 'If an opponent would create a Treasure token beyond the first one they create each turn, instead you draw a card';
       case 'doubleTokensUntilEot':
-        return 'Until end of turn, if one or more tokens would be created under your control, twice that many are created instead';
+        return 'Until end of turn, if one or more tokens would be created under your control, twice that many of those tokens are created instead.';
       case 'halveOpponentTokens':
         return 'If an opponent would create one or more tokens, they create half that many instead, rounded down';
       case 'replacePlayerTokenWithLifeLoss':

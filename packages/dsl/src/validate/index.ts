@@ -689,7 +689,10 @@ function checkLevelUp(card: Card): Violation[] {
 function checkSaga(card: Card): Violation[] {
   const isSaga = isSagaCard(card);
   const numbers = card.abilities.flatMap((ability) => chaptersOf(ability) ?? []);
-  if (card.kind === 'enchantment' && card.sagaChapters !== undefined) {
+  if (
+    (card.kind === 'enchantment' || (card.kind === 'land' && card.enchantment === true)) &&
+    card.sagaChapters !== undefined
+  ) {
     const found: Violation[] = [];
     if (!isSaga) {
       found.push(
@@ -700,7 +703,7 @@ function checkSaga(card: Card): Violation[] {
         ),
       );
     }
-    if (card.aura !== undefined) {
+    if (card.kind === 'enchantment' && card.aura !== undefined) {
       found.push(violation('SAGA_INVALID', 'aura', 'a Saga is not an Aura'));
     }
     const seen = new Set<number>();
@@ -877,7 +880,12 @@ function checkTransformingCreature(card: Card, context: CardValidationContext): 
               effect.kind === 'scheduleExileReturnSelfTransformedAtEndOfCombat' ||
               effect.kind === 'putCounterOnTargetThenTransformIfToughnessAtLeast' ||
               effect.kind === 'returnSelfTransformedFromGraveyard' ||
-              effect.kind === 'millAndTransformIfMilledMatches',
+              effect.kind === 'millAndTransformIfMilledMatches' ||
+              (effect.kind === 'pareto42CreatureAndTriggerAction' &&
+                effect.mode === 'tamiyoThirdDrawTransform') ||
+              (effect.kind === 'wave22LegacyAction' &&
+                (effect.mode === 'transformSelfAtBeginningOfNextUpkeep' ||
+                  effect.mode === 'removeCounterAndTransformIfZero')),
           )),
     )
   )
@@ -945,10 +953,12 @@ function isClosedSelfTransform(ability: Ability): boolean {
     if (ability.activateOnlyAsSorcery === true) {
       return (
         present.every((key) => ACTIVATED_TRANSFORM_KEYS.has(key) || key === 'activateOnlyAsSorcery') &&
-        ability.cost.sacrificeMatching?.count === 1 &&
-        ability.cost.sacrificeMatching.filter.subtypes?.length === 1 &&
-        !ability.cost.tapSelf &&
-        !ability.cost.sacrificeSelf
+        ((ability.cost.sacrificeMatching?.count === 1 &&
+          ability.cost.sacrificeMatching.filter.subtypes?.length === 1 &&
+          !ability.cost.tapSelf &&
+          !ability.cost.sacrificeSelf) ||
+          canonicalJson(ability.cost) ===
+            canonicalJson(ActivationCostSchema.parse({ mana: ability.cost.mana })))
       );
     }
     return (
@@ -1315,7 +1325,7 @@ function checkKicker(card: Card): Violation[] {
 function checkConvoke(card: Card): Violation[] {
   if (card.kind === 'land' || card.convoke !== true) return [];
   if (
-    card.manaCost.hybrid === undefined &&
+    (card.manaCost.hybrid === undefined || (card.kind === 'creature' && card.cantSpendManaToCast === true)) &&
     card.alternativeCost === undefined &&
     card.additionalCost === undefined &&
     (!isSpellCard(card) ||

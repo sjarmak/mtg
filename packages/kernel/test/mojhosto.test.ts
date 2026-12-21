@@ -27,9 +27,7 @@ import {
   type GameSetup,
 } from '../src';
 
-const MOMIR_DECK: readonly Card[] = BASIC_LANDS.flatMap((land) =>
-  Array.from({ length: 12 }, () => land),
-);
+const MOMIR_DECK: readonly Card[] = BASIC_LANDS.flatMap((land) => Array.from({ length: 12 }, () => land));
 
 function makeCreature(name: string, mv: number, power = 2, toughness = 2): Card {
   return parseCard({
@@ -241,9 +239,9 @@ describe('MoJho and MoJhoSto kernel Vanguard presets', () => {
     expect(pure.state.momir?.jhoiraPool).toBeUndefined();
     expect(pure.state.momir?.stonehewerPool).toBeUndefined();
 
-    expect(() =>
-      createGame({ seed: 'bad-1', decks: decks(), jhoiraPool: [BOLT] }),
-    ).toThrow(/require a Momir creature pool/);
+    expect(() => createGame({ seed: 'bad-1', decks: decks(), jhoiraPool: [BOLT] })).toThrow(
+      /require a Momir creature pool/,
+    );
     expect(() =>
       createGame({ seed: 'bad-2', decks: decks(), momirPool: [BEAR_2], jhoiraPool: [BEAR_2] }),
     ).toThrow(/nonempty instant\/sorcery pool/);
@@ -301,9 +299,7 @@ describe('MoJho and MoJhoSto kernel Vanguard presets', () => {
     // Cast one offered spell (e.g., Test Bolt targeting opponent or Test Quick Draw / Test Salve).
     const castOpt =
       session.pending!.options.find(
-        (o) =>
-          o.type === 'castSpell' &&
-          o.targets.some((t) => t?.kind === 'player' && t.player === 1),
+        (o) => o.type === 'castSpell' && o.targets.some((t) => t?.kind === 'player' && t.player === 1),
       ) ?? session.pending!.options.find((o) => o.type === 'castSpell');
     expect(castOpt).toBeDefined();
     const oppLifeBefore = session.state.players[1].life;
@@ -335,9 +331,7 @@ describe('MoJho and MoJhoSto kernel Vanguard presets', () => {
         discard: session.state.players[0].hand[0]!,
       }),
     ).toMatch(/already been activated/);
-    const momirOpt = session.pending?.options.find(
-      (o) => o.type === 'activateMomir' && o.x === 2,
-    );
+    const momirOpt = session.pending?.options.find((o) => o.type === 'activateMomir' && o.x === 2);
     expect(momirOpt).toBeDefined();
     session = chooseAction(session, momirOpt!);
     while (session.pending?.kind === 'priority' && session.state.stack.length > 0) {
@@ -396,9 +390,7 @@ describe('MoJho and MoJhoSto kernel Vanguard presets', () => {
 
     // Activate Momir for X=2 -> creates Test Bear (MV 2).
     // Stonehewer must find ONLY Test Short Sword (MV 1 <= 2), NEVER Test Heavy Axe (MV 4)!
-    const momir2 = session.pending!.options.find(
-      (o) => o.type === 'activateMomir' && o.x === 2,
-    )!;
+    const momir2 = session.pending!.options.find((o) => o.type === 'activateMomir' && o.x === 2)!;
     session = chooseAction(session, momir2);
     // Resolve Momir trigger -> Bear enters -> Stonehewer trigger goes on stack!
     while (session.pending?.kind === 'priority' && session.state.stack.length > 0) {

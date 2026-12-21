@@ -133,10 +133,7 @@ describe('pareto 22c keyword costs & alternate casting', () => {
 
     // 1. Cast WITH buyback -> returns to hand on resolution.
     let game = setupBoard({
-      players: [
-        { battlefield: [MOUNTAIN, MOUNTAIN, MOUNTAIN], hand: [boltBuyback] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [MOUNTAIN, MOUNTAIN, MOUNTAIN], hand: [boltBuyback] }, { battlefield: [] }],
     });
     const oid = handOidOf(game.state, 0, 'Buyback Bolt');
     const buybackAction = legalActions(game.state).find(
@@ -297,10 +294,7 @@ describe('pareto 22c keyword costs & alternate casting', () => {
     const bear = creature('Bear', 2, 2, { cost: { generic: 1, G: 1 } });
 
     let game = setupBoard({
-      players: [
-        { battlefield: [MOUNTAIN], hand: [MOUNTAIN, bear], graveyard: [flameJab] },
-        {},
-      ],
+      players: [{ battlefield: [MOUNTAIN], hand: [MOUNTAIN, bear], graveyard: [flameJab] }, {}],
     });
     const jabOid = game.state.players[0].graveyard[0]!;
     const landInHand = handOidOf(game.state, 0, 'Mountain');
@@ -680,10 +674,7 @@ describe('pareto 22c keyword costs & alternate casting', () => {
     const wizard = creature('Test Wizard', 1, 1, { cost: { U: 1 }, subtypes: ['Wizard'] });
 
     let g2 = setupBoard({
-      players: [
-        { battlefield: [PLAINS, PLAINS], hand: [dualCycler], library: [MOUNTAIN, SWAMP] },
-        {},
-      ],
+      players: [{ battlefield: [PLAINS, PLAINS], hand: [dualCycler], library: [MOUNTAIN, SWAMP] }, {}],
     });
     const dcOid = handOidOf(g2.state, 0, 'Dual Landcycler');
     g2 = resolveStack(
@@ -698,18 +689,14 @@ describe('pareto 22c keyword costs & alternate casting', () => {
     );
     const searchDec = pendingDecision(g2.state);
     expect(searchDec?.kind).toBe('searchLibrary');
-    const swampPick = searchDec!.options.find(
-      (a) => a.type === 'searchLibrary' && a.found !== null,
-    ) as Extract<Action, { type: 'searchLibrary' }> | undefined;
+    const swampPick = searchDec!.options.find((a) => a.type === 'searchLibrary' && a.found !== null) as
+      Extract<Action, { type: 'searchLibrary' }> | undefined;
     expect(swampPick).toBeDefined();
     g2 = apply(g2, swampPick!);
     expect(g2.state.players[0].hand).toContain(swampPick!.found);
 
     let g3 = setupBoard({
-      players: [
-        { battlefield: [PLAINS, PLAINS], hand: [wizardCycler], library: [MOUNTAIN, wizard] },
-        {},
-      ],
+      players: [{ battlefield: [PLAINS, PLAINS], hand: [wizardCycler], library: [MOUNTAIN, wizard] }, {}],
     });
     const wcOid = handOidOf(g3.state, 0, 'Wizard Cycler');
     g3 = resolveStack(
@@ -724,9 +711,8 @@ describe('pareto 22c keyword costs & alternate casting', () => {
     );
     const wizDec = pendingDecision(g3.state);
     expect(wizDec?.kind).toBe('searchLibrary');
-    const wizPick = wizDec!.options.find(
-      (a) => a.type === 'searchLibrary' && a.found !== null,
-    ) as Extract<Action, { type: 'searchLibrary' }> | undefined;
+    const wizPick = wizDec!.options.find((a) => a.type === 'searchLibrary' && a.found !== null) as
+      Extract<Action, { type: 'searchLibrary' }> | undefined;
     expect(wizPick).toBeDefined();
     g3 = apply(g3, wizPick!);
     expect(g3.state.players[0].hand).toContain(wizPick!.found);

@@ -49,13 +49,27 @@ export const combatAndStackActionsForge = {
     } satisfies ForgeEffectMapping<'grantCombatDamagePlayerTriggerUntilEndOfTurn'>,
     counterAbility: unmapped('counterAbility') satisfies ForgeEffectMapping<'counterAbility'>,
     returnSpellToHand: unmapped('returnSpellToHand') satisfies ForgeEffectMapping<'returnSpellToHand'>,
-    dealDamageToSpellControllerEqualToManaValue: unmapped('dealDamageToSpellControllerEqualToManaValue') satisfies ForgeEffectMapping<'dealDamageToSpellControllerEqualToManaValue'>,
-    eachOpponentChoosesCreatureGainControl: unmapped('eachOpponentChoosesCreatureGainControl') satisfies ForgeEffectMapping<'eachOpponentChoosesCreatureGainControl'>,
-    exileOpponentsGraveyardExceptTwo: unmapped('exileOpponentsGraveyardExceptTwo') satisfies ForgeEffectMapping<'exileOpponentsGraveyardExceptTwo'>,
-    counterSpellUnlessPayGraveyardCount: unmapped('counterSpellUnlessPayGraveyardCount') satisfies ForgeEffectMapping<'counterSpellUnlessPayGraveyardCount'>,
-    allCreaturesLoseKeywordUntilEndOfTurn: unmapped('allCreaturesLoseKeywordUntilEndOfTurn') satisfies ForgeEffectMapping<'allCreaturesLoseKeywordUntilEndOfTurn'>,
-    dealDamageToCreaturesAndPlaneswalkers: unmapped('dealDamageToCreaturesAndPlaneswalkers') satisfies ForgeEffectMapping<'dealDamageToCreaturesAndPlaneswalkers'>,
-    targetPlayerDiscardsEqualToDamage: unmapped('targetPlayerDiscardsEqualToDamage') satisfies ForgeEffectMapping<'targetPlayerDiscardsEqualToDamage'>,
+    dealDamageToSpellControllerEqualToManaValue: unmapped(
+      'dealDamageToSpellControllerEqualToManaValue',
+    ) satisfies ForgeEffectMapping<'dealDamageToSpellControllerEqualToManaValue'>,
+    eachOpponentChoosesCreatureGainControl: unmapped(
+      'eachOpponentChoosesCreatureGainControl',
+    ) satisfies ForgeEffectMapping<'eachOpponentChoosesCreatureGainControl'>,
+    exileOpponentsGraveyardExceptTwo: unmapped(
+      'exileOpponentsGraveyardExceptTwo',
+    ) satisfies ForgeEffectMapping<'exileOpponentsGraveyardExceptTwo'>,
+    counterSpellUnlessPayGraveyardCount: unmapped(
+      'counterSpellUnlessPayGraveyardCount',
+    ) satisfies ForgeEffectMapping<'counterSpellUnlessPayGraveyardCount'>,
+    allCreaturesLoseKeywordUntilEndOfTurn: unmapped(
+      'allCreaturesLoseKeywordUntilEndOfTurn',
+    ) satisfies ForgeEffectMapping<'allCreaturesLoseKeywordUntilEndOfTurn'>,
+    dealDamageToCreaturesAndPlaneswalkers: unmapped(
+      'dealDamageToCreaturesAndPlaneswalkers',
+    ) satisfies ForgeEffectMapping<'dealDamageToCreaturesAndPlaneswalkers'>,
+    targetPlayerDiscardsEqualToDamage: unmapped(
+      'targetPlayerDiscardsEqualToDamage',
+    ) satisfies ForgeEffectMapping<'targetPlayerDiscardsEqualToDamage'>,
     putCountersEqualToSourceCounters: {
       ...unmapped('putCountersEqualToSourceCounters'),
       targets: ['targetCreature'] as const,

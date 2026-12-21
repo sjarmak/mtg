@@ -138,11 +138,7 @@ function rectsOverlap(a: Box, b: Box): boolean {
   return horizontal > EPS && vertical > EPS;
 }
 
-async function measureViewport(
-  width: number,
-  height: number,
-  printed: boolean,
-): Promise<Reading> {
+async function measureViewport(width: number, height: number, printed: boolean): Promise<Reading> {
   const page = await livePage(ENTRY, 'Mobile draft planeswalker');
   const directory = await mkdtemp(join(tmpdir(), 'mtg-draft-pw-'));
   const userDataDir = await mkdtemp(join(tmpdir(), 'mtg-draft-pw-chrome-'));
@@ -188,7 +184,9 @@ async function measureViewport(
     );
     await evaluate(SETTLED);
     // Let ResizeObserver / rules-fit settle after initial layout
-    await evaluate('new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => resolve(true)), 120))');
+    await evaluate(
+      'new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => resolve(true)), 120))',
+    );
     const seen = (await evaluate(MEASURE)) as Reading | null;
     if (seen === null) throw new Error('no planeswalker reading captured');
     return seen;

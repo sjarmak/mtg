@@ -9,7 +9,7 @@
 import type { BoosterRecipe, CardScoreWeights, PackCollation } from '@mtg/deckbuild';
 import { DEFAULT_SCORE_WEIGHTS, evaluateCard } from '@mtg/deckbuild';
 import type { Card } from '@mtg/dsl';
-import { resolvePackSource } from './draft';
+import { resolvePackDealSource, resolvePackSource } from './draft';
 import type { DraftPick } from './draft';
 import { DraftError } from './errors';
 import {
@@ -43,6 +43,8 @@ export interface SupremeDraftOptions {
   readonly weights?: CardScoreWeights;
   /** Card ids chosen in pick order (0..36 for standard 18x2 Supreme Draft). */
   readonly picks?: readonly string[];
+  /** Optional 0-based pack indices in pick order to disambiguate duplicate copies. */
+  readonly pickIndices?: readonly (number | null)[];
 }
 
 export interface SupremeDraftChoice {
@@ -54,6 +56,7 @@ export interface SupremeDraftChoice {
   readonly picksPerPack: number;
   readonly packSize: number;
   readonly cards: readonly Card[];
+  readonly foils?: readonly boolean[] | null;
 }
 
 export interface SupremeDraftProgress {
@@ -98,7 +101,8 @@ export function runHumanSupremeDraft(
 
   const seed = options.seed ?? DEFAULT_SUPREME_DRAFT_SEED;
   const picks = options.picks ?? [];
-  const openPack = resolvePackSource(cards, {
+  const pickIndices = options.pickIndices ?? [];
+  const openPack = resolvePackDealSource(cards, {
     ...(options.collation === undefined ? {} : { collation: options.collation }),
     ...(options.recipe === undefined ? {} : { recipe: options.recipe }),
   });
@@ -109,7 +113,9 @@ export function runHumanSupremeDraft(
 
   for (let round = 1; round <= totalPacks; round += 1) {
     const stream = `${seed}/supreme/pack/${String(round)}`;
-    let remaining = [...openPack(stream)];
+    const deal = openPack(stream);
+    let remaining = [...deal.cards];
+    let remainingFoils = deal.foils === null ? null : [...deal.foils];
     if (remaining.length < picksPerPack) {
       throw new DraftError(
         `Supreme Draft pack ${String(round)} has ${String(remaining.length)} cards, fewer than the ${String(picksPerPack)} picks required`,
@@ -134,11 +140,20 @@ export function runHumanSupremeDraft(
             picksPerPack,
             packSize: remaining.length,
             cards: remaining,
+            foils: remainingFoils,
           },
           complete: false,
         };
       }
-      const at = remaining.findIndex((card) => card.id === cardId);
+      const expectedIndex = pickIndices[logIndex];
+      const at =
+        expectedIndex !== undefined &&
+        expectedIndex !== null &&
+        expectedIndex >= 0 &&
+        expectedIndex < remaining.length &&
+        remaining[expectedIndex]?.id === cardId
+          ? expectedIndex
+          : remaining.findIndex((card) => card.id === cardId);
       if (at < 0) {
         throw new DraftError(
           `Supreme Draft pick ${String(logIndex + 1)} (${cardId}) is not in pack ${String(round)}, pick ${String(pickNumber)}`,
@@ -146,6 +161,7 @@ export function runHumanSupremeDraft(
       }
       const chosen = remaining[at];
       if (chosen === undefined) throw new DraftError('Supreme Draft chose a card its pack does not hold');
+      const foil = remainingFoils === null ? undefined : (remainingFoils[at] ?? false);
       picked.push({
         round,
         pickNumber,
@@ -154,8 +170,11 @@ export function runHumanSupremeDraft(
         packSize: remaining.length,
         offered: remaining,
         openedBy: 0,
+        ...(foil === undefined ? {} : { foil }),
       });
       remaining = remaining.filter((_unused, index) => index !== at);
+      remainingFoils =
+        remainingFoils === null ? null : remainingFoils.filter((_unused, index) => index !== at);
       logIndex += 1;
     }
   }

@@ -1,6 +1,7 @@
 import { isCastable, type Effect } from '@mtg/dsl';
 import { actionCastFace, castFaceOf, type Action } from './actions';
-import { selectedCastingManaCost } from './cost';
+import { effectiveActivationManaCost, selectedCastingManaCost } from './cost';
+import { abilitiesOf } from './layers';
 import { sameTarget } from './effects';
 import type { ObjectId, PlayerId } from './ids';
 import { canPay } from './mana';
@@ -39,7 +40,26 @@ export interface DamageAllocationDecision {
 
 function canAffordTarget(state: GameState, index: number, target: Target): boolean {
   const pending = state.pendingPluralTargets;
-  if (pending === undefined || pending.origin !== 'cast') return true;
+  if (pending === undefined) return true;
+  if (pending.origin === 'activation') {
+    if (pending.abilityIndex === undefined) return true;
+    const ability = abilitiesOf(state, pending.oid)[pending.abilityIndex];
+    if (ability?.kind !== 'activated' || ability.costReduction?.ifTargetsTwoCreaturesYouControl !== true) {
+      return true;
+    }
+    const members = [...(pending.multiTargets[index] ?? []), target];
+    if (members.length < 2) return true;
+    const cost = effectiveActivationManaCost(
+      state,
+      pending.player,
+      pending.oid,
+      ability,
+      pending.x ?? 0,
+      members,
+    );
+    return canPay(state, pending.player, cost, ability.cost.tapSelf ? [pending.oid] : []);
+  }
+  if (pending.origin !== 'cast') return true;
   const physical = getObject(state, pending.oid).card;
   const card = castFaceOf(physical, actionCastFace(pending)) ?? physical;
   if (!isCastable(card)) return false;

@@ -23,7 +23,11 @@
  */
 import type { AttackAdmission, CombatModification, Keyword, StaticAbility } from '@mtg/dsl';
 import { assertNever, isAuraCard, isCombatStaticModification } from '@mtg/dsl';
-import { assignsCombatDamageByToughness, creaturesAssignCombatDamageByToughness } from './game-rules';
+import {
+  assignsCombatDamageByToughness,
+  briberyCountersCantAttackOrBlockApplies,
+  creaturesAssignCombatDamageByToughness,
+} from './game-rules';
 import type { ObjectId, PlayerId } from './ids';
 import { opponentOf } from './ids';
 import { isRingBearer, ringTierOf } from './ring';
@@ -189,7 +193,9 @@ function cannotAttack(state: GameState, target: ObjectId): boolean {
     hasAttachmentModification(state, target, 'cantAttack') ||
     auraRestrictsHostToSubtype(state, target) ||
     hasCombatModification(state, target, 'cantAttack') ||
-    hasCombatModification(state, target, 'cantAttackOrBlock')
+    hasCombatModification(state, target, 'cantAttackOrBlock') ||
+    (briberyCountersCantAttackOrBlockApplies(state) &&
+      counterCount(getObject(state, target).counters, 'bribery') > 0)
   );
 }
 
@@ -210,7 +216,9 @@ function cannotBlock(state: GameState, target: ObjectId): boolean {
     hasAttachmentModification(state, target, 'cantBlock') ||
     auraRestrictsHostToSubtype(state, target) ||
     hasCombatModification(state, target, 'cantBlock') ||
-    hasCombatModification(state, target, 'cantAttackOrBlock')
+    hasCombatModification(state, target, 'cantAttackOrBlock') ||
+    (briberyCountersCantAttackOrBlockApplies(state) &&
+      counterCount(getObject(state, target).counters, 'bribery') > 0)
   );
 }
 
@@ -247,6 +255,18 @@ export function cannotActAlone(state: GameState, target: ObjectId, role: 'attack
 
 /** A whole attack declaration's cross-creature restriction, if it violates one. */
 export function attackCohortRestriction(state: GameState, attackers: readonly ObjectId[]): string | null {
+  if (attackers.length > 1) {
+    for (const attacker of attackers) {
+      const ctrl = controllerOf(state, attacker);
+      if (
+        staticPlayerRuleInstances(state, ctrl, 'selfCanOnlyAttackAlone').some(
+          (inst) => inst.sourceOid === attacker,
+        )
+      ) {
+        return `${attacker} can only attack alone`;
+      }
+    }
+  }
   const only = attackers.length === 1 ? attackers[0] : undefined;
   return only !== undefined &&
     (hasCombatModification(state, only, 'cantAttackOrBlockAlone') ||
@@ -375,9 +395,10 @@ function hasBlockerRestriction(state: GameState, attacker: ObjectId, blocker: Ob
   const fromStatics = battlefieldStatics(state).some(({ source, ability }) => {
     const modification = ability.modification;
     if (modification.kind === 'cantBlockWithPowerAtMost') {
+      const power = powerOf(state, attacker);
       return (
         liveStaticAbilityAffects(state, ability, source, blocker) &&
-        powerOf(state, attacker) <= modification.maxPower
+        (modification.atLeast === true ? power >= modification.maxPower : power <= modification.maxPower)
       );
     }
     if (modification.kind === 'cantBeBlockedByLowerPowerThanSource') {

@@ -15,7 +15,10 @@ function formatMana(cost: z.infer<typeof ManaCostSchema>): string {
   const parts: string[] = [];
   if (cost.hasX) parts.push('{X}');
   if (cost.generic > 0 || parts.length === 0) {
-    if (cost.generic > 0 || (cost.W === 0 && cost.U === 0 && cost.B === 0 && cost.R === 0 && cost.G === 0 && !cost.hasX)) {
+    if (
+      cost.generic > 0 ||
+      (cost.W === 0 && cost.U === 0 && cost.B === 0 && cost.R === 0 && cost.G === 0 && !cost.hasX)
+    ) {
       parts.push(`{${String(cost.generic)}}`);
     }
   }
@@ -25,7 +28,10 @@ function formatMana(cost: z.infer<typeof ManaCostSchema>): string {
   return parts.join('');
 }
 
-function sourceNoun(ref: 'thisCreature' | 'thisArtifact' | 'thisEquipment' | 'thisEnchantment' | undefined, fallback: string): string {
+function sourceNoun(
+  ref: 'thisCreature' | 'thisArtifact' | 'thisEquipment' | 'thisEnchantment' | undefined,
+  fallback: string,
+): string {
   if (ref === 'thisCreature') return 'this creature';
   if (ref === 'thisArtifact') return 'this artifact';
   if (ref === 'thisEquipment') return 'this Equipment';
@@ -459,7 +465,7 @@ export const wave19aSomLimitedFamily = [
       kind: z.literal('turnLinkedExileFaceUpPutIfCreature'),
     }),
     render: () =>
-      'Turn the exiled card face up. If it\'s a creature card, put it onto the battlefield under your control.',
+      "Turn the exiled card face up. If it's a creature card, put it onto the battlefield under your control.",
     rules: { generatableTargets: [], handAuthoredTargets: [], checkParams: () => [] },
     capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
   }),
@@ -483,7 +489,7 @@ export const wave19aSomLimitedFamily = [
     }),
     render: (effect, ctx) => {
       if (effect.printedXIsManaValue === true) {
-        return 'Create a token that\'s a copy of the exiled card. X is the mana value of that card.';
+        return "Create a token that's a copy of the exiled card. X is the mana value of that card.";
       }
       const base = `Create a token that's a copy of a card exiled with ${sourceNoun(effect.printedSourceReference, ctx.cardName)}.`;
       return `${base}${effect.grantHaste ? ' It gains haste.' : ''}${effect.exileAtNextEndStep ? ' Exile it at the beginning of the next end step.' : ''}`;

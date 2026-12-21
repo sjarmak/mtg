@@ -86,6 +86,7 @@ import {
   permanentPileNode,
 } from './Battlefield';
 import type { BoardSeat, BoardSide } from './Board';
+import { seatMention } from '../seat';
 
 /** What the seam says it is, for a reader who cannot see where a card sits. */
 export const COMBAT_ZONE_LABEL = 'Combat';
@@ -162,6 +163,41 @@ function splitSeat(side: BoardSide): {
  * is what makes a click on an attacker in the band mean the same thing as a
  * click on it in the row.
  */
+function entryCue(entry: CombatEntry): ReactElement | null {
+  const host = entry.group.host;
+  const blocks = blockKeys(host);
+  if (blocks !== undefined || host.blocking === true) {
+    const targets = host.stagedBlock !== undefined ? [host.stagedBlock] : (host.blockingAttackers ?? []);
+    const label = targets.length > 0 ? `Blocks ${targets.join(', ')}` : 'Blocker';
+    return createElement(
+      'span',
+      {
+        key: 'cue',
+        className: 'mtg-combat__cue',
+        'data-role': 'blocker',
+        'aria-label': label,
+      },
+      label,
+    );
+  }
+  if (host.attacking === true || host.staged === true) {
+    const rawDefender = host.attackingDefender ?? (entry.seat === 'you' ? 'Opponent' : undefined);
+    if (rawDefender === undefined) return null;
+    const defender = seatMention(rawDefender);
+    return createElement(
+      'span',
+      {
+        key: 'cue',
+        className: 'mtg-combat__cue',
+        'data-role': 'attacker',
+        'aria-label': `Attacking defender ${defender}`,
+      },
+      `→ ${defender}`,
+    );
+  }
+  return null;
+}
+
 function entryNode(props: BattlefieldProps, entry: CombatEntry, cover?: ReactNode): ReactElement {
   const host = entry.group.host;
   const blocks = blockKeys(host);
@@ -178,6 +214,7 @@ function entryNode(props: BattlefieldProps, entry: CombatEntry, cover?: ReactNod
       ...(blocks === undefined ? {} : { 'data-blocks': blocks.join(',') }),
     },
     groupNode(props, entry.group, cover),
+    entryCue(entry),
   );
 }
 

@@ -41,7 +41,9 @@ function addPreventionShield(
   });
 }
 
-function permanentOfTarget(target: { readonly kind: string; readonly oid?: ObjectId } | null): ObjectId | null {
+function permanentOfTarget(
+  target: { readonly kind: string; readonly oid?: ObjectId } | null,
+): ObjectId | null {
   if (target === null) return null;
   return target.kind === 'permanent' || target.kind === 'card' ? (target.oid ?? null) : null;
 }
@@ -50,7 +52,9 @@ function playerOfTarget(
   target: { readonly kind: string; readonly player?: PlayerId } | null,
   fallback: PlayerId,
 ): PlayerId {
-  return target !== null && target.kind === 'player' && target.player !== undefined ? target.player : fallback;
+  return target !== null && target.kind === 'player' && target.player !== undefined
+    ? target.player
+    : fallback;
 }
 
 function chooseBestDevotionColor(state: GameState, controller: PlayerId): Color {
@@ -646,30 +650,32 @@ export const wave18eThsExecution = {
     },
   },
 } satisfies {
-  readonly [K in
-    | 'preventCombatDamageToPlayers'
-    | 'preventNextCombatDamageToYou'
-    | 'creaturesAttackThisTurnIfAble'
-    | 'returnCreatureFromGraveyardHasteExile'
-    | 'putTargetGraveyardCardsOnBottomOfLibrary'
-    | 'addManaDevotionChosenColor'
-    | 'revealHandDevotionChooseDiscard'
-    | 'tapBlockedByAtEndOfCombat'
-    | 'grantTriggeredAbilityUntilEndOfTurn'
-    | 'becomeBasicLandType'
-    | 'becomeCopyOfTargetCreature'
-    | 'dealDamageToEachOpponentEqualToHandSize'
-    | 'exileTargetAndControllerDraws'
-    | 'giveControlToOpponent'
-    | 'exileTopLibraryFaceDownLinked'
-    | 'turnFaceUpPutPermanentsFromLinkedExile'
-    | 'putLinkedExiledCreatureOntoBattlefield'
-    | 'exileTopAndCastAnyColorGainLife'
-    | 'chooseNonlandFromOpponentGraveyardOrHandExileCastAnyColor'
-    | 'returnEnchantedAndSelfAtEndStep'
-    | 'returnAllCreatureCardsFromEachGraveyardToHand'
-    | 'pumpSelfOrEnchantedUntilEndOfTurn'
-    | 'exileTargetsCreateTokenPerController'
-    | 'counterSpellCreateToken'
-    | 'createTokenEachOpponent']: EffectExecution<K>;
+  readonly [
+    K in
+      | 'preventCombatDamageToPlayers'
+      | 'preventNextCombatDamageToYou'
+      | 'creaturesAttackThisTurnIfAble'
+      | 'returnCreatureFromGraveyardHasteExile'
+      | 'putTargetGraveyardCardsOnBottomOfLibrary'
+      | 'addManaDevotionChosenColor'
+      | 'revealHandDevotionChooseDiscard'
+      | 'tapBlockedByAtEndOfCombat'
+      | 'grantTriggeredAbilityUntilEndOfTurn'
+      | 'becomeBasicLandType'
+      | 'becomeCopyOfTargetCreature'
+      | 'dealDamageToEachOpponentEqualToHandSize'
+      | 'exileTargetAndControllerDraws'
+      | 'giveControlToOpponent'
+      | 'exileTopLibraryFaceDownLinked'
+      | 'turnFaceUpPutPermanentsFromLinkedExile'
+      | 'putLinkedExiledCreatureOntoBattlefield'
+      | 'exileTopAndCastAnyColorGainLife'
+      | 'chooseNonlandFromOpponentGraveyardOrHandExileCastAnyColor'
+      | 'returnEnchantedAndSelfAtEndStep'
+      | 'returnAllCreatureCardsFromEachGraveyardToHand'
+      | 'pumpSelfOrEnchantedUntilEndOfTurn'
+      | 'exileTargetsCreateTokenPerController'
+      | 'counterSpellCreateToken'
+      | 'createTokenEachOpponent'
+  ]: EffectExecution<K>;
 };

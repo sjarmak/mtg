@@ -226,9 +226,7 @@ describe('Dryad Arbor in native Momir and kernel play', () => {
     expect(lookupObject(played.objects, arborOid)?.summoningSick).toBe(true);
     expect(availableMana(played, 0)).toBe(0);
     expect(
-      legalActions(played).some(
-        (action) => action.type === 'activateManaAbility' && action.oid === arborOid,
-      ),
+      legalActions(played).some((action) => action.type === 'activateManaAbility' && action.oid === arborOid),
     ).toBe(false);
   });
 });

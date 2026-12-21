@@ -18,7 +18,9 @@ export const SAGA_SUBTYPE = 'Saga';
 /** CR 714.1: a Saga is an enchantment permanent carrying the Saga subtype. */
 export function isSagaCard(card: Card): boolean {
   const isEnchantment =
-    card.kind === 'enchantment' || (card.kind === 'creature' && card.enchantment === true);
+    card.kind === 'enchantment' ||
+    (card.kind === 'creature' && card.enchantment === true) ||
+    (card.kind === 'land' && card.enchantment === true);
   return isEnchantment && card.subtypes.includes(SAGA_SUBTYPE);
 }
 

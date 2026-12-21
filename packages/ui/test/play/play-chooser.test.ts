@@ -219,14 +219,42 @@ describe('the pool you were in the middle of', () => {
     expect(deckSize()).toBe(suggested);
   });
 
-  it('offers no saved-run picker or notice for a different set', () => {
+  it('offers no saved-run picker or notice for a different set, while keeping Resume saved sealed reachable and guarding New sealed', () => {
     const elsewhere = openSealed(SET.slice(0, SET.length - 1), SEED);
     writeSealedSession(toggle(elsewhere, 0), SEED, false);
+    const onResumeSavedSealed = vi.fn();
+    const onClearSealedStart = vi.fn();
 
-    render(h(PlayRoute, { sub: 'sealed', set: ready(SET), seed: SEED }));
+    render(
+      h(PlayRoute, {
+        sub: 'sealed',
+        set: ready(SET),
+        seed: SEED,
+        onResumeSavedSealed,
+        onClearSealedStart,
+      }),
+    );
     expect(screen.queryByText(/another set/i)).toBeNull();
     expect(offersResume()).toBe(false);
     expect(screen.getByRole('button', { name: PLAY_GENERATE_LABEL })).toBeTruthy();
+
+    // Prominent Resume saved sealed button routes to the saved session's set
+    fireEvent.click(screen.getByRole('button', { name: 'Resume saved sealed' }));
+    expect(onResumeSavedSealed).toHaveBeenCalledTimes(1);
+    expect(readSealedSession()).not.toBeNull();
+
+    // 2-tap overwrite guard on New sealed preserves saved session on 1st click, Cancel, and replaces on 2nd click
+    fireEvent.click(screen.getByRole('button', { name: PLAY_GENERATE_LABEL }));
+    expect(screen.getByRole('button', { name: 'Start new? (replaces saved)' })).toBeTruthy();
+    expect(readSealedSession()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(readSealedSession()).not.toBeNull();
+    expect(screen.getByRole('button', { name: PLAY_GENERATE_LABEL })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: PLAY_GENERATE_LABEL }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start new? (replaces saved)' }));
+    expect(readSealedSession()?.seed).toBe(SEED);
   });
 });
 

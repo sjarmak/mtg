@@ -233,10 +233,7 @@ const DEFAULT_LIBRARIES: readonly [readonly Card[], readonly Card[]] = [
   [MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN],
 ];
 
-function advanceToDecision(
-  r: ReduceResult,
-  predicate: (r: ReduceResult) => boolean,
-): ReduceResult {
+function advanceToDecision(r: ReduceResult, predicate: (r: ReduceResult) => boolean): ReduceResult {
   let current = r;
   for (let i = 0; i < 60; i += 1) {
     if (predicate(current)) return current;
@@ -380,9 +377,7 @@ describe('Wave 15A kernel gameplay: Battalion, Evolve+Regen, Bloodrush, Attackin
     const oozeOid = oidOf(r.state, 'Evolving Ooze');
 
     // With 0 counters, regenerate activation is illegal.
-    expect(
-      legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === oozeOid),
-    ).toBe(false);
+    expect(legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === oozeOid)).toBe(false);
 
     // Cast 2/1 -> power 2 > 1 -> Evolve puts 1st +1/+1 counter (ooze becomes 2/2).
     r = apply(r, { type: 'castSpell', player: 0, oid: handOidOf(r.state, 0, 'Two One'), targets: [] });
@@ -392,9 +387,7 @@ describe('Wave 15A kernel gameplay: Battalion, Evolve+Regen, Bloodrush, Attackin
     expect(toughnessOf(r.state, oozeOid)).toBe(2);
 
     // Still only 1 counter -> cannot activate remove-2 regeneration yet.
-    expect(
-      legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === oozeOid),
-    ).toBe(false);
+    expect(legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === oozeOid)).toBe(false);
 
     // Cast 1/3 -> toughness 3 > 2 -> Evolve puts 2nd +1/+1 counter (ooze becomes 3/3).
     r = apply(r, { type: 'castSpell', player: 0, oid: handOidOf(r.state, 0, 'One Three'), targets: [] });
@@ -468,9 +461,9 @@ describe('Wave 15A kernel gameplay: Battalion, Evolve+Regen, Bloodrush, Attackin
       libraries: DEFAULT_LIBRARIES,
     });
     const beastHandOid = handOidOf(r.state, 0, 'Bloodrush Beast');
-    expect(
-      legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === beastHandOid),
-    ).toBe(false);
+    expect(legalActions(r.state).some((a) => a.type === 'activateAbility' && a.oid === beastHandOid)).toBe(
+      false,
+    );
 
     // Attack with Raider A only (leave Raider B back), defender blocks with 2/2 Defender Bear.
     r = advanceToDecision(r, (cur) => pendingDecision(cur.state)?.kind === 'declareAttackers');

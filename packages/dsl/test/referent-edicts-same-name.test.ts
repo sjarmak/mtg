@@ -45,9 +45,9 @@ describe('sacrificedPermanentToughnessThisResolution', () => {
 
   it('refuses a sacrifice of several permanents, and of a non-creature, because the text says "that creature"', () => {
     expect(codes(spell('Two Creatures', [edict({ count: 2 }), gain()]))).toContain('ILLEGAL_REFERENT_AMOUNT');
-    expect(codes(spell('Artifact Edict', [edict({ filter: { cardTypes: ['artifact'] } }), gain()]))).toContain(
-      'ILLEGAL_REFERENT_AMOUNT',
-    );
+    expect(
+      codes(spell('Artifact Edict', [edict({ filter: { cardTypes: ['artifact'] } }), gain()])),
+    ).toContain('ILLEGAL_REFERENT_AMOUNT');
   });
 });
 
@@ -56,7 +56,13 @@ describe('targetAndCreaturesSharingName', () => {
 
   it('is legal on a creature-targeted exile and pump', () => {
     expect(
-      codes(group({ kind: 'exileTarget', target: { kind: 'targetCreature' }, scope: 'targetAndCreaturesSharingName' })),
+      codes(
+        group({
+          kind: 'exileTarget',
+          target: { kind: 'targetCreature' },
+          scope: 'targetAndCreaturesSharingName',
+        }),
+      ),
     ).toEqual([]);
     expect(
       codes(
@@ -73,10 +79,22 @@ describe('targetAndCreaturesSharingName', () => {
 
   it('is refused on a primitive that does not list it, on a non-creature target, and beside a filter', () => {
     expect(
-      codes(group({ kind: 'destroyPermanent', target: { kind: 'targetCreature' }, scope: 'targetAndCreaturesSharingName' })),
+      codes(
+        group({
+          kind: 'destroyPermanent',
+          target: { kind: 'targetCreature' },
+          scope: 'targetAndCreaturesSharingName',
+        }),
+      ),
     ).toContain('ILLEGAL_EFFECT_SCOPE');
     expect(
-      codes(group({ kind: 'exileTarget', target: { kind: 'targetPermanent' }, scope: 'targetAndCreaturesSharingName' })),
+      codes(
+        group({
+          kind: 'exileTarget',
+          target: { kind: 'targetPermanent' },
+          scope: 'targetAndCreaturesSharingName',
+        }),
+      ),
     ).toContain('ILLEGAL_EFFECT_SCOPE');
     expect(
       codes(
@@ -100,11 +118,19 @@ describe('targetAndPermanentsSharingName and the creature-power mill', () => {
   });
 
   it('is legal on a destroy aimed at a permanent, and refused on a creature slot or an exile', () => {
-    expect(codes(sorcery([pulse({ kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } })]))).toEqual([]);
+    expect(
+      codes(sorcery([pulse({ kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } })])),
+    ).toEqual([]);
     expect(codes(sorcery([pulse({ kind: 'targetCreature' })]))).toContain('ILLEGAL_EFFECT_SCOPE');
     expect(
       codes(
-        sorcery([{ kind: 'exileTarget', target: { kind: 'targetPermanent' }, scope: 'targetAndPermanentsSharingName' }]),
+        sorcery([
+          {
+            kind: 'exileTarget',
+            target: { kind: 'targetPermanent' },
+            scope: 'targetAndPermanentsSharingName',
+          },
+        ]),
       ),
     ).toContain('ILLEGAL_EFFECT_SCOPE');
   });
@@ -113,7 +139,12 @@ describe('targetAndPermanentsSharingName and the creature-power mill', () => {
     expect(
       codes(
         sorcery([
-          { kind: 'dealDamage', amount: 4, target: { kind: 'targetCreature' }, scope: 'targetAndCreaturesSharingName' },
+          {
+            kind: 'dealDamage',
+            amount: 4,
+            target: { kind: 'targetCreature' },
+            scope: 'targetAndCreaturesSharingName',
+          },
         ]),
       ),
     ).toEqual([]);
@@ -129,12 +160,16 @@ describe('targetAndPermanentsSharingName and the creature-power mill', () => {
   const mill = (count: object) => ({ kind: 'millCards', count, target: { kind: 'thatCreaturesController' } });
 
   it('prints Grisly Spectacle and refuses the power mill with nothing earlier to read', () => {
-    const ok = safeParseCard(spell('Grisly Spectacle', [destroyCreature, mill({ kind: 'thatCreaturePower' })]));
+    const ok = safeParseCard(
+      spell('Grisly Spectacle', [destroyCreature, mill({ kind: 'thatCreaturePower' })]),
+    );
     if (!ok.ok) throw new Error(JSON.stringify(ok.violations));
     expect(renderOracleText(ok.card)).toBe(
       "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power.",
     );
-    expect(codes(spell('Lonely Mill', [mill({ kind: 'thatCreaturePower' })]))).toContain('ILLEGAL_REFERENT_AMOUNT');
+    expect(codes(spell('Lonely Mill', [mill({ kind: 'thatCreaturePower' })]))).toContain(
+      'ILLEGAL_REFERENT_AMOUNT',
+    );
   });
 
   it('Heal the Scars prints as one regenerate then a toughness life gain', () => {

@@ -19,9 +19,14 @@ const VAMPIRE = parseCard({
     {
       kind: 'triggered',
       condition: 'structured',
-      event: { kind: 'dies', subject: { damagedBySourceThisTurn: true, filter: { cardTypes: ['creature'] } } },
+      event: {
+        kind: 'dies',
+        subject: { damagedBySourceThisTurn: true, filter: { cardTypes: ['creature'] } },
+      },
       printedSourceReference: 'thisCreature',
-      effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } }],
+      effects: [
+        { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } },
+      ],
     },
   ],
 } as unknown as CardInput);
@@ -37,9 +42,10 @@ function settle(from: ReduceResult): ReduceResult {
       current = apply(current, {
         type: 'declareBlockers',
         player: decision.player,
-        blocks: decision.player === 1
-          ? [{ blocker: oidOf(current.state, VICTIM.name), attacker: oidOf(current.state, VAMPIRE.name) }]
-          : [],
+        blocks:
+          decision.player === 1
+            ? [{ blocker: oidOf(current.state, VICTIM.name), attacker: oidOf(current.state, VAMPIRE.name) }]
+            : [],
       });
     } else if (decision.kind === 'priority') {
       if (current.state.turn.step === 'endCombat' && current.state.stack.length === 0) break;

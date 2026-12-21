@@ -173,7 +173,10 @@ describe('crowded-board action latency (#507)', () => {
           const measureAction = async (label: string, clickExpr: string): Promise<ActionTiming> => {
             await evalJs<void>(`new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))`);
             const before = await readMetrics(chrome.client, session);
-            const result = await evalJs<{ readonly elapsedMs: number; readonly engineMs: number }>(`(async () => {
+            const result = await evalJs<{
+              readonly elapsedMs: number;
+              readonly engineMs: number;
+            }>(`(async () => {
               window.__mtgPerf.lastEngineMs = 0;
               const t0 = performance.now();
               ${clickExpr}
@@ -230,7 +233,9 @@ describe('crowded-board action latency (#507)', () => {
                 ),
               );
             }
-            const hasPass = await evalJs<boolean>(`Boolean(document.querySelector('.mtg-pass, button[data-pass]')) || Boolean([...document.querySelectorAll('button')].find((b) => /^Pass/.test((b.textContent || '').trim())))`);
+            const hasPass = await evalJs<boolean>(
+              `Boolean(document.querySelector('.mtg-pass, button[data-pass]')) || Boolean([...document.querySelectorAll('button')].find((b) => /^Pass/.test((b.textContent || '').trim())))`,
+            );
             if (hasPass) {
               timings.push(
                 await measureAction(
@@ -258,11 +263,15 @@ describe('crowded-board action latency (#507)', () => {
                  btn.click();`,
               ),
             );
-            const inCombat = await evalJs<boolean>(`document.querySelectorAll('.mtg-combat__entry').length >= 4`);
+            const inCombat = await evalJs<boolean>(
+              `document.querySelectorAll('.mtg-combat__entry').length >= 4`,
+            );
             expect(inCombat, `${opts.name}: 4 attackers in combat`).toBe(true);
           }
 
-          console.log(`\n=== ${opts.name} (${opts.width}x${opts.height}, reduced=${String(opts.reducedMotion)}) ===`);
+          console.log(
+            `\n=== ${opts.name} (${opts.width}x${opts.height}, reduced=${String(opts.reducedMotion)}) ===`,
+          );
           for (const t of timings) {
             console.log(
               `  ${t.label}: total=${t.actionToPaintMs}ms engine=${t.engineMs}ms layout=${t.layoutMs}ms (${t.layoutCount}x) style=${t.recalcStyleMs}ms (${t.recalcStyleCount}x) script=${t.scriptMs}ms task=${t.taskMs}ms nodes=${t.nodes}`,
@@ -280,14 +289,72 @@ describe('crowded-board action latency (#507)', () => {
           return timings;
         };
 
-        await runScenario({ name: 'desktop-removal-shut-log', mode: 'removal', width: 1440, height: 900, coarse: false, reducedMotion: true });
-        await runScenario({ name: 'desktop-removal-open-log', mode: 'removal', width: 1440, height: 900, coarse: false, reducedMotion: true, openLog: true });
-        await runScenario({ name: 'desktop-removal-normal-motion', mode: 'removal', width: 1440, height: 900, coarse: false, reducedMotion: false, openLog: true });
-        await runScenario({ name: 'desktop-combat', mode: 'combat', width: 1440, height: 900, coarse: false, reducedMotion: true });
-        await runScenario({ name: 'ipad-removal', mode: 'removal', width: 1024, height: 768, coarse: true, reducedMotion: true });
-        await runScenario({ name: 'phone-removal', mode: 'removal', width: 844, height: 390, coarse: true, reducedMotion: true });
-        await runScenario({ name: 'phone-removal-normal-motion', mode: 'removal', width: 844, height: 390, coarse: true, reducedMotion: false });
-        await runScenario({ name: 'phone-combat', mode: 'combat', width: 844, height: 390, coarse: true, reducedMotion: true });
+        await runScenario({
+          name: 'desktop-removal-shut-log',
+          mode: 'removal',
+          width: 1440,
+          height: 900,
+          coarse: false,
+          reducedMotion: true,
+        });
+        await runScenario({
+          name: 'desktop-removal-open-log',
+          mode: 'removal',
+          width: 1440,
+          height: 900,
+          coarse: false,
+          reducedMotion: true,
+          openLog: true,
+        });
+        await runScenario({
+          name: 'desktop-removal-normal-motion',
+          mode: 'removal',
+          width: 1440,
+          height: 900,
+          coarse: false,
+          reducedMotion: false,
+          openLog: true,
+        });
+        await runScenario({
+          name: 'desktop-combat',
+          mode: 'combat',
+          width: 1440,
+          height: 900,
+          coarse: false,
+          reducedMotion: true,
+        });
+        await runScenario({
+          name: 'ipad-removal',
+          mode: 'removal',
+          width: 1024,
+          height: 768,
+          coarse: true,
+          reducedMotion: true,
+        });
+        await runScenario({
+          name: 'phone-removal',
+          mode: 'removal',
+          width: 844,
+          height: 390,
+          coarse: true,
+          reducedMotion: true,
+        });
+        await runScenario({
+          name: 'phone-removal-normal-motion',
+          mode: 'removal',
+          width: 844,
+          height: 390,
+          coarse: true,
+          reducedMotion: false,
+        });
+        await runScenario({
+          name: 'phone-combat',
+          mode: 'combat',
+          width: 844,
+          height: 390,
+          coarse: true,
+          reducedMotion: true,
+        });
       } finally {
         await shutdownChrome(chrome);
         await rm(directory, { recursive: true, force: true });

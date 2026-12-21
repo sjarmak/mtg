@@ -12,6 +12,7 @@ export const ProtectionQualitySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('coloredSpells') }),
   z.strictObject({ kind: z.literal('multicolored') }),
   z.strictObject({ kind: z.literal('colorless') }),
+  z.strictObject({ kind: z.literal('everything') }),
 ]);
 
 /**
@@ -161,6 +162,11 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('ninjutsu'),
     cost: ManaCostSchema,
+    subtype: z
+      .string()
+      .regex(/^[A-Z][a-z]+$/u)
+      .optional(),
+    printedAsActivatedAbility: z.literal(true).optional(),
     printedReminder: z.literal(true).optional(),
     printedLast: z.literal(true).optional(),
   }),
@@ -403,6 +409,20 @@ export const KeywordAbilitySchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('saddle'),
     power: z.int().min(1).max(20),
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.109a: Dash [cost] — cast for dash cost; gains haste and returns to owner's hand at next end step. */
+  z.strictObject({
+    kind: z.literal('dash'),
+    cost: ManaCostSchema,
+    printedReminder: z.literal(true).optional(),
+    printedLast: z.literal(true).optional(),
+  }),
+  /** CR 702.140a: Mutate [cost] — cast over or under target non-Human creature you own. */
+  z.strictObject({
+    kind: z.literal('mutate'),
+    cost: ManaCostSchema,
     printedReminder: z.literal(true).optional(),
     printedLast: z.literal(true).optional(),
   }),

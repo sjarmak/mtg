@@ -65,6 +65,7 @@ import {
 } from '@mtg/dsl';
 import type { DeckBuildConfig, ManaBaseConfig } from './config';
 import type { PoolCard } from './evaluate';
+import { cardColors } from './evaluate';
 import { hypergeometricAtLeast } from './hypergeometric';
 import type { Shortfall } from './shortfall';
 
@@ -146,8 +147,10 @@ function requirementsFor(spell: PoolCard, color: Color): readonly ColorRequireme
   const found: ColorRequirement[] = [];
   const printed = card.manaCost[color];
   if (printed > 0) found.push({ pips: printed, manaValue: spell.manaValue, cardName: card.name });
+  const requiredColors = cardColors(card);
   for (const ability of card.abilities) {
     if (ability.kind !== 'activated') continue;
+    if (!requiredColors.includes(color)) continue;
     const pips = ability.cost.mana[color];
     if (pips <= 0) continue;
     found.push({

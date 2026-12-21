@@ -72,7 +72,7 @@ function cardMatchesFilterClause(card: Card, filter: CardFilterClause): boolean 
   return true;
 }
 
-function cardMatchesPrintedFilter(card: Card, filter: CardFilter): boolean {
+export function cardMatchesPrintedFilter(card: Card, filter: CardFilter): boolean {
   if (filter.anyOf !== undefined) {
     return filter.anyOf.some((alternative) => cardMatchesFilterClause(card, alternative));
   }

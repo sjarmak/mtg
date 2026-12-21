@@ -95,11 +95,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -172,21 +168,26 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
       ],
     }) as CreatureCard;
 
-    const secretPlans = makeEnchantment('Secret Plans', { U: 1, G: 1 }, ['U', 'G'], [
-      {
-        kind: 'static',
-        scope: 'creaturesYouControl',
-        subtype: null,
-        filter: { faceDown: true },
-        modification: { kind: 'statBonus', power: 0, toughness: 1 },
-      },
-      {
-        kind: 'triggered',
-        condition: 'structured',
-        event: { kind: 'turnedFaceUp', subject: { controller: 'you', filter: {} } },
-        effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
-      },
-    ]);
+    const secretPlans = makeEnchantment(
+      'Secret Plans',
+      { U: 1, G: 1 },
+      ['U', 'G'],
+      [
+        {
+          kind: 'static',
+          scope: 'creaturesYouControl',
+          subtype: null,
+          filter: { faceDown: true },
+          modification: { kind: 'statBonus', power: 0, toughness: 1 },
+        },
+        {
+          kind: 'triggered',
+          condition: 'structured',
+          event: { kind: 'turnedFaceUp', subject: { controller: 'you', filter: {} } },
+          effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+        },
+      ],
+    );
 
     const whiteCardInHand = creature('White Card', 1, 1, { cost: { W: 1 } });
     const start = pos({
@@ -232,9 +233,12 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
   });
 
   it('Hardened Scales adds an extra +1/+1 counter and stacks with Hooded Hydra turn-face-up counters', () => {
-    const scales = makeEnchantment('Hardened Scales', { G: 1 }, ['G'], [
-      { kind: 'staticPlayerRule', players: 'controller', rule: 'extraPlusOneCounterOnCreatures' },
-    ]);
+    const scales = makeEnchantment(
+      'Hardened Scales',
+      { G: 1 },
+      ['G'],
+      [{ kind: 'staticPlayerRule', players: 'controller', rule: 'extraPlusOneCounterOnCreatures' }],
+    );
     const hydra = parseCard({
       kind: 'creature',
       id: nextId('ktk-hydra'),
@@ -257,10 +261,7 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
     }) as CreatureCard;
 
     const start = pos({
-      players: [
-        { battlefield: [scales], hand: [hydra] },
-        { battlefield: [SWAMP] },
-      ],
+      players: [{ battlefield: [scales], hand: [hydra] }, { battlefield: [SWAMP] }],
     });
     const handOid = handOidOf(start.state, 0, 'Hooded Hydra');
     const afterCast = resolveAll(
@@ -434,11 +435,10 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
         },
       ],
     });
-    const endHostilities = sorcery(
-      'End Hostilities',
-      [{ kind: 'destroyAllCreaturesAndAttached' }],
-      { generic: 3, W: 2 },
-    );
+    const endHostilities = sorcery('End Hostilities', [{ kind: 'destroyAllCreaturesAndAttached' }], {
+      generic: 3,
+      W: 2,
+    });
     const colorlessCreature = creature('Ornithopter Ally', 1, 1, { cost: { generic: 1 } });
 
     const start = pos({
@@ -598,10 +598,7 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
 
     const bear = creature('Silvercoat Lion', 2, 2, { cost: { generic: 1, W: 1 } });
     const start = pos({
-      players: [
-        { battlefield: [sarkhan, sorin, bear] },
-        { battlefield: [SWAMP] },
-      ],
+      players: [{ battlefield: [sarkhan, sorin, bear] }, { battlefield: [SWAMP] }],
     });
     const sarkhanOid = oidOf(start.state, 'Sarkhan, the Dragonspeaker');
     const sorinOid = oidOf(start.state, 'Sorin, Solemn Visitor');
@@ -664,10 +661,7 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
     });
 
     const start = pos({
-      players: [
-        { battlefield: [nexus] },
-        { battlefield: [SWAMP] },
-      ],
+      players: [{ battlefield: [nexus] }, { battlefield: [SWAMP] }],
     });
     const nexusOid = oidOf(start.state, "Ugin's Nexus");
     const moved = moveObject(beginTrace(start.state), nexusOid, 'graveyard');
@@ -710,10 +704,7 @@ describe('wave 20d KTK Limited kernel mechanics', () => {
     const wielder = creature('Big Wielder', 5, 5, { cost: { generic: 3, G: 1 } });
     const ally = creature('Small Ally', 2, 2, { cost: { generic: 1, W: 1 } });
     const start = pos({
-      players: [
-        { battlefield: [throne, wielder, ally] },
-        { battlefield: [SWAMP] },
-      ],
+      players: [{ battlefield: [throne, wielder, ally] }, { battlefield: [SWAMP] }],
     });
     const throneOid = oidOf(start.state, 'Dragon Throne of Tarkir');
     const wielderOid = oidOf(start.state, 'Big Wielder');

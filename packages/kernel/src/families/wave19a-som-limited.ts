@@ -28,9 +28,14 @@ import {
   untapObject,
 } from '../zones';
 
-function cardMatchesFilter(card: Card, cardTypes?: readonly CardKind[], excludeCardTypes?: readonly CardKind[]): boolean {
+function cardMatchesFilter(
+  card: Card,
+  cardTypes?: readonly CardKind[],
+  excludeCardTypes?: readonly CardKind[],
+): boolean {
   const types = printedCardTypes(card);
-  if (cardTypes !== undefined && cardTypes.length > 0 && !cardTypes.some((t) => types.includes(t))) return false;
+  if (cardTypes !== undefined && cardTypes.length > 0 && !cardTypes.some((t) => types.includes(t)))
+    return false;
   if (excludeCardTypes !== undefined && excludeCardTypes.some((t) => types.includes(t))) return false;
   return true;
 }
@@ -67,7 +72,15 @@ function reduceLifeDirect(trace: Trace, player: PlayerId, amount: number): Trace
   });
 }
 
-function dealNoncombatDamage(trace: Trace, sourceOid: ObjectId, controller: PlayerId, amount: number, recipient: { readonly kind: 'player'; readonly player: PlayerId } | { readonly kind: 'permanent'; readonly oid: ObjectId }): Trace {
+function dealNoncombatDamage(
+  trace: Trace,
+  sourceOid: ObjectId,
+  controller: PlayerId,
+  amount: number,
+  recipient:
+    | { readonly kind: 'player'; readonly player: PlayerId }
+    | { readonly kind: 'permanent'; readonly oid: ObjectId },
+): Trace {
   if (amount <= 0) return trace;
   const obj = tryObject(trace.state, sourceOid);
   return applyDamage(trace, [
@@ -89,11 +102,16 @@ function cardManaValue(card: Card): number {
   return card.kind === 'land' ? 0 : manaValue(card.manaCost);
 }
 
-function permanentTargetOid(target: { readonly kind: string; readonly oid?: ObjectId } | null): ObjectId | null {
+function permanentTargetOid(
+  target: { readonly kind: string; readonly oid?: ObjectId } | null,
+): ObjectId | null {
   return target?.kind === 'permanent' && target.oid !== undefined ? target.oid : null;
 }
 
-function playerTargetId(target: { readonly kind: string; readonly player?: PlayerId } | null, fallback: PlayerId): PlayerId {
+function playerTargetId(
+  target: { readonly kind: string; readonly player?: PlayerId } | null,
+  fallback: PlayerId,
+): PlayerId {
   return target?.kind === 'player' && target.player !== undefined ? target.player : fallback;
 }
 
@@ -186,7 +204,10 @@ export const wave19aSomLimitedExecution = {
           : effect.count;
       const attacking = ctx.trace.state.combat.attacks
         .map((a) => a.oid)
-        .filter((oid) => controllerOf(ctx.trace.state, oid) === targetPlayer && isCreatureObject(ctx.trace.state, oid))
+        .filter(
+          (oid) =>
+            controllerOf(ctx.trace.state, oid) === targetPlayer && isCreatureObject(ctx.trace.state, oid),
+        )
         .slice(0, needed);
       return attacking.reduce((cur, oid) => sacrificePermanent(cur, oid, targetPlayer), ctx.trace);
     },
@@ -208,7 +229,8 @@ export const wave19aSomLimitedExecution = {
   exileUntilNextEndStep: {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
-      const targetOid = effect.target.kind === 'selfCreature' ? ctx.sourceOid : permanentTargetOid(ctx.target);
+      const targetOid =
+        effect.target.kind === 'selfCreature' ? ctx.sourceOid : permanentTargetOid(ctx.target);
       if (targetOid === null) return ctx.trace;
       const targetObj = tryObject(ctx.trace.state, targetOid);
       if (targetObj?.zone !== 'battlefield') return ctx.trace;
@@ -239,7 +261,9 @@ export const wave19aSomLimitedExecution = {
       );
       if (candidate !== undefined) return moveObject(ctx.trace, candidate, 'hand');
       const self = tryObject(ctx.trace.state, ctx.sourceOid);
-      return self?.zone === 'battlefield' ? sacrificePermanent(ctx.trace, ctx.sourceOid, ctx.controller) : ctx.trace;
+      return self?.zone === 'battlefield'
+        ? sacrificePermanent(ctx.trace, ctx.sourceOid, ctx.controller)
+        : ctx.trace;
     },
   },
   sacrificeSelfUnlessDiscardCard: {
@@ -248,7 +272,9 @@ export const wave19aSomLimitedExecution = {
       const hand = ctx.trace.state.players[ctx.controller].hand;
       if (hand.length > 0) return moveObject(ctx.trace, hand[0]!, 'graveyard');
       const self = tryObject(ctx.trace.state, ctx.sourceOid);
-      return self?.zone === 'battlefield' ? sacrificePermanent(ctx.trace, ctx.sourceOid, ctx.controller) : ctx.trace;
+      return self?.zone === 'battlefield'
+        ? sacrificePermanent(ctx.trace, ctx.sourceOid, ctx.controller)
+        : ctx.trace;
     },
   },
   createTokensForEachAttachedEquipment: {
@@ -322,7 +348,13 @@ export const wave19aSomLimitedExecution = {
       let current = ctx.trace;
       while (paid < 10) {
         const plan = planPayment(current.state, ctx.controller, {
-          generic: 1, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false,
+          generic: 1,
+          W: 0,
+          U: 0,
+          B: 0,
+          R: 0,
+          G: 0,
+          hasX: false,
         });
         if (plan === null) break;
         current = executePayment(
@@ -409,7 +441,9 @@ export const wave19aSomLimitedExecution = {
         affects: objectFilter({ oids: [oid] }),
         enabledWhile: null,
         addKeywords: [],
-        addKeywordAbilities: [{ kind: 'protection', quality: { kind: 'cardType', cardType: effect.cardType } }],
+        addKeywordAbilities: [
+          { kind: 'protection', quality: { kind: 'cardType', cardType: effect.cardType } },
+        ],
         addAbilities: [],
         prohibitActivation: false,
         removeAll: false,
@@ -425,7 +459,10 @@ export const wave19aSomLimitedExecution = {
       const attacker = slots[0]?.kind === 'permanent' ? slots[0].oid : permanentTargetOid(ctx.target);
       const defender = slots[1]?.kind === 'permanent' ? slots[1].oid : null;
       if (attacker === null || defender === null) return ctx.trace;
-      if (!isCreatureObject(ctx.trace.state, attacker) || !hasKeyword(ctx.trace.state, defender, effect.keyword)) {
+      if (
+        !isCreatureObject(ctx.trace.state, attacker) ||
+        !hasKeyword(ctx.trace.state, defender, effect.keyword)
+      ) {
         return ctx.trace;
       }
       const power = characteristicsOf(ctx.trace.state, attacker).power;
@@ -565,12 +602,18 @@ export const wave19aSomLimitedExecution = {
       const mv = cardManaValue(topCard);
       let current = ctx.trace;
       if (mv > 0) {
-        current = dealNoncombatDamage(current, ctx.sourceOid, ctx.controller, mv, { kind: 'player', player: opp });
+        current = dealNoncombatDamage(current, ctx.sourceOid, ctx.controller, mv, {
+          kind: 'player',
+          player: opp,
+        });
         const oppCreatures = current.state.battlefield.filter(
           (oid) => controllerOf(current.state, oid) === opp && isCreatureObject(current.state, oid),
         );
         for (const oid of oppCreatures) {
-          current = dealNoncombatDamage(current, ctx.sourceOid, ctx.controller, mv, { kind: 'permanent', oid });
+          current = dealNoncombatDamage(current, ctx.sourceOid, ctx.controller, mv, {
+            kind: 'permanent',
+            oid,
+          });
         }
       }
       if (printedCardTypes(topCard).includes('land')) {
@@ -644,7 +687,12 @@ export const wave19aSomLimitedExecution = {
         const card = copiableCardOf(obj);
         const types = printedCardTypes(card);
         const isPermanent = types.some(
-          (t) => t === 'artifact' || t === 'creature' || t === 'enchantment' || t === 'land' || t === 'planeswalker',
+          (t) =>
+            t === 'artifact' ||
+            t === 'creature' ||
+            t === 'enchantment' ||
+            t === 'land' ||
+            t === 'planeswalker',
         );
         if (isPermanent && cardManaValue(card) <= x) {
           current = moveObject(current, oid, 'battlefield', { controller: ctx.controller });
@@ -739,7 +787,8 @@ export const wave19aSomLimitedExecution = {
     apply: (effect, ctx) => {
       const targetPlayer = playerTargetId(ctx.target, opponentOf(ctx.controller));
       const victims = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === targetPlayer && isCreatureObject(ctx.trace.state, oid),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === targetPlayer && isCreatureObject(ctx.trace.state, oid),
       );
       return victims.reduce(
         (cur, oid) => placeCounters(cur, oid, effect.counter, effect.count, ctx.controller),
@@ -764,7 +813,9 @@ export const wave19aSomLimitedExecution = {
     apply: (effect, ctx) => {
       const lands = (ctx.multiTarget ?? [])
         .map((t) => (t.kind === 'permanent' ? t.oid : null))
-        .filter((oid): oid is ObjectId => oid !== null && controllerOf(ctx.trace.state, oid) === ctx.controller);
+        .filter(
+          (oid): oid is ObjectId => oid !== null && controllerOf(ctx.trace.state, oid) === ctx.controller,
+        );
       let current = ctx.trace;
       for (const oid of lands) {
         current = placeCounters(current, oid, effect.counter, effect.count, ctx.controller);
@@ -856,7 +907,11 @@ export const wave19aSomLimitedExecution = {
       const candidate = ctx.trace.state.players[ctx.controller].hand.find((oid) => {
         const obj = tryObject(ctx.trace.state, oid);
         if (obj === undefined) return false;
-        return cardMatchesFilter(copiableCardOf(obj), effect.filter.cardTypes, effect.filter.excludeCardTypes);
+        return cardMatchesFilter(
+          copiableCardOf(obj),
+          effect.filter.cardTypes,
+          effect.filter.excludeCardTypes,
+        );
       });
       if (candidate === undefined) return ctx.trace;
       const moved = moveObject(ctx.trace, candidate, 'exile');
@@ -876,13 +931,19 @@ export const wave19aSomLimitedExecution = {
         }) ?? top[0]!;
       const moved = moveObject(ctx.trace, chosen, 'exile');
       const exiled = tryObject(moved.state, chosen);
-      let current = exiled?.zone === 'exile' ? withState(moved, putObject(moved.state, { ...exiled, faceDown: true })) : moved;
+      let current =
+        exiled?.zone === 'exile'
+          ? withState(moved, putObject(moved.state, { ...exiled, faceDown: true }))
+          : moved;
       const src = tryObject(current.state, ctx.sourceOid);
       current = linkExileToSource(current, ctx.sourceOid, src?.incarnation, [chosen]);
       const rest = top.filter((oid) => oid !== chosen);
       const seat = current.state.players[ctx.controller];
       const remainingLib = seat.library.filter((oid) => !rest.includes(oid));
-      return withState(current, updatePlayer(current.state, ctx.controller, (p) => ({ ...p, library: [...remainingLib, ...rest] })));
+      return withState(
+        current,
+        updatePlayer(current.state, ctx.controller, (p) => ({ ...p, library: [...remainingLib, ...rest] })),
+      );
     },
   },
   turnLinkedExileFaceUpPutIfCreature: {
@@ -1007,7 +1068,10 @@ export const wave19aSomLimitedExecution = {
       if (plan === null) return ctx.trace;
       const paid = executePayment(ctx.trace, ctx.controller, effect.manaCost, plan);
       const returned = moveObject(paid, targetOid, 'battlefield', { controller: ctx.controller });
-      if (tryObject(returned.state, ctx.sourceOid)?.zone === 'battlefield' && tryObject(returned.state, targetOid)?.zone === 'battlefield') {
+      if (
+        tryObject(returned.state, ctx.sourceOid)?.zone === 'battlefield' &&
+        tryObject(returned.state, targetOid)?.zone === 'battlefield'
+      ) {
         return attachEquipmentByEffect(returned, ctx.sourceOid, targetOid);
       }
       return returned;
@@ -1019,7 +1083,9 @@ export const wave19aSomLimitedExecution = {
       const oid = permanentTargetOid(ctx.target) ?? ctx.referentOid ?? null;
       if (oid === null) return ctx.trace;
       const obj = tryObject(ctx.trace.state, oid);
-      return obj?.zone === 'battlefield' ? sacrificePermanent(ctx.trace, oid, controllerOf(ctx.trace.state, oid)) : ctx.trace;
+      return obj?.zone === 'battlefield'
+        ? sacrificePermanent(ctx.trace, oid, controllerOf(ctx.trace.state, oid))
+        : ctx.trace;
     },
   },
   copySpellTargetingOnlySingleSubtype: {

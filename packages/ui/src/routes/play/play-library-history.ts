@@ -5,8 +5,10 @@
  * completely distinct from "Resume" (unfinished checkpoint/session save) and
  * "Replay identical deal" (explicit seeded replay).
  */
+import { formatJumpstartMashupLabel } from '../../lab/jumpstart';
 import type { Opponent } from './availability';
 import type { PlayLibraryEntry, PlayLibraryLaunchTarget, PlayLibraryMode } from './play-library-model';
+import { formatQuickEmblemSummary } from './quick-emblems';
 
 export const PLAY_LIBRARY_LAST_MATCHUP_KEY = 'mtg.playLibrary.lastMatchup.v1';
 
@@ -72,6 +74,7 @@ export function withLaunchSeed(
   const clean: Record<string, unknown> = { ...target };
   delete clean.seed;
   delete clean.replaySeed;
+  delete clean.newDraft;
   if (seed !== undefined) clean.seed = seed;
   if (replaySeed === true) clean.replaySeed = true;
   return clean as unknown as PlayLibraryLaunchTarget;
@@ -83,12 +86,18 @@ export function summarizeMatchupLaunch(
   opponent: Opponent,
 ): string {
   const vsLabel = opponent === 'lan' ? 'LAN' : 'Bot';
+  const emblemSummary =
+    'quickEmblems' in target && target.quickEmblems !== undefined && target.quickEmblems.length > 0
+      ? ` · ${formatQuickEmblemSummary(target.quickEmblems)}`
+      : '';
   if (
     entry.contents.kind === 'decklist' &&
     (target.kind === 'historical-match' ||
+      target.kind === 'learn-to-play' ||
       target.kind === 'native-constructed' ||
       target.kind === 'precon' ||
-      target.kind === 'printed-commander')
+      target.kind === 'printed-commander' ||
+      (target.kind === 'commander-1v1' && target.deckId !== undefined && target.opponentDeckId !== undefined))
   ) {
     const options = entry.contents.deckOptions ?? [];
     const yourName = options.find((deck) => deck.id === target.deckId)?.name ?? entry.contents.deckName;
@@ -96,9 +105,12 @@ export function summarizeMatchupLaunch(
       options.find((deck) => deck.id === target.opponentDeckId)?.name ??
       entry.contents.opponentDeckName ??
       'Opponent';
-    return `${yourName} vs ${theirName} · ${vsLabel}`;
+    return `${yourName} vs ${theirName} · ${vsLabel}${emblemSummary}`;
   }
-  return `${entry.mode} · ${vsLabel}`;
+  if (target.kind === 'jumpstart') {
+    return `${formatJumpstartMashupLabel(target.pack1Id, target.pack2Id)} · ${vsLabel}${emblemSummary}`;
+  }
+  return `${entry.mode} · ${vsLabel}${emblemSummary}`;
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {

@@ -19,7 +19,7 @@
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { exampleCard, parseCard } from '@mtg/dsl';
+import { basicLand, cyclingAbility, exampleCard, mana, parseCard } from '@mtg/dsl';
 import type { Card } from '@mtg/dsl';
 import type { Action, Choice, GameSession, GameState, ObjectId } from '@mtg/kernel';
 import {
@@ -39,8 +39,10 @@ import {
   castCancelLabel,
   castInspectLabel,
   castLabel,
+  pickerLabel,
   PlayView,
 } from '../../src/routes/play/PlayView';
+import { stepLabel } from '../../src/routes/play/step-panel';
 import type { SeatNames } from '../../src/routes/play/position';
 import { choiceText } from '../../src/routes/play/prompt';
 import { LEGAL_MOVES_LABEL } from '../../src/routes/play/rail';
@@ -811,6 +813,99 @@ describe('the plan is the kernel enumeration read one slot at a time', () => {
     );
     expect(index).toBeGreaterThanOrEqual(0);
     expect(onChoose).toHaveBeenCalledWith(index);
+  });
+
+  it('does not hijack a hand card with both castSpell and Cycling activateAbility, keeping both selectable', () => {
+    const forest = basicLand('Forest', 'SLC', 100);
+    const beneathTheSands = parseCard({
+      kind: 'sorcery',
+      id: 'slc-beneath-the-sands',
+      name: 'Beneath the Sands',
+      rarity: 'common',
+      set: { code: 'SLC', collectorNumber: 96 },
+      manaCost: mana({ generic: 2, G: 1 }),
+      colors: ['G'],
+      effects: [
+        {
+          kind: 'searchLibrary',
+          filter: { cardTypes: ['land'], supertypes: ['basic'] },
+          count: 1,
+          destination: 'battlefieldTapped',
+        },
+      ],
+      abilities: [cyclingAbility(mana({ generic: 2 }))],
+    });
+    const state = scenario({
+      hands: [[beneathTheSands], []],
+      libraries: [[forest], []],
+      battlefield: Array.from({ length: 3 }, () => ({ card: forest, controller: 0 as const })),
+    }).state;
+    const oid = handOid(state, 'Beneath the Sands');
+    const decision = pendingDecision(state)!;
+
+    // Both castSpell and activateAbility exist for the same hand card; castPlansFor must not hijack it.
+    expect(decision.options.some((option) => option.type === 'castSpell' && option.oid === oid)).toBe(true);
+    expect(decision.options.some((option) => option.type === 'activateAbility' && option.oid === oid)).toBe(
+      true,
+    );
+    expect(castPlansFor(state, decision).has(oid)).toBe(false);
+
+    // Tapping the hand card opens the multi-option picker with both Cast and Cycling {2}.
+    const session = seated(state);
+    const onChoose = vi.fn();
+    const view = render(h(PlayView, { session, viewer: VIEWER, names: NAMES, onChoose }));
+    clickCard(view.container, oid);
+    expect(castGroup('Beneath the Sands')).toBeNull();
+    const picker = screen.getByRole('group', { name: stepLabel('Beneath the Sands') });
+    const castButton = within(picker).getByRole('button', { name: 'Cast Beneath the Sands' });
+    const cycleButton = within(picker).getByRole('button', { name: /Activate Cycling \{2\}/ });
+    expect(castButton).toBeDefined();
+    expect(cycleButton).toBeDefined();
+
+    // Selecting Cycling {2} confirms with the Cycling label and submits activateAbility.
+    fireEvent.click(cycleButton);
+    expect(onChoose).not.toHaveBeenCalled();
+    const confirmCycle = within(picker).getByRole('button', { name: /Activate Cycling \{2\}/ });
+    expect(within(picker).queryByRole('button', { name: 'Cast Beneath the Sands' })).toBeNull();
+    fireEvent.click(confirmCycle);
+    const cycleIndex = session.pending?.options.findIndex(
+      (option) => option.type === 'activateAbility' && option.oid === oid,
+    );
+    expect(cycleIndex).toBeGreaterThanOrEqual(0);
+    expect(onChoose).toHaveBeenCalledWith(cycleIndex);
+
+    // Reopening and selecting Cast submits castSpell.
+    cleanup();
+    const onChooseCast = vi.fn();
+    const castView = render(
+      h(PlayView, { session: seated(state), viewer: VIEWER, names: NAMES, onChoose: onChooseCast }),
+    );
+    clickCard(castView.container, oid);
+    const castPicker = screen.getByRole('group', { name: stepLabel('Beneath the Sands') });
+    fireEvent.click(within(castPicker).getByRole('button', { name: 'Cast Beneath the Sands' }));
+    fireEvent.click(within(castPicker).getByRole('button', { name: 'Cast Beneath the Sands' }));
+    const castIndex = session.pending?.options.findIndex(
+      (option) => option.type === 'castSpell' && option.oid === oid,
+    );
+    expect(castIndex).toBeGreaterThanOrEqual(0);
+    expect(onChooseCast).toHaveBeenCalledWith(castIndex);
+
+    // With only {2} open, only Cycling is legal and opens in the card picker.
+    cleanup();
+    const cycleOnlyState = scenario({
+      hands: [[beneathTheSands], []],
+      libraries: [[forest], []],
+      battlefield: Array.from({ length: 2 }, () => ({ card: forest, controller: 0 as const })),
+    }).state;
+    const cycleOnlySession = seated(cycleOnlyState);
+    const onCycleOnly = vi.fn();
+    const cycleOnlyView = render(
+      h(PlayView, { session: cycleOnlySession, viewer: VIEWER, names: NAMES, onChoose: onCycleOnly }),
+    );
+    clickCard(cycleOnlyView.container, handOid(cycleOnlyState, 'Beneath the Sands'));
+    const movesPicker = screen.getByRole('group', { name: pickerLabel('Beneath the Sands') });
+    fireEvent.click(within(movesPicker).getByRole('button', { name: /Activate Cycling \{2\}/ }));
+    expect(onCycleOnly).toHaveBeenCalledTimes(1);
   });
 
   it('offers a staged cast for exactly the cards the kernel enumerated a cast for', () => {

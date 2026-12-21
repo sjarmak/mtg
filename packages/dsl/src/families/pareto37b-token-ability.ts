@@ -31,7 +31,7 @@
  */
 import { z } from 'zod';
 import { CardFilterSchema } from '../card-filter';
-import { CounterKindSchema } from '../counters';
+import { COUNTER_DECLARATIONS, CounterKindSchema } from '../counters';
 import { formatManaCost, ManaCostSchema } from '../mana';
 import { TargetSpecSchema } from '../targets';
 import { numberWord } from '../text-util';
@@ -873,31 +873,73 @@ export const pareto37bActivatedCombatAndEvolutionDeclaration = defineEffectKind(
   },
   listings: { targetCount: true },
   capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
-  render: (effect) => {
+  render: (effect, ctx) => {
+    const targetText = effect.target !== undefined ? ctx.who(effect.target) : 'target creature';
+    const capTarget = `${targetText[0]!.toUpperCase()}${targetText.slice(1)}`;
     if (effect.mode === 'opponentsBlockIfAbleAndYouChoose') {
-      return 'Creatures your opponents control block this turn if able, and you choose how those creatures block';
+      return 'Creatures your opponents control block this turn if able, and you choose how those creatures block.';
     }
     if (effect.mode === 'untapAttackersGrantKeywordsExtraCombat') {
-      return 'Untap all attacking creatures. They gain trample, lifelink, and haste until end of turn. After this phase, there is an additional combat phase';
+      return 'Untap all attacking creatures. They gain trample, lifelink, and haste until end of turn. After this phase, there is an additional combat phase.';
     }
     if (effect.mode === 'forceAttackOrDestroyAtEndStep') {
-      return "Target creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn";
+      return `${capTarget} attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn.`;
     }
     if (effect.mode === 'evolveCreature') {
       const pt =
         effect.basePower !== undefined && effect.baseToughness !== undefined
-          ? ` with base power and toughness ${effect.basePower}/${effect.baseToughness}`
+          ? ` with base power and toughness ${String(effect.basePower)}/${String(effect.baseToughness)}`
           : '';
       const subs = effect.setSubtypes ? effect.setSubtypes.join(' ') : 'creature';
-      return `This creature becomes a ${subs}${pt}`;
+      return `This creature becomes a ${subs}${pt}.`;
     }
     if (effect.mode === 'copySpellOrAbility') {
-      return 'Copy target spell or ability. You may choose new targets for the copy';
+      return 'Copy target spell or ability. You may choose new targets for the copy.';
     }
     if (effect.mode === 'counterSpellUnlessX') {
       return effect.counterFilter === 'unlessPayX'
-        ? 'Counter target spell unless its controller pays {X}'
-        : 'Counter target spell';
+        ? 'Counter target spell unless its controller pays {X}.'
+        : 'Counter target spell.';
+    }
+    if (effect.mode === 'flipCoinCombatOrPhase') {
+      if (effect.coinFlipKind === 'destroyChosenTarget') {
+        return `Flip a coin. If you win the flip, destroy ${targetText}.`;
+      }
+      if (effect.coinFlipKind === 'drawOrCounterOwnArtifact') {
+        return 'Flip a coin. If you win the flip, draw a card. If you lose the flip, counter target artifact spell you control.';
+      }
+      return 'Flip a coin. If you win the flip, this creature phases out. If you lose the flip, sacrifice it.';
+    }
+    if (effect.mode === 'switchBlockersOrCombatDamage') {
+      return 'Switch combat damage or blockers among attacking and blocking creatures this combat.';
+    }
+    if (effect.mode === 'animateLandsOrSetSubtypePt') {
+      const pt = `${String(effect.basePower ?? 1)}/${String(effect.baseToughness ?? 1)}`;
+      return effect.combatScope === 'targetLands'
+        ? `Target lands become ${pt} creatures until end of turn.`
+        : `${effect.subtype ?? 'Creature'}s you control have base power and toughness ${pt} until end of turn.`;
+    }
+    if (effect.mode === 'untilEotTriggeredGrant' && effect.grantQuotedAbility !== undefined) {
+      const grantMap: Record<NonNullable<typeof effect.grantQuotedAbility>, string> = {
+        cantBeBlocked: `${capTarget} can't be blocked this turn.`,
+        otherCreaturesIndestructible: 'Other creatures you control gain indestructible until end of turn.',
+        combatDamageDraw: `Until end of turn, ${targetText} gains "Whenever this creature deals combat damage to a player, draw a card."`,
+        combatDamageDrawTwo: `Until end of turn, ${targetText} gains "Whenever this creature deals combat damage to a player, draw two cards."`,
+        combatDamageImpulse: `Until end of turn, ${targetText} gains "Whenever this creature deals combat damage to a player, exile the top card of your library. You may play it this turn."`,
+        combatDamageRingOrLose: `Until end of turn, ${targetText} gains "Whenever this creature deals combat damage to a player, the Ring tempts you."`,
+        tapSurveil2: `Until end of turn, ${targetText} gains "{T}: Surveil 2."`,
+        playLandsFromGyAndExtraLand:
+          'You may play lands from your graveyard and play an additional land this turn.',
+        castBlackSpellPlusOneCounter:
+          'Until end of turn, whenever you cast a black spell, put a +1/+1 counter on this creature.',
+        subtypeCombatDamageHalfLife: `Until end of turn, whenever a ${effect.subtype ?? 'creature'} you control deals combat damage to a player, that player loses half their life, rounded up.`,
+        controlledCombatDamageDraw:
+          'Until end of turn, whenever a creature you control deals combat damage to a player, draw a card.',
+        damageCreatureDestroy: `Until end of turn, whenever ${targetText} deals damage to a creature, destroy that creature.`,
+        taxAttackOrBlockPerSubtype: `Until end of turn, creatures can't attack or block unless their controller pays {1} for each ${effect.subtype ?? 'creature'} you control.`,
+        removeCounterRegenerate: `Until end of turn, ${targetText} gains "Remove a +1/+1 counter from this creature: Regenerate it."`,
+      };
+      return grantMap[effect.grantQuotedAbility];
     }
     const parts: string[] = [];
     if (effect.powerDelta !== undefined || effect.toughnessDelta !== undefined) {
@@ -906,12 +948,24 @@ export const pareto37bActivatedCombatAndEvolutionDeclaration = defineEffectKind(
     if (effect.keywords && effect.keywords.length > 0) {
       parts.push(`gains ${formatGrantableKeywords(effect.keywords)}`);
     }
+    if (effect.loseKeywords && effect.loseKeywords.length > 0) {
+      parts.push(`loses ${effect.loseKeywords.join(' and ')}`);
+    }
+    if (effect.chooseKeyword && effect.chooseKeyword.length > 0) {
+      parts.push(`gains your choice of ${effect.chooseKeyword.join(', ')}`);
+    }
     if (effect.grantBanding) parts.push('gains banding');
+    if (effect.grantLandwalk !== undefined) parts.push('gains landwalk');
     if (effect.cantBlock) parts.push("can't block");
     if (effect.cantBeBlocked) parts.push("can't be blocked");
-    return parts.length > 0
-      ? `Target creature ${parts.join(' and ')} until end of turn`
-      : 'Modify combat state';
+    if (effect.cantBeBlockedExceptFlyingOrReach) {
+      parts.push("can't be blocked except by creatures with flying or reach");
+    }
+    if (effect.becomesBlocked) parts.push('becomes blocked');
+    if (effect.regenerateSelf) parts.push('regenerates');
+    const subject = effect.combatScope === 'self' ? 'This creature' : capTarget;
+    const dur = effect.duration === 'indefinite' ? '' : ' until end of turn';
+    return parts.length > 0 ? `${subject} ${parts.join(' and ')}${dur}.` : `${subject} gets +0/+0${dur}.`;
   },
 });
 
@@ -1117,32 +1171,149 @@ export const pareto37bActivatedZoneAndResourceDeclaration = defineEffectKind({
   },
   listings: { targetCount: true },
   capability: { harmfulness: 'beneficial', targetScoring: 'zero' },
-  render: (effect) => {
-    if (effect.mode === 'searchNamedOrFilteredToBfOrHand') {
-      if (effect.searchCardName) {
-        return `Search your library for a card named ${effect.searchCardName}, put it onto the battlefield, then shuffle`;
+  render: (effect, ctx) => {
+    const targetText = effect.target !== undefined ? ctx.who(effect.target) : 'target permanent';
+    const amt = effect.amount ?? 1;
+    const cName = COUNTER_DECLARATIONS[effect.counter ?? 'plusOnePlusOne'].printName;
+    switch (effect.mode) {
+      case 'searchNamedOrFilteredToBfOrHand': {
+        if (effect.searchCardName) {
+          return `Search your library for a card named ${effect.searchCardName}, put it onto the battlefield, then shuffle.`;
+        }
+        const what = effect.searchSubtype ?? effect.searchCardType ?? 'card';
+        const dest = effect.searchDestination === 'hand' ? 'into your hand' : 'onto the battlefield';
+        return `Search your library for ${withArticle(what)} card, put it ${dest}, then shuffle.`;
       }
-      const what = effect.searchSubtype ?? effect.searchCardType ?? 'card';
-      return `Search your library for ${withArticle(what)} card, put it into ${effect.searchDestination === 'hand' ? 'your hand' : 'the battlefield'}, then shuffle`;
-    }
-    if (effect.mode === 'martyrRevealXPayoff') {
-      if (effect.martyrKind === 'gainThreeXLife') return 'You gain three times X life';
-      if (effect.martyrKind === 'dealXDamageNonFlyers') {
-        return 'This creature deals X damage to each creature without flying';
+      case 'martyrRevealXPayoff':
+        if (effect.martyrKind === 'gainThreeXLife') return 'You gain three times X life.';
+        if (effect.martyrKind === 'dealXDamageNonFlyers') {
+          return 'This creature deals X damage to each creature without flying.';
+        }
+        if (effect.martyrKind === 'pumpTargetXX') return 'Target creature gets +X/+X until end of turn.';
+        return 'Exile up to X target cards from a single graveyard.';
+      case 'keeperOpponentComparison': {
+        switch (effect.keeperKind) {
+          case 'handPlusTwoDraw':
+            return 'Choose target opponent who has at least two more cards in hand than you. Draw a card.';
+          case 'gyMinusTwoDestroyNonblack':
+            return 'Choose target opponent who has at least two fewer creature cards in their graveyard than you. Destroy target nonblack creature.';
+          case 'moreLifeGain3':
+            return 'Choose target opponent who has more life than you. You gain 3 life.';
+          case 'moreLifeDeal2':
+            return 'Choose target opponent who has more life than you. This creature deals 2 damage to that player.';
+          case 'moreCreaturesBeast':
+          default:
+            return 'Choose target opponent who controls more creatures than you. Create a 2/2 green Beast creature token.';
+        }
       }
-      if (effect.martyrKind === 'pumpTargetXX') return 'Target creature gets +X/+X until end of turn';
-      return 'Exile up to X target cards from a single graveyard';
+      case 'drawLootOrSurveil': {
+        const cards = amt === 1 ? 'a card' : `${numberWord(amt)} cards`;
+        if (effect.drawOp === 'loot') return `Draw ${cards}, then discard ${cards}.`;
+        if (effect.drawOp === 'discardThenDraw') return `Discard ${cards}, then draw ${cards}.`;
+        if (effect.drawOp === 'surveilOrDrawIfCommanders')
+          return 'Surveil 1, or draw a card if you control a commander.';
+        if (effect.drawOp === 'getTicketCounter') return 'You get {TK}.';
+        if (effect.drawOp === 'lookAtFaceDownCreatures') return 'Look at target face-down creature.';
+        return `Draw ${cards}.`;
+      }
+      case 'reanimateOrGraveyardReturn': {
+        if (effect.reanimateOp === 'putTargetSubtypeGyBottom') {
+          return `Put ${targetText} on the bottom of its owner's library.`;
+        }
+        if (effect.reanimateOp === 'returnAuraAttachedToSelf') {
+          return 'Return target Aura card from your graveyard to the battlefield attached to this permanent.';
+        }
+        if (
+          effect.reanimateOp === 'returnSelfFromGyWithFinality' ||
+          effect.reanimateOp === 'returnSelfFromGyWithAuraOrExile' ||
+          effect.reanimateOp === 'returnSelfFromGyOrExileTapped'
+        ) {
+          return 'Return this card from your graveyard to the battlefield.';
+        }
+        return `Return ${targetText} to the battlefield.`;
+      }
+      case 'grantCastFromGraveyardOrOutside': {
+        if (effect.castGrantOp === 'playBasicPlainsFromOutside') {
+          return 'You may play a basic Plains card you own from outside the game this turn.';
+        }
+        return 'You may cast target card from your graveyard this turn.';
+      }
+      case 'putFromHandOrTopOntoBattlefield': {
+        if (effect.handTopOp === 'lookTop4CastSpellFree') {
+          return 'Look at the top four cards of your library. You may cast a spell from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.';
+        }
+        return 'You may put a card from your hand onto the battlefield.';
+      }
+      case 'exileBlinkOrSuspend': {
+        if (effect.exileOp === 'addOrRemoveTimeCounter') {
+          return 'Put a time counter on target suspended card or remove a time counter from it.';
+        }
+        if (effect.exileOp === 'exileUpToTwoGyCards') {
+          return 'Exile up to two target cards from graveyards.';
+        }
+        if (effect.exileOp === 'exileTopPowerPlayThisTurn') {
+          return "Exile the top X cards of your library, where X is this creature's power. You may play them this turn.";
+        }
+        return `Exile ${targetText}.`;
+      }
+      case 'counterMoveOrModify': {
+        switch (effect.counterOp) {
+          case 'putCountersOnSelf':
+            return `Put ${amt === 1 ? `${withArticle(cName)} counter` : `${numberWord(amt)} ${cName} counters`} on this permanent.`;
+          case 'doubleCountersOnTarget':
+            return `Double the number of ${cName} counters on ${targetText}.`;
+          case 'tapAndStunTarget':
+            return `Tap ${targetText} and put a stun counter on it.`;
+          case 'tapTarget':
+            return `Tap ${targetText}.`;
+          case 'untapTarget':
+            return `Untap ${targetText}.`;
+          case 'transformTargetIncubator':
+            return 'Transform target Incubator token.';
+          case 'putCounterOnEachOtherSubtype':
+            return `Put ${withArticle(cName)} counter on each other ${effect.subtype ?? 'creature'} you control.`;
+          default:
+            return `Put ${amt === 1 ? `${withArticle(cName)} counter` : `${numberWord(amt)} ${cName} counters`} on ${targetText}.`;
+        }
+      }
+      case 'damageDrainDestroyOrPrevent': {
+        switch (effect.actionOp) {
+          case 'dealDamageEachOpponent':
+            return `This permanent deals ${String(amt)} damage to each opponent.`;
+          case 'destroyTargetNonblackNoRegen':
+            return "Destroy target nonblack creature. It can't be regenerated.";
+          case 'destroyTargetNoRegen':
+            return `Destroy ${targetText}. It can't be regenerated.`;
+          case 'destroyAllExceptUpToTwo':
+            return 'Choose up to two target permanents. Destroy all other permanents.';
+          case 'bounceTarget':
+            return `Return ${targetText} to its owner's hand.`;
+          case 'fightTargetExileIfDies':
+            return `This creature fights ${targetText}. If that creature would die this turn, exile it instead.`;
+          case 'gainLife':
+            return `You gain ${String(amt)} life.`;
+          case 'preventNextDamage':
+          case 'preventNextDamageFromChosenSource':
+            return `Prevent the next ${String(amt)} damage that would be dealt this turn.`;
+          case 'takeExtraTurn':
+            return 'Take an extra turn after this one.';
+          case 'winGame':
+            return 'You win the game.';
+          case 'exileCardAndIncubate':
+            return `Exile ${targetText}, then incubate ${String(amt)}.`;
+          default:
+            return `This permanent deals ${String(amt)} damage to ${targetText}.`;
+        }
+      }
+      case 'manaAbilityExtended': {
+        if (effect.manaOp === 'addTwoAnyCombo') return 'Add two mana in any combination of colors.';
+        if (effect.manaOp === 'addXAnyCombo') return 'Add X mana in any combination of colors.';
+        if (effect.manaOp === 'landsTapForChosenColorThisTurn') {
+          return 'Choose a color. Lands you control tap for mana of the chosen color this turn.';
+        }
+        return 'Add one mana of any color.';
+      }
     }
-    if (effect.mode === 'manaAbilityExtended') {
-      return 'Add mana';
-    }
-    if (effect.mode === 'drawLootOrSurveil') {
-      return `Draw ${effect.amount === 1 || effect.amount === undefined ? 'a card' : `${numberWord(effect.amount)} cards`}`;
-    }
-    if (effect.mode === 'reanimateOrGraveyardReturn') {
-      return 'Return target card from your graveyard to the battlefield';
-    }
-    return 'Resolve activated zone or resource effect';
   },
 });
 

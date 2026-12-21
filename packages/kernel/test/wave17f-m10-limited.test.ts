@@ -243,7 +243,9 @@ describe('Wave 17F kernel mechanics', () => {
         { card: loneElf, controller: 1 },
       ],
     }).state;
-    const oids = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.kind === 'creature');
+    const oids = state.battlefield.filter(
+      (oid) => lookupObject(state.objects, oid)?.card.kind === 'creature',
+    );
     const goblins = oids.filter((oid) => hasSubtype(state, oid, 'Goblin'));
     const elf = oids.find((oid) => hasSubtype(state, oid, 'Elf'))!;
     for (const goblin of goblins) {
@@ -312,12 +314,16 @@ describe('Wave 17F kernel mechanics', () => {
     const fromBf = moveObject(base, bfOid, 'graveyard');
     expect(fromBf.state.players[0].graveyard).toEqual([]);
     expect(fromBf.state.players[0].library).toContain(bfOid);
-    expect(fromBf.events.some((event) => event.type === 'handRevealed' && event.oids.includes(bfOid))).toBe(true);
+    expect(fromBf.events.some((event) => event.type === 'handRevealed' && event.oids.includes(bfOid))).toBe(
+      true,
+    );
 
     const fromHand = moveObject(base, handOid, 'graveyard');
     expect(fromHand.state.players[0].graveyard).toEqual([]);
     expect(fromHand.state.players[0].library).toContain(handOid);
-    expect(fromHand.events.some((event) => event.type === 'handRevealed' && event.oids.includes(handOid))).toBe(true);
+    expect(
+      fromHand.events.some((event) => event.type === 'handRevealed' && event.oids.includes(handOid)),
+    ).toBe(true);
   });
 
   it('Convincing Mirage prompts for a basic land type and converts enchanted land per CR 305.7', () => {
@@ -377,7 +383,9 @@ describe('Wave 17F kernel mechanics', () => {
       targets: [null],
     });
     const resolved = resolveTop(cast);
-    const bfNames = resolved.state.battlefield.map((oid) => lookupObject(resolved.state.objects, oid)?.card.name);
+    const bfNames = resolved.state.battlefield.map(
+      (oid) => lookupObject(resolved.state.objects, oid)?.card.name,
+    );
     expect(bfNames).toContain('Test Relic');
     expect(bfNames).toContain('Telepathy');
     expect(bfNames).not.toContain('Lonely Aura');
@@ -410,7 +418,9 @@ describe('Wave 17F kernel mechanics', () => {
       targets: [{ kind: 'permanent', oid: targetOid }],
     });
     const resolved = resolveTop(cast);
-    const oppBfNames = resolved.state.battlefield.map((oid) => lookupObject(resolved.state.objects, oid)?.card.name);
+    const oppBfNames = resolved.state.battlefield.map(
+      (oid) => lookupObject(resolved.state.objects, oid)?.card.name,
+    );
     expect(oppBfNames).not.toContain('Target Bear');
     expect(oppBfNames).toContain('Polymorphed Giant');
   });

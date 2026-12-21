@@ -664,7 +664,221 @@ export const pareto27aModalRemovalFamily = [
         z.strictObject({ kind: z.literal('blinkSelfTapped') }),
       ]),
     }),
-    render: (effect) => `Execute modal choice action (${effect.action.kind}).`,
+    render: (effect, ctx) => {
+      const targetText = ctx.who(effect.target);
+      const a = effect.action;
+      switch (a.kind) {
+        case 'blastOfGenius':
+          return `Choose ${targetText}. Draw ${numberWord(a.drawCount)} cards, then discard a card. ${ctx.cardName} deals damage equal to the discarded card's mana value to that permanent or player.`;
+        case 'drawDifferenceIfOpponentHasMoreCards':
+          return 'Choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference.';
+        case 'grantPersistUntilEndOfTurn':
+          return `Choose ${targetText}. Each of those creatures gains persist until end of turn.`;
+        case 'multikickerTargetsX':
+          return a.payload === 'damage'
+            ? `Choose ${targetText}, then choose another target for each time this spell was kicked. ${ctx.cardName} deals X damage to each of them.`
+            : `Choose ${targetText}, then choose another target creature for each time this spell was kicked. Put X +1/+1 counters on each of them.`;
+        case 'conditionalFight':
+          return "Choose target creature you control and target creature you don't control. They fight each other.";
+        case 'bounceTwoDifferentControllers':
+          return "Choose two target creatures controlled by different players. Return those creatures to their owners' hands.";
+        case 'sameControllerTwoCreatures':
+          return a.variant === 'sacrificeOne'
+            ? 'Choose two target creatures controlled by the same player. That player sacrifices one of them.'
+            : a.variant === 'sacrificeOneBounceOther'
+              ? "Choose two target creatures controlled by the same player. That player sacrifices one of them and returns the other to its owner's hand."
+              : "Choose two target creatures controlled by the same player. This spell deals 5 damage to one of them and the other can't block this turn.";
+        case 'splitTheParty':
+          return "Choose target player. Return half the creatures that player controls, rounded up, to their owners' hands.";
+        case 'surviveOneDestroyRest':
+          return a.variant === 'fortunateFew'
+            ? "Choose a nonland permanent you don't control, then each other player chooses a nonland permanent they don't control that hasn't been chosen this way. Destroy all other nonland permanents."
+            : 'Choose a creature at random, then destroy the rest.';
+        case 'destroyLessPowerThanTarget':
+          return 'Choose target creature you control. Destroy all other creatures with lesser power.';
+        case 'destroyEqualToughnessTargets':
+          return 'Choose any number of target creatures with equal toughness. Destroy them.';
+        case 'destroyOneOfTargetsAtRandom':
+          return 'Choose three target nonland permanents. Destroy one of them at random.';
+        case 'delayedDeathReturn':
+          return a.variant === 'reincarnation'
+            ? "Choose target creature. When that creature dies this turn, return a creature card from its owner's graveyard to the battlefield under the control of that creature's owner."
+            : a.variant === 'togetherForever'
+              ? "Choose target creature with a counter on it. When it dies this turn, return it to its owner's hand."
+              : 'Choose target creature. When it dies this turn, search your library for a creature card with lesser mana value, put it onto the battlefield tapped, then shuffle.';
+        case 'putOnTopOrBottomOfLibrary':
+          return `Choose ${targetText}. Its owner puts it on their choice of the top or bottom of their library.${a.topDamage !== undefined && a.topDamage > 0 ? ` If it's put on top, ${ctx.cardName} deals ${String(a.topDamage)} damage to its owner.` : ''}`;
+        case 'energyPayTarget': {
+          const syms = '{E}'.repeat(a.energyGain);
+          if (a.effect === 'counterUnlessPayPerEnergy') {
+            return `Choose ${targetText}. You get ${syms}, then you may pay any amount of {E}. Counter that spell unless its controller pays {1} for each {E} paid this way.`;
+          }
+          if (a.effect === 'reanimateExactMv') {
+            return `Choose ${targetText}. You get ${syms}, then you may pay {E} equal to its mana value. If you do, return it to the battlefield.`;
+          }
+          return `Choose ${targetText}. You get ${syms}, then you may pay any amount of {E}. ${ctx.cardName} deals that much damage to that permanent.`;
+        }
+        case 'millThenTargetPayoff':
+          if (a.payoff === 'plusOnePerCreatureInGraveyard') {
+            return `Mill ${numberWord(a.millCount)} cards. Put a +1/+1 counter on ${targetText} for each creature card in your graveyard.`;
+          }
+          if (a.payoff === 'plusOnePerCreatureMilled') {
+            return `Mill ${numberWord(a.millCount)} cards. Put a +1/+1 counter on ${targetText} for each creature card milled this way.`;
+          }
+          if (a.payoff === 'destroyIfMvAtMostGraveyard') {
+            return `Mill ${numberWord(a.millCount)} cards. Destroy ${targetText} if its mana value is less than or equal to the number of cards in your graveyard.`;
+          }
+          return `Surveil ${String(a.millCount)}. Counter ${targetText} unless its controller pays {1} for each card in your graveyard.`;
+        case 'revealTopDamageOrPump':
+          return a.variant === 'judgeUnworthy'
+            ? `Choose ${targetText}. Scry 3, then reveal the top card of your library. ${ctx.cardName} deals damage equal to that card's mana value to that creature.`
+            : `Choose ${targetText}. Reveal cards from the top of your library until you reveal a nonland card. That creature gets +X/-X until end of turn, where X is that card's mana value.`;
+        case 'returnGraveyardPutThisTurn': {
+          const dest =
+            a.destination === 'hand'
+              ? 'to your hand'
+              : a.destination === 'battlefieldTapped'
+                ? 'to the battlefield tapped'
+                : 'to the battlefield';
+          return `Return ${targetText} put into a graveyard from the battlefield this turn ${dest}.${a.drawPerOpponent === true ? ' Draw a card for each opponent.' : ''}`;
+        }
+        case 'cosmicRebirth':
+          return `Choose ${targetText}. If it has mana value ${String(a.maxMvForBattlefield)} or less, you may put it onto the battlefield. If you don't put it onto the battlefield, put it into your hand.`;
+        case 'commandTheDreadhorde':
+          return `Choose any number of target creature and/or planeswalker cards in graveyards. ${ctx.cardName} deals damage to you equal to the total mana value of those cards. Put them onto the battlefield under your control.`;
+        case 'offeringPair':
+          if (a.variant === 'sylvan') {
+            return 'Choose an opponent. You and that player each create an X/X green Treefolk creature token and X 1/1 green Elf Warrior creature tokens.';
+          }
+          if (a.variant === 'benevolent') {
+            return 'Choose an opponent. You and that player each create three 1/1 white Spirit creature tokens with flying, then each gain 2 life for each creature they control.';
+          }
+          if (a.variant === 'infernal') {
+            return 'Choose an opponent. You and that player each sacrifice X creatures and draw X cards.';
+          }
+          return 'Choose an opponent. You and that player each draw three cards and untap all nonland permanents they control.';
+        case 'choosePlayerAddMana':
+          return `Choose a player. That player adds ${numberWord(a.amount)} mana of any color they choose.`;
+        case 'turnabout':
+          return 'Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped permanents of that type that player controls.';
+        case 'tribalPackDealsPowerDamage':
+          return `Each ${a.subtypes.join(' and ')} you control deals damage equal to its power to ${targetText}.`;
+        case 'createTokensEqualToTargetControlledCount': {
+          const colorWord = COLOR_WORDS[a.tokenColor];
+          return `Create a number of ${String(a.tokenPower)}/${String(a.tokenToughness)} ${colorWord} ${a.tokenSubtypes.join(' ')} creature tokens equal to the number of ${a.countKind}s ${targetText} controls.`;
+        }
+        case 'willowduskCounters':
+          return `Put a number of +1/+1 counters on ${targetText} equal to the amount of life you gained or lost this turn.`;
+        case 'schemingSymmetry':
+          return 'Choose two target players. Each of them searches their library for a card, then shuffles and puts that card on top.';
+        case 'hauntTheNetwork':
+          return 'Create two 1/1 colorless Thopter artifact creature tokens with flying. Target player loses X life and you gain X life, where X is the number of artifacts you control.';
+        case 'fallOfKroog':
+          return 'Destroy target land. Create a tapped Powerstone token.';
+        case 'riftsweeper':
+          return 'Choose target face-up exiled card. Its owner shuffles it into their library.';
+        case 'livingLibrary':
+          return 'Choose a card type. Reveal cards from the top of your library until you reveal a card of that type, put it into your hand, and put the rest on the bottom of your library in a random order.';
+        case 'expelTheUnworthy':
+          return `Exile ${targetText}.`;
+        case 'eaglesBounceAndDelayedTokens':
+          return "Return target creature to its owner's hand. At the beginning of the next end step, create two 1/1 white Bird creature tokens with flying.";
+        case 'tapAndConditionalStunOrFreeze':
+          return a.variant === 'celestialRegulator'
+            ? 'Choose target creature or planeswalker. Tap it. If you control a creature with a counter on it, put a stun counter on that permanent.'
+            : "Tap target creature. It doesn't untap during its controller's next untap step.";
+        case 'thoughtStalkerDiscard':
+          return 'Target opponent discards a card. If an opponent lost life this turn, instead look at their hand and choose a nonland card from it; that player discards that card.';
+        case 'reptilianRecruiterSteal':
+          return `Gain control of ${targetText} until end of turn. Untap it. It gains haste until end of turn.`;
+        case 'glamerGifterSetPt':
+          return `Choose ${targetText}. Until end of turn, it has base power and toughness 4/4.`;
+        case 'showstoppingSurprise':
+          return 'Choose target creature you control. Turn it face up if it is face down. Then it deals damage equal to its power to each other creature.';
+        case 'sewersOfEstark':
+          return "Choose target creature. If it's attacking, it can't be blocked this turn. If it's blocking, prevent all combat damage that would be dealt this combat by it and each creature it's blocking.";
+        case 'boreasCharger':
+          return 'Choose an opponent who controls more lands than you. Search your library for a number of Plains cards up to the difference, reveal them, put one onto the battlefield tapped and the rest into your hand, then shuffle.';
+        case 'elsewhereFlask':
+          return 'Choose a basic land type. Each land you control becomes that type until end of turn.';
+        case 'putShieldCounter':
+          return 'Put a shield counter on a creature you control.';
+        case 'goadTargetCreature':
+          return `Goad ${targetText}.`;
+        case 'putLandFromHandOntoBattlefieldTapped':
+          return 'You may put a land card from your hand onto the battlefield tapped.';
+        case 'moveAllCountersBetweenTwoTargets':
+          return 'Move all counters from one target permanent onto another target permanent.';
+        case 'removeAllCountersDrawForEach':
+          return `Remove all counters from ${targetText}. Draw a card for each counter removed this way.`;
+        case 'wheelMayDiscardDrawFive':
+          return 'Each player may discard their hand and draw five cards.';
+        case 'grantFlashbackToGraveyardInstantsSorceries':
+          return 'Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.';
+        case 'opponentChoosesCreatureYouGainControl':
+          return 'Target opponent chooses a creature they control. You gain control of that creature.';
+        case 'doubleCountersOnTargetOrSelf':
+          return `Double the number of counters on ${targetText}.`;
+        case 'returnPermanentCardFromGraveyardToHandOrTop':
+          return a.toTop === true
+            ? `Put ${targetText} on top of your library.`
+            : `Return ${targetText} to your hand.`;
+        case 'damageEqualToControlledCreatures':
+          return `${ctx.cardName} deals damage to ${targetText} equal to the number of creatures you control.`;
+        case 'damageEqualToControlledLands':
+          return `${ctx.cardName} deals damage to ${targetText} equal to the number of lands you control.`;
+        case 'millThreeReturnLandFromGraveyardToHand':
+          return 'Mill three cards, then you may return a land card from your graveyard to your hand.';
+        case 'discardUpToXDrawThatMany':
+          return 'Discard up to X cards, then draw that many cards.';
+        case 'exileTargetPlayerTopPlayAnyColor':
+          return "Exile the top card of that player's library. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.";
+        case 'drawCardAndLoseLife':
+          return `Target player draws a card and loses ${String(a.lifeLoss)} life.`;
+        case 'counterUnlessPayGeneric':
+          return `Counter target spell unless its controller pays {${String(a.generic)}}.`;
+        case 'teamGainLifelinkIndestructibleProtColors':
+          return 'Creatures you control gain lifelink, indestructible, and protection from all colors until end of turn.';
+        case 'returnLandFromGraveyardTapped':
+          return 'Return target land card from your graveyard to the battlefield tapped.';
+        case 'returnCreatureFromGraveyardTapped':
+          return 'Return target creature card from your graveyard to the battlefield tapped.';
+        case 'blinkAnotherAtEndStep':
+          return 'Exile another target creature you own. Return it to the battlefield under your control at the beginning of the next end step.';
+        case 'removeUpToNCounters':
+          return `Remove up to ${numberWord(a.count)} counters from ${targetText}.`;
+        case 'clarionUltimatum':
+          return 'Choose five permanents you control. For each of those permanents, you may search your library for a card with the same name as that permanent. Put those cards onto the battlefield tapped, then shuffle.';
+        case 'orderOfSuccession':
+          return 'Choose left or right. Starting with you and proceeding in the chosen direction, each player chooses a creature controlled by the next player in that direction. Each player gains control of the creature they chose.';
+        case 'territorialHellkite':
+          return "Choose an opponent at random that this creature didn't attack during your last combat. This creature attacks that player this combat if able. If you can't choose an opponent this way, tap this creature.";
+        case 'sparkshaperVisionary':
+          return 'Choose any number of target planeswalkers you control. Until end of turn, they become 3/3 blue Bird creatures with flying, hexproof, and "Whenever this creature deals combat damage to a player, scry 1."';
+        case 'cruelEntertainment':
+          return "Choose target player and another target player. The first player controls the second player during the second player's next turn, and the second player controls the first player during the first player's next turn.";
+        case 'mimeofacture':
+          return 'Choose target permanent an opponent controls. Search their library for a card with the same name and put it onto the battlefield under your control, then that player shuffles.';
+        case 'museVesselExile':
+          return 'Target player exiles a card from their hand.';
+        case 'museVesselPlay':
+          return 'Choose a card exiled with this artifact. You may play that card this turn.';
+        case 'putPlusOneCounterAndGainKeywords':
+          return `Put a +1/+1 counter on ${targetText}. It gains ${a.keywords.join(' and ')} until end of turn.`;
+        case 'phaseOutPermanent':
+          return `${targetText[0]!.toUpperCase()}${targetText.slice(1)} phases out.`;
+        case 'preventNextLandDestruction':
+          return 'The next time a land you control would be destroyed this turn, regenerate it instead.';
+        case 'drawIfControlPermanentWithCounter':
+          return 'If you control a permanent with a counter on it, draw a card.';
+        case 'plusOnePerCreatureLeftBattlefield':
+          return `Put a +1/+1 counter on ${targetText} for each creature that left the battlefield this turn.`;
+        case 'exileSelfReturnUnderOpponentControl':
+          return "Exile this permanent, then return it to the battlefield under target opponent's control.";
+        case 'blinkSelfTapped':
+          return "Exile this permanent, then return it to the battlefield tapped under its owner's control.";
+      }
+    },
     rules: {
       generatableTargets: [],
       handAuthoredTargets: [
@@ -767,10 +981,101 @@ export const pareto27aModalRemovalFamily = [
         z.strictObject({ kind: z.literal('putBountyCounterOnTarget') }),
       ]),
     }),
-    render: (effect) => {
+    render: (effect, ctx) => {
       const verb = effect.action === 'destroy' ? 'Destroy' : 'Exile';
       const noRegen = effect.noRegenerate === true ? " It can't be regenerated." : '';
-      return `${verb} target (${effect.rule.kind}).${noRegen}`;
+      const targetText = ctx.who(effect.target);
+      const r = effect.rule;
+      switch (r.kind) {
+        case 'blockedOrWasBlockedByFilter': {
+          const whoBlocked =
+            r.legendary === true
+              ? 'a legendary creature'
+              : r.subtype !== undefined
+                ? `${/^[aeiou]/iu.test(r.subtype) ? 'an' : 'a'} ${r.subtype}`
+                : 'a creature';
+          return `${verb} target creature that blocked or was blocked by ${whoBlocked} this turn.${noRegen}`;
+        }
+        case 'delayedEndOfCombatDestroyCombatPartners':
+          return 'Destroy all creatures that blocked or were blocked by target creature at end of combat.';
+        case 'exileOwnedOrControlledAndDelayedDraw':
+          return "Exile target permanent you own or control. Draw a card at the beginning of the next turn's upkeep.";
+        case 'exileAttackingUnlessPayX':
+          return 'Exile target attacking creature unless its controller pays {X}.';
+        case 'exileGraveyardCardWithRider': {
+          const riders: Record<typeof r.rider, string> = {
+            populate: ' Populate.',
+            humanTokenIfCreature: ' If it was a creature card, create a 1/1 white Human creature token.',
+            oilCounterOnSource: ' Put an oil counter on this creature.',
+            plusOneCounterOnSource: ' Put a +1/+1 counter on this creature.',
+            nightmareCopyToken:
+              " Create a token that's a copy of it, except it's a Nightmare in addition to its other types.",
+            castCopyWithoutPayingManaCost:
+              ' Copy it, and you may cast the copy without paying its mana cost.',
+            none: '',
+          };
+          return `Exile ${targetText}.${riders[r.rider]}`;
+        }
+        case 'exileTargetSpell': {
+          if (r.rider === 'spellQueller') {
+            return "Exile target spell with mana value 4 or less. When this creature leaves the battlefield, the exiled card's owner may cast it without paying its mana cost.";
+          }
+          if (r.rider === 'ashioksErasure') {
+            return "Exile target spell. Your opponents can't cast spells with the same name as the exiled card.";
+          }
+          if (r.rider === 'smirkingSpelljacker') {
+            return 'Exile target spell. You may cast that card without paying its mana cost for as long as it remains exiled.';
+          }
+          return 'Exile target instant or sorcery spell that targets you. You may cast a copy of it without paying its mana cost.';
+        }
+        case 'exileCreaturePowerAtMostRevealed':
+          return "Exile target creature if its power is less than or equal to the revealed card's power.";
+        case 'exileCreatureMvOrCorrupted':
+          return `Exile target creature with mana value ${String(r.maxMv)} or less. Corrupted — Exile that creature instead if its controller has ${String(r.poisonThreshold)} or more poison counters.`;
+        case 'exileNonlandAndTopPlayable':
+          return `Exile ${targetText} and the top card of your library. You may play the exiled library card this turn.`;
+        case 'removeCreatureOrSpacecraft':
+          return `${verb} target creature or Spacecraft.${r.basicLandToHand === true ? ' Its controller may search their library for a basic land card, reveal it, put it into their hand, then shuffle.' : ''}${noRegen}`;
+        case 'grandTourCycle':
+          return `${verb} ${targetText}. You may cycle a card.${noRegen}`;
+        case 'destroyConditionalOnState': {
+          const condText: Record<typeof r.condition, string> = {
+            hasShadow: 'target creature with shadow',
+            hasBountyCounter: 'target creature with a bounty counter on it',
+            isChosenColor: 'target permanent of the chosen color',
+            isColored: 'target colored permanent',
+            isNotEnchanted: "target creature that isn't enchanted",
+            enteredSinceLastTurnEnded: 'target creature that entered since your last turn ended',
+            mostCommonColor: 'target creature of the most common color among creatures',
+            mvEqualsUnspentMana:
+              'target artifact with mana value equal to the amount of unspent mana you have',
+            isTapped: 'target tapped creature',
+            isSnowOrProducesColorless: 'target snow permanent or land that could produce {C}',
+            isLandCreatureOrNonbasicLand: 'target nonbasic land or land creature',
+            greatestPowerAmongOpponents:
+              'target creature with the greatest power among creatures your opponents control',
+            noncreatureNonlandMvAtMost: `target noncreature, nonland permanent with mana value ${String(r.maxMv ?? 3)} or less`,
+            hasNonManaActivatedAbility:
+              "target permanent with an activated ability that isn't a mana ability",
+            nonblackAttacking: 'target nonblack attacking creature',
+          };
+          return `${verb} ${condText[r.condition]}.${noRegen}`;
+        }
+        case 'diaochanTwoCreatures':
+          return "Destroy target creature of your choice, then destroy target creature of an opponent's choice.";
+        case 'bladegriffOpponentChoiceDestroy':
+          return 'Choose target nonland permanent an opponent controls. Another opponent chooses whether to destroy it.';
+        case 'volcanicOfferingLands':
+          return "Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control.";
+        case 'exileUntilTargetEnchantmentLeaves':
+          return `Exile ${targetText} until target enchantment leaves the battlefield.`;
+        case 'exileNonlandIfLifeAboveStarting':
+          return `Exile ${targetText} if your life total is at least ${String(r.delta)} greater than your starting life total.`;
+        case 'exileEnchantmentTappedArtifactOrTappedCreature':
+          return 'Exile target enchantment, tapped artifact, or tapped creature.';
+        case 'putBountyCounterOnTarget':
+          return `Put a bounty counter on ${targetText}.`;
+      }
     },
     rules: {
       generatableTargets: [],

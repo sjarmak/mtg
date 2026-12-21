@@ -134,15 +134,11 @@ const MUST_BE_BLOCKED_ONCE = {
 } as const;
 
 const GROUND_MAGNET = creature('Ground Magnet', 2, 2, {
-  abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } },
-  ],
+  abilities: [{ kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } }],
 });
 
 const OTHER_MAGNET = creature('Second Magnet', 2, 2, {
-  abilities: [
-    { kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } },
-  ],
+  abilities: [{ kind: 'static', scope: 'self', subtype: null, modification: { ...MUST_BE_BLOCKED_ONCE } }],
 });
 
 /**
@@ -816,9 +812,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
     const duelist = oidOf(start.state, DUELIST.name);
     const blocking = toDeclareBlockers(start.state, swingWith(lure));
 
-    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(
-      2,
-    );
+    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(2);
     expect(blockCounts(blocking)).toEqual([2]);
     for (const lone of [bear, duelist]) {
       expect(
@@ -864,9 +858,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
     // eligible, so neither is able and neither earns a requirement.
     expect(blockRequirements(blocking)).toHaveLength(1);
     expect(blockCounts(blocking)).toEqual([1]);
-    expect(
-      validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] }),
-    ).not.toBeNull();
+    expect(validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] })).not.toBeNull();
     expect(
       validateAction(blocking, {
         type: 'declareBlockers',
@@ -892,9 +884,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
     const drake = oidOf(start.state, DRAKE.name);
     const blocking = toDeclareBlockers(start.state, swingWith(groundLure, skyLure));
 
-    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(
-      3,
-    );
+    expect(blockRequirements(blocking).filter((requirement) => requirement.kind === 'pair')).toHaveLength(3);
     expect(blockCounts(blocking)).toEqual([2, 2]);
     // One pair is one short of the two this board jointly allows.
     for (const short of [
@@ -902,9 +892,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
       [{ blocker: drake, attacker: groundLure }],
       [{ blocker: drake, attacker: skyLure }],
     ]) {
-      expect(
-        validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: short }),
-      ).not.toBeNull();
+      expect(validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: short })).not.toBeNull();
     }
     // Both shapes of a two-pair declaration are legal: the flexible blocker
     // doubles up while the ground one holds its only attacker, or each lure
@@ -938,9 +926,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
     const blocking = toDeclareBlockers(both.state, swingWith(maw));
 
     expect(blockCounts(blocking)).toEqual([2]);
-    expect(
-      validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] }),
-    ).not.toBeNull();
+    expect(validateAction(blocking, { type: 'declareBlockers', player: 1, blocks: [] })).not.toBeNull();
     expect(
       validateAction(blocking, {
         type: 'declareBlockers',
@@ -970,9 +956,7 @@ describe('mustBeBlockedIfAble all-able pairs (CR 509.1c, mtg-lab #453)', () => {
     const loneBear = oidOf(lone.state, BEAR.name);
     const loneBlocking = toDeclareBlockers(lone.state, swingWith(loneMaw));
 
-    expect(
-      validateAction(loneBlocking, { type: 'declareBlockers', player: 1, blocks: [] }),
-    ).toBeNull();
+    expect(validateAction(loneBlocking, { type: 'declareBlockers', player: 1, blocks: [] })).toBeNull();
     expect(
       validateAction(loneBlocking, {
         type: 'declareBlockers',

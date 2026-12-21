@@ -91,12 +91,16 @@ export function copySpellOnStack(trace: Trace, originalOid: ObjectId, options?: 
       ? {
           targets: options.targets,
           ...(options.multiTargets === undefined ? {} : { multiTargets: options.multiTargets }),
-          ...(options.damageAllocations === undefined ? {} : { damageAllocations: options.damageAllocations }),
+          ...(options.damageAllocations === undefined
+            ? {}
+            : { damageAllocations: options.damageAllocations }),
         }
       : {
           targets: original.targets,
           ...(original.multiTargets === undefined ? {} : { multiTargets: original.multiTargets }),
-          ...(original.damageAllocations === undefined ? {} : { damageAllocations: original.damageAllocations }),
+          ...(original.damageAllocations === undefined
+            ? {}
+            : { damageAllocations: original.damageAllocations }),
         };
   const hasExplicitTuple = options?.targets !== undefined;
   const copied = withTargetTuple(trace.state, original, tuple, !hasExplicitTuple);

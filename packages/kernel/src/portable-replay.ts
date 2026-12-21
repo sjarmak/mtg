@@ -3,6 +3,7 @@ import { canonicalJson } from '@mtg/dsl';
 import { actionKey } from './action-identity';
 import type { Action } from './actions';
 import { resolveSetupLandStation } from './battle-box';
+import { normalizeQuickEmblems } from './quick-emblems';
 import type { Decision } from './legal';
 import { choose, chooseAction, createSession, humanSeat, type Choice, type GameSession } from './session';
 import type { GameSetup } from './setup';
@@ -31,14 +32,13 @@ function digest(value: unknown): string {
 
 function bindings(setup: GameSetup, rulesSha256: string): Omit<KernelSessionRecord, 'choices'> {
   if (!/^[0-9a-f]{64}$/.test(rulesSha256)) throw new Error('kernel replay requires a rules SHA-256');
-  const { decks, seed, momirPool, jhoiraPool, stonehewerPool, landStation, ...config } = setup;
+  const { decks, seed, momirPool, jhoiraPool, stonehewerPool, landStation, quickEmblems, ...config } = setup;
+  const normalizedQuickEmblems = normalizeQuickEmblems(quickEmblems);
   const deckCards = decks.flatMap(({ cards, commander }) =>
     commander === undefined ? cards : [...cards, commander],
   );
   const landStationCards =
-    landStation === undefined
-      ? []
-      : resolveSetupLandStation(landStation).flatMap((seatCards) => seatCards);
+    landStation === undefined ? [] : resolveSetupLandStation(landStation).flatMap((seatCards) => seatCards);
   const uniqueCards = new Set(
     [
       ...deckCards,
@@ -59,6 +59,7 @@ function bindings(setup: GameSetup, rulesSha256: string): Omit<KernelSessionReco
       ...(jhoiraPool === undefined ? {} : { jhoiraPool }),
       ...(stonehewerPool === undefined ? {} : { stonehewerPool }),
       ...(landStation === undefined ? {} : { landStation }),
+      ...(normalizedQuickEmblems.length === 0 ? {} : { quickEmblems: normalizedQuickEmblems }),
     }),
     seed,
     rng: 'sfc32-fnv1a-splitmix32-v1',

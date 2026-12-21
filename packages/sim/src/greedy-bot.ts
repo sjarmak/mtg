@@ -54,7 +54,7 @@ import { chooseEntryCopy, choosePermanentToReturn, choosePopulateToken } from '.
 import { chooseSpellTargets } from './policies/spell-targets';
 import { chooseSearchLibrary, chooseScry, createSearchExhaustionGuard } from './policies/library';
 import { answerMay, answerOptionalTrigger, answerUnless, chooseTriggerTargets } from './policies/trigger';
-import { boardCreatureValue, standingPermanentValue } from './evaluate';
+import { boardCreatureValue, handToBattlefieldCardValue, standingPermanentValue } from './evaluate';
 
 type PlayLandAction = Extract<Action, { type: 'playLand' }>;
 
@@ -258,8 +258,26 @@ export function decideGreedy(view: AgentView, config: GreedyBotConfig): Action {
   const state = view.state;
   const me = view.player;
   switch (view.decision.kind) {
-    case 'resolutionChoice':
+    case 'resolutionChoice': {
+      if (state.pendingResolutionChoice?.payload.kind === 'putHandCardOntoBattlefield') {
+        let best = view.decision.options[0]!;
+        let bestScore = Number.NEGATIVE_INFINITY;
+        for (const option of view.decision.options) {
+          if (option.type !== 'answerResolutionChoice') continue;
+          let score = 0;
+          if (option.option.startsWith('put:')) {
+            const obj = lookupObject(state.objects, option.option.slice(4));
+            score = obj === undefined ? 0 : handToBattlefieldCardValue(config.cast, obj.card);
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            best = option;
+          }
+        }
+        return best;
+      }
       return view.decision.options[0]!;
+    }
     case 'cardName': {
       const name = tableObjects(state.objects)
         .filter((object) => object.owner === me && !object.token)

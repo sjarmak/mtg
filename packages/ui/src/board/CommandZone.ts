@@ -141,7 +141,12 @@ export function CommandZone(props: CommandZoneProps): ReactElement {
       emptyText:
         props.tally === undefined || props.tally === 0
           ? 'commander in play'
-          : `commander in play · ${commanderTaxText(props.tally)}`,
+          : createElement(
+              'span',
+              { className: 'mtg-command__casts' },
+              'commander in play · ',
+              ...symbolizeLine(commanderTaxText(props.tally)),
+            ),
     }),
   );
 }

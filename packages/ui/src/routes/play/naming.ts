@@ -58,6 +58,7 @@ import {
   copiableValuesOf,
   isCreatureObject,
   powerOf,
+  quickEmblemNameFromSourceId,
   spellCardByOid,
   toughnessOf,
   lookupObject,
@@ -73,6 +74,8 @@ export function nameOf(state: GameState, oid: ObjectId): string {
   }
   const emblem = state.emblems.find(({ id }) => id === oid);
   if (emblem !== undefined) return emblem.spec.name;
+  const quickEmblemName = quickEmblemNameFromSourceId(oid);
+  if (quickEmblemName !== null) return quickEmblemName;
   return lookupObject(state.objects, oid) === undefined
     ? (spellCardByOid(state, oid)?.name ?? `object ${String(oid)}`)
     : copiableValuesOf(state, oid).name;

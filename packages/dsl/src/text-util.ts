@@ -261,9 +261,8 @@ export function mayClause(sentence: string, cardName: string): string {
   if (sentence.startsWith(thatPlayerLoses)) {
     return `you may have that player lose ${sentence.slice(thatPlayerLoses.length)}`;
   }
-  const groupAction = /^((?:[A-Z][a-z]+ )?[Cc]reatures you control|[A-Z][a-z]+ you control) (gain|get) /u.exec(
-    sentence,
-  );
+  const groupAction =
+    /^((?:[A-Z][a-z]+ )?[Cc]reatures you control|[A-Z][a-z]+ you control) (gain|get) /u.exec(sentence);
   if (groupAction !== null) {
     const subject = groupAction[1]!.startsWith('Creatures ')
       ? `c${groupAction[1]!.slice(1)}`

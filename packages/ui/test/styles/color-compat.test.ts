@@ -16,9 +16,10 @@ describe('color-compat downleveling for older WebViews (Chromium < 111)', () => 
     expect(downUi).toContain('--mtg-surface-page: rgb(');
     expect(downUi).toContain('--mtg-surface-raised: rgb(');
 
-    const tileMatch = /\.mtg-precon-picker \.mtg-deckcard::before\s*\{[^}]*linear-gradient\(\s*160deg,\s*rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(
-      downUi,
-    );
+    const tileMatch =
+      /\.mtg-precon-picker \.mtg-deckcard::before\s*\{[^}]*linear-gradient\(\s*160deg,\s*rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(
+        downUi,
+      );
     expect(tileMatch).not.toBeNull();
     expect(Number(tileMatch![1])).toBeLessThan(80);
     expect(Number(tileMatch![2])).toBeLessThan(80);

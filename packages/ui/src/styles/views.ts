@@ -285,10 +285,13 @@ const GALLERY = `
     gap: var(--mtg-space-2);
     padding-block-start: max(var(--mtg-space-2), env(safe-area-inset-top, 0px));
     padding-block-end: var(--mtg-space-1);
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
   .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar .mtg-setpick {
-    flex: 1 1 auto; min-inline-size: 0;
+    flex: 1 0 100%; max-inline-size: 100%; min-inline-size: 0;
+  }
+  .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar .mtg-setpick__select {
+    max-inline-size: 100%; width: 100%;
   }
   .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar :is(.mtg-shell__mark, .mtg-setpick__select) {
     min-height: 38px; min-block-size: 38px; padding-block: 4px;
@@ -303,6 +306,17 @@ const GALLERY = `
     position: static;
     padding-block: var(--mtg-space-1);
     gap: var(--mtg-space-2);
+  }
+}
+@media (max-width: 48rem) and (orientation: portrait) {
+  .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar {
+    flex-wrap: wrap;
+  }
+  .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar > .mtg-setpick {
+    flex: 1 0 100%; max-inline-size: 100%; min-inline-size: 0;
+  }
+  .mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar > .mtg-setpick .mtg-setpick__select {
+    max-inline-size: 100%; width: 100%;
   }
 }
 @media (pointer: coarse) and (max-height: 30rem) {
@@ -1174,6 +1188,20 @@ ${PLAY_SCOPE} .mtg-phasebar__node:is(:hover, :focus-visible) .mtg-phasebar__pip:
   padding-left: 0.25rem;
   background: var(--mtg-mat);
 }
+.mtg-phasebar__tail {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  flex: none; min-width: 0;
+}
+.mtg-phasebar__back-short { display: none; }
+@media (max-width: 56.25rem), (max-height: 36rem) {
+  .mtg-phasebar__back-full { display: none; }
+  .mtg-phasebar__back-short { display: inline; }
+  .mtg-phasebar__tail { max-width: 8.5rem; }
+  .mtg-phasebar__tail .mtg-btn {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding-inline: 6px; font-size: var(--mtg-text-xs);
+  }
+}
 /*
 
    The pace (\`mtg-kwu\`) takes the beats' appearance outright rather than a
@@ -1203,6 +1231,44 @@ ${PLAY_SCOPE} .mtg-phasebar__node:is(:hover, :focus-visible) .mtg-phasebar__pip:
 .mtg-phasebar__beats[aria-pressed='true'] .mtg-phasebar__beats-mark { color: var(--mtg-pending); }
 .mtg-phasebar__beats-mark,
 .mtg-phasebar__pace-mark { font-size: ${cssNumber(PHASE_PIP_REM)}rem; line-height: 1; }
+/* Understated Quick Format Emblem HUD pills in active games. */
+.mtg-emblem-hud {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  flex: none; min-width: 0;
+}
+.mtg-emblem-hud__pill {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in oklch, var(--mtg-accent) 42%, var(--mtg-line));
+  border-radius: var(--mtg-radius-sm);
+  background: color-mix(in oklch, var(--mtg-accent) 10%, var(--mtg-surface-raised));
+  color: var(--mtg-ink-muted);
+  font-size: var(--mtg-text-xs);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.mtg-rail-emblems {
+  display: flex; flex-direction: column; gap: var(--mtg-space-1);
+  padding: var(--mtg-space-2);
+  border: 1px solid var(--mtg-line);
+  border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-surface-sunken);
+}
+.mtg-rail-emblems__title {
+  margin: 0;
+  ${MICRO_LABEL}
+  color: var(--mtg-ink-faint);
+}
+.mtg-rail-emblems__list {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: var(--mtg-space-1);
+}
+.mtg-rail-emblems__item {
+  display: flex; flex-direction: column; gap: 1px;
+  font-size: var(--mtg-text-xs);
+}
+.mtg-rail-emblems__name { color: var(--mtg-ink); font-weight: 600; }
+.mtg-rail-emblems__desc { color: var(--mtg-ink-muted); line-height: 1.35; }
 /* Constrained tables spend the control width on familiar playback marks. The
    full words remain in the DOM and return in the wide tier below; title and the
    described hint keep the compact controls named for pointer and assistive
@@ -1431,6 +1497,42 @@ const PRIORITY_FOOT = `
   display: flex; flex-direction: column; align-items: stretch;
   gap: var(--mtg-space-1);
 }
+/* Reserved priority status dock: holds turn ownership, priority/thinking
+   state, and stack response context at a steady minimum block size so prompt
+   and priority transitions never shift the board vertically. */
+.mtg-priority__dock {
+  display: flex; flex-flow: row wrap; align-items: center; align-content: center;
+  justify-content: space-between;
+  gap: 2px var(--mtg-space-2);
+  min-height: 2.375rem; min-width: 0;
+  padding: 3px var(--mtg-space-2);
+  border: 1px solid var(--mtg-line); border-radius: var(--mtg-radius-sm);
+  background: var(--mtg-surface-inset);
+  font-size: var(--mtg-text-xs); line-height: 1.2;
+  overflow: hidden;
+}
+.mtg-priority__dock[data-empty='true'] { visibility: hidden; }
+.mtg-priority__turn {
+  color: var(--mtg-ink-muted); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mtg-priority__state {
+  color: var(--mtg-ink); font-weight: 600; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mtg-priority__state[data-thinking='true'] { color: var(--mtg-accent); }
+.mtg-priority__responding {
+  flex: 1 0 100%;
+  color: var(--mtg-accent); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mtg-priority__note-slot {
+  display: flex; flex-direction: column; gap: 2px;
+  min-height: 1.125rem; min-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtg-priority__dock, .mtg-priority__note-slot { transition: none; }
+}
 /* The window over your own spell, above the button it is telling you to hold
    off pressing. Drawn only while it is true, so the foot is one button tall for
    most of a game, and at the accent because it is the half of this block a
@@ -1439,6 +1541,13 @@ const PRIORITY_FOOT = `
   margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-accent);
 }
 .mtg-play__pass { flex: none; }
+.mtg-play__pass-turn {
+  flex: none;
+  white-space: normal;
+  line-height: 1.1;
+  font-size: var(--mtg-text-xs);
+  text-align: center;
+}
 /* Keep the warning for mana that would empty on passing. */
 .mtg-priority__mana {
   margin: 0; font-size: var(--mtg-text-xs); font-weight: 600; color: var(--mtg-ink);
@@ -1495,14 +1604,16 @@ const PRIORITY_FOOT = `
   color: var(--mtg-ink-muted); border-color: var(--mtg-line);
 }
 .mtg-undo[data-armed='true'] {
-  gap: 3px;
+  gap: 0;
+  padding-inline: 2px;
   border-color: var(--mtg-ready);
   background: var(--mtg-accent-soft);
   color: var(--mtg-accent);
-  font-size: var(--mtg-text-xs);
+  font-size: 0.6875rem;
   font-weight: 700;
+  white-space: nowrap;
 }
-.mtg-undo__confirm { line-height: 1; }
+.mtg-undo__confirm { line-height: 1; white-space: nowrap; }
 /* The pass key's answer, under the button rather than beside it: this is the one
    thing here that exists to be read in full, and the column is narrow. It takes
    no height while it has nothing to say, and it is never hidden with
@@ -1590,6 +1701,10 @@ const PAGE = `
 .mtg-format-select__native :is(option, optgroup) { font-size: var(--mtg-text-sm); }
 .mtg-setpick { flex: 0 1 24rem; }
 .mtg-setpick > .mtg-format-select { flex: 1; }
+.mtg-format-select__backdrop,
+.mtg-format-select__sheet { display: contents; }
+.mtg-format-select__sheet-head,
+.mtg-format-select__sheet-search-wrap { display: none; }
 .mtg-format-select__list {
   position: absolute; inset-block-start: calc(100% + 4px); inset-inline: 0; z-index: 30;
   max-block-size: min(20rem, 40dvh); overflow-y: auto; overscroll-behavior: contain;
@@ -1607,22 +1722,92 @@ const PAGE = `
   .mtg-format-select > :is(input, select, button),
   .mtg-format-select__trigger > select,
   .mtg-format-select__option { min-block-size: 44px; }
+  .mtg-format-select__trigger > .mtg-format-select__native { font-size: 0; }
   .mtg-format-select__option { display: flex; align-items: center; }
 }
 @media (max-width: 48rem), (max-height: 36rem) {
-  .mtg-format-select__list {
+  .mtg-format-select__backdrop {
     position: fixed;
-    inset-block-start: auto;
-    inset-block-end: 0;
-    inset-inline: 0;
-    z-index: 55;
-    max-block-size: min(64dvh, 28rem);
-    border-radius: var(--mtg-radius-lg) var(--mtg-radius-lg) 0 0;
-    border-inline: 0;
-    border-bottom: 0;
-    padding-block: var(--mtg-space-2) max(var(--mtg-space-3), env(safe-area-inset-bottom, 0px));
-    padding-inline-start: max(var(--mtg-space-3), var(--shell-safe-left, env(safe-area-inset-left, 0px)));
-    padding-inline-end: max(var(--mtg-space-3), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-block-start: max(var(--mtg-space-2), var(--shell-safe-top, env(safe-area-inset-top, 0px)));
+    padding-block-end: max(var(--mtg-space-2), var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    padding-inline-start: max(var(--mtg-space-2), var(--shell-safe-left, env(safe-area-inset-left, 0px)));
+    padding-inline-end: max(var(--mtg-space-2), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+    background: rgba(7, 8, 12, 0.72);
+    backdrop-filter: blur(6px);
+  }
+  .mtg-format-select__sheet {
+    display: flex;
+    flex-direction: column;
+    inline-size: min(100%, 34rem);
+    max-block-size: min(48dvh, 24rem);
+    overflow: hidden;
+    background: var(--mtg-surface-raised);
+    border: 1px solid var(--mtg-line-strong);
+    border-radius: var(--mtg-radius-lg);
+    box-shadow: var(--mtg-shadow-table);
+  }
+  .mtg-format-select__sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mtg-space-2);
+    padding: var(--mtg-space-2) var(--mtg-space-3);
+    border-bottom: 1px solid var(--mtg-line-subtle);
+    flex: 0 0 auto;
+  }
+  .mtg-format-select__sheet-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--mtg-space-2);
+    min-inline-size: 0;
+  }
+  .mtg-format-select__sheet-count {
+    font-size: var(--mtg-text-xs);
+    color: var(--mtg-ink-muted);
+    white-space: nowrap;
+  }
+  .mtg-format-select__sheet-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--mtg-space-2);
+    padding: var(--mtg-space-2) var(--mtg-space-3);
+    border-bottom: 1px solid var(--mtg-line-subtle);
+    background: var(--mtg-surface-sunken);
+    flex: 0 0 auto;
+  }
+  .mtg-format-select__sheet-search {
+    flex: 1 1 auto;
+    inline-size: 0;
+    min-inline-size: 0;
+  }
+  .mtg-format-select__list {
+    position: static;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-block-size: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: var(--mtg-space-2);
+  }
+  .mtg-format-select__group {
+    position: sticky;
+    inset-block-start: calc(-1 * var(--mtg-space-2));
+    z-index: 1;
+    background: var(--mtg-surface-raised);
+  }
+  .mtg-format-select__option {
+    min-block-size: 46px;
+    display: flex;
+    align-items: center;
   }
 }
 .mtg-printed-precon-deck {

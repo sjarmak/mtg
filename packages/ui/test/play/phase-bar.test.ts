@@ -1025,4 +1025,181 @@ describe('the bar takes the lane width and only its own height', () => {
     expect(status).toContain('clip-path: inset(50%)');
     expect(status).not.toContain('display: none');
   });
+
+  it('auto-scrolls horizontally toward the active step without calling scrollIntoView', () => {
+    const { container, rerender } = render(
+      h(PhaseBar, {
+        step: 'untap',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+      }),
+    );
+    const root = container as unknown as {
+      querySelector(selector: string): {
+        scrollWidth: number;
+        clientWidth: number;
+        scrollLeft: number;
+        scrollTo?: (options: { left: number; behavior?: string }) => void;
+        getBoundingClientRect(): { left: number; width: number };
+        querySelector(selector: string): unknown;
+      } | null;
+    };
+    const nodesStrip = root.querySelector('.mtg-phasebar__nodes');
+    if (nodesStrip === null) throw new Error('expected .mtg-phasebar__nodes');
+
+    Object.defineProperty(nodesStrip, 'scrollWidth', { value: 640, configurable: true });
+    Object.defineProperty(nodesStrip, 'clientWidth', { value: 240, configurable: true });
+    nodesStrip.scrollLeft = 0;
+    nodesStrip.getBoundingClientRect = () => ({ left: 0, width: 240 });
+
+    const endNode = nodeFor('end') as {
+      getBoundingClientRect: () => { left: number; width: number };
+      scrollIntoView?: () => void;
+    };
+    endNode.getBoundingClientRect = () => ({ left: 480, width: 40 });
+    const scrollIntoViewSpy = vi.fn();
+    endNode.scrollIntoView = scrollIntoViewSpy;
+
+    const scrollToSpy = vi.fn((options: { left: number; behavior?: string }) => {
+      nodesStrip.scrollLeft = options.left;
+    });
+    nodesStrip.scrollTo = scrollToSpy;
+
+    rerender(
+      h(PhaseBar, {
+        step: 'end',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+      }),
+    );
+
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    expect(scrollToSpy).toHaveBeenCalledWith({ left: 380, behavior: 'smooth' });
+    expect(nodesStrip.scrollLeft).toBe(380);
+
+    // Also verify fallback to direct scrollLeft assignment when scrollTo is absent.
+    delete nodesStrip.scrollTo;
+    const untapNode = nodeFor('untap') as {
+      getBoundingClientRect: () => { left: number; width: number };
+      scrollIntoView?: () => void;
+    };
+    untapNode.getBoundingClientRect = () => ({ left: -380, width: 40 });
+    untapNode.scrollIntoView = scrollIntoViewSpy;
+
+    rerender(
+      h(PhaseBar, {
+        step: 'untap',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+      }),
+    );
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+    expect(nodesStrip.scrollLeft).toBe(0);
+  });
+
+  it('keeps portrait THUMB_TABLE phasebar nodes on a single scrolling horizontal row', () => {
+    expect(SHEET).toMatch(
+      /\.mtg-board\[data-has-steps='true'\]:not\(\[data-pod\]\):not\(\[data-has-library-top='true'\]\) \.mtg-phasebar__nodes \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*scrollbar-width: none;/,
+    );
+  });
+
+  it('compacts long Back-to tail buttons on narrow/short screens while preserving accessible labels', () => {
+    const { container } = render(
+      h(PhaseBar, {
+        step: 'precombatMain',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+        tail: h('button', { type: 'button', className: 'mtg-btn' }, 'Back to Taproom Endless Battle Box'),
+      }),
+    );
+    const backButton = screen.getByRole('button', { name: 'Back to Taproom Endless Battle Box' });
+    expect(backButton).toBeTruthy();
+    const root = container as unknown as {
+      querySelector(selector: string): { textContent: string | null } | null;
+    };
+    expect(root.querySelector('.mtg-phasebar__back-full')?.textContent).toBe(
+      'Back to Taproom Endless Battle Box',
+    );
+    expect(root.querySelector('.mtg-phasebar__back-short')?.textContent).toBe('← Battle Box');
+
+    cleanup();
+    const lib = render(
+      h(PhaseBar, {
+        step: 'precombatMain',
+        settings: DEFAULT_AUTO_PASS,
+        onChange: vi.fn(),
+        tail: h('button', { type: 'button', className: 'mtg-btn' }, 'Back to Play Library'),
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Back to Play Library' })).toBeTruthy();
+    const libRoot = lib.container as unknown as {
+      querySelector(selector: string): { textContent: string | null } | null;
+    };
+    expect(libRoot.querySelector('.mtg-phasebar__back-short')?.textContent).toBe('← Library');
+    expect(SHEET).toContain('.mtg-phasebar__back-short { display: inline; }');
+  });
+
+  it('finishes scrolling to Cleanup when smooth scroll settles short and re-centers on resize/orientation', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(
+        h(PhaseBar, {
+          step: 'precombatMain',
+          settings: DEFAULT_AUTO_PASS,
+          onChange: vi.fn(),
+        }),
+      );
+      const root = container as unknown as {
+        querySelector(selector: string): {
+          scrollWidth: number;
+          clientWidth: number;
+          scrollLeft: number;
+          scrollTo?: (options: { left: number; behavior?: string }) => void;
+          getBoundingClientRect(): { left: number; width: number };
+        } | null;
+      };
+      const nodesStrip = root.querySelector('.mtg-phasebar__nodes');
+      if (nodesStrip === null) throw new Error('expected .mtg-phasebar__nodes');
+
+      Object.defineProperty(nodesStrip, 'scrollWidth', { value: 529, configurable: true });
+      Object.defineProperty(nodesStrip, 'clientWidth', { value: 240, configurable: true });
+      nodesStrip.scrollLeft = 0;
+      nodesStrip.getBoundingClientRect = () => ({ left: 0, width: 240 });
+
+      const cleanupNode = nodeFor('cleanup') as {
+        getBoundingClientRect: () => { left: number; width: number };
+      };
+      // Simulate smooth scroll stalling at scrollLeft = 56 before reaching maxScroll = 289.
+      cleanupNode.getBoundingClientRect = () => ({ left: 489 - nodesStrip.scrollLeft, width: 40 });
+      nodesStrip.scrollTo = (options: { left: number; behavior?: string }) => {
+        nodesStrip.scrollLeft = options.behavior === 'smooth' ? 56 : options.left;
+      };
+
+      rerender(
+        h(PhaseBar, {
+          step: 'cleanup',
+          settings: DEFAULT_AUTO_PASS,
+          onChange: vi.fn(),
+        }),
+      );
+      expect(nodesStrip.scrollLeft).toBe(56);
+
+      vi.advanceTimersByTime(360);
+      expect(nodesStrip.scrollLeft).toBe(289);
+
+      // Simulate orientation rotation changing clientWidth and re-centering via resize.
+      Object.defineProperty(nodesStrip, 'clientWidth', { value: 329, configurable: true });
+      nodesStrip.getBoundingClientRect = () => ({ left: 0, width: 329 });
+      nodesStrip.scrollLeft = 40;
+      const win = globalThis as unknown as {
+        dispatchEvent(event: unknown): void;
+        Event: new (type: string) => unknown;
+      };
+      win.dispatchEvent(new win.Event('resize'));
+      expect(nodesStrip.scrollLeft).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

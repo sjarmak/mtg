@@ -223,9 +223,7 @@ const exquisiteArchangel: Card = {
   ...creature('Exquisite Archangel', 5, 5, { cost: { generic: 5, W: 2 }, keywords: ['flying'] }),
   id: 'w20-archangel',
   subtypes: ['Angel'],
-  abilities: [
-    { kind: 'staticPlayerRule', rule: 'exileToAvoidLosingSetStartingLife', players: 'controller' },
-  ],
+  abilities: [{ kind: 'staticPlayerRule', rule: 'exileToAvoidLosingSetStartingLife', players: 'controller' }],
 };
 
 const daringDemolition: Card = {
@@ -328,7 +326,8 @@ describe('wave 20j KLD/AER Limited kernel mechanics', () => {
     });
     const revOid = handOidOf(run.state, 0, 'Reverse Engineer');
     const castAction = legalActions(run.state).find(
-      (action) => action.type === 'castSpell' && action.oid === revOid && (action.improvise?.length ?? 0) === 3,
+      (action) =>
+        action.type === 'castSpell' && action.oid === revOid && (action.improvise?.length ?? 0) === 3,
     );
     expect(castAction, 'Reverse Engineer should be castable by improvising 3 artifacts').toBeDefined();
     run = apply(run, castAction!);
@@ -350,7 +349,8 @@ describe('wave 20j KLD/AER Limited kernel mechanics', () => {
     });
     const divOid = handOidOf(run.state, 0, 'Divination');
     const castAction = legalActions(run.state).find(
-      (action) => action.type === 'castSpell' && action.oid === divOid && (action.improvise?.length ?? 0) === 2,
+      (action) =>
+        action.type === 'castSpell' && action.oid === divOid && (action.improvise?.length ?? 0) === 2,
     );
     expect(castAction, 'Divination should improvise with Inspiring Statuary + Relic Servo').toBeDefined();
     run = apply(run, castAction!);
@@ -371,9 +371,7 @@ describe('wave 20j KLD/AER Limited kernel mechanics', () => {
     const pwOid = oidOf(run.state, 'Aether Architect');
     const loyaltyCrew = legalActions(run.state).find(
       (action) =>
-        action.type === 'crewVehicle' &&
-        action.oid === heartOid &&
-        action.loyaltySourceOid === pwOid,
+        action.type === 'crewVehicle' && action.oid === heartOid && action.loyaltySourceOid === pwOid,
     );
     expect(loyaltyCrew, 'Heart of Kiran should offer planeswalker loyalty crew').toBeDefined();
     run = apply(run, loyaltyCrew!);
@@ -576,7 +574,9 @@ describe('wave 20j KLD/AER Limited kernel mechanics', () => {
         ...Array.from({ length: 3 }, () => energyWatcher),
         ...Array.from({ length: 2 }, () => sramsExpertise),
         ...Array.from({ length: 3 }, () => creature('Gearsmith', 2, 2, { cost: { generic: 1, W: 1 } })),
-        ...Array.from({ length: 2 }, () => creature('Sky Skiff Pilot', 3, 2, { cost: { generic: 2, U: 1 }, keywords: ['flying'] })),
+        ...Array.from({ length: 2 }, () =>
+          creature('Sky Skiff Pilot', 3, 2, { cost: { generic: 2, U: 1 }, keywords: ['flying'] }),
+        ),
         ...Array.from({ length: 2 }, () => authorityOfTheConsuls),
       ],
     };
@@ -590,8 +590,12 @@ describe('wave 20j KLD/AER Limited kernel mechanics', () => {
         ...Array.from({ length: 3 }, () => daringDemolition),
         ...Array.from({ length: 4 }, () => servoArtifact),
         ...Array.from({ length: 4 }, () => creature('Foundry Brawler', 3, 2, { cost: { generic: 1, R: 1 } })),
-        ...Array.from({ length: 3 }, () => creature('Night Market Raider', 2, 3, { cost: { generic: 1, B: 1 } })),
-        ...Array.from({ length: 3 }, () => creature('Renegade Freighter Crew', 4, 3, { cost: { generic: 3, R: 1 } })),
+        ...Array.from({ length: 3 }, () =>
+          creature('Night Market Raider', 2, 3, { cost: { generic: 1, B: 1 } }),
+        ),
+        ...Array.from({ length: 3 }, () =>
+          creature('Renegade Freighter Crew', 4, 3, { cost: { generic: 3, R: 1 } }),
+        ),
       ],
     };
     expect(deckA.cards).toHaveLength(40);

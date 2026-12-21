@@ -552,6 +552,25 @@ describe('Card', () => {
     expect(screen.getByLabelText(`${ART_PENDING_LABEL} for ${card.id}`)).toBeTruthy();
   });
 
+  it('marks cached images as loaded immediately when complete and naturalWidth are present', () => {
+    const card = baseCreature();
+    const imageCtor = (globalThis as { readonly HTMLImageElement?: { readonly prototype: object } })
+      .HTMLImageElement;
+    if (imageCtor === undefined) throw new Error('expected jsdom HTMLImageElement');
+    const prevComplete = Object.getOwnPropertyDescriptor(imageCtor.prototype, 'complete');
+    const prevWidth = Object.getOwnPropertyDescriptor(imageCtor.prototype, 'naturalWidth');
+    Object.defineProperty(imageCtor.prototype, 'complete', { configurable: true, get: () => true });
+    Object.defineProperty(imageCtor.prototype, 'naturalWidth', { configurable: true, get: () => 128 });
+    try {
+      const view = render(h(Card, { card, art: { src: 'cached.png', alt: 'cached illustration' } }));
+      const window = (view.container as unknown as ElementLike).querySelector('.mtg-art');
+      expect(window?.getAttribute('data-art-loaded')).toBe('true');
+    } finally {
+      if (prevComplete !== undefined) Object.defineProperty(imageCtor.prototype, 'complete', prevComplete);
+      if (prevWidth !== undefined) Object.defineProperty(imageCtor.prototype, 'naturalWidth', prevWidth);
+    }
+  });
+
   it('names the mana cost for assistive technology', () => {
     const card = baseCreature();
     if (card.kind === 'land') throw new Error('expected a castable card');

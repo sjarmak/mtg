@@ -322,9 +322,7 @@ describe('wave18d M14 limited kernel mechanics', () => {
     const paladin = makeCreature('m14-fp', 'Fiendslayer Paladin', { generic: 1, W: 2 }, ['W'], 2, 2, {
       subtypes: ['Human', 'Knight'],
       keywords: ['firstStrike', 'lifelink'],
-      targetingRestrictions: [
-        { kind: 'sourceMatchesColorsAndOpponentController', colors: ['B', 'R'] },
-      ],
+      targetingRestrictions: [{ kind: 'sourceMatchesColorsAndOpponentController', colors: ['B', 'R'] }],
     });
     const redBolt = card({
       id: 'm14-rb',

@@ -9,7 +9,7 @@
  */
 import { ART_PENDING_LABEL } from '@mtg/render-spec';
 import type { PrintedRarity } from '@mtg/printed-card';
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 const REMOTE_RETRY_DELAYS_MS: readonly number[] = [750, 2000];
@@ -97,9 +97,23 @@ export function ArtSlot(props: ArtSlotProps): ReactElement {
     count: 0,
   });
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const imgRef = useRef<{ readonly complete?: boolean; readonly naturalWidth?: number } | null>(null);
   const src = art?.src ?? '';
   const retryCount = attempt.src === src ? attempt.count : 0;
   const isFailed = failed !== null && failed.src === src;
+
+  const syncLoadedIfComplete = useCallback(
+    (node: { readonly complete?: boolean; readonly naturalWidth?: number } | null): void => {
+      if (node !== null && src.length > 0 && node.complete === true && (node.naturalWidth ?? 0) > 0) {
+        setLoadedSrc((current) => (current === src ? current : src));
+      }
+    },
+    [src],
+  );
+
+  useEffect(() => {
+    syncLoadedIfComplete(imgRef.current);
+  }, [syncLoadedIfComplete]);
 
   useEffect(() => {
     if (!isFailed || !isRemoteHref(src)) return undefined;
@@ -125,9 +139,15 @@ export function ArtSlot(props: ArtSlotProps): ReactElement {
       },
       createElement('img', {
         key: `${src}#${String(retryCount)}`,
+        ref: (node: unknown) => {
+          const img = node as { readonly complete?: boolean; readonly naturalWidth?: number } | null;
+          imgRef.current = img;
+          syncLoadedIfComplete(img);
+        },
         className: 'mtg-art__image',
         src,
         alt: art.alt,
+        decoding: 'async' as const,
         onLoad: () => {
           setLoadedSrc(src);
         },

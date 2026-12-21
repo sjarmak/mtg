@@ -520,6 +520,7 @@ const DESTROY_RIDER_FIELDS = {
     .enum(['revealUntilLandToGraveyard', 'revealUntilCreatureToBattlefield'])
     .optional(),
   noRegenerate: z.literal(true).optional(),
+  printedThatCreatureCantBeRegenerated: z.literal(true).optional(),
   ifManaValueAtMost: z.int().min(0).optional(),
   insteadIf: DestroyInsteadIfSchema.optional(),
   excludeSource: z.literal(true).optional(),
@@ -1085,6 +1086,9 @@ function playRandomHandCardWithoutPayingManaCostEffect<T extends ZodType>(target
  */
 export const MAX_SCRY_COUNT = 4;
 
+/** Largest surveil value the source-bound primitive admits (e.g. Taigam's Scheming). */
+export const MAX_SURVEIL_COUNT = 5;
+
 function scryEffect() {
   return z.strictObject({ kind: z.literal('scry'), count: z.int().min(1).max(MAX_SCRY_COUNT) });
 }
@@ -1232,9 +1236,10 @@ export const ChosenColorProducesSchema = z.strictObject({
 });
 export type ChosenColorProduces = z.infer<typeof ChosenColorProducesSchema>;
 
-/** Runtime mana selector: produces one mana of any color among cards exiled with this source (Pit of Offerings). */
+/** Runtime mana selector: produces one mana of any color among cards exiled with this source. */
 export const ExiledCardsColorsProducesSchema = z.strictObject({
   kind: z.literal('exiledCardsColors'),
+  singular: z.literal(true).optional(),
 });
 export type ExiledCardsColorsProduces = z.infer<typeof ExiledCardsColorsProducesSchema>;
 
@@ -2534,7 +2539,15 @@ function transformSelfEffect() {
     ifCreatureCardDiscardedThisWay: z.literal(true).optional(),
     onlyIf: z.strictObject({ condition: ConditionSchema }).optional(),
     printedSourceReference: z
-      .enum(['cardName', 'cardNameFirstWord', 'thisArtifact', 'thisEquipment', 'thisEnchantment', 'thisLand'])
+      .enum([
+        'cardName',
+        'cardNameBeforeComma',
+        'cardNameFirstWord',
+        'thisArtifact',
+        'thisEquipment',
+        'thisEnchantment',
+        'thisLand',
+      ])
       .optional(),
   });
 }
@@ -4595,7 +4608,7 @@ function cardEffectOptions() {
     z.strictObject({ kind: z.literal('explore'), printedReminder: z.literal(true).optional() }),
     z.strictObject({
       kind: z.literal('surveil'),
-      count: z.int().min(1).max(5),
+      count: z.int().min(1).max(MAX_SURVEIL_COUNT),
       printedReminder: z.union([z.literal(true), z.literal('thatCard')]).optional(),
     }),
     z.strictObject({
@@ -5841,7 +5854,13 @@ export function referentAmountSourceIndex(effects: readonly Effect[], index: num
 /** The unique earlier single player-target slot a hand-size amount reads. */
 export function playerReferentAmountSourceIndex(effects: readonly Effect[], index: number): number | null {
   const effect = effects[index];
-  if (effect === undefined || !effectUsesThatPlayersHandSize(effect)) return null;
+  if (
+    effect === undefined ||
+    (!effectUsesThatPlayersHandSize(effect) &&
+      !(effect.kind === 'wave22CommanderAction' && effect.mode === 'pumpCreaturePerReferencedPlayerSubtype'))
+  ) {
+    return null;
+  }
   let found: number | null = null;
   for (let earlier = 0; earlier < index; earlier += 1) {
     const candidate = effects[earlier];

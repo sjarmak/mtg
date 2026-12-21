@@ -11,7 +11,7 @@ import {
   type BattleBoxPresetId,
 } from './battle-box';
 import { COMPILED_MOMIR_STEM, type MomirVariant } from './compiled-momir';
-import type { CommanderTable } from './commander-table';
+import { commanderTableName, type CommanderTable } from './commander-table';
 import {
   HISTORICAL_SOURCE_PREFIX,
   isHistoricalCohortPlayable,
@@ -111,7 +111,11 @@ export const PlayLibraryInputIdsSchema = z.strictObject({
     .tuple([z.string().min(1), z.string().min(1), z.string().min(1)])
     .readonly()
     .optional(),
-  mode: z.enum(['standard', 'chaos', 'supreme', 'pack-wars']).optional(),
+  jumpstartPacks: z
+    .tuple([z.string().min(1), z.string().min(1)])
+    .readonly()
+    .optional(),
+  mode: z.enum(['standard', 'chaos', 'supreme', 'pack-wars', 'jumpstart']).optional(),
   variant: z.enum(['momir', 'mojho', 'mojhosto']).optional(),
 });
 export type PlayLibraryInputIds = Readonly<z.infer<typeof PlayLibraryInputIdsSchema>>;
@@ -339,6 +343,11 @@ function validateRouteInputIds(target: PlayLibraryRouteTarget): PlayLibraryBlock
   const { route, inputIds } = target;
   switch (route) {
     case 'constructed':
+      if (inputIds.mode === 'jumpstart') {
+        return inputIds.jumpstartPacks === undefined && inputIds.formatId === undefined
+          ? { code: 'missing-input', message: 'Jumpstart launch requires jumpstartPacks or formatId.' }
+          : null;
+      }
       return inputIds.formatId === undefined
         ? { code: 'missing-input', message: 'Constructed launch requires formatId.' }
         : null;
@@ -467,6 +476,14 @@ export function assertLaunchableLibraryEntry(
 export function playLibraryHashTarget(target: PlayLibraryRouteTarget): HashTarget {
   const params: Record<string, string> = {};
   const { inputIds } = target;
+  if (target.route === 'constructed' && inputIds.mode === 'jumpstart') {
+    params['view'] = 'jumpstart';
+    if (inputIds.jumpstartPacks !== undefined) {
+      params['pack1'] = inputIds.jumpstartPacks[0];
+      params['pack2'] = inputIds.jumpstartPacks[1];
+    }
+    return { mode: 'play', sub: 'library', params };
+  }
   if (inputIds.tableStem !== undefined) params['source'] = inputIds.tableStem;
   else if (
     inputIds.formatId !== undefined &&
@@ -516,7 +533,16 @@ export const NATIVE_COMMANDER_FORMATS: readonly NativeCommanderFormatSpec[] = [
     id: 'commander-precons',
     name: 'Commander Preconstructed Decks',
     kind: 'precon',
-    deckIds: ['elven-empire', 'plunder-the-graves'],
+    deckIds: [
+      'elven-empire',
+      'plunder-the-graves',
+      'invent-superiority',
+      'mardu-surge',
+      'undead-unleashed',
+      'veloci-ramp-tor',
+      'draconic-domination',
+      'dance-of-the-elements',
+    ],
     provenance: {
       sourceUrl: 'https://mtgjson.com/api/v5/KHC.json',
       eventDate: '2021-02-05',
@@ -729,7 +755,7 @@ export function adaptCommanderEntries(input: CommanderAdapterInput = {}): readon
   ) {
     entries.unshift({
       collectionId: 'native-commander:local-commander',
-      title: 'Local Commander Table',
+      title: commanderTableName(input.commanderTable),
       subtitle: `${first.name} vs ${second.name}`,
       category: 'commander',
       target: {
@@ -1003,6 +1029,80 @@ export function adaptQuickPlayLimitedEntries(input: QuickPlayLimitedInput = {}):
   ];
 }
 
+export interface JumpstartAdapterInput {
+  readonly packs?: readonly [string, string];
+  readonly bundled?: boolean;
+}
+
+/** Builds Jumpstart Two-Pack Mashup starter entries. */
+export function adaptJumpstartEntries(input: JumpstartAdapterInput = {}): readonly PlayLibraryEntry[] {
+  const modeSupport = createPlayLibraryModeSupport({
+    modes: ['1v1', 'bo1', 'bot'],
+    verifiedModes: ['1v1', 'bo1', 'bot'],
+  });
+  const bundled = input.bundled ?? true;
+  const packs = input.packs ?? (['angels', 'wizards'] as const);
+  return [
+    {
+      collectionId: 'quick-play:jumpstart',
+      title: 'Jumpstart (Two-Pack Mashup)',
+      subtitle: 'Pick 2 of 12 themed 20-card packs (40-card deck)',
+      category: 'quick-play',
+      target: {
+        route: 'constructed',
+        inputIds: {
+          mode: 'jumpstart',
+          formatId: 'jumpstart',
+          jumpstartPacks: packs,
+        },
+      },
+      provenance: {
+        sourceUrl: 'packages/ui/src/routes/play/JumpstartRoute.ts',
+        eventDate: '2026-01-01',
+        establishes: ['list', 'rules'],
+        crossEra: true,
+        rulesNotes: 'Two 20-card themed half-decks shuffled into 40 cards · Bo1 vs Strong Bot.',
+      },
+      modeSupport,
+      readiness: derivePlayLibraryReadiness({
+        compiled: true,
+        qualified: true,
+        bundled,
+        modeSupport,
+      }),
+    },
+    {
+      collectionId: 'quick-play:jumpstart-random',
+      title: 'Random Jumpstart Mashup',
+      subtitle: 'Shuffle 2 random 20-card packs vs Strong Bot',
+      category: 'quick-play',
+      target: {
+        route: 'constructed',
+        inputIds: {
+          mode: 'jumpstart',
+          formatId: 'jumpstart-random',
+          jumpstartPacks: packs,
+        },
+      },
+      provenance: {
+        sourceUrl: 'packages/ui/src/routes/play/JumpstartRoute.ts',
+        eventDate: '2026-01-01',
+        establishes: ['list', 'rules'],
+        crossEra: true,
+        variantOf: 'quick-play:jumpstart',
+        rulesNotes: 'Randomized 2-pack mashup · 40-card deck · Bo1 vs Strong Bot.',
+      },
+      modeSupport,
+      readiness: derivePlayLibraryReadiness({
+        compiled: true,
+        qualified: true,
+        bundled,
+        modeSupport,
+      }),
+    },
+  ];
+}
+
 export interface HistoricalCohortAdapterInput {
   readonly cohorts?: readonly CompiledHistoricalCohort[];
   readonly bundled?: boolean;
@@ -1085,11 +1185,12 @@ export interface StarterPlayLibraryInput {
   readonly battleBox?: BattleBoxAdapterInput;
   readonly momir?: MomirAdapterInput;
   readonly quickPlay?: QuickPlayLimitedInput;
+  readonly jumpstart?: JumpstartAdapterInput;
 }
 
 /**
  * Builds the combined starter Play Library catalog across Historical Tournament Cohorts,
- * Constructed, Limited, Commander, Battle Box, Momir/MoJho/MoJhoSto, and Chaos/Supreme/Pack Wars.
+ * Constructed, Limited, Commander, Battle Box, Momir/MoJho/MoJhoSto, Jumpstart, and Chaos/Supreme/Pack Wars.
  */
 export function buildStarterPlayLibrary(input: StarterPlayLibraryInput = {}): readonly PlayLibraryEntry[] {
   return [
@@ -1100,5 +1201,6 @@ export function buildStarterPlayLibrary(input: StarterPlayLibraryInput = {}): re
     ...adaptBattleBoxEntries(input.battleBox),
     ...adaptMomirEntries(input.momir),
     ...adaptQuickPlayLimitedEntries(input.quickPlay),
+    ...adaptJumpstartEntries(input.jumpstart),
   ];
 }

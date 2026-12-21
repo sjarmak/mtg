@@ -689,3 +689,31 @@ describe('scry replay', () => {
     expect(() => undo(REPLAY_SETUP, session)).toThrow(/scried.*cannot un-learn/i);
   });
 });
+
+describe('surveil 5 support', () => {
+  it('enumerates all 326 ordered top selections, accepts arbitrary graveyard order, and applies surveil 5 cleanly', () => {
+    const spell = sorcery("Taigam's Test", [{ kind: 'surveil', count: 5 }], { U: 1 });
+    const asked = untilScry(spell, namedLibrary(6));
+    const decision = pendingDecision(asked.state);
+    expect(decision?.kind).toBe('surveil');
+    if (decision?.kind !== 'surveil') throw new Error('Surveil 5 was not pending');
+    expect(decision.complete).toBe(true);
+    expect(decision.options).toHaveLength(326);
+
+    const [c0, c1, c2, c3, c4, c5] = asked.state.players[0].library;
+    if (!c0 || !c1 || !c2 || !c3 || !c4 || !c5) throw new Error('library was too short');
+    const action = {
+      type: 'surveil' as const,
+      player: 0 as const,
+      top: [c3, c0],
+      graveyard: [c4, c1, c2],
+    };
+    expect(validateAction(asked.state, action)).toBeNull();
+    const done = apply(asked, action);
+    expect(done.state.players[0].library).toEqual([c3, c0, c5]);
+    expect(done.state.players[0].graveyard).toEqual([c4, c1, c2, asked.state.pendingScry!.objectToGraveyard]);
+    expect(eventsOfType(done.events, 'cardsSurveilled')).toEqual([
+      { type: 'cardsSurveilled', player: 0, count: 5, graveyard: 3 },
+    ]);
+  });
+});

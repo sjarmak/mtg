@@ -732,6 +732,12 @@ export interface ManaBaseConfig {
   readonly onThePlay: boolean;
 }
 
+/** Map or record of normalized card names to calibrated 0-5 Limited ratings. */
+export type ExternalRatings = ReadonlyMap<string, number>;
+
+/** Caller-ergonomic rating lookup accepted by `DeckBuildConfigInput` and `evaluateCard`. */
+export type ExternalRatingsInput = ReadonlyMap<string, number> | Readonly<Record<string, number>>;
+
 export interface DeckBuildConfig {
   /** Total cards in the finished deck. */
   readonly deckSize: number;
@@ -775,6 +781,13 @@ export interface DeckBuildConfig {
    * available from a pool alone.
    */
   readonly set: readonly Card[] | null;
+  /**
+   * Optional calibrated per-card Limited ratings on a 0-5 scale, keyed by
+   * canonical card name (or front face name for split/DFC cards).
+   *
+   * `null` keeps the pure heuristic evaluator unmodified.
+   */
+  readonly externalRatings: ExternalRatings | null;
 }
 
 /** Deep-partial input accepted by `resolveConfig`; every record merges per key. */
@@ -794,6 +807,11 @@ export interface DeckBuildConfigInput {
    * stated property of this config and a resolved one states `set: null`.
    */
   readonly set?: readonly Card[] | null;
+  /**
+   * Optional calibrated per-card Limited ratings on a 0-5 scale; see
+   * `DeckBuildConfig.externalRatings`.
+   */
+  readonly externalRatings?: ExternalRatingsInput | null;
 }
 
 export interface CardScoreWeightsInput extends Partial<
@@ -1084,6 +1102,8 @@ export const DEFAULT_KEYWORD_ABILITY_VALUE: Readonly<Record<KeywordAbility['kind
   madness: { flat: 0.25, perPower: 0, bodyShare: 0 },
   disturb: { flat: 0.45, perPower: 0, bodyShare: 0 },
   saddle: { flat: 0.2, perPower: 0, bodyShare: 0 },
+  dash: { flat: 0.35, perPower: 0, bodyShare: 0 },
+  mutate: { flat: 0.4, perPower: 0, bodyShare: 0 },
   annihilator: { flat: 0, perPower: 0, bodyShare: 0 },
   dredge: { flat: 0, perPower: 0, bodyShare: 0 },
   tribute: { flat: 0, perPower: 0, bodyShare: 0 },
@@ -1279,6 +1299,7 @@ export const DEFAULT_TRIGGER_FIRE_COUNT: Readonly<Record<TriggerCondition, numbe
   // condition either, so no pass has a denominator for it.
   beginningOfEndStep: 5.416, // derived = 2 x beginningOfYourEndStep
   selfBecomesMonstrous: 1,
+  selfMutates: 1,
   selfBecomesRenowned: 1,
   controlledCreatureBecomesRenowned: 1,
   // The only guess left. No card in the flagship prints it, so no pass has a
@@ -1505,6 +1526,7 @@ export const DEFAULT_DECK_BUILD_CONFIG: DeckBuildConfig = {
   weights: DEFAULT_SCORE_WEIGHTS,
   manaBase: DEFAULT_MANA_BASE_CONFIG,
   set: null,
+  externalRatings: null,
 };
 
 /** Spells the deck must find: total size minus the land count. */

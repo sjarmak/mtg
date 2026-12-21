@@ -63,7 +63,7 @@ export interface StagedSources {
     Partial<Pick<StagedSetRow, 'code' | 'commanderTableUrl' | 'artUrl'>>)[];
   readonly printed: readonly PrintedFormatRow[];
   readonly cube: boolean;
-  readonly localCommander?: boolean;
+  readonly localCommander?: boolean | string;
   readonly compiledMomir?: string;
   readonly battleBoxes?: readonly { readonly stem: BattleBoxPresetId; readonly name: string }[];
   /** Omits all Forge-backed sources, Legacy Cube, and Forge-only formats for external DSL-only builds. */
@@ -151,9 +151,15 @@ function commanderTableSources(staged: StagedSources): readonly PlaySource[] {
 export function playSources(sub: PlayFormat, staged: StagedSources): readonly PlaySource[] {
   if (sub === 'library') return [];
   if (sub === 'commander') {
+    const localName =
+      typeof staged.localCommander === 'string' && staged.localCommander.trim().length > 0
+        ? staged.localCommander.trim()
+        : staged.localCommander === true
+          ? 'Commander Table'
+          : null;
     const local: readonly PlaySource[] =
-      staged.localCommander === true
-        ? [{ kind: 'kernel', stem: 'local-commander', name: 'Local Commander', origin: 'custom' }]
+      localName !== null
+        ? [{ kind: 'kernel', stem: 'local-commander', name: localName, origin: 'custom' }]
         : [];
     const tables = commanderTableSources(staged);
     if (staged.nativeOnly === true) {

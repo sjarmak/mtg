@@ -40,10 +40,11 @@
  */
 import type { Card, CounterKind } from '@mtg/dsl';
 import { COUNTER_DECLARATIONS, formatManaCost, isCastable, isSagaCard, KEYWORD_PRINT_NAMES } from '@mtg/dsl';
-import type { GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
+import type { GameEvent, GameState, ObjectId, PlayerId, Target } from '@mtg/kernel';
 import {
   attachmentOf,
   characteristicsOf,
+  concealedFrom,
   controllerOf,
   copiableValuesOf,
   counterCount,
@@ -51,6 +52,7 @@ import {
   isCreatureObject,
   isDetained,
   isGameOver,
+  isHiddenZone,
   JHOIRA_AVATAR_NAME,
   MOMIR_AVATAR_NAME,
   STONEHEWER_AVATAR_NAME,
@@ -58,6 +60,7 @@ import {
   momirAvatarId,
   stonehewerAvatarId,
   powerOf,
+  quickEmblemNameFromSourceId,
   toughnessOf,
   lookupObject,
 } from '@mtg/kernel';
@@ -70,10 +73,11 @@ import type { BoardProps, BoardSide } from '../../board/Board';
 import type { ExileCard } from '../../board/Exile';
 import type { GraveyardCard } from '../../board/Graveyard';
 import type { HandCard } from '../../board/Hand';
+import type { RevealedCard } from '../../board/RevealedCards';
 import type { ManaPoolView, PlayerStatusProps } from '../../board/PlayerStatus';
 import type { StackItem } from '../../board/StackZone';
 import { stackModeLabel } from '../../board/stack-mode';
-import { resolveArtHref, type ArtResolver } from '../../lab/art-manifest';
+import { resolveArtHref, resolveCardArt, type ArtResolver } from '../../lab/art-manifest';
 import {
   JHOIRA_AVATAR_ART_URL,
   MOMIR_AVATAR_ART_URL,
@@ -110,7 +114,14 @@ type ArtOf = (oid: ObjectId, card: Card) => CardArt | null;
 function artLookup(state: GameState, artFor: PositionArt): ArtOf {
   if (artFor === null) return () => null;
   const copies = artCopies(state);
-  return (oid, card) => artFor(card, copies.get(oid) ?? 0);
+  return (oid, card) => {
+    const object = lookupObject(state.objects, oid);
+    const companionCard =
+      object !== undefined && object.faceDown !== true && object.card.name !== card.name
+        ? object.card
+        : undefined;
+    return resolveCardArt(artFor, card, copies.get(oid) ?? 0, companionCard);
+  };
 }
 
 /**
@@ -394,6 +405,110 @@ function controllerVoice(names: SeatNames, player: PlayerId): string {
   return names[player] === 'You' ? 'you' : names[player];
 }
 
+function revealedFromEvents(
+  events: readonly GameEvent[],
+  seat: PlayerId,
+): { readonly hand: ReadonlySet<ObjectId>; readonly library: ReadonlySet<ObjectId> } {
+  const hand = new Set<ObjectId>();
+  const library = new Set<ObjectId>();
+  const isPlaceholder = (oid: ObjectId): boolean => String(oid).startsWith('concealed:');
+  for (const event of events) {
+    switch (event.type) {
+      case 'handRevealed':
+        if (event.player === seat) {
+          for (const oid of event.oids) {
+            if (!isPlaceholder(oid)) hand.add(oid);
+          }
+        }
+        break;
+      case 'libraryTopRevealed':
+      case 'libraryCardsRevealed':
+        if (event.player === seat) {
+          for (const oid of event.oids) {
+            if (!isPlaceholder(oid)) library.add(oid);
+          }
+        }
+        break;
+      case 'librarySearchRevealed':
+        if (event.player === seat) {
+          for (const oid of event.oids) {
+            if (!isPlaceholder(oid)) {
+              hand.add(oid);
+              library.add(oid);
+            }
+          }
+        }
+        break;
+      case 'libraryShuffled':
+        if (event.player === seat) library.clear();
+        break;
+      case 'cardDrawn':
+        if (event.player === seat && !isPlaceholder(event.oid) && library.has(event.oid)) {
+          library.delete(event.oid);
+          hand.add(event.oid);
+        }
+        break;
+      case 'zoneChanged':
+        if (event.owner !== seat) break;
+        if (event.from === 'hand' && event.to !== 'hand') hand.delete(event.oid);
+        if (event.from === 'library' && event.to !== 'library') library.delete(event.oid);
+        if (
+          !isHiddenZone(event.from) &&
+          event.to === 'hand' &&
+          event.identityVisibleTo === undefined &&
+          !isPlaceholder(event.oid)
+        ) {
+          hand.add(event.oid);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  return { hand, library };
+}
+
+function revealedOpponentCards(
+  state: GameState,
+  seat: PlayerId,
+  viewer: PlayerId,
+  events: readonly GameEvent[],
+  artOf: ArtOf,
+): readonly RevealedCard[] {
+  if (seat === viewer) return [];
+  const player = state.players[seat];
+  const concealed = concealedFrom(state, viewer);
+  const fromLog = revealedFromEvents(events, seat);
+  const seen = new Set<ObjectId>();
+  const cards: RevealedCard[] = [];
+
+  for (const oid of player.hand) {
+    if (String(oid).startsWith('concealed:')) continue;
+    if (concealed.has(oid) && !fromLog.hand.has(oid)) continue;
+    if (seen.has(oid)) continue;
+    const card = cardOf(state, oid);
+    if (card === null) continue;
+    seen.add(oid);
+    cards.push({ key: oid, card, art: artOf(oid, card), source: 'hand' });
+  }
+
+  const top = player.library[0];
+  if (
+    top !== undefined &&
+    !String(top).startsWith('concealed:') &&
+    !seen.has(top) &&
+    (!concealed.has(top) || fromLog.library.has(top))
+  ) {
+    const card = cardOf(state, top);
+    if (card !== null) {
+      seen.add(top);
+      cards.push({ key: top, card, art: artOf(top, card), source: 'library' });
+    }
+  }
+
+  return cards;
+}
+
 /**
  * One seat. `reveal` is false for the opponent in a live game, which replaces
  * their hand with a face-down count and their graveyard stays public because it
@@ -406,6 +521,7 @@ function seatSide(
   names: SeatNames,
   artOf: ArtOf,
   aims: ReadonlyMap<ObjectId, readonly TargetedBy[]>,
+  events: readonly GameEvent[],
 ): BoardSide {
   const player = state.players[seat];
   const label = names[seat];
@@ -529,10 +645,14 @@ function seatSide(
             .filter((entry): entry is HandCard => entry !== null),
           total: 10,
         };
+  const revealedCards = reveal ? [] : revealedOpponentCards(state, seat, viewer, events, artOf);
   return {
     status,
     ...(commandZone === undefined ? {} : { commandZone }),
     ...(landStation === undefined ? {} : { landStation }),
+    ...(revealedCards.length === 0
+      ? {}
+      : { revealedCards: { label: `${owns} revealed cards`, cards: revealedCards } }),
     ...(state.momir === undefined
       ? {}
       : {
@@ -651,7 +771,8 @@ function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly 
   for (const entry of state.stack) {
     const source = entry.ability === null ? entry.oid : entry.ability.sourceOid;
     const emblem = entry.ability === null ? undefined : state.emblems.find(({ id }) => id === source);
-    const card = emblem === undefined ? cardOf(state, source) : null;
+    const quickEmblemName = entry.ability === null ? null : quickEmblemNameFromSourceId(source);
+    const card = emblem === undefined && quickEmblemName === null ? cardOf(state, source) : null;
     const face =
       entry.momirX !== undefined
         ? {
@@ -673,9 +794,11 @@ function stackItems(state: GameState, names: SeatNames, artOf: ArtOf): readonly 
               }
             : emblem !== undefined
               ? { card: null, emblem: { id: emblem.id, name: emblem.spec.name }, ability: true as const }
-              : card !== null
-                ? { card, art: artOf(source, card) }
-                : null;
+              : quickEmblemName !== null
+                ? { card: null, emblem: { id: source, name: quickEmblemName }, ability: true as const }
+                : card !== null
+                  ? { card, art: artOf(source, card) }
+                  : null;
     if (face === null) continue;
     const chosen = entry.targets.filter((target): target is Target => target !== null);
     const targets = chosen.map((target) => describeTarget(state, names, target));
@@ -713,6 +836,7 @@ export function boardPosition(
   viewer: PlayerId,
   names: SeatNames,
   artFor: PositionArt = null,
+  events: readonly GameEvent[] = [],
 ): BoardProps {
   const other: PlayerId = viewer === 0 ? 1 : 0;
   // One lookup for the whole table: the copy numbers are a fact about the state,
@@ -722,8 +846,8 @@ export function boardPosition(
   // fact about the state, and both rows draw out of the same answer.
   const aims = aimedAt(state, names);
   return {
-    you: seatSide(state, viewer, viewer, names, artOf, aims),
-    opponent: seatSide(state, other, viewer, names, artOf, aims),
+    you: seatSide(state, viewer, viewer, names, artOf, aims, events),
+    opponent: seatSide(state, other, viewer, names, artOf, aims, events),
     stack: { entries: stackItems(state, names, artOf) },
   };
 }

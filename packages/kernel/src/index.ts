@@ -481,6 +481,15 @@ export { functionAgent, randomAgent, scoringAgent, scriptedAgent } from './agent
 export { agentDecision, agentView, observeState } from './agent-view';
 export type { PrivilegedAgentPreview } from './agent-view';
 export { settleAgentAction } from './agent-preview';
+export {
+  beneficialPumpDetails,
+  combatIncomingPlayerDamage,
+  isCombatPumpWindow,
+  pendingStackStatBonuses,
+  repeatablePumpSteps,
+  simulateCombatForCreature,
+} from './combat-pump';
+export type { BeneficialPumpInfo, CombatProjection, PumpStep, StatBonus } from './combat-pump';
 export { simpleAgent } from './simple-agent';
 
 export type { GameRun, PlayOptions } from './game';
@@ -594,4 +603,16 @@ export {
   hasLandStation,
   resolveSetupLandStation,
 } from './battle-box';
+export type { QuickFormatEmblem, QuickFormatEmblemMeta } from './quick-emblems';
+export {
+  QUICK_FORMAT_EMBLEMS,
+  QUICK_FORMAT_EMBLEM_META,
+  QUICK_TREASURE_EMBLEM_SOURCE_ID,
+  hasQuickEmblem,
+  isQuickFormatEmblem,
+  normalizeQuickEmblems,
+  quickEmblemNameFromSourceId,
+  quickEmblemsOf,
+} from './quick-emblems';
+export { freeCastFromHandPermissionApplies } from './player-rules';
 export { CREATURE_TYPES } from '@mtg/dsl';

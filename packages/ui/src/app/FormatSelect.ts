@@ -1,5 +1,7 @@
-import { createElement as h, useId, useRef, useState } from 'react';
+import { createElement as h, useId, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
+import { useDismissable } from '../routes/play/dismiss.js';
+import type { ContainerNode } from '../routes/play/focus.js';
 
 export type FormatGroup = 'Custom' | 'DSL' | 'Forge' | 'Official';
 
@@ -25,21 +27,66 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
   const [query, setQuery] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const input = useRef<{ focus(): void } | null>(null);
+  const rootRef = useRef<ContainerNode | null>(null);
+  const input = useRef<{ focus(): void; blur?(): void } | null>(null);
+  const skipBlurRef = useRef(false);
+  const interactingInsideRef = useRef(false);
+  const interactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const markInteracting = (): void => {
+    if (interactTimerRef.current !== null) {
+      clearTimeout(interactTimerRef.current);
+      interactTimerRef.current = null;
+    }
+    interactingInsideRef.current = true;
+  };
+  const releaseInteracting = (): void => {
+    if (interactTimerRef.current !== null) clearTimeout(interactTimerRef.current);
+    interactTimerRef.current = setTimeout(() => {
+      interactingInsideRef.current = false;
+      interactTimerRef.current = null;
+    }, 150);
+  };
   const id = useId();
   const search = (query ?? '').trim().toLocaleLowerCase();
-  const shown = GROUP_ORDER.flatMap((group) =>
-    props.options.filter(
-      (option) => option.group === group && option.label.toLocaleLowerCase().includes(search),
-    ),
+  const groupedAll = useMemo(
+    () =>
+      GROUP_ORDER.map((group) => ({
+        group,
+        rows: props.options.filter((option) => option.group === group),
+      })).filter((entry) => entry.rows.length > 0),
+    [props.options],
   );
+  const groupedShown = useMemo(
+    () =>
+      search === ''
+        ? groupedAll
+        : groupedAll
+            .map((entry) => ({
+              group: entry.group,
+              rows: entry.rows.filter((option) => option.label.toLocaleLowerCase().includes(search)),
+            }))
+            .filter((entry) => entry.rows.length > 0),
+    [groupedAll, search],
+  );
+  const shown = useMemo(() => groupedShown.flatMap((entry) => entry.rows), [groupedShown]);
+  const optionIndexByValue = useMemo(() => {
+    const map = new Map<string, number>();
+    props.options.forEach((option, index) => {
+      if (!map.has(option.value)) map.set(option.value, index);
+    });
+    return map;
+  }, [props.options]);
   const selected = props.options.find((option) => option.value === props.selected);
   const selectionShown = shown.some((option) => option.value === props.selected);
-  const enabled = shown.filter((option) => option.disabled !== true);
+  const enabled = useMemo(() => shown.filter((option) => option.disabled !== true), [shown]);
   const highlighted = open ? enabled.find((option) => option.value === active) : undefined;
-  const optionId = (value: string): string =>
-    `${id}-${String(props.options.findIndex((option) => option.value === value))}`;
+  const optionId = (value: string): string => `${id}-${String(optionIndexByValue.get(value) ?? -1)}`;
   const dismiss = (): void => {
+    if (interactTimerRef.current !== null) {
+      clearTimeout(interactTimerRef.current);
+      interactTimerRef.current = null;
+    }
+    interactingInsideRef.current = false;
     setOpen(false);
     setQuery(null);
     setActive(null);
@@ -54,6 +101,29 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
     setOpen(true);
     if (query === null) setQuery('');
   };
+  const openFromTrigger = (): void => {
+    if (props.options.length === 0) return;
+    setOpen((was) => {
+      if (was) {
+        setQuery(null);
+        setActive(null);
+        return false;
+      }
+      // Blurring without refocusing avoids WKWebView zoom and iOS keyboard popups when opening via ▾.
+      skipBlurRef.current = true;
+      input.current?.blur?.();
+      skipBlurRef.current = false;
+      setQuery(null);
+      setActive(null);
+      return true;
+    });
+  };
+  useDismissable({
+    open,
+    within: () => rootRef.current,
+    outside: true,
+    onDismiss: dismiss,
+  });
   const keyDown = (event: {
     key: string;
     nativeEvent: { isComposing?: boolean };
@@ -85,7 +155,11 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
     'div',
     {
       className: 'mtg-format-select',
+      ref: (node: unknown) => {
+        rootRef.current = node as ContainerNode | null;
+      },
       onBlur: (event: { currentTarget: { contains(node: unknown): boolean }; relatedTarget: unknown }) => {
+        if (skipBlurRef.current || interactingInsideRef.current) return;
         if (!event.currentTarget.contains(event.relatedTarget)) dismiss();
       },
     },
@@ -103,7 +177,7 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
       placeholder: 'Search formats',
       value: query ?? selected?.label ?? '',
       ref: (node: unknown) => {
-        input.current = node as { focus(): void } | null;
+        input.current = node as { focus(): void; blur?(): void } | null;
       },
       onFocus: reveal,
       onClick: reveal,
@@ -141,10 +215,9 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
           'aria-label': props.label,
           title: 'Open format list',
           onMouseDown: (event: { preventDefault(): void }) => {
-            if (shown.length === 0) return;
+            if (props.options.length === 0) return;
             event.preventDefault();
-            input.current?.focus();
-            setOpen((was) => !was);
+            openFromTrigger();
           },
           onFocus: dismiss,
           value: selectionShown ? props.selected : '',
@@ -158,47 +231,37 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
               { value: '', disabled: true },
               shown.length === 0 ? 'No matching formats' : 'Choose a format',
             ),
-        ...GROUP_ORDER.flatMap((group) => {
-          const rows = shown.filter((option) => option.group === group);
-          return rows.length === 0
-            ? []
-            : [
-                h(
-                  'optgroup',
-                  { key: group, label: group },
-                  ...rows.map((option) =>
-                    h(
-                      'option',
-                      {
-                        key: option.value,
-                        value: option.value,
-                        disabled: option.disabled,
-                        'aria-disabled': option.disabled === true ? true : undefined,
-                      },
-                      option.label,
-                    ),
-                  ),
-                ),
-              ];
-        }),
+        ...groupedShown.map(({ group, rows }) =>
+          h(
+            'optgroup',
+            { key: group, label: group },
+            ...rows.map((option) =>
+              h(
+                'option',
+                {
+                  key: option.value,
+                  value: option.value,
+                  disabled: option.disabled,
+                  'aria-disabled': option.disabled === true ? true : undefined,
+                },
+                option.label,
+              ),
+            ),
+          ),
+        ),
       ),
-      shown.length === 0
+      props.options.length === 0
         ? null
         : h('span', {
             className: 'mtg-sheet-select__hit',
             'aria-hidden': true,
-            onPointerDown: (event: { pointerType?: string; preventDefault(): void }) => {
-              if (event.pointerType === 'mouse') event.preventDefault();
+            onPointerDown: (event: { preventDefault(): void }) => {
+              event.preventDefault();
             },
             onClick: (event: { preventDefault(): void; stopPropagation(): void }) => {
               event.preventDefault();
               event.stopPropagation();
-              if (open) {
-                dismiss();
-              } else {
-                input.current?.focus();
-                reveal();
-              }
+              openFromTrigger();
             },
           }),
     ),
@@ -211,45 +274,115 @@ export function FormatSelect(props: FormatSelectProps): ReactElement {
       ? null
       : h(
           'div',
-          { id, role: 'listbox', 'aria-label': 'Matching formats', className: 'mtg-format-select__list' },
-          shown.length === 0
-            ? h('div', { className: 'mtg-format-select__empty' }, 'No matching formats')
-            : null,
-          ...GROUP_ORDER.flatMap((group) => {
-            const rows = shown.filter((option) => option.group === group);
-            return rows.length === 0
-              ? []
-              : [
-                  h(
-                    'div',
-                    { key: group, role: 'group', 'aria-label': group },
-                    h('div', { className: 'mtg-format-select__group', 'aria-hidden': true }, group),
-                    ...rows.map((option) =>
-                      h(
-                        'div',
-                        {
-                          key: option.value,
-                          id: optionId(option.value),
-                          role: 'option',
-                          'aria-selected': option.value === props.selected,
-                          'aria-disabled': option.disabled === true ? true : undefined,
-                          'data-active': highlighted?.value === option.value ? 'true' : undefined,
-                          className: 'mtg-format-select__option',
-                          ref: (node: unknown) => {
-                            if (highlighted?.value === option.value)
-                              (
-                                node as { scrollIntoView?(options: { block: string }): void } | null
-                              )?.scrollIntoView?.({ block: 'nearest' });
-                          },
-                          onPointerDown: (event: { preventDefault(): void }) => event.preventDefault(),
-                          onClick: () => choose(option.value),
+          {
+            className: 'mtg-format-select__backdrop',
+            onClick: (event: { target: unknown; currentTarget: unknown }) => {
+              if (event.target === event.currentTarget) dismiss();
+            },
+          },
+          h(
+            'div',
+            {
+              className: 'mtg-format-select__sheet',
+              onPointerDown: markInteracting,
+              onMouseDown: markInteracting,
+              onPointerUp: releaseInteracting,
+              onPointerCancel: releaseInteracting,
+              onClick: releaseInteracting,
+            },
+            h(
+              'div',
+              { className: 'mtg-format-select__sheet-head' },
+              h(
+                'div',
+                { className: 'mtg-format-select__sheet-title' },
+                h('strong', null, props.label),
+                h('span', { className: 'mtg-format-select__sheet-count' }, `${String(shown.length)} formats`),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mtg-btn',
+                  onPointerDown: (event: { preventDefault(): void }) => event.preventDefault(),
+                  onClick: dismiss,
+                },
+                'Done',
+              ),
+            ),
+            h(
+              'div',
+              { className: 'mtg-format-select__sheet-search-wrap' },
+              h('input', {
+                type: 'search',
+                className: 'mtg-input mtg-format-select__sheet-search',
+                'aria-label': 'Filter formats',
+                placeholder: 'Filter formats...',
+                autoComplete: 'off',
+                value: query ?? '',
+                onKeyDown: keyDown,
+                onChange: (event: { target: { value: string } }) => {
+                  setQuery(event.target.value);
+                  setActive(null);
+                },
+              }),
+              query
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mtg-btn',
+                      'aria-label': 'Clear filter',
+                      onPointerDown: (event: { preventDefault(): void }) => event.preventDefault(),
+                      onClick: () => {
+                        setQuery('');
+                        setActive(null);
+                      },
+                    },
+                    'Clear',
+                  )
+                : null,
+            ),
+            h(
+              'div',
+              { id, role: 'listbox', 'aria-label': 'Matching formats', className: 'mtg-format-select__list' },
+              shown.length === 0
+                ? h('div', { className: 'mtg-format-select__empty' }, 'No matching formats')
+                : null,
+              ...groupedShown.map(({ group, rows }) =>
+                h(
+                  'div',
+                  { key: group, role: 'group', 'aria-label': group },
+                  h('div', { className: 'mtg-format-select__group', 'aria-hidden': true }, group),
+                  ...rows.map((option) =>
+                    h(
+                      'div',
+                      {
+                        key: option.value,
+                        id: optionId(option.value),
+                        role: 'option',
+                        'aria-selected': option.value === props.selected,
+                        'aria-disabled': option.disabled === true ? true : undefined,
+                        'data-active': highlighted?.value === option.value ? 'true' : undefined,
+                        className: 'mtg-format-select__option',
+                        tabIndex: -1,
+                        ref: (node: unknown) => {
+                          if (highlighted?.value === option.value)
+                            (
+                              node as { scrollIntoView?(options: { block: string }): void } | null
+                            )?.scrollIntoView?.({ block: 'nearest' });
                         },
-                        option.label,
-                      ),
+                        onMouseDown: (event: { preventDefault(): void }) => event.preventDefault(),
+                        onPointerDown: (event: { preventDefault(): void }) => event.preventDefault(),
+                        onClick: () => choose(option.value),
+                      },
+                      option.label,
                     ),
                   ),
-                ];
-          }),
+                ),
+              ),
+            ),
+          ),
         ),
   );
 }

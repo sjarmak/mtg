@@ -72,7 +72,9 @@ describe('Dearly Departed DSL', () => {
   });
 
   it('refuses a subtype that is not one capitalized word', () => {
-    expect(violationsOf(departed({}, 'human'))).toContainEqual('INVALID_SUBTYPE abilities[0].modification.subtype');
+    expect(violationsOf(departed({}, 'human'))).toContainEqual(
+      'INVALID_SUBTYPE abilities[0].modification.subtype',
+    );
     expect(violationsOf(departed({}, 'Human creature'))).not.toEqual([]);
   });
 });

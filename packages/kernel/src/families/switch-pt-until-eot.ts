@@ -37,4 +37,6 @@ export const switchPtUntilEotExecution = {
       });
     },
   },
-} satisfies { readonly switchPowerToughnessUntilEndOfTurn: EffectExecution<'switchPowerToughnessUntilEndOfTurn'> };
+} satisfies {
+  readonly switchPowerToughnessUntilEndOfTurn: EffectExecution<'switchPowerToughnessUntilEndOfTurn'>;
+};

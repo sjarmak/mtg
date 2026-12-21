@@ -29,10 +29,14 @@ export const revealTopPutCreaturesExecution = {
           ctx.sourceOid,
           ctx.controller,
         );
-      const limit = holds && effect.insteadIf !== undefined ? effect.insteadIf.maxCreatures : effect.maxCreatures;
+      const limit =
+        holds && effect.insteadIf !== undefined ? effect.insteadIf.maxCreatures : effect.maxCreatures;
       const creatures = top
         .filter((oid) => printedCardTypes(getObject(current.state, oid).card).includes('creature'))
-        .sort((a, b) => cardManaValue(getObject(current.state, b).card) - cardManaValue(getObject(current.state, a).card));
+        .sort(
+          (a, b) =>
+            cardManaValue(getObject(current.state, b).card) - cardManaValue(getObject(current.state, a).card),
+        );
       const chosen = new Set(creatures.slice(0, limit));
       for (const oid of top) {
         if (chosen.has(oid)) {

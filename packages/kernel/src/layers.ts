@@ -92,6 +92,10 @@ import { derivedStaticEffectsForLayer, levelBandStaticEffect } from './abilities
 import { backgroundGrantEffects, classLevelEffects } from './families/pareto27c-eldrazi-class';
 import { battlefieldCounts, lookupObject } from './object-table';
 import { bearsTriggeredAbility, blocksLayerWalkSkip, hasRebuiltBattlefield } from './battlefield-summary';
+import {
+  lastLinkedCreatureForDuplicant,
+  paintersServantAddedColors,
+} from './families/wave21-kld-aer-helpers';
 
 /**
  * Deliberately not `zones.getObject`: the layer walk sits *below* zone
@@ -163,7 +167,7 @@ function applyCounterKeywordLayer(state: GameState, map: CharacteristicMap): Cha
 }
 
 function suspendHaste(object: GameObject, controller: PlayerId): readonly Keyword[] {
-  return object.suspendHasteFor === controller ? ['haste'] : [];
+  return object.suspendHasteFor === controller || object.dashed === true ? ['haste'] : [];
 }
 
 function printedMap(state: GameState, includeChangeling: boolean): CharacteristicMap {
@@ -480,8 +484,77 @@ function computeAll(state: GameState): LayerDerivation {
       map = applyAnimatedNonAuraEnchantments(state, battlefield, map, copiableCards, '7b');
     }
     map = applyWave19bLayer(state, battlefield, map, layer);
+    map = applyWave21Layer(state, battlefield, map, layer);
   }
   return { map, copiableCards, applications };
+}
+
+function applyWave21Layer(
+  state: GameState,
+  battlefield: readonly ObjectId[],
+  map: CharacteristicMap,
+  layer: Layer,
+): CharacteristicMap {
+  if (layer !== '4' && layer !== '5' && layer !== '7b') return map;
+  let next: Map<ObjectId, Characteristics> | null = null;
+  const write = (oid: ObjectId, value: Characteristics): void => {
+    next ??= new Map(map);
+    next.set(oid, value);
+  };
+  const current = (oid: ObjectId): Characteristics | undefined => (next ?? map).get(oid);
+
+  if (layer === '4' || layer === '7b') {
+    for (const sourceOid of battlefield) {
+      const source = map.get(sourceOid);
+      if (
+        source?.abilities.some((a) => a.kind === 'staticGameRule' && a.rule === 'duplicantImprintStats') !==
+        true
+      ) {
+        continue;
+      }
+      const exiled = lastLinkedCreatureForDuplicant(state, objectAt(state, sourceOid));
+      if (exiled === undefined || exiled.card.kind !== 'creature') continue;
+      const self = current(sourceOid);
+      if (self === undefined) continue;
+      if (layer === '4') {
+        write(sourceOid, {
+          ...self,
+          subtypes: [...new Set([...exiled.card.subtypes, 'Shapeshifter'])],
+        });
+      } else {
+        const pt = evaluateOffBattlefieldPowerToughness(state, exiled, next ?? map);
+        write(sourceOid, { ...self, power: pt.power, toughness: pt.toughness });
+      }
+    }
+  }
+
+  if (layer === '5') {
+    const added: Color[] = [];
+    for (const sourceOid of battlefield) {
+      const source = map.get(sourceOid);
+      if (
+        source?.abilities.some(
+          (a) => a.kind === 'staticGameRule' && a.rule === 'paintersServantChosenColor',
+        ) !== true
+      ) {
+        continue;
+      }
+      const chosen = objectAt(state, sourceOid).chosenColors?.[0];
+      if (chosen !== undefined && !added.includes(chosen)) added.push(chosen);
+    }
+    if (added.length > 0) {
+      for (const oid of battlefield) {
+        const traits = current(oid);
+        if (traits === undefined) continue;
+        const missing = added.filter((c) => !traits.colors.includes(c));
+        if (missing.length > 0) {
+          write(oid, { ...traits, colors: [...traits.colors, ...missing] });
+        }
+      }
+    }
+  }
+
+  return next ?? map;
 }
 
 function applyWave19bLayer(
@@ -490,7 +563,7 @@ function applyWave19bLayer(
   map: CharacteristicMap,
   layer: Layer,
 ): CharacteristicMap {
-  if (layer !== '4' && layer !== '6' && layer !== '7c') return map;
+  if (layer !== '4' && layer !== '6' && layer !== '7b' && layer !== '7c') return map;
   let next: Map<ObjectId, Characteristics> | null = null;
   const write = (oid: ObjectId, value: Characteristics): void => {
     if (next === null) next = new Map(map);
@@ -505,6 +578,14 @@ function applyWave19bLayer(
       const traits = map.get(oid);
       return traits?.abilities.some(
         (a) => a.kind === 'staticGameRule' && a.rule === 'noncreatureNonEquipmentArtifactsAreEquipment',
+      );
+    });
+  const hasAllNonlandLegendary =
+    layer === '4' &&
+    battlefield.some((oid) => {
+      const traits = map.get(oid);
+      return traits?.abilities.some(
+        (a) => a.kind === 'staticGameRule' && a.rule === 'allNonlandPermanentsAreLegendary',
       );
     });
 
@@ -546,6 +627,12 @@ function applyWave19bLayer(
           updated = { ...updated, supertypes: [...updated.supertypes, 'legendary'] };
         }
       }
+      // CR 205.4 / Leyline of Singularity: All nonland permanents are legendary.
+      if (hasAllNonlandLegendary && !updated.cardTypes.includes('land')) {
+        if (!updated.supertypes.includes('legendary')) {
+          updated = { ...updated, supertypes: [...updated.supertypes, 'legendary'] };
+        }
+      }
       // CR 205.3i: Planar Nexus is every nonbasic land type.
       const card = copiableCardOf(obj);
       if (card.kind === 'land' && card.everyNonbasicLandType === true) {
@@ -562,7 +649,84 @@ function applyWave19bLayer(
       ) {
         updated = { ...updated, subtypes: [...updated.subtypes, 'Wraith'] };
       }
+      for (const ability of updated.abilities) {
+        if (ability.kind !== 'static') continue;
+        if (
+          ability.modification.kind === 'animateSelfDuringYourTurn' &&
+          state.turn.active === updated.controller
+        ) {
+          const nextTypes = updated.cardTypes.includes('creature')
+            ? updated.cardTypes
+            : [...updated.cardTypes, 'creature' as const];
+          const nextSubtypes = [...new Set([...updated.subtypes, ...ability.modification.subtypes])];
+          updated = { ...updated, cardTypes: nextTypes, subtypes: nextSubtypes };
+        } else if (ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype') {
+          let lastExiledCreatureCard: Card | undefined;
+          for (const ref of obj.linkedExile ?? []) {
+            const exiled = lookupObject(state.objects, ref.oid);
+            if (
+              exiled?.zone === 'exile' &&
+              exiled.linkedExileId === ref.linkId &&
+              exiled.card.kind === 'creature'
+            ) {
+              lastExiledCreatureCard = exiled.card;
+            }
+          }
+          if (lastExiledCreatureCard !== undefined) {
+            updated = {
+              ...updated,
+              subtypes: [...new Set([...lastExiledCreatureCard.subtypes, ability.modification.subtype])],
+            };
+          }
+        }
+      }
       if (updated !== traits) write(oid, updated);
+    }
+  }
+
+  if (layer === '7b') {
+    for (const sourceOid of battlefield) {
+      const source = map.get(sourceOid);
+      if (source === undefined) continue;
+      const sourceObj = objectAt(state, sourceOid);
+      for (const ability of source.abilities) {
+        if (ability.kind !== 'static') continue;
+        if (
+          ability.modification.kind === 'animateSelfDuringYourTurn' &&
+          state.turn.active === source.controller
+        ) {
+          const self = current(sourceOid);
+          if (self !== undefined) {
+            write(sourceOid, {
+              ...self,
+              power: ability.modification.power,
+              toughness: ability.modification.toughness,
+            });
+          }
+        } else if (ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype') {
+          let lastExiledCreatureCard: Extract<Card, { kind: 'creature' }> | undefined;
+          for (const ref of sourceObj.linkedExile ?? []) {
+            const exiled = lookupObject(state.objects, ref.oid);
+            if (
+              exiled?.zone === 'exile' &&
+              exiled.linkedExileId === ref.linkId &&
+              exiled.card.kind === 'creature'
+            ) {
+              lastExiledCreatureCard = exiled.card;
+            }
+          }
+          if (lastExiledCreatureCard !== undefined) {
+            const self = current(sourceOid);
+            if (self !== undefined) {
+              write(sourceOid, {
+                ...self,
+                power: lastExiledCreatureCard.power,
+                toughness: lastExiledCreatureCard.toughness,
+              });
+            }
+          }
+        }
+      }
     }
   }
 
@@ -604,6 +768,70 @@ function applyWave19bLayer(
         }
       }
       if (updated !== traits) write(oid, updated);
+    }
+    for (const sourceOid of battlefield) {
+      const source = map.get(sourceOid);
+      if (source === undefined) continue;
+      for (const ability of source.abilities) {
+        if (
+          ability.kind === 'static' &&
+          ability.modification.kind === 'animateSelfDuringYourTurn' &&
+          state.turn.active === source.controller
+        ) {
+          const self = current(sourceOid);
+          if (self !== undefined) {
+            let nextKeywords = self.keywords;
+            let nextKA = self.keywordAbilities;
+            for (const kw of ability.modification.keywords) {
+              if (isGrantableKeywordAbilityKind(kw)) {
+                if (!nextKA.some((k) => k.kind === kw)) nextKA = [...nextKA, { kind: kw }];
+              } else if (!nextKeywords.includes(kw)) {
+                nextKeywords = [...nextKeywords, kw];
+              }
+            }
+            if (nextKeywords !== self.keywords || nextKA !== self.keywordAbilities) {
+              write(sourceOid, { ...self, keywords: nextKeywords, keywordAbilities: nextKA });
+            }
+          }
+        } else if (ability.kind === 'staticPlayerRule' && ability.rule === 'treasuresYouControlAddTwoMana') {
+          const twoManaAbility: ActivatedAbility = {
+            kind: 'activated',
+            cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: true },
+            effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 2 }],
+          };
+          for (const oid of battlefield) {
+            const target = current(oid);
+            if (
+              target !== undefined &&
+              target.controller === source.controller &&
+              target.subtypes.includes('Treasure')
+            ) {
+              write(oid, { ...target, abilities: [...target.abilities, twoManaAbility] });
+            }
+          }
+        } else if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'creatureTokensYouControlHaveTapAddAnyColor'
+        ) {
+          const anyColorManaAbility: ActivatedAbility = {
+            kind: 'activated',
+            cost: { mana: ZERO_MANA_COST, tapSelf: true, sacrificeSelf: false },
+            effects: [{ kind: 'addMana', produces: ['W', 'U', 'B', 'R', 'G'], amount: 1 }],
+          };
+          for (const oid of battlefield) {
+            const target = current(oid);
+            const obj = objectAt(state, oid);
+            if (
+              target !== undefined &&
+              obj.token &&
+              target.controller === source.controller &&
+              target.cardTypes.includes('creature')
+            ) {
+              write(oid, { ...target, abilities: [...target.abilities, anyColorManaAbility] });
+            }
+          }
+        }
+      }
     }
     if (hasBludgeonBrawl) {
       for (const oid of battlefield) {
@@ -671,6 +899,31 @@ function applyWave19bLayer(
         }
       }
       for (const ability of source.abilities) {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch'
+        ) {
+          for (const oid of battlefield) {
+            const traits = current(oid);
+            if (
+              traits === undefined ||
+              traits.controller !== source.controller ||
+              !traits.cardTypes.includes('creature')
+            ) {
+              continue;
+            }
+            if (
+              !traits.subtypes.includes('Skeleton') &&
+              !(oid !== sourceOid && traits.subtypes.includes('Zombie'))
+            ) {
+              continue;
+            }
+            if (!traits.keywords.includes('deathtouch')) {
+              write(oid, { ...traits, keywords: [...traits.keywords, 'deathtouch'] });
+            }
+          }
+          continue;
+        }
         if (ability.kind !== 'staticPlayerRule' || ability.rule !== 'equipmentYouControlHaveEquipZero') {
           continue;
         }
@@ -705,6 +958,29 @@ function applyWave19bLayer(
       if (source === undefined) continue;
       const sourceObj = objectAt(state, sourceOid);
       for (const ability of source.abilities) {
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch'
+        ) {
+          for (const targetOid of battlefield) {
+            const target = current(targetOid);
+            if (
+              target === undefined ||
+              target.controller !== source.controller ||
+              !target.cardTypes.includes('creature')
+            ) {
+              continue;
+            }
+            if (
+              !target.subtypes.includes('Skeleton') &&
+              !(targetOid !== sourceOid && target.subtypes.includes('Zombie'))
+            ) {
+              continue;
+            }
+            write(targetOid, { ...target, power: target.power + 1, toughness: target.toughness + 1 });
+          }
+          continue;
+        }
         if (
           ability.kind === 'staticPlayerRule' &&
           ability.rule === 'creaturesYouControlPlusOnePerCommanderCast'
@@ -749,17 +1025,45 @@ function applyWave19bLayer(
           if (chosenColor === undefined) continue;
           const dp = ability.modification.power;
           const dt = ability.modification.toughness;
+          const allCreatures = ability.scope === 'allCreatures';
           for (const oid of battlefield) {
             const traits = current(oid);
             if (
               traits === undefined ||
-              traits.controller !== source.controller ||
+              (!allCreatures && traits.controller !== source.controller) ||
               !traits.cardTypes.includes('creature') ||
               !traits.colors.includes(chosenColor)
             ) {
               continue;
             }
             write(oid, { ...traits, power: traits.power + dp, toughness: traits.toughness + dt });
+          }
+        }
+        if (ability.modification.kind === 'dynamicSelfStatBonus') {
+          const self = current(sourceOid);
+          if (self !== undefined && self.cardTypes.includes('creature')) {
+            const seat = state.players[source.controller];
+            const delta =
+              ability.modification.basis === 'minusControllerLife'
+                ? -seat.life
+                : ability.modification.basis === 'controlledColors'
+                  ? (() => {
+                      const seen = new Set<'W' | 'U' | 'B' | 'R' | 'G'>();
+                      for (const oid of battlefield) {
+                        const traits = current(oid);
+                        if (traits === undefined || traits.controller !== source.controller) continue;
+                        for (const c of traits.colors) seen.add(c);
+                      }
+                      return seen.size;
+                    })()
+                  : seat.pool.G;
+            if (delta !== 0) {
+              write(sourceOid, {
+                ...self,
+                power: self.power + delta,
+                toughness: self.toughness + delta,
+              });
+            }
           }
         }
         if (ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther') {
@@ -1026,7 +1330,7 @@ export function characteristicsOf(state: GameState, oid: ObjectId): Characterist
   if (cached !== undefined) return cached;
   const object = objectAt(state, oid);
   const card = copiableCardOf(object);
-  const computed =
+  const baseComputed =
     object.zone !== 'battlefield' && card.kind === 'creature'
       ? evaluateOffBattlefieldPowerToughness(state, object, derivedCharacteristics(state))
       : applyWave20kRulesToCharacteristics(
@@ -1036,6 +1340,15 @@ export function characteristicsOf(state: GameState, oid: ObjectId): Characterist
             ? withCounterContribution(object, printedCharacteristics(object))
             : (derivedCharacteristics(state).get(oid) ?? printedCharacteristics(object)),
         );
+  const extraOffBattlefieldColors = object.zone !== 'battlefield' ? paintersServantAddedColors(state) : [];
+  const missingOffBattlefieldColors =
+    extraOffBattlefieldColors.length === 0
+      ? []
+      : extraOffBattlefieldColors.filter((c) => !baseComputed.colors.includes(c));
+  const computed =
+    missingOffBattlefieldColors.length === 0
+      ? baseComputed
+      : { ...baseComputed, colors: [...baseComputed.colors, ...missingOffBattlefieldColors] };
   if (byOid === undefined) {
     byOid = new Map();
     CHARACTERISTICS_CACHE.set(state, byOid);
@@ -1059,7 +1372,9 @@ export function abilitiesOf(state: GameState, oid: ObjectId): readonly Ability[]
   // same question the derivation would, without building a record per object.
   const printed =
     object.zone !== 'battlefield' ||
-    (canSkipLayerWalk(state) && object.fragileWhenTargetedCounter === undefined)
+    (canSkipLayerWalk(state) &&
+      object.fragileWhenTargetedCounter === undefined &&
+      object.mutatedCards === undefined)
       ? copiableCardOf(object).abilities
       : characteristicsOf(state, oid).abilities;
   if (object.zone === 'graveyard') {
@@ -1291,10 +1606,13 @@ export function hasKeyword(state: GameState, oid: ObjectId, keyword: Keyword): b
   if (canSkipLayerWalk(state)) {
     const object = objectAt(state, oid);
     if (copiableCardOf(object).keywords.includes(keyword)) return true;
-    // Layer 6 from a counter. Without this the short circuit would answer a
-    // different question from the walk it stands in for, which is the one thing
-    // a short circuit may never do.
-    return object.zone === 'battlefield' && counterKeywords(object.counters).includes(keyword);
+    // Layer 6 from a counter or suspend/dash haste. Without this the short circuit
+    // would answer a different question from the walk it stands in for.
+    return (
+      object.zone === 'battlefield' &&
+      (counterKeywords(object.counters).includes(keyword) ||
+        (keyword === 'haste' && (object.dashed === true || object.suspendHasteFor === object.controller)))
+    );
   }
   return characteristicsOf(state, oid).keywords.includes(keyword);
 }

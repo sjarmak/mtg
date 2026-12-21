@@ -142,6 +142,10 @@ function spellKeywordAbility(ability: KeywordAbility): string {
       return `madness ${formatManaCost(ability.cost).toLowerCase()}`;
     case 'disturb':
       return `disturb ${formatManaCost(ability.cost).toLowerCase()}`;
+    case 'dash':
+      return `dash ${formatManaCost(ability.cost).toLowerCase()}`;
+    case 'mutate':
+      return `mutate ${formatManaCost(ability.cost).toLowerCase()}`;
     case 'saddle':
       return `saddle ${String(ability.power)}`;
     case 'doubleStrike':
@@ -163,7 +167,9 @@ function spellKeywordAbility(ability: KeywordAbility): string {
                   ? 'multicolored'
                   : q.kind === 'colorless'
                     ? 'colorless'
-                    : `${q.cardType}s`;
+                    : q.kind === 'everything'
+                      ? 'everything'
+                      : `${q.cardType}s`;
       return `protection from ${phrase}`;
     }
     default:

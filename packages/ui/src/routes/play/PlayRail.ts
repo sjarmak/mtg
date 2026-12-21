@@ -52,8 +52,9 @@
 import { createContext, createElement, Fragment, useContext, useState } from 'react';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { isCastable } from '@mtg/dsl';
-import type { PlayerId } from '@mtg/kernel';
+import type { PlayerId, QuickFormatEmblem } from '@mtg/kernel';
 import type { GameEvent } from '@mtg/kernel';
+import { QuickEmblemRailSummary } from './quick-emblems';
 import { ContextRail } from '../../panel/ContextRail';
 import type { RailSection } from '../../panel/ContextRail';
 import type { StackItem } from '../../board/StackZone';
@@ -134,6 +135,7 @@ export interface PlayRailProps {
    * with no board beside it wants.
    */
   readonly onPoint?: (objects: readonly string[] | null) => void;
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 export interface PlayContextRailProps {
@@ -145,6 +147,7 @@ export interface PlayContextRailProps {
   readonly inspected?: InspectedCard | null;
   readonly reveal?: string | null;
   readonly ignore?: IgnoreControl | null;
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 /** Whether the inspected card is ignored for stops, and the press that flips it. */
@@ -331,6 +334,9 @@ export function PlayContextRail(props: PlayContextRailProps): ReactElement {
         createElement(
           'div',
           { className: 'mtg-rail-game' },
+          props.quickEmblems === undefined || props.quickEmblems.length === 0
+            ? null
+            : createElement(QuickEmblemRailSummary, { emblems: props.quickEmblems }),
           props.gameUtilities,
           props.onConcede === undefined
             ? null
@@ -405,6 +411,7 @@ export function PlayRail(props: PlayRailProps): ReactElement {
     ...(props.inspected === undefined ? {} : { inspected: props.inspected }),
     ...(props.reveal === undefined ? {} : { reveal: props.reveal }),
     ...(props.ignore === undefined ? {} : { ignore: props.ignore }),
+    ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
     history: createElement(GameLog, {
       events: props.events,
       names: props.names,

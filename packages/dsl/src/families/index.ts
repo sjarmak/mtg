@@ -146,6 +146,20 @@ import { pareto38bTokenCreateFamily } from './pareto38b-token-create';
 import { pareto39aTriggerEntryFamily } from './pareto39a-trigger-entry';
 import { pareto39bTriggerStepFamily } from './pareto39b-trigger-step';
 import { pareto39cChoiceModalFamily } from './pareto39c-choice-modal';
+import { pareto40aTriggerEventFamily } from './pareto40a-trigger-event';
+import { pareto40bActivatedAndTokensFamily } from './pareto40b-activated-and-tokens';
+import { pareto40cSetClosureFamily } from './pareto40c-set-closure';
+import { pareto41bTokensAbilitiesFamily } from './pareto41b-tokens-abilities';
+import { pareto41aTriggerFamily } from './pareto41a-triggers';
+import { wave21CommanderPreconsFamily } from './wave21-commander-precons';
+import { wave21KldAerFamily } from './wave21-kld-aer';
+import { pareto42CoverageFamily } from './pareto42-coverage';
+import { wave22CommanderPreconsFamily } from './wave22-commander-precons';
+import { wave22LegacyCubeFamily } from './wave22-legacy-cube';
+import { pareto43bCommanderWave4Family } from './pareto43b-commander-wave4';
+import { pareto43aDgmLegacyFamily } from './pareto43a-dgm-legacy';
+import { pareto43cTriggerEventFamily } from './pareto43c-trigger-event';
+import { pareto43dTokenActivatedFamily } from './pareto43d-token-activated';
 
 /**
  * Registration order is union order. The three below were listed in `effects.ts`
@@ -268,6 +282,20 @@ export const EFFECT_FAMILIES = [
   pareto39aTriggerEntryFamily,
   pareto39bTriggerStepFamily,
   pareto39cChoiceModalFamily,
+  pareto40aTriggerEventFamily,
+  pareto40bActivatedAndTokensFamily,
+  pareto40cSetClosureFamily,
+  pareto41bTokensAbilitiesFamily,
+  pareto41aTriggerFamily,
+  wave21CommanderPreconsFamily,
+  wave21KldAerFamily,
+  pareto42CoverageFamily,
+  wave22CommanderPreconsFamily,
+  wave22LegacyCubeFamily,
+  pareto43bCommanderWave4Family,
+  pareto43aDgmLegacyFamily,
+  pareto43cTriggerEventFamily,
+  pareto43dTokenActivatedFamily,
 ] as const;
 
 type SchemaOf<D> = D extends { readonly schema: infer S } ? S : never;

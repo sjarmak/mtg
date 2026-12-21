@@ -5,11 +5,8 @@
 import {
   cardManaValue,
   KEYWORDS,
-  printedCardTypes,
   type Ability,
   type BasicLandType,
-  type Card,
-  type CardFilter,
   type Color,
   type GrantableKeyword,
   type Keyword,
@@ -43,6 +40,7 @@ import type { ReplacementEffect } from '../replacement-effects';
 import type { GameState, Target } from '../state';
 import { scheduleTokenDeparture } from '../token-departure';
 import { playerOf, withState, type Trace } from '../trace';
+import { cardMatchesCardFilter } from '../zone-filter';
 import {
   drawCards,
   getObject,
@@ -53,6 +51,8 @@ import {
   tryObject,
   untapObject,
 } from '../zones';
+import { pauseLookTopPickSelect, uninterruptibleResolutionError } from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function targetOidOf(t: Target | null | undefined): ObjectId | undefined {
   if (t === null || t === undefined || t.kind === 'player') return undefined;
@@ -142,28 +142,6 @@ function addLandwalkGrant(
   return mkAbilityEffect(sourceOid, affects, duration, {
     addKeywordAbilities: [{ kind: 'landwalk', landType }],
   });
-}
-
-function cardMatchesFilter(card: Card, filter: CardFilter | undefined): boolean {
-  if (filter === undefined) return true;
-  const types = printedCardTypes(card);
-  if (filter.cardTypes !== undefined && !filter.cardTypes.some((t) => types.includes(t))) return false;
-  if (filter.excludeCardTypes !== undefined && filter.excludeCardTypes.some((t) => types.includes(t))) {
-    return false;
-  }
-  if (filter.colors !== undefined) {
-    const cardColors = card.kind === 'land' ? [] : card.colors;
-    if (!filter.colors.some((c) => cardColors.includes(c))) return false;
-  }
-  if (filter.subtypes !== undefined) {
-    const subs = 'subtypes' in card ? card.subtypes : [];
-    if (!filter.subtypes.some((s) => subs.includes(s))) return false;
-  }
-  if (filter.maxManaValue !== undefined && cardManaValue(card) > filter.maxManaValue) return false;
-  if (filter.maxPower !== undefined) {
-    if (card.kind !== 'creature' || card.power > filter.maxPower) return false;
-  }
-  return true;
 }
 
 function isObjectAttacking(state: GameState, oid: ObjectId): boolean {
@@ -832,35 +810,7 @@ export const pareto35cAbilityActivatedExecution: Pick<
 
       switch (effect.mode) {
         case 'lookTopPick': {
-          const lib = [...playerOf(current.state, ctx.controller).library];
-          const lookN = effect.lookCount === 'chosenX' ? (ctx.x ?? 0) : (effect.lookCount ?? 2);
-          const top = lib.slice(0, Math.min(lookN, lib.length));
-          if (top.length === 0) return current;
-          const landsControlled = current.state.battlefield.filter(
-            (oid) =>
-              hasCardType(current.state, oid, 'land') && controllerOf(current.state, oid) === ctx.controller,
-          ).length;
-          const pickLimit = effect.pickCount ?? 1;
-          const picked: ObjectId[] = [];
-          for (const oid of top) {
-            if (picked.length >= pickLimit) break;
-            const card = getObject(current.state, oid).card;
-            if (!cardMatchesFilter(card, effect.cardFilter)) continue;
-            if (effect.maxMvEqualsLands && cardManaValue(card) > landsControlled) continue;
-            picked.push(oid);
-          }
-          for (const oid of picked) {
-            current = moveObject(current, oid, effect.destination === 'battlefield' ? 'battlefield' : 'hand');
-          }
-          for (const oid of top) {
-            if (picked.includes(oid)) continue;
-            if (effect.restDestination === 'graveyard') {
-              current = moveObject(current, oid, 'graveyard');
-            } else {
-              current = putOnLibrary(current, oid, 'bottom');
-            }
-          }
-          return current;
+          return uninterruptibleResolutionError('pareto35cActivatedZoneAction.lookTopPick')();
         }
 
         case 'revealTopIfLandBonus': {
@@ -1303,3 +1253,41 @@ export const pareto35cAbilityActivatedExecution: Pick<
     },
   },
 };
+
+export const pareto35cAbilityActivatedPause = {
+  pareto35cActivatedZoneAction: (ctx) => {
+    const effect = ctx.step.effect;
+    if (effect.kind !== 'pareto35cActivatedZoneAction') return 'continue';
+    if (effect.mode !== 'lookTopPick') return 'apply';
+    const lib = playerOf(ctx.current.state, ctx.controller).library;
+    const lookN = effect.lookCount === 'chosenX' ? Math.max(0, ctx.x ?? 0) : (effect.lookCount ?? 2);
+    const top = lib.slice(0, Math.min(lookN, lib.length));
+    if (top.length === 0) return 'continue';
+    const landsControlled = ctx.current.state.battlefield.filter(
+      (oid) =>
+        hasCardType(ctx.current.state, oid, 'land') &&
+        controllerOf(ctx.current.state, oid) === ctx.controller,
+    ).length;
+    const candidates = top.filter((oid) => {
+      const card = getObject(ctx.current.state, oid).card;
+      if (
+        effect.cardFilter !== undefined &&
+        !cardMatchesCardFilter(card, ctx.controller, effect.cardFilter)
+      ) {
+        return false;
+      }
+      if (effect.maxMvEqualsLands && cardManaValue(card) > landsControlled) return false;
+      return true;
+    });
+    const optional = effect.cardFilter !== undefined || effect.lookCount === 'chosenX';
+    return pauseLookTopPickSelect(ctx, {
+      top,
+      candidates,
+      maxTake: effect.pickCount ?? 1,
+      optional,
+      destination: effect.destination === 'battlefield' ? 'battlefield' : 'hand',
+      rest: effect.restDestination === 'graveyard' ? 'graveyard' : 'bottom',
+      ...(effect.cardFilter !== undefined ? { revealChosen: true as const } : {}),
+    });
+  },
+} satisfies { readonly pareto35cActivatedZoneAction: ResolutionPause };

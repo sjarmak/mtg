@@ -162,9 +162,7 @@ export function resolvePrintRuns<CardType>(
     for (const slice of layout.slices) {
       const resolvedRun = resolvedRuns.get(slice.run);
       if (resolvedRun === undefined) {
-        throw new SealedPoolError(
-          `sheet ${sheetName} printRuns layout references unknown run ${slice.run}`,
-        );
+        throw new SealedPoolError(`sheet ${sheetName} printRuns layout references unknown run ${slice.run}`);
       }
       if (!positiveInteger(slice.count)) {
         throw new SealedPoolError(

@@ -364,18 +364,21 @@ function desertLand(id = 'desert-1', name = 'Sunscorched Desert'): Card {
 
 const BEAR = creature('Bear', 2, 2, { cost: { generic: 1, G: 1 } });
 const FIVE_DROP = creature('Five Drop', 5, 5, { cost: { generic: 4, G: 1 } });
-const MURDER = instant(
-  'Murder',
-  [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-  { generic: 1, B: 2 },
-);
+const MURDER = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+  generic: 1,
+  B: 2,
+});
 
 function passBoth(state: GameState): ReduceResult {
   const first = apply(state, { type: 'passPriority', player: state.turn.priority! });
   return apply(first.state, { type: 'passPriority', player: first.state.turn.priority! });
 }
 
-function advanceToStep(start: GameState, targetTurn: number, targetStep: GameState['turn']['step']): GameState {
+function advanceToStep(
+  start: GameState,
+  targetTurn: number,
+  targetStep: GameState['turn']['step'],
+): GameState {
   let state = start;
   for (let i = 0; i < 120; i += 1) {
     if (state.turn.number === targetTurn && state.turn.step === targetStep && state.turn.priority !== null) {
@@ -614,8 +617,30 @@ describe('wave 15d AKH/HOU Ramp & Exert kernel rules', () => {
       battlefield: [
         { card: MOUNTAIN, controller: 0 },
         { card: MOUNTAIN, controller: 0 },
-        { card: parseCard({ id: 's1', name: 'Swamp', rarity: 'common', set: { code: 'TST', collectorNumber: 1 }, kind: 'land', producesMana: ['B'], subtypes: ['Swamp'] }), controller: 0 },
-        { card: parseCard({ id: 's2', name: 'Swamp', rarity: 'common', set: { code: 'TST', collectorNumber: 2 }, kind: 'land', producesMana: ['B'], subtypes: ['Swamp'] }), controller: 0 },
+        {
+          card: parseCard({
+            id: 's1',
+            name: 'Swamp',
+            rarity: 'common',
+            set: { code: 'TST', collectorNumber: 1 },
+            kind: 'land',
+            producesMana: ['B'],
+            subtypes: ['Swamp'],
+          }),
+          controller: 0,
+        },
+        {
+          card: parseCard({
+            id: 's2',
+            name: 'Swamp',
+            rarity: 'common',
+            set: { code: 'TST', collectorNumber: 2 },
+            kind: 'land',
+            producesMana: ['B'],
+            subtypes: ['Swamp'],
+          }),
+          controller: 0,
+        },
         { card: PLAINS, controller: 1 },
         { card: BEAR, controller: 1, tapped: true },
       ],
@@ -764,7 +789,9 @@ describe('wave 15d AKH/HOU Ramp & Exert kernel rules', () => {
     }
 
     // 3 Deserts on battlefield -> 2 Zombie tokens created!
-    const zombies = state.battlefield.filter((oid) => lookupObject(state.objects, oid)?.card.name === 'Zombie');
+    const zombies = state.battlefield.filter(
+      (oid) => lookupObject(state.objects, oid)?.card.name === 'Zombie',
+    );
     expect(zombies).toHaveLength(2);
 
     // Now test with fewer than 3 Deserts -> 0 Zombies created!
@@ -820,9 +847,10 @@ describe('wave 15d AKH/HOU Ramp & Exert kernel rules', () => {
 
     const scryDec = pendingDecision(state);
     expect(scryDec?.kind).toBe('scry');
-    const fiveDropOid = scryDec!.kind === 'scry'
-      ? scryDec.cards.find((oid) => lookupObject(state.objects, oid)?.card.name === 'Five Drop')!
-      : '';
+    const fiveDropOid =
+      scryDec!.kind === 'scry'
+        ? scryDec.cards.find((oid) => lookupObject(state.objects, oid)?.card.name === 'Five Drop')!
+        : '';
     const others = scryDec!.kind === 'scry' ? scryDec.cards.filter((oid) => oid !== fiveDropOid) : [];
 
     // Put Five Drop on top, others on bottom -> reveals Five Drop (MV 5) -> gain 5 life!
@@ -866,8 +894,7 @@ describe('wave 15d AKH/HOU Ramp & Exert kernel rules', () => {
 
     // Verify Naga Vitalist can actually tap for {C} via legalActions.
     const tapColorless = legalActions(state).find(
-      (action) =>
-        action.type === 'activateManaAbility' && action.oid === vitalistOid && action.color === 'C',
+      (action) => action.type === 'activateManaAbility' && action.oid === vitalistOid && action.color === 'C',
     );
     expect(tapColorless).toBeDefined();
     const afterTap = apply(state, tapColorless!).state;

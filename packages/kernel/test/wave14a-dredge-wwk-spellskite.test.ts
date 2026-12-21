@@ -26,9 +26,7 @@ function darkblast(): Card {
     kind: 'instant',
     manaCost: mana({ B: 1 }),
     keywordAbilities: [{ kind: 'dredge', count: 3, printedReminder: true, printedLast: true }],
-    effects: [
-      { kind: 'pumpUntilEndOfTurn', power: -1, toughness: -1, target: { kind: 'targetCreature' } },
-    ],
+    effects: [{ kind: 'pumpUntilEndOfTurn', power: -1, toughness: -1, target: { kind: 'targetCreature' } }],
   });
 }
 
@@ -171,11 +169,10 @@ function spellskite(): Card {
   });
 }
 
-const DIVINATION = sorcery(
-  'Divination',
-  [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
-  { generic: 2, U: 1 },
-);
+const DIVINATION = sorcery('Divination', [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }], {
+  generic: 2,
+  U: 1,
+});
 
 const LIGHTNING_BOLT = instant(
   'Lightning Bolt',

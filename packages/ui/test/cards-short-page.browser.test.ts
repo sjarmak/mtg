@@ -170,24 +170,40 @@ describe('the Cards tab on a phone held sideways', () => {
           seen.set(at, reading);
 
           expect(reading.coarse, `${at}: the rig emulates the wrong pointer`).toBe(size.coarse);
-          expect(reading.controls, `${at}: the bar lost a control`).toBe(size.height === 390 ? 2 : CONTROLS);
           if (size.height === 390) {
-            const expanded = (await measurePage(
+            expect(reading.controls, `${at}: expanded filters retain every control and the toggle`).toBe(
+              CONTROLS + 1,
+            );
+            expect(reading.pageOverflowX, `${at}: expanded filters overflow the page`).toBeLessThanOrEqual(
+              0.5,
+            );
+            const collapsed = (await measurePage(
               chrome.client,
               file,
               size.width,
               size.height,
-              `document.querySelector('.mtg-cardbar__bank').setAttribute('data-open', 'true'); ${MEASURE}`,
-              `${at}-filters`,
+              `document.querySelector('.mtg-cardbar__bank').setAttribute('data-open', 'false'); ${MEASURE}`,
+              `${at}-collapsed`,
               '.mtg-cardbar',
               true,
               { mobile: true, pointer: 'coarse' },
             )) as unknown as Reading | null;
-            expect(expanded?.controls, 'expanded filters retain every control and the toggle').toBe(
-              CONTROLS + 1,
+            if (collapsed === null) throw new Error(`${at}-collapsed: the page drew no control bar`);
+            seen.set(at, collapsed);
+            expect(collapsed.controls, `${at} collapsed: the bar lost a control`).toBe(2);
+            expect(collapsed.controlRows, `${at} collapsed: the bar wraps to the wrong number of rows`).toBe(
+              size.rows,
             );
-            expect(expanded?.pageOverflowX, 'expanded filters overflow the page').toBeLessThanOrEqual(0.5);
+            expect(collapsed.pageOverflowX, `${at} collapsed: the page scrolls sideways`).toBeLessThanOrEqual(
+              0.5,
+            );
+            expect(
+              collapsed.firstCardTop ?? Number.POSITIVE_INFINITY,
+              `${at} collapsed: no card is drawn`,
+            ).toBeLessThan(size.height * CHROME_SHARE_MAX);
+            continue;
           }
+          expect(reading.controls, `${at}: the bar lost a control`).toBe(CONTROLS);
           expect(reading.controlRows, `${at}: the bar wraps to the wrong number of rows`).toBe(size.rows);
           expect(reading.pageOverflowX, `${at}: the page scrolls sideways`).toBeLessThanOrEqual(0.5);
 

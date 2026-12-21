@@ -22,16 +22,14 @@ import { loseLife } from '../life';
 import { copiableCardOf } from '../state';
 import { emit, playerOf, withState, type Trace } from '../trace';
 import { selectPrintedByCardFilter } from '../zone-filter';
-import {
-  createCopiedToken,
-  createToken,
-  millCards,
-  moveObject,
-  putOnLibrary,
-  tryObject,
-  updateObject,
-} from '../zones';
+import { createCopiedToken, createToken, millCards, moveObject, tryObject, updateObject } from '../zones';
 import type { StepEntryHooks } from './step-hooks';
+import {
+  pauseChooseFromRevealedZone,
+  pausePutHandCardOntoBattlefield,
+  uninterruptibleResolutionError,
+} from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 function noncombatDamage(
   sourceOid: ObjectId,
@@ -300,36 +298,7 @@ export const pareto33aClassicStandardUnlocksExecution = {
   // 6. Planebound Accomplice: put matching card from hand onto battlefield, sacrifice at next end step
   putCardFromHandWithDelayedSacrifice: {
     recheck: 'untargeted',
-    apply: (effect: EffectOf<'putCardFromHandWithDelayedSacrifice'>, ctx) => {
-      const hand = playerOf(ctx.trace.state, ctx.controller).hand;
-      const matching = selectPrintedByCardFilter(ctx.trace.state, hand, effect.filter).filter((oid) => {
-        const obj = tryObject(ctx.trace.state, oid);
-        return obj !== undefined && isPermanentCard(obj.card);
-      });
-      if (matching.length === 0) return ctx.trace;
-      let best = matching[0]!;
-      let bestMv = cardManaValue(tryObject(ctx.trace.state, best)!.card);
-      for (const oid of matching.slice(1)) {
-        const mv = cardManaValue(tryObject(ctx.trace.state, oid)!.card);
-        if (mv > bestMv) {
-          best = oid;
-          bestMv = mv;
-        }
-      }
-      let current = moveObject(ctx.trace, best, 'battlefield', { controller: ctx.controller });
-      const moved = tryObject(current.state, best);
-      if (moved?.zone === 'battlefield') {
-        const existing = current.state.delayedSacrificeAtEndStep ?? [];
-        current = withState(current, {
-          ...current.state,
-          delayedSacrificeAtEndStep: [
-            ...existing,
-            { oid: best, incarnation: moved.incarnation ?? 0, controller: ctx.controller },
-          ],
-        });
-      }
-      return current;
-    },
+    apply: uninterruptibleResolutionError('putCardFromHandWithDelayedSacrifice'),
   } satisfies EffectExecution<'putCardFromHandWithDelayedSacrifice'>,
 
   // 7. Jazal Goldmane / Rabble-Rouser: dynamic attacking-creature pump until end of turn
@@ -466,74 +435,19 @@ export const pareto33aClassicStandardUnlocksExecution = {
   // 11. Tasigur, the Golden Fang: mill N, then opponent chooses a nonland card from your graveyard to return to hand
   millThenOpponentReturnsNonlandFromYourGraveyardToHand: {
     recheck: 'untargeted',
-    apply: (effect: EffectOf<'millThenOpponentReturnsNonlandFromYourGraveyardToHand'>, ctx) => {
-      const afterMill = millCards(ctx.trace, ctx.controller, effect.millCount);
-      const gy = playerOf(afterMill.state, ctx.controller).graveyard;
-      const nonlands = gy.filter((oid) => {
-        const obj = tryObject(afterMill.state, oid);
-        return obj !== undefined && obj.card.kind !== 'land';
-      });
-      if (nonlands.length === 0) return afterMill;
-      // Opponent picks the least threatening (lowest mana value) nonland card.
-      const chosen = [...nonlands].sort(
-        (a, b) =>
-          cardManaValue(tryObject(afterMill.state, a)!.card) -
-          cardManaValue(tryObject(afterMill.state, b)!.card),
-      )[0]!;
-      return moveObject(afterMill, chosen, 'hand');
-    },
+    apply: uninterruptibleResolutionError('millThenOpponentReturnsNonlandFromYourGraveyardToHand'),
   } satisfies EffectExecution<'millThenOpponentReturnsNonlandFromYourGraveyardToHand'>,
 
   // 12. Mayael the Anima: look at top N, may put creature card with power >= M onto battlefield, rest bottom
   lookAtTopMayPutMatchingCreatureOntoBattlefield: {
     recheck: 'untargeted',
-    apply: (effect: EffectOf<'lookAtTopMayPutMatchingCreatureOntoBattlefield'>, ctx) => {
-      const lib = playerOf(ctx.trace.state, ctx.controller).library;
-      const looked = lib.slice(0, Math.min(effect.count, lib.length));
-      if (looked.length === 0) return ctx.trace;
-      const eligible = looked.filter((oid) => {
-        const obj = tryObject(ctx.trace.state, oid);
-        return obj?.card.kind === 'creature' && obj.card.power >= effect.minPower;
-      });
-      const chosen =
-        eligible.length === 0
-          ? undefined
-          : [...eligible].sort((a, b) => {
-              const ca = tryObject(ctx.trace.state, a)!.card;
-              const cb = tryObject(ctx.trace.state, b)!.card;
-              return cardManaValue(cb) - cardManaValue(ca);
-            })[0];
-      let current = ctx.trace;
-      if (chosen !== undefined) {
-        current = moveObject(current, chosen, 'battlefield', { controller: ctx.controller });
-      }
-      for (const oid of looked) {
-        if (oid === chosen) continue;
-        current = putOnLibrary(current, oid, 'bottom');
-      }
-      return current;
-    },
+    apply: uninterruptibleResolutionError('lookAtTopMayPutMatchingCreatureOntoBattlefield'),
   } satisfies EffectExecution<'lookAtTopMayPutMatchingCreatureOntoBattlefield'>,
 
   // 13. Thoughtpicker Witch: look at top N of target opponent's library, exile one
   lookAtTopOfTargetOpponentsLibraryExileOne: {
     recheck: 'printedMode',
-    apply: (effect: EffectOf<'lookAtTopOfTargetOpponentsLibraryExileOne'>, ctx) => {
-      const targetPlayer = ctx.target?.kind === 'player' ? ctx.target.player : opponentOf(ctx.controller);
-      const lib = playerOf(ctx.trace.state, targetPlayer).library;
-      const looked = lib.slice(0, Math.min(effect.count, lib.length));
-      if (looked.length === 0) return ctx.trace;
-      // Exile the highest mana value nonland card (or first card if all lands).
-      const sorted = [...looked].sort((a, b) => {
-        const ca = tryObject(ctx.trace.state, a)!.card;
-        const cb = tryObject(ctx.trace.state, b)!.card;
-        const aNonland = ca.kind === 'land' ? 0 : 1;
-        const bNonland = cb.kind === 'land' ? 0 : 1;
-        if (bNonland !== aNonland) return bNonland - aNonland;
-        return cardManaValue(cb) - cardManaValue(ca);
-      });
-      return moveObject(ctx.trace, sorted[0]!, 'exile');
-    },
+    apply: uninterruptibleResolutionError('lookAtTopOfTargetOpponentsLibraryExileOne'),
   } satisfies EffectExecution<'lookAtTopOfTargetOpponentsLibraryExileOne'>,
 
   // 14. Thoughtcutter Agent & Hired Torturer: target player/opponent loses N life and reveals hand / random card
@@ -618,4 +532,89 @@ export const pareto33aClassicStandardUnlocksExecution = {
   readonly targetPlayerLosesLifeAndRevealsHand: EffectExecution<'targetPlayerLosesLifeAndRevealsHand'>;
   readonly creaturesWithManaValueXCantAttackOrBlockThisTurn: EffectExecution<'creaturesWithManaValueXCantAttackOrBlockThisTurn'>;
   readonly redirectNextDamageFromSelfToTargetCreatureThisTurn: EffectExecution<'redirectNextDamageFromSelfToTargetCreatureThisTurn'>;
+};
+
+export const pareto33aClassicStandardUnlocksPause = {
+  putCardFromHandWithDelayedSacrifice: (ctx) => {
+    if (ctx.step.effect.kind !== 'putCardFromHandWithDelayedSacrifice') return 'continue';
+    const hand = playerOf(ctx.current.state, ctx.controller).hand;
+    const matching = selectPrintedByCardFilter(ctx.current.state, hand, ctx.step.effect.filter).filter(
+      (oid) => {
+        const obj = tryObject(ctx.current.state, oid);
+        return obj !== undefined && isPermanentCard(obj.card);
+      },
+    );
+    const optional = ctx.step.effect.optional === true;
+    return pausePutHandCardOntoBattlefield(ctx, matching, {
+      optional,
+      prompt: optional
+        ? 'You may put a matching card from your hand onto the battlefield (sacrificed at end step)'
+        : 'Choose a matching card from your hand to put onto the battlefield (sacrificed at end step)',
+      delayedSacrifice: true,
+    });
+  },
+
+  millThenOpponentReturnsNonlandFromYourGraveyardToHand: (ctx) => {
+    if (ctx.step.effect.kind !== 'millThenOpponentReturnsNonlandFromYourGraveyardToHand') return 'continue';
+    const afterMill = millCards(ctx.current, ctx.controller, ctx.step.effect.millCount);
+    const gy = playerOf(afterMill.state, ctx.controller).graveyard;
+    const nonlands = gy.filter((oid) => {
+      const obj = tryObject(afterMill.state, oid);
+      return obj !== undefined && obj.card.kind !== 'land';
+    });
+    return pauseChooseFromRevealedZone(ctx, afterMill, {
+      player: opponentOf(ctx.controller),
+      prompt: 'Choose a nonland card from that player’s graveyard to return to their hand',
+      action: 'returnToHand',
+      prefix: 'gy',
+      candidates: nonlands,
+      optional: false,
+    });
+  },
+
+  lookAtTopMayPutMatchingCreatureOntoBattlefield: (ctx) => {
+    if (ctx.step.effect.kind !== 'lookAtTopMayPutMatchingCreatureOntoBattlefield') return 'continue';
+    const lib = playerOf(ctx.current.state, ctx.controller).library;
+    const looked = lib.slice(0, Math.min(ctx.step.effect.count, lib.length));
+    if (looked.length === 0) return 'continue';
+    const minPower = ctx.step.effect.minPower;
+    const eligible = looked.filter((oid) => {
+      const obj = tryObject(ctx.current.state, oid);
+      return obj?.card.kind === 'creature' && obj.card.power >= minPower;
+    });
+    return pauseChooseFromRevealedZone(ctx, ctx.current, {
+      player: ctx.controller,
+      prompt: `You may put a creature card with power ${minPower} or greater onto the battlefield`,
+      action: 'putOnBattlefield',
+      prefix: 'bf',
+      candidates: eligible,
+      optional: true,
+      revealedOids: looked,
+      allWindow: looked,
+      restDestination: 'bottom',
+    });
+  },
+
+  lookAtTopOfTargetOpponentsLibraryExileOne: (ctx) => {
+    if (ctx.step.effect.kind !== 'lookAtTopOfTargetOpponentsLibraryExileOne') return 'continue';
+    const targetPlayer =
+      ctx.step.target?.kind === 'player' ? ctx.step.target.player : opponentOf(ctx.controller);
+    const lib = playerOf(ctx.current.state, targetPlayer).library;
+    const looked = lib.slice(0, Math.min(ctx.step.effect.count, lib.length));
+    if (looked.length === 0) return 'continue';
+    return pauseChooseFromRevealedZone(ctx, ctx.current, {
+      player: ctx.controller,
+      prompt: "Choose a card from the top of that opponent's library to exile",
+      action: 'exile',
+      prefix: 'exile',
+      candidates: looked,
+      optional: false,
+      revealedOids: looked,
+    });
+  },
+} satisfies {
+  readonly putCardFromHandWithDelayedSacrifice: ResolutionPause;
+  readonly millThenOpponentReturnsNonlandFromYourGraveyardToHand: ResolutionPause;
+  readonly lookAtTopMayPutMatchingCreatureOntoBattlefield: ResolutionPause;
+  readonly lookAtTopOfTargetOpponentsLibraryExileOne: ResolutionPause;
 };

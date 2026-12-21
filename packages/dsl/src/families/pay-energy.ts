@@ -23,8 +23,7 @@ function energyReminder(count: number): string {
 }
 
 function counterPhrase(counter: z.infer<typeof CounterKindSchema>, count: number): string {
-  const printed =
-    counter === 'plusOnePlusOne' ? '+1/+1' : counter === 'minusOneMinusOne' ? '-1/-1' : counter;
+  const printed = counter === 'plusOnePlusOne' ? '+1/+1' : counter === 'minusOneMinusOne' ? '-1/-1' : counter;
   return count === 1
     ? `${withArticle(printed)} counter`
     : `${numberWord(count)} ${pluralize(printed, count)} counters`;
@@ -198,28 +197,16 @@ export const payEnergyFamily = [
     },
     rules: {
       generatableTargets: [],
-      handAuthoredTargets: [
-        'targetCreature',
-        'targetPermanent',
-        'targetCreatureDefendingPlayerControls',
-      ],
+      handAuthoredTargets: ['targetCreature', 'targetPermanent', 'targetCreatureDefendingPlayerControls'],
       checkParams: (effect, path) => {
         if (effect.mode === 'optional' && (effect.cost === undefined || effect.onPay === undefined)) {
           return [
-            violation(
-              'EFFECT_CONDITION_INVALID',
-              path,
-              'payEnergy optional mode requires cost and onPay',
-            ),
+            violation('EFFECT_CONDITION_INVALID', path, 'payEnergy optional mode requires cost and onPay'),
           ];
         }
         if (effect.mode === 'unlessSacrificeSelf' && effect.cost === undefined) {
           return [
-            violation(
-              'EFFECT_CONDITION_INVALID',
-              path,
-              'payEnergy unlessSacrificeSelf mode requires cost',
-            ),
+            violation('EFFECT_CONDITION_INVALID', path, 'payEnergy unlessSacrificeSelf mode requires cost'),
           ];
         }
         if (

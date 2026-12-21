@@ -5,7 +5,12 @@ import type { GameState } from './state';
 import { tryObject } from './zones';
 
 /** CR 702.66a: only the caster's own graveyard pays, and never the spell being cast. */
-function inGraveyard(state: GameState, player: PlayerId, castOid: ObjectId | undefined, oid: ObjectId): boolean {
+function inGraveyard(
+  state: GameState,
+  player: PlayerId,
+  castOid: ObjectId | undefined,
+  oid: ObjectId,
+): boolean {
   return (
     oid !== castOid &&
     state.players[player].graveyard.includes(oid) &&
@@ -14,11 +19,7 @@ function inGraveyard(state: GameState, player: PlayerId, castOid: ObjectId | und
 }
 
 /** Number of graveyard cards `player` may exile to pay Delve for `castOid` (CR 702.66a). */
-export function delveFodderCount(
-  state: GameState,
-  player: PlayerId,
-  castOid?: ObjectId,
-): number {
+export function delveFodderCount(state: GameState, player: PlayerId, castOid?: ObjectId): number {
   let count = 0;
   for (const oid of state.players[player].graveyard) {
     if (inGraveyard(state, player, castOid, oid)) count += 1;

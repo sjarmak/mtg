@@ -126,11 +126,7 @@ const READ_SNAPSHOT = `(() => {
   };
 })()`;
 
-async function runScenario(
-  width: number,
-  height: number,
-  touch: boolean,
-): Promise<void> {
+async function runScenario(width: number, height: number, touch: boolean): Promise<void> {
   const label = `${String(width)}x${String(height)} ${touch ? 'touch' : 'mouse'}`;
   const page = await livePage(ENTRY, 'Sealed expand');
   const directory = await mkdtemp(join(tmpdir(), 'mtg-sealed-expand-'));
@@ -153,7 +149,9 @@ async function runScenario(
     return (answer['result'] as { readonly value?: unknown } | undefined)?.value;
   };
   const frame = (): Promise<unknown> =>
-    evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+    evaluate(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))',
+    );
   const read = async (): Promise<Snapshot> => {
     await frame();
     return (await evaluate(READ_SNAPSHOT)) as Snapshot;
@@ -167,11 +165,7 @@ async function runScenario(
         { type: 'touchStart', touchPoints: [{ x, y }] },
         sessionId,
       );
-      await chrome.client.call(
-        'Input.dispatchTouchEvent',
-        { type: 'touchEnd', touchPoints: [] },
-        sessionId,
-      );
+      await chrome.client.call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sessionId);
     } else {
       await chrome.client.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, sessionId);
       await chrome.client.call(
@@ -291,9 +285,10 @@ async function runScenario(
     expect(deckExpanded.deckExpand?.label, `${label}: expanded deck button restores split`).toBe(
       'Restore split view',
     );
-    expect(deckExpanded.deckExpand?.ownsHitSurface, `${label}: Restore split view on deck owns hit surface`).toBe(
-      true,
-    );
+    expect(
+      deckExpanded.deckExpand?.ownsHitSurface,
+      `${label}: Restore split view on deck owns hit surface`,
+    ).toBe(true);
     if (!deckExpanded.deckExpand) throw new Error(`${label}: missing Restore button on expanded deck`);
 
     await press(deckExpanded.deckExpand.box);

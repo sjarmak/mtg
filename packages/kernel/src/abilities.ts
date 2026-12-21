@@ -133,7 +133,7 @@ function staticFilterFor(ability: StaticAbility, source: ObjectId, chosenType?: 
     case 'allLands':
       return objectFilter({ ...characteristics, cardTypes: ['land'] });
     case 'allCreatures':
-      return objectFilter({ ...characteristics, cardTypes: ['creature'], token });
+      return objectFilter({ ...characteristics, cardTypes: ['creature'], subtypes, token });
     case 'allPermanents':
       return objectFilter({ ...characteristics, subtypes, token });
     case 'pairedCreatures':
@@ -558,6 +558,9 @@ export function effectForModification(
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':
     case 'protectionFromChosenColor':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
       throw new Error(`${modification.kind} is applied directly during characteristic derivation`);
     default:
       return assertNever(modification, 'effectForModification');
@@ -587,6 +590,9 @@ function staticEffectFor(ability: StaticAbility, common: RegisteredEffectCommon)
     modification.kind === 'statBonusOfChosenColor' ||
     modification.kind === 'eachLegendaryCreatureGetsBonusPerOther' ||
     modification.kind === 'protectionFromChosenColor' ||
+    modification.kind === 'dynamicSelfStatBonus' ||
+    modification.kind === 'animateSelfDuringYourTurn' ||
+    modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype' ||
     modification.kind === 'becomesArtifactCreature' ||
     modification.kind === 'notACreature' ||
     modification.kind === 'grantTriggeredAbility' ||
@@ -663,6 +669,8 @@ export function isDerivedStaticLayerAbility(ability: Ability): ability is Derive
   return (
     ability.kind === 'static' &&
     (ability.modification.kind === 'addSubtype' ||
+      ability.modification.kind === 'addChosenCreatureType' ||
+      ability.modification.kind === 'addChosenBasicLandType' ||
       ability.modification.kind === 'addColorsAndCreatureType' ||
       ability.modification.kind === 'becomesArtifactCreature' ||
       ability.modification.kind === 'notACreature' ||

@@ -109,7 +109,7 @@ const KEYWORD_SPECS: Readonly<Record<string, KeywordCueSpec>> = {
   },
   trample: {
     key: 'kw-trample',
-    badge: 'Tramp',
+    badge: 'Trample',
     name: 'Trample',
     label: 'Trample — excess combat damage can be dealt to the defending player or planeswalker.',
     tone: 'neutral',

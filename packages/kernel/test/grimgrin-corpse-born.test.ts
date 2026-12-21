@@ -68,7 +68,10 @@ const GRIMGRIN = parseCard({
       kind: 'triggered',
       condition: 'selfAttacks',
       printedSourceReference: 'cardNameBeforeComma',
-      effects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } }, COUNTER],
+      effects: [
+        { kind: 'destroyPermanent', target: { kind: 'targetCreatureDefendingPlayerControls' } },
+        COUNTER,
+      ],
     },
   ],
 } as unknown as CardInput);
@@ -158,7 +161,8 @@ describe('Grimgrin sacrifice ability', () => {
     let current = from;
     for (let guard = 0; guard < 20; guard += 1) {
       const decision = pendingDecision(current.state);
-      if (decision === null || decision.kind !== 'priority' || current.state.stack.length === 0) return current;
+      if (decision === null || decision.kind !== 'priority' || current.state.stack.length === 0)
+        return current;
       current = reduce(current.state, { type: 'passPriority', player: decision.player });
     }
     throw new Error('the stack did not empty');
@@ -247,7 +251,9 @@ describe('Grimgrin attack trigger', () => {
     }
 
     expect(lookupObject(current.state.objects, victim)?.zone).toBe('graveyard');
-    expect(lookupObject(current.state.objects, oidOf(current.state, BYSTANDER.name))?.zone).toBe('battlefield');
+    expect(lookupObject(current.state.objects, oidOf(current.state, BYSTANDER.name))?.zone).toBe(
+      'battlefield',
+    );
     expect(counters(current.state, oidOf(current.state, GRIMGRIN.name))).toBe(1);
   });
 });

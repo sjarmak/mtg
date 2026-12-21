@@ -303,7 +303,10 @@ describe('Customize > Decks Import deck flow (#536)', () => {
           expect(openReading.inViewport, `${vp.width}x${vp.height} textarea in viewport`).toBe(true);
           expect(openReading.hitTextarea, `${vp.width}x${vp.height} textarea hit-testable`).toBe(true);
           expect(openReading.hasLoadButton, `${vp.width}x${vp.height} Load button visible`).toBe(true);
-          expect(openReading.pageOverflowX, `${vp.width}x${vp.height} horizontal overflow`).toBeLessThanOrEqual(1);
+          expect(
+            openReading.pageOverflowX,
+            `${vp.width}x${vp.height} horizontal overflow`,
+          ).toBeLessThanOrEqual(1);
 
           // Paste the decklist and submit Load this list.
           const afterImport = (await evaluate(`(() => {
@@ -324,12 +327,16 @@ describe('Customize > Decks Import deck flow (#536)', () => {
           })()`)) as { readonly status: string; readonly countBadge: string; readonly paneNote: string };
 
           expect(afterImport.status, `${vp.width}x${vp.height} status`).toContain('Built “Imported Burn”');
-          expect(afterImport.status, `${vp.width}x${vp.height} sideboard note`).toContain('Skipped 2 cards from the sideboard');
+          expect(afterImport.status, `${vp.width}x${vp.height} sideboard note`).toContain(
+            'Skipped 2 cards from the sideboard',
+          );
           // 4 + 2 spells + 20 Mountain = 26 cards (distinct from default 24/60 auto-lands).
           if (vp.pointer === 'coarse') {
             expect(afterImport.countBadge, `${vp.width}x${vp.height} touch badge`).toBe('26/60');
           } else {
-            expect(afterImport.paneNote, `${vp.width}x${vp.height} desktop count`).toContain('26 of 60 cards');
+            expect(afterImport.paneNote, `${vp.width}x${vp.height} desktop count`).toContain(
+              '26 of 60 cards',
+            );
           }
         }
       } finally {

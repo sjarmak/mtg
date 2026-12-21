@@ -798,7 +798,8 @@ function checkOneSource(card: Card, abilities: readonly Ability[]): Violation[] 
           effect.kind === 'addManaAndEachOpponentGainsLife' ||
           effect.kind === 'addManaPerControlledSubtype' ||
           effect.kind === 'addManaCommanderIdentityWithCounterRider' ||
-          effect.kind === 'addManaWithSpendRule',
+          effect.kind === 'addManaWithSpendRule' ||
+          effect.kind === 'pareto41bManaAction',
       ) ||
       (abilities[0].effects[0]?.kind === 'addMana' &&
         (abilities[0].effects[0].spendRestriction !== undefined ||

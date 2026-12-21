@@ -61,11 +61,17 @@ function resolveAll(start: ReduceResult): ReduceResult {
       continue;
     }
     if (dec.kind === 'optionalTrigger') {
-      current = apply(current, dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+      );
       continue;
     }
     if (dec.kind === 'may') {
-      current = apply(current, dec.options.find((o) => o.type === 'answerMay' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerMay' && o.accept)!,
+      );
       continue;
     }
     break;
@@ -286,12 +292,7 @@ describe('wave 16b RAV/GTC/DGM unlockers', () => {
         battlefield: [...lands(FOREST, 5).map((card) => ({ card, controller: 0 as const }))],
         hands: [[trollB], []],
         graveyards: [
-          [
-            creature('Dead Elf', 1, 1),
-            creature('Dead Spider', 1, 2),
-            creature('Dead Wurm', 4, 4),
-            FOREST,
-          ],
+          [creature('Dead Elf', 1, 1), creature('Dead Spider', 1, 2), creature('Dead Wurm', 4, 4), FOREST],
           [creature('Opponent Grizzly', 2, 2)],
         ],
       });
@@ -585,7 +586,14 @@ describe('wave 16b RAV/GTC/DGM unlockers', () => {
     it('grants indestructible to all permanents you control (mode 1) plus supports burn (mode 0) and double strike (mode 2)', () => {
       const wrath = sorcery(
         'Test Wipe',
-        [{ kind: 'destroyPermanent', scope: 'allPermanents', scopeFilter: { cardTypes: ['creature'] }, target: { kind: 'noTarget' } }],
+        [
+          {
+            kind: 'destroyPermanent',
+            scope: 'allPermanents',
+            scopeFilter: { cardTypes: ['creature'] },
+            target: { kind: 'noTarget' },
+          },
+        ],
         { W: 2 },
       );
       const vindicate = sorcery(
@@ -625,7 +633,9 @@ describe('wave 16b RAV/GTC/DGM unlockers', () => {
       expect(hasKeywordAbility(result.state, art, 'indestructible')).toBe(true);
       expect(hasKeywordAbility(result.state, ench, 'indestructible')).toBe(true);
       expect(hasKeywordAbility(result.state, ownMountain, 'indestructible')).toBe(true);
-      expect(hasKeywordAbility(result.state, oidOf(result.state, 'Enemy Squire'), 'indestructible')).toBe(false);
+      expect(hasKeywordAbility(result.state, oidOf(result.state, 'Enemy Squire'), 'indestructible')).toBe(
+        false,
+      );
 
       // Protect against destroyPermanent across creature + land.
       let destroyResult = scenario({
@@ -792,11 +802,9 @@ describe('wave 16b RAV/GTC/DGM unlockers', () => {
 
   describe('Blaze Commando', () => {
     it('creates two 1/1 RW Soldier tokens with haste once per instant/sorcery damage batch, and ignores combat, opponent, or 0 damage', () => {
-      const bolt = instant(
-        'Test Shock',
-        [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-        { R: 1 },
-      );
+      const bolt = instant('Test Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+        R: 1,
+      });
       const divided = sorcery(
         'Test Split Burn',
         [

@@ -91,6 +91,12 @@ function landTag(facts: SwapCardFacts): string {
   return facts.entersTapped ? ' (land, tapped)' : ' (land)';
 }
 
+function printedFactsFor(printing: PrintedCardCatalogEntry): SwapCardFacts {
+  return printedSwapFacts(
+    printing.manaCost !== null ? printing : { ...printing, manaCost: printing.faces[0]?.manaCost ?? null },
+  );
+}
+
 export interface DslSwapCompareProps {
   readonly build: SealedBuild;
   readonly deck: ManualDeck;
@@ -249,7 +255,7 @@ export function physicalSwapCompare<CardType>(props: PhysicalSwapCompareProps<Ca
   const chosenSet = new Set(props.deck.selectedPhysicalIds);
   const chosenEntries = props.deck.pool.filter((entry) => chosenSet.has(entry.physicalId));
   const deckCards: SwapCardFacts[] = [
-    ...chosenEntries.map((entry) => printedSwapFacts(props.printingOf(entry.payload))),
+    ...chosenEntries.map((entry) => printedFactsFor(props.printingOf(entry.payload))),
     ...CANONICAL_BASIC_NAMES.flatMap((name) =>
       Array.from({ length: props.deck.basics[name] }, () => basicFacts(name)),
     ),
@@ -263,7 +269,7 @@ export function physicalSwapCompare<CardType>(props: PhysicalSwapCompareProps<Ca
     const printing = props.printingOf(entry.payload);
     if (seenOutNames.has(printing.name)) continue;
     seenOutNames.add(printing.name);
-    const facts = printedSwapFacts(printing);
+    const facts = printedFactsFor(printing);
     outOptions.push({
       id: `copy:${entry.physicalId}`,
       label: `${printing.name}${landTag(facts)}`,
@@ -298,7 +304,7 @@ export function physicalSwapCompare<CardType>(props: PhysicalSwapCompareProps<Ca
     if (/\bBasic\b/u.test(printing.typeLine)) continue;
     if (seenInNames.has(printing.name)) continue;
     seenInNames.add(printing.name);
-    const facts = printedSwapFacts(printing);
+    const facts = printedFactsFor(printing);
     inOptions.push({
       id: `copy:${entry.physicalId}`,
       label: `${printing.name}${landTag(facts)}`,

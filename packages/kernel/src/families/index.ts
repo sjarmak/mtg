@@ -17,7 +17,10 @@
 import { adjustEachCounterKindExecution, adjustEachCounterKindPause } from './adjust-each-counter-kind';
 import { castCopiesOfCardsExiledExecution } from './cast-copies-of-exiled-cards';
 import { chooseFromRevealedHandExecution } from './choose-from-revealed-hand';
-import { chooseUpToOneDestroyRestExecution } from './choose-up-to-one-destroy-rest';
+import {
+  chooseUpToOneDestroyRestExecution,
+  chooseUpToOneDestroyRestPause,
+} from './choose-up-to-one-destroy-rest';
 import { deflectNextDamageExecution } from './deflect-next-damage';
 import { delayedDeathLifeGainExecution } from './delayed-death-life-gain';
 import { delayedLifeGainLossExecution } from './delayed-life-gain-loss';
@@ -67,7 +70,7 @@ import { wave19bNphLimitedExecution } from './wave19b-nph-limited';
 import { wave18dM14LimitedExecution } from './wave18d-m14-limited';
 import { wave18eThsExecution } from './wave18e-ths';
 import { wave20aDkaEffectsExecution } from './wave20a-dka-effects';
-import { domMechanicsExecution } from './dom-mechanics';
+import { domMechanicsExecution, domMechanicsPause } from './dom-mechanics';
 import { wave20hIsdLimitedExecution } from './wave20h-isd-limited';
 import { wave20iOriLimitedExecution } from './wave20i-ori-limited';
 import { wave20jKldAerLimitedExecution, wave20jKldAerLimitedPause } from './wave20j-kld-aer-limited';
@@ -83,12 +86,19 @@ import { delayedResolutionsExecution } from './delayed-resolutions';
 import { graveyardLibraryActionsExecution } from './graveyard-library-actions';
 import { combatAndStackActionsExecution } from './combat-and-stack-actions';
 import { pareto22cKeywordCostsExecution } from './pareto22c-keyword-costs';
-import { pareto22aBattleboxExecution, pareto22aBattleboxStepHooks } from './pareto22a-battlebox';
+import {
+  pareto22aBattleboxExecution,
+  pareto22aBattleboxPause,
+  pareto22aBattleboxStepHooks,
+} from './pareto22a-battlebox';
 import { pareto23bBattleboxExecution } from './pareto23b-battlebox';
 import { pareto23cTokensMonarchExecution, pareto23cTokensMonarchStepHooks } from './pareto23c-tokens-monarch';
 import { pareto23dLandsExecution } from './pareto23d-lands';
-import { pareto23eCommanderStartersExecution } from './pareto23e-commander-starters';
-import { pareto24aSearchLookExecution } from './pareto24a-search-look';
+import {
+  pareto23eCommanderStartersExecution,
+  pareto23eCommanderStartersPause,
+} from './pareto23e-commander-starters';
+import { pareto24aSearchLookExecution, pareto24aSearchLookPause } from './pareto24a-search-look';
 import { pareto24bRemovalCounterExecution } from './pareto24b-removal-counter';
 import { pareto24cKeywordsExecution } from './pareto24c-keywords';
 import { pareto25aLandsExecution } from './pareto25a-lands';
@@ -114,12 +124,17 @@ import { pareto29bAurasEquipmentKernel } from './pareto29b-auras-equipment';
 import { pareto29cTriggerEventsExecution } from './pareto29c-trigger-events';
 import { pareto29dBattlesSpeedFlashbackExecution } from './pareto29d-battles-speed-flashback';
 import { cmdElvenPlunderExecution } from './cmd-elven-plunder';
-import { pareto31aCubePreconsExecution, pareto31aCubePreconsStepHooks } from './pareto31a-cube-precons';
+import {
+  pareto31aCubePreconsExecution,
+  pareto31aCubePreconsPause,
+  pareto31aCubePreconsStepHooks,
+} from './pareto31a-cube-precons';
 import { pareto32aTriggerEventsExecution } from './pareto32a-trigger-events';
 import { pareto32cCloseJouCdaExecution } from './pareto32c-close-jou-cda';
-import { pareto32bTokenActivatedExecution } from './pareto32b-token-activated';
+import { pareto32bTokenActivatedExecution, pareto32bTokenActivatedPause } from './pareto32b-token-activated';
 import {
   pareto33aClassicStandardUnlocksExecution,
+  pareto33aClassicStandardUnlocksPause,
   pareto33aClassicStandardUnlocksStepHooks,
 } from './pareto33a-classic-standard-unlocks';
 import { pareto33bCombatStaticExecution } from './pareto33b-combat-static';
@@ -130,7 +145,10 @@ import { pareto34cTriggerEntryExecution } from './pareto34c-trigger-entry';
 import { pareto34dModalEquipmentExecution } from './pareto34d-modal-equipment';
 import { pareto35aTriggerEventsExecution } from './pareto35a-trigger-events';
 import { pareto35bTokenCreateExecution } from './pareto35b-token-create';
-import { pareto35cAbilityActivatedExecution } from './pareto35c-ability-activated';
+import {
+  pareto35cAbilityActivatedExecution,
+  pareto35cAbilityActivatedPause,
+} from './pareto35c-ability-activated';
 import { pareto35dMechanicsPackExecution } from './pareto35d-mechanics-pack';
 import { pareto36aTriggerEventExecution } from './pareto36a-trigger-event';
 import { pareto36bTokenCreateExecution } from './pareto36b-token-create';
@@ -149,6 +167,28 @@ import { pareto38bTokenCreateExecution } from './pareto38b-token-create';
 import { pareto39aTriggerEntryExecution } from './pareto39a-trigger-entry';
 import { pareto39bTriggerStepExecution } from './pareto39b-trigger-step';
 import { pareto39cChoiceModalExecution } from './pareto39c-choice-modal';
+import { pareto40aTriggerEventExecution } from './pareto40a-trigger-event';
+import { pareto40bActivatedAndTokensExecution } from './pareto40b-activated-and-tokens';
+import { pareto40cSetClosureExecution } from './pareto40c-set-closure';
+import { pareto41bTokensAbilitiesExecution } from './pareto41b-tokens-abilities';
+import { pareto41aTriggerExecution } from './pareto41a-triggers';
+import { wave21CommanderPreconsExecution, wave21CommanderPreconsPause } from './wave21-commander-precons';
+import { wave21KldAerExecution, wave21KldAerPause } from './wave21-kld-aer';
+import { pareto42CoverageExecution } from './pareto42-coverage';
+import { wave22CommanderPreconsExecution, wave22CommanderPreconsPause } from './wave22-commander-precons';
+import { pareto43dTokenActivatedExecution } from './pareto43d-token-activated';
+import {
+  wave22LegacyCubeExecution,
+  wave22LegacyCubePause,
+  wave22LegacyCubeStepHooks,
+} from './wave22-legacy-cube';
+import {
+  pareto43bCommanderWave4Execution,
+  pareto43bCommanderWave4Pause,
+  pareto43bCommanderWave4StepHooks,
+} from './pareto43b-commander-wave4';
+import { pareto43aDgmLegacyExecution } from './pareto43a-dgm-legacy';
+import { pareto43cTriggerEventExecution } from './pareto43c-trigger-event';
 
 const buildEffectExecution = () => ({
   ...exileHandsAndGraveyardsExecution,
@@ -269,6 +309,20 @@ const buildEffectExecution = () => ({
   ...pareto39aTriggerEntryExecution,
   ...pareto39bTriggerStepExecution,
   ...pareto39cChoiceModalExecution,
+  ...pareto40aTriggerEventExecution,
+  ...pareto40bActivatedAndTokensExecution,
+  ...pareto40cSetClosureExecution,
+  ...pareto41bTokensAbilitiesExecution,
+  ...pareto41aTriggerExecution,
+  ...wave21CommanderPreconsExecution,
+  ...wave21KldAerExecution,
+  ...pareto42CoverageExecution,
+  ...wave22CommanderPreconsExecution,
+  ...wave22LegacyCubeExecution,
+  ...pareto43bCommanderWave4Execution,
+  ...pareto43aDgmLegacyExecution,
+  ...pareto43cTriggerEventExecution,
+  ...pareto43dTokenActivatedExecution,
 });
 let effectExecution: ReturnType<typeof buildEffectExecution> | undefined;
 export function familyEffectExecution(): ReturnType<typeof buildEffectExecution> {
@@ -290,6 +344,20 @@ const buildResolutionPauses = () => ({
   ...wave18hResolutionChoicePauses,
   ...becomeChosenBasicLandTypePause,
   ...wave20jKldAerLimitedPause,
+  ...pareto32bTokenActivatedPause,
+  ...chooseUpToOneDestroyRestPause,
+  ...domMechanicsPause,
+  ...pareto22aBattleboxPause,
+  ...pareto23eCommanderStartersPause,
+  ...pareto24aSearchLookPause,
+  ...pareto31aCubePreconsPause,
+  ...pareto33aClassicStandardUnlocksPause,
+  ...pareto35cAbilityActivatedPause,
+  ...wave21CommanderPreconsPause,
+  ...wave21KldAerPause,
+  ...wave22CommanderPreconsPause,
+  ...wave22LegacyCubePause,
+  ...pareto43bCommanderWave4Pause,
 });
 let resolutionPauses: ReturnType<typeof buildResolutionPauses> | undefined;
 export function familyResolutionPauses(): ReturnType<typeof buildResolutionPauses> {
@@ -306,7 +374,11 @@ export function familyStepEntryHooks(): StepEntryHooks {
   stepEntryHooks ??= {
     ...loyaltyEmblemStepHooks,
     untap: [...pareto28cSuspendRingLandsStepHooks.untap],
-    upkeep: [...pareto22aBattleboxStepHooks.upkeep, ...(pareto37dModernClassicsStepHooks.upkeep ?? [])],
+    upkeep: [
+      ...pareto22aBattleboxStepHooks.upkeep,
+      ...(pareto37dModernClassicsStepHooks.upkeep ?? []),
+      ...(wave22LegacyCubeStepHooks.upkeep ?? []),
+    ],
     endCombat: [...pareto28cSuspendRingLandsStepHooks.endCombat],
     end: [
       ...pareto22aBattleboxStepHooks.end,
@@ -314,7 +386,9 @@ export function familyStepEntryHooks(): StepEntryHooks {
       ...(pareto31aCubePreconsStepHooks.end ?? []),
       ...(pareto33aClassicStandardUnlocksStepHooks.end ?? []),
       ...(pareto37dModernClassicsStepHooks.end ?? []),
+      ...(pareto43bCommanderWave4StepHooks.end ?? []),
     ],
+    cleanup: [...(wave22LegacyCubeStepHooks.cleanup ?? [])],
   };
   return stepEntryHooks;
 }

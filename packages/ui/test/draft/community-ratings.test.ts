@@ -37,20 +37,80 @@ function probeRatingOf(cards: readonly Card[]): ((card: Card) => DraftCardRating
   return captured;
 }
 
+const CALIBRATED_CUBECOBRA_SOURCE = 'Draftmancer / CubeCobra Elo (Limited-calibrated)';
+
 describe('staged community Limited ratings', () => {
   it('stages Innistrad (ISD) community Elo ratings with sensible card ordering', () => {
     const isd = communityRatingsForSet('isd');
     expect(isd).toBeDefined();
-    expect(isd?.source).toBe('Draftmancer / CubeCobra community Elo');
+    expect(isd?.source).toBe(CALIBRATED_CUBECOBRA_SOURCE);
+    expect(isd?.sourceUrl).toContain('cubecobra-ratings.json');
     const gargoyle = findCommunityCardRating('ISD', 'Manor Gargoyle');
     const haunt = findCommunityCardRating('ISD', 'Moorland Haunt');
     const snapcaster = findCommunityCardRating('ISD', 'Snapcaster Mage');
+    const olivia = findCommunityCardRating('ISD', 'Olivia Voldaren');
     const volley = findCommunityCardRating('ISD', 'Brimstone Volley');
     const stake = findCommunityCardRating('ISD', 'Wooden Stake');
     expect(gargoyle).toBeGreaterThanOrEqual(2.0);
     expect(haunt).toBeGreaterThan(1.0);
     expect(snapcaster).toBeGreaterThanOrEqual(4.0);
+    expect(olivia).toBeGreaterThanOrEqual(4.0);
     expect(volley).toBeGreaterThan(stake!);
+    expect(findCommunityCardRating('ISD', 'Stony Silence')).toBeLessThanOrEqual(1.0);
+    expect(findCommunityCardRating('ISD', 'Nevermore')).toBeLessThanOrEqual(1.0);
+  });
+
+  it('calibrates M12 Limited ratings: Lucky Charms <= 1.0, Titans/bombs >= 4.0, Cube staples bounded', () => {
+    const m12 = communityRatingsForSet('M12');
+    expect(m12).toBeDefined();
+    expect(m12?.source).toBe(CALIBRATED_CUBECOBRA_SOURCE);
+
+    for (const unplayable of [
+      "Kraken's Eye",
+      "Angel's Feather",
+      "Demon's Horn",
+      "Dragon's Claw",
+      "Wurm's Tooth",
+      "Angel's Mercy",
+      'Personal Sanctuary',
+      'Sundial of the Infinite',
+    ]) {
+      const rating = findCommunityCardRating('M12', unplayable);
+      expect(rating, unplayable).toBeDefined();
+      expect(rating, unplayable).toBeGreaterThanOrEqual(0.5);
+      expect(rating, unplayable).toBeLessThanOrEqual(1.0);
+    }
+
+    const manaLeak = findCommunityCardRating('M12', 'Mana Leak')!;
+    const ponder = findCommunityCardRating('M12', 'Ponder')!;
+    const birds = findCommunityCardRating('M12', 'Birds of Paradise')!;
+    expect(manaLeak).toBeLessThanOrEqual(3.8);
+    expect(ponder).toBeLessThanOrEqual(3.5);
+    expect(birds).toBeLessThanOrEqual(3.8);
+
+    for (const titan of ['Inferno Titan', 'Frost Titan', 'Grave Titan', 'Sun Titan', 'Primeval Titan']) {
+      const rating = findCommunityCardRating('M12', titan);
+      expect(rating, titan).toBeGreaterThanOrEqual(4.2);
+      expect(rating, `${titan} > Mana Leak`).toBeGreaterThan(manaLeak);
+    }
+
+    for (const bomb of [
+      'Jace, Memory Adept',
+      'Gideon Jura',
+      'Garruk, Primal Hunter',
+      'Doom Blade',
+      'Mind Control',
+      'Overrun',
+      'Fireball',
+      'Oblivion Ring',
+      'Day of Judgment',
+    ]) {
+      expect(findCommunityCardRating('M12', bomb), bomb).toBeGreaterThanOrEqual(4.0);
+    }
+
+    for (const basic of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) {
+      expect(findCommunityCardRating('M12', basic), basic).toBe(0);
+    }
   });
 
   it('stages Draftsim ratings for Arena-era sets like AKH including aftermath cards', () => {
@@ -66,7 +126,7 @@ describe('staged community Limited ratings', () => {
     expect(ktk?.ratingOfName('Abomination of Gudul')).toBeTypeOf('number');
 
     const isd = stagedRatingByNameForSet('ISD');
-    expect(isd?.source).toBe('Draftmancer / CubeCobra community Elo');
+    expect(isd?.source).toBe(CALIBRATED_CUBECOBRA_SOURCE);
 
     expect(stagedRatingByNameForSet('SLC')).toBeUndefined();
     expect(stagedRatingByNameForSet('CUSTOM-UNKNOWN')).toBeUndefined();
@@ -83,7 +143,7 @@ describe('staged community Limited ratings', () => {
     if (ratingOf === undefined) throw new Error('expected ratingOf function');
     const gargoyleRating = ratingOf(isdCards[0]!);
     const hauntRating = ratingOf(isdCards[1]!);
-    expect(gargoyleRating.source).toBe('Draftmancer / CubeCobra community Elo');
+    expect(gargoyleRating.source).toBe(CALIBRATED_CUBECOBRA_SOURCE);
     expect(gargoyleRating.value).toBeGreaterThanOrEqual(2.0);
     expect(hauntRating.value).toBeGreaterThan(1.0);
     expect(spy).not.toHaveBeenCalled();

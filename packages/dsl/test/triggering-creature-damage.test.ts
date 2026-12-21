@@ -67,8 +67,8 @@ describe('sourceIsTriggeringCreature', () => {
   });
 
   it('is refused beside a sweep or a division', () => {
-    expect(violationsOf(surge('controlledCreatureEnters', { ...DAMAGE, players: 'eachOpponent' }))).not.toEqual(
-      [],
-    );
+    expect(
+      violationsOf(surge('controlledCreatureEnters', { ...DAMAGE, players: 'eachOpponent' })),
+    ).not.toEqual([]);
   });
 });

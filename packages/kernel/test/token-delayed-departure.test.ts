@@ -17,20 +17,43 @@ const GOBLIN: TokenSpec = {
 
 const SACRIFICE_AT_END = sorcery(
   'Ember Raiders',
-  [{ kind: 'createToken', count: 2, token: GOBLIN, delayedDeparture: { when: 'nextEndStep', action: 'sacrifice' } }],
+  [
+    {
+      kind: 'createToken',
+      count: 2,
+      token: GOBLIN,
+      delayedDeparture: { when: 'nextEndStep', action: 'sacrifice' },
+    },
+  ],
   { generic: 1 },
 );
 const EXILE_AT_END_OF_COMBAT = instant(
   'Phantom Ranks',
-  [{ kind: 'createToken', count: 2, token: GOBLIN, delayedDeparture: { when: 'endOfCombat', action: 'exile' } }],
+  [
+    {
+      kind: 'createToken',
+      count: 2,
+      token: GOBLIN,
+      delayedDeparture: { when: 'endOfCombat', action: 'exile' },
+    },
+  ],
   { generic: 1 },
 );
 const SACRIFICE_AT_END_INSTANT = instant(
   'Late Raiders',
-  [{ kind: 'createToken', count: 1, token: GOBLIN, delayedDeparture: { when: 'nextEndStep', action: 'sacrifice' } }],
+  [
+    {
+      kind: 'createToken',
+      count: 1,
+      token: GOBLIN,
+      delayedDeparture: { when: 'nextEndStep', action: 'sacrifice' },
+    },
+  ],
   { generic: 1 },
 );
-const PLAIN_TOKENS = sorcery('Plain Raiders', [{ kind: 'createToken', count: 1, token: GOBLIN }], { generic: 1 });
+const PLAIN_TOKENS = sorcery('Plain Raiders', [{ kind: 'createToken', count: 1, token: GOBLIN }], {
+  generic: 1,
+});
 
 function lands() {
   return Array.from({ length: 4 }, () => ({ card: MOUNTAIN, controller: 0 as const }));

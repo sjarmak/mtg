@@ -1,5 +1,5 @@
 import type { Card, Color, ManaCost } from '@mtg/dsl';
-import { COLORS, concreteManaCosts, isCastable, manaValue } from '@mtg/dsl';
+import { addManaCost, COLORS, concreteManaCosts, isCastable, manaValue } from '@mtg/dsl';
 import type { ObjectId } from './ids';
 import type { ManaColor, ManaPool } from './state';
 
@@ -230,6 +230,15 @@ function payFixedFromPool(
     );
     remaining = afterSpendingSubtypeMana(remaining, color, need, spendSubtypes);
     consumeRestricted(color, useRestricted);
+    const noGen = remaining.noGenericMana?.[color] ?? 0;
+    if (noGen > 0 && need > 0) {
+      const nextNoGen: Partial<Record<Color, number>> = { ...remaining.noGenericMana };
+      const left = Math.max(0, noGen - need);
+      if (left === 0) delete nextNoGen[color];
+      else nextNoGen[color] = left;
+      const { noGenericMana: _ng, ...rest } = remaining;
+      remaining = Object.keys(nextNoGen).length > 0 ? { ...rest, noGenericMana: nextNoGen } : rest;
+    }
   }
   const needC = cost.C ?? 0;
   if (needC > 0) {
@@ -271,7 +280,9 @@ function payFixedFromPool(
   for (const color of preferredColors) {
     if (generic <= 0) break;
     const blockedSub = restrictedSubtypeCount(remaining, color, spendSubtypes);
-    const usable = remaining[color] - (blocked[color] ?? 0) - blockedSub - blockedRestrictedMana(color);
+    const noGen = remaining.noGenericMana?.[color] ?? 0;
+    const usable =
+      remaining[color] - (blocked[color] ?? 0) - blockedSub - blockedRestrictedMana(color) - noGen;
     if (cost[color] > 0 || usable <= 0) continue;
     remaining = removeSpentCreatureTypeMana(
       { ...remaining, [color]: remaining[color] - 1 },
@@ -289,7 +300,8 @@ function payFixedFromPool(
     const blockedCount =
       (blocked[source] ?? 0) +
       restrictedSubtypeCount(remaining, source, spendSubtypes) +
-      blockedRestrictedMana(source);
+      blockedRestrictedMana(source) +
+      (source === 'C' ? 0 : (remaining.noGenericMana?.[source] ?? 0));
     const spend = Math.min(
       generic,
       Math.max(0, remaining[source] - (nonartifactSpell ? restricted : 0) - blockedCount),
@@ -686,19 +698,46 @@ export function buildPlanForCost(
   return best;
 }
 
+function combineManaCosts(a: ManaCost, b: ManaCost): ManaCost {
+  const combined = addManaCost(a, b);
+  return combined.hasX ? { ...combined, hasX: false } : combined;
+}
+
+function firstPayableExpansion(
+  pool: ManaPool,
+  sources: readonly Candidate[],
+  candidateCost: ManaCost,
+  spendingCost?: ManaCost,
+): ManaCost | null {
+  if (spendingCost === undefined) {
+    return buildPlanForCost(pool, sources, candidateCost, NO_RESERVE, firstOfEquals)?.cost ?? null;
+  }
+  const spendingExpansions = concreteManaCosts(spendingCost);
+  for (const candidateFixed of concreteManaCosts(candidateCost)) {
+    for (const spendingFixed of spendingExpansions) {
+      const combined = combineManaCosts(spendingFixed, candidateFixed);
+      if (buildPlanForCost(pool, sources, combined, NO_RESERVE, firstOfEquals) !== null) {
+        return candidateFixed;
+      }
+    }
+  }
+  return null;
+}
+
 export function handReserve(
   hand: readonly Card[],
   pool: ManaPool,
   sources: readonly Candidate[],
   activationCosts: readonly ManaCost[] = [],
+  spendingCost?: ManaCost,
 ): ColorReserve {
   const reserve: Record<Color, number> = { ...NO_RESERVE };
   const costs = [...hand.flatMap((card) => (!isCastable(card) ? [] : [card.manaCost])), ...activationCosts];
   for (const cost of costs) {
-    const payable = buildPlanForCost(pool, sources, cost, NO_RESERVE, firstOfEquals);
+    const payable = firstPayableExpansion(pool, sources, cost, spendingCost);
     if (payable === null) continue;
     for (const color of COLORS) {
-      if (payable.cost[color] > reserve[color]) reserve[color] = payable.cost[color];
+      if (payable[color] > reserve[color]) reserve[color] = payable[color];
     }
   }
   return reserve;

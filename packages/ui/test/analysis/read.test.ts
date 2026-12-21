@@ -7,8 +7,17 @@
  * fixtures (which are that output, verbatim) and the sad paths are asserted by
  * corrupting a copy of one field at a time.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AnalysisDataError, parseAnalysisRun, readAnalysisRun } from '../../src/routes/analysis/read';
+import {
+  AnalysisDataError,
+  parseAnalysisRun,
+  parseSetDocument,
+  parseSetDocumentAsync,
+  readAnalysisRun,
+} from '../../src/routes/analysis/read';
 import { fixtureJson, loadRun, loadSet } from './support/fixtures';
 
 const FIXTURES = ['run-a', 'run-b', 'run-strict', 'run-sparse'] as const;
@@ -85,11 +94,42 @@ describe('readAnalysisRun', () => {
   });
 });
 
+const SET_FIXTURE_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  'setgen',
+  'fixtures',
+  'sets',
+  'tideglass-reach.set.json',
+);
+
 describe('readSetDocument', () => {
   it('parses the set through the DSL, so an unrunnable card cannot be charted', () => {
     const set = loadSet();
     expect(set.code).toBe('TGR');
     expect(set.cards.length).toBe(90);
     expect(set.cards.every((card) => card.id.length > 0)).toBe(true);
+  });
+
+  it('reuses cached parsed set documents and supports incremental async parsing and aborting', async () => {
+    const rawText = readFileSync(SET_FIXTURE_PATH, 'utf8');
+    const syncFirst = parseSetDocument(rawText, 'tgr.set.json');
+    const syncSecond = parseSetDocument(rawText, 'tgr.set.json');
+    expect(syncSecond).toBe(syncFirst);
+
+    // Clear cache hit variance by using a distinct path key so chunked >32-card parsing runs.
+    const asyncParsed = await parseSetDocumentAsync(rawText, { path: 'tgr-async.set.json' });
+    expect(asyncParsed.cards).toHaveLength(90);
+    expect(await parseSetDocumentAsync(rawText, { path: 'tgr-async.set.json' })).toBe(asyncParsed);
+
+    const abortedController = { aborted: false };
+    const promise = parseSetDocumentAsync(rawText, {
+      path: 'tgr-abort.set.json',
+      signal: abortedController,
+    });
+    abortedController.aborted = true;
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

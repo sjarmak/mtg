@@ -139,7 +139,7 @@ for (const printed of [false, true]) {
             )
           )
             return;
-          await press(kind === 'pool' ? 'Sealed pool' : 'Your deck');
+          await press(kind === 'pool' ? 'Sideboard' : 'Your deck');
         };
         try {
           const file = join(directory, 'sealed.html');

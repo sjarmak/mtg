@@ -370,8 +370,13 @@ function mintRates(card: Card, weights: CardScoreWeights): ReadonlyMap<Effect, n
     const rate = mintRate(ability, weights);
     if (rate === 1) continue;
     const modes = 'modes' in ability ? (ability.modes ?? []) : [];
-    for (const effect of [...ability.effects, ...modes.flatMap((mode) => mode.effects)]) {
+    for (const effect of ability.effects) {
       rates.set(effect, rate);
+    }
+    for (const mode of modes) {
+      for (const effect of mode.effects) {
+        rates.set(effect, rate);
+      }
     }
   }
   return rates;

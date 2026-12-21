@@ -155,9 +155,7 @@ function stepTo(start: ReduceResult, targetStep: string, targetActive?: 0 | 1): 
       if (dec && dec.options.length > 0) {
         const opt =
           dec.options.find(
-            (o) =>
-              (o.type === 'answerOptionalTrigger' && o.accept) ||
-              (o.type === 'answerMay' && o.accept),
+            (o) => (o.type === 'answerOptionalTrigger' && o.accept) || (o.type === 'answerMay' && o.accept),
           ) ?? dec.options[0]!;
         current = apply(current, opt);
         continue;
@@ -179,28 +177,29 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     const exhaustion = curse('Curse of Exhaustion', { generic: 2, W: 2 }, ['W'], {
       enchantedPlayerOneSpellPerTurn: true,
     });
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
-    const opt1 = instant(
-      'Opt A',
-      [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
-      { U: 1 },
-    );
-    const opt2 = instant(
-      'Opt B',
-      [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
-      { U: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
+    const opt1 = instant('Opt A', [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }], { U: 1 });
+    const opt2 = instant('Opt B', [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }], { U: 1 });
 
     let game = pos({
       active: 0,
       step: 'precombatMain',
       players: [
         {
-          battlefield: [MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN, PLAINS, PLAINS, PLAINS, PLAINS],
+          battlefield: [
+            MOUNTAIN,
+            MOUNTAIN,
+            MOUNTAIN,
+            MOUNTAIN,
+            MOUNTAIN,
+            MOUNTAIN,
+            PLAINS,
+            PLAINS,
+            PLAINS,
+            PLAINS,
+          ],
           hand: [bloodletting, exhaustion, shock],
         },
         {
@@ -253,14 +252,12 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     game = resolveAll(game);
 
     game = tapLand(game, 1, 'Island', 'U');
-    const canCastSecond = legalActions(game.state).some(
-      (a) => a.type === 'castSpell' && a.player === 1,
-    );
+    const canCastSecond = legalActions(game.state).some((a) => a.type === 'castSpell' && a.player === 1);
     expect(canCastSecond).toBe(false);
   });
 
-  it('enforces Grafdigger\'s Cage: blocks graveyard creature entry (undying) and flashback casting', () => {
-    const cage = artifact('Grafdigger\'s Cage', { generic: 1 }, [
+  it("enforces Grafdigger's Cage: blocks graveyard creature entry (undying) and flashback casting", () => {
+    const cage = artifact("Grafdigger's Cage", { generic: 1 }, [
       {
         kind: 'staticPlayerRule',
         players: 'eachPlayer',
@@ -286,11 +283,9 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
       keywordAbilities: [{ kind: 'undying' }],
       abilities: [],
     });
-    const bolt = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const flashbackSpell = parseCard({
       kind: 'sorcery',
       id: 'dka-fb-spell',
@@ -320,7 +315,8 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     // Flashback spell in graveyard cannot be cast while Grafdigger's Cage is out
     game = tapLand(game, 0, 'Island', 'U');
     const fbActions = legalActions(game.state).filter(
-      (a) => a.type === 'castSpell' && lookupObject(game.state.objects, a.oid)?.card.name === 'Flashback Draw',
+      (a) =>
+        a.type === 'castSpell' && lookupObject(game.state.objects, a.oid)?.card.name === 'Flashback Draw',
     );
     expect(fbActions).toHaveLength(0);
 
@@ -409,10 +405,7 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     let game = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [immerwolf, werewolf, FOREST, FOREST] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [immerwolf, werewolf, FOREST, FOREST] }, { battlefield: [] }],
     });
 
     const wwOid = oidOf(game.state, 'Day Werewolf');
@@ -422,7 +415,14 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
 
     // Day Werewolf IS a Human Werewolf -> CAN transform into Night Werewolf!
     game = tapLand(game, 0, 'Forest', 'G');
-    game = apply(game, { type: 'activateAbility', player: 0, oid: wwOid, abilityIndex: 0, targets: [], sacrifices: [] });
+    game = apply(game, {
+      type: 'activateAbility',
+      player: 0,
+      oid: wwOid,
+      abilityIndex: 0,
+      targets: [],
+      sacrifices: [],
+    });
     game = resolveAll(game);
     expect(lookupObject(game.state.objects, wwOid)?.faceCard?.name).toBe('Night Werewolf');
     // Night Werewolf is 3/3 + Immerwolf +1/+1 = 4/4!
@@ -430,7 +430,14 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
 
     // Night Werewolf is a non-Human Werewolf -> Immerwolf PREVENTS transforming back!
     game = tapLand(game, 0, 'Forest', 'G');
-    game = apply(game, { type: 'activateAbility', player: 0, oid: wwOid, abilityIndex: 0, targets: [], sacrifices: [] });
+    game = apply(game, {
+      type: 'activateAbility',
+      player: 0,
+      oid: wwOid,
+      abilityIndex: 0,
+      targets: [],
+      sacrifices: [],
+    });
     game = resolveAll(game);
     expect(lookupObject(game.state.objects, wwOid)?.faceCard?.name).toBe('Night Werewolf');
   });
@@ -480,10 +487,7 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     let game = pos({
       active: 1,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [mikaeus, zombie, humanAlly] },
-        { battlefield: [enemyHuman] },
-      ],
+      players: [{ battlefield: [mikaeus, zombie, humanAlly] }, { battlefield: [enemyHuman] }],
     });
 
     const zombieOid = oidOf(game.state, 'Bear Zombie');
@@ -510,7 +514,7 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     expect(lookupObject(game.state.objects, enemyHumanOid)?.zone).toBe('graveyard');
   });
 
-  it('enforces Helvault linked exile and return under owners\' control on death', () => {
+  it("enforces Helvault linked exile and return under owners' control on death", () => {
     const helvault = parseCard({
       kind: 'artifact',
       id: 'dka-helvault',
@@ -524,12 +528,16 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
         {
           kind: 'activated',
           cost: { mana: mana({ generic: 1 }), tapSelf: true, sacrificeSelf: false },
-          effects: [{ kind: 'exileTarget', target: { kind: 'targetCreatureYouControl' }, linkToSource: true }],
+          effects: [
+            { kind: 'exileTarget', target: { kind: 'targetCreatureYouControl' }, linkToSource: true },
+          ],
         },
         {
           kind: 'activated',
           cost: { mana: mana({ generic: 7 }), tapSelf: true, sacrificeSelf: false },
-          effects: [{ kind: 'exileTarget', target: { kind: 'targetCreatureYouDontControl' }, linkToSource: true }],
+          effects: [
+            { kind: 'exileTarget', target: { kind: 'targetCreatureYouDontControl' }, linkToSource: true },
+          ],
         },
         {
           kind: 'triggered',
@@ -541,7 +549,12 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     const ownCreature = creature('Own Bear', 2, 2, { cost: { generic: 1, G: 1 } });
     const shatter = instant(
       'Shatter',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetPermanent', filter: { cardTypes: ['artifact'] } } }],
+      [
+        {
+          kind: 'destroyPermanent',
+          target: { kind: 'targetPermanent', filter: { cardTypes: ['artifact'] } },
+        },
+      ],
       { generic: 1, R: 1 },
     );
 
@@ -633,17 +646,20 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
       },
       {
         kind: 'activated',
-        cost: { mana: mana({ generic: 3 }), tapSelf: true, sacrificeSelf: false, removeAllCounters: 'eyeball' },
+        cost: {
+          mana: mana({ generic: 3 }),
+          tapSelf: true,
+          sacrificeSelf: false,
+          removeAllCounters: 'eyeball',
+        },
         printedSourceReference: 'thisArtifact',
         effects: [{ kind: 'lookTopRemovedCountersPutOneHandRestBottom', counter: 'eyeball' }],
       },
     ]);
     const victim = creature('Small Bear', 1, 1, { cost: { G: 1 } });
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
 
     let game = pos({
       active: 0,
@@ -703,21 +719,26 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
   });
 
   it('enforces Séance (upkeep Spirit token copy exiled at end step) and Increasing Confusion castFromGraveyard doubling', () => {
-    const seance = enchantment('Séance', { generic: 2, W: 2 }, ['W'], [
-      {
-        kind: 'triggered',
-        condition: 'beginningOfEachPlayersUpkeep',
-        printedEachUpkeep: true,
-        optional: true,
-        effects: [
-          {
-            kind: 'exileTargetGraveyardCreatureCreateTokenCopyWithSubtypeExileAtEndStep',
-            target: { kind: 'targetCardInYourGraveyard', filter: { cardTypes: ['creature'] } },
-            addedSubtype: 'Spirit',
-          },
-        ],
-      },
-    ]);
+    const seance = enchantment(
+      'Séance',
+      { generic: 2, W: 2 },
+      ['W'],
+      [
+        {
+          kind: 'triggered',
+          condition: 'beginningOfEachPlayersUpkeep',
+          printedEachUpkeep: true,
+          optional: true,
+          effects: [
+            {
+              kind: 'exileTargetGraveyardCreatureCreateTokenCopyWithSubtypeExileAtEndStep',
+              target: { kind: 'targetCardInYourGraveyard', filter: { cardTypes: ['creature'] } },
+              addedSubtype: 'Spirit',
+            },
+          ],
+        },
+      ],
+    );
     const deadBear = creature('Fallen Bear', 2, 2, { cost: { generic: 1, G: 1 }, subtypes: ['Bear'] });
     const incMill = parseCard({
       kind: 'sorcery',
@@ -807,19 +828,14 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
         },
       ],
     });
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
 
     let game = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [flayer, MOUNTAIN], hand: [shock] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [flayer, MOUNTAIN], hand: [shock] }, { battlefield: [] }],
     });
 
     // Kill Flayer -> Undying returns it from graveyard as a 5/3 -> Flayer triggers for 5 damage to opponent!
@@ -890,10 +906,7 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     let lowLife = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { life: 5, battlefield: [bear, PLAINS, PLAINS], hand: [breakOfDay] },
-        { battlefield: [] },
-      ],
+      players: [{ life: 5, battlefield: [bear, PLAINS, PLAINS], hand: [breakOfDay] }, { battlefield: [] }],
     });
     lowLife = tapLand(lowLife, 0, 'Plains', 'W');
     lowLife = tapLand(lowLife, 0, 'Plains', 'W');
@@ -912,10 +925,7 @@ describe('Wave 20A DKA Limited kernel mechanics', () => {
     let highLife = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { life: 6, battlefield: [bear, PLAINS, PLAINS], hand: [breakOfDay] },
-        { battlefield: [] },
-      ],
+      players: [{ life: 6, battlefield: [bear, PLAINS, PLAINS], hand: [breakOfDay] }, { battlefield: [] }],
     });
     highLife = tapLand(highLife, 0, 'Plains', 'W');
     highLife = tapLand(highLife, 0, 'Plains', 'W');

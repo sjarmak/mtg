@@ -465,7 +465,9 @@ describe('a search by the controller of an exiled creature', () => {
         [creature('Bench B', 1, 1), ...lands(FOREST, libraries[1])],
       ],
     }).state;
-    const victim = built.battlefield.find((oid) => lookupObject(built.objects, oid)?.card.name === VICTIM.name);
+    const victim = built.battlefield.find(
+      (oid) => lookupObject(built.objects, oid)?.card.name === VICTIM.name,
+    );
     if (victim === undefined) throw new Error('rig');
     return { state: { ...built, turn: { ...built.turn, priority: caster } }, victim };
   }
@@ -483,7 +485,8 @@ describe('a search by the controller of an exiled creature', () => {
       expect(pre(asked.state).cards).toEqual([]);
       const done = answer(asked, 'first');
       const landsOnBattlefield = done.state.battlefield.filter(
-        (oid) => lookupObject(done.state.objects, oid)?.card.name === 'Forest' &&
+        (oid) =>
+          lookupObject(done.state.objects, oid)?.card.name === 'Forest' &&
           lookupObject(done.state.objects, oid)?.controller === other(caster),
       );
       expect(landsOnBattlefield).toHaveLength(1);
@@ -520,23 +523,18 @@ describe('a search by the controller of an exiled creature', () => {
     },
   );
 
-  it.each(seats)(
-    'lets the controller decline without searching or shuffling (caster seat %i)',
-    (caster) => {
-      const { state, victim } = pathBoard(caster, other(caster));
-      const asked = exile(state, caster, victim);
-      const decline = answerOf(asked.state, 'decline');
-      if (decline === undefined) throw new Error('no decline offered');
-      const declined = reduce(asked.state, decline);
-      expect(declined.state.players[other(caster)].library).toEqual(
-        asked.state.players[other(caster)].library,
-      );
-      expect(eventsOfType(declined.events, 'librarySearched')).toEqual([]);
-      expect(eventsOfType(declined.events, 'libraryShuffled')).toEqual([]);
-      expect(lookupObject(declined.state.objects, victim)?.zone).toBe('exile');
-      expect(pendingDecision(declined.state)?.kind).toBe('priority');
-    },
-  );
+  it.each(seats)('lets the controller decline without searching or shuffling (caster seat %i)', (caster) => {
+    const { state, victim } = pathBoard(caster, other(caster));
+    const asked = exile(state, caster, victim);
+    const decline = answerOf(asked.state, 'decline');
+    if (decline === undefined) throw new Error('no decline offered');
+    const declined = reduce(asked.state, decline);
+    expect(declined.state.players[other(caster)].library).toEqual(asked.state.players[other(caster)].library);
+    expect(eventsOfType(declined.events, 'librarySearched')).toEqual([]);
+    expect(eventsOfType(declined.events, 'libraryShuffled')).toEqual([]);
+    expect(lookupObject(declined.state.objects, victim)?.zone).toBe('exile');
+    expect(pendingDecision(declined.state)?.kind).toBe('priority');
+  });
 
   it.each(seats)(
     'lets the controller find nothing in a library with no basic land (caster seat %i)',

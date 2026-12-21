@@ -295,6 +295,23 @@ export { expectedReplayColumns, replayRow } from './log/row';
 export type { JsonlHeader } from './log/jsonl';
 export { appendReplayJsonl, jsonlHeader, parseReplayJsonl, writeReplayJsonl } from './log/jsonl';
 
+export type {
+  DecisionBenchmarkBotOutcome,
+  DecisionBenchmarkCategory,
+  DecisionBenchmarkComparisonRow,
+  DecisionBenchmarkDefinition,
+  DecisionBenchmarkReport,
+  DecisionBenchmarkSplit,
+  DecisionGradeResult,
+  MaterializedDecisionBenchmarkPosition,
+} from './decision-benchmark';
+export {
+  DECISION_BENCHMARK_DEFINITIONS,
+  materializeDecisionBenchmark,
+  materializeDecisionBenchmarkPosition,
+  runDecisionBenchmark,
+} from './decision-benchmark';
+
 export type { FixtureDeckOptions } from './fixtures';
 export {
   DEFAULT_DECK_SIZE,

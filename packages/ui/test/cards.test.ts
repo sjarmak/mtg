@@ -19,32 +19,45 @@
  * performs no layout; the route-level facts underneath them are.
  */
 import { createElement as h } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { EXAMPLE_CARDS, parseCard, setBasics, setTokenCards } from '@mtg/dsl';
+import type { Card as DslCard } from '@mtg/dsl';
 import {
   CARDS_CLEAR_LABEL,
   CARDS_FILTERS_LABEL,
+  CARDS_GALLERY_PAGE_SIZE,
   CARDS_LOADING_TITLE,
   CARDS_SEARCH_LABEL,
   CARDS_UNREADABLE_TITLE,
   CardsRoute,
 } from '../src/routes/CardsRoute';
+import type { CardsLibrary } from '../src/routes/CardsRoute';
+import { Card } from '../src/card/Card';
+import { ZoomPanel } from '../src/card/ZoomPanel';
+import { faceFlipLabel } from '../src/card/FaceFlip';
+import type { CardArt } from '../src/card/ArtSlot';
 import { cardManaValue } from '../src/routes/deck/build';
 import { ART_PENDING_LABEL } from '../src/card/ArtSlot';
 import { cardColorIdentity } from '../src/card/identity';
 import type { UiRoute } from '../src/app/router';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /** The DOM this workspace can name: no `lib: dom`, so the shape is spelled out. */
 interface ElementLike {
   readonly querySelector: (selector: string) => ElementLike | null;
+  readonly querySelectorAll: (selector: string) => { readonly length: number };
   readonly textContent: string | null;
   // The workspace tsconfig has no `lib: dom`, so an attribute is read through a
   // stated shape the way `./card.test.ts` reads one.
   readonly getAttribute: (name: string) => string | null;
 }
+
+const el = (node: unknown): ElementLike => node as ElementLike;
 
 const route = (params: Readonly<Record<string, string>> = {}): UiRoute => ({
   mode: 'cards',
@@ -309,12 +322,10 @@ describe('CardsRoute, the surfaces a set is played with', () => {
 });
 
 describe('CardsRoute, the filter bank behind one control', () => {
-  // `mtg-dcxg.9`. On a phone the bar is five rows of 44px controls and 321.6px
-  // of the route ran above the first card, so the bank is collapsible. What is
-  // testable without layout is the state the two CSS rules key on: the toggle
-  // says whether the bank is open, names the bank it opens, and the bank
-  // carries the same answer as an attribute.
-  it('opens and shuts the bank, and says how many filters are on', () => {
+  // The bank starts expanded by default so available filters are immediately
+  // visible on mobile without needing to click Filters first, while still
+  // remaining collapsible via the toggle.
+  it('defaults the filter bank open, toggles it closed and open, and says how many filters are on', () => {
     const view = render(
       h(CardsRoute, {
         cards: EXAMPLE_CARDS,
@@ -329,12 +340,14 @@ describe('CardsRoute, the filter bank behind one control', () => {
     const element = bank as ElementLike;
     const spoken = toggle as unknown as ElementLike;
     expect(spoken.getAttribute('aria-controls')).toBe(element.getAttribute('id'));
+    expect(spoken.getAttribute('aria-expanded')).toBe('true');
+    expect(element.getAttribute('data-open')).toBe('true');
+
+    expect(within(bank as unknown as HTMLElement).getByRole('group', { name: 'Identity' })).toBeTruthy();
+
+    fireEvent.click(toggle);
     expect(spoken.getAttribute('aria-expanded')).toBe('false');
     expect(element.getAttribute('data-open')).toBe('false');
-
-    // Shut is a state of the sheet, not of the DOM: every control is still
-    // there, which is what lets one stylesheet decide whether it is drawn.
-    expect(within(bank as unknown as HTMLElement).getByRole('group', { name: 'Identity' })).toBeTruthy();
 
     fireEvent.click(toggle);
     expect(spoken.getAttribute('aria-expanded')).toBe('true');
@@ -460,5 +473,339 @@ describe('CardsRoute, mana value', () => {
     const big = EXAMPLE_CARDS.filter((card) => cardManaValue(card) >= 6);
     render(h(CardsRoute, { cards: EXAMPLE_CARDS, route: route({ mv: '6+' }), onSetParams: () => undefined }));
     expect(screen.getByText(`${String(big.length)} of ${String(EXAMPLE_CARDS.length)} shown`)).toBeTruthy();
+  });
+});
+
+const GATSTAF_SHEPHERD = parseCard({
+  kind: 'creature',
+  id: 'isd-182',
+  name: 'Gatstaf Shepherd',
+  rarity: 'uncommon',
+  set: { code: 'ISD', collectorNumber: 182 },
+  manaCost: { generic: 1, G: 1 },
+  colors: ['G'],
+  subtypes: ['Human', 'Werewolf'],
+  power: 2,
+  toughness: 2,
+  abilities: [{ kind: 'activated', cost: { mana: { generic: 4, G: 1 } }, transformSelf: true, effects: [] }],
+  backFace: {
+    kind: 'creature',
+    name: 'Gatstaf Howler',
+    colors: ['G'],
+    subtypes: ['Werewolf'],
+    power: 3,
+    toughness: 3,
+    keywords: ['menace'],
+  },
+});
+
+const ORNITHOPTER = parseCard({
+  kind: 'creature',
+  id: 'm11-ornithopter',
+  name: 'Ornithopter',
+  rarity: 'common',
+  set: { code: 'M11', collectorNumber: 211 },
+  manaCost: {},
+  colors: [],
+  artifact: true,
+  subtypes: ['Thopter'],
+  power: 0,
+  toughness: 2,
+  keywords: ['flying'],
+});
+
+const GATSTAF_ART: CardArt = {
+  src: '/art/isd/gatstaf-shepherd.jpg',
+  alt: 'Gatstaf Shepherd art',
+  backArt: {
+    src: '/art/isd/gatstaf-howler.jpg',
+    alt: 'Gatstaf Howler art',
+  },
+};
+
+const GATSTAF_DKA_COPY = parseCard({
+  kind: 'creature',
+  id: 'isd-182',
+  name: 'Gatstaf Shepherd',
+  rarity: 'uncommon',
+  set: { code: 'ISD', collectorNumber: 182 },
+  manaCost: { generic: 1, G: 1 },
+  colors: ['G'],
+  subtypes: ['Human', 'Werewolf'],
+  power: 2,
+  toughness: 2,
+  abilities: [{ kind: 'activated', cost: { mana: { generic: 4, G: 1 } }, transformSelf: true, effects: [] }],
+  backFace: {
+    kind: 'creature',
+    name: 'Gatstaf Howler',
+    colors: ['G'],
+    subtypes: ['Werewolf'],
+    power: 3,
+    toughness: 3,
+    keywords: ['menace'],
+  },
+});
+
+describe('CardsRoute, double-faced cards & zoom', () => {
+  it('deduplicates repeated DFC ids across library sets and flips between faces without {0} mana cost on back face', () => {
+    const library: CardsLibrary = {
+      selected: 'isd',
+      sets: [
+        {
+          stem: 'isd',
+          name: 'Innistrad',
+          origin: 'official',
+          cards: [GATSTAF_SHEPHERD, ORNITHOPTER],
+          artFor: (card) => (card.id === GATSTAF_SHEPHERD.id ? GATSTAF_ART : null),
+        },
+        {
+          stem: 'dka',
+          name: 'Dark Ascension',
+          origin: 'official',
+          // Same card id staged in a spanning block set with missing art should not create a duplicate ART PENDING frame.
+          cards: [GATSTAF_DKA_COPY],
+          artFor: () => null,
+        },
+      ],
+    };
+
+    const { container } = render(
+      h(CardsRoute, {
+        cards: [GATSTAF_SHEPHERD, ORNITHOPTER],
+        library,
+        route: route(),
+        onSetParams: () => undefined,
+      }),
+    );
+
+    // Search spans all sets, yet isd-182 appears exactly once with resolved art (no duplicate ART PENDING copy).
+    fireEvent.change(screen.getByRole('searchbox', { name: CARDS_SEARCH_LABEL }), {
+      target: { value: 'Gatstaf' },
+    });
+    expect(screen.getAllByRole('button', { name: /^Gatstaf Shepherd/ })).toHaveLength(1);
+    expect(screen.queryByText(ART_PENDING_LABEL)).toBeNull();
+    expect(el(container).querySelector('.mtg-cost')).not.toBeNull();
+
+    // Flip to back face in gallery: art switches, back name/type/PT show, {0} cost badge is omitted.
+    const galleryFlip = screen.getByRole('button', {
+      name: faceFlipLabel('Gatstaf Howler', 'Gatstaf Shepherd'),
+    });
+    fireEvent.click(galleryFlip);
+    const howlerImg = el(container).querySelector('img[src="/art/isd/gatstaf-howler.jpg"]');
+    expect(howlerImg).not.toBeNull();
+    expect(screen.getByText('3/3')).toBeTruthy();
+    expect(el(container).querySelector('.mtg-cost')).toBeNull();
+    expect(screen.queryByLabelText(/Mana cost \{0\}/)).toBeNull();
+
+    // Open zoom viewer on the flipped DFC, flip back & forth inside zoom without closing it.
+    fireEvent.click(screen.getByRole('button', { name: /^Gatstaf Howler/ }));
+    const peek = el(container).querySelector('.mtg-cardpeek');
+    expect(peek).not.toBeNull();
+    expect(peek?.querySelector('.mtg-cost')).toBeNull();
+
+    const flips = screen.getAllByRole('button', {
+      name: faceFlipLabel('Gatstaf Shepherd', 'Gatstaf Shepherd'),
+    });
+    expect(flips).toHaveLength(2);
+    const zoomFlip = flips[1];
+    if (zoomFlip === undefined) throw new Error('Expected zoom FaceFlip button');
+    fireEvent.click(zoomFlip);
+    const updatedPeek = el(container).querySelector('.mtg-cardpeek');
+    expect(updatedPeek).not.toBeNull();
+    expect(updatedPeek?.querySelector('.mtg-cost')).not.toBeNull();
+    expect(updatedPeek?.querySelector('img[src="/art/isd/gatstaf-shepherd.jpg"]')).not.toBeNull();
+
+    // Genuine {0} cards such as Ornithopter still display their {0} mana cost pip in Card & ZoomPanel.
+    cleanup();
+    const { container: zeroContainer } = render(
+      h('div', null, h(Card, { card: ORNITHOPTER, size: 'full' }), h(ZoomPanel, { card: ORNITHOPTER })),
+    );
+    expect(el(zeroContainer).querySelectorAll('.mtg-cost')).toHaveLength(2);
+    expect(screen.getAllByLabelText(/Mana cost \{0\}/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('updates accessible card and flip labels cleanly on DFC inline flip without breaking viewer inspection', () => {
+    const cloisteredYouth = parseCard({
+      kind: 'creature',
+      id: 'isd-8',
+      name: 'Cloistered Youth',
+      rarity: 'uncommon',
+      set: { code: 'ISD', collectorNumber: 8 },
+      manaCost: { generic: 1, W: 1 },
+      colors: ['W'],
+      subtypes: ['Human'],
+      power: 1,
+      toughness: 1,
+      abilities: [{ kind: 'activated', cost: { mana: { generic: 1 } }, transformSelf: true, effects: [] }],
+      backFace: {
+        kind: 'creature',
+        name: 'Unholy Fiend',
+        colors: ['B'],
+        subtypes: ['Horror'],
+        power: 3,
+        toughness: 3,
+      },
+    });
+    const { container } = render(
+      h(CardsRoute, {
+        cards: [cloisteredYouth, ORNITHOPTER],
+        route: route(),
+        onSetParams: () => undefined,
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: /^Cloistered Youth\./ })).toBeTruthy();
+    const flipButton = screen.getByRole('button', {
+      name: faceFlipLabel('Unholy Fiend', 'Cloistered Youth'),
+    });
+    fireEvent.click(flipButton);
+
+    expect(screen.getByRole('button', { name: /^Unholy Fiend\./ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: faceFlipLabel('Cloistered Youth', 'Cloistered Youth') }),
+    ).toBeTruthy();
+
+    // Clicking the flipped gallery card opens the viewer with the flipped card's faces intact.
+    fireEvent.click(screen.getByRole('button', { name: /^Unholy Fiend\./ }));
+    const peek = el(container).querySelector('.mtg-cardpeek');
+    expect(peek?.textContent).toContain('Unholy Fiend');
+    expect(
+      screen.getAllByRole('button', { name: faceFlipLabel('Cloistered Youth', 'Cloistered Youth') }),
+    ).toHaveLength(2);
+  });
+});
+
+function manyCards(count: number): readonly DslCard[] {
+  const base = EXAMPLE_CARDS[0];
+  if (base === undefined) throw new Error('EXAMPLE_CARDS is empty');
+  return Array.from({ length: count }, (_, index) =>
+    parseCard({
+      kind: 'creature',
+      id: `bulk-${String(index)}`,
+      name: index === count - 1 ? 'Zebra Vanguard' : `Gallery Card ${String(index).padStart(3, '0')}`,
+      rarity: index % 2 === 0 ? 'common' : 'uncommon',
+      set: { code: base.set.code, collectorNumber: index + 1 },
+      manaCost: { generic: 1, W: 1 },
+      colors: ['W'],
+      subtypes: ['Soldier'],
+      power: 2,
+      toughness: 2,
+    }),
+  );
+}
+
+describe('CardsRoute, incremental paging & memoized callbacks', () => {
+  it('bounds initial DOM cards when visible exceeds pageSize, expands on Show more, and resets on filter change', () => {
+    const bulk = manyCards(CARDS_GALLERY_PAGE_SIZE + 15);
+    const { container, rerender } = render(
+      h(CardsRoute, {
+        cards: bulk,
+        route: route(),
+        onSetParams: () => undefined,
+      }),
+    );
+
+    expect((screen.getByRole('status') as unknown as ElementLike).textContent).toBe(
+      `${String(bulk.length)} of ${String(bulk.length)} shown`,
+    );
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(CARDS_GALLERY_PAGE_SIZE);
+
+    const moreButton = screen.getByRole('button', { name: 'Show more cards (15 remaining)' });
+    fireEvent.click(moreButton);
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(bulk.length);
+    expect(screen.queryByRole('button', { name: /Show more cards/ })).toBeNull();
+
+    // Re-narrowing and resetting filters starts back at one slice.
+    rerender(
+      h(CardsRoute, {
+        cards: bulk,
+        route: route({ rarity: 'common' }),
+        onSetParams: () => undefined,
+      }),
+    );
+    rerender(
+      h(CardsRoute, {
+        cards: bulk,
+        route: route(),
+        onSetParams: () => undefined,
+      }),
+    );
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(CARDS_GALLERY_PAGE_SIZE);
+  });
+
+  it('expands automatically when the bottom sentinel enters via IntersectionObserver', () => {
+    let observerCallback: ((entries: readonly { readonly isIntersecting: boolean }[]) => void) | null = null;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (entries: readonly { readonly isIntersecting: boolean }[]) => void) {
+          observerCallback = cb;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+
+    const bulk = manyCards(25);
+    const { container } = render(
+      h(CardsRoute, {
+        cards: bulk,
+        pageSize: 10,
+        route: route(),
+        onSetParams: () => undefined,
+      }),
+    );
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(10);
+    expect(observerCallback).not.toBeNull();
+
+    act(() => {
+      observerCallback?.([{ isIntersecting: true }]);
+    });
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(20);
+  });
+
+  it('keeps single-pass dedupe and does not invoke artFor for unrendered pages', () => {
+    let artCalls = 0;
+    const setA = manyCards(30);
+    const setB = manyCards(10);
+    const library: CardsLibrary = {
+      selected: 'set-a',
+      sets: [
+        {
+          stem: 'set-a',
+          name: 'Set A',
+          origin: 'custom',
+          cards: setA,
+          artFor: (card) => {
+            artCalls += 1;
+            return { src: `/art/${card.id}.png`, alt: `${card.name} art` };
+          },
+        },
+        {
+          stem: 'set-b',
+          name: 'Set B',
+          origin: 'custom',
+          cards: setB,
+          artFor: () => null,
+        },
+      ],
+    };
+
+    const { container } = render(
+      h(CardsRoute, {
+        cards: setA,
+        library,
+        pageSize: 12,
+        route: route({ set: 'all' }),
+        onSetParams: () => undefined,
+      }),
+    );
+    expect(el(container).querySelectorAll('.mtg-gallery .mtg-card').length).toBe(12);
+    const callsAfterMount = artCalls;
+
+    // Opening the viewer on the first card must not re-run whole-library deduplication or indexPool.
+    fireEvent.click(screen.getByRole('button', { name: /^Gallery Card 000/ }));
+    expect(el(container).querySelector('.mtg-cardpeek')).not.toBeNull();
+    expect(artCalls - callsAfterMount).toBeLessThanOrEqual(15);
   });
 });

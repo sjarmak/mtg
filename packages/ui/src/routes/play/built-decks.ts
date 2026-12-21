@@ -25,6 +25,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { Card } from '@mtg/dsl';
+import { isStaticClient } from '../../net/static-client';
 import { fetchShelf, fetchVariation } from '../deck/workbench/client';
 import { isMissing, playableVariation } from './playable-deck';
 import type { PlayableDeck } from './playable-deck';
@@ -43,6 +44,10 @@ import type { PlayableDeck } from './playable-deck';
 export function useShelfPresence(): boolean {
   const [present, setPresent] = useState(false);
   useEffect(() => {
+    if (isStaticClient()) {
+      setPresent(false);
+      return undefined;
+    }
     let live = true;
     void fetchShelf().then((answer) => {
       if (live) setPresent(answer.kind === 'ok' && answer.value.variations.length > 0);
@@ -74,7 +79,7 @@ export function useBuiltDecks(pool: readonly Card[]): BuiltDecks {
   const [built, setBuilt] = useState<BuiltDecks>(NONE);
 
   useEffect(() => {
-    if (pool.length === 0) {
+    if (pool.length === 0 || isStaticClient()) {
       setBuilt(NONE);
       return;
     }

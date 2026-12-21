@@ -18,6 +18,7 @@
  */
 import type {
   Ability,
+  BasicLandType,
   Card,
   CardKind,
   CharacteristicPowerToughness,
@@ -208,10 +209,22 @@ export function printedCardCharacteristics(
 
 export function printedCharacteristics(object: GameObject, includeChangeling = true): Characteristics {
   const card = copiableCardOf(object);
-  const printed = bestowCharacteristics(
+  let printed = bestowCharacteristics(
     object,
     printedCardCharacteristics(card, object.controller, includeChangeling),
   );
+  if (object.zone === 'battlefield' && object.mutatedCards !== undefined && object.mutatedCards.length > 0) {
+    let keywords = printed.keywords;
+    let keywordAbilities = printed.keywordAbilities;
+    let abilities = printed.abilities;
+    for (const under of object.mutatedCards) {
+      const underPrinted = printedCardCharacteristics(under, object.controller, includeChangeling);
+      keywords = union(keywords, underPrinted.keywords);
+      keywordAbilities = [...keywordAbilities, ...underPrinted.keywordAbilities];
+      abilities = [...abilities, ...underPrinted.abilities];
+    }
+    printed = { ...printed, keywords, keywordAbilities, abilities };
+  }
   const creature = card.kind === 'planeswalker' ? card.offBattlefieldCreature : undefined;
   if (object.zone === 'battlefield' || creature === undefined) return printed;
   return {
@@ -414,13 +427,50 @@ function applyCopy(current: Characteristics, effect: CopyEffect, context: LayerC
 }
 
 function applyTextChange(current: Characteristics, effect: TextChangeEffect): Characteristics {
-  if (!current.subtypes.includes(effect.fromSubtype)) return current;
-  return {
-    ...current,
-    subtypes: current.subtypes.map((subtype) =>
-      subtype === effect.fromSubtype ? effect.toSubtype : subtype,
-    ),
-  };
+  let next = current;
+  if (effect.fromSubtype.length > 0) {
+    if (next.subtypes.includes(effect.fromSubtype)) {
+      next = {
+        ...next,
+        subtypes: next.subtypes.map((subtype) =>
+          subtype === effect.fromSubtype ? effect.toSubtype : subtype,
+        ),
+      };
+    }
+    const isBasicTarget = (BASIC_LAND_TYPES as readonly string[]).includes(effect.toSubtype);
+    if (
+      isBasicTarget &&
+      next.keywordAbilities.some((kw) => kw.kind === 'landwalk' && kw.landType === effect.fromSubtype)
+    ) {
+      next = {
+        ...next,
+        keywordAbilities: next.keywordAbilities.map((kw) =>
+          kw.kind === 'landwalk' && kw.landType === effect.fromSubtype
+            ? { ...kw, landType: effect.toSubtype as BasicLandType }
+            : kw,
+        ),
+      };
+    }
+  }
+  if (effect.fromColor !== undefined && effect.toColor !== undefined) {
+    const fromColor = effect.fromColor;
+    const toColor = effect.toColor;
+    if (
+      next.keywordAbilities.some(
+        (kw) => kw.kind === 'protection' && kw.quality.kind === 'color' && kw.quality.color === fromColor,
+      )
+    ) {
+      next = {
+        ...next,
+        keywordAbilities: next.keywordAbilities.map((kw) =>
+          kw.kind === 'protection' && kw.quality.kind === 'color' && kw.quality.color === fromColor
+            ? { ...kw, quality: { kind: 'color' as const, color: toColor } }
+            : kw,
+        ),
+      };
+    }
+  }
+  return next;
 }
 
 const NONBASIC_LAND_SUBTYPES = new Set([
@@ -632,6 +682,10 @@ function sameKeywordAbility(left: KeywordAbility, right: KeywordAbility): boolea
       return right.kind === 'madness' && canonicalJson(right.cost) === canonicalJson(left.cost);
     case 'disturb':
       return right.kind === 'disturb' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'dash':
+      return right.kind === 'dash' && canonicalJson(right.cost) === canonicalJson(left.cost);
+    case 'mutate':
+      return right.kind === 'mutate' && canonicalJson(right.cost) === canonicalJson(left.cost);
     case 'saddle':
       return right.kind === 'saddle' && right.power === left.power;
     default:
@@ -998,7 +1052,7 @@ export function evaluateOffBattlefieldPowerToughness(
  * derived characteristics — `zone-filter.ts`'s own docblock says the same for
  * `selectPrinted` — so its type is exactly what is printed on it.
  */
-function graveyardCardTypeCount(state: GameState, whose: PlayerId | 'each'): number {
+export function graveyardCardTypeCount(state: GameState, whose: PlayerId | 'each'): number {
   const types = new Set<CardKind>();
   for (const oid of graveyardMembers(state, whose)) {
     const object = lookupObject(state.objects, oid);

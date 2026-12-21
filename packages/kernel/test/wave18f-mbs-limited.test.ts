@@ -269,7 +269,11 @@ describe('wave 18f MBS limited kernel mechanics', () => {
   });
 
   it('Blightsteel Colossus shuffles into owner library instead of going to graveyard', () => {
-    const edict = sorcery('Edict', [{ kind: 'sacrificePermanent', count: 1, target: { kind: 'targetPlayer' } }], { B: 1 });
+    const edict = sorcery(
+      'Edict',
+      [{ kind: 'sacrificePermanent', count: 1, target: { kind: 'targetPlayer' } }],
+      { B: 1 },
+    );
     const start = scenario({
       hands: [[edict], []],
       battlefield: [{ card: blightsteelColossus(), controller: 1 }, ...bfLands(SWAMP, 1, 0)],
@@ -305,7 +309,13 @@ describe('wave 18f MBS limited kernel mechanics', () => {
       ],
     });
     const start = scenario({
-      hands: [[counsel, ...Array.from({ length: 6 }, (_, i) => creature(`Bear ${String(i)}`, 2, 2, { cost: { G: 1 } }))], []],
+      hands: [
+        [
+          counsel,
+          ...Array.from({ length: 6 }, (_, i) => creature(`Bear ${String(i)}`, 2, 2, { cost: { G: 1 } })),
+        ],
+        [],
+      ],
       graveyards: [[creature('Wolf', 2, 2, { cost: { G: 1 } }), artifact('Relic', { generic: 1 })], []],
       battlefield: [...bfLands(FOREST, 8, 0)],
     });
@@ -441,7 +451,9 @@ describe('wave 18f MBS limited kernel mechanics', () => {
     current = apply(current, { type: 'passPriority', player: 0 });
     const rock = oidOf(current.state, 'Prismatic Rock');
     const p1Actions = legalActions(current.state);
-    expect(p1Actions.some((action) => action.type === 'activateManaAbility' && action.oid === rock)).toBe(false);
+    expect(p1Actions.some((action) => action.type === 'activateManaAbility' && action.oid === rock)).toBe(
+      false,
+    );
   });
 
   it('Myr Welder gains activated abilities of imprinted artifact cards', () => {
@@ -587,7 +599,12 @@ describe('wave 18f MBS limited kernel mechanics', () => {
       manaCost: { B: 1 },
       colors: ['B'],
       effects: [
-        { kind: 'loseLife', amount: 0, amountFrom: 'twiceControlledArtifacts', target: { kind: 'targetPlayer' } },
+        {
+          kind: 'loseLife',
+          amount: 0,
+          amountFrom: 'twiceControlledArtifacts',
+          target: { kind: 'targetPlayer' },
+        },
         { kind: 'gainLife', amount: 0, amountFrom: 'twiceControlledArtifacts', target: { kind: 'noTarget' } },
       ],
     });

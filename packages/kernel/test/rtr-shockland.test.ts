@@ -1,6 +1,6 @@
 /** Native pre-entry life choice shared by the five RTR shocklands. */
 import { describe, expect, it } from 'vitest';
-import { parseCard } from '@mtg/dsl';
+import { BASIC_LANDS, parseCard } from '@mtg/dsl';
 import {
   beginTrace,
   eventsOfType,
@@ -10,6 +10,7 @@ import {
   pendingDecision,
   playerOf,
   reduce,
+  reduceAll,
   scenario,
   simpleAgent,
   validateAction,
@@ -139,6 +140,12 @@ describe('shockland entry choice', () => {
     expect(lookupObject(paidExact.state.objects, exact.oid)?.zone).toBe('battlefield');
 
     const forced = stoppedEntry({ forcedTapped: true });
+    expect(pendingDecision(forced.state)).toMatchObject({
+      kind: 'entryPayLife',
+      oid: forced.oid,
+      life: 2,
+      forcedTapped: true,
+    });
     expect(
       simpleAgent('shockland').decide({
         state: observeState(forced.state, 0, 'test/rtr-shockland.test.ts:136'),
@@ -149,6 +156,71 @@ describe('shockland entry choice', () => {
     const paidForced = answer(forced.state, true);
     expect(playerOf(paidForced.state, 0).life).toBe(18);
     expect(lookupObject(paidForced.state.objects, forced.oid)?.tapped).toBe(true);
+  });
+
+  it('marks entryPayLife forcedTapped when Farseek puts a shockland onto the battlefield tapped', () => {
+    const farseek = parseCard({
+      kind: 'sorcery',
+      id: 'rtr-farseek',
+      name: 'Farseek',
+      rarity: 'common',
+      set: { code: 'RTR', collectorNumber: 271 },
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      effects: [
+        {
+          kind: 'searchLibrary',
+          filter: { subtypes: ['Plains', 'Island', 'Swamp', 'Mountain'] },
+          destination: 'battlefieldTapped',
+        },
+      ],
+    });
+    const forest = BASIC_LANDS[4]!;
+    const start = scenario({
+      hands: [[farseek], []],
+      battlefield: [
+        { card: forest, controller: 0 },
+        { card: forest, controller: 0 },
+      ],
+      libraries: [[BLOOD_CRYPT], [forest]],
+    }).state;
+
+    const farseekOid = handOidOf(start, 0, 'Farseek');
+    const cast = reduce(start, { type: 'castSpell', player: 0, oid: farseekOid, targets: [null] }).state;
+    const searching = reduceAll(cast, [
+      { type: 'passPriority', player: 0 },
+      { type: 'passPriority', player: 1 },
+    ]).state;
+    const pickCrypt = legalActions(searching).find(
+      (opt) => opt.type === 'searchLibrary' && opt.found !== null,
+    );
+    expect(pickCrypt).toBeDefined();
+    const stopped = reduce(searching, pickCrypt!).state;
+
+    expect(pendingDecision(stopped)).toMatchObject({
+      kind: 'entryPayLife',
+      player: 0,
+      life: 2,
+      forcedTapped: true,
+    });
+    expect(stopped.pendingEntryPayLifeChoice?.forcedTapped).toBe(true);
+
+    // Even if the player pays 2 life, Farseek still keeps Blood Crypt tapped (CR 614.1c)
+    const paid = answer(stopped, true);
+    expect(playerOf(paid.state, 0).life).toBe(18);
+    const cryptOnBoard = paid.state.battlefield.find(
+      (oid) => lookupObject(paid.state.objects, oid)?.card.name === 'Blood Crypt',
+    );
+    expect(cryptOnBoard).toBeDefined();
+    expect(lookupObject(paid.state.objects, cryptOnBoard!)?.tapped).toBe(true);
+
+    // Declining preserves 20 life and enters tapped
+    const declined = answer(stopped, false);
+    expect(playerOf(declined.state, 0).life).toBe(20);
+    const declinedCrypt = declined.state.battlefield.find(
+      (oid) => lookupObject(declined.state.objects, oid)?.card.name === 'Blood Crypt',
+    );
+    expect(lookupObject(declined.state.objects, declinedCrypt!)?.tapped).toBe(true);
   });
 
   it('uses the land-play path and preserves the printed subtype and mana choices', () => {

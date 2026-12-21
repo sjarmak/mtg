@@ -135,6 +135,15 @@ export const LAND_STATION_CSS = `
 .mtg-play[data-opening-hand='true'] .mtg-land-station {
   display: none;
 }
+.mtg-land-station[data-seat='you'][data-open='false'] {
+  align-self: flex-end;
+  width: fit-content;
+  height: auto;
+  min-height: 0;
+  padding: 2px var(--mtg-space-1);
+  border: 0;
+  background: transparent;
+}
 @media (pointer: coarse) {
   .mtg-land-station__toggle,
   .mtg-land-station__card {
@@ -159,11 +168,17 @@ export const LAND_STATION_CSS = `
     text-overflow: ellipsis;
   }
   /* Collapsed Battle Box Land Station gives its vertical track back to the battlefield
-     and docks the reopen pill cleanly above the right edge of the near hand rail. */
+     and docks the reopen pill cleanly onto the right edge of the near hand rail
+     so it never collides with the Phase Bar tail controls above it. */
   .mtg-board__side[data-seat='you']:has(> .mtg-land-station[data-seat='you'][data-open='false']) {
     position: relative;
   }
+  .mtg-board__side[data-seat='you']:has(> .mtg-land-station[data-seat='you'][data-open='false']) > .mtg-zone[data-tone='rail'] {
+    padding-inline-end: 8.5rem;
+  }
   .mtg-land-station[data-seat='you'][data-open='false'] {
+    align-self: stretch;
+    width: auto;
     height: 0;
     min-height: 0;
     padding: 0;
@@ -179,7 +194,8 @@ export const LAND_STATION_CSS = `
     pointer-events: auto;
     position: absolute;
     inset-inline-end: 4px;
-    inset-block-end: 4px;
+    inset-block-start: 4px;
+    inset-block-end: auto;
     min-block-size: 26px;
     padding: 2px 8px;
     box-shadow: var(--mtg-shadow-card);

@@ -3,7 +3,6 @@ import type { GameState } from '@mtg/kernel';
 import { lookupObject, opponentOf, playerOf, reduce, reduceAll, scenario } from '@mtg/kernel';
 import { creature, SWAMP, sorcery, tribalLord } from './cards';
 
-
 const SWEEP_COST = { generic: 2, B: 2 } as const;
 
 const destroyCreaturesWith = (name: string, bounds: Record<string, number>) =>

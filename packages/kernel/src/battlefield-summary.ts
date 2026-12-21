@@ -29,10 +29,16 @@ export function blocksLayerWalkSkip(card: Card): boolean {
         ability.kind === 'staticBundle' ||
         (ability.kind === 'staticGameRule' &&
           (ability.rule === 'aurasOnControlledPermanentsHaveUmbraArmor' ||
-            ability.rule === 'noncreatureNonEquipmentArtifactsAreEquipment')) ||
+            ability.rule === 'noncreatureNonEquipmentArtifactsAreEquipment' ||
+            ability.rule === 'allNonlandPermanentsAreLegendary' ||
+            ability.rule === 'paintersServantChosenColor' ||
+            ability.rule === 'duplicantImprintStats')) ||
         (ability.kind === 'staticPlayerRule' &&
           (ability.rule === 'equipmentYouControlHaveEquipZero' ||
-            ability.rule === 'creaturesYouControlPlusOnePerCommanderCast')) ||
+            ability.rule === 'creaturesYouControlPlusOnePerCommanderCast' ||
+            ability.rule === 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch' ||
+            ability.rule === 'treasuresYouControlAddTwoMana' ||
+            ability.rule === 'creatureTokensYouControlHaveTapAddAnyColor')) ||
         (ability.kind === 'static' &&
           (ability.modification.kind === 'addSubtype' ||
             ability.modification.kind === 'addChosenBasicLandType' ||
@@ -43,6 +49,9 @@ export function blocksLayerWalkSkip(card: Card): boolean {
             ability.modification.kind === 'statBonusOfChosenColor' ||
             ability.modification.kind === 'eachLegendaryCreatureGetsBonusPerOther' ||
             ability.modification.kind === 'protectionFromChosenColor' ||
+            ability.modification.kind === 'dynamicSelfStatBonus' ||
+            ability.modification.kind === 'animateSelfDuringYourTurn' ||
+            ability.modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype' ||
             ability.modification.kind === 'becomesArtifactCreature' ||
             ability.modification.kind === 'notACreature' ||
             ability.modification.kind === 'statBonusPerSharedCreatureType' ||

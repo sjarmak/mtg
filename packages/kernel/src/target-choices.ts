@@ -17,6 +17,7 @@
 import { lookupObject } from './object-table';
 import type { ActivatedAbility, Card, Effect, TargetRestriction } from '@mtg/dsl';
 import {
+  cardManaValue,
   manaValue,
   assertNever,
   effectChoosesTarget,
@@ -361,9 +362,25 @@ export function targetChoicesForEffects(
         // is a creature you control and its owner's is not.
         return narrow(
           creaturesControlledBy(state, controller)
-            .filter(
-              (object) => source === undefined || canBeTargetedBy(state, object.oid, source, controller),
-            )
+            .filter((object) => {
+              if (source !== undefined && !canBeTargetedBy(state, object.oid, source, controller)) {
+                return false;
+              }
+              if (
+                effect.kind === 'pareto43bCommanderWave4Action' &&
+                effect.mode === 'selfBecomesCopyOfTargetControlledChosenTypeUntilEotExceptArtifact'
+              ) {
+                const chosenType =
+                  typeof source === 'string' ? tryObject(state, source)?.chosenCreatureType : undefined;
+                if (chosenType === undefined) return false;
+                const traits = characteristicsOf(state, object.oid);
+                return (
+                  traits.subtypes.includes(chosenType) ||
+                  traits.keywordAbilities.some((k) => k.kind === 'changeling')
+                );
+              }
+              return true;
+            })
             .map((object): Target => ({
               kind: 'permanent',
               oid: object.oid,
@@ -592,6 +609,32 @@ export function targetChoicesForEffects(
             return filter === null || publicZoneCardSatisfiesFilter(state, oid, filter, 'exile');
           })
           .map((oid): Target => ({ kind: 'card', oid }));
+      case 'targetExiledCardWithSource': {
+        const srcOid = typeof source === 'string' ? source : departedSourceOid;
+        const srcObj = srcOid === undefined ? undefined : tryObject(state, srcOid);
+        const refs = srcObj?.linkedExile ?? [];
+        return refs
+          .filter((ref) => {
+            const obj = tryObject(state, ref.oid);
+            if (
+              obj === undefined ||
+              obj.zone !== 'exile' ||
+              obj.linkedExileId !== ref.linkId ||
+              obj.faceDown === true
+            ) {
+              return false;
+            }
+            if (
+              effect.kind === 'wave22CommanderAction' &&
+              effect.mode === 'putExiledWithSourceMvXIntoGraveyardAndGainLife' &&
+              cardManaValue(obj.card) !== (chosenX ?? 0)
+            ) {
+              return false;
+            }
+            return filter === null || publicZoneCardSatisfiesFilter(state, ref.oid, filter, 'exile');
+          })
+          .map((ref): Target => ({ kind: 'card', oid: ref.oid }));
+      }
       case 'anyTarget':
         if (effect.kind === 'dealDamageToOpponentOrOpponentsCreatureOrPlaneswalker') {
           return [

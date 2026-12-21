@@ -22,6 +22,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { EXAMPLE_CARDS } from '@mtg/dsl';
 import { LabApp } from '../../src/dev/LabApp';
+import { SET_PICKER_LABEL } from '../../src/app/SetPicker';
+import { SET_INDEX_URL, SET_INDEX_VERSION } from '../../src/lab/set-index';
 import { CARDS_LOADING_TITLE, CARDS_UNREADABLE_TITLE } from '../../src/routes/CardsRoute';
 import { hashSource } from '../../src/app/router';
 
@@ -156,5 +158,123 @@ describe('the Cards tab names the set it is drawing', () => {
     });
     expect(page().queryByText('Skywatch Sentinel')).toBeNull();
     expect(page().queryByText(SET_NAME)).toBeNull();
+  });
+
+  it('caches previously loaded sets on switch-back and aborts superseded in-flight fetches cleanly', async () => {
+    const allCards = (SET_DOCUMENT as { readonly cards: readonly { readonly name: string }[] }).cards;
+    const alphaDoc = { set: { code: 'ALP', name: 'Alpha Fixture' }, cards: allCards.slice(0, 4) };
+    const betaDoc = { set: { code: 'BET', name: 'Beta Fixture' }, cards: allCards.slice(4, 8) };
+    const gammaDoc = { set: { code: 'GAM', name: 'Gamma Fixture' }, cards: allCards.slice(8, 12) };
+    const alphaCard = allCards[0]!.name;
+    const betaCard = allCards[4]!.name;
+    const gammaCard = allCards[8]!.name;
+
+    const indexDoc = {
+      formatVersion: SET_INDEX_VERSION,
+      selected: 'alpha',
+      sets: [
+        {
+          stem: 'alpha',
+          name: 'Alpha Fixture',
+          code: 'ALP',
+          what: 'fixture',
+          cardCount: 4,
+          reduced: false,
+          origin: 'custom' as const,
+          setUrl: 'sets/alpha/set.json',
+        },
+        {
+          stem: 'beta',
+          name: 'Beta Fixture',
+          code: 'BET',
+          what: 'fixture',
+          cardCount: 4,
+          reduced: false,
+          origin: 'custom' as const,
+          setUrl: 'sets/beta/set.json',
+        },
+        {
+          stem: 'gamma',
+          name: 'Gamma Fixture',
+          code: 'GAM',
+          what: 'fixture',
+          cardCount: 4,
+          reduced: false,
+          origin: 'custom' as const,
+          setUrl: 'sets/gamma/set.json',
+        },
+      ],
+    };
+
+    let alphaFetches = 0;
+    let resolveSlowBeta: ((value: unknown) => void) | null = null;
+    const signalsByUrl: Record<string, { readonly aborted?: boolean } | undefined> = {};
+
+    const jsonResponse = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      headers: { get: (name: string) => (name === 'content-type' ? 'application/json' : null) },
+      json: () => Promise.resolve(body),
+      text: () => Promise.resolve(JSON.stringify(body)),
+    });
+
+    vi.stubGlobal('fetch', (url: string, init?: { readonly signal?: { readonly aborted?: boolean } }) => {
+      signalsByUrl[url] = init?.signal;
+      if (url === SET_INDEX_URL) return Promise.resolve(jsonResponse(indexDoc));
+      if (url === 'sets/alpha/set.json') {
+        alphaFetches += 1;
+        return Promise.resolve(jsonResponse(alphaDoc));
+      }
+      if (url === 'sets/gamma/set.json') return Promise.resolve(jsonResponse(gammaDoc));
+      if (url === 'sets/beta/set.json') {
+        return new Promise((resolve) => {
+          resolveSlowBeta = resolve;
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        headers: { get: () => null },
+        json: () => Promise.resolve(null),
+        text: () => Promise.resolve(''),
+      });
+    });
+
+    setHash('#/cards');
+    render(h(LabApp, { setUrl: 'set.json', setIndexUrl: SET_INDEX_URL, cards: EXAMPLE_CARDS }));
+
+    await waitFor(() => {
+      expect(page().getByText(alphaCard)).toBeTruthy();
+    });
+    expect(alphaFetches).toBe(1);
+
+    // Switch to slow beta, then supersede with gamma before beta settles.
+    fireEvent.change(screen.getByLabelText(SET_PICKER_LABEL), { target: { value: 'beta' } });
+    await waitFor(() => {
+      expect(resolveSlowBeta).not.toBeNull();
+    });
+    fireEvent.change(screen.getByLabelText(SET_PICKER_LABEL), { target: { value: 'gamma' } });
+
+    await waitFor(() => {
+      expect(page().getByText(gammaCard)).toBeTruthy();
+    });
+
+    // Switching back to alpha reuses the in-memory cache without re-fetching.
+    fireEvent.change(screen.getByLabelText(SET_PICKER_LABEL), { target: { value: 'alpha' } });
+    await waitFor(() => {
+      expect(page().getByText(alphaCard)).toBeTruthy();
+    });
+    expect(alphaFetches).toBe(1);
+
+    // Navigating away from Cards while beta is still in-flight aborts the fetch cleanly.
+    fireEvent.click(screen.getAllByRole('link', { name: 'Play' })[0]!);
+    await waitFor(() => {
+      expect(signalsByUrl['sets/beta/set.json']?.aborted).toBe(true);
+    });
+
+    // Resolving the canceled beta response afterwards never returns to alpha/beta cards.
+    resolveSlowBeta!(jsonResponse(betaDoc));
+    await Promise.resolve();
+    expect(page().queryByText(betaCard)).toBeNull();
   });
 });

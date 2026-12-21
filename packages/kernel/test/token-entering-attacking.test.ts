@@ -47,7 +47,10 @@ function resolveStack(from: ReduceResult): ReduceResult {
 describe('tokens that enter tapped and attacking (CR 508.4)', () => {
   it('join the attack against the same player, tapped, and are not declared as attackers', () => {
     const start = scenario({
-      battlefield: [{ card: HERO, controller: 0 }, { card: MOUNTAIN, controller: 0 }],
+      battlefield: [
+        { card: HERO, controller: 0 },
+        { card: MOUNTAIN, controller: 0 },
+      ],
       active: 0,
       step: 'declareAttackers',
     });

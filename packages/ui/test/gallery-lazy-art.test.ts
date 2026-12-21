@@ -28,10 +28,12 @@ describe('the art window and when it fetches', () => {
   it('defers the fetch when the caller says the face is one of many', () => {
     const markup = renderToStaticMarkup(h(Card, { card: CARD, size: 'full', art: ART, deferArt: true }));
     expect(markup).toContain('loading="lazy"');
+    expect(markup).toContain('decoding="async"');
   });
 
-  it('fetches outright by default, because the board face is the same face', () => {
+  it('fetches outright by default while still decoding asynchronously', () => {
     const markup = renderToStaticMarkup(h(Card, { card: CARD, size: 'board', art: ART }));
     expect(markup).not.toContain('loading="lazy"');
+    expect(markup).toContain('decoding="async"');
   });
 });

@@ -663,7 +663,11 @@ describe('Renown', () => {
           },
         ],
       });
-      const spell = instant('Renown Response', [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }], {});
+      const spell = instant(
+        'Renown Response',
+        [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+        {},
+      );
       const start = scenario({
         active: opponent,
         step: 'precombatMain',
@@ -739,7 +743,9 @@ describe('Renown', () => {
       const foeOid = oidOf(start.state, 'Renown Blocker');
 
       // 1. Wardens itself becomes renowned -> draws 1 card.
-      const selfRenowned = resolveNext(resolveNext(hit(start, wardensOid, { kind: 'player', player: opponent }, 1)));
+      const selfRenowned = resolveNext(
+        resolveNext(hit(start, wardensOid, { kind: 'player', player: opponent }, 1)),
+      );
       expect(selfRenowned.state.players[player].hand).toHaveLength(1);
 
       // 2. Subsequent combat damage while already renowned -> no trigger, no draw.
@@ -756,7 +762,9 @@ describe('Renown', () => {
         ),
       ]);
       const allyRenowned = resolveNext(
-        resolveNext(hit({ ...repeatHit, state: zeroState }, allyOid, { kind: 'player', player: opponent }, 2)),
+        resolveNext(
+          hit({ ...repeatHit, state: zeroState }, allyOid, { kind: 'player', player: opponent }, 2),
+        ),
       );
       expect(lookupObject(allyRenowned.state.objects, allyOid)).toMatchObject({
         renowned: true,
@@ -777,10 +785,15 @@ describe('Renown', () => {
       );
       const afterFlicker = resolveNext(
         resolveNext(
-          hit({ state: flickered.state, events: foeRenowned.events }, allyOid, {
-            kind: 'player',
-            player: opponent,
-          }, 2),
+          hit(
+            { state: flickered.state, events: foeRenowned.events },
+            allyOid,
+            {
+              kind: 'player',
+              player: opponent,
+            },
+            2,
+          ),
         ),
       );
       expect(afterFlicker.state.players[player].hand).toHaveLength(3);
@@ -847,7 +860,9 @@ describe('Renown', () => {
       expect(allyResolved.state.stack).toHaveLength(0);
 
       // Seeker becoming renowned triggers its optional search.
-      const seekerRenowned = resolveNext(hit(allyResolved, seekerOid, { kind: 'player', player: opponent }, 2));
+      const seekerRenowned = resolveNext(
+        hit(allyResolved, seekerOid, { kind: 'player', player: opponent }, 2),
+      );
       expect(seekerRenowned.state.stack).toHaveLength(1);
       const triggerOid = seekerRenowned.state.stack[0]!.oid;
       const prompting = resolveNext(seekerRenowned);

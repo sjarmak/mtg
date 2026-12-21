@@ -270,9 +270,10 @@ describe('right camera inset keeps lanes and bottom bars safe without shrinking 
             expect(seen.lanes.width, `${where}: lanes should keep non-camera left width`).toBeGreaterThan(
               symmetric.lanes.width + 35,
             );
-            expect(seen.handRow.width, `${where}: bottom bar should keep non-camera left width`).toBeGreaterThan(
-              symmetric.handRow.width + 35,
-            );
+            expect(
+              seen.handRow.width,
+              `${where}: bottom bar should keep non-camera left width`,
+            ).toBeGreaterThan(symmetric.handRow.width + 35);
 
             // Primary controls on the left strip keep >= 44px touch height with Pass prominent.
             expect(seen.askToggle.height, `${where}: Game details touch height`).toBeGreaterThanOrEqual(
@@ -282,9 +283,10 @@ describe('right camera inset keeps lanes and bottom bars safe without shrinking 
             expect(seen.undo.height, `${where}: Take back touch height`).toBeGreaterThanOrEqual(
               TOUCH_TARGET_PX,
             );
-            expect(seen.pass.height, `${where}: Pass stays at least as tall as Take back`).toBeGreaterThanOrEqual(
-              seen.undo.height,
-            );
+            expect(
+              seen.pass.height,
+              `${where}: Pass stays at least as tall as Take back`,
+            ).toBeGreaterThanOrEqual(seen.undo.height);
             expect(seen.pageOverflowX, `${where}: horizontal page scroll`).toBeLessThanOrEqual(SLACK_PX);
             expect(seen.pageOverflowY, `${where}: vertical page scroll`).toBeLessThanOrEqual(SLACK_PX);
           }
@@ -297,9 +299,10 @@ describe('right camera inset keeps lanes and bottom bars safe without shrinking 
             RIGHT_ONLY_INSETS,
             `${sizeLabel} mismatched edge`,
           );
-          expect(mismatched.lanes?.right ?? Infinity, `${sizeLabel} mismatched lanes right`).toBeLessThanOrEqual(
-            safeRight,
-          );
+          expect(
+            mismatched.lanes?.right ?? Infinity,
+            `${sizeLabel} mismatched lanes right`,
+          ).toBeLessThanOrEqual(safeRight);
           expect(
             mismatched.phasebar?.right ?? Infinity,
             `${sizeLabel} mismatched phasebar right`,

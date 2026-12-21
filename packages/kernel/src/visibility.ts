@@ -144,6 +144,12 @@ export function concealedFrom(state: GameState, viewer: PlayerId): ReadonlySet<O
     for (const oid of state.pendingScry.cards) concealed.delete(oid);
   }
   if (
+    state.pendingResolutionChoice?.player === viewer &&
+    state.pendingResolutionChoice.revealedOids !== undefined
+  ) {
+    for (const oid of state.pendingResolutionChoice.revealedOids) concealed.delete(oid);
+  }
+  if (
     state.pendingTopLibrary !== undefined &&
     (state.pendingTopLibrary.player === viewer ||
       state.pendingTopLibrary.selectionPublic === true ||
@@ -310,7 +316,11 @@ export function seatState(state: GameState, viewer: PlayerId, key: string): Game
     state.pendingFreeCast?.player === viewer
       ? withoutRevealedHandChoice
       : withoutPendingFreeCast(withoutRevealedHandChoice);
-  return withOwnMiracles(withFreeCast, viewer);
+  const withResolutionChoice =
+    state.pendingResolutionChoice === undefined || state.pendingResolutionChoice.player === viewer
+      ? withFreeCast
+      : withoutPendingResolutionChoice(withFreeCast);
+  return withOwnMiracles(withResolutionChoice, viewer);
 }
 
 /**
@@ -332,6 +342,11 @@ function withoutSelection(state: GameState): GameState {
 
 function withoutPendingScry(state: GameState): GameState {
   const { pendingScry: _concealed, ...concealed } = state;
+  return concealed;
+}
+
+function withoutPendingResolutionChoice(state: GameState): GameState {
+  const { pendingResolutionChoice: _concealed, ...concealed } = state;
   return concealed;
 }
 
@@ -507,6 +522,7 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'dieRolled':
     case 'popularityGained':
     case 'monarchChanged':
+    case 'dayNightChanged':
     case 'ringTempted':
     case 'handRevealed':
     case 'libraryTopRevealed':
@@ -524,6 +540,7 @@ export function seatEvent(event: GameEvent, viewer: PlayerId, key: string, index
     case 'cardsExiledFromGraveyard':
     case 'lookedAt':
     case 'damageCleared':
+    case 'creatureMutated':
     case 'playerLost':
     case 'gameEnded':
       // `handRevealed` is the member of this group worth a sentence: it is the

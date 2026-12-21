@@ -67,11 +67,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -177,11 +173,9 @@ describe('wave 17g M12 Limited mechanics', () => {
         effects: [{ kind: 'endTheTurn' }],
       },
     ]);
-    const bolt = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }],
-      { R: 1 },
-    );
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }], {
+      R: 1,
+    });
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
@@ -193,9 +187,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const sundialOid = oidOf(s0.state, 'Sundial of the Infinite');
     const p0Tapped = tapLand(s0, 0, 'Plains', 'W');
     expect(
-      legalActions(p0Tapped.state).some(
-        (a) => a.type === 'activateAbility' && a.oid === sundialOid,
-      ),
+      legalActions(p0Tapped.state).some((a) => a.type === 'activateAbility' && a.oid === sundialOid),
     ).toBe(true);
 
     const afterPass = apply(p0Tapped, { type: 'passPriority', player: 0 });
@@ -257,59 +249,45 @@ describe('wave 17g M12 Limited mechanics', () => {
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [abolisher] },
-        { battlefield: [ISLAND, prism], hand: [opt] },
-      ],
+      players: [{ battlefield: [abolisher] }, { battlefield: [ISLAND, prism], hand: [opt] }],
     });
     const passed = apply(s0, { type: 'passPriority', player: 0 });
     const oppActions = legalActions(passed.state);
     expect(oppActions.some((a) => a.type === 'castSpell')).toBe(false);
     expect(
-      oppActions.some(
-        (a) => a.type === 'activateManaAbility' && a.oid === oidOf(s0.state, 'Mana Prism'),
-      ),
+      oppActions.some((a) => a.type === 'activateManaAbility' && a.oid === oidOf(s0.state, 'Mana Prism')),
     ).toBe(false);
     expect(
-      oppActions.some(
-        (a) => a.type === 'activateManaAbility' && a.oid === oidOf(s0.state, 'Island'),
-      ),
+      oppActions.some((a) => a.type === 'activateManaAbility' && a.oid === oidOf(s0.state, 'Island')),
     ).toBe(true);
 
     const s1 = pos({
       active: 1,
       step: 'precombatMain',
-      players: [
-        { battlefield: [abolisher] },
-        { battlefield: [ISLAND, prism], hand: [opt] },
-      ],
+      players: [{ battlefield: [abolisher] }, { battlefield: [ISLAND, prism], hand: [opt] }],
     });
     const p1Actions = legalActions(s1.state);
     expect(
-      p1Actions.some(
-        (a) => a.type === 'activateManaAbility' && a.oid === oidOf(s1.state, 'Mana Prism'),
-      ),
+      p1Actions.some((a) => a.type === 'activateManaAbility' && a.oid === oidOf(s1.state, 'Mana Prism')),
     ).toBe(true);
     const tapped = tapLand(s1, 1, 'Island', 'U');
     expect(legalActions(tapped.state).some((a) => a.type === 'castSpell')).toBe(true);
   });
 
   it('Personal Sanctuary prevents damage to controller only during their turn', () => {
-    const sanctuary = enchantment('Personal Sanctuary', { generic: 2, W: 1 }, ['W'], [
-      { kind: 'staticPlayerRule', players: 'controller', rule: 'preventAllDamageDuringYourTurn' },
-    ]);
-    const bolt = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }],
-      { R: 1 },
+    const sanctuary = enchantment(
+      'Personal Sanctuary',
+      { generic: 2, W: 1 },
+      ['W'],
+      [{ kind: 'staticPlayerRule', players: 'controller', rule: 'preventAllDamageDuringYourTurn' }],
     );
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }], {
+      R: 1,
+    });
     const ownTurn = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [sanctuary] },
-        { battlefield: [MOUNTAIN], hand: [bolt] },
-      ],
+      players: [{ battlefield: [sanctuary] }, { battlefield: [MOUNTAIN], hand: [bolt] }],
     });
     const p1Passed = apply(ownTurn, { type: 'passPriority', player: 0 });
     const mana1 = tapLand(p1Passed, 1, 'Mountain', 'R');
@@ -324,10 +302,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const oppTurn = pos({
       active: 1,
       step: 'precombatMain',
-      players: [
-        { battlefield: [sanctuary] },
-        { battlefield: [MOUNTAIN], hand: [bolt] },
-      ],
+      players: [{ battlefield: [sanctuary] }, { battlefield: [MOUNTAIN], hand: [bolt] }],
     });
     const mana2 = tapLand(oppTurn, 1, 'Mountain', 'R');
     const castOpp = apply(mana2, {
@@ -457,10 +432,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const sThief = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [ISLAND, ISLAND, ISLAND, ISLAND], hand: [thief] },
-        { battlefield: [relic] },
-      ],
+      players: [{ battlefield: [ISLAND, ISLAND, ISLAND, ISLAND], hand: [thief] }, { battlefield: [relic] }],
     });
     let ct = sThief;
     for (let i = 0; i < 4; i += 1) ct = tapLand(ct, 0, 'Island', 'U');
@@ -488,10 +460,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [attacker, PLAINS, PLAINS], hand: [mantle] },
-        { battlefield: [blocker] },
-      ],
+      players: [{ battlefield: [attacker, PLAINS, PLAINS], hand: [mantle] }, { battlefield: [blocker] }],
     });
     const atkOid = oidOf(s0.state, 'Bear');
     let cm = tapLand(tapLand(s0, 0, 'Plains', 'W'), 0, 'Plains', 'W');
@@ -519,10 +488,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const sLure = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [attacker, FOREST, FOREST, FOREST], hand: [lure] },
-        { battlefield: [b1, b2] },
-      ],
+      players: [{ battlefield: [attacker, FOREST, FOREST, FOREST], hand: [lure] }, { battlefield: [b1, b2] }],
     });
     const lureAtk = oidOf(sLure.state, 'Bear');
     let cl = sLure;
@@ -562,7 +528,11 @@ describe('wave 17g M12 Limited mechanics', () => {
         },
       ],
     );
-    const targetLand = parseCard({ ...PLAINS, id: 'target-plains', set: { code: 'TST', collectorNumber: 901 } });
+    const targetLand = parseCard({
+      ...PLAINS,
+      id: 'target-plains',
+      set: { code: 'TST', collectorNumber: 901 },
+    });
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
@@ -686,10 +656,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const sAuto = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [goblin, PLAINS, PLAINS, PLAINS], hand: [automaton] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [goblin, PLAINS, PLAINS, PLAINS], hand: [automaton] }, { battlefield: [] }],
     });
     let ca = sAuto;
     for (let i = 0; i < 3; i += 1) ca = tapLand(ca, 0, 'Plains', 'W');
@@ -703,9 +670,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     ca = apply(ca, { type: 'passPriority', player: 1 });
     if (ca.state.turn.awaiting !== null) {
       const dec = pendingDecision(ca.state)!;
-      const goblinChoice = dec.options.find(
-        (o) => 'creatureType' in o && o.creatureType === 'Goblin',
-      )!;
+      const goblinChoice = dec.options.find((o) => 'creatureType' in o && o.creatureType === 'Goblin')!;
       ca = apply(ca, goblinChoice);
     }
     const autoOid = oidOf(ca.state, 'Adaptive Automaton');
@@ -758,21 +723,26 @@ describe('wave 17g M12 Limited mechanics', () => {
   });
 
   it('Mind Unbound accumulates lore counters and draws matching cards each upkeep', () => {
-    const mindUnbound = enchantment('Mind Unbound', { generic: 4, U: 2 }, ['U'], [
-      {
-        kind: 'triggered',
-        condition: 'structured',
-        event: { kind: 'phase', step: 'upkeep', controller: 'you' },
-        effects: [
-          { kind: 'putCounters', counter: 'lore', count: 1, target: { kind: 'selfPermanent' } },
-          {
-            kind: 'drawCards',
-            count: { kind: 'sourceCounterCount', counter: 'lore', sourceNoun: 'enchantment' },
-            target: { kind: 'noTarget' },
-          },
-        ],
-      },
-    ]);
+    const mindUnbound = enchantment(
+      'Mind Unbound',
+      { generic: 4, U: 2 },
+      ['U'],
+      [
+        {
+          kind: 'triggered',
+          condition: 'structured',
+          event: { kind: 'phase', step: 'upkeep', controller: 'you' },
+          effects: [
+            { kind: 'putCounters', counter: 'lore', count: 1, target: { kind: 'selfPermanent' } },
+            {
+              kind: 'drawCards',
+              count: { kind: 'sourceCounterCount', counter: 'lore', sourceNoun: 'enchantment' },
+              target: { kind: 'noTarget' },
+            },
+          ],
+        },
+      ],
+    );
     const s0 = pos({
       active: 1,
       step: 'end',
@@ -810,10 +780,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const s0 = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [ISLAND, ISLAND], hand: [turnToFrog] },
-        { battlefield: [angel] },
-      ],
+      players: [{ battlefield: [ISLAND, ISLAND], hand: [turnToFrog] }, { battlefield: [angel] }],
     });
     let cur = tapLand(tapLand(s0, 0, 'Island', 'U'), 0, 'Island', 'U');
     const angelOid = oidOf(cur.state, 'Serra Angel');
@@ -882,11 +849,10 @@ describe('wave 17g M12 Limited mechanics', () => {
     expect(cm.state.players[1].hand).toHaveLength(1);
 
     const bear = creature('Grizzly Bears', 2, 2, { cost: { generic: 1, G: 1 } });
-    const chant = sorcery(
-      'Doubling Chant',
-      [{ kind: 'searchLibraryForCopiesOfControlledCreatures' }],
-      { generic: 5, G: 1 },
-    );
+    const chant = sorcery('Doubling Chant', [{ kind: 'searchLibraryForCopiesOfControlledCreatures' }], {
+      generic: 5,
+      G: 1,
+    });
     const sChant = pos({
       active: 0,
       step: 'precombatMain',
@@ -925,10 +891,7 @@ describe('wave 17g M12 Limited mechanics', () => {
       active: 0,
       step: 'precombatMain',
       seed: 'wave17g-scramble-42',
-      players: [
-        { battlefield: [MOUNTAIN, rel1], hand: [scramble] },
-        { battlefield: [rel2] },
-      ],
+      players: [{ battlefield: [MOUNTAIN, rel1], hand: [scramble] }, { battlefield: [rel2] }],
     });
     const rScramble = resolveAll(
       apply(tapLand(sScramble, 0, 'Mountain', 'R'), {
@@ -973,10 +936,10 @@ describe('wave 17g M12 Limited mechanics', () => {
     );
     expect(cs.state.skipNextCombatPhases?.[1]).toBe(1);
     const p1Main1 = stepTo(cs, 'precombatMain', 1);
-    const nextStep = apply(
-      apply(p1Main1, { type: 'passPriority', player: 1 }),
-      { type: 'passPriority', player: 0 },
-    );
+    const nextStep = apply(apply(p1Main1, { type: 'passPriority', player: 1 }), {
+      type: 'passPriority',
+      player: 0,
+    });
     expect(nextStep.state.turn.step).toBe('postcombatMain');
 
     const colossus = creature('Crumbling Colossus', 7, 4, {
@@ -1045,18 +1008,13 @@ describe('wave 17g M12 Limited mechanics', () => {
         },
       ],
     });
-    const bolt = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }],
-      { R: 1 },
-    );
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'targetOpponent' } }], {
+      R: 1,
+    });
     const sPhx = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [MOUNTAIN], hand: [bolt], graveyard: [phoenix] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [MOUNTAIN], hand: [bolt], graveyard: [phoenix] }, { battlefield: [] }],
     });
     const rPhx = resolveAll(
       apply(tapLand(sPhx, 0, 'Mountain', 'R'), {
@@ -1066,9 +1024,9 @@ describe('wave 17g M12 Limited mechanics', () => {
         targets: [{ kind: 'player', player: 1 }],
       }),
     );
-    expect(
-      rPhx.state.players[0].hand.map((oid) => lookupObject(rPhx.state.objects, oid)?.card.name),
-    ).toEqual(["Chandra's Phoenix"]);
+    expect(rPhx.state.players[0].hand.map((oid) => lookupObject(rPhx.state.objects, oid)?.card.name)).toEqual(
+      ["Chandra's Phoenix"],
+    );
     expect(
       rPhx.state.players[0].graveyard.map((oid) => lookupObject(rPhx.state.objects, oid)?.card.name),
     ).toEqual(['Shock']);
@@ -1092,10 +1050,7 @@ describe('wave 17g M12 Limited mechanics', () => {
     const sPha = pos({
       active: 1,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [], graveyard: [pharaoh], library: [PLAINS] },
-        { battlefield: [atk] },
-      ],
+      players: [{ battlefield: [], graveyard: [pharaoh], library: [PLAINS] }, { battlefield: [atk] }],
     });
     const atkOid = oidOf(sPha.state, 'Bear');
     const rPha = resolveAll(

@@ -35,9 +35,7 @@ const board = scenario({
 }).state;
 
 function hasShroud(state: GameState, name: string): boolean {
-  const oid = state.battlefield.find(
-    (id: ObjectId) => characteristicsOf(state, id).name === name,
-  );
+  const oid = state.battlefield.find((id: ObjectId) => characteristicsOf(state, id).name === name);
   if (oid === undefined) throw new Error(`${name} is not on the battlefield`);
   const current = characteristicsOf(state, oid);
   return (

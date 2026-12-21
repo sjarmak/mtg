@@ -220,7 +220,12 @@ function murder(): Card {
 function demystify(): Card {
   return instant(
     'Demystify',
-    [{ kind: 'destroyPermanent', target: { kind: 'targetPermanent', filter: { cardTypes: ['enchantment'] } } }],
+    [
+      {
+        kind: 'destroyPermanent',
+        target: { kind: 'targetPermanent', filter: { cardTypes: ['enchantment'] } },
+      },
+    ],
     { W: 1 },
   );
 }
@@ -230,11 +235,7 @@ function lifegainInstant(amount = 4): Card {
 }
 
 function exileGraveyardCard(): Card {
-  return instant(
-    'Cremate',
-    [{ kind: 'exileTarget', target: { kind: 'targetCardInAGraveyard' } }],
-    { B: 1 },
-  );
+  return instant('Cremate', [{ kind: 'exileTarget', target: { kind: 'targetCardInAGraveyard' } }], { B: 1 });
 }
 
 function bear(name = 'Grizzly Bears'): Card {
@@ -274,9 +275,7 @@ function passUntil(
       current = apply(current, emptyBlockers);
       continue;
     }
-    const timestampOrOrder = decision.options.find(
-      (option) => option.type === 'chooseEntryTimestampNext',
-    );
+    const timestampOrOrder = decision.options.find((option) => option.type === 'chooseEntryTimestampNext');
     if (timestampOrOrder !== undefined) {
       current = apply(current, timestampOrOrder);
       continue;
@@ -614,7 +613,10 @@ describe("Conjurer's Closet (optional end-step blink trigger)", () => {
         { card: conjurersCloset(), controller: 0 },
         { card: etbLifegainCreature('Sanctifier', 3), controller: 0, tapped: true, charge: 1 },
       ],
-      libraries: [[ISLAND, ISLAND], [ISLAND, ISLAND]],
+      libraries: [
+        [ISLAND, ISLAND],
+        [ISLAND, ISLAND],
+      ],
     });
     const sancOid = oidOf(start.state, 'Sanctifier');
     const lifeBefore = playerOf(start.state, 0).life;
@@ -758,10 +760,7 @@ describe('Erebos, God of the Dead (devotion toggle, opponent life-gain preventio
           ...lands(PLAINS, 2, opp),
           { card: erebos(), controller: seat },
         ],
-        hands: [
-          [lifegainInstant(4)],
-          [lifegainInstant(4)],
-        ],
+        hands: [[lifegainInstant(4)], [lifegainInstant(4)]],
       });
       const ownLifeBefore = playerOf(start.state, seat).life;
       const oppLifeBefore = playerOf(start.state, opp).life;

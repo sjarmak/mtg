@@ -9,6 +9,7 @@
  * the enumerated list, so an agent that constructs its own declaration (needed
  * when a declaration space is too large to enumerate) is checked just as hard.
  */
+import { isEntryForcedTapped } from './battlefield-entry';
 import { canPayLifeOrSacrificeCreatureForCost } from './game-rules';
 import { stackHasSplitSecond } from './families/pareto24c-keywords';
 import {
@@ -71,6 +72,7 @@ import {
   manaValue,
   MAX_CHOSEN_X,
   MAX_SCRY_COUNT,
+  MAX_SURVEIL_COUNT,
   openingHandActionOf,
   printedCardTypes,
   CREATURE_TYPES,
@@ -103,6 +105,7 @@ import {
   validatePluralTargets,
 } from './plural-targets';
 import type { DamageAllocationDecision, PluralTargetsDecision } from './plural-decisions';
+import { hasGrantedElementalEvokeFour } from './families/pareto43b-commander-wave4';
 import { damageAllocationDecision, pluralTargetsDecision } from './plural-decisions';
 import { equipmentOpponentsCantCastDuringYourTurn, isLegalAuraHost, isLegalHost } from './attach';
 import { bestowAuraOf } from './bestow';
@@ -308,6 +311,7 @@ export type Decision =
       readonly player: PlayerId;
       readonly oid: ObjectId;
       readonly life: number;
+      readonly forcedTapped?: true;
       readonly options: readonly Action[];
       readonly complete: true;
     }
@@ -1048,7 +1052,8 @@ function castPermissionError(state: GameState, player: PlayerId): string | undef
   }
   if (
     state.turn.active !== player &&
-    staticPlayerRuleApplies(state, player, 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn')
+    (staticPlayerRuleApplies(state, player, 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn') ||
+      staticPlayerRuleApplies(state, player, 'cantCastSpellsDuringYourTurn'))
   ) {
     return "you can't cast spells during an opponent's turn";
   }
@@ -1323,6 +1328,7 @@ function castTimingError(
       state.castSorceriesAsThoughFlashUntilNextTurn?.some((entry) => entry.player === player) === true) ||
     conditionalFlashApplies(state, player, oid, card) ||
     card.flashWithAdditionalCost !== undefined ||
+    (card.kind === 'enchantment' && card.flashUnlessCleanupSacrifice === true) ||
     (printedCardTypes(card).includes('creature') &&
       state.mayCastCreatureSpellsWithFlashThisTurn?.includes(player) === true)
   ) {
@@ -1655,6 +1661,12 @@ function matchesSacrificePayment(
   );
 }
 
+function spellDiscardOrPayLifeRequirement(card: CastableCard, castingCost: CastingCostChoice) {
+  if (castingCost === 'alternative') return undefined;
+  const cost = card.additionalCost;
+  return cost !== undefined && 'discardOrPayLife' in cost ? cost.discardOrPayLife : undefined;
+}
+
 /** The hand-card payment belonging to the selected casting price. */
 function spellDiscardRequirement(
   card: CastableCard,
@@ -1794,6 +1806,16 @@ function spellRevealOrPayRequirement(card: CastableCard, castingCost: CastingCos
   return cost !== undefined && 'revealMatchingOrPayMana' in cost ? cost.revealMatchingOrPayMana : undefined;
 }
 
+/** Optional reveal-from-hand additional cost with no mana surcharge (e.g. Orator of Ojutai). */
+function spellOptionalRevealRequirement(
+  card: CastableCard,
+  castingCost: CastingCostChoice,
+): CardFilter | undefined {
+  if (castingCost === 'alternative') return undefined;
+  const cost = card.additionalCost;
+  return cost !== undefined && 'optionalRevealFromHand' in cost ? cost.optionalRevealFromHand : undefined;
+}
+
 /** The fixed-count graveyard-card exile payment belonging to the selected casting price. */
 function spellFixedExileFromGraveyardRequirement(card: CastableCard, castingCost: CastingCostChoice) {
   if (castingCost === 'alternative') return undefined;
@@ -1824,7 +1846,32 @@ function spellExileFromGraveyardPayments(
   cap: number,
 ): Enumerated<readonly ObjectId[]> {
   const requirement = spellFixedExileFromGraveyardRequirement(card, castingCost);
-  if (requirement === undefined) return { items: [[]], complete: true };
+  if (requirement === undefined) {
+    if (
+      castingCost !== 'alternative' &&
+      card.additionalCost !== undefined &&
+      'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+    ) {
+      const filter = card.additionalCost.optionalExileFromGraveyardForManaReduction.filter;
+      const candidates = spellExileFromGraveyardCandidates(state, player, oid, filter);
+      const items: (readonly ObjectId[])[] = [];
+      let complete = true;
+      for (let count = 0; count <= candidates.length; count += 1) {
+        if (items.length >= cap) {
+          complete = false;
+          break;
+        }
+        const batch = combinations(candidates, count, cap - items.length);
+        items.push(...batch.items);
+        if (!batch.complete) {
+          complete = false;
+          break;
+        }
+      }
+      return { items, complete };
+    }
+    return { items: [[]], complete: true };
+  }
   return combinations(
     spellExileFromGraveyardCandidates(state, player, oid, requirement.filter),
     requirement.count,
@@ -1843,6 +1890,23 @@ function validateSpellExileFromGraveyard(
 ): string | null {
   const requirement = spellFixedExileFromGraveyardRequirement(card, castingCost);
   if (requirement === undefined) {
+    if (
+      castingCost !== 'alternative' &&
+      card.additionalCost !== undefined &&
+      'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+    ) {
+      const filter = card.additionalCost.optionalExileFromGraveyardForManaReduction.filter;
+      const eligible = new Set(spellExileFromGraveyardCandidates(state, player, oid, filter));
+      const delved = new Set(delve ?? []);
+      const seen = new Set<ObjectId>();
+      for (const candidate of offered) {
+        if (seen.has(candidate)) return `${candidate} was offered twice`;
+        seen.add(candidate);
+        if (delved.has(candidate)) return `${candidate} cannot pay both delve and an additional exile cost`;
+        if (!eligible.has(candidate)) return `${candidate} is not an eligible card in your graveyard`;
+      }
+      return null;
+    }
     return offered.length === 0
       ? null
       : `this spell exiles nothing from your graveyard as an additional cost, and ${String(offered.length)} was offered`;
@@ -1886,6 +1950,12 @@ function spellRevealPayments(
     const all: (readonly ObjectId[])[] = [[], ...candidates.map((candidate) => [candidate])];
     return { items: all.slice(0, cap), complete: all.length <= cap };
   }
+  const optionalReveal = spellOptionalRevealRequirement(card, castingCost);
+  if (optionalReveal !== undefined) {
+    const candidates = revealCandidates(state, player, oid, optionalReveal);
+    const all: (readonly ObjectId[])[] = [[], ...candidates.map((candidate) => [candidate])];
+    return { items: all.slice(0, cap), complete: all.length <= cap };
+  }
   const filter = spellRevealRequirement(card, castingCost);
   if (filter === undefined) return { items: [[]], complete: true };
   return combinations(revealCandidates(state, player, oid, filter), 1, cap);
@@ -1906,6 +1976,16 @@ function validateSpellReveals(
       return `the additional cost reveals at most one matching card from your hand, and ${String(offered.length)} was offered`;
     }
     return revealCandidates(state, player, oid, orPay.filter).includes(offered[0]!)
+      ? null
+      : `${offered[0]!} is not another matching card in your hand`;
+  }
+  const optionalReveal = spellOptionalRevealRequirement(card, castingCost);
+  if (optionalReveal !== undefined) {
+    if (offered.length === 0) return null;
+    if (offered.length !== 1) {
+      return `the additional cost reveals at most one matching card from your hand, and ${String(offered.length)} was offered`;
+    }
+    return revealCandidates(state, player, oid, optionalReveal).includes(offered[0]!)
       ? null
       : `${offered[0]!} is not another matching card in your hand`;
   }
@@ -2169,6 +2249,16 @@ function spellDiscardPayments(
   buyback?: true,
   mode?: number,
 ): Enumerated<readonly ObjectId[]> {
+  const orPayLife = spellDiscardOrPayLifeRequirement(card, castingCost);
+  if (orPayLife !== undefined) {
+    const raw = playerOf(state, player).hand.filter((candidate) => candidate !== oid);
+    const discards = combinations(raw, orPayLife.discard, cap);
+    const canPayLife =
+      canPayLifeOrSacrificeCreatureForCost(state) && playerOf(state, player).life >= orPayLife.life;
+    if (!canPayLife) return discards;
+    const all: (readonly ObjectId[])[] = [[], ...discards.items];
+    return { items: all.slice(0, cap), complete: discards.complete && all.length <= cap };
+  }
   const requirement = spellDiscardRequirement(card, castingCost, buyback, mode);
   if (requirement === undefined) return { items: [[]], complete: true };
   const raw = playerOf(state, player).hand.filter((candidate) => candidate !== oid);
@@ -2246,6 +2336,29 @@ function validateSpellDiscards(
   buyback?: true,
   mode?: number,
 ): string | null {
+  const orPayLife = spellDiscardOrPayLifeRequirement(card, castingCost);
+  if (orPayLife !== undefined) {
+    if (offered.length === 0) {
+      if (!canPayLifeOrSacrificeCreatureForCost(state)) {
+        return "players can't pay life to cast spells";
+      }
+      if (playerOf(state, player).life < orPayLife.life) {
+        return `you cannot pay ${String(orPayLife.life)} life`;
+      }
+      return null;
+    }
+    if (offered.length !== orPayLife.discard) {
+      return `the additional cost discards ${String(orPayLife.discard)} card or pays ${String(orPayLife.life)} life`;
+    }
+    const raw = new Set(playerOf(state, player).hand.filter((oid) => oid !== spellOid));
+    const seen = new Set<ObjectId>();
+    for (const oid of offered) {
+      if (seen.has(oid)) return `${oid} was offered twice`;
+      seen.add(oid);
+      if (!raw.has(oid)) return `${oid} is not another card in your hand`;
+    }
+    return null;
+  }
   const requirement = spellDiscardRequirement(card, castingCost, buyback, mode);
   const wanted = requirement?.count ?? 0;
   if (offered.length !== wanted) {
@@ -2272,11 +2385,12 @@ function validateSpellDiscards(
 }
 
 /** Explicit choices only on cards that actually print an alternative. */
-function castingCostChoicesFor(card: CastableCard): readonly CastingCostChoice[] {
-  const evoke = card.keywordAbilities?.some((ability) => ability.kind === 'evoke') === true;
+function castingCostChoicesFor(card: CastableCard, grantedEvoke = false): readonly CastingCostChoice[] {
+  const evoke = grantedEvoke || card.keywordAbilities?.some((ability) => ability.kind === 'evoke') === true;
+  const dash = card.keywordAbilities?.some((ability) => ability.kind === 'dash') === true;
   return [
     ...(card.noManaCost === true ? [] : (['mana'] as const)),
-    ...(card.alternativeCost === undefined ? [] : (['alternative'] as const)),
+    ...(card.alternativeCost === undefined && !dash ? [] : (['alternative'] as const)),
     ...(evoke ? (['evoke'] as const) : []),
   ];
 }
@@ -2400,122 +2514,147 @@ function payableCastingCosts(
   targetCount: number,
   oid: ObjectId,
 ): readonly CastingCostChoice[] {
-  return castingCostChoicesFor(card).filter((castingCost) => {
-    if (castingCost === 'alternative') {
-      const alt = card.alternativeCost;
-      if (alt === undefined) return false;
-      if (alt.kind === 'conditionalMana') {
-        if (!alternativeCostConditionMet(state, player, alt.condition)) return false;
-      } else if (alt.kind === 'payLife') {
-        if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
-          return false;
-        }
-        if (!canPayLifeOrSacrificeCreatureForCost(state)) return false;
-        if (playerOf(state, player).life < alt.payLife) return false;
-      } else if (alt.kind === 'exileFromHand') {
-        if (alt.notYourTurn === true && state.turn.active === player) return false;
-        if (alt.payLife !== undefined) {
+  return castingCostChoicesFor(card, hasGrantedElementalEvokeFour(state, player, oid, card)).filter(
+    (castingCost) => {
+      if (castingCost === 'alternative') {
+        const alt = card.alternativeCost;
+        if (alt === undefined) {
+          if (card.keywordAbilities?.some((ability) => ability.kind === 'dash') !== true) return false;
+        } else if (alt.kind === 'conditionalMana') {
+          if (!alternativeCostConditionMet(state, player, alt.condition)) return false;
+        } else if (alt.kind === 'payLife') {
+          if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
+            return false;
+          }
           if (!canPayLifeOrSacrificeCreatureForCost(state)) return false;
           if (playerOf(state, player).life < alt.payLife) return false;
-        }
-        const candidates =
-          alt.manaValueEqualsX === true
-            ? exileCandidatesForManaValue(state, player, oid, alt.color, x)
-            : exileCandidates(state, player, oid, alt.color);
-        if (candidates.length < (alt.count ?? 1)) return false;
-      } else if (alt.kind === 'returnPermanentToHand') {
-        const available = state.battlefield.filter(
-          (candidate) =>
-            controllerOf(state, candidate) === player && satisfiesTargetFilter(state, candidate, alt.filter),
-        ).length;
-        if (available < alt.count) return false;
-      } else if (alt.kind === 'manaAndTapMatching') {
-        if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
-          return false;
-        }
-        const available = state.battlefield.filter(
-          (candidate) =>
-            controllerOf(state, candidate) === player &&
-            !getObject(state, candidate).tapped &&
-            satisfiesTargetFilter(state, candidate, alt.tapMatching.filter),
-        ).length;
-        if (available < alt.tapMatching.count) return false;
-      } else {
-        if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
-          return false;
-        }
-        if (alt.payLife !== undefined) {
-          if (!canPayLifeOrSacrificeCreatureForCost(state)) return false;
-          if (playerOf(state, player).life < alt.payLife) return false;
-        }
-      }
-    }
-    const targetSubtype = card.selfCostReduction?.ifTargetsControlledSubtype;
-    const hypotheticalTargets =
-      targetSubtype !== undefined &&
-      state.battlefield.some(
-        (candidate) =>
-          controllerOf(state, candidate) === player && hasSubtype(state, candidate, targetSubtype),
-      )
-        ? state.battlefield
-            .filter(
-              (candidate) =>
-                controllerOf(state, candidate) === player && hasSubtype(state, candidate, targetSubtype),
-            )
-            .slice(0, 1)
-            .map((candidate) => ({ kind: 'permanent' as const, oid: candidate }))
-        : undefined;
-    const revealOrPay = spellRevealOrPayRequirement(card, castingCost);
-    const hasOptionalReveal =
-      revealOrPay !== undefined && revealCandidates(state, player, oid, revealOrPay.filter).length > 0;
-    const maxOptionalSacReduction =
-      castingCost !== 'alternative' &&
-      card.additionalCost !== undefined &&
-      'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
-        ? state.battlefield.filter(
+        } else if (alt.kind === 'exileFromHand') {
+          if (alt.notYourTurn === true && state.turn.active === player) return false;
+          if (alt.payLife !== undefined) {
+            if (!canPayLifeOrSacrificeCreatureForCost(state)) return false;
+            if (playerOf(state, player).life < alt.payLife) return false;
+          }
+          const candidates =
+            alt.manaValueEqualsX === true
+              ? exileCandidatesForManaValue(state, player, oid, alt.color, x)
+              : exileCandidates(state, player, oid, alt.color);
+          if (candidates.length < (alt.count ?? 1)) return false;
+        } else if (alt.kind === 'returnPermanentToHand') {
+          const available = state.battlefield.filter(
             (candidate) =>
               controllerOf(state, candidate) === player &&
-              satisfiesTargetFilter(
-                state,
-                candidate,
-                card.additionalCost !== undefined &&
-                  'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
-                  ? card.additionalCost.optionalSacrificeAnyNumberForManaReduction.filter
-                  : {},
-              ),
-          ).length * card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
-        : 0;
-    return (
-      spellHasConvoke(state, player, card) ||
-      card.delve === true ||
-      cardHasImprovise(state, player, card) ||
-      lifeChoicesFor(state, player, card, castingCost).some((lifePaid) =>
-        canPay(
-          state,
-          player,
-          selectedCastingManaCost(
+              satisfiesTargetFilter(state, candidate, alt.filter),
+          ).length;
+          if (available < alt.count) return false;
+        } else if (alt.kind === 'manaAndTapMatching') {
+          if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
+            return false;
+          }
+          const available = state.battlefield.filter(
+            (candidate) =>
+              controllerOf(state, candidate) === player &&
+              !getObject(state, candidate).tapped &&
+              satisfiesTargetFilter(state, candidate, alt.tapMatching.filter),
+          ).length;
+          if (available < alt.tapMatching.count) return false;
+        } else {
+          if (alt.condition !== undefined && !alternativeCostConditionMet(state, player, alt.condition)) {
+            return false;
+          }
+          if (alt.payLife !== undefined) {
+            if (!canPayLifeOrSacrificeCreatureForCost(state)) return false;
+            if (playerOf(state, player).life < alt.payLife) return false;
+          }
+        }
+      }
+      const targetSubtype = card.selfCostReduction?.ifTargetsControlledSubtype;
+      const targetTappedKind = card.selfCostReduction?.ifTargetsTapped;
+      const hypotheticalTargets =
+        targetSubtype !== undefined &&
+        state.battlefield.some(
+          (candidate) =>
+            controllerOf(state, candidate) === player && hasSubtype(state, candidate, targetSubtype),
+        )
+          ? state.battlefield
+              .filter(
+                (candidate) =>
+                  controllerOf(state, candidate) === player && hasSubtype(state, candidate, targetSubtype),
+              )
+              .slice(0, 1)
+              .map((candidate) => ({ kind: 'permanent' as const, oid: candidate }))
+          : targetTappedKind !== undefined
+            ? state.battlefield
+                .filter(
+                  (candidate) =>
+                    getObject(state, candidate).tapped &&
+                    (targetTappedKind === 'permanent' || hasCardType(state, candidate, 'creature')),
+                )
+                .slice(0, 1)
+                .map((candidate) => ({ kind: 'permanent' as const, oid: candidate }))
+            : undefined;
+      const revealOrPay = spellRevealOrPayRequirement(card, castingCost);
+      const hasOptionalReveal =
+        revealOrPay !== undefined && revealCandidates(state, player, oid, revealOrPay.filter).length > 0;
+      const maxOptionalSacReduction =
+        castingCost !== 'alternative' &&
+        card.additionalCost !== undefined &&
+        'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
+          ? state.battlefield.filter(
+              (candidate) =>
+                controllerOf(state, candidate) === player &&
+                satisfiesTargetFilter(
+                  state,
+                  candidate,
+                  card.additionalCost !== undefined &&
+                    'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
+                    ? card.additionalCost.optionalSacrificeAnyNumberForManaReduction.filter
+                    : {},
+                ),
+            ).length * card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
+          : 0;
+      const maxOptionalExileReduction =
+        castingCost !== 'alternative' &&
+        card.additionalCost !== undefined &&
+        'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+          ? spellExileFromGraveyardCandidates(
+              state,
+              player,
+              oid,
+              card.additionalCost.optionalExileFromGraveyardForManaReduction.filter,
+            ).length * card.additionalCost.optionalExileFromGraveyardForManaReduction.reductionPerExiled
+          : 0;
+      return (
+        spellHasConvoke(state, player, card) ||
+        card.delve === true ||
+        cardHasImprovise(state, player, card) ||
+        lifeChoicesFor(state, player, card, castingCost).some((lifePaid) =>
+          canPay(
             state,
             player,
+            selectedCastingManaCost(
+              state,
+              player,
+              card,
+              x,
+              castingCost,
+              targetCount,
+              oid,
+              0,
+              lifePaid ?? [],
+              0,
+              hypotheticalTargets,
+              hasOptionalReveal,
+              false,
+              false,
+              maxOptionalSacReduction + maxOptionalExileReduction,
+            ),
+            [],
             card,
-            x,
-            castingCost,
-            targetCount,
-            oid,
-            0,
-            lifePaid ?? [],
-            0,
-            hypotheticalTargets,
-            hasOptionalReveal,
-            false,
-            false,
-            maxOptionalSacReduction,
           ),
-          [],
-          card,
-        ),
-      )
-    );
-  });
+        )
+      );
+    },
+  );
 }
 
 function phyrexianLifeChoicesFor(
@@ -2773,15 +2912,24 @@ function castActionsForMode(
                           for (const lifePaid of lifeChoicesFor(state, player, card, castingCost)) {
                             const revealOrPay = spellRevealOrPayRequirement(card, castingCost);
                             const optionalSacReduction =
-                              castingCost !== 'alternative' &&
+                              (castingCost !== 'alternative' &&
                               card.additionalCost !== undefined &&
                               'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
                                 ? effectiveSacrifices.length *
                                   card.additionalCost.optionalSacrificeAnyNumberForManaReduction
                                     .reductionPerSacrificed
-                                : 0;
+                                : 0) +
+                              (castingCost !== 'alternative' &&
+                              card.additionalCost !== undefined &&
+                              'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+                                ? exiledFromGraveyard.length *
+                                  card.additionalCost.optionalExileFromGraveyardForManaReduction
+                                    .reductionPerExiled
+                                : 0);
                             const needsExactManaCheck =
                               (card.manaCost.phyrexian !== undefined && castingCost === 'mana') ||
+                              card.selfCostReduction?.ifTargetsTapped !== undefined ||
+                              card.selfCostReduction?.ifTargetsControlledSubtype !== undefined ||
                               targetingTaxAmount(state, player, targets, 'spell') > 0 ||
                               isEntwinedChoice(card, mode) ||
                               ((card.kind === 'instant' || card.kind === 'sorcery') &&
@@ -2789,7 +2937,8 @@ function castActionsForMode(
                               (revealOrPay !== undefined && reveals.length === 0) ||
                               (castingCost !== 'alternative' &&
                                 card.additionalCost !== undefined &&
-                                'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost) ||
+                                ('optionalSacrificeAnyNumberForManaReduction' in card.additionalCost ||
+                                  'optionalExileFromGraveyardForManaReduction' in card.additionalCost)) ||
                               (castingCost === 'alternative' &&
                                 card.alternativeCost?.kind === 'manaAndTapMatching');
                             if (needsExactManaCheck) {
@@ -2837,13 +2986,18 @@ function castActionsForMode(
                               castingCost === 'disturb' ||
                               castingCost === 'miracle' ||
                               card.alternativeCost !== undefined ||
+                              card.keywordAbilities?.some((ability) => ability.kind === 'dash') === true ||
                               ((card.kind === 'instant' || card.kind === 'sorcery') &&
                                 card.overload !== undefined)
                                 ? castingCost
                                 : undefined;
                             const namedSacrifices = effectiveNamesSacrifice ? effectiveSacrifices : undefined;
                             const namedDiscards =
-                              spellDiscardRequirement(card, castingCost, buyback, mode) === undefined
+                              spellDiscardRequirement(card, castingCost, buyback, mode) === undefined &&
+                              !(
+                                spellDiscardOrPayLifeRequirement(card, castingCost) !== undefined &&
+                                discards.length > 0
+                              )
                                 ? undefined
                                 : discards;
                             const namedTaps = namesTap ? tappedPermanents : undefined;
@@ -2913,11 +3067,17 @@ function castActionsForMode(
                                   ? undefined
                                   : exiles,
                                 spellRevealRequirement(card, castingCost) !== undefined ||
-                                  (spellRevealOrPayRequirement(card, castingCost) !== undefined &&
+                                  ((spellRevealOrPayRequirement(card, castingCost) !== undefined ||
+                                    spellOptionalRevealRequirement(card, castingCost) !== undefined) &&
                                     reveals.length > 0)
                                   ? reveals
                                   : undefined,
-                                spellFixedExileFromGraveyardRequirement(card, castingCost) === undefined
+                                spellFixedExileFromGraveyardRequirement(card, castingCost) === undefined &&
+                                  !(
+                                    castingCost !== 'alternative' &&
+                                    card.additionalCost !== undefined &&
+                                    'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+                                  )
                                   ? undefined
                                   : exiledFromGraveyard,
                                 replicate,
@@ -3556,6 +3716,43 @@ function castOptionsForCard(
       if (items.length >= cap) return { items, complete: false };
     }
   }
+  const hasMutate =
+    face === undefined &&
+    card.kind === 'creature' &&
+    card.keywordAbilities?.some((ability) => ability.kind === 'mutate') === true;
+  if (hasMutate && timingError === undefined && !mayCastExiledCardWithoutMana(state, player, oid)) {
+    for (const cand of state.battlefield) {
+      const candObj = lookupObject(state.objects, cand);
+      if (
+        candObj === undefined ||
+        candObj.owner !== player ||
+        !isCreatureObject(state, cand) ||
+        hasSubtype(state, cand, 'Human')
+      ) {
+        continue;
+      }
+      const target: Target = { kind: 'permanent', oid: cand };
+      const action = buildCastAction(
+        player,
+        oid,
+        [target],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'mutate',
+        undefined,
+        undefined,
+      );
+      if (
+        validateCast(state, player, oid, [target], undefined, undefined, undefined, undefined, 'mutate') ===
+        null
+      ) {
+        items.push(action);
+      }
+      if (items.length >= cap) return { items, complete: false };
+    }
+  }
   if (timingError !== undefined) return { items, complete };
   for (let xIndex = 0; xIndex < xOptions.values.length; xIndex += 1) {
     const x = xOptions.values[xIndex];
@@ -3766,7 +3963,12 @@ function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectI
   if (staticPlayerRuleApplies(state, player, 'cantCastSpellsFromGraveyardsOrLibraries')) return null;
   const canCastCreature = staticPlayerRuleApplies(state, player, 'castCreatureSpellsFromTopOfLibrary');
   const canCastSpell = staticPlayerRuleApplies(state, player, 'castInstantOrSorcerySpellsFromTopOfLibrary');
-  if (!canCastCreature && !canCastSpell) return null;
+  const chosenTypeInstances = staticPlayerRuleInstances(
+    state,
+    player,
+    'castChosenTypeCreatureSpellsFromTopOfLibrary',
+  );
+  if (!canCastCreature && !canCastSpell && chosenTypeInstances.length === 0) return null;
   const top = playerOf(state, player).library[0];
   if (top === undefined) return null;
   const topObj = lookupObject(state.objects, top);
@@ -3774,6 +3976,15 @@ function libraryTopCreatureCastable(state: GameState, player: PlayerId): ObjectI
   const kind = topObj.card.kind;
   if (kind === 'creature' && canCastCreature) {
     return top;
+  }
+  if (kind === 'creature' && chosenTypeInstances.length > 0) {
+    const isChangeling = topObj.card.keywordAbilities?.some((k) => k.kind === 'changeling') === true;
+    for (const instance of chosenTypeInstances) {
+      const chosenType = lookupObject(state.objects, instance.sourceOid)?.chosenCreatureType;
+      if (chosenType !== undefined && (isChangeling || topObj.card.subtypes.includes(chosenType))) {
+        return top;
+      }
+    }
   }
   if ((kind === 'instant' || kind === 'sorcery') && canCastSpell) {
     return top;
@@ -4188,7 +4399,7 @@ function activationBlocker(
     return 'activation condition is not met';
   }
   if (
-    (ability.activateOnlyOnceEachTurn === true || ability.boast === true) &&
+    ability.activateOnlyOnceEachTurn === true &&
     abilityIndex !== undefined &&
     object.activationLimitedTurns?.[activationLimitKey(object, abilityIndex)] === state.turn.number
   ) {
@@ -4199,6 +4410,14 @@ function activationBlocker(
       (entry) => entry.oid === oid && entry.incarnation === (object.incarnation ?? 0),
     );
     if (!attacked) return 'boast can be activated only if this creature attacked this turn';
+    if (abilityIndex !== undefined) {
+      const key = `${oid}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}`;
+      const used = state.turn.abilityActivationsThisTurn?.[key] ?? 0;
+      const maxBoasts = staticPlayerRuleApplies(state, player, 'creaturesYouControlCanBoastTwice') ? 2 : 1;
+      if (used >= maxBoasts) {
+        return 'this ability has already been activated this turn';
+      }
+    }
   }
   if (ability.activateMaxTimesPerTurn !== undefined && abilityIndex !== undefined) {
     const key = `${oid}:${String(object.incarnation ?? 0)}:${String(abilityIndex)}`;
@@ -4557,6 +4776,7 @@ function activationBlocker(
   const altEquip = ability.attach?.alternateEquip;
   if (
     ability.costReduction?.ifTargetsColorlessCreature !== true &&
+    ability.costReduction?.ifTargetsTwoCreaturesYouControl !== true &&
     !canPay(
       state,
       player,
@@ -4843,19 +5063,23 @@ function validateDiscards(
   player: PlayerId,
   ability: ActivatedAbility,
   offered: readonly ObjectId[],
+  x?: number,
 ): string | null {
   const matching = ability.cost.discardMatching;
   const wanted =
     ability.cost.discardRandom === true
       ? 0
-      : (ability.cost.discard ??
-        matching?.count ??
-        (ability.cost.discardCardWithManaValueX === true ? 1 : 0));
+      : ability.cost.discardX === true
+        ? (x ?? 0)
+        : (ability.cost.discard ??
+          matching?.count ??
+          (ability.cost.discardCardWithManaValueX === true ? 1 : 0));
   if (offered.length !== wanted) {
     if (
       (ability.cost.discard === undefined || ability.cost.discardRandom === true) &&
       matching === undefined &&
-      ability.cost.discardCardWithManaValueX !== true
+      ability.cost.discardCardWithManaValueX !== true &&
+      ability.cost.discardX !== true
     ) {
       return `this ability discards nothing, and ${offered.length} was offered`;
     }
@@ -5018,13 +5242,15 @@ function activationXOptions(
   const removeXCounters = ability.cost.removeXCountersFromControlledCreatures;
   const tapX = ability.cost.tapXMatching;
   const sacrificeX = ability.cost.sacrificeXMatching;
+  const discardX = ability.cost.discardX === true;
   if (
     !ability.cost.mana.hasX &&
     !variableLoyalty &&
     removeOneOrMore === undefined &&
     removeXCounters === undefined &&
     tapX === undefined &&
-    sacrificeX === undefined
+    sacrificeX === undefined &&
+    !discardX
   ) {
     return { items: [undefined], complete: true };
   }
@@ -5036,6 +5262,9 @@ function activationXOptions(
   }
   if (sacrificeX !== undefined) {
     max = Math.min(max, sacrificeXMatchingCandidates(state, player, oid, ability).length);
+  }
+  if (discardX) {
+    max = Math.min(max, playerOf(state, player).hand.length);
   }
   if (removeXCounters !== undefined) {
     const totalCounters = state.battlefield.reduce((sum, candidate) => {
@@ -5111,7 +5340,9 @@ function oneAbilityOptions(
   ability: ActivatedAbility,
   cap: number,
 ): Enumerated<Action> {
-  const targetDependentCost = ability.costReduction?.ifTargetsColorlessCreature === true;
+  const targetDependentCost =
+    ability.costReduction?.ifTargetsColorlessCreature === true ||
+    ability.costReduction?.ifTargetsTwoCreaturesYouControl === true;
   const sharedPayments = targetDependentCost ? null : activationPayments(state, player, oid, ability, cap);
   const options: Action[] = [];
   let complete = sharedPayments?.complete ?? true;
@@ -5147,7 +5378,8 @@ function oneAbilityOptions(
                   : payment.taps,
               discards:
                 (ability.cost.discard === undefined || ability.cost.discardRandom === true) &&
-                ability.cost.discardMatching === undefined
+                ability.cost.discardMatching === undefined &&
+                ability.cost.discardX !== true
                   ? undefined
                   : payment.discards,
               exiledFromGraveyard:
@@ -5200,7 +5432,8 @@ function oneAbilityOptions(
             taps: ability.cost.tapMatching === undefined ? undefined : payment.taps,
             discards:
               (ability.cost.discard === undefined || ability.cost.discardRandom === true) &&
-              ability.cost.discardMatching === undefined
+              ability.cost.discardMatching === undefined &&
+              ability.cost.discardX !== true
                 ? undefined
                 : payment.discards,
             exiledFromGraveyard:
@@ -5248,12 +5481,15 @@ function activationPayments(
   const tapsByX = new Map<number | undefined, readonly (readonly ObjectId[])[]>();
   let sacXComplete = true;
   const sacsByX = new Map<number | undefined, readonly (readonly ObjectId[])[]>();
+  let discardXComplete = true;
+  const discardsByX = new Map<number | undefined, readonly (readonly ObjectId[])[]>();
   const tapXCands =
     ability.cost.tapXMatching !== undefined ? tapXMatchingCandidates(state, player, oid, ability) : [];
   const sacXCands =
     ability.cost.sacrificeXMatching !== undefined
       ? sacrificeXMatchingCandidates(state, player, oid, ability)
       : [];
+  const handForDiscardX = ability.cost.discardX === true ? playerOf(state, player).hand : [];
   for (const x of xValues.items) {
     const found = graveyardExilePayments(state, player, oid, ability, cap, x);
     exiledComplete &&= found.complete;
@@ -5268,14 +5504,20 @@ function activationPayments(
       sacXComplete &&= foundSacs.complete;
       sacsByX.set(x, foundSacs.items);
     }
+    if (ability.cost.discardX === true) {
+      const foundDiscards = combinations(handForDiscardX, x ?? 0, cap);
+      discardXComplete &&= foundDiscards.complete;
+      discardsByX.set(x, foundDiscards.items);
+    }
   }
   const items: ActivationPayment[] = [];
   for (const x of xValues.items) {
     const sacList = ability.cost.sacrificeXMatching !== undefined ? (sacsByX.get(x) ?? []) : sacrifices.items;
     const tapList = ability.cost.tapXMatching !== undefined ? (tapsByX.get(x) ?? []) : taps.items;
+    const discardList = ability.cost.discardX === true ? (discardsByX.get(x) ?? []) : discards.items;
     for (const sacrifice of sacList) {
       for (const tap of tapList) {
-        for (const discard of discards.items) {
+        for (const discard of discardList) {
           if (
             ability.cost.discardCardWithManaValueX === true &&
             (discard.length !== 1 || cardManaValue(getObject(state, discard[0]!).card) !== x)
@@ -5284,7 +5526,22 @@ function activationPayments(
           }
           for (const exiledFromGraveyard of exiledByX.get(x) ?? []) {
             const excluded = [...(ability.cost.tapSelf ? [oid] : []), ...tap];
-            const resolved = effectiveActivationManaCost(state, player, oid, ability, x ?? 0, targets);
+            const reductionTargets =
+              ability.costReduction?.ifTargetsTwoCreaturesYouControl === true &&
+              shouldStagePluralTargets(effectsForActivatedAbility(ability, null), undefined, undefined)
+                ? controlledBy(state, player)
+                    .filter((c) => isCreatureObject(state, c) && canBeTargetedBy(state, c, oid, player))
+                    .slice(0, 2)
+                    .map((c): Target => ({ kind: 'permanent', oid: c }))
+                : targets;
+            const resolved = effectiveActivationManaCost(
+              state,
+              player,
+              oid,
+              ability,
+              x ?? 0,
+              reductionTargets,
+            );
             for (const lifePaid of lifeChoices) {
               const settled = settlePhyrexian(resolved, lifePaid ?? []);
               if (settled === null || !canPay(state, player, settled, excluded)) continue;
@@ -5312,6 +5569,7 @@ function activationPayments(
       exiledComplete &&
       tapXComplete &&
       sacXComplete &&
+      discardXComplete &&
       xValues.complete,
   };
 }
@@ -5619,6 +5877,9 @@ function manaAbilityColors(
     if (effect.kind === 'addManaChosenColorEqualChosenTypeCount') return COLORS;
     if (effect.kind === 'addManaOfChosenColorPerCounter') return COLORS;
     if (effect.kind === 'addManaDifferentColors') return COLORS.slice(0, 1);
+    if (effect.kind === 'pareto41bManaAction') {
+      return effect.mode === 'faeburrowAddMana' ? COLORS.slice(0, 1) : COLORS;
+    }
     if (
       effect.kind === 'addManaBasePlusRemovedCounters' ||
       effect.kind === 'addManaEqualSacrificedArtifactMv'
@@ -6073,12 +6334,15 @@ function morphOptions(state: GameState, player: PlayerId): readonly Action[] {
 }
 
 function ninjutsuOptions(state: GameState, player: PlayerId): readonly Action[] {
-  const attackers = unblockedAttackersOf(state, player);
-  if (attackers.length === 0) return [];
+  const allAttackers = unblockedAttackersOf(state, player);
+  if (allAttackers.length === 0) return [];
   const options: Action[] = [];
   for (const oid of playerOf(state, player).hand) {
     const { card } = getObject(state, oid);
-    if (ninjutsuAbilityOf(card) === undefined) continue;
+    const ability = ninjutsuAbilityOf(card);
+    if (ability === undefined) continue;
+    const attackers =
+      ability.subtype === undefined ? allAttackers : unblockedAttackersOf(state, player, ability.subtype);
     for (const returnAttacker of attackers) {
       if (activateNinjutsuError(state, player, oid, returnAttacker) === null) {
         options.push({ type: 'activateNinjutsu', player, oid, returnAttacker });
@@ -7040,9 +7304,57 @@ function factorial(n: number): number {
  * card may scry, the other is a global option budget — and coupling them meant
  * the scry space could not be exercised at any cap below the shipped one.
  */
+/**
+ * Ordered top-of-library selections for surveil when `cards.length > MAX_SCRY_COUNT`
+ * (e.g. surveil 5). Graveyard placement is unordered so the remaining cards stay in
+ * their original `cards` order, yielding `sum_{k=0..5} P(5, k) = 326` options (below
+ * `DEFAULT_ENUMERATION_CAP = 512`).
+ */
+function surveilOptions(player: PlayerId, cards: readonly ObjectId[]): Action[] {
+  const options: Action[] = [];
+  const used = new Array<boolean>(cards.length).fill(false);
+  const top: ObjectId[] = [];
+  const walk = (): void => {
+    const graveyard: ObjectId[] = [];
+    for (let i = 0; i < cards.length; i += 1) {
+      if (!used[i]) {
+        const card = cards[i];
+        if (card !== undefined) graveyard.push(card);
+      }
+    }
+    options.push({ type: 'surveil', player, top: [...top], graveyard });
+    for (let i = 0; i < cards.length; i += 1) {
+      if (used[i]) continue;
+      const card = cards[i];
+      if (card === undefined) continue;
+      used[i] = true;
+      top.push(card);
+      walk();
+      top.pop();
+      used[i] = false;
+    }
+  };
+  walk();
+  return options;
+}
+
 function scryDecision(state: GameState): Decision {
   const pending = state.pendingScry;
   if (pending === undefined) throw new Error('scryDecision: no scry is pending');
+  if (pending.mode === 'surveil' && pending.cards.length > MAX_SCRY_COUNT) {
+    if (pending.cards.length > MAX_SURVEIL_COUNT) {
+      throw new Error(
+        `scryDecision: a surveil of ${String(pending.cards.length)} exceeds the schema's ${String(MAX_SURVEIL_COUNT)}`,
+      );
+    }
+    return {
+      kind: 'surveil',
+      player: pending.player,
+      cards: pending.cards,
+      options: surveilOptions(pending.player, pending.cards),
+      complete: true,
+    };
+  }
   const ordered = permutations(pending.cards, factorial(MAX_SCRY_COUNT));
   if (!ordered.complete) {
     throw new Error(
@@ -7462,11 +7774,13 @@ function entryPayLifeDecision(state: GameState): Decision {
     pay: false,
   };
   const pay: Extract<Action, { type: 'chooseEntryPayLife' }> = { ...decline, pay: true };
+  const forcedTapped = pending.forcedTapped === true || isEntryForcedTapped(state, pending.entry);
   return {
     kind: 'entryPayLife',
     player: pending.player,
     oid: pending.entry.oid,
     life: pending.life,
+    ...(forcedTapped ? { forcedTapped: true as const } : {}),
     options: playerOf(state, pending.player).life < pending.life ? [decline] : [pay, decline],
     complete: true,
   };
@@ -7511,11 +7825,15 @@ function entryLandSacrificeDecision(state: GameState): Decision {
 function entryPlayerDecision(state: GameState): Decision {
   const pending = state.pendingEntryPlayerChoice;
   if (pending === undefined) throw new Error('entryPlayerDecision: no entry player choice is pending');
+  const candidates =
+    pending.opponentOnly === true
+      ? state.players.filter((candidate) => candidate.id !== pending.player)
+      : state.players;
   return {
     kind: 'entryPlayer',
     player: pending.player,
     oid: pending.oid,
-    options: state.players.map((candidate): Action => ({
+    options: candidates.map((candidate): Action => ({
       type: 'chooseEntryPlayer',
       player: pending.player,
       oid: pending.oid,
@@ -7699,6 +8017,15 @@ function namesKnownLand(state: GameState, name: string): boolean {
   return tableObjects(state.objects).some(
     (object) =>
       printedCardTypes(object.card).includes('land') &&
+      object.card.name.trim().normalize('NFKC').toLowerCase() === canonical,
+  );
+}
+
+function namesKnownCreature(state: GameState, name: string): boolean {
+  const canonical = name.trim().normalize('NFKC').toLowerCase();
+  return tableObjects(state.objects).some(
+    (object) =>
+      printedCardTypes(object.card).includes('creature') &&
       object.card.name.trim().normalize('NFKC').toLowerCase() === canonical,
   );
 }
@@ -9119,6 +9446,7 @@ function validateCast(
     castingCost !== 'foretell' &&
     castingCost !== 'madness' &&
     castingCost !== 'disturb' &&
+    castingCost !== 'mutate' &&
     castingCost !== 'withoutMana'
   ) {
     return 'this spell has an unknown casting-cost choice';
@@ -9127,6 +9455,7 @@ function validateCast(
     if (
       castingCost === undefined &&
       (card.alternativeCost !== undefined ||
+        card.keywordAbilities?.some((ability) => ability.kind === 'dash') === true ||
         ((card.kind === 'instant' || card.kind === 'sorcery') && card.overload !== undefined))
     ) {
       return 'this spell needs a casting-cost choice';
@@ -9187,12 +9516,18 @@ function validateCast(
   }
   const canPayCast = (targetCount = 0, chosenTargets?: readonly (Target | null)[]): boolean => {
     const optionalSacReduction =
-      selected !== 'alternative' &&
+      (selected !== 'alternative' &&
       card.additionalCost !== undefined &&
       'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
         ? sacrifices.length *
           card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
-        : 0;
+        : 0) +
+      (selected !== 'alternative' &&
+      card.additionalCost !== undefined &&
+      'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+        ? (exiledFromGraveyard ?? []).length *
+          card.additionalCost.optionalExileFromGraveyardForManaReduction.reductionPerExiled
+        : 0);
     let cost = selectedCastingManaCost(
       state,
       player,
@@ -9263,7 +9598,11 @@ function validateCast(
   if (!freeCast && selected === 'mana' && card.noManaCost === true) {
     return 'this spell has no mana cost and cannot be cast by paying its mana cost';
   }
-  if (selected === 'alternative' && card.alternativeCost === undefined) {
+  if (
+    selected === 'alternative' &&
+    card.alternativeCost === undefined &&
+    card.keywordAbilities?.some((ability) => ability.kind === 'dash') !== true
+  ) {
     return 'this spell has no alternative casting cost to choose';
   }
   if (
@@ -9278,7 +9617,11 @@ function validateCast(
   ) {
     return 'miracle casts a revealed card with miracle as its linked trigger resolves';
   }
-  if (selected === 'evoke' && card.keywordAbilities?.some((ability) => ability.kind === 'evoke') !== true) {
+  if (
+    selected === 'evoke' &&
+    card.keywordAbilities?.some((ability) => ability.kind === 'evoke') !== true &&
+    !hasGrantedElementalEvokeFour(state, player, oid, card)
+  ) {
     return 'this spell has no evoke cost';
   }
   if ((selected === 'flashback' || selected === 'grantedFlashback') && !fromFlashback) {
@@ -9500,6 +9843,34 @@ function validateCast(
     }
     return canPayCast() ? null : 'cannot pay the mana cost';
   }
+  if (selected === 'mutate') {
+    const mutateAbility =
+      face === undefined && card.kind === 'creature'
+        ? card.keywordAbilities?.find((ability) => ability.kind === 'mutate')
+        : undefined;
+    if (mutateAbility === undefined) return 'this spell has no Mutate casting cost';
+    if (multiTargets !== undefined || damageAllocations !== undefined) {
+      return 'a mutating creature spell has no plural target choices or damage allocations';
+    }
+    if (targets.length !== 1)
+      return 'a mutating creature spell targets exactly one non-Human creature you own';
+    const target = targets[0];
+    if (target === undefined || target === null || target.kind !== 'permanent') {
+      return 'a mutating creature spell targets a non-Human creature you own';
+    }
+    const targetObj = lookupObject(state.objects, target.oid);
+    if (
+      targetObj === undefined ||
+      targetObj.zone !== 'battlefield' ||
+      targetObj.owner !== player ||
+      !isCreatureObject(state, target.oid) ||
+      hasSubtype(state, target.oid, 'Human') ||
+      !canBeTargetedBy(state, target.oid, oid, player)
+    ) {
+      return 'a mutating creature spell targets a non-Human creature you own';
+    }
+    return canPayCast() ? null : 'cannot pay the mana cost';
+  }
   if (selected === 'overload') {
     if (multiTargets !== undefined || damageAllocations !== undefined) {
       return 'an overloaded spell has no plural target choices or damage allocations';
@@ -9662,6 +10033,7 @@ function validateActivation(
   const announcesX =
     ability.cost.mana.hasX ||
     ability.cost.discardCardWithManaValueX === true ||
+    ability.cost.discardX === true ||
     variableLoyalty ||
     removeOneOrMore !== undefined ||
     removeXCounters !== undefined ||
@@ -9706,7 +10078,24 @@ function validateActivation(
   if (payment !== null) return payment;
   const tapped = validateTapMatching(state, player, oid, ability, taps, x);
   if (tapped !== null) return tapped;
-  const resolvedMana = effectiveActivationManaCost(state, player, oid, ability, x ?? 0, targets);
+  const startsPluralChoice = shouldStagePluralTargets(effects, multiTargets, damageAllocations);
+  const effectiveActivationTargets =
+    !startsPluralChoice && multiTargets?.[0] !== undefined ? multiTargets[0] : targets;
+  const activationReductionTargets =
+    startsPluralChoice && ability.costReduction?.ifTargetsTwoCreaturesYouControl === true
+      ? controlledBy(state, player)
+          .filter((c) => isCreatureObject(state, c) && canBeTargetedBy(state, c, oid, player))
+          .slice(0, 2)
+          .map((c): Target => ({ kind: 'permanent', oid: c }))
+      : effectiveActivationTargets;
+  const resolvedMana = effectiveActivationManaCost(
+    state,
+    player,
+    oid,
+    ability,
+    x ?? 0,
+    activationReductionTargets,
+  );
   const settledMana = settlePhyrexian(resolvedMana, lifePaid);
   if (settledMana === null) return 'that Phyrexian payment names a pip this cost does not print';
   if (lifePaid.length > 0 && !canPayLifeOrSacrificeCreatureForCost(state)) {
@@ -9721,7 +10110,7 @@ function validateActivation(
   if (!canPay(state, player, settledMana, [...(ability.cost.tapSelf ? [oid] : []), ...(taps ?? [])])) {
     return 'cannot pay the mana cost';
   }
-  const discarded = validateDiscards(state, player, ability, discards);
+  const discarded = validateDiscards(state, player, ability, discards, x);
   if (discarded !== null) return discarded;
   const graveyardExiled = validateExileFromGraveyard(state, player, oid, ability, exiledFromGraveyard, x);
   if (graveyardExiled !== null) return graveyardExiled;
@@ -9738,7 +10127,6 @@ function validateActivation(
   }
   if (isAttachingAbility(ability)) return validateEquipTarget(state, player, oid, targets);
   if (targets.length !== effects.length) return 'one target slot per effect is required';
-  const startsPluralChoice = shouldStagePluralTargets(effects, multiTargets, damageAllocations);
   const minimum = startsPluralChoice ? minimumPluralChoice(state, effects, player, oid) : undefined;
   if (startsPluralChoice && minimum === null) {
     return 'this ability cannot satisfy its minimum plural target count';
@@ -10974,20 +11362,22 @@ export function validateAction(state: GameState, action: Action): string | null 
     case 'chooseCardName':
       if (decision.kind !== 'cardName') return 'no card-name choice is resolving';
       if (action.name.trim().length === 0) return 'a card name cannot be empty';
-      if (
-        (state.pendingCardNameChoice?.targetPlayer !== undefined ||
-          (state.pendingEntryCardNameChoice !== undefined &&
-            (() => {
-              const entryObj = lookupObject(state.objects, state.pendingEntryCardNameChoice.oid);
-              return (
-                entryObj !== undefined &&
-                printedEntryReplacement(entryObj.card)?.kind === 'chooseCardName' &&
-                (printedEntryReplacement(entryObj.card) as { readonly nonlandOnly?: true }).nonlandOnly ===
-                  true
-              );
-            })())) &&
-        namesKnownLand(state, action.name)
-      ) {
+      if (state.pendingEntryCardNameChoice !== undefined) {
+        const entryObj = lookupObject(state.objects, state.pendingEntryCardNameChoice.oid);
+        const rep = entryObj === undefined ? undefined : printedEntryReplacement(entryObj.card);
+        if (rep?.kind === 'chooseCardName') {
+          const nonland =
+            ('nonlandOnly' in rep && rep.nonlandOnly === true) || ('nonland' in rep && rep.nonland === true);
+          const noncreature = 'noncreature' in rep && rep.noncreature === true;
+          if (nonland && namesKnownLand(state, action.name)) {
+            return 'the chosen name must be a nonland card name';
+          }
+          if (noncreature && namesKnownCreature(state, action.name)) {
+            return 'the chosen name must be a noncreature card name';
+          }
+        }
+      }
+      if (state.pendingCardNameChoice?.targetPlayer !== undefined && namesKnownLand(state, action.name)) {
         return 'the chosen name must be a nonland card name';
       }
       return action.name.length <= MAX_CARD_NAME_LENGTH
@@ -11060,12 +11450,16 @@ export function validateAction(state: GameState, action: Action): string | null 
         ? null
         : 'choose exactly two distinct controlled untapped lands or decline';
     }
-    case 'chooseEntryPlayer':
+    case 'chooseEntryPlayer': {
       if (decision.kind !== 'entryPlayer') return 'no permanent is choosing an as-entry player';
       if (action.oid !== decision.oid) return 'that permanent is not awaiting an entry player';
+      if (state.pendingEntryPlayerChoice?.opponentOnly === true && action.chosen === decision.player) {
+        return 'you must choose an opponent';
+      }
       return state.players.some((player) => player.id === action.chosen)
         ? null
         : `${String(action.chosen)} is not a player in this game`;
+    }
     case 'chooseEntryCreatureType':
       if (decision.kind !== 'entryCreatureType') return 'no permanent is choosing an as-entry creature type';
       if (action.oid !== decision.oid) return 'that permanent is not awaiting an entry creature type';

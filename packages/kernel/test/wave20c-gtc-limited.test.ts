@@ -244,7 +244,13 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       printedKeywordReminders: ['cipher'],
       effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
     });
-    const bear = creature({ name: 'Grizzly Bears', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 2, toughness: 2 });
+    const bear = creature({
+      name: 'Grizzly Bears',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 2,
+      toughness: 2,
+    });
     const start = pos({
       active: 0,
       step: 'precombatMain',
@@ -269,7 +275,9 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
     expect(r.state.players[0].hand).toHaveLength(1);
     expect(lookupObject(r.state.objects, spellOid)?.zone).toBe('exile');
     const bearOid = oidOf(r.state, 'Grizzly Bears');
-    expect(r.state.encodedCiphers?.some((link) => link.exiledOid === spellOid && link.hostOid === bearOid)).toBe(true);
+    expect(
+      r.state.encodedCiphers?.some((link) => link.exiledOid === spellOid && link.hostOid === bearOid),
+    ).toBe(true);
 
     // Move to declare attackers, attack with Grizzly Bears, deal combat damage, and cast free copy of Last Thoughts.
     r = advanceToStep(r, 'declareAttackers');
@@ -301,7 +309,13 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
         },
       ],
     });
-    const bear = creature({ name: 'Bear', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 2, toughness: 2 });
+    const bear = creature({
+      name: 'Bear',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 2,
+      toughness: 2,
+    });
     const start = pos({
       active: 0,
       step: 'precombatMain',
@@ -322,7 +336,12 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
     // Specifically target opponent explicitly:
     let r2 = start;
     for (let i = 0; i < 4; i += 1) r2 = tapLand(r2, 0, 'Swamp', 'B');
-    r2 = apply(r2, { type: 'castSpell', player: 0, oid: handOidOf(r2.state, 0, 'Balustrade Spy'), targets: [] });
+    r2 = apply(r2, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(r2.state, 0, 'Balustrade Spy'),
+      targets: [],
+    });
     // Pass twice to resolve creature -> ETB trigger asks for target player
     r2 = apply(r2, { type: 'passPriority', player: 0 });
     r2 = apply(r2, { type: 'passPriority', player: 1 });
@@ -353,8 +372,20 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
         },
       ],
     });
-    const attacker = creature({ name: 'Big Attacker', manaCost: { generic: 3, G: 1 }, colors: ['G'], power: 4, toughness: 4 });
-    const blocker = creature({ name: 'Chump Blocker', manaCost: { W: 1 }, colors: ['W'], power: 1, toughness: 1 });
+    const attacker = creature({
+      name: 'Big Attacker',
+      manaCost: { generic: 3, G: 1 },
+      colors: ['G'],
+      power: 4,
+      toughness: 4,
+    });
+    const blocker = creature({
+      name: 'Chump Blocker',
+      manaCost: { W: 1 },
+      colors: ['W'],
+      power: 1,
+      toughness: 1,
+    });
     const start = pos({
       active: 0,
       step: 'declareAttackers',
@@ -402,12 +433,21 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       aura: {
         enchant: 'creature',
         modifications: [
-          { kind: 'grantKeywordAbilities', grants: [{ kind: 'protection', quality: { kind: 'multicolored' } }] },
+          {
+            kind: 'grantKeywordAbilities',
+            grants: [{ kind: 'protection', quality: { kind: 'multicolored' } }],
+          },
         ],
       },
       abilities: [],
     });
-    const bear = creature({ name: 'Bear', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 2, toughness: 2 });
+    const bear = creature({
+      name: 'Bear',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 2,
+      toughness: 2,
+    });
     const multiBolt = instant({
       name: 'Boros Zap',
       manaCost: { R: 1, W: 1 },
@@ -491,7 +531,9 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
     expect(hasSubtype(r.state, plainsOid, 'Plains')).toBe(false);
     // Pass to opponent; opponent can tap the enchanted Plains ONLY for {B} and loses 2 life!
     r = apply(r, { type: 'passPriority', player: 0 });
-    const manaActs = legalActions(r.state).filter((a) => a.type === 'activateManaAbility' && a.oid === plainsOid);
+    const manaActs = legalActions(r.state).filter(
+      (a) => a.type === 'activateManaAbility' && a.oid === plainsOid,
+    );
     expect(manaActs.map((a) => (a.type === 'activateManaAbility' ? a.color : null))).toEqual(['B']);
     r = apply(r, manaActs[0]!);
     r = resolveAll(r);
@@ -546,7 +588,13 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       colors: ['G'],
       effects: [{ kind: 'preventCombatDamageByCreaturesWithoutCounter', counter: 'plusOnePlusOne' }],
     });
-    const plainAttacker = creature({ name: 'Plain Attacker', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 3, toughness: 3 });
+    const plainAttacker = creature({
+      name: 'Plain Attacker',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 3,
+      toughness: 3,
+    });
     const boostedAttacker = creature({
       name: 'Boosted Attacker',
       manaCost: { generic: 1, G: 1 },
@@ -558,7 +606,9 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       name: 'Grow',
       manaCost: { G: 1 },
       colors: ['G'],
-      effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } }],
+      effects: [
+        { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } },
+      ],
     });
     const hStart = scenario({
       active: 0,
@@ -598,7 +648,12 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
     });
     h = apply(h, { type: 'passPriority', player: 0 });
     for (let i = 0; i < 3; i += 1) h = tapLand(h, 1, 'Forest', 'G');
-    h = apply(h, { type: 'castSpell', player: 1, oid: handOidOf(h.state, 1, 'Hindervines'), targets: [null] });
+    h = apply(h, {
+      type: 'castSpell',
+      player: 1,
+      oid: handOidOf(h.state, 1, 'Hindervines'),
+      targets: [null],
+    });
     h = resolveAll(h);
     h = advanceToStep(h, 'combatDamage');
     h = resolveAll(h);
@@ -616,11 +671,30 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       power: 2,
       toughness: 2,
       abilities: [
-        { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'cantBeBlockedExceptBySubtype', subtype: 'Rogue' } },
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'cantBeBlockedExceptBySubtype', subtype: 'Rogue' },
+        },
       ],
     });
-    const soldier = creature({ name: 'Soldier', manaCost: { W: 1 }, colors: ['W'], subtypes: ['Human', 'Soldier'], power: 2, toughness: 2 });
-    const oppRogue = creature({ name: 'Opp Rogue', manaCost: { B: 1 }, colors: ['B'], subtypes: ['Human', 'Rogue'], power: 1, toughness: 1 });
+    const soldier = creature({
+      name: 'Soldier',
+      manaCost: { W: 1 },
+      colors: ['W'],
+      subtypes: ['Human', 'Soldier'],
+      power: 2,
+      toughness: 2,
+    });
+    const oppRogue = creature({
+      name: 'Opp Rogue',
+      manaCost: { B: 1 },
+      colors: ['B'],
+      subtypes: ['Human', 'Rogue'],
+      power: 1,
+      toughness: 1,
+    });
     const start = pos({
       active: 0,
       step: 'declareAttackers',
@@ -735,12 +809,20 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
         },
       ],
     });
-    const oppBear = creature({ name: 'Opp Bear', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 2, toughness: 2 });
+    const oppBear = creature({
+      name: 'Opp Bear',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 2,
+      toughness: 2,
+    });
     const seedCounter = instant({
       name: 'Seed Counter',
       manaCost: { G: 1 },
       colors: ['G'],
-      effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } }],
+      effects: [
+        { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } },
+      ],
     });
     const start = scenario({
       active: 0,
@@ -883,7 +965,13 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
         },
       ],
     });
-    const buddy = creature({ name: 'Buddy', manaCost: { generic: 1, R: 1 }, colors: ['R'], power: 2, toughness: 2 });
+    const buddy = creature({
+      name: 'Buddy',
+      manaCost: { generic: 1, R: 1 },
+      colors: ['R'],
+      power: 2,
+      toughness: 2,
+    });
     const aStart = pos({
       active: 0,
       step: 'declareAttackers',
@@ -942,18 +1030,33 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
         },
       ],
     });
-    const deadBear = creature({ name: 'Dead Bear', manaCost: { generic: 1, G: 1 }, colors: ['G'], power: 2, toughness: 2 });
+    const deadBear = creature({
+      name: 'Dead Bear',
+      manaCost: { generic: 1, G: 1 },
+      colors: ['G'],
+      power: 2,
+      toughness: 2,
+    });
     const pStart = pos({
       active: 0,
       step: 'precombatMain',
       players: [
-        { battlefield: [SWAMP, SWAMP, SWAMP, SWAMP, SWAMP, SWAMP, SWAMP], hand: [sepulchral], library: [SWAMP, SWAMP] },
+        {
+          battlefield: [SWAMP, SWAMP, SWAMP, SWAMP, SWAMP, SWAMP, SWAMP],
+          hand: [sepulchral],
+          library: [SWAMP, SWAMP],
+        },
         { graveyard: [deadBear], library: [FOREST, FOREST] },
       ],
     });
     let p = pStart;
     for (let i = 0; i < 7; i += 1) p = tapLand(p, 0, 'Swamp', 'B');
-    p = apply(p, { type: 'castSpell', player: 0, oid: handOidOf(p.state, 0, 'Sepulchral Primordial'), targets: [] });
+    p = apply(p, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(p.state, 0, 'Sepulchral Primordial'),
+      targets: [],
+    });
     p = resolveAll(p);
     const reanimatedOid = oidOf(p.state, 'Dead Bear');
     expect(lookupObject(p.state.objects, reanimatedOid)?.zone).toBe('battlefield');
@@ -1087,7 +1190,9 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
     });
     const ransomOid = oidOf(sStart.state, 'Soul Ransom Test');
     // Controller (player 0) CANNOT activate Soul Ransom
-    expect(legalActions(sStart.state).some((a) => a.type === 'activateAbility' && a.oid === ransomOid)).toBe(false);
+    expect(legalActions(sStart.state).some((a) => a.type === 'activateAbility' && a.oid === ransomOid)).toBe(
+      false,
+    );
     // Opponent (player 1) CAN activate Soul Ransom -> controller sacrifices it and draws 2
     let s = apply(sStart, { type: 'passPriority', player: 0 });
     const oppAct = legalActions(s.state).find((a) => a.type === 'activateAbility' && a.oid === ransomOid);
@@ -1143,7 +1248,12 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       power: 2,
       toughness: 2,
       abilities: [
-        { kind: 'static', scope: 'self', subtype: null, modification: { kind: 'cantBeBlockedExceptBySubtype', subtype: 'Rogue' } },
+        {
+          kind: 'static',
+          scope: 'self',
+          subtype: null,
+          modification: { kind: 'cantBeBlockedExceptBySubtype', subtype: 'Rogue' },
+        },
       ],
     });
     const spy = creature({
@@ -1200,7 +1310,9 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       name: 'Smite',
       manaCost: { W: 1 },
       colors: ['W'],
-      effects: [{ kind: 'destroyPermanent', target: { kind: 'targetCreature', filter: { combat: 'blocked' } } }],
+      effects: [
+        { kind: 'destroyPermanent', target: { kind: 'targetCreature', filter: { combat: 'blocked' } } },
+      ],
     });
     const borosBear = creature({
       name: 'Boros Striker',
@@ -1235,12 +1347,14 @@ describe('wave 20c GTC Limited kernel mechanics', () => {
       ],
     };
 
-    const run = playGame(
-      { decks: [deck0, deck1], seed: 'wave20c-gtc-kernel-bot-match' },
-      [simpleAgent('dimir-bot'), simpleAgent('boros-bot')],
-    );
+    const run = playGame({ decks: [deck0, deck1], seed: 'wave20c-gtc-kernel-bot-match' }, [
+      simpleAgent('dimir-bot'),
+      simpleAgent('boros-bot'),
+    ]);
     expect(run.result).not.toBeNull();
-    expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(run.result?.reason);
+    expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(
+      run.result?.reason,
+    );
     expect(run.decisions).toBeGreaterThan(0);
   });
 });

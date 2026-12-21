@@ -549,16 +549,53 @@ export const pareto36dAuraStepEntryFamily = [
       const p = effect.power ?? 1;
       const t = effect.toughness ?? 1;
       switch (effect.mode) {
-        case 'sanctuaryColorPair':
-          return `If you control a ${COLOR_WORDS[effect.colorA ?? 'W']} or ${COLOR_WORDS[effect.colorB ?? 'U']} permanent, apply the Sanctuary effect (enhanced if you control both).`;
-        case 'oathCompareOpponents':
-          return `Active player compares against a chosen opponent (${effect.oathKind ?? 'druids'}) and receives the Oath bonus.`;
-        case 'courtMonarchUpkeep':
-          return `Apply the Court upkeep effect (${effect.courtKind ?? 'cunning'}), upgraded if you are the monarch.`;
-        case 'combatShareKeywords':
-          return `Creatures you control share listed keywords (${(effect.keywords ?? ['flying']).map((k) => GRANTABLE_KEYWORD_PRINT_NAMES[k]).join(', ')}) until end of turn.`;
+        case 'sanctuaryColorPair': {
+          const cA = COLOR_WORDS[effect.colorA ?? 'W'];
+          const cB = COLOR_WORDS[effect.colorB ?? 'U'];
+          if (effect.sanctuaryKind === 'damage') {
+            return `If you control a ${cA} or ${cB} permanent, this enchantment deals 1 damage to any target. If you control both a ${cA} permanent and a ${cB} permanent, it deals 2 damage instead.`;
+          }
+          if (effect.sanctuaryKind === 'loot') {
+            return `If you control a ${cA} or ${cB} permanent, you may draw a card, then discard a card. If you control both a ${cA} permanent and a ${cB} permanent, you may draw two cards, then discard a card instead.`;
+          }
+          return `If you control a ${cA} or ${cB} permanent, target creature gets +1/+1 until end of turn. If you control both a ${cA} permanent and a ${cB} permanent, that creature gets +2/+2 until end of turn instead.`;
+        }
+        case 'oathCompareOpponents': {
+          switch (effect.oathKind) {
+            case 'ghouls':
+              return 'That player chooses target player whose graveyard has fewer creature cards in it than theirs does and is their opponent. The first player may return a creature card from their graveyard to their hand.';
+            case 'lieges':
+              return 'That player chooses target player who controls more lands than they do and is their opponent. The first player may search their library for a basic land card, put that card onto the battlefield, then shuffle.';
+            case 'mages':
+              return 'That player chooses target player who has more life than they do and is their opponent. The first player may have this enchantment deal 1 damage to that player.';
+            case 'scholars':
+              return 'That player chooses target player who has more cards in hand than they do and is their opponent. The first player may discard their hand and draw three cards.';
+            case 'druids':
+            default:
+              return 'That player chooses target player who controls more creatures than they do and is their opponent. The first player may reveal cards from the top of their library until they reveal a creature card. If the first player does, that player puts that card onto the battlefield and all other cards revealed this way into their graveyard.';
+          }
+        }
+        case 'courtMonarchUpkeep': {
+          switch (effect.courtKind) {
+            case 'ardenvale':
+              return "Return target permanent card with mana value 3 or less from your graveyard to your hand. If you're the monarch, return it to the battlefield instead.";
+            case 'locthwain':
+              return "Exile the top card of target opponent's library. You may play that card for as long as it remains exiled, and mana of any type can be spent to cast that spell. If you're the monarch, you may cast it without paying its mana cost.";
+            case 'cunning':
+            default:
+              return "Any number of target players each mill two cards. If you're the monarch, each of those players mills ten cards instead.";
+          }
+        }
+        case 'combatShareKeywords': {
+          const kwList = (effect.keywords ?? ['flying']).map((k) => GRANTABLE_KEYWORD_PRINT_NAMES[k]);
+          const first = kwList[0] ?? 'flying';
+          const rest = kwList.slice(1);
+          return rest.length === 0
+            ? `Creatures you control gain ${first} until end of turn if a creature you control has ${first}.`
+            : `Creatures you control gain ${first} until end of turn if a creature you control has ${first}. The same is true for ${rest.slice(0, -1).join(', ')}${rest.length > 1 ? ', and ' : ''}${rest[rest.length - 1]!}.`;
+        }
         case 'akromaKeywordBuff':
-          return 'Until end of turn, each other creature you control gets +1/+1 for each listed keyword it has.';
+          return 'Until end of turn, each other creature you control gets +1/+1 if it has flying, +1/+1 if it has first strike, and so on for double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, vigilance, and partner.';
         case 'stepDiscover':
           return `Discover ${String(n)}.`;
         case 'stepImpulseExileOpponentsTop':

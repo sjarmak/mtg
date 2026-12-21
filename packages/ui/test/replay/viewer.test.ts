@@ -14,7 +14,7 @@
 import { createElement as h, useState } from 'react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, prettyDOM, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, prettyDOM, render, screen, within } from '@testing-library/react';
 import { ReplayViewer } from '../../src/routes/replay/ReplayViewer';
 import { seqForTurn, turnsOf } from '../../src/routes/replay/steps';
 import type { ReplayState } from '../../src/routes/replay/ReplayViewer';
@@ -444,6 +444,46 @@ describe('a replayed board carries the illustrations its game was played with', 
       .map((permanent) => `slc-plains#${String(order.indexOf(permanent.oid))}`);
     expect(inPlay.length).toBe(2);
     expect(new Set(plains)).toEqual(new Set(inPlay));
+  });
+
+  it('gives stack spells and abilities resolved artwork instead of falling back to ART PENDING', () => {
+    const games = fixtureLog().games;
+    let stackGameIndex = -1;
+    let stackSeq = -1;
+    for (const [gi, candidate] of games.entries()) {
+      const found = candidate.steps.findIndex((step) =>
+        step.state.stack.some((entry) => entry.sourceEmblem === undefined),
+      );
+      if (found >= 0) {
+        stackGameIndex = gi;
+        stackSeq = found;
+        break;
+      }
+    }
+    expect(stackGameIndex).toBeGreaterThanOrEqual(0);
+    expect(stackSeq).toBeGreaterThanOrEqual(0);
+
+    const game = games[stackGameIndex]!;
+    const step = game.steps[stackSeq]!;
+    const frame = boardFrame(game, step.state, step.active, null, namesFor(game, stackSeq), spelling);
+    const cardStackEntries = frame.stack.entries.filter((entry) => entry.card !== null);
+    expect(cardStackEntries.length).toBeGreaterThan(0);
+    for (const entry of cardStackEntries) {
+      expect(entry.art).not.toBeNull();
+      expect(entry.art?.src).toMatch(new RegExp(`^${entry.card!.id}#\\d+$`));
+    }
+
+    // Without an art resolver, stack cards still honestly stay null (ART PENDING).
+    const noArtFrame = boardFrame(game, step.state, step.active, null, namesFor(game, stackSeq));
+    expect(
+      noArtFrame.stack.entries.some((entry) => entry.card !== null && (entry.art ?? null) === null),
+    ).toBe(true);
+
+    // Mounted ReplayViewer renders the resolved stack artwork without "Art pending".
+    mount({ game: String(stackGameIndex), seq: String(stackSeq) }, spelling);
+    const stackGroup = screen.getByRole('group', { name: 'Stack' });
+    expect(within(stackGroup).getAllByRole('img').length).toBeGreaterThan(0);
+    expect(within(stackGroup).queryByText(/Art pending/i)).toBeNull();
   });
 
   /**

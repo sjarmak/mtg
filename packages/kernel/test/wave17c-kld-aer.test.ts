@@ -43,7 +43,9 @@ const aethersphereHarvester: Card = {
       kind: 'activated',
       cost: { mana: mana({}), tapSelf: false, sacrificeSelf: false, payEnergy: 1 },
       printedSourceReference: 'thisVehicle',
-      effects: [{ kind: 'grantKeywordUntilEndOfTurn', keyword: 'lifelink', target: { kind: 'selfPermanent' } }],
+      effects: [
+        { kind: 'grantKeywordUntilEndOfTurn', keyword: 'lifelink', target: { kind: 'selfPermanent' } },
+      ],
     },
   ],
   effects: [],
@@ -89,7 +91,9 @@ const veteranMotorist: Card = {
       condition: 'structured',
       event: { kind: 'crewsVehicle' },
       printedSourceReference: 'thisCreature',
-      effects: [{ kind: 'pumpUntilEndOfTurn', power: 1, toughness: 1, target: { kind: 'triggeringCreature' } }],
+      effects: [
+        { kind: 'pumpUntilEndOfTurn', power: 1, toughness: 1, target: { kind: 'triggeringCreature' } },
+      ],
     },
   ],
 };
@@ -290,7 +294,12 @@ const unlicensedDisintegration: Card = {
       onlyIf: {
         condition: {
           kind: 'countComparison',
-          count: { kind: 'filteredCount', zone: 'battlefield', filter: { cardTypes: ['artifact'] }, whose: 'you' },
+          count: {
+            kind: 'filteredCount',
+            zone: 'battlefield',
+            filter: { cardTypes: ['artifact'] },
+            whose: 'you',
+          },
           comparison: 'GE',
           threshold: 1,
         },
@@ -500,7 +509,10 @@ describe('wave 17c kernel execution (KLD/AER Vehicles, Energy, Counters & Artifa
 
     while (cur.state.turn.step !== 'declareAttackers') {
       const dec = pendingDecision(cur.state)!;
-      cur = apply(cur, dec.kind === 'priority' ? { type: 'passPriority', player: dec.player } : dec.options[0]!);
+      cur = apply(
+        cur,
+        dec.kind === 'priority' ? { type: 'passPriority', player: dec.player } : dec.options[0]!,
+      );
     }
     cur = apply(cur, {
       type: 'declareAttackers',
@@ -559,7 +571,10 @@ describe('wave 17c kernel execution (KLD/AER Vehicles, Energy, Counters & Artifa
     // Move to end step: Lathnu Hellion with 0 energy auto-declines and sacrifices itself.
     while (cur.state.turn.step !== 'end') {
       const dec = pendingDecision(cur.state)!;
-      cur = apply(cur, dec.kind === 'priority' ? { type: 'passPriority', player: dec.player } : dec.options[0]!);
+      cur = apply(
+        cur,
+        dec.kind === 'priority' ? { type: 'passPriority', player: dec.player } : dec.options[0]!,
+      );
     }
     let guard = 0;
     while ((cur.state.stack.length > 0 || cur.state.turn.awaiting !== null) && guard++ < 20) {
@@ -619,9 +634,9 @@ describe('wave 17c kernel execution (KLD/AER Vehicles, Energy, Counters & Artifa
     }
     while (pendingDecision(gCur.state)?.kind === 'damageAllocation') {
       const allocDec = pendingDecision(gCur.state)!;
-      const pick = allocDec.options.find(
-        (o) => o.type === 'allocateDividedDamage' && o.amount === 1,
-      ) ?? allocDec.options[0]!;
+      const pick =
+        allocDec.options.find((o) => o.type === 'allocateDividedDamage' && o.amount === 1) ??
+        allocDec.options[0]!;
       gCur = apply(gCur, pick);
     }
     gCur = resolveAll(gCur);
@@ -629,8 +644,12 @@ describe('wave 17c kernel execution (KLD/AER Vehicles, Energy, Counters & Artifa
       counterCount(lookupObject(gCur.state.objects, dwarfOid)!.counters, 'plusOnePlusOne') +
       counterCount(lookupObject(gCur.state.objects, ghOid)!.counters, 'plusOnePlusOne');
     expect(totalCounters).toBe(4);
-    expect(counterCount(lookupObject(gCur.state.objects, dwarfOid)!.counters, 'plusOnePlusOne')).toBeGreaterThanOrEqual(1);
-    expect(counterCount(lookupObject(gCur.state.objects, ghOid)!.counters, 'plusOnePlusOne')).toBeGreaterThanOrEqual(1);
+    expect(
+      counterCount(lookupObject(gCur.state.objects, dwarfOid)!.counters, 'plusOnePlusOne'),
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      counterCount(lookupObject(gCur.state.objects, ghOid)!.counters, 'plusOnePlusOne'),
+    ).toBeGreaterThanOrEqual(1);
 
     // Unlicensed Disintegration WITH an artifact deals 3 damage to target's controller.
     let udCur = scenario({

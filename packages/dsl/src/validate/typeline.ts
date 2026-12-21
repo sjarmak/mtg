@@ -305,12 +305,14 @@ export function checkCreatureStats(card: Card): Violation[] {
           ),
         );
       }
-      if (card.toughness < MIN_TOUGHNESS || card.toughness > MAX_TOUGHNESS) {
+      const minVehicleToughness =
+        card.entryReplacement?.kind === 'imprintExileGraveyardCreature' ? 0 : MIN_TOUGHNESS;
+      if (card.toughness < minVehicleToughness || card.toughness > MAX_TOUGHNESS) {
         found.push(
           violation(
             'CREATURE_STATS_OUT_OF_RANGE',
             'toughness',
-            `toughness must be between ${MIN_TOUGHNESS} and ${MAX_TOUGHNESS}, got ${card.toughness}`,
+            `toughness must be between ${minVehicleToughness} and ${MAX_TOUGHNESS}, got ${card.toughness}`,
           ),
         );
       }
@@ -634,6 +636,9 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
   if (ability.kind === 'saddle') {
     return card.kind === 'creature' ? null : '"saddle" is legal only on creature cards (CR 702.171)';
   }
+  if (ability.kind === 'dash') {
+    return card.kind === 'creature' ? null : '"dash" is legal only on creature cards (CR 702.109)';
+  }
   if (ability.kind === 'ward') {
     if (!isPermanentCard(card)) {
       return `"ward" is a triggered ability of a permanent (CR 702.21a), and ${withArticle(card.kind)} never reaches the battlefield`;
@@ -668,5 +673,7 @@ function keywordAbilityPlacement(card: Card, ability: KeywordAbility): string | 
 }
 
 function keywordAbilityIdentity(ability: KeywordAbility): string {
-  return ability.kind === 'protection' ? `protection:${canonicalJson(ability.quality)}` : ability.kind;
+  if (ability.kind === 'protection') return `protection:${canonicalJson(ability.quality)}`;
+  if (ability.kind === 'landwalk') return `landwalk:${ability.landType}`;
+  return ability.kind;
 }

@@ -111,7 +111,9 @@ function yahenni(): Card {
         condition: 'structured',
         event: { kind: 'dies', subject: { controller: 'opponent', filter: { cardTypes: ['creature'] } } },
         printedSourceReference: 'cardNameBeforeComma',
-        effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } }],
+        effects: [
+          { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } },
+        ],
       },
       {
         kind: 'activated',
@@ -122,7 +124,9 @@ function yahenni(): Card {
           sacrificeSelf: false,
           sacrificeMatching: { count: 1, filter: { cardTypes: ['creature'] }, excludeSource: true },
         },
-        effects: [{ kind: 'grantKeywordUntilEndOfTurn', keyword: 'indestructible', target: { kind: 'selfCreature' } }],
+        effects: [
+          { kind: 'grantKeywordUntilEndOfTurn', keyword: 'indestructible', target: { kind: 'selfCreature' } },
+        ],
       },
     ],
   });

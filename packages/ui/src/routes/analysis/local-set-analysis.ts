@@ -357,14 +357,25 @@ export function buildAnalysisExportCsv(options: {
   return `${[header, ...curveRows].join('\n')}\n`;
 }
 
+export const LOCAL_ANALYSIS_TABS = ['overview', 'composition', 'games'] as const;
+export type LocalAnalysisTab = (typeof LOCAL_ANALYSIS_TABS)[number];
+
+export const LOCAL_TAB_LABELS: Readonly<Record<LocalAnalysisTab, string>> = {
+  overview: 'Overview',
+  composition: 'Composition',
+  games: 'Local games',
+};
+
 export interface LocalSetAnalysisPanelProps {
   readonly analysis: LocalSetAnalysis;
+  readonly tab?: LocalAnalysisTab;
   readonly onWatchReplay?: (savedGameId: string) => void;
 }
 
 /** Client-side set composition, mana curve, and local played-games view. */
 export function LocalSetAnalysisPanel(props: LocalSetAnalysisPanelProps): ReactElement {
   const { analysis } = props;
+  const tab = props.tab ?? 'overview';
 
   const colorRows: readonly TableRow[] = analysis.colors.map((row) => ({
     key: row.key,
@@ -386,9 +397,9 @@ export function LocalSetAnalysisPanel(props: LocalSetAnalysisPanelProps): ReactE
     cells: [row.bucket, integer(row.allNonLands), integer(row.creatures), integer(row.nonCreatures)],
   }));
 
-  return createElement(
+  const overviewSection = createElement(
     'div',
-    { className: 'mtg-analysis', 'aria-label': 'Client-side set analysis' },
+    { className: 'mtg-analysis' },
     createElement(
       'div',
       { className: 'mtg-stats' },
@@ -412,66 +423,98 @@ export function LocalSetAnalysisPanel(props: LocalSetAnalysisPanelProps): ReactE
       }),
     ),
     createElement(
+      'section',
+      { className: 'mtg-panel', 'aria-label': 'Mana curve' },
+      createElement(
+        'div',
+        { className: 'mtg-panel__head' },
+        createElement('span', { className: 'mtg-panel__title' }, 'Mana curve'),
+        createElement('span', { className: 'mtg-panel__note' }, `${integer(analysis.nonLands)} non-lands`),
+      ),
+      createElement(
+        'div',
+        { className: 'mtg-panel__body' },
+        createElement(DataTable, {
+          columns: ['MV', 'All', 'Creatures', 'Non-creatures'],
+          rows: curveRows,
+        }),
+      ),
+    ),
+  );
+
+  const compositionSection = createElement(
+    'div',
+    { className: 'mtg-grid' },
+    createElement(
+      'section',
+      { className: 'mtg-panel', 'aria-label': 'Color identity composition' },
+      createElement(
+        'div',
+        { className: 'mtg-panel__head' },
+        createElement('span', { className: 'mtg-panel__title' }, 'Colors'),
+        createElement('span', { className: 'mtg-panel__note' }, `${integer(analysis.totalCards)} cards`),
+      ),
+      createElement(
+        'div',
+        { className: 'mtg-panel__body' },
+        createElement(DataTable, {
+          columns: ['Identity', 'Cards', 'Share'],
+          rows: colorRows,
+        }),
+      ),
+    ),
+    createElement(
+      'section',
+      { className: 'mtg-panel', 'aria-label': 'Rarity and card type composition' },
+      createElement(
+        'div',
+        { className: 'mtg-panel__head' },
+        createElement('span', { className: 'mtg-panel__title' }, 'Rarities & types'),
+        createElement('span', { className: 'mtg-panel__note' }, analysis.set.code),
+      ),
+      createElement(
+        'div',
+        { className: 'mtg-panel__body' },
+        createElement(DataTable, {
+          columns: ['Rarity', 'Cards', 'Share'],
+          rows: rarityRows,
+        }),
+        createElement(DataTable, {
+          columns: ['Type', 'Cards', 'Share'],
+          rows: kindRows,
+        }),
+      ),
+    ),
+  );
+
+  const gamesSection = createElement(
+    'div',
+    { className: 'mtg-analysis' },
+    createElement(
       'div',
-      { className: 'mtg-grid' },
-      createElement(
-        'section',
-        { className: 'mtg-panel', 'aria-label': 'Mana curve' },
-        createElement(
-          'div',
-          { className: 'mtg-panel__head' },
-          createElement('span', { className: 'mtg-panel__title' }, 'Mana curve'),
-          createElement('span', { className: 'mtg-panel__note' }, `${integer(analysis.nonLands)} non-lands`),
-        ),
-        createElement(
-          'div',
-          { className: 'mtg-panel__body' },
-          createElement(DataTable, {
-            columns: ['MV', 'All', 'Creatures', 'Non-creatures'],
-            rows: curveRows,
-          }),
-        ),
-      ),
-      createElement(
-        'section',
-        { className: 'mtg-panel', 'aria-label': 'Color identity composition' },
-        createElement(
-          'div',
-          { className: 'mtg-panel__head' },
-          createElement('span', { className: 'mtg-panel__title' }, 'Colors'),
-          createElement('span', { className: 'mtg-panel__note' }, `${integer(analysis.totalCards)} cards`),
-        ),
-        createElement(
-          'div',
-          { className: 'mtg-panel__body' },
-          createElement(DataTable, {
-            columns: ['Identity', 'Cards', 'Share'],
-            rows: colorRows,
-          }),
-        ),
-      ),
-      createElement(
-        'section',
-        { className: 'mtg-panel', 'aria-label': 'Rarity and card type composition' },
-        createElement(
-          'div',
-          { className: 'mtg-panel__head' },
-          createElement('span', { className: 'mtg-panel__title' }, 'Rarities & types'),
-          createElement('span', { className: 'mtg-panel__note' }, analysis.set.code),
-        ),
-        createElement(
-          'div',
-          { className: 'mtg-panel__body' },
-          createElement(DataTable, {
-            columns: ['Rarity', 'Cards', 'Share'],
-            rows: rarityRows,
-          }),
-          createElement(DataTable, {
-            columns: ['Type', 'Cards', 'Share'],
-            rows: kindRows,
-          }),
-        ),
-      ),
+      { className: 'mtg-stats' },
+      createElement(Stat, {
+        label: 'Local games played',
+        value: integer(analysis.localGames.total),
+        note:
+          analysis.localGames.total === 0
+            ? 'play a match to record'
+            : `${integer(analysis.localGames.finished)} finished · ${integer(analysis.localGames.inProgress)} saved`,
+      }),
+      createElement(Stat, {
+        label: 'Match record',
+        value: `${integer(analysis.localGames.seat0Wins)}-${integer(analysis.localGames.seat1Wins)}-${integer(analysis.localGames.draws)}`,
+        note: 'You - Opponent - Draws',
+      }),
+      createElement(Stat, {
+        label: 'Average length',
+        value:
+          analysis.localGames.total === 0 ? '0.0 turns' : `${analysis.localGames.meanTurns.toFixed(1)} turns`,
+        note:
+          analysis.localGames.total === 0
+            ? 'no decisions yet'
+            : `avg ${analysis.localGames.meanDecisions.toFixed(0)} decisions`,
+      }),
     ),
     createElement(
       'section',
@@ -547,5 +590,11 @@ export function LocalSetAnalysisPanel(props: LocalSetAnalysisPanelProps): ReactE
             ),
       ),
     ),
+  );
+
+  return createElement(
+    'div',
+    { className: 'mtg-analysis', 'aria-label': 'Client-side set analysis' },
+    tab === 'overview' ? overviewSection : tab === 'composition' ? compositionSection : gamesSection,
   );
 }

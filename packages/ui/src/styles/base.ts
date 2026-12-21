@@ -25,7 +25,7 @@ const SPOKEN_NOT_DRAWN =
 
 const RESET = `
 *, *::before, *::after { box-sizing: border-box; }
-html, body, #root { height: 100%; }
+html, body, #root { min-height: 100%; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -64,7 +64,7 @@ const SHELL = `
     env(safe-area-inset-right, 0px),
     env(safe-area-inset-top, 0px)
   );
-  display: flex; flex-direction: column; min-height: 100%;
+  display: flex; flex-direction: column; min-height: 100%; min-height: 100dvh;
   background-color: var(--mtg-surface-page);
   background-image: radial-gradient(
     ellipse 92% 62% at 50% 0%,
@@ -103,6 +103,40 @@ const SHELL = `
   font-family: var(--mtg-font-card); font-size: var(--mtg-text-md);
   font-weight: 700; letter-spacing: 0.02em;
 }
+.mtg-shell__home-fab {
+  display: none;
+  position: fixed;
+  inset-block-start: max(6px, var(--shell-safe-top, env(safe-area-inset-top, 0px)));
+  inset-inline-end: max(8px, var(--shell-safe-right, env(safe-area-inset-right, 0px)));
+  z-index: 48;
+  align-items: center;
+  justify-content: center;
+  inline-size: 38px;
+  block-size: 38px;
+  padding: 0;
+  border: 1px solid var(--mtg-line-strong);
+  border-radius: var(--mtg-radius-md);
+  background: color-mix(in oklch, var(--mtg-surface-rail) 90%, var(--mtg-surface-page));
+  color: var(--mtg-accent);
+  box-shadow: var(--mtg-shadow-raised);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: transform var(--mtg-duration-fast) var(--mtg-ease), color var(--mtg-duration-fast) var(--mtg-ease), border-color var(--mtg-duration-fast) var(--mtg-ease);
+}
+.mtg-shell__home-fab::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+}
+.mtg-shell__home-fab:hover {
+  color: var(--mtg-accent-hover);
+  border-color: color-mix(in oklch, var(--mtg-accent) 55%, var(--mtg-line-strong));
+}
+.mtg-shell__home-fab:active { transform: scale(0.96); }
+.mtg-shell__home-fab > .mtg-shell__emblem { inline-size: 20px; block-size: 20px; }
 .mtg-shell__spacer { flex: 1; }
 /* Under the bar on every route, the play route included, because that is the
    route where an undisclosed reduced set does the most damage. Not sticky: it is
@@ -454,6 +488,12 @@ const CONTROLS = `
 }
 .mtg-input:focus-visible { outline: 2px solid var(--mtg-accent); outline-offset: 1px; }
 .mtg-input::placeholder { color: var(--mtg-ink-faint); }
+@media (pointer: coarse), (max-width: 48rem) {
+  .mtg-input,
+  .mtg-select {
+    font-size: max(16px, var(--mtg-text-sm));
+  }
+}
 
 /* A card face in the Constructed builder, with its copy count under it. The
    count is outside the face because a full face has no foot to put it in. */

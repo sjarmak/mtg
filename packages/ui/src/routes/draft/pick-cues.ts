@@ -12,6 +12,7 @@ import { BUILD_AROUND_SHOWN_GAP } from './DraftPack';
 
 export const FORMAT_STRENGTH_LABEL = 'Strength in this format';
 export const POOL_FIT_LABEL = 'Fit with your picks';
+export const PICK_RECOMMENDATION_LABEL = 'Pick recommendation';
 
 export type StrengthTier = 'bomb' | 'strong' | 'solid' | 'filler' | 'unranked';
 
@@ -27,6 +28,16 @@ export type PoolFitLevel = 'neutral' | 'high' | 'flexible' | 'stretch';
 export interface PoolFitCue {
   readonly level: PoolFitLevel;
   readonly badge: string;
+  readonly reason: string;
+}
+
+export interface PickRecommendationCue {
+  readonly score: number | null;
+  readonly globalValue: number | null;
+  readonly delta: number;
+  readonly badge: string;
+  readonly tier: StrengthTier;
+  readonly fit: PoolFitCue;
   readonly reason: string;
 }
 
@@ -59,6 +70,47 @@ function formatColorList(colors: readonly string[]): string {
   return colors.map((c) => COLOR_NAME[c] ?? c).join('/');
 }
 
+export type PoolFitCandidate = GroupingFacts & {
+  /** Printed mana cost string (e.g. `{2}{U}{U}`) when known; used to judge splashability. */
+  readonly manaCost?: string | null;
+};
+
+function analyzeOffColorManaCost(
+  manaCost: string | null | undefined,
+  mainSet: ReadonlySet<string>,
+): { readonly requiresPivot: boolean } | null {
+  if (manaCost === undefined || manaCost === null) return null;
+  const offColorCounts = new Map<string, number>();
+  let totalOffColorPips = 0;
+  for (const match of manaCost.matchAll(/\{([^}]+)\}/gu)) {
+    const token = match[1]?.toUpperCase() ?? '';
+    const parts = token.split('/').filter((part) => part.length === 1 && 'WUBRG'.includes(part));
+    if (parts.length === 0) continue;
+    // Hybrid pip: if either side is in mainSet, do not count it as off-color.
+    if (parts.some((color) => mainSet.has(color))) continue;
+    totalOffColorPips += 1;
+    if (parts.length === 1) {
+      const color = parts[0]!;
+      offColorCounts.set(color, (offColorCounts.get(color) ?? 0) + 1);
+    }
+  }
+  const maxSingleOffColor = Math.max(0, ...offColorCounts.values());
+  return {
+    requiresPivot: maxSingleOffColor >= 2 || offColorCounts.size >= 2 || totalOffColorPips >= 2,
+  };
+}
+
+function strengthTier(value: number): Exclude<StrengthTier, 'unranked'> {
+  if (value >= 4.0) return 'bomb';
+  if (value >= 3.3) return 'strong';
+  if (value >= 2.5) return 'solid';
+  return 'filler';
+}
+
+function clampRating(value: number): number {
+  return Math.max(0, Math.min(5, value));
+}
+
 /** Summarizes a card's independent format strength without inventing missing ratings. */
 export function formatStrengthCue(rating: DraftCardRating | null): FormatStrengthCue {
   if (rating === null) {
@@ -78,8 +130,7 @@ export function formatStrengthCue(rating: DraftCardRating | null): FormatStrengt
     };
   }
   const value = rating.value;
-  const tier: StrengthTier =
-    value >= 4.0 ? 'bomb' : value >= 3.3 ? 'strong' : value >= 2.5 ? 'solid' : 'filler';
+  const tier = strengthTier(value);
   const buildAround = rating.buildAround ?? null;
   const hasBuildAround = buildAround !== null && buildAround - value >= BUILD_AROUND_SHOWN_GAP;
   const badge = `${value.toFixed(1)}/5`;
@@ -94,24 +145,26 @@ export function formatStrengthCue(rating: DraftCardRating | null): FormatStrengt
   };
 }
 
-/**
- * Evaluates how a candidate pack card fits the player's own drafted pool so far.
- *
- * - Never reads bot seats, bot picks, or future packs.
- * - Stays neutral ("Open") for early picks (fewer than 3 spells or no color with >= 2 picks).
- * - Highlights curve and creature gaps on-color once the pool develops, while
- *   explicitly keeping pivots and splashes open.
- */
-export function poolFitCue(candidate: GroupingFacts, pool: readonly GroupingFacts[]): PoolFitCue {
+interface AnalyzedPoolFit {
+  readonly fit: PoolFitCue;
+  readonly gap: string | null;
+  readonly requiresPivot: boolean;
+}
+
+function analyzePoolFit(candidate: PoolFitCandidate, pool: readonly GroupingFacts[]): AnalyzedPoolFit {
   const spells = pool.filter((card) => !isLandType(card.typeLine));
   const candidateColors = parseColors(candidate.colorIdentity);
   const candidateIsLand = isLandType(candidate.typeLine);
 
   if (spells.length < 3) {
     return {
-      level: 'neutral',
-      badge: 'Open',
-      reason: 'Early in draft — stay open and prioritize format strength.',
+      fit: {
+        level: 'neutral',
+        badge: 'Open',
+        reason: 'Early in draft — stay open and prioritize format strength.',
+      },
+      gap: null,
+      requiresPivot: false,
     };
   }
 
@@ -138,9 +191,13 @@ export function poolFitCue(candidate: GroupingFacts, pool: readonly GroupingFact
   // Still no meaningful color pull — stay neutral rather than forcing a lane
   if (topCount < 2) {
     return {
-      level: 'neutral',
-      badge: 'Open',
-      reason: 'Your pool is still open — no color commitment yet.',
+      fit: {
+        level: 'neutral',
+        badge: 'Open',
+        reason: 'Your pool is still open — no color commitment yet.',
+      },
+      gap: null,
+      requiresPivot: false,
     };
   }
 
@@ -157,43 +214,59 @@ export function poolFitCue(candidate: GroupingFacts, pool: readonly GroupingFact
   const candidateIsCreature = isCreatureType(candidate.typeLine);
   const candidateIsEarly = !candidateIsLand && candidate.manaValue <= 2;
 
-  const gapNote = (): string | null => {
-    if (needsEarlyCurve && candidateIsEarly) return 'fills an early-curve gap (MV ≤ 2)';
-    if (needsCreatures && candidateIsCreature) return 'adds a needed creature';
-    return null;
-  };
+  const gap =
+    needsEarlyCurve && candidateIsEarly
+      ? 'fills an early-curve gap (MV ≤ 2)'
+      : needsCreatures && candidateIsCreature
+        ? 'adds a needed creature'
+        : null;
 
   // Lands
   if (candidateIsLand) {
     const overlapping = candidateColors.filter((c) => mainSet.has(c));
     if (candidateColors.length >= 2 && overlapping.length >= 1) {
       return {
-        level: 'high',
-        badge: 'Strong fit',
-        reason: `Mana fixing for your ${formatColorList(overlapping)} base.`,
+        fit: {
+          level: 'high',
+          badge: 'Strong fit',
+          reason: `Mana fixing for your ${formatColorList(overlapping)} base.`,
+        },
+        gap: null,
+        requiresPivot: false,
       };
     }
     if (candidateColors.length === 0) {
       return {
-        level: 'flexible',
-        badge: 'Flexible',
-        reason: 'Colorless utility land — fits any pair.',
+        fit: {
+          level: 'flexible',
+          badge: 'Flexible',
+          reason: 'Colorless utility land — fits any pair.',
+        },
+        gap: null,
+        requiresPivot: false,
       };
     }
     return {
-      level: 'stretch',
-      badge: 'Pivot / splash',
-      reason: `Off-color land (${formatColorList(candidateColors)}) — only for a splash or pivot.`,
+      fit: {
+        level: 'stretch',
+        badge: 'Pivot / splash',
+        reason: `Off-color land (${formatColorList(candidateColors)}) — only for a splash or pivot.`,
+      },
+      gap: null,
+      requiresPivot: false,
     };
   }
 
   // Colorless spells
   if (candidateColors.length === 0) {
-    const gap = gapNote();
     return {
-      level: 'high',
-      badge: 'Strong fit',
-      reason: gap === null ? 'Colorless — fits any pair without locking colors.' : `Colorless and ${gap}.`,
+      fit: {
+        level: 'high',
+        badge: 'Strong fit',
+        reason: gap === null ? 'Colorless — fits any pair without locking colors.' : `Colorless and ${gap}.`,
+      },
+      gap,
+      requiresPivot: false,
     };
   }
 
@@ -201,36 +274,158 @@ export function poolFitCue(candidate: GroupingFacts, pool: readonly GroupingFact
   const shared = candidateColors.filter((c) => mainSet.has(c));
 
   if (allInMain) {
-    const gap = gapNote();
     const pairLabel = mainColors.join('');
     return {
-      level: 'high',
-      badge: 'Strong fit',
-      reason: gap === null ? `On-color for your ${pairLabel} pool.` : `On-color (${pairLabel}) and ${gap}.`,
+      fit: {
+        level: 'high',
+        badge: 'Strong fit',
+        reason: gap === null ? `On-color for your ${pairLabel} pool.` : `On-color (${pairLabel}) and ${gap}.`,
+      },
+      gap,
+      requiresPivot: false,
     };
   }
 
   // Player only has 1 main color so far: a single off-color card opens a 2nd color cleanly
   if (mainColors.length === 1 && candidateColors.length === 1) {
     return {
-      level: 'flexible',
-      badge: 'Flexible',
-      reason: `Opens ${formatColorList(candidateColors)} alongside ${formatColorList(mainColors)}.`,
+      fit: {
+        level: 'flexible',
+        badge: 'Flexible',
+        reason: `Opens ${formatColorList(candidateColors)} alongside ${formatColorList(mainColors)}.`,
+      },
+      gap: null,
+      requiresPivot: false,
     };
   }
 
+  const off = candidateColors.filter((c) => !mainSet.has(c));
+  const manaAnalysis = analyzeOffColorManaCost(candidate.manaCost, mainSet);
+  const requiresPivot = manaAnalysis !== null ? manaAnalysis.requiresPivot : off.length >= 2;
+
   if (shared.length > 0) {
-    const off = candidateColors.filter((c) => !mainSet.has(c));
+    if (requiresPivot) {
+      return {
+        fit: {
+          level: 'stretch',
+          badge: 'Pivot',
+          reason: `Shares ${formatColorList(shared)}, but heavy ${formatColorList(off)} cost requires pivoting rather than splashing.`,
+        },
+        gap: null,
+        requiresPivot: true,
+      };
+    }
     return {
-      level: 'flexible',
-      badge: 'Flexible',
-      reason: `Shares ${formatColorList(shared)}; splashes or pivots into ${formatColorList(off)}.`,
+      fit: {
+        level: 'flexible',
+        badge: 'Flexible',
+        reason: `Shares ${formatColorList(shared)}; splashes or pivots into ${formatColorList(off)}.`,
+      },
+      gap: null,
+      requiresPivot: false,
+    };
+  }
+
+  if (requiresPivot) {
+    return {
+      fit: {
+        level: 'stretch',
+        badge: 'Pivot',
+        reason: `Off-color (${formatColorList(candidateColors)}) — heavy off-color cost requires pivoting, not a splash.`,
+      },
+      gap: null,
+      requiresPivot: true,
     };
   }
 
   return {
-    level: 'stretch',
-    badge: 'Pivot / splash',
-    reason: `Off-color (${formatColorList(candidateColors)}) — worth taking for a bomb or pivot.`,
+    fit: {
+      level: 'stretch',
+      badge: 'Pivot / splash',
+      reason: `Off-color (${formatColorList(candidateColors)}) — worth taking for a bomb or pivot.`,
+    },
+    gap: null,
+    requiresPivot: false,
+  };
+}
+
+/**
+ * Evaluates how a candidate pack card fits the player's own drafted pool so far.
+ *
+ * - Never reads bot seats, bot picks, or future packs.
+ * - Stays neutral ("Open") for early picks (fewer than 3 spells or no color with >= 2 picks).
+ * - Highlights curve and creature gaps on-color once the pool develops, while
+ *   explicitly keeping pivots and splashes open.
+ */
+export function poolFitCue(candidate: PoolFitCandidate, pool: readonly GroupingFacts[]): PoolFitCue {
+  return analyzePoolFit(candidate, pool).fit;
+}
+
+/**
+ * Computes a pool-adjusted pick recommendation separately from the card's
+ * unadjusted global format power rating so global bomb ratings stay honest.
+ */
+export function pickRecommendationCue(
+  rating: DraftCardRating | null,
+  candidate: PoolFitCandidate,
+  pool: readonly GroupingFacts[],
+): PickRecommendationCue {
+  const { fit, gap, requiresPivot } = analyzePoolFit(candidate, pool);
+  if (rating === null) {
+    return {
+      score: null,
+      globalValue: null,
+      delta: 0,
+      badge: 'Unranked',
+      tier: 'unranked',
+      fit,
+      reason: 'No global ranking staged for this set — judge by fit with your picks.',
+    };
+  }
+  if (rating.value === null) {
+    return {
+      score: null,
+      globalValue: null,
+      delta: 0,
+      badge: 'Unranked',
+      tier: 'unranked',
+      fit,
+      reason: `Not globally ranked (${rating.source}) — judge by fit with your picks.`,
+    };
+  }
+
+  const globalValue = rating.value;
+  let delta = 0;
+  if (fit.level === 'high') {
+    delta = gap !== null ? 0.55 : 0.4;
+  } else if (fit.level === 'flexible') {
+    delta = 0.15;
+  } else if (fit.level === 'stretch') {
+    delta = requiresPivot ? -0.9 : -0.5;
+  }
+
+  const score = clampRating(globalValue + delta);
+  const globalText = `${globalValue.toFixed(1)}/5`;
+  const recText = `${score.toFixed(1)}/5`;
+
+  let reason: string;
+  if (fit.level === 'neutral') {
+    reason = `${fit.reason} Global ${globalText} leads.`;
+  } else if (fit.level === 'high') {
+    reason = `${fit.reason} Boosted from ${globalText} global to ${recText}.`;
+  } else if (fit.level === 'flexible') {
+    reason = `${fit.reason} Adjusted from ${globalText} global to ${recText}.`;
+  } else {
+    reason = `${fit.reason} Global ${globalText} adjusted to ${recText} for pool fit.`;
+  }
+
+  return {
+    score,
+    globalValue,
+    delta,
+    badge: `Rec ${score.toFixed(1)}`,
+    tier: strengthTier(score),
+    fit,
+    reason,
   };
 }

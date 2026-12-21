@@ -361,6 +361,18 @@ describe('Pareto 31A kernel: Legacy Cube & Commander Precons generalized mechani
       targets: [null],
     });
     res = passUntilEmpty(res);
+    expect(res.state.turn.awaiting).toBe('resolutionChoice');
+    const putFirst = legalActions(res.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('hand:'),
+    );
+    expect(putFirst).toBeDefined();
+    res = apply(res, putFirst!);
+    expect(res.state.turn.awaiting).toBe('resolutionChoice');
+    const putSecond = legalActions(res.state).find(
+      (a) => a.type === 'answerResolutionChoice' && a.option.startsWith('hand:'),
+    );
+    expect(putSecond).toBeDefined();
+    res = passUntilEmpty(apply(res, putSecond!));
     // Started with 0 other cards in hand, drew 3, put 2 back -> 1 card in hand, 3 in library.
     expect(res.state.players[0].hand.length).toBe(1);
     expect(res.state.players[0].library.length).toBe(3);

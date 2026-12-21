@@ -734,6 +734,45 @@ export const pareto39aTriggerEntryFamily = [
     }),
     render(effect, ctx) {
       const self = sourceLabel(effect.sourceNoun, ctx.cardName);
+      const categoryPhrase = (() => {
+        if (effect.subtype !== undefined) return `${effect.subtype} `;
+        switch (effect.cardCategory) {
+          case 'basicLand':
+            return 'basic land ';
+          case 'basicPlains':
+            return 'basic Plains ';
+          case 'plains':
+            return 'Plains ';
+          case 'land':
+            return 'land ';
+          case 'creature':
+            return 'creature ';
+          case 'creatureOrLand':
+            return 'creature or land ';
+          case 'artifactOrLand':
+            return 'artifact or land ';
+          case 'enchantment':
+            return 'enchantment ';
+          case 'permanent':
+            return 'permanent ';
+          case 'auraOrEquipment':
+            return 'Aura or Equipment ';
+          case 'nonland':
+            return 'nonland ';
+          case 'hasXInManaCost':
+            return '{X} ';
+          case 'createsToken':
+            return 'token-creating ';
+          default:
+            return '';
+        }
+      })();
+      const mvSuffix =
+        effect.maxManaValue !== undefined
+          ? ` with mana value ${String(effect.maxManaValue)} or less`
+          : effect.minManaValue !== undefined
+            ? ` with mana value ${String(effect.minManaValue)} or greater`
+            : '';
       if (effect.mode === 'lookRevealOrExileTop') {
         switch (effect.op) {
           case 'lookTopScaledPickOne':
@@ -743,11 +782,11 @@ export const pareto39aTriggerEntryFamily = [
           case 'lookEachOpponentTopExileFaceDown':
             return "Look at the top card of each opponent's library and exile those cards face down.";
           case 'revealTopPutMatchingOntoBattlefield':
-            return `Reveal the top ${numberWord(effect.amount ?? 6)} cards of your library. Put all matching cards from among them onto the battlefield and the rest on the bottom of your library in a random order.`;
+            return `Reveal the top ${numberWord(effect.amount ?? 6)} cards of your library. Put all ${categoryPhrase}cards${mvSuffix} from among them onto the battlefield and the rest on the bottom of your library in a random order.`;
           case 'revealTopPutAllMatchingToHand':
-            return `Reveal the top ${numberWord(effect.amount ?? 7)} cards of your library. Put all matching cards from among them into your hand and the rest on the bottom of your library in a random order.`;
+            return `Reveal the top ${numberWord(effect.amount ?? 7)} cards of your library. Put all ${categoryPhrase}cards${mvSuffix} from among them into your hand and the rest on the bottom of your library in a random order.`;
           case 'lookTopRevealMatchingToHand':
-            return `Look at the top ${numberWord(effect.amount ?? 6)} cards of your library. You may reveal a matching card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.`;
+            return `Look at the top ${numberWord(effect.amount ?? 6)} cards of your library. You may reveal a ${categoryPhrase}card${mvSuffix} from among them and put it into your hand. Put the rest on the bottom of your library in a random order.`;
           case 'revealUntilXPermToBattlefield':
             return 'Reveal cards from the top of your library until you reveal X permanent cards. Put any number of those permanent cards onto the battlefield, then put the rest on the bottom of your library in a random order.';
           case 'revealUntilSubtypeToBattlefield':
@@ -801,7 +840,7 @@ export const pareto39aTriggerEntryFamily = [
           case 'millScaled':
             return `${effect.may === true ? 'You may mill' : 'Mill'} cards equal to the number of lands you control.`;
           default:
-            return `Mill ${numberWord(effect.amount ?? 4)} cards, then you may put a matching card from among them ${effect.destination === 'top' ? 'on top of your library' : 'into your hand'}.`;
+            return `Mill ${numberWord(effect.amount ?? 4)} cards, then you may put a ${categoryPhrase}card${mvSuffix} from among them ${effect.destination === 'top' ? 'on top of your library' : 'into your hand'}.`;
         }
       }
       switch (effect.op) {

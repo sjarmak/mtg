@@ -10,6 +10,7 @@ import { poolTotal } from '../mana-plan';
 import { moveObject, putOnLibrary, tryObject } from '../zones';
 import { staticPlayerRuleApplies } from '../player-rules';
 import type { GameState, PendingResolutionChoice, PendingResolutionEffect } from '../state';
+import type { PendingTrigger } from '../triggers';
 import { withState } from '../trace';
 import type { Trace } from '../trace';
 import { withTurn } from '../turn';
@@ -85,6 +86,8 @@ export function pauseWithChoice(
   prompt: string,
   options: readonly string[],
   payload: PendingResolutionChoice['payload'],
+  revealedOids?: readonly ObjectId[],
+  extraTriggers?: readonly PendingTrigger[],
 ): Trace {
   const pendingResolutionChoice: PendingResolutionChoice = {
     sourceOid: ctx.sourceOid,
@@ -93,8 +96,12 @@ export function pauseWithChoice(
     x: ctx.x,
     objectToGraveyard: ctx.objectToGraveyard,
     tally: ctx.tally(),
-    deferredTriggers: ctx.bankedTriggers(),
+    deferredTriggers:
+      extraTriggers === undefined || extraTriggers.length === 0
+        ? ctx.bankedTriggers()
+        : [...ctx.bankedTriggers(), ...extraTriggers],
     ...(ctx.sourceCard === undefined ? {} : { sourceCard: ctx.sourceCard }),
+    ...(revealedOids === undefined ? {} : { revealedOids }),
     player,
     prompt,
     options,
@@ -177,16 +184,9 @@ export function orderedTypePermutations(): readonly string[] {
   ];
 }
 
-export function executeOrderedTypeSacrifice(
-  trace: Trace,
-  controller: PlayerId,
-  option: string,
-): Trace {
+export function executeOrderedTypeSacrifice(trace: Trace, controller: PlayerId, option: string): Trace {
   const types = option.split(',') as CardKind[];
-  const players: readonly PlayerId[] = [
-    trace.state.turn.active,
-    opponentOf(trace.state.turn.active),
-  ];
+  const players: readonly PlayerId[] = [trace.state.turn.active, opponentOf(trace.state.turn.active)];
   let current = trace;
   for (let t = 0; t < types.length; t += 1) {
     const cardType = types[t]!;
@@ -383,9 +383,7 @@ export const wave18hResolutionChoicePauses = {
   forEachCreatureSacrificeUnlessPayLife: (ctx) => {
     const x = ctx.x ?? 0;
     if (x <= 0) return 'continue';
-    const creatures = ctx.current.state.battlefield.filter((oid) =>
-      isCreatureObject(ctx.current.state, oid),
-    );
+    const creatures = ctx.current.state.battlefield.filter((oid) => isCreatureObject(ctx.current.state, oid));
     if (creatures.length === 0) return 'continue';
     const unpaid: ObjectId[] = [];
     for (const oid of creatures) {
@@ -477,7 +475,14 @@ export function collectContinuation(
   remaining: readonly PendingResolutionEffect[] = pending.remaining,
 ): Pick<
   PendingResolutionChoice,
-  'sourceOid' | 'controller' | 'remaining' | 'x' | 'objectToGraveyard' | 'tally' | 'deferredTriggers' | 'sourceCard'
+  | 'sourceOid'
+  | 'controller'
+  | 'remaining'
+  | 'x'
+  | 'objectToGraveyard'
+  | 'tally'
+  | 'deferredTriggers'
+  | 'sourceCard'
 > {
   return {
     sourceOid: pending.sourceOid,

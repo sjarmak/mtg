@@ -36,7 +36,10 @@ export const revealTopPutCreaturesFamily = [
     }),
     render: (effect, ctx) => {
       const top = COUNT_WORDS[effect.count] ?? String(effect.count);
-      const baseCount = effect.maxCreatures === 1 ? 'a creature card' : `${COUNT_WORDS[effect.maxCreatures] ?? String(effect.maxCreatures)} creature cards`;
+      const baseCount =
+        effect.maxCreatures === 1
+          ? 'a creature card'
+          : `${COUNT_WORDS[effect.maxCreatures] ?? String(effect.maxCreatures)} creature cards`;
       const base = `Reveal the top ${top} cards of your library. You may put ${baseCount} from among them onto the battlefield. Put the rest into your graveyard.`;
       if (effect.insteadIf === undefined) return base;
       const prefix = effect.insteadIf.abilityWord ? `${effect.insteadIf.abilityWord} — ` : '';

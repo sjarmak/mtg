@@ -72,6 +72,14 @@ describe('what a Play section can be played with', () => {
     expect(sources.map((source) => source.stem)).toEqual(['local-commander', 'printed:scd']);
     expect(resolvePlaySource({ source: 'printed:scd' }, sources, null)?.kind).toBe('printed');
     expect(playSources('constructed', withLocal)).toEqual(playSources('constructed', staged));
+
+    const dccNamed = playSources('commander', { ...staged, localCommander: 'Dungeon Crawler Carl' });
+    expect(dccNamed[0]).toEqual({
+      kind: 'kernel',
+      stem: 'local-commander',
+      name: 'Dungeon Crawler Carl',
+      origin: 'custom',
+    });
   });
 
   it('plays generated sets and limited formats that carry constructed decks on Constructed', () => {
@@ -577,6 +585,14 @@ describe('nativeOnly builds (no Forge sources)', () => {
           artUrl: 'sets/scd/art.json',
           commanderTableUrl: 'sets/scd/commander-table.json',
         },
+        {
+          stem: 'commander-precons',
+          name: 'Commander Preconstructed Decks',
+          origin: 'official',
+          code: 'COMMANDER-PRECONS',
+          artUrl: 'sets/commander-precons/art.json',
+          commanderTableUrl: 'sets/commander-precons/commander-table.json',
+        },
       ],
       localCommander: true,
     };
@@ -585,12 +601,20 @@ describe('nativeOnly builds (no Forge sources)', () => {
       'local-commander',
       'commander:xmp',
       'commander:scd',
+      'commander:commander-precons',
       'printed:scd',
     ]);
     const nativeCmd = playSources('commander', { ...withTables, nativeOnly: true });
-    expect(nativeCmd.map((s) => s.stem)).toEqual(['local-commander', 'commander:xmp', 'commander:scd']);
+    expect(nativeCmd.map((s) => s.stem)).toEqual([
+      'local-commander',
+      'commander:xmp',
+      'commander:scd',
+      'commander:commander-precons',
+    ]);
     for (const s of nativeCmd) expect(playSourceEngineLabel(s)).toBe('DSL');
     expect(playSources('constructed', withTables).map((s) => s.stem)).not.toContain('scd');
     expect(playSources('draft', withTables).map((s) => s.stem)).not.toContain('scd');
+    expect(playSources('constructed', withTables).map((s) => s.stem)).not.toContain('commander-precons');
+    expect(playSources('draft', withTables).map((s) => s.stem)).not.toContain('commander-precons');
   });
 });

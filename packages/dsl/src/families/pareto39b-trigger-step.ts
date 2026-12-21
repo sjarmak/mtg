@@ -925,16 +925,47 @@ export const pareto39bTriggerStepFamily = [
         return 'Add {C} for each artifact you control.';
       }
       if (effect.mode === 'delayedStepAction') {
-        if (effect.delayedOp === 'discardAtNextEndStep') {
-          return `Discard ${numberWord(effect.amount ?? 1)} cards at the beginning of the next end step.`;
+        switch (effect.delayedOp) {
+          case 'discardAtNextEndStep':
+            return `Discard ${numberWord(effect.amount ?? 1)} cards at the beginning of the next end step.`;
+          case 'destroySelfAtNextEndStep':
+            return `Destroy ${self} at the beginning of the next end step.`;
+          case 'sacrificeSelfAtNextEndStep':
+            return `Sacrifice ${self} at the beginning of the next end step.`;
+          case 'sacrificeTargetAtNextEndStep':
+            return `Sacrifice ${who} at the beginning of the next end step.`;
+          case 'destroyTargetAtNextEndStep':
+            return `Destroy ${who} at the beginning of the next end step.`;
+          case 'exileAndReturnAtNextEndStep':
+            return `Exile ${who}. Return it to the battlefield under its owner's control at the beginning of the next end step.`;
+          case 'exileXAndReturnAtNextEndStep':
+            return "Exile up to X target creatures. Return them to the battlefield under their owners' control at the beginning of the next end step.";
+          case 'returnSelfToHandAtNextEndStep':
+            return `Return ${self} to its owner's hand at the beginning of the next end step.`;
+          case 'returnSelfFromGyToBfWithCounterAtNextEndStep':
+            return `Return ${self} from your graveyard to the battlefield with a +1/+1 counter on it at the beginning of the next end step.`;
+          case 'gainLifeAndReturnSelfFromGyAtNextEndStep':
+            return `You gain ${amt} life. Return ${self} from your graveyard to your hand at the beginning of the next end step.`;
+          case 'loseLifeAndReturnSelfFromGyAtNextEndStep':
+            return `You lose ${amt} life. Return ${self} from your graveyard to your hand at the beginning of the next end step.`;
+          case 'additionalDamageAtNextUpkeepUnlessPay':
+            return `At the beginning of that player's next upkeep, ${self} deals ${amt} damage to them unless they pay ${effect.manaCost ? formatManaCost(effect.manaCost) : '{2}'}.`;
+          case 'twoAdditionalCombatPhasesUntapAttackers':
+            return 'Untap all attacking creatures. After this phase, there are two additional combat phases.';
+          case 'drawPerDamagedPlayerNextMain':
+            return 'At the beginning of your next main phase, draw a card for each player dealt combat damage this turn.';
+          case 'grantAllCreaturesUpkeepSacUnlessPay':
+            return `Each creature gains "At the beginning of your upkeep, sacrifice this creature unless you pay ${effect.manaCost ? formatManaCost(effect.manaCost) : '{1}'}."`;
+          case 'grantAllEnchantmentsUpkeepSacUnlessPay':
+            return `Each enchantment gains "At the beginning of your upkeep, sacrifice this enchantment unless you pay ${effect.manaCost ? formatManaCost(effect.manaCost) : '{1}'}."`;
+          case 'grantSubtypeUpkeepDamage':
+            return `Each ${effect.subtype ?? 'creature'} deals ${amt} damage to its controller at the beginning of their upkeep.`;
+          case 'grantControlledCreaturesPumpAndUpkeepDamage':
+            return `Creatures you control get +${String(effect.powerDelta ?? 1)}/+${String(effect.toughnessDelta ?? 0)} and deal ${amt} damage to you at the beginning of your upkeep.`;
+          case 'thresholdGrantUpkeepEffect':
+          default:
+            return `Sacrifice ${self} at the beginning of the next end step.`;
         }
-        if (effect.delayedOp === 'destroySelfAtNextEndStep') {
-          return `Destroy ${self} at the beginning of the next end step.`;
-        }
-        if (effect.delayedOp === 'sacrificeSelfAtNextEndStep') {
-          return `Sacrifice ${self} at the beginning of the next end step.`;
-        }
-        return `Apply delayed step action at the beginning of the next end step.`;
       }
       switch (effect.damageLifeOp) {
         case 'winGame':

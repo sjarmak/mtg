@@ -47,7 +47,10 @@ function castCreature(power: number, caster: PlayerId, answer: boolean): GameSta
     ],
     hands: caster === 0 ? [[bear], []] : [[], [bear]],
   }).state;
-  let state = reduce(start, legalActions(start).find((action) => action.type === 'castSpell')!).state;
+  let state = reduce(
+    start,
+    legalActions(start).find((action) => action.type === 'castSpell')!,
+  ).state;
   for (let guard = 0; guard < 20; guard += 1) {
     const decision = pendingDecision(state);
     if (decision === null) break;

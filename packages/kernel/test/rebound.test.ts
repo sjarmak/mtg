@@ -219,8 +219,7 @@ describe('Rebound (CR 702.88)', () => {
     const turnAfter = current.state.turn.number;
     current = passUntil(
       current,
-      (r) =>
-        r.state.turn.number > turnAfter && r.state.turn.active === 0 && r.state.turn.step === 'upkeep',
+      (r) => r.state.turn.number > turnAfter && r.state.turn.active === 0 && r.state.turn.step === 'upkeep',
     );
     expect(current.state.stack).toEqual([]);
   });
@@ -240,7 +239,10 @@ describe('Rebound (CR 702.88)', () => {
 
     current = passUntil(
       current,
-      (r) => r.state.turn.number > game.state.turn.number && r.state.turn.active === 0 && r.state.turn.step === 'upkeep',
+      (r) =>
+        r.state.turn.number > game.state.turn.number &&
+        r.state.turn.active === 0 &&
+        r.state.turn.step === 'upkeep',
     );
     current = apply(current, { type: 'passPriority', player: 0 });
     current = apply(current, { type: 'passPriority', player: 1 });
@@ -284,11 +286,7 @@ describe('Rebound (CR 702.88)', () => {
       step: 'precombatMain',
       active: 0,
       hands: [[reboundPump()], [murder()]],
-      battlefield: [
-        { card: bear(), controller: 0 },
-        ...lands(FOREST, 1, 0),
-        ...lands(SWAMP, 3, 1),
-      ],
+      battlefield: [{ card: bear(), controller: 0 }, ...lands(FOREST, 1, 0), ...lands(SWAMP, 3, 1)],
       libraries: [library(), library()],
     });
     const pumpOid = handOidOf(start.state, 0, "Prey's Vengeance");
@@ -369,11 +367,7 @@ describe('Rebound (CR 702.88)', () => {
       step: 'precombatMain',
       active: 0,
       hands: [[reboundPump()], [murder()]],
-      battlefield: [
-        { card: bear(), controller: 0 },
-        ...lands(FOREST, 1, 0),
-        ...lands(SWAMP, 3, 1),
-      ],
+      battlefield: [{ card: bear(), controller: 0 }, ...lands(FOREST, 1, 0), ...lands(SWAMP, 3, 1)],
       libraries: [library(), library()],
     });
     const pumpOid = handOidOf(start.state, 0, "Prey's Vengeance");
@@ -464,9 +458,7 @@ describe('Rebound (CR 702.88)', () => {
       current,
       targetChoice!.options.find(
         (o) =>
-          o.type === 'chooseSpellTargets' &&
-          o.targets[0]?.kind === 'player' &&
-          o.targets[0].player === 1,
+          o.type === 'chooseSpellTargets' && o.targets[0]?.kind === 'player' && o.targets[0].player === 1,
       )!,
     );
     // Resolve copy + original.

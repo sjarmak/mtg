@@ -33,9 +33,17 @@ function aristocrat(effect: unknown, cost: Record<string, unknown> = { sacrifice
     abilities: [
       {
         kind: 'activated',
-        cost: { mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false }, tapSelf: false, sacrificeSelf: false, ...cost },
+        cost: {
+          mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 0, hasX: false },
+          tapSelf: false,
+          sacrificeSelf: false,
+          ...cost,
+        },
         printedSourceReference: 'thisCreature',
-        effects: [{ kind: 'grantKeywordUntilEndOfTurn', keyword: 'indestructible', target: { kind: 'selfCreature' } }, effect],
+        effects: [
+          { kind: 'grantKeywordUntilEndOfTurn', keyword: 'indestructible', target: { kind: 'selfCreature' } },
+          effect,
+        ],
       },
     ],
   } as unknown as CardInput;
@@ -59,7 +67,9 @@ describe('onlyIfPaidSacrificeHadSubtype', () => {
 
   it('is legal only where one creature is sacrificed to pay', () => {
     expect(violationsOf(aristocrat(counter('Human')))).toEqual([]);
-    expect(violationsOf(aristocrat(counter('Human'), { sacrificeMatching: undefined, sacrificeSelf: true }))).not.toEqual([]);
+    expect(
+      violationsOf(aristocrat(counter('Human'), { sacrificeMatching: undefined, sacrificeSelf: true })),
+    ).not.toEqual([]);
     expect(violationsOf(aristocrat(counter('Human'), { sacrificeMatching: undefined }))).toContainEqual(
       expect.stringContaining('ABILITY_ILLEGAL_ON_CARD_TYPE'),
     );
@@ -88,6 +98,10 @@ describe('onlyIfPaidSacrificeHadSubtype', () => {
     expect(violationsOf(aristocrat(counter('human')))).toContainEqual(
       expect.stringContaining('INVALID_SUBTYPE'),
     );
-    expect(violationsOf(aristocrat(counter('Human', { timing: 'nextEndStep', target: { kind: 'selfPermanent' } })))).not.toEqual([]);
+    expect(
+      violationsOf(
+        aristocrat(counter('Human', { timing: 'nextEndStep', target: { kind: 'selfPermanent' } })),
+      ),
+    ).not.toEqual([]);
   });
 });

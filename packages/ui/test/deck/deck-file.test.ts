@@ -207,7 +207,11 @@ describe('a list somebody typed', () => {
     if ('failed' in back) throw new Error(back.failed);
     expect(spellCount(back.build)).toBe(4);
     expect(back.build.basics).toEqual({ R: 12 });
-    const notes = resolutionNotes(back.resolved.renamed, back.resolved.byName, parsed.document.sideboardCount);
+    const notes = resolutionNotes(
+      back.resolved.renamed,
+      back.resolved.byName,
+      parsed.document.sideboardCount,
+    );
     expect(notes.some((note) => note.includes('Skipped 3 cards from the sideboard'))).toBe(true);
   });
 

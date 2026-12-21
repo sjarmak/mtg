@@ -414,10 +414,10 @@ describe('Wave 18G M15 Limited kernel mechanics', () => {
       player: 0,
       attackers: [{ oid: rhinoOid, defender: 1 }],
     }).state;
-    const blocking = reduce(
-      reduce(attacked, { type: 'passPriority', player: 0 }).state,
-      { type: 'passPriority', player: 1 },
-    ).state;
+    const blocking = reduce(reduce(attacked, { type: 'passPriority', player: 0 }).state, {
+      type: 'passPriority',
+      player: 1,
+    }).state;
     expect(blocking.turn.step).toBe('declareBlockers');
     expect(canBlock(blocking, bears[0]!, rhinoOid)).toBe(true);
     expect(() =>
@@ -507,7 +507,13 @@ describe('Wave 18G M15 Limited kernel mechanics', () => {
       { ...URBORG_LIKE, id: 'p1-ur-0' },
     ];
     const result = playGame(
-      { decks: [{ name: 'A', cards: deck0 }, { name: 'B', cards: deck1 }], seed: 'wave18g-m15-limited-2015' },
+      {
+        decks: [
+          { name: 'A', cards: deck0 },
+          { name: 'B', cards: deck1 },
+        ],
+        seed: 'wave18g-m15-limited-2015',
+      },
       [simpleAgent('A'), simpleAgent('B')],
     );
     expect(result.state.turn.number).toBeGreaterThan(0);

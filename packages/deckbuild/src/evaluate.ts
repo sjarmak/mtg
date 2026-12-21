@@ -66,7 +66,7 @@ import {
   tokenAbilities,
   transformedBackFaceOf,
 } from '@mtg/dsl';
-import type { CardScoreWeights, EffectWeight } from './config';
+import type { CardScoreWeights, EffectWeight, ExternalRatings, ExternalRatingsInput } from './config';
 import type { CurveBucket } from './curve-bucket';
 import { curveBucket } from './curve-bucket';
 import type { DeckContext, SubtypeBody } from './deck-context';
@@ -113,23 +113,139 @@ export interface CardEvaluation {
   readonly isRemoval: boolean;
 }
 
+/** Optional external calibration inputs for `evaluateCard` and `evaluatePool`. */
+export interface EvaluateCardOptions {
+  readonly externalRatings?: ExternalRatingsInput | null;
+}
+
+const EXTERNAL_RATING_BASELINE = 2.4;
+const EXTERNAL_RATING_SLOPE = 1.25;
+const EXTERNAL_RATING_BOMB_THRESHOLD = 3.6;
+const EXTERNAL_RATING_BOMB_EXTRA_SLOPE = 0.75;
+const EXTERNAL_RATING_TRAP_THRESHOLD = 1.0;
+const EXTERNAL_RATING_TRAP_CLIFF = 4.0;
+const EXTERNAL_RATING_TRAP_EXTRA_SLOPE = 1.25;
+
+/**
+ * Normalizes a `Map` or plain record of card-name -> 0-5 Limited ratings into
+ * a trimmed, lowercase-keyed `ReadonlyMap` with ratings clamped to `[0, 5]`.
+ */
+export function normalizeExternalRatings(
+  input: ExternalRatingsInput | null | undefined,
+): ExternalRatings | null {
+  if (input === null || input === undefined) return null;
+  const entries = input instanceof Map ? [...input.entries()] : Object.entries(input);
+  if (entries.length === 0) return null;
+  const normalized = new Map<string, number>();
+  for (const [name, raw] of entries) {
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+    const key = name.trim().toLowerCase();
+    if (key.length === 0) continue;
+    normalized.set(key, Math.max(0, Math.min(5, raw)));
+  }
+  return normalized.size === 0 ? null : normalized;
+}
+
+function lookupExternalRating(card: Card, externalRatings: ExternalRatingsInput): number | undefined {
+  const trimmed = card.name.trim();
+  const lower = trimmed.toLowerCase();
+  const slash = lower.indexOf(' // ');
+  const frontLower = slash > 0 ? lower.slice(0, slash) : undefined;
+  const frontTrimmed = slash > 0 ? trimmed.slice(0, trimmed.indexOf(' // ')) : undefined;
+
+  if (externalRatings instanceof Map) {
+    const direct =
+      externalRatings.get(lower) ??
+      (trimmed === lower ? undefined : externalRatings.get(trimmed)) ??
+      (frontLower === undefined ? undefined : externalRatings.get(frontLower)) ??
+      (frontTrimmed === undefined || frontTrimmed === frontLower
+        ? undefined
+        : externalRatings.get(frontTrimmed));
+    if (direct !== undefined) return direct;
+    for (const [key, value] of externalRatings.entries()) {
+      const normalizedKey = key.trim().toLowerCase();
+      if (normalizedKey === lower || (frontLower !== undefined && normalizedKey === frontLower)) {
+        return value;
+      }
+    }
+    return undefined;
+  }
+
+  const record = externalRatings as Readonly<Record<string, number>>;
+  const direct =
+    record[lower] ??
+    (trimmed === lower ? undefined : record[trimmed]) ??
+    (frontLower === undefined ? undefined : record[frontLower]) ??
+    (frontTrimmed === undefined || frontTrimmed === frontLower ? undefined : record[frontTrimmed]);
+  if (direct !== undefined) return direct;
+  for (const [key, value] of Object.entries(record)) {
+    const normalizedKey = key.trim().toLowerCase();
+    if (normalizedKey === lower || (frontLower !== undefined && normalizedKey === frontLower)) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Converts a calibrated 0-5 Limited rating into an additive score adjustment
+ * centered at a playable Limited baseline (2.4), rewarding solid playables and
+ * format bombs while strongly penalizing unplayable traps (`<= 1.0`).
+ */
+export function externalRatingAdjustment(rating: number): number {
+  if (!Number.isFinite(rating)) return 0;
+  const clamped = Math.max(0, Math.min(5, rating));
+  const linear = EXTERNAL_RATING_SLOPE * (clamped - EXTERNAL_RATING_BASELINE);
+  const bombBonus =
+    clamped > EXTERNAL_RATING_BOMB_THRESHOLD
+      ? EXTERNAL_RATING_BOMB_EXTRA_SLOPE * (clamped - EXTERNAL_RATING_BOMB_THRESHOLD)
+      : 0;
+  const trapPenalty =
+    clamped <= EXTERNAL_RATING_TRAP_THRESHOLD
+      ? -EXTERNAL_RATING_TRAP_CLIFF -
+        EXTERNAL_RATING_TRAP_EXTRA_SLOPE * (EXTERNAL_RATING_TRAP_THRESHOLD - clamped)
+      : 0;
+  return linear + bombBonus + trapPenalty;
+}
+
+/** Applies an `externalRating` component to a non-land card evaluation when rated. */
+export function applyExternalRating(
+  evaluation: CardEvaluation,
+  externalRatings: ExternalRatingsInput | null | undefined,
+): CardEvaluation {
+  if (externalRatings === null || externalRatings === undefined || isLand(evaluation.card)) {
+    return evaluation;
+  }
+  const rating = lookupExternalRating(evaluation.card, externalRatings);
+  if (rating === undefined || !Number.isFinite(rating)) return evaluation;
+  const adjustment = externalRatingAdjustment(rating);
+  if (adjustment === 0) return evaluation;
+  const components: readonly ScoreComponent[] = [
+    ...evaluation.components,
+    { name: 'externalRating', value: adjustment },
+  ];
+  return {
+    ...evaluation,
+    components,
+    score: evaluation.score + adjustment,
+  };
+}
+
 /**
  * Colors a card's own abilities have to be paid in, which its mana cost never
  * mentions.
  *
  * `checkColorIdentity` derives `colors` from the printed cost alone. A
- * noncreature artifact may now print colored pips in its cost, but one whose
- * cost is colorless is still colorless however its abilities are paid for. So
+ * noncreature artifact may not print colored pips in its cost, so
  * "{1}{G}, {T}: Destroy target creature" is printed on a card the DSL calls
- * colorless and the builder offers to all ten pairs. A deck that cannot make
- * green owns that card and never activates it: a blank whose whole text is one
- * line it may not pay for, and one `isRemovalCard` counts as an answer the deck
- * has.
+ * colorless. Without that green pip it is a blank card, so colorless
+ * noncreature artifacts with no standalone colorless function adopt their
+ * activation colors in `cardColors`.
  *
- * Only an activated ability is reachable here, and that is the whole of it. A
- * trigger and a static cost nothing to have, and an equip clause is an
- * activated ability carrying `attach` (`AbilitySchema`), so "Equip {2}{W}" is
- * counted by this same arm rather than needing one of its own.
+ * By contrast, a colored spell (such as a `{3}{R}{G}` creature with an
+ * optional `{W}, {T}` activated ability) is already castable in its own colors
+ * (`castColors`) and must not be locked out of R/G or forced into 3-color
+ * splashes because of an optional off-color activation pip.
  */
 function activationColors(card: Card): readonly Color[] {
   return card.abilities.flatMap((ability) =>
@@ -138,23 +254,45 @@ function activationColors(card: Card): readonly Color[] {
 }
 
 /**
- * Color identity for deck-building purposes.
- *
- * The DSL validators already require `colors` to equal the colors implied by
- * the cost, but the builder consumes cards from generators and files, so it
- * unions both rather than trusting one — an unvalidated card must never slip an
- * off-color spell into a deck. The abilities are unioned in for a stronger
- * reason: what a card costs to *use* is a color the deck has to make, and no
- * validator puts it in `colors`.
- *
- * A land is exempt because the DSL has only basics — `basicLandType` is
- * required and `checkLandColors` refuses a land that declares a color at all.
+ * Required cast colors of a card: declared colors unioned with printed cast pips.
+ * Optional activated ability colors are intentionally excluded.
  */
-export function cardColors(card: Card): readonly Color[] {
+export function castColors(card: Card): readonly Color[] {
   const declared = card.colors;
   if (isLand(card)) return sortColors(declared);
-  return sortColors([...new Set([...declared, ...colorsFromCost(card.manaCost), ...activationColors(card)])]);
+  return sortColors([...new Set([...declared, ...colorsFromCost(card.manaCost)])]);
 }
+
+function hasOffColorActivationCost(card: Card, ability: ActivatedAbility): boolean {
+  const required = cardColors(card);
+  return colorsFromCost(ability.cost.mana).some((color) => !required.includes(color));
+}
+
+/**
+ * Color identity for deck-building playability.
+ *
+ * Uses `castColors(card)` for lands, creatures, colored spells, and colorless
+ * cards with standalone colorless text/abilities. Only colorless noncreature
+ * cards whose sole function comes from colored activated abilities (e.g.
+ * `{2}` artifacts with `{1}{G}: Draw` or `Equip {2}{W}`) inherit those
+ * activation colors so they are not treated as playable in off-color pairs.
+ */
+export function cardColors(card: Card): readonly Color[] {
+  const cast = castColors(card);
+  if (isLand(card) || cast.length > 0 || isCreature(card)) return cast;
+  const hasColorlessFunction =
+    card.effects.length > 0 ||
+    (card.modes?.length ?? 0) > 0 ||
+    (card.keywordAbilities?.length ?? 0) > 0 ||
+    card.abilities.some(
+      (ability) => ability.kind !== 'activated' || colorsFromCost(ability.cost.mana).length === 0,
+    );
+  if (hasColorlessFunction) return cast;
+  return sortColors(activationColors(card));
+}
+
+/** Tiny upside multiplier for optional off-color activated abilities on castable cards. */
+const OFF_COLOR_ACTIVATION_FACTOR = 0.05;
 
 /** Stat contribution of a body, before the cost baseline is subtracted. */
 function statValue(power: number, toughness: number, weights: CardScoreWeights): number {
@@ -2355,6 +2493,25 @@ export const EFFECT_PRICING: EffectPricingTable = {
   pareto39cModalPermanentAndTrigger: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   pareto39cEquipmentAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
   pareto39cEquipmentStaticRule: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  pareto40aTriggerCombatAndCounters: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto40aTriggerCastAndFlow: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto40bActivatedAndBoardControl: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto40bTokenAndSpecialActions: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  pareto40cStaticAndReplacement: { base: 1.0, perUnit: 0.0, magnitude: () => 1 },
+  pareto40cSpellAndTriggerActions: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto41bActivatedAction: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto41bManaAction: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
+  pareto41bTokenAndSpellAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto41aTriggerAttackAndCombat: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto41aTriggerCastAndFlow: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  wave21ArtifactAndImprintAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto42KeywordAndBoardAction: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto42SpellAndRemovalAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto42CreatureAndTriggerAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto43dCounterActivation: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto43dSacrificeAndScaledActivation: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto43dPermanentAndCombatActivation: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
+  pareto43dTokenAndSagaAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
   addActivatedMana: { base: 0.9, perUnit: 0.0, magnitude: () => 1 },
   backupTargetCreature: { base: 0.8, perUnit: 0.5, magnitude: (e) => e.amount },
   kickedDualEntryBonus: { base: 0.7, perUnit: 0.4, magnitude: (e) => e.counters },
@@ -2974,6 +3131,15 @@ export const EFFECT_PRICING: EffectPricingTable = {
   pareto37dClassicRemovalAndBounce: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto37dClassicControlAndTutor: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
   pareto37dClassicPermanentRules: { base: 1.4, perUnit: 0.0, magnitude: () => 1 },
+  wave21CommanderAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  wave22CommanderAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  wave22LegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto43bCommanderWave4Action: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto43aDgmLegacyAction: { base: 1.5, perUnit: 0.0, magnitude: () => 1 },
+  pareto43cTriggerAttackAction: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto43cTriggerCastAction: { base: 1.3, perUnit: 0.0, magnitude: () => 1 },
+  pareto43cTriggerEntersAndDies: { base: 1.2, perUnit: 0.0, magnitude: () => 1 },
+  pareto43cTriggerInteractionAndState: { base: 1.1, perUnit: 0.0, magnitude: () => 1 },
 };
 
 /**
@@ -3413,6 +3579,10 @@ function staticModificationValue(
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'preventAllDamageToSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
       return 0;
     case 'statBonusOfChosenColor':
     case 'eachLegendaryCreatureGetsBonusPerOther':
@@ -4504,7 +4674,13 @@ function entryReplacementValue(
       const priced =
         typeof replacement.count === 'object' && replacement.count.kind === 'timesKicked'
           ? replacement.count.each
-          : typeof replacement.count === 'object' && replacement.count.kind === 'lifeGainedThisTurn'
+          : typeof replacement.count === 'object' &&
+              (replacement.count.kind === 'lifeGainedThisTurn' ||
+                replacement.count.kind === 'manaSpentToCast' ||
+                replacement.count.kind === 'otherRedAndGreenCreaturesYouControl' ||
+                replacement.count.kind === 'greatestControlledCreatures' ||
+                replacement.count.kind === 'graveyardSubtypeCount' ||
+                replacement.count.kind === 'delvedInstantOrSorceryCount')
             ? 1
             : replacement.count;
       const count = assumed(priced, weights, context);
@@ -4559,6 +4735,9 @@ function entryReplacementValue(
     case 'chooseCreatureType':
     case 'revealOpponentHandChooseNonlandName':
     case 'chooseBasicLandType':
+    case 'chooseCardType':
+    case 'imprintExileGraveyardCreature':
+    case 'createTibaltEmblem':
     case 'entersWithCountersEqualToGreatestOtherCreaturePower':
     case 'chooseParity':
     case 'chooseAColor':
@@ -4580,6 +4759,7 @@ function entryReplacementValue(
     case 'chooseSubtypeFromList':
     case 'entersTappedAsCopyOfLand':
     case 'sacrificeTwoUntappedLandsOrGraveyard':
+    case 'becomesDayIfNeither':
       return 0;
     default:
       return assertNever(replacement, 'entryReplacementValue');
@@ -4699,7 +4879,12 @@ function cardAbilitiesValue(card: Card, weights: CardScoreWeights, context: Deck
       return sum;
     }
     if (ability.kind !== 'activated' || isAttachingAbility(ability)) {
-      return sum + abilityValue(ability, weights, context, hostPower);
+      const value = abilityValue(ability, weights, context, hostPower);
+      const factor =
+        ability.kind === 'activated' && hasOffColorActivationCost(card, ability)
+          ? OFF_COLOR_ACTIVATION_FACTOR
+          : 1;
+      return sum + value * factor;
     }
     const effects = ability.effects.reduce((effectSum, effect) => {
       if (effect.kind !== 'targetPlayerGainsControlOfSelfPermanent') {
@@ -4711,7 +4896,8 @@ function cardAbilitiesValue(card: Card, weights: CardScoreWeights, context: Deck
       // can pay and what permanent the payment consumes.
       return effectSum + 2 * liability;
     }, 0);
-    return sum + activatedAbilityValue(ability, effects, weights, context);
+    const factor = hasOffColorActivationCost(card, ability) ? OFF_COLOR_ACTIVATION_FACTOR : 1;
+    return sum + activatedAbilityValue(ability, effects, weights, context) * factor;
   }, 0);
 }
 
@@ -4954,6 +5140,7 @@ export function removalPremiumFor(card: Card, weights: CardScoreWeights): number
   const answering = card.abilities.filter(
     (ability) =>
       hasAbilityEffects(ability) &&
+      !(ability.kind === 'activated' && hasOffColorActivationCost(card, ability)) &&
       ability.effects.some((effect) => isRemovalEffect(effect, weights, sourcePower)),
   );
   if (answering.length === 0) return 0;
@@ -5278,6 +5465,7 @@ export function evaluateCard(
   card: Card,
   weights: CardScoreWeights,
   context?: DeckContext | undefined,
+  options?: EvaluateCardOptions | undefined,
 ): CardEvaluation {
   const manaValue = cardManaValue(card);
   const components: ScoreComponent[] = [];
@@ -5484,7 +5672,7 @@ export function evaluateCard(
   pushIfNonZero(components, 'topEndUnreachable', preReachScore * (reach - 1));
 
   const score = components.reduce((sum, component) => sum + component.value, 0);
-  return {
+  const evaluation: CardEvaluation = {
     card,
     score,
     components,
@@ -5498,6 +5686,7 @@ export function evaluateCard(
     // saturated the deck already is.
     isRemoval: removalPremium > 0 && declined === 0,
   };
+  return applyExternalRating(evaluation, options?.externalRatings);
 }
 
 /**
@@ -5510,8 +5699,16 @@ export interface PoolCard extends CardEvaluation {
 }
 
 /** Scores a whole pool, tagging each card with its pool position. */
-export function evaluatePool(pool: readonly Card[], weights: CardScoreWeights): readonly PoolCard[] {
-  return pool.map((card, poolIndex) => ({ ...evaluateCard(card, weights), poolIndex }));
+export function evaluatePool(
+  pool: readonly Card[],
+  weights: CardScoreWeights,
+  options?: EvaluateCardOptions | undefined,
+): readonly PoolCard[] {
+  const normalized = normalizeExternalRatings(options?.externalRatings);
+  return pool.map((card, poolIndex) => ({
+    ...applyExternalRating(evaluateCard(card, weights), normalized),
+    poolIndex,
+  }));
 }
 
 /** Score descending, then pool position ascending: a total order over pool cards. */

@@ -17,6 +17,7 @@
  * itself, so a set half-way through its art run is self-describing.
  */
 import type { Card as DslCard } from '@mtg/dsl';
+import { hasTransformBackFace, modalBackFaceOf, modalLandFaceOf, transformedBackFaceOf } from '@mtg/dsl';
 import {
   ART_MANIFEST_VERSION,
   ART_MANIFEST_VERSION_SINGLE,
@@ -282,6 +283,7 @@ export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'c
         alt: secondary.alt,
         ...(origin === 'official' ? { origin: 'official' as const } : {}),
       };
+      if (copy === 1) return backArt;
       return {
         src: resolveArtHref(primary.href),
         alt: primary.alt,
@@ -298,6 +300,96 @@ export function artResolver(manifest: ArtManifest | null, origin: SetOrigin = 'c
   };
 }
 
+export function backFaceNamesOf(card: DslCard): readonly string[] {
+  const transformed =
+    hasTransformBackFace(card) || (card.kind === 'battle' && card.backFace !== undefined)
+      ? transformedBackFaceOf(card)
+      : null;
+  const candidates = [transformed, modalLandFaceOf(card), modalBackFaceOf(card)];
+  const names: string[] = [];
+  const front = card.name.trim();
+  for (const candidate of candidates) {
+    const name = candidate?.name.trim();
+    if (name !== undefined && name.length > 0 && name !== front && !names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+export interface ArtMapFallbackOptions {
+  readonly backArtById?: Readonly<Record<string, string>> | null | undefined;
+  readonly backArtByName?: Readonly<Record<string, string>> | null | undefined;
+  readonly frontNameByBackName?: Readonly<Record<string, string>> | null | undefined;
+}
+
+export interface CardArtMaps {
+  readonly artByName: Readonly<Record<string, string>>;
+  readonly backArtByName: Readonly<Record<string, string>>;
+  readonly frontNameByBackName: Readonly<Record<string, string>>;
+}
+
+/**
+ * Builds front-name, back-face-name, and transformed-back-face lookup tables
+ * from a card pool and its `art` / `backArt` id maps for `withArtMapFallback`.
+ */
+export function artMapsFromCards(
+  cards: readonly DslCard[],
+  artMap: Readonly<Record<string, string>> | null | undefined,
+  backArtMap?: Readonly<Record<string, string>> | null,
+): CardArtMaps | null {
+  if ((artMap === null || artMap === undefined) && (backArtMap === null || backArtMap === undefined)) {
+    return null;
+  }
+  const artByName: Record<string, string> = {};
+  const backArtByName: Record<string, string> = {};
+  const frontNameByBackName: Record<string, string> = {};
+  for (const card of cards) {
+    const frontKey = card.name.trim().toLocaleLowerCase();
+    const frontUri = artMap?.[card.id];
+    if (frontUri !== undefined && frontUri.length > 0 && artByName[frontKey] === undefined) {
+      artByName[frontKey] = frontUri;
+    }
+    const backNames = backFaceNamesOf(card);
+    const backUri = backArtMap?.[card.id];
+    if (backUri !== undefined && backUri.length > 0) {
+      if (backArtByName[frontKey] === undefined) backArtByName[frontKey] = backUri;
+      for (const backName of backNames) {
+        const backKey = backName.toLocaleLowerCase();
+        if (backArtByName[backKey] === undefined) backArtByName[backKey] = backUri;
+      }
+    }
+    for (const backName of backNames) {
+      const backKey = backName.toLocaleLowerCase();
+      if (backKey !== frontKey && frontNameByBackName[backKey] === undefined) {
+        frontNameByBackName[backKey] = frontKey;
+      }
+    }
+  }
+  return { artByName, backArtByName, frontNameByBackName };
+}
+
+function stripBackArt(art: CardArt): CardArt {
+  if (art.backArt === undefined) return art;
+  const { backArt: _omitted, ...rest } = art;
+  return rest;
+}
+
+function makeCardArt(href: string, alt: string, origin: SetOrigin, backArt?: CardArt): CardArt {
+  return {
+    src: resolveArtHref(href),
+    alt,
+    ...(origin === 'official' ? { origin: 'official' as const } : {}),
+    ...(backArt === undefined ? {} : { backArt }),
+  };
+}
+
+function pushUniqueUri(map: Map<string, string[]>, key: string, crop: string): void {
+  const existing = map.get(key) ?? [];
+  if (!existing.includes(crop)) existing.push(crop);
+  map.set(key, existing);
+}
+
 /**
  * Wraps an `ArtResolver` so native-constructed cards absent from a partial or
  * missing Limited `art.json` (e.g. SOM's compiled precon cards or M10/M14/DGM)
@@ -310,67 +402,273 @@ export function withNativeInventoryArtFallback(
   origin: SetOrigin = 'official',
 ): ArtResolver {
   if (inventory === null) return base;
-  const byName = new Map<string, string[]>();
+  const frontByName = new Map<string, string[]>();
+  const backByName = new Map<string, string[]>();
+  const transformedByBackName = new Map<
+    string,
+    { readonly front: string[]; readonly back: string[]; readonly frontTitle: string }
+  >();
   for (const format of inventory.formats) {
     for (const deck of format.decks) {
       for (const entry of deck.cards) {
         if (entry.art.status === 'missing') continue;
-        const image =
+        const frontImage =
           entry.art.images.find((candidate) => candidate.face === 0) ??
           entry.art.images.find((candidate) => candidate.face === null) ??
           entry.art.images[0];
-        const crop = image?.uris['art_crop'];
-        if (crop === undefined || crop.length === 0) continue;
-        const key = entry.name.trim().toLocaleLowerCase();
-        const existing = byName.get(key) ?? [];
-        if (!existing.includes(crop)) existing.push(crop);
-        byName.set(key, existing);
+        const frontCrop = frontImage?.uris['art_crop'];
+        const backCrop = entry.art.images.find((candidate) => candidate.face === 1)?.uris['art_crop'];
+        const fullKey = entry.name.trim().toLocaleLowerCase();
+        const parts = entry.name
+          .split(' // ')
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0);
+        const frontTitle = parts[0] ?? entry.name.trim();
+        const frontKey = frontTitle.toLocaleLowerCase();
+        const backTitle = parts.length >= 2 ? parts.slice(1).join(' // ') : undefined;
+        const backKey = backTitle?.toLocaleLowerCase();
+        if (frontCrop !== undefined && frontCrop.length > 0) {
+          pushUniqueUri(frontByName, fullKey, frontCrop);
+          if (frontKey !== fullKey) pushUniqueUri(frontByName, frontKey, frontCrop);
+        }
+        if (backCrop !== undefined && backCrop.length > 0) {
+          pushUniqueUri(backByName, fullKey, backCrop);
+          if (frontKey !== fullKey) pushUniqueUri(backByName, frontKey, backCrop);
+          if (backKey !== undefined && backKey !== frontKey) {
+            pushUniqueUri(backByName, backKey, backCrop);
+            const bucket = transformedByBackName.get(backKey) ?? {
+              front: [],
+              back: [],
+              frontTitle,
+            };
+            if (frontCrop !== undefined && frontCrop.length > 0 && !bucket.front.includes(frontCrop)) {
+              bucket.front.push(frontCrop);
+            }
+            if (!bucket.back.includes(backCrop)) bucket.back.push(backCrop);
+            transformedByBackName.set(backKey, bucket);
+          }
+        }
       }
     }
   }
-  if (byName.size === 0) return base;
+  if (frontByName.size === 0 && backByName.size === 0) return base;
   return (card, copy = 0) => {
     const primary = base(card, copy);
-    if (primary !== null && primary.src.length > 0) return primary;
-    const uris = byName.get(card.name.trim().toLocaleLowerCase());
+    const key = card.name.trim().toLocaleLowerCase();
+    const backNames = backFaceNamesOf(card);
+    const transformed = backNames.length === 0 ? transformedByBackName.get(key) : undefined;
+    if (primary !== null && primary.src.length > 0) {
+      if (copy === 1 && !rotatesIllustrations(card) && primary.backArt !== undefined) {
+        return primary.backArt;
+      }
+      if (primary.backArt === undefined && !rotatesIllustrations(card)) {
+        const extraBackUri =
+          transformed !== undefined
+            ? transformed.front[0]
+            : (backByName.get(key)?.[0] ??
+              backNames.map((name) => backByName.get(name.toLocaleLowerCase())?.[0]).find(Boolean));
+        if (extraBackUri !== undefined && extraBackUri.length > 0) {
+          const backAlt =
+            transformed !== undefined
+              ? `${transformed.frontTitle} illustration`
+              : `${backNames[0] ?? card.name} illustration`;
+          const extraBack = makeCardArt(extraBackUri, backAlt, origin);
+          return copy === 1 ? extraBack : { ...primary, backArt: extraBack };
+        }
+      }
+      return primary;
+    }
+    if (transformed !== undefined) {
+      const flippedPrimary = transformed.back[0];
+      const flippedBack = transformed.front[0];
+      if (copy === 1 && !rotatesIllustrations(card)) {
+        return flippedBack === undefined
+          ? primary
+          : makeCardArt(flippedBack, `${transformed.frontTitle} illustration`, origin);
+      }
+      if (flippedPrimary === undefined || flippedPrimary.length === 0) return primary;
+      const backArt =
+        flippedBack === undefined || flippedBack.length === 0
+          ? undefined
+          : makeCardArt(flippedBack, `${transformed.frontTitle} illustration`, origin);
+      return makeCardArt(flippedPrimary, `${card.name} illustration`, origin, backArt);
+    }
+    const backUri =
+      backByName.get(key)?.[0] ??
+      backNames.map((name) => backByName.get(name.toLocaleLowerCase())?.[0]).find(Boolean);
+    if (copy === 1 && !rotatesIllustrations(card) && backUri !== undefined && backUri.length > 0) {
+      return makeCardArt(backUri, `${backNames[0] ?? card.name} illustration`, origin);
+    }
+    const uris = frontByName.get(key);
     if (uris === undefined || uris.length === 0) return primary;
     const chosen = selectIllustration(card, uris, copy);
     if (chosen === null) return primary;
-    const src = resolveArtHref(chosen);
-    return {
-      src,
-      alt: `${card.name} illustration`,
-      ...(origin === 'official' ? { origin: 'official' as const } : {}),
-    };
+    const backArt =
+      backUri === undefined || backUri.length === 0
+        ? undefined
+        : makeCardArt(backUri, `${backNames[0] ?? card.name} illustration`, origin);
+    return makeCardArt(chosen, `${card.name} illustration`, origin, backArt);
   };
 }
 
 /**
  * Wraps an `ArtResolver` so cards absent from `base` (such as the compiled
- * Momir creature pool) fall back to a card-id (and optional card-name) → art
- * URI map, rewriting Scryfall API URLs to the CDN and honoring localized
- * offline aliases.
+ * Momir creature pool) fall back to card-id and card-name art URI maps
+ * (including transformed/back-face art when supplied), rewriting Scryfall API
+ * URLs to the CDN and honoring localized offline aliases.
  */
 export function withArtMapFallback(
   base: ArtResolver,
   artById: Readonly<Record<string, string>> | null | undefined,
   origin: SetOrigin = 'official',
   artByName?: Readonly<Record<string, string>> | null,
+  options?: ArtMapFallbackOptions,
 ): ArtResolver {
   const hasIdMap = artById !== null && artById !== undefined;
   const hasNameMap = artByName !== null && artByName !== undefined;
-  if (!hasIdMap && !hasNameMap) return base;
+  const backArtById = options?.backArtById ?? null;
+  const backArtByName = options?.backArtByName ?? null;
+  const frontNameByBackName = options?.frontNameByBackName ?? null;
+  const hasBackIdMap = backArtById !== null;
+  const hasBackNameMap = backArtByName !== null;
+  const hasFrontByBack = frontNameByBackName !== null;
+  if (!hasIdMap && !hasNameMap && !hasBackIdMap && !hasBackNameMap) return base;
   return (card, copy = 0) => {
     const primary = base(card, copy);
-    if (primary !== null && primary.src.length > 0) return primary;
-    const raw =
-      (hasIdMap ? artById[card.id] : undefined) ??
-      (hasNameMap ? artByName[card.name.trim().toLocaleLowerCase()] : undefined);
+    const key = card.name.trim().toLocaleLowerCase();
+    const backNames = backFaceNamesOf(card);
+    const mappedFrontName = hasFrontByBack && backNames.length === 0 ? frontNameByBackName[key] : undefined;
+    const isTransformed = mappedFrontName !== undefined && mappedFrontName !== key;
+
+    const lookupUntransformedBackUri = (): string | undefined =>
+      (hasBackIdMap ? backArtById[card.id] : undefined) ??
+      (hasBackNameMap
+        ? (backArtByName[key] ??
+          backNames
+            .map((name) => backArtByName[name.toLocaleLowerCase()])
+            .find((uri): uri is string => uri !== undefined && uri.length > 0))
+        : undefined);
+
+    const lookupTransformedFrontUri = (): string | undefined =>
+      isTransformed
+        ? ((hasIdMap ? artById[card.id] : undefined) ?? (hasNameMap ? artByName[mappedFrontName] : undefined))
+        : undefined;
+
+    const lookupTransformedBackUri = (): string | undefined =>
+      isTransformed
+        ? ((hasBackIdMap ? backArtById[card.id] : undefined) ??
+          (hasBackNameMap ? (backArtByName[key] ?? backArtByName[mappedFrontName]) : undefined))
+        : undefined;
+
+    if (primary !== null && primary.src.length > 0) {
+      if (copy === 1 && !rotatesIllustrations(card) && primary.backArt !== undefined) {
+        return primary.backArt;
+      }
+      if (primary.backArt === undefined && !rotatesIllustrations(card)) {
+        const extraBackUri = isTransformed ? lookupTransformedFrontUri() : lookupUntransformedBackUri();
+        if (extraBackUri !== undefined && extraBackUri.length > 0) {
+          const backAlt = isTransformed
+            ? `${mappedFrontName} illustration`
+            : `${backNames[0] ?? card.name} illustration`;
+          const extraBack = makeCardArt(extraBackUri, backAlt, origin);
+          return copy === 1 ? extraBack : { ...primary, backArt: extraBack };
+        }
+      }
+      return primary;
+    }
+
+    if (isTransformed) {
+      const flippedPrimary = lookupTransformedBackUri();
+      const flippedBack = lookupTransformedFrontUri();
+      if (copy === 1 && !rotatesIllustrations(card)) {
+        return flippedBack === undefined || flippedBack.length === 0
+          ? primary
+          : makeCardArt(flippedBack, `${mappedFrontName} illustration`, origin);
+      }
+      if (flippedPrimary === undefined || flippedPrimary.length === 0) return primary;
+      const backArt =
+        flippedBack === undefined || flippedBack.length === 0
+          ? undefined
+          : makeCardArt(flippedBack, `${mappedFrontName} illustration`, origin);
+      return makeCardArt(flippedPrimary, `${card.name} illustration`, origin, backArt);
+    }
+
+    const backUri = lookupUntransformedBackUri();
+    if (copy === 1 && !rotatesIllustrations(card) && backUri !== undefined && backUri.length > 0) {
+      return makeCardArt(backUri, `${backNames[0] ?? card.name} illustration`, origin);
+    }
+    const raw = (hasIdMap ? artById[card.id] : undefined) ?? (hasNameMap ? artByName[key] : undefined);
     if (raw === undefined || raw.length === 0) return primary;
-    return {
-      src: resolveArtHref(raw),
-      alt: `${card.name} illustration`,
-      ...(origin === 'official' ? { origin: 'official' as const } : {}),
-    };
+    const backArt =
+      backUri === undefined || backUri.length === 0
+        ? undefined
+        : makeCardArt(backUri, `${backNames[0] ?? card.name} illustration`, origin);
+    return makeCardArt(raw, `${card.name} illustration`, origin, backArt);
   };
+}
+
+function isDoubleFacedCard(card: DslCard): boolean {
+  return (
+    hasTransformBackFace(card) ||
+    (card.kind === 'battle' && card.backFace !== undefined) ||
+    modalLandFaceOf(card) !== null ||
+    modalBackFaceOf(card) !== null
+  );
+}
+
+/**
+ * Resolves `card`'s illustration and attaches `backArt` for double-faced cards
+ * when the underlying resolver provides the companion face at copy index `1`
+ * (or via `companionCard`) instead of embedding `backArt` directly.
+ */
+export function resolveCardArt(
+  artFor: ArtResolver | null | undefined,
+  card: DslCard,
+  copy = 0,
+  companionCard?: DslCard,
+): CardArt | null {
+  if (artFor === null || artFor === undefined) return null;
+  const frontArt = artFor(card, copy);
+  const cardKey = card.name.trim().toLocaleLowerCase();
+  const companionIsFrontOfCard =
+    companionCard !== undefined &&
+    backFaceNamesOf(companionCard).some((name) => name.toLocaleLowerCase() === cardKey);
+  if (companionIsFrontOfCard && companionCard !== undefined) {
+    const companionFront = artFor(companionCard, 0);
+    if (frontArt !== null && frontArt.src.length > 0 && frontArt.src !== companionFront?.src) {
+      if (frontArt.backArt !== undefined) return frontArt;
+      if (companionFront !== null && companionFront.src.length > 0) {
+        return { ...frontArt, backArt: stripBackArt(companionFront) };
+      }
+      return frontArt;
+    }
+    const swappedFromIndex = artFor(companionCard, 1);
+    const flippedFront =
+      swappedFromIndex !== null &&
+      swappedFromIndex.src.length > 0 &&
+      swappedFromIndex.src !== companionFront?.src
+        ? stripBackArt(swappedFromIndex)
+        : companionFront?.backArt !== undefined
+          ? stripBackArt(companionFront.backArt)
+          : null;
+    if (flippedFront !== null && flippedFront.src.length > 0) {
+      return companionFront !== null && companionFront.src.length > 0
+        ? { ...flippedFront, backArt: stripBackArt(companionFront) }
+        : flippedFront;
+    }
+  }
+  if (frontArt === null) return null;
+  if (frontArt.backArt !== undefined) return frontArt;
+  if (companionCard !== undefined) {
+    const companionArt = artFor(companionCard, 0);
+    if (companionArt !== null && companionArt.src.length > 0 && companionArt.src !== frontArt.src) {
+      return { ...frontArt, backArt: stripBackArt(companionArt) };
+    }
+  }
+  if (!isDoubleFacedCard(card)) return frontArt;
+  const backArt = artFor(card, 1);
+  if (backArt === null || backArt.src.length === 0 || backArt.src === frontArt.src) {
+    return frontArt;
+  }
+  return { ...frontArt, backArt: stripBackArt(backArt) };
 }

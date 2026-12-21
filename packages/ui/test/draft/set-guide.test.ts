@@ -3,10 +3,11 @@ import { createElement as h } from 'react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { parseCard } from '@mtg/dsl';
 import { DraftPackSurface } from '../../src/routes/draft/DraftPack';
 import type { DraftCardPresentation } from '../../src/routes/draft/DraftPack';
 import { DraftChooser } from '../../src/routes/draft/DraftChooser';
-import { buildSetGuide } from '../../src/routes/draft/set-guide';
+import { buildDslSetGuide, buildSetGuide } from '../../src/routes/draft/set-guide';
 import type { SetGuideCardInput } from '../../src/routes/draft/set-guide';
 
 afterEach(() => {
@@ -144,6 +145,76 @@ describe('buildSetGuide', () => {
     expect(guide.evidenceBadge).toContain('no format ratings staged');
     expect(guide.keyPulls[0]?.value).toBeNull();
     expect(guide.keyPulls[0]?.reason).toContain('Unranked');
+  });
+
+  it('uses power-4-or-greater text for Ferocious instead of capturing Flash reminder text', () => {
+    const cards: readonly SetGuideCardInput[] = [
+      sampleCard({
+        id: 'ktk-1',
+        name: 'Savage Punch',
+        colorIdentity: 'G',
+        manaCost: '{1}{G}',
+        typeLine: 'Sorcery',
+        oracleText:
+          'Target creature gets +2/+2 until end of turn. Ferocious — If you control a creature with power 4 or greater, it gets +2/+2 and fights.',
+      }),
+      sampleCard({
+        id: 'ktk-2',
+        name: 'Temur Sabretooth',
+        colorIdentity: 'G',
+        manaCost: '{2}{G}',
+        typeLine: 'Creature — Bear',
+        oracleText:
+          'Ferocious — If you control a creature with power 4 or greater, you may cast this spell as though it had flash. (You may cast it any time you could cast an instant.)',
+      }),
+    ];
+    const guide = buildSetGuide('Khans of Tarkir', 'KTK', cards);
+    const ferocious = guide.mechanics.find((mech) => mech.name === 'Ferocious');
+    expect(ferocious).toBeDefined();
+    expect(ferocious?.summary).toContain('power 4 or greater');
+    expect(ferocious?.summary).not.toContain('any time you could cast an instant');
+  });
+
+  it('detects 3-color wedge archetypes from DSL cards such as Khans of Tarkir clans', () => {
+    const wedge = (
+      id: string,
+      name: string,
+      colors: readonly ('W' | 'U' | 'B' | 'R' | 'G')[],
+      manaCost: Record<string, number>,
+    ) =>
+      parseCard({
+        id,
+        name,
+        kind: 'creature',
+        rarity: 'uncommon',
+        set: { code: 'KTK', collectorNumber: 1 },
+        manaCost,
+        colors: [...colors],
+        power: 3,
+        toughness: 3,
+      });
+
+    const dslCards = [
+      wedge('abzan-1', 'Abzan Guide', ['W', 'B', 'G'], { generic: 3, W: 1, B: 1, G: 1 }),
+      wedge('abzan-2', 'Siege Rhino', ['W', 'B', 'G'], { generic: 1, W: 1, B: 1, G: 1 }),
+      wedge('jeskai-1', 'Mantis Rider', ['W', 'U', 'R'], { U: 1, R: 1, W: 1 }),
+      wedge('jeskai-2', 'Warden of the Eye', ['W', 'U', 'R'], { generic: 2, U: 1, R: 1, W: 1 }),
+      wedge('sultai-1', 'Sultai Soothsayer', ['U', 'B', 'G'], { generic: 2, B: 1, G: 1, U: 1 }),
+      wedge('sultai-2', 'Rakshasa Vizier', ['U', 'B', 'G'], { generic: 2, B: 1, G: 1, U: 1 }),
+      wedge('mardu-1', 'Crackling Doom', ['W', 'B', 'R'], { R: 1, W: 1, B: 1 }),
+      wedge('mardu-2', 'Ponyback Brigade', ['W', 'B', 'R'], { generic: 3, R: 1, W: 1, B: 1 }),
+      wedge('temur-1', 'Savage Knuckleblade', ['U', 'R', 'G'], { G: 1, U: 1, R: 1 }),
+      wedge('temur-2', 'Bear Companion', ['U', 'R', 'G'], { generic: 2, G: 1, U: 1, R: 1 }),
+    ];
+
+    const guide = buildDslSetGuide('Khans of Tarkir', dslCards);
+
+    expect(guide.sparseNote ?? '').not.toContain('No multicolor signpost pairs');
+    const keys = guide.archetypes.map((arch) => arch.colors);
+    expect(keys).toEqual(expect.arrayContaining(['WBG', 'WUR', 'UBG', 'WBR', 'URG']));
+    const abzan = guide.archetypes.find((arch) => arch.colors === 'WBG');
+    expect(abzan?.label).toContain('Abzan');
+    expect(abzan?.signposts).toContain('Abzan Guide');
   });
 });
 

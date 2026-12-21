@@ -14,7 +14,14 @@ import { applyDamage, gainLife } from '../damage';
 import type { EffectExecution } from '../effects';
 import { canPlayerGainLife } from '../game-rules';
 import { continuousEffectId, type ObjectId, type PlayerId } from '../ids';
-import { characteristicsOf, controllerOf, hasCardType, hasKeyword, isCreatureObject, powerOf } from '../layers';
+import {
+  characteristicsOf,
+  controllerOf,
+  hasCardType,
+  hasKeyword,
+  isCreatureObject,
+  powerOf,
+} from '../layers';
 import { loseLife } from '../life';
 import { addManaToPool } from '../mana';
 import { lookupObject, withObjects } from '../object-table';
@@ -121,7 +128,16 @@ function addIndefiniteLandAnimation(
   subtype: string,
   basePower: number,
   baseToughness: number,
-  keyword?: 'haste' | 'flying' | 'firstStrike' | 'deathtouch' | 'lifelink' | 'menace' | 'reach' | 'trample' | 'vigilance',
+  keyword?:
+    | 'haste'
+    | 'flying'
+    | 'firstStrike'
+    | 'deathtouch'
+    | 'lifelink'
+    | 'menace'
+    | 'reach'
+    | 'trample'
+    | 'vigilance',
 ): Trace {
   const baseTs = trace.state.nextId;
   let nextId = baseTs;
@@ -413,7 +429,13 @@ export const wave20eXlnExecution = {
         }
       }
       if (shared && tryObject(current.state, ctx.sourceOid)?.zone === 'battlefield') {
-        current = placeCounters(current, ctx.sourceOid, 'plusOnePlusOne', effect.counterCount, ctx.controller);
+        current = placeCounters(
+          current,
+          ctx.sourceOid,
+          'plusOnePlusOne',
+          effect.counterCount,
+          ctx.controller,
+        );
       }
       return current;
     },
@@ -573,7 +595,10 @@ export const wave20eXlnExecution = {
       const rest = top.filter((oid) => oid !== chosen);
       if (chosen !== undefined) {
         const chosenObj = tryObject(current.state, chosen);
-        if (chosenObj !== undefined && !(chosenObj.card.kind === 'enchantment' && chosenObj.card.aura !== undefined)) {
+        if (
+          chosenObj !== undefined &&
+          !(chosenObj.card.kind === 'enchantment' && chosenObj.card.aura !== undefined)
+        ) {
           current = emit(current, {
             type: 'spellCast',
             player: ctx.controller,
@@ -614,9 +639,7 @@ export const wave20eXlnExecution = {
         if (obj === undefined) continue;
         const oppLife = current.state.players[opp].life;
         const shouldPay =
-          oppLife > effect.lifePayment + 3 &&
-          obj.card.kind !== 'land' &&
-          cardValueScore(obj.card) >= 4;
+          oppLife > effect.lifePayment + 3 && obj.card.kind !== 'land' && cardValueScore(obj.card) >= 4;
         if (shouldPay) {
           current = loseLife(current, opp, effect.lifePayment);
           current = moveObject(current, oid, 'exile');
@@ -787,7 +810,11 @@ export const wave20eXlnExecution = {
     apply: (effect, ctx) => {
       if (ctx.target?.kind !== 'permanent') return ctx.trace;
       if (tryObject(ctx.trace.state, ctx.target.oid)?.zone !== 'battlefield') return ctx.trace;
-      const hasPw = controlsPlaneswalkerWithSubtype(ctx.trace.state, ctx.controller, effect.planeswalkerSubtype);
+      const hasPw = controlsPlaneswalkerWithSubtype(
+        ctx.trace.state,
+        ctx.controller,
+        effect.planeswalkerSubtype,
+      );
       const power = hasPw ? effect.bonusPower : effect.power;
       const toughness = hasPw ? effect.bonusToughness : effect.toughness;
       const timestamp = ctx.trace.state.nextId;

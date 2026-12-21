@@ -637,6 +637,8 @@ const TARGET_KEYWORD_ABILITY_NAMES: Readonly<Record<KeywordAbility['kind'], stri
   madness: 'madness',
   disturb: 'disturb',
   saddle: 'saddle',
+  dash: 'dash',
+  mutate: 'mutate',
 };
 
 function spellFilterBound(filter: SpellFilter | undefined): string {
@@ -981,6 +983,13 @@ function targetNounPhrase(target: TargetSpec, back: boolean): string {
       ];
       const keywords = abilityNames.length === 0 ? '' : ` with ${joinWithAnd(abilityNames)}`;
       return `${another ? 'another target' : 'target'} exiled card${keywords} you own`;
+    }
+    case 'targetExiledCardWithSource': {
+      const filter = targetFilterOf(target);
+      const abilities = filter?.keywordAbilities;
+      const abilityNames = abilities?.map((ability) => TARGET_KEYWORD_ABILITY_NAMES[ability]) ?? [];
+      const keywords = abilityNames.length === 0 ? '' : ` with ${joinWithAnd(abilityNames)}`;
+      return `${another ? 'another target' : 'target'} exiled card${keywords}`;
     }
     default:
       return assertNever(target.kind, 'targetPhrase');
@@ -2780,7 +2789,13 @@ export function renderEffect(
                 : 'permanent'
             }'s controller.`;
       if (effect.scope === undefined) {
-        return `Destroy ${who(effect.target)}${effect.ifManaValueAtMost === undefined ? '' : ` if it has mana value ${String(effect.ifManaValueAtMost)} or less`}.${effect.noRegenerate === true ? " It can't be regenerated." : ''}${controllerDamage}`;
+        const noRegen =
+          effect.noRegenerate === true
+            ? effect.printedThatCreatureCantBeRegenerated === true
+              ? " That creature can't be regenerated."
+              : " It can't be regenerated."
+            : '';
+        return `Destroy ${who(effect.target)}${effect.ifManaValueAtMost === undefined ? '' : ` if it has mana value ${String(effect.ifManaValueAtMost)} or less`}.${noRegen}${controllerDamage}`;
       }
       if (
         effect.printedYouDontControl === true &&
@@ -3573,7 +3588,9 @@ export function renderEffect(
           return `Add ${amountWord} mana of the chosen color.${suffix}`;
         }
         if (effect.produces.kind === 'exiledCardsColors') {
-          return "Add one mana of any of the exiled cards' colors.";
+          return effect.produces.singular === true
+            ? "Add one mana of any of the exiled card's colors."
+            : "Add one mana of any of the exiled cards' colors.";
         }
         if (effect.produces.kind === 'graveyardColors') {
           return effect.produces.legendaryCreatureOnly === true
@@ -3772,6 +3789,12 @@ export function renderEffect(
             : printedCount(effect.amount);
         if (perUnit?.form === 'X' && isAnyColor(effect.produces))
           return `Add X mana of any one color, where X is ${perUnit.tally}.`;
+        if (
+          isAnyColor(effect.produces) &&
+          effect.amount.kind === 'countMatching' &&
+          effect.amount.printed !== 'forEach'
+        )
+          return `Add X mana of any one color, where X is ${computedPhrase(effect.amount)}.`;
         if (symbols.length === 1 && perUnit?.form === 'forEach')
           return `Add ${symbols[0]} for each ${perUnit.tally}.`;
         return `Add an amount of ${symbols.join(' or ')} ${amountEqualTo(effect.amount)}.`;
@@ -4277,17 +4300,19 @@ export function renderEffect(
       const subject =
         effect.printedSourceReference === 'cardName'
           ? cardName
-          : effect.printedSourceReference === 'cardNameFirstWord'
-            ? cardName.split(/[\s,]/u)[0]!
-            : effect.printedSourceReference === 'thisArtifact'
-              ? 'this artifact'
-              : effect.printedSourceReference === 'thisEquipment'
-                ? 'this Equipment'
-                : effect.printedSourceReference === 'thisEnchantment'
-                  ? 'this enchantment'
-                  : effect.printedSourceReference === 'thisLand'
-                    ? 'this land'
-                    : 'this creature';
+          : effect.printedSourceReference === 'cardNameBeforeComma'
+            ? cardName.split(',')[0]!
+            : effect.printedSourceReference === 'cardNameFirstWord'
+              ? cardName.split(/[\s,]/u)[0]!
+              : effect.printedSourceReference === 'thisArtifact'
+                ? 'this artifact'
+                : effect.printedSourceReference === 'thisEquipment'
+                  ? 'this Equipment'
+                  : effect.printedSourceReference === 'thisEnchantment'
+                    ? 'this enchantment'
+                    : effect.printedSourceReference === 'thisLand'
+                      ? 'this land'
+                      : 'this creature';
       const action =
         effect.untapFirst === true
           ? `untap ${subject}, then transform it.`
@@ -5195,7 +5220,9 @@ function staticSubject(ability: StaticAbility, cardName: string): StaticSubject 
                 ? 'this Vehicle'
                 : ability.printedSubjectReference === 'cardNameBeforeComma'
                   ? cardName.slice(0, Math.max(0, cardName.indexOf(','))) || cardName
-                  : cardName,
+                  : ability.printedSubjectReference === 'cardNameFirstWord'
+                    ? (cardName.split(' ')[0] ?? cardName)
+                    : cardName,
         singular: true,
       };
     case 'creaturesYouControl':
@@ -5296,7 +5323,16 @@ function staticSubject(ability: StaticAbility, cardName: string): StaticSubject 
       return { phrase: 'lands you control', singular: false };
     case 'allCreatures':
       return {
-        phrase: ability.filter?.token === true ? 'creature tokens' : 'creatures',
+        phrase:
+          ability.subtypeChosen === true
+            ? 'creatures of the chosen type'
+            : ability.filter?.token === true
+              ? 'creature tokens'
+              : ability.subtype !== null
+                ? ability.printedSubtypePlural === true
+                  ? `all ${englishPlural(ability.subtype)}`
+                  : `all ${ability.subtype} creatures`
+                : 'creatures',
         singular: false,
       };
     case 'allPermanents':
@@ -5692,6 +5728,26 @@ function modificationPhrase(
       return {
         verb: subject.singular ? 'gets' : 'get',
         object: formatPtDelta(modification.power, modification.toughness),
+      };
+    case 'dynamicSelfStatBonus':
+      return {
+        verb: 'gets',
+        object:
+          modification.basis === 'minusControllerLife'
+            ? '-X/-X, where X is your life total'
+            : modification.basis === 'controlledColors'
+              ? '+1/+1 for each color among permanents you control'
+              : '+1/+1 for each unspent green mana you have',
+      };
+    case 'animateSelfDuringYourTurn':
+      return {
+        verb: 'is',
+        object: `a ${String(modification.power)}/${String(modification.toughness)} ${modification.subtypes.join(' ')} creature with ${joinWithAnd(modification.keywords.map((kw) => GRANTABLE_KEYWORD_PRINT_NAMES[kw]))}${modification.stillPlaneswalker === true ? " that's still a planeswalker" : ''}`,
+      };
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+      return {
+        verb: 'has',
+        object: `the power, toughness, and creature types of the last creature card exiled with it while still ${articleForWord(modification.subtype)} ${modification.subtype}`,
       };
     case 'eachLegendaryCreatureGetsBonusPerOther':
       return {
@@ -7271,6 +7327,8 @@ function replacementSentence(modification: ReplacementStaticModification, source
       return `All damage that would be dealt to you is dealt to ${sourceReference} instead.`;
     case 'exileNoncastNontokenCreatures':
       return "If a nontoken creature would enter and it wasn't cast, exile it instead.";
+    case 'preventAllDamageToSelfDuringYourTurn':
+      return `Prevent all damage that would be dealt to ${sourceReference} during your turn.`;
     default:
       return assertNever(modification, 'replacementSentence');
   }
@@ -7456,7 +7514,7 @@ function combatModificationSentence(
       }
       return `Activated abilities of ${subject.phrase} cost {${String(modification.amount)}} less to activate.${modification.minMana === 1 ? " This effect can't reduce the mana in that cost to less than one mana." : ''}`;
     case 'cantBlockWithPowerAtMost':
-      return `${capitalize(subject.phrase)} can't block creatures with power ${String(modification.maxPower)} or less.`;
+      return `${capitalize(subject.phrase)} can't block creatures with power ${String(modification.maxPower)} ${modification.atLeast === true ? 'or greater' : 'or less'}.`;
     case 'nonbasicLandwalk':
       return `${capitalize(subject.phrase)} ${subject.singular ? 'has' : 'have'} nonbasic landwalk.`;
     case 'cantBeBlockedBySubtypes':
@@ -7555,6 +7613,19 @@ function renderStaticAbility(ability: StaticAbility, cardName: string): string {
         : 'one mana of any color';
     const verb = ability.filter?.anyCounter === true ? 'has' : 'have';
     return `${capitalize(subject.phrase)} ${verb} "{T}: Add ${mana}."`;
+  }
+  if (ability.scope === 'self' && modification.kind === 'animateSelfDuringYourTurn') {
+    const kws = joinWithAnd(modification.keywords.map((kw) => GRANTABLE_KEYWORD_PRINT_NAMES[kw]));
+    return `During your turn, ${cardName} is a ${String(modification.power)}/${String(modification.toughness)} ${modification.subtypes.join(' ')} creature with ${kws}${modification.stillPlaneswalker === true ? " that's still a planeswalker" : ''}.`;
+  }
+  if (ability.scope === 'self' && modification.kind === 'preventAllDamageToSelfDuringYourTurn') {
+    return `Prevent all damage that would be dealt to ${cardName} during your turn.`;
+  }
+  if (
+    ability.scope === 'self' &&
+    modification.kind === 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype'
+  ) {
+    return `As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it. It's still a ${modification.subtype}.`;
   }
   const sentence = isLayeredStaticModification(modification)
     ? modification.kind === 'statBonus' &&
@@ -7908,6 +7979,8 @@ function renderStaticPlayerRule(
       return "Each spell costs {3} more to cast except during its controller's turn.";
     case 'creaturesPowerThreeOrMoreDontUntap':
       return "Creatures with power 3 or greater don't untap during their controllers' untap steps.";
+    case 'allCreaturesDontUntap':
+      return "Creatures don't untap during their controllers' untap steps.";
     case 'creaturesPowerGreaterThanHandCantAttack':
       return "Creatures with power greater than the number of cards in your hand can't attack.";
     case 'untapAtMostTwoPermanentsWhileUntapped':
@@ -7916,6 +7989,12 @@ function renderStaticPlayerRule(
       return 'If you would lose the game, instead exile this creature and your life total becomes equal to your starting life total.';
     case 'unspentManaBecomesColorless':
       return 'If you would lose unspent mana, that mana becomes colorless instead.';
+    case 'unspentGreenManaDoesntEmpty':
+      return "You don't lose unspent green mana as steps and phases end.";
+    case 'midnightOilMaxHandSize':
+      return 'Your maximum hand size is equal to the number of hour counters on this enchantment.';
+    case 'chosenTypeOtherControlledEntersPlusCounter':
+      return 'Each other creature you control of the chosen type enters with an additional +1/+1 counter on it.';
     case 'preventAllDamageToAttackingCreaturesYouControl':
       return 'Prevent all damage that would be dealt to attacking creatures you control.';
     case 'revealFirstDrawEachTurnLandDrawsNonlandDamages': {
@@ -7928,13 +8007,17 @@ function renderStaticPlayerRule(
     case 'instantSorceryCostsLessPerCreatureTarget':
       return 'Each instant and sorcery spell you cast costs {1} less to cast for each creature it targets.';
     case 'castCreatureSpellsFromTopOfLibrary':
-      return "You may cast creature spells from the top of your library. (Do this only any time you could cast that creature spell. You still pay the spell's costs.)";
+      return ability.printedOmitReminder === true
+        ? 'You may cast creature spells from the top of your library.'
+        : "You may cast creature spells from the top of your library. (Do this only any time you could cast that creature spell. You still pay the spell's costs.)";
     case 'playAdditionalLand':
       return ability.players === 'eachPlayer'
         ? 'Each player may play an additional land on each of their turns.'
         : 'You may play an additional land on each of your turns.';
     case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
       return "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.";
+    case 'cantCastSpellsDuringYourTurn':
+      return "Your opponents can't cast spells during your turn.";
     case 'preventAllDamageDuringYourTurn':
       return 'During your turn, prevent all damage that would be dealt to you.';
     case 'playLandsFromTopOfLibrary':
@@ -7981,7 +8064,9 @@ function renderStaticPlayerRule(
     case 'playersHaveNoMaximumHandSize':
       return 'Players have no maximum hand size.';
     case 'creaturesYouControlUntapEachOtherUntapStep':
-      return "Untap each creature you control during each other player's untap step.";
+      return ability.enabledWhile === undefined
+        ? "Untap each creature you control during each other player's untap step."
+        : `As long as ${conditionPhrase(ability.enabledWhile)}, untap all creatures you control during each other player's untap step.`;
     case 'nonlandPermanentsAndSpellsAreEnchantments':
       return 'Nonland permanents you control and permanent spells you control are enchantments in addition to their other types.';
     case 'noncombatDamageToOpponentPlusTwo':
@@ -8033,7 +8118,9 @@ function renderStaticPlayerRule(
     }
     case 'spellsCantBeCountered': {
       const subject = ability.spellFilter === undefined ? 'spells' : spellFilterPhrase(ability.spellFilter);
-      return `${capitalize(subject)} you control can't be countered.`;
+      return ability.players === 'eachPlayer'
+        ? `${capitalize(subject)} can't be countered.`
+        : `${capitalize(subject)} you control can't be countered.`;
     }
     case 'artifactsAndCreaturesEnterTapped':
       return 'Artifacts and creatures your opponents control enter tapped.';
@@ -8198,6 +8285,8 @@ function renderStaticPlayerRule(
       return 'Creature tokens you control get +1/+0 and have lifelink.';
     case 'flashbackCostsYouPayTwoLess':
       return 'Flashback costs you pay cost {2} less.';
+    case 'dashCostsYouPayTwoLess':
+      return 'Dash costs you pay cost {2} less (as long as this creature is on the battlefield).';
     case 'flashbackCostsOpponentsPayTwoMore':
       return 'Flashback costs your opponents pay cost {2} more.';
     case 'cantAttackOrBlockUnlessMaxSpeed': {
@@ -8214,6 +8303,54 @@ function renderStaticPlayerRule(
     }
     case 'lazotepConvertEnterCopyGraveyard':
       return "You may have this creature enter as a copy of any creature card in a graveyard, except it's a 4/4 black Zombie in addition to its other colors and types.";
+    case 'selfCanOnlyAttackAlone':
+      return 'This creature can only attack alone.';
+    case 'noncreatureSpellsCostTwoLess':
+      return 'Noncreature spells you cast cost {2} less to cast.';
+    case 'creatureSpellsPower4OrMoreCostTwoLess':
+      return 'Creature spells you cast with power 4 or greater cost {2} less to cast.';
+    case 'playAnyNumberOfLands':
+      return 'You may play any number of lands on each of your turns.';
+    case 'preventCombatDamageToAttackingArtifactCreatures':
+      return 'Prevent all combat damage that would be dealt to attacking artifact creatures you control.';
+    case 'replaceCreatureTokensWithAngels':
+      return 'If one or more creature tokens would be created under your control, that many 4/4 white Angel creature tokens with flying and vigilance are created instead.';
+    case 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch':
+      return 'Skeletons you control and other Zombies you control get +1/+1 and have deathtouch. (Any amount of damage they deal to a creature is enough to destroy it.)';
+    case 'nontokenCreaturesYouControlHaveRiot':
+      return 'Nontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)';
+    case 'preventAllButOneDamageToOtherDinosaurs':
+      return 'If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage.';
+    case 'controlledCreatureDamageTriggersAdditionalTime':
+      return 'If a creature you control being dealt damage causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.';
+    case 'creaturesYouControlCanBoastTwice':
+      return 'Creatures you control can boast twice during each of your turns rather than once.';
+    case 'treasuresYouControlAddTwoMana':
+      return 'Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."';
+    case 'combatDamageByCreaturesYouControlCantBePrevented':
+      return "Combat damage that would be dealt by creatures you control can't be prevented.";
+    case 'oddManaValueSourcesYouControlDoubleDamage':
+      return 'If a source you control with an odd mana value would deal damage to a permanent or player, it deals double that damage to that permanent or player instead.';
+    case 'youAndCreaturesYouControlHaveProtectionFromChosenCardType':
+      return 'You and creatures you control have protection from the chosen card type.';
+    case 'eminenceOtherDragonSpellsCostOneLess':
+      return `Eminence \u2014 As long as ${cardName ?? 'this creature'} is in the command zone or on the battlefield, other Dragon spells you cast cost {1} less to cast.`;
+    case 'chosenTypeCreatureSpellsCostOneLess':
+      return 'Creature spells you cast of the chosen type cost {1} less to cast.';
+    case 'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore':
+      return 'Spells your opponents cast that target you or a permanent you control cost {2} more to cast.';
+    case 'instantSorceryAndDragonSpellsCantBeCountered':
+      return "Instant, sorcery, and Dragon spells you control can't be countered.";
+    case 'elementalPermanentSpellsFromHandGainEvokeFour':
+      return "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. (If you cast a spell for its evoke cost, it's sacrificed when it enters.)";
+    case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
+      return 'You may cast creature spells of the chosen type from the top of your library.';
+    case 'creatureTokensYouControlHaveTapAddAnyColor':
+      return 'Creature tokens you control have "{T}: Add one mana of any color."';
+    case 'permanentEtbTriggersAdditionalTime':
+      return 'If a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.';
+    case 'chosenNameSpellsYouCastCostTwoLess':
+      return 'Spells with the chosen name you cast cost {2} less to cast.';
     default:
       return assertNever(ability.rule, 'renderStaticPlayerRule');
   }
@@ -8366,6 +8503,16 @@ function renderStaticGameRule(ability: StaticGameRuleAbility, cardName = 'this p
       return 'Red instant and sorcery spells you control have lifelink.';
     case 'exileNontokenCreaturesEnteringWithoutBeingCast':
       return "If a nontoken creature would enter and it wasn't cast, exile it instead.";
+    case 'allNonlandPermanentsAreLegendary':
+      return 'All nonland permanents are legendary.';
+    case 'briberyCountersCantAttackOrBlock':
+      return "Creatures with bribery counters on them can't attack or block.";
+    case 'paintersServantChosenColor':
+      return "All cards that aren't on the battlefield, spells, and permanents are the chosen color in addition to their other colors.";
+    case 'duplicantImprintStats':
+      return "As long as a card exiled with this creature is a creature card, this creature has the power, toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter.";
+    case 'trinisphereMinimumCostThree':
+      return 'As long as this artifact is untapped, each spell that would cost less than three mana to cast costs three mana to cast. (Additional mana in the cost may be paid with any color of mana or colorless mana. For example, a spell that would cost {1}{B} to cast costs {2}{B} to cast instead.)';
     default:
       return assertNever(ability.rule, 'renderStaticGameRule');
   }
@@ -8654,6 +8801,15 @@ function structuredTriggerPhrase(
     if (event.controller === 'opponent') return 'Whenever an opponent becomes the monarch,';
     return 'Whenever a player becomes the monarch,';
   }
+  if (event.kind === 'dayBecomesNightOrNightBecomesDay') {
+    return 'Whenever day becomes night or night becomes day,';
+  }
+  if (event.kind === 'facedDilemma') {
+    return 'Whenever you face a dilemma,';
+  }
+  if (event.kind === 'controlledChosenTypeEntersOrAttacks') {
+    return 'Whenever a creature you control of the chosen type enters or attacks,';
+  }
   if (event.kind === 'ringTemptsYou') {
     if (event.choseOtherThanSelf === true) {
       return 'Whenever the Ring tempts you, if you chose a creature other than {name} as your Ring-bearer,';
@@ -8668,6 +8824,9 @@ function structuredTriggerPhrase(
   }
   if (event.kind === 'selfHasNoCounters') {
     return `When {name} has no ${counterName(event.counter)} counters on it,`;
+  }
+  if (event.kind === 'selfHasCountersAtLeast') {
+    return `When there are ${numberWord(event.count)} or more ${counterName(event.counter)} counters on {name},`;
   }
   if (event.kind === 'cardsExiledFromGraveyard') {
     const owner = event.controller === 'you' ? 'your' : "an opponent's";
@@ -8705,7 +8864,10 @@ function structuredTriggerPhrase(
   }
   if (event.kind === 'cardLeavesGraveyard') {
     const whoGy = event.whose === 'you' ? 'your graveyard' : "an opponent's graveyard";
-    const noun = event.filter.cardTypes?.length === 1 ? `${event.filter.cardTypes[0]} card` : 'card';
+    const noun =
+      event.filter.cardTypes !== undefined && event.filter.cardTypes.length >= 1
+        ? `${event.filter.cardTypes.join(' or ')} card`
+        : 'card';
     return `Whenever ${articleForWord(noun)} ${noun} leaves ${whoGy},`;
   }
   if (event.kind === 'chapter') return `${chapterLabel(event.chapters)} —`;
@@ -9117,6 +9279,7 @@ function structuredTriggerPhrase(
       event.fromLibrary === true ? (controller === 'you' ? ' from your library' : ' from their library') : '';
     const fromOther = event.fromOtherThanHand === true ? ' from anywhere other than your hand' : '';
     const fromGy = event.fromGraveyard === true ? ' from your graveyard' : '';
+    const fromExile = event.fromExile === true ? ' from exile' : '';
     const chosenSuffix = event.subject.chosenCreatureType === true ? ' of the chosen type' : '';
     const multiPrefix =
       event.multicolored === true ? 'multicolored ' : event.colorless === true ? 'colorless ' : '';
@@ -9138,7 +9301,7 @@ function structuredTriggerPhrase(
           : '';
     const noMana = event.noManaSpent === true ? ', if no mana was spent to cast it' : '';
     const artNoun = firstPrefix ? `${firstPrefix}${noun}` : other ? `another ${noun}` : withArticle(noun);
-    return `Whenever ${caster} ${artNoun}${targetSuffix}${fromHand}${fromLib}${fromOther}${fromGy}${during}${noMana},`;
+    return `Whenever ${caster} ${artNoun}${targetSuffix}${fromHand}${fromLib}${fromOther}${fromGy}${fromExile}${during}${noMana},`;
   }
   if (event.kind === 'becomesTarget') {
     const firstTurn = event.firstTimeEachTurn === true ? ' for the first time each turn' : '';
@@ -9146,7 +9309,13 @@ function structuredTriggerPhrase(
       const side = { you: ' you control', opponent: ' an opponent controls', any: '' }[
         event.subject.controller ?? 'any'
       ];
-      const noun = `${permanentChoiceNoun(event.subject.filter, false)}${side}`;
+      const counterSuffix =
+        withCounter !== undefined
+          ? ` with ${withArticle(counterName(withCounter))} counter on it`
+          : anyCounter === true
+            ? ' with a counter on it'
+            : '';
+      const noun = `${permanentChoiceNoun(event.subject.filter, false)}${side}${counterSuffix}`;
       const by = event.byController === 'you' ? 'you control' : 'an opponent controls';
       return `Whenever ${withArticle(noun)} becomes the target of a spell or ability ${by}${firstTurn},`;
     }
@@ -9158,14 +9327,22 @@ function structuredTriggerPhrase(
       : `${withArticle(permanentChoiceNoun(filter, false))}${controller === 'you' ? ' you control' : controller === 'opponent' ? ' an opponent controls' : ''}`;
     const source = event.fromSpellOnly === true ? 'a spell' : 'a spell or ability';
     const byOpp = event.byOpponent === true ? ' an opponent controls' : '';
-    return `${self && !firstTurn ? 'When' : 'Whenever'} ${noun} becomes the target of ${source}${byOpp}${firstTurn},`;
+    const action =
+      event.orSelfAttacks === true ? 'attacks or becomes the target of' : 'becomes the target of';
+    return `${self && !firstTurn ? 'When' : 'Whenever'} ${noun} ${action} ${source}${byOpp}${firstTurn},`;
   }
   if (event.kind === 'tapsForMana') {
+    if (event.sameNameAsLinkedExile === true) {
+      return 'Whenever a land with the same name as the exiled card is tapped for mana,';
+    }
+    if (event.basicOnly === true && event.chosenColorMana === true) {
+      return 'Whenever a basic land is tapped for mana of the chosen color,';
+    }
     const tapper = { you: 'you tap', opponent: 'an opponent taps', any: 'a player taps' }[
       controller ?? 'any'
     ];
-    const noun = permanentChoiceNoun(filter, false);
-    return `Whenever ${tapper} ${withArticle(noun)} for mana,`;
+    const noun = self ? '{name}' : withArticle(permanentChoiceNoun(filter, false));
+    return `Whenever ${tapper} ${noun} for mana,`;
   }
   if (event.kind === 'sacrifices') {
     const actor = { you: 'you sacrifice', opponent: 'an opponent sacrifices', any: 'a player sacrifices' }[
@@ -9178,7 +9355,9 @@ function structuredTriggerPhrase(
     event.kind === 'combatDamageToPlayer'
       ? `${event.orSelfEnters === true ? 'enters or ' : ''}deals ${event.includesNoncombat === true ? '' : 'combat '}damage to ${
           event.recipient === 'opponent'
-            ? 'an opponent'
+            ? event.printedOneOfYourOpponents === true
+              ? 'one of your opponents'
+              : 'an opponent'
             : event.recipient === 'you'
               ? 'you'
               : event.orPlaneswalker === true
@@ -9189,7 +9368,12 @@ function structuredTriggerPhrase(
           enters: 'enters',
           dies: nonCreatureFilter(filter.cardTypes) ? 'is put into a graveyard from the battlefield' : 'dies',
           leaves: 'leaves the battlefield',
-          attacks: event.alone === true ? 'attacks alone' : 'attacks',
+          attacks:
+            event.alone === true
+              ? 'attacks alone'
+              : event.orSelfDies === true
+                ? 'attacks or dies'
+                : 'attacks',
           blocks: 'blocks',
           attacksOrBlocks: 'attacks or blocks',
           becomesBlocked: 'becomes blocked',
@@ -9224,7 +9408,8 @@ function structuredTriggerPhrase(
       : anyCounter === true
         ? ' with a counter on it'
         : '';
-  const noun = `${nontoken ? 'nontoken ' : ''}${permanentChoiceNoun(filter, oneOrMore)}${orSub}${tokenWord}${side}${targetFilterBound(filter)}${counterSuffix}`;
+  const chosenSuffix = event.subject.chosenCreatureType === true ? ' of the chosen type' : '';
+  const noun = `${nontoken ? 'nontoken ' : ''}${permanentChoiceNoun(filter, oneOrMore)}${orSub}${tokenWord}${side}${chosenSuffix}${targetFilterBound(filter)}${counterSuffix}`;
   if (oneOrMore) {
     const pluralVerb =
       verb === 'attacks'
@@ -9362,78 +9547,88 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
                       : ability.condition === 'beginningOfEachPlayersUpkeep' &&
                           ability.triggeringPlayerIsOpponent === true
                         ? "At the beginning of each opponent's upkeep,"
-                        : ability.condition === 'controlledLandSubtypeEnters' &&
-                            ability.landSubtype !== undefined
-                          ? conditionTemplate.replace('a {subtype}', withArticle(ability.landSubtype))
-                          : ability.condition === 'youCastSpell' &&
-                              ability.castFromGraveyardByAnyPlayer === true
-                            ? 'Whenever a player casts a spell from a graveyard,'
-                            : ability.condition === 'youCastSpell' && ability.castFromGraveyard === true
-                              ? 'Whenever you cast a spell from your graveyard,'
-                              : ability.condition === 'youCastSpell' &&
-                                  ability.castOfChosenCreatureType === true
-                                ? 'Whenever you cast a spell of the chosen type,'
-                                : ability.condition === 'opponentDealtDamageByControlledSource' &&
-                                    ability.damageSourceFilter !== undefined
-                                  ? (() => {
-                                      const colors = joinWithOr(
-                                        ability.damageSourceFilter.colors.map((color) => COLOR_WORDS[color]),
-                                      );
-                                      const parts: string[] = [];
-                                      if (ability.damageSourceFilter.instantOrSorcerySpells === true) {
-                                        parts.push(
-                                          `by ${articleForWord(colors)} ${colors} instant or sorcery spell you control`,
-                                        );
-                                      }
-                                      if (ability.damageSourceFilter.planeswalkers === true) {
-                                        parts.push(
-                                          `by ${articleForWord(colors)} ${colors} planeswalker you control`,
-                                        );
-                                      }
-                                      return `Whenever an opponent is dealt damage ${joinWithOr(parts)},`;
-                                    })()
+                        : ability.condition === 'beginningOfEachPlayersUpkeep' &&
+                            ability.triggeringPlayerIsChosenPlayer === true
+                          ? "At the beginning of the chosen player's upkeep,"
+                          : ability.condition === 'controlledLandSubtypeEnters' &&
+                              ability.landSubtype !== undefined
+                            ? conditionTemplate.replace('a {subtype}', withArticle(ability.landSubtype))
+                            : ability.condition === 'youCastSpell' &&
+                                ability.castFromGraveyardByAnyPlayer === true
+                              ? 'Whenever a player casts a spell from a graveyard,'
+                              : ability.condition === 'youCastSpell' && ability.castFromGraveyard === true
+                                ? 'Whenever you cast a spell from your graveyard,'
+                                : ability.condition === 'youCastSpell' &&
+                                    ability.castOfChosenCreatureType === true
+                                  ? 'Whenever you cast a spell of the chosen type,'
                                   : ability.condition === 'youCastSpell' &&
-                                      ability.spellSharesChosenColors === true
-                                    ? "Whenever you cast a spell, if it's at least one of the chosen colors,"
-                                    : ability.condition === 'youCastSpell' && ability.spellIsHistoric === true
-                                      ? 'Whenever you cast a historic spell,'
+                                      ability.castSpellSubtype !== undefined
+                                    ? `Whenever you cast ${withArticle(ability.castSpellSubtype)} spell,`
+                                    : ability.condition === 'opponentDealtDamageByControlledSource' &&
+                                        ability.damageSourceFilter !== undefined
+                                      ? (() => {
+                                          const colors = joinWithOr(
+                                            ability.damageSourceFilter.colors.map(
+                                              (color) => COLOR_WORDS[color],
+                                            ),
+                                          );
+                                          const parts: string[] = [];
+                                          if (ability.damageSourceFilter.instantOrSorcerySpells === true) {
+                                            parts.push(
+                                              `by ${articleForWord(colors)} ${colors} instant or sorcery spell you control`,
+                                            );
+                                          }
+                                          if (ability.damageSourceFilter.planeswalkers === true) {
+                                            parts.push(
+                                              `by ${articleForWord(colors)} ${colors} planeswalker you control`,
+                                            );
+                                          }
+                                          return `Whenever an opponent is dealt damage ${joinWithOr(parts)},`;
+                                        })()
                                       : ability.condition === 'youCastSpell' &&
-                                          ability.spellWasKicked === true
-                                        ? 'Whenever you cast a spell, if that spell was kicked,'
+                                          ability.spellSharesChosenColors === true
+                                        ? "Whenever you cast a spell, if it's at least one of the chosen colors,"
                                         : ability.condition === 'youCastSpell' &&
-                                            ability.spellIsMulticolored === true
-                                          ? 'Whenever you cast a multicolored spell,'
+                                            ability.spellIsHistoric === true
+                                          ? 'Whenever you cast a historic spell,'
                                           : ability.condition === 'youCastSpell' &&
-                                              ability.spellColors !== undefined
-                                            ? `Whenever you cast a spell that's ${joinWithOr(ability.spellColors.map((color) => COLOR_WORDS[color]))},`
-                                            : ability.condition === 'selfDealsCombatDamageToPlayer' &&
-                                                ability.includesNoncombatDamage === true
-                                              ? ability.triggeringPlayerIsOpponent === true
-                                                ? 'Whenever {name} deals damage to an opponent,'
-                                                : 'Whenever {name} deals damage to a player,'
-                                              : ability.condition === 'selfEnters' &&
-                                                  (ability.printedSourceReference === 'thisCreature' ||
-                                                    ability.printedSourceReference ===
-                                                      'cardNameBeforeCommaEnters' ||
-                                                    ability.printedSourceReference === 'thisEnchantment' ||
-                                                    ability.printedSourceReference === 'thisAura' ||
-                                                    ability.printedSourceReference === 'thisArtifact' ||
-                                                    ability.printedSourceReference === 'thisVehicle' ||
-                                                    ability.printedSourceReference === 'thisEquipment' ||
-                                                    ability.printedSourceReference === 'thisSiege' ||
-                                                    ability.printedSourceReference === 'thisLand' ||
-                                                    ability.printedSourceReference === 'thisPermanent' ||
-                                                    ability.printedSourceReference ===
-                                                      'cardNameWithoutAlchemyPrefix' ||
-                                                    ability.effects[0]?.kind ===
-                                                      'animateLandWhileSourceOnBattlefield')
-                                                ? 'When {name} enters,'
-                                                : ability.condition === 'youCastSpell' &&
-                                                    ability.spellIsColorless === true
-                                                  ? 'Whenever you cast a colorless spell,'
-                                                  : bloodthirstGrant === undefined
-                                                    ? conditionTemplate
-                                                    : `Whenever you cast ${withArticle(bloodthirstGrant.subtype)} creature spell,`;
+                                              ability.spellWasKicked === true
+                                            ? 'Whenever you cast a spell, if that spell was kicked,'
+                                            : ability.condition === 'youCastSpell' &&
+                                                ability.spellIsMulticolored === true
+                                              ? 'Whenever you cast a multicolored spell,'
+                                              : ability.condition === 'youCastSpell' &&
+                                                  ability.spellColors !== undefined
+                                                ? `Whenever you cast a spell that's ${joinWithOr(ability.spellColors.map((color) => COLOR_WORDS[color]))},`
+                                                : ability.condition === 'selfDealsCombatDamageToPlayer' &&
+                                                    ability.includesNoncombatDamage === true
+                                                  ? ability.triggeringPlayerIsOpponent === true
+                                                    ? 'Whenever {name} deals damage to an opponent,'
+                                                    : 'Whenever {name} deals damage to a player,'
+                                                  : ability.condition === 'selfEnters' &&
+                                                      (ability.printedSourceReference === 'thisCreature' ||
+                                                        ability.printedSourceReference ===
+                                                          'cardNameBeforeCommaEnters' ||
+                                                        ability.printedSourceReference ===
+                                                          'thisEnchantment' ||
+                                                        ability.printedSourceReference === 'thisAura' ||
+                                                        ability.printedSourceReference === 'thisArtifact' ||
+                                                        ability.printedSourceReference === 'thisVehicle' ||
+                                                        ability.printedSourceReference === 'thisEquipment' ||
+                                                        ability.printedSourceReference === 'thisSiege' ||
+                                                        ability.printedSourceReference === 'thisLand' ||
+                                                        ability.printedSourceReference === 'thisPermanent' ||
+                                                        ability.printedSourceReference ===
+                                                          'cardNameWithoutAlchemyPrefix' ||
+                                                        ability.effects[0]?.kind ===
+                                                          'animateLandWhileSourceOnBattlefield')
+                                                    ? 'When {name} enters,'
+                                                    : ability.condition === 'youCastSpell' &&
+                                                        ability.spellIsColorless === true
+                                                      ? 'Whenever you cast a colorless spell,'
+                                                      : bloodthirstGrant === undefined
+                                                        ? conditionTemplate
+                                                        : `Whenever you cast ${withArticle(bloodthirstGrant.subtype)} creature spell,`;
   const sourceReference =
     ability.printedSourceReference === 'thisCreature'
       ? 'this creature'
@@ -9458,9 +9653,11 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
                         ? cardName.slice(0, Math.max(0, cardName.indexOf(','))) || cardName
                         : ability.printedSourceReference === 'cardNameWithoutAlchemyPrefix'
                           ? cardName.replace(/^A-/u, '')
-                          : ability.event?.kind === 'selfEntersOrYourUpkeep' && sourceKind === 'enchantment'
-                            ? 'this Aura'
-                            : cardName;
+                          : ability.printedSourceReference === 'cardNameFirstWord'
+                            ? (cardName.split(' ')[0] ?? cardName)
+                            : ability.event?.kind === 'selfEntersOrYourUpkeep' && sourceKind === 'enchantment'
+                              ? 'this Aura'
+                              : cardName;
   const transformFaceName =
     ability.condition === 'selfTransformsInto' || ability.condition === 'selfEntersOrTransformsInto'
       ? (ability.transformsIntoName ?? cardName)
@@ -9474,6 +9671,10 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
           .replace('{transformName}', transformFaceName);
   const eventCondition =
     ability.printedWhen === true ? rawEventCondition.replace(/^Whenever /u, 'When ') : rawEventCondition;
+  const conditionWithZone =
+    ability.triggerZone === 'commandOrBattlefield'
+      ? `${eventCondition} if ${sourceReference} is in the command zone or on the battlefield,`
+      : eventCondition;
   const joined = (text: string): string =>
     ability.alsoWhenYouCastColorSpell !== undefined
       ? `${text.replace(/,$/u, '')} and whenever you cast a ${COLOR_WORDS[ability.alsoWhenYouCastColorSpell]} spell,`
@@ -9484,19 +9685,33 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
           : text;
   const condition = joined(
     ability.triggeringPlayerHandAtMost !== undefined
-      ? `${eventCondition} if that player has ${numberWord(ability.triggeringPlayerHandAtMost)} or fewer cards in hand,`
+      ? `${conditionWithZone} if that player has ${numberWord(ability.triggeringPlayerHandAtMost)} or fewer cards in hand,`
       : ability.interveningIf === undefined
-        ? eventCondition
+        ? conditionWithZone
         : ability.interveningIf.kind === 'selfCounterCountBelow' && ability.interveningIf.fewerThan === 1
-          ? `${eventCondition} if ${sourceReference} has no ${counterName(ability.interveningIf.counter)} counters on it,`
+          ? `${conditionWithZone} if ${sourceReference} has no ${counterName(ability.interveningIf.counter)} counters on it,`
           : ability.interveningIf.kind === 'selfIsRenowned' && ability.condition === 'selfAttacks'
-            ? `${eventCondition} if it's renowned,`
+            ? `${conditionWithZone} if it's renowned,`
             : ability.interveningIf.kind === 'hasMaxSpeed'
-              ? `Max speed \u2014 ${eventCondition}`
-              : ability.interveningIf.kind === 'duringYourTurn' && eventCondition.endsWith(',')
-                ? `${eventCondition.slice(0, -1)} during your turn,`
-                : `${eventCondition} if ${conditionClause(ability.interveningIf, cardName)},`,
+              ? `Max speed \u2014 ${conditionWithZone}`
+              : ability.interveningIf.kind === 'duringYourTurn' &&
+                  ability.triggerZone === 'graveyard' &&
+                  ability.effects.some(
+                    (e) => e.kind === 'wave22LegacyAction' && e.mode === 'grantSelfCastFromGraveyardThisTurn',
+                  )
+                ? `${conditionWithZone} if this card is in your graveyard and it's your turn,`
+                : ability.interveningIf.kind === 'duringYourTurn' && conditionWithZone.endsWith(',')
+                  ? `${conditionWithZone.slice(0, -1)} during your turn,`
+                  : `${conditionWithZone} if ${conditionClause(ability.interveningIf, cardName)},`,
   );
+  if (
+    ability.effects.length === 1 &&
+    ability.effects[0]?.kind === 'pareto42CreatureAndTriggerAction' &&
+    ability.effects[0].mode === 'tamiyoThirdDrawTransform'
+  ) {
+    const [sentence = ''] = renderEffectList(ability.effects, cardName, sourceKind);
+    return `When you draw your third card in a turn, ${lowercaseOpening(sentence)}`;
+  }
   const achievement = achievementToken(ability);
   if (achievement !== null && eventCondition.startsWith('Whenever ')) {
     return `The first time ${eventCondition.slice('Whenever '.length)} create ${articleForWord(achievement.name)} ${achievement.name} token.`;
@@ -9623,6 +9838,16 @@ function renderTriggeredAbility(ability: TriggeredAbility, cardName: string, sou
   }
   if (isExtortAbility(ability)) {
     return 'Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)';
+  }
+  if (
+    ability.condition === 'structured' &&
+    ability.event?.kind === 'tapsForMana' &&
+    ability.event.basicOnly === true &&
+    ability.event.chosenColorMana === true &&
+    ability.effects.length === 1 &&
+    wave17eFirstEffect?.kind === 'addManaOfChosenColor'
+  ) {
+    return `${condition} its controller adds an additional one mana of that color.`;
   }
   if (
     ability.condition === 'structured' &&
@@ -10166,6 +10391,9 @@ function activationCostText(
   if (cost.exileSelf) {
     parts.push(activationZone === 'graveyard' ? 'Exile this card from your graveyard' : `Exile ${cardName}`);
   }
+  if (cost.returnSelfToOwnerHand === true) {
+    parts.push(`Return ${cardName} to its owner's hand`);
+  }
   if (cost.exileControlledInstantOrSorcerySpell === true) {
     parts.push('Exile an instant or sorcery spell you control');
   }
@@ -10186,6 +10414,7 @@ function activationCostText(
   }
   if (cost.discardMatching !== undefined) parts.push('Discard two nonland cards with the same name');
   if (cost.discardCardWithManaValueX === true) parts.push('Discard a card with mana value X');
+  if (cost.discardX === true) parts.push('Discard X cards');
   if (cost.millSelf !== undefined) {
     parts.push(cost.millSelf === 1 ? 'Mill a card' : `Mill ${numberWord(cost.millSelf)} cards`);
   }
@@ -10496,7 +10725,9 @@ function renderActivatedAbility(
         ? `for each ${filteredCountNoun(reduction.forEach, false)}${filteredCountLocation(reduction.forEach)}`
         : reduction.ifTargetsColorlessCreature === true
           ? 'if it targets a colorless creature'
-          : `if ${conditionClause(reduction.condition!)}`;
+          : reduction.ifTargetsTwoCreaturesYouControl === true
+            ? 'if it targets two creatures you control'
+            : `if ${conditionClause(reduction.condition!)}`;
     const clause = `This ability costs {${String(reduction.amount)}} less to activate ${tail}.`;
     const reminderStart = body.lastIndexOf(' (');
     body =
@@ -11191,8 +11422,26 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
     return [plainRow(`${sourceReference} enters tapped unless ${clause}.`)];
   }
   if (replacement.kind === 'entersWithCounters') {
+    if (
+      'printedFading' in replacement &&
+      replacement.printedFading !== undefined &&
+      typeof replacement.count === 'number'
+    ) {
+      const rem =
+        replacement.printedFading === 'none'
+          ? ''
+          : ` (This ${replacement.printedFading} enters with ${numberWord(replacement.count)} fade counters on it. At the beginning of your upkeep, remove a fade counter from it. If you can't, sacrifice it.)`;
+      return [plainRow(`Fading ${String(replacement.count)}${rem}`)];
+    }
     if (replacement.onlyIfOpponentDealtDamageThisTurn === true) return [];
     if (typeof replacement.count !== 'number') {
+      if (replacement.count.kind === 'delvedInstantOrSorceryCount') {
+        return [
+          plainRow(
+            `${sourceReference} enters with a +1/+1 counter on it for each instant and sorcery card exiled with it.`,
+          ),
+        ];
+      }
       if (replacement.count.kind === 'countZoneCards') {
         const types = replacement.count.cardTypes.join(' or ');
         const zone = replacement.count.whose === 'each' ? 'all graveyards' : 'your graveyard';
@@ -11224,7 +11473,26 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
             : sourceReference;
         return [
           plainRow(
-            `${self} enters with ${counterPhrase(replacement.counter, 1)} on it for each creature that died this turn.`,
+            replacement.count.printedEqualTo === true
+              ? `${self} enters with a number of ${counterName(replacement.counter)} counters on it equal to the number of creatures that died this turn.`
+              : `${self} enters with ${counterPhrase(replacement.counter, 1)} on it for each creature that died this turn.`,
+          ),
+        ];
+      }
+      if (replacement.count.kind === 'colorsOfManaSpentToCast') {
+        if (replacement.count.printedSunburst === 'none') {
+          return [plainRow('Sunburst')];
+        }
+        if (replacement.count.printedSunburst === 'creature') {
+          return [
+            plainRow(
+              'Sunburst (This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.)',
+            ),
+          ];
+        }
+        return [
+          plainRow(
+            'Sunburst (This permanent enters with a charge counter on it for each color of mana spent to cast it.)',
           ),
         ];
       }
@@ -11235,10 +11503,38 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
           ),
         ];
       }
+      if (replacement.count.kind === 'manaSpentToCast') {
+        return [
+          plainRow(
+            `${sourceReference} enters with a number of ${counterName(replacement.counter)} counters on it equal to the amount of mana spent to cast it.`,
+          ),
+        ];
+      }
+      if (replacement.count.kind === 'otherRedAndGreenCreaturesYouControl') {
+        return [
+          plainRow(
+            `${sourceReference} enters with ${counterPhrase(replacement.counter, 1)} on it for each other red creature you control and ${counterPhrase(replacement.counter, 1)} on it for each other green creature you control.`,
+          ),
+        ];
+      }
+      if (replacement.count.kind === 'greatestControlledCreatures') {
+        return [
+          plainRow(
+            `${sourceReference} enters with a number of ${counterName(replacement.counter)} counters on it equal to the greatest number of creatures a player controls.`,
+          ),
+        ];
+      }
       if (replacement.count.kind === 'controllerLifeTotal') {
         return [
           plainRow(
             `${sourceReference} enters with X ${counterName(replacement.counter)} counters on it, where X is your life total.`,
+          ),
+        ];
+      }
+      if (replacement.count.kind === 'graveyardSubtypeCount') {
+        return [
+          plainRow(
+            `${sourceReference} enters with ${counterPhrase(replacement.counter, 1)} on it for each ${replacement.count.subtype} card in your graveyard.`,
           ),
         ];
       }
@@ -11305,11 +11601,17 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
         : replacement.controller === 'opponent'
           ? ' an opponent controls'
           : ' on the battlefield';
-    const kindPhrase = replacement.artifactOrCreature === true ? 'artifact or creature' : 'creature';
+    const kindPhrase =
+      replacement.artifactOnly === true
+        ? 'artifact'
+        : replacement.artifactOrCreature === true
+          ? 'artifact or creature'
+          : 'creature';
+    const selfNoun = replacement.artifactOnly === true ? 'this artifact' : 'this creature';
     const copyClause =
       replacement.anyNonlandPermanent === true
         ? 'You may have this creature enter as a copy of any nonland permanent on the battlefield'
-        : `You may have this creature enter as a copy of ${replacement.controller === undefined ? 'any' : 'a'} ${filterAdjective}${kindPhrase}${controllerPhrase}`;
+        : `You may have ${selfNoun} enter as a copy of ${replacement.controller === undefined ? 'any' : 'a'} ${filterAdjective}${kindPhrase}${controllerPhrase}`;
     const { except } = replacement;
     if (replacement.embalmCopyException === true) {
       return [
@@ -11325,7 +11627,7 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
       except.addSubtypes === undefined
         ? []
         : [
-            `it's ${articleForWord(except.addSubtypes[0]!)} ${joinWithAnd(except.addSubtypes)} in addition to its other types`,
+            `it's ${articleForWord(except.addSubtypes[0]!)} ${except.printedSpaceJoinedSubtypes === true ? except.addSubtypes.join(' ') : joinWithAnd(except.addSubtypes)} in addition to its other types`,
           ];
     const grantedAbilities = [
       ...(except.addTriggeredAbilities ?? []).map(
@@ -11371,7 +11673,11 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
     return [plainRow(`As this creature enters, it becomes your choice of ${choices}.${defenderReminder}`)];
   }
   if (replacement.kind === 'choosePlayer') {
-    return [plainRow(`As ${loweredReference} enters, choose a player.`)];
+    return [
+      plainRow(
+        `As ${loweredReference} enters, ${replacement.opponentOnly === true ? 'choose an opponent' : 'choose a player'}.`,
+      ),
+    ];
   }
   if (replacement.kind === 'chooseColor') {
     return [plainRow(`As ${loweredReference} enters, choose a color.`)];
@@ -11415,6 +11721,22 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
   if (replacement.kind === 'chooseBasicLandType') {
     return [plainRow(`As ${loweredReference} enters, choose a basic land type.`)];
   }
+  if (replacement.kind === 'chooseCardType') {
+    return [plainRow(`As ${loweredReference} enters, choose a card type.`)];
+  }
+  if (replacement.kind === 'imprintExileGraveyardCreature') {
+    const ref =
+      card.kind === 'artifact' && card.subtypes.includes('Vehicle') ? 'this Vehicle' : loweredReference;
+    return [plainRow(`Imprint \u2014 As ${ref} enters, exile a creature card from a graveyard.`)];
+  }
+  if (replacement.kind === 'createTibaltEmblem') {
+    const shortName = card.name.split(',')[0] ?? card.name;
+    return [
+      plainRow(
+        `As ${shortName} enters, you get an emblem with "You may play cards exiled with ${card.name}, and you may spend mana as though it were mana of any color to cast those spells."`,
+      ),
+    ];
+  }
   if (replacement.kind === 'entersWithCountersEqualToGreatestOtherCreaturePower') {
     return [
       plainRow(
@@ -11425,6 +11747,9 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
   if (replacement.kind === 'chooseParity') {
     return [plainRow(`As ${loweredReference} enters, choose odd or even. (Zero is even.)`)];
   }
+  if (replacement.kind === 'becomesDayIfNeither') {
+    return [plainRow(`If it's neither day nor night, it becomes day as ${loweredReference} enters.`)];
+  }
   if (replacement.kind === 'exileAnyNumberFromGraveyard') {
     const noun =
       replacement.filter.cardTypes?.length === 1 ? `${replacement.filter.cardTypes[0]} cards` : 'cards';
@@ -11434,16 +11759,25 @@ function entryReplacementRows(card: Card): readonly OracleRow[] {
     if ('lookAtOpponentHand' in replacement && replacement.lookAtOpponentHand === true) {
       return [plainRow("As this artifact enters, look at an opponent's hand, then choose any card name.")];
     }
+    const noncreature = 'noncreature' in replacement && replacement.noncreature === true;
     const nonland =
       ('nonlandOnly' in replacement && replacement.nonlandOnly === true) ||
       ('nonland' in replacement && replacement.nonland === true);
+    const qualifier =
+      noncreature && nonland
+        ? 'noncreature, nonland '
+        : noncreature
+          ? 'noncreature '
+          : nonland
+            ? 'nonland '
+            : '';
     const subject =
       card.kind === 'artifact'
         ? 'this artifact'
         : card.kind === 'enchantment'
           ? 'this enchantment'
           : 'this creature';
-    return [plainRow(`As ${subject} enters, choose a ${nonland ? 'nonland ' : ''}card name.`)];
+    return [plainRow(`As ${subject} enters, choose a ${qualifier}card name.`)];
   }
   const types = replacement.landTypes.map((type) => `${articleForWord(type)} ${type}`);
   return [plainRow(`${sourceReference} enters tapped unless you control ${types.join(' or ')}.`)];
@@ -11574,7 +11908,11 @@ function castingRuleRows(card: Card): readonly OracleRow[] {
   }
   if (isCastable(card) && card.selfCostReduction !== undefined) {
     const self = card.selfCostReduction;
-    if (self.devotion !== undefined) {
+    if (self.undaunted === true) {
+      const rem =
+        self.printedReminder === true ? ' (This spell costs {1} less to cast for each opponent.)' : '';
+      rows.push(plainRow(`Undaunted${rem}`));
+    } else if (self.devotion !== undefined) {
       const word = COLOR_WORDS[self.devotion];
       const rem =
         self.printedReminder === true
@@ -11594,15 +11932,19 @@ function castingRuleRows(card: Card): readonly OracleRow[] {
           ? `for each ${filteredCountNoun(self.forEach, false)}${filteredCountLocation(self.forEach)}`
           : self.forEachDiscardedThisTurn === true
             ? "for each card you've cycled or discarded this turn"
-            : self.forEachAttackingCreature === true
-              ? 'for each attacking creature you control'
-              : self.forEachAttackingCreatureAny === true
-                ? 'for each attacking creature'
-                : self.ifTargetsControlledSubtype !== undefined
-                  ? `if it targets ${articleForWord(self.ifTargetsControlledSubtype)} ${self.ifTargetsControlledSubtype} you control`
-                  : self.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined
-                    ? `if it targets a spell or ability that targets a creature you control with power ${String(self.targetsSpellOrAbilityTargetingControlledCreatureMinPower)} or greater`
-                    : `if ${conditionClause(self.condition!)}`;
+            : self.forEachCardTypeInYourGraveyard === true
+              ? 'for each card type among cards in your graveyard'
+              : self.forEachAttackingCreature === true
+                ? 'for each attacking creature you control'
+                : self.forEachAttackingCreatureAny === true
+                  ? 'for each attacking creature'
+                  : self.ifTargetsControlledSubtype !== undefined
+                    ? `if it targets ${articleForWord(self.ifTargetsControlledSubtype)} ${self.ifTargetsControlledSubtype} you control`
+                    : self.ifTargetsTapped !== undefined
+                      ? `if it targets a tapped ${self.ifTargetsTapped}`
+                      : self.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined
+                        ? `if it targets a spell or ability that targets a creature you control with power ${String(self.targetsSpellOrAbilityTargetingControlledCreatureMinPower)} or greater`
+                        : `if ${conditionClause(self.condition!)}`;
       rows.push(
         plainRow(
           `${self.abilityWord === undefined ? '' : `${self.abilityWord} — `}This spell costs ${costSymbol} less to cast ${tail}.`,
@@ -11810,6 +12152,25 @@ function additionalCostRows(card: Card): readonly OracleRow[] {
       ),
     ];
   }
+  if ('optionalExileFromGraveyardForManaReduction' in card.additionalCost) {
+    const { filter, reductionPerExiled } = card.additionalCost.optionalExileFromGraveyardForManaReduction;
+    const baseNoun = scopeNoun(filter, true);
+    const plural = (baseNoun.endsWith('s') ? baseNoun : `${baseNoun}s`)
+      .replace(/cardss$/u, 'cards')
+      .replace(/creatures$/u, 'creature cards');
+    return [
+      plainRow(
+        `As an additional cost to cast this spell, you may exile any number of ${plural} from your graveyard. This spell costs {${String(reductionPerExiled)}} less to cast for each card exiled this way.`,
+      ),
+    ];
+  }
+  if ('optionalRevealFromHand' in card.additionalCost) {
+    return [
+      plainRow(
+        `As an additional cost to cast this spell, you may reveal ${cardFilterPhrase(card.additionalCost.optionalRevealFromHand)} from your hand.`,
+      ),
+    ];
+  }
   const payment =
     'sacrificeMatching' in card.additionalCost
       ? sacrificeMatchingText(card.additionalCost.sacrificeMatching)
@@ -11835,7 +12196,9 @@ function additionalCostRows(card: Card): readonly OracleRow[] {
                           ? 'Pay X life'
                           : 'exileFromGraveyard' in card.additionalCost
                             ? exileFromGraveyardCostText(card.additionalCost.exileFromGraveyard)
-                            : 'Discard a card';
+                            : 'discardOrPayLife' in card.additionalCost
+                              ? `discard ${card.additionalCost.discardOrPayLife.discard === 1 ? 'a card' : `${numberWord(card.additionalCost.discardOrPayLife.discard)} cards`} or pay ${String(card.additionalCost.discardOrPayLife.life)} life`
+                              : 'Discard a card';
   return [plainRow(`As an additional cost to cast this spell, ${asClause(payment, card.name)}.`)];
 }
 
@@ -12085,6 +12448,27 @@ function abilityRows(card: Card): readonly OracleRow[] {
         ),
       );
     }
+    if (isSagaCard(card)) {
+      if (card.sagaChapters !== undefined) {
+        const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'] as const;
+        const maxChapter = Math.max(...card.sagaChapters.flatMap((chapter) => chapter.chapters));
+        if (card.printedSagaReminder === true) {
+          rows.push(
+            plainRow(
+              `(As this Saga enters and after your draw step, add a lore counter. Sacrifice after ${ROMAN[maxChapter] ?? String(maxChapter)}.)`,
+            ),
+          );
+        }
+        for (const chapter of card.sagaChapters) {
+          const numerals = chapter.chapters.map((n) => ROMAN[n] ?? String(n)).join(', ');
+          const body = renderEffectList(chapter.effects, 'this Saga', 'enchantment').join(' ');
+          rows.push(plainRow(`${numerals} \u2014 ${body}`));
+        }
+      } else {
+        const finalChapter = sagaFinalChapter(card.abilities);
+        if (finalChapter !== null) rows.push(plainRow(sagaReminderText(finalChapter, false)));
+      }
+    }
     for (const ability of card.abilities) {
       if (isExaltedAbility(ability)) rows.push(printedKeywordRow(card, 'Exalted'));
       else if (ability.kind !== 'activated') rows.push(abilityRow(ability, card.name, card.kind));
@@ -12139,13 +12523,49 @@ function abilityRows(card: Card): readonly OracleRow[] {
       );
     }
   }
+  if (card.kind === 'creature' && card.companion !== undefined) {
+    const text =
+      card.companion.rule === 'atLeastTwentyExtraCards'
+        ? 'Companion \u2014 Your starting deck contains at least twenty cards more than the minimum deck size.'
+        : card.companion.rule === 'oddManaValuesAndLandsOnly'
+          ? 'Companion \u2014 Your starting deck contains only cards with odd mana values and land cards.'
+          : 'Companion \u2014 No card in your starting deck has more than one of the same mana symbol in its mana cost.';
+    const rem =
+      card.companion.printedReminder === true
+        ? ' (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)'
+        : '';
+    rows.push(plainRow(`${text}${rem}`));
+  }
+  if (card.kind === 'creature' && card.cantSpendManaToCast === true) {
+    rows.push(plainRow("You can't spend mana to cast this spell."));
+  }
+  if (card.kind === 'enchantment' && card.flashUnlessCleanupSacrifice === true) {
+    rows.push(
+      plainRow(
+        "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.",
+      ),
+    );
+  }
   if (card.kind === 'creature' && card.spendOnlyCreatureMana === true)
     rows.push(plainRow('Spend only mana produced by creatures to cast this spell.'));
   if (card.devoid === true) rows.push(plainRow('Devoid (This card has no color.)'));
   if (card.kind !== 'battle' && card.xSpendColor !== undefined)
     rows.push(plainRow(`Spend only ${COLOR_WORDS[card.xSpendColor]} mana on X.`));
-  if (card.convoke === true) rows.push(printedKeywordRow(card, 'Convoke'));
-  if (card.delve === true) rows.push(printedKeywordRow(card, 'Delve'));
+  if (
+    card.kind === 'creature' &&
+    card.cantSpendManaToCast === true &&
+    card.convoke === true &&
+    card.delve === true
+  ) {
+    rows.push(
+      plainRow(
+        "Convoke, delve (Each creature you tap while casting this spell pays for {1} or one mana of that creature's color. Each card you exile from your graveyard pays for {1}.)",
+      ),
+    );
+  } else {
+    if (card.convoke === true) rows.push(printedKeywordRow(card, 'Convoke'));
+    if (card.delve === true) rows.push(printedKeywordRow(card, 'Delve'));
+  }
   if (card.improvise === true) rows.push(printedKeywordRow(card, 'Improvise'));
   if (card.bargain === true) {
     rows.push(
@@ -12295,6 +12715,7 @@ function abilityRows(card: Card): readonly OracleRow[] {
       ability.kind === 'madness' ||
       ability.kind === 'disturb' ||
       ability.kind === 'saddle' ||
+      ability.kind === 'dash' ||
       ability.kind === 'morph') &&
     ability.printedLast === true &&
     !isSpellHauntKeyword(ability);
@@ -12421,6 +12842,17 @@ function abilityRows(card: Card): readonly OracleRow[] {
   }
   const mergedStatics = mergedStaticRuns(card.abilities, card.name);
   for (const ability of card.abilities) {
+    if (
+      ability.kind === 'triggered' &&
+      ability.condition === 'beginningOfYourUpkeep' &&
+      ability.effects.length === 1 &&
+      ability.effects[0]?.kind === 'fadingUpkeep' &&
+      'entryReplacement' in card &&
+      card.entryReplacement?.kind === 'entersWithCounters' &&
+      card.entryReplacement.printedFading !== undefined
+    ) {
+      continue;
+    }
     const prior = card.abilities[card.abilities.indexOf(ability) - 1];
     if (
       prior?.kind === 'triggered' &&
@@ -12448,6 +12880,24 @@ function abilityRows(card: Card): readonly OracleRow[] {
     ) {
       trailingZoneAbilityRows.push(abilityRow(ability, card.name, card.kind, card.subtypes));
       continue;
+    }
+    if (
+      card.kind === 'enchantment' &&
+      card.flashUnlessCleanupSacrifice === true &&
+      ability.kind === 'triggered' &&
+      ability.effects[0]?.kind === 'wave22LegacyAction'
+    ) {
+      if (ability.effects[0].mode === 'necromancyEnterAnimate') {
+        rows.push(
+          plainRow(
+            `When this enchantment enters, if it's on the battlefield, it becomes an Aura with "enchant creature put onto the battlefield with ${card.name}." Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.`,
+          ),
+        );
+        continue;
+      }
+      if (ability.effects[0].mode === 'necromancyLeavesSacrificeAttached') {
+        continue;
+      }
     }
     if (
       card.kind === 'creature' &&
@@ -14359,6 +14809,16 @@ export function renderEffectList(
       reminderEffect = { kind: 'explore' };
       index += 1;
     }
+    if (
+      effect.kind === 'wave22CommanderAction' &&
+      effect.mode === 'targetPlayerCreateTokens' &&
+      next?.kind === 'wave22CommanderAction' &&
+      next.mode === 'pumpCreaturePerReferencedPlayerSubtype'
+    ) {
+      const following = renderEffect(next, cardName, prior, sourceKind);
+      sentence = `${sentence.slice(0, -1)}, then ${lowercaseOpening(following)}`;
+      index += 1;
+    }
     if (effect.kind === 'scry' && next?.kind === 'revealTopCardToHandIfMatching') {
       const following = renderEffect(next, cardName, prior, sourceKind);
       sentence = `${sentence.slice(0, -1)}, then ${lowercaseOpening(following)}`;
@@ -14637,7 +15097,10 @@ function printedKeywordRow(
         line === formatDisturbLine(ability)) ||
       (ability.kind === 'saddle' &&
         ability.printedReminder === true &&
-        line === `Saddle ${String(ability.power)}`),
+        line === `Saddle ${String(ability.power)}`) ||
+      (ability.kind === 'dash' &&
+        ability.printedReminder === true &&
+        line === `Dash ${formatManaCost(ability.cost)}`),
   );
   const partnerSpecial = card.keywordAbilities?.find(
     (ability) =>
@@ -14751,6 +15214,8 @@ function protectionQualityPhrase(quality: ProtectionQuality): string {
       return 'multicolored';
     case 'colorless':
       return 'colorless';
+    case 'everything':
+      return 'everything';
     default:
       return assertNever(quality, 'protectionQualityPhrase');
   }
@@ -15015,7 +15480,13 @@ function keywordAbilityLines(abilities: readonly KeywordAbility[]): readonly str
         lines.push(`Vanishing ${String(ability.count)}`);
         break;
       case 'ninjutsu':
-        lines.push(`Ninjutsu ${formatManaCost(ability.cost)}`);
+        if (ability.printedAsActivatedAbility === true) {
+          lines.push(
+            `${formatManaCost(ability.cost)}, Return an unblocked attacking ${ability.subtype ?? 'creature'} you control to its owner's hand: Put this card from your hand onto the battlefield tapped and attacking.`,
+          );
+        } else {
+          lines.push(`Ninjutsu ${formatManaCost(ability.cost)}`);
+        }
         break;
       case 'ward':
         lines.push(formatWardLine(ability));
@@ -15132,6 +15603,18 @@ function keywordAbilityLines(abilities: readonly KeywordAbility[]): readonly str
         break;
       case 'saddle':
         lines.push(`Saddle ${String(ability.power)}`);
+        break;
+      case 'dash':
+        lines.push(`Dash ${formatManaCost(ability.cost)}`);
+        break;
+      case 'mutate':
+        lines.push(
+          `Mutate ${formatManaCost(ability.cost)}${
+            ability.printedReminder === true
+              ? ' (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)'
+              : ''
+          }`,
+        );
         break;
       default:
         assertNever(ability, 'keywordAbilityLines');

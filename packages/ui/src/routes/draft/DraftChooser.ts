@@ -8,6 +8,8 @@ import { SET_GUIDE_BUTTON_LABEL, SetGuideSheet } from './SetGuideSheet';
 
 export const DRAFT_SET_LABEL = 'Draft';
 export const DRAFT_NEW_LABEL = 'New draft';
+export const DRAFT_CONFIRM_NEW_LABEL = 'Start new? (replaces saved)';
+export const DRAFT_RESUME_BUTTON_LABEL = 'Resume saved draft';
 export const DRAFT_RESUME_LABEL = 'Saved drafts';
 export const DRAFT_CHAOS_LABEL = 'Chaos Draft';
 export const DRAFT_CHAOS_START_LABEL = 'Start Chaos Draft';
@@ -29,8 +31,16 @@ export type DraftOffer =
   | { readonly kind: 'offer'; readonly note: string; readonly onResume: () => void }
   | { readonly kind: 'none' };
 
+export interface DraftSavedResume {
+  readonly label?: string;
+  readonly note?: string;
+  readonly onResume: () => void;
+}
+
 export interface DraftChooserProps {
   readonly offer?: DraftOffer;
+  readonly savedResume?: DraftSavedResume;
+  readonly confirmNewOverwrite?: boolean;
   readonly onNew: () => void;
   readonly chaosOptions?: readonly ChaosSetOption[];
   readonly defaultChaosStem?: string;
@@ -55,6 +65,8 @@ function initialChaosPacks(
 
 export function DraftChooser({
   offer,
+  savedResume,
+  confirmNewOverwrite,
   onNew,
   chaosOptions,
   defaultChaosStem,
@@ -66,6 +78,32 @@ export function DraftChooser({
 }: DraftChooserProps): ReactElement {
   const [chaosOpen, setChaosOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [confirmingNew, setConfirmingNew] = useState(false);
+
+  useEffect(() => {
+    if (confirmNewOverwrite !== true) setConfirmingNew(false);
+  }, [confirmNewOverwrite]);
+
+  useEffect(() => {
+    if (!confirmingNew) return undefined;
+    const doc = (
+      globalThis as {
+        readonly document?: {
+          addEventListener(type: string, listener: (event: { readonly key?: string }) => void): void;
+          removeEventListener(type: string, listener: (event: { readonly key?: string }) => void): void;
+        };
+      }
+    ).document;
+    if (doc === undefined) return undefined;
+    const onKeyDown = (event: { readonly key?: string }): void => {
+      if (event.key === 'Escape') setConfirmingNew(false);
+    };
+    doc.addEventListener('keydown', onKeyDown);
+    return () => {
+      doc.removeEventListener('keydown', onKeyDown);
+    };
+  }, [confirmingNew]);
+
   const resolvedGuide =
     guideOpen && setGuide !== undefined ? (typeof setGuide === 'function' ? setGuide() : setGuide) : null;
   const options = chaosOptions ?? [];
@@ -90,6 +128,11 @@ export function DraftChooser({
       slot === 2 ? stem : current[2],
     ]);
   };
+  const effectiveResume =
+    savedResume ??
+    (offer?.kind === 'offer'
+      ? { label: DRAFT_RESUME_BUTTON_LABEL, note: offer.note, onResume: offer.onResume }
+      : null);
 
   return createElement(
     Fragment,
@@ -97,7 +140,40 @@ export function DraftChooser({
     createElement(
       'section',
       { className: 'mtg-toolbar mtg-draft-chooser', 'aria-label': DRAFT_SET_LABEL },
-      playButton(DRAFT_NEW_LABEL, 'primary', onNew),
+      createElement(
+        'button',
+        {
+          type: 'button',
+          className: 'mtg-btn',
+          'data-variant': 'primary',
+          ...(confirmNewOverwrite === true ? { 'data-confirming': String(confirmingNew) } : {}),
+          onBlur: () => {
+            if (confirmingNew) setConfirmingNew(false);
+          },
+          onClick: (): void => {
+            if (confirmNewOverwrite === true && !confirmingNew) {
+              setConfirmingNew(true);
+              return;
+            }
+            setConfirmingNew(false);
+            onNew();
+          },
+        },
+        confirmNewOverwrite === true && confirmingNew ? DRAFT_CONFIRM_NEW_LABEL : DRAFT_NEW_LABEL,
+      ),
+      effectiveResume === null
+        ? null
+        : createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'mtg-btn mtg-draft__resume-btn',
+              'data-variant': 'primary',
+              ...(effectiveResume.note === undefined ? {} : { title: effectiveResume.note }),
+              onClick: effectiveResume.onResume,
+            },
+            effectiveResume.label ?? DRAFT_RESUME_BUTTON_LABEL,
+          ),
       canChaos
         ? createElement(
             'button',

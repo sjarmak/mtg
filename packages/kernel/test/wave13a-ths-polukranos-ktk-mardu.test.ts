@@ -189,7 +189,12 @@ function cracklingDoom(): Card {
     manaCost: mana({ W: 1, B: 1, R: 1 }),
     effects: [
       { kind: 'dealDamage', amount: 2, target: { kind: 'noTarget' }, players: 'eachOpponent' },
-      { kind: 'sacrificePermanent', target: { kind: 'noTarget' }, players: 'eachOpponent', greatestPower: true },
+      {
+        kind: 'sacrificePermanent',
+        target: { kind: 'noTarget' },
+        players: 'eachOpponent',
+        greatestPower: true,
+      },
     ],
   });
 }
@@ -299,11 +304,9 @@ describe("Wave 13a: Thassa's Emissary (Bestow + orEnchanted combat damage trigge
     );
 
     const bear = creature('Grizzly Bears', 2, 2, { subtypes: ['Bear'] });
-    const destroy = instant(
-      'Murder',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-      { B: 1 },
-    );
+    const destroy = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+      B: 1,
+    });
 
     let r = scenario({
       active: 0,
@@ -516,11 +519,9 @@ describe('Wave 13a: Polukranos, World Eater ({X}{X}{G} Monstrosity X + divided d
   it('deals LKI damage and skips retaliation if Polukranos leaves the battlefield before resolution', () => {
     const polukranos = polukranosWorldEater();
     const oppA = creature('Savannah Lions', 4, 2);
-    const destroy = instant(
-      'Murder',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-      { B: 1 },
-    );
+    const destroy = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+      B: 1,
+    });
 
     let r = scenario({
       active: 0,
@@ -638,9 +639,7 @@ describe('Wave 13a: Polukranos, World Eater ({X}{X}{G} Monstrosity X + divided d
     const pick2 = pendingDecision(r.state);
     expect(pick2?.kind).toBe('pluralTargets');
     if (pick2?.kind !== 'pluralTargets') throw new Error('expected pluralTargets');
-    expect(pick2.options).toEqual([
-      { type: 'choosePluralTarget', player: 0, oid: pick2.oid, target: null },
-    ]);
+    expect(pick2.options).toEqual([{ type: 'choosePluralTarget', player: 0, oid: pick2.oid, target: null }]);
     r = apply(r, { type: 'choosePluralTarget', player: 0, oid: pick2.oid, target: null });
 
     // Damage allocation must assign exactly 1 damage.
@@ -756,7 +755,9 @@ describe('Wave 13a: KTK Mardu Raid mechanics', () => {
       (oid) =>
         oid !== firstBattlefield && lookupObject(r.state.objects, oid)?.card.name === 'War-Name Aspirant',
     )!;
-    expect(counterCount(lookupObject(r.state.objects, secondBattlefield)!.counters, 'plusOnePlusOne')).toBe(1);
+    expect(counterCount(lookupObject(r.state.objects, secondBattlefield)!.counters, 'plusOnePlusOne')).toBe(
+      1,
+    );
     expect(powerOf(r.state, secondBattlefield)).toBe(3);
 
     // Verify blocking restriction: 1/2 Squire cannot block War-Name Aspirant, 2/2 Grizzly Bears can.

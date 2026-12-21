@@ -20,9 +20,10 @@
  * numbers for a format nobody has played, and the way that happens is not a bug
  * in the kernel — it is an enumerated action nothing scores.
  */
-import type { AttachingAbility, Color, Effect, GrantableKeyword } from '@mtg/dsl';
+import type { ActivatedAbility, AttachingAbility, Color, Effect, GrantableKeyword } from '@mtg/dsl';
 import {
   adventureFaceOf,
+  cardManaValue,
   fusedSplitSpellFaceOf,
   modalBackFaceOf,
   COLORS,
@@ -33,7 +34,9 @@ import {
   isCyclingFamilyAbility,
   isGrantableKeywordAbilityKind,
   isLiteralAmount,
+  isPermanentCard,
   manaValue,
+  settlePhyrexian,
   splitSpellFaceOf,
   spellEffectsFor,
 } from '@mtg/dsl';
@@ -41,21 +44,31 @@ import type { Action, AgentView, ContinuousEffect, GameState, ObjectId } from '@
 import {
   attachmentOf,
   availableMana,
+  beneficialPumpDetails,
   controllerOf,
+  counterCount,
   creaturesControlledBy,
   currentActivatedAbilityAt,
+  effectiveActivationManaCost,
   eligibleAttackers,
   hasCardType,
+  isCombatPumpWindow,
   landsControlledBy,
+  NO_COUNTERS,
   objectFilter,
   opponentOf,
+  pendingStackStatBonuses,
+  playerOf,
   powerOf,
+  repeatablePumpSteps,
+  simulateCombatForCreature,
   toughnessOf,
   tryObject,
 } from '@mtg/kernel';
 import type { GreedyBotConfig } from '../config';
 import {
   boardCreatureValue,
+  handToBattlefieldCardValue,
   isLethalDamage,
   modificationValue,
   modificationValueOn,
@@ -66,6 +79,7 @@ import { castTimingAllows } from './cast';
 import { blockersNeeded, legalBlockersFor } from './combat';
 import {
   battlefieldFetchValue,
+  cardMatchesPrintedFilter,
   genericSearchLibraryScore,
   isBattlefieldLandSearch,
   type SearchLibraryEffect,
@@ -553,6 +567,97 @@ function checkTemporaryCombatActivation(
   return declared.some((attack) => targetOids.has(attack.oid)) ? 'allow' : 'decline';
 }
 
+const LIFE_PAYMENT_WEIGHT = 0.5;
+
+function combatPumpActivationValue(
+  state: GameState,
+  view: AgentView,
+  config: GreedyBotConfig,
+  option: ActivateAction,
+  ability: ActivatedAbility,
+  sacrificed: number,
+  tapped: number,
+  discardedCard: number,
+): number | null {
+  const pump = beneficialPumpDetails(state, option, ability);
+  if (pump === null) return null;
+  if (
+    pump.keywords.includes('haste') ||
+    pump.keywords.includes('flying') ||
+    pump.keywords.includes('menace')
+  ) {
+    return null;
+  }
+  const immediateLifeCost = (ability.cost.payLife ?? 0) + (option.lifePaid?.length ?? 0) * 2;
+  if (pump.sorceryOnly) {
+    if (state.turn.step === 'postcombatMain' || immediateLifeCost > 0) return 0;
+    return null;
+  }
+  if (!isCombatPumpWindow(state)) return 0;
+
+  const bonuses = pendingStackStatBonuses(state);
+  const steps = repeatablePumpSteps(state, view.player, ability, option, bonuses);
+  if (steps.length === 0) return -config.target.ownGoalPenalty;
+
+  const before = simulateCombatForCreature(state, pump.targetOid, bonuses);
+  if (!before.inCombat) return 0;
+
+  const beforeKills = new Set(before.killedOpponents);
+  const isUnblocked =
+    typeof before.defender === 'number' &&
+    state.combat.blocks.every((block) => block.attacker !== pump.targetOid);
+  const defenderLife =
+    typeof before.defender === 'number' ? state.players[before.defender].life : Number.POSITIVE_INFINITY;
+  if (isUnblocked && before.playerDamage >= defenderLife) return 0;
+  const walkerLoyalty =
+    typeof before.defender === 'object' && before.defender !== null
+      ? counterCount(tryObject(state, before.defender.oid)?.counters ?? NO_COUNTERS, 'loyalty')
+      : Number.POSITIVE_INFINITY;
+
+  let best = 0;
+  for (let count = 1; count <= steps.length; count += 1) {
+    const step = steps[count - 1]!;
+    const after = simulateCombatForCreature(
+      state,
+      pump.targetOid,
+      bonuses,
+      pump.powerDelta * count,
+      pump.toughnessDelta * count,
+      pump.keywords,
+    );
+    let killedValue = 0;
+    for (const oppOid of after.killedOpponents) {
+      if (beforeKills.has(oppOid)) continue;
+      killedValue += boardCreatureValue(config.cast, state, oppOid) + config.target.killBonus;
+    }
+    const savedValue =
+      before.selfDies && !after.selfDies ? boardCreatureValue(config.cast, state, pump.targetOid) : 0;
+    const addedPlayerDamage = Math.max(0, after.playerDamage - before.playerDamage);
+    const newlyLethalPlayer = before.playerDamage < defenderLife && after.playerDamage >= defenderLife;
+    const newlyKilledWalker =
+      before.planeswalkerDamage < walkerLoyalty && after.planeswalkerDamage >= walkerLoyalty;
+    const playerValue =
+      (newlyLethalPlayer ? config.target.lethalBonus : 0) +
+      (step.totalLifeCost === 0 || newlyLethalPlayer
+        ? addedPlayerDamage * config.target.faceDamageWeight
+        : 0);
+    const walkerValue = newlyKilledWalker
+      ? config.target.killBonus +
+        Math.min(walkerLoyalty, after.planeswalkerDamage) * config.target.faceDamageWeight
+      : 0;
+    const combatGain = killedValue + savedValue + playerValue + walkerValue;
+    const cost =
+      step.totalManaValue * config.activate.manaValueWeight +
+      step.totalLifeCost * LIFE_PAYMENT_WEIGHT +
+      sacrificed +
+      tapped +
+      discardedCard;
+    const net = combatGain - cost;
+    if (net > best) best = net;
+  }
+  return best;
+}
+
 export function activationValue(
   view: AgentView,
   config: GreedyBotConfig,
@@ -562,7 +667,8 @@ export function activationValue(
   const ability = currentActivatedAbilityAt(state, option.oid, option.abilityIndex);
   if (ability === undefined) return null;
   if (state.momir !== undefined && stealsMomirMana(state, view.player, option)) return null;
-  if (ability.cost.payLife !== undefined && ability.cost.payLife >= state.players[view.player].life) {
+  const immediateLifeCost = (ability.cost.payLife ?? 0) + (option.lifePaid?.length ?? 0) * 2;
+  if (immediateLifeCost > 0 && immediateLifeCost >= state.players[view.player].life) {
     return -config.target.ownGoalPenalty;
   }
   const effects = isAttachingAbility(ability) ? [] : effectsForActivatedAbility(ability, option.mode ?? null);
@@ -648,6 +754,21 @@ export function activationValue(
         option.damageAllocations,
         sacrifices,
       );
+  for (const effect of effects) {
+    if (effect.kind !== 'activatedCardZoneAction' || effect.mode !== 'putCardFromHandOntoBattlefield') {
+      continue;
+    }
+    const targetMv = option.x ?? 0;
+    let bestHandValue = 0;
+    for (const oid of playerOf(state, view.player).hand) {
+      const card = tryObject(state, oid)?.card;
+      if (card === undefined || !isPermanentCard(card)) continue;
+      if (effect.mvEqualsX === true && cardManaValue(card) !== targetMv) continue;
+      if (effect.cardFilter !== undefined && !cardMatchesPrintedFilter(card, effect.cardFilter)) continue;
+      bestHandValue = Math.max(bestHandValue, handToBattlefieldCardValue(config.cast, card));
+    }
+    payload += bestHandValue;
+  }
   for (const effect of landFetches) {
     payload -= genericSearchLibraryScore(state, view.player, effect, config.target.cardDrawValue);
     payload += battlefieldFetchValue(
@@ -674,10 +795,30 @@ export function activationValue(
   // price it beside mana so bots don't pitch creatures for marginal pump before blockers.
   const discardedCard =
     ability.cost.discardSelf === true && !isCyclingFamilyAbility(ability) ? config.target.cardDrawValue : 0;
+  const combatPump = combatPumpActivationValue(
+    state,
+    view,
+    config,
+    option,
+    ability,
+    sacrificed,
+    tapped,
+    discardedCard,
+  );
+  if (combatPump !== null) return combatPump;
+  const resolvedMana = effectiveActivationManaCost(
+    state,
+    view.player,
+    option.oid,
+    ability,
+    option.x ?? 0,
+    option.targets,
+  );
+  const settledMana = settlePhyrexian(resolvedMana, option.lifePaid ?? []) ?? resolvedMana;
   return (
     payload -
-    (manaValue(ability.cost.mana) + (option.x ?? 0) * (ability.cost.mana.xSymbols ?? 1)) *
-      config.activate.manaValueWeight -
+    manaValue(settledMana) * config.activate.manaValueWeight -
+    immediateLifeCost * LIFE_PAYMENT_WEIGHT -
     sacrificed -
     tapped -
     discardedCard

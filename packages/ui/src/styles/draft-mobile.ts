@@ -113,18 +113,20 @@ export const DRAFT_MOBILE_CSS = `
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--mtg-accent); font-weight: 600;
 }
-.mtg-draft__ratings { flex: none; white-space: nowrap; }
+.mtg-draft__ratings,
 .mtg-draft__sort {
-  display: inline-flex; flex-wrap: nowrap; gap: 2px; align-items: center;
+  display: inline-flex; flex-wrap: nowrap; gap: 2px; align-items: center; flex: none;
   padding: 2px; border: 1px solid var(--mtg-line);
   border-radius: var(--mtg-radius-md); background: var(--mtg-surface-sunken);
 }
+.mtg-draft__rating-pill,
 .mtg-draft__sort-pill {
   min-inline-size: 0; padding: 2px var(--mtg-space-2);
   font-size: var(--mtg-text-xs); white-space: nowrap;
   border: 1px solid transparent; border-radius: calc(var(--mtg-radius-md) - 2px);
   background: transparent; box-shadow: none; color: var(--mtg-ink-muted);
 }
+.mtg-draft__rating-pill[aria-pressed='true'],
 .mtg-draft__sort-pill[aria-pressed='true'] {
   border-color: color-mix(in oklch, var(--mtg-accent) 42%, var(--mtg-line-strong));
   background: var(--mtg-surface-raised);
@@ -187,7 +189,7 @@ export const DRAFT_MOBILE_CSS = `
     display: none;
   }
   .mtg-draft > .mtg-strip {
-    flex-wrap: nowrap; gap: var(--mtg-space-1);
+    flex-wrap: wrap; gap: var(--mtg-space-1) var(--mtg-space-2);
     padding: var(--mtg-space-1) var(--mtg-space-2);
   }
   .mtg-draft > .mtg-strip > .mtg-strip__title {
@@ -198,24 +200,22 @@ export const DRAFT_MOBILE_CSS = `
   }
   .mtg-draft > .mtg-strip > .mtg-btn,
   .mtg-draft > .mtg-strip > .mtg-draft__details > summary {
-    min-block-size: 34px; min-inline-size: 0;
-    padding: 2px var(--mtg-space-2);
+    flex: 0 0 auto;
+    min-block-size: ${String(TOUCH_TARGET_PX)}px; min-inline-size: ${String(TOUCH_TARGET_PX)}px;
+    padding: 2px 6px;
     font-size: var(--mtg-text-xs); white-space: nowrap;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .mtg-draft .mtg-draft__ratings {
-    border-radius: var(--mtg-radius-md);
-  }
-  .mtg-draft__sort { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mtg-draft > .mtg-strip > .mtg-draft__details { flex: 0 0 auto; }
+  .mtg-draft__ratings { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: visible; scrollbar-width: none; }
+  .mtg-draft__ratings::-webkit-scrollbar { display: none; }
+  .mtg-draft__sort { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: visible; scrollbar-width: none; }
   .mtg-draft__sort::-webkit-scrollbar { display: none; }
+  .mtg-draft .mtg-draft__rating-pill,
   .mtg-draft .mtg-draft__sort-pill {
-    min-block-size: 30px; min-inline-size: 0; padding: 2px var(--mtg-space-2);
+    flex: 0 0 auto;
+    min-block-size: 40px; min-inline-size: 40px; padding: 2px 6px;
     font-size: var(--mtg-text-xs); display: inline-flex; align-items: center; justify-content: center;
-  }
-  .mtg-draft .mtg-draft__ratings[aria-pressed='true'] {
-    border-color: color-mix(in oklch, var(--mtg-accent) 45%, var(--mtg-line-strong));
-    background: var(--mtg-surface-inset);
-    color: var(--mtg-accent);
   }
   .mtg-draft__pool > .mtg-deck__pane-head {
     flex-wrap: nowrap; align-items: center; gap: var(--mtg-space-2);
@@ -269,13 +269,61 @@ export const DRAFT_MOBILE_CSS = `
     max-block-size: 14rem;
   }
 }
+@media (max-width: 48rem) {
+  .mtg-draft > .mtg-strip {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    gap: var(--mtg-space-1) var(--mtg-space-2);
+    padding: var(--mtg-space-1) var(--mtg-space-2);
+  }
+  .mtg-draft > .mtg-strip > .mtg-strip__spacer { display: none; }
+  .mtg-draft > .mtg-strip > .mtg-strip__title,
+  .mtg-draft > .mtg-strip > .mtg-strip__note {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .mtg-draft > .mtg-strip > .mtg-btn,
+  .mtg-draft > .mtg-strip > .mtg-draft__details,
+  .mtg-draft > .mtg-strip > .mtg-draft__ratings,
+  .mtg-draft > .mtg-strip > .mtg-draft__sort {
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+  }
+  .mtg-draft > .mtg-strip > .mtg-draft__details { margin-inline-start: auto; }
+  .mtg-draft > .mtg-strip > .mtg-draft__details > summary {
+    max-inline-size: 100%;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .mtg-draft > .mtg-strip > .mtg-draft__mode-note {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+  }
+  .mtg-draft .mtg-draft__ratings { overflow-x: visible; }
+  .mtg-draft .mtg-draft__rating-pill { flex: 0 0 auto; }
+  .mtg-draft .mtg-draft__sort { overflow-x: visible; }
+  .mtg-draft .mtg-draft__sort-pill { flex: 0 0 auto; }
+}
 @media (max-height: 34rem) {
   .mtg-draft > .mtg-strip {
+    flex-wrap: nowrap;
     gap: var(--mtg-space-1);
+    padding: var(--mtg-space-1) var(--mtg-space-2);
+    padding-inline-end: calc(var(--mtg-space-2) + 42px);
     overflow-x: auto; scrollbar-width: none;
   }
   .mtg-draft > .mtg-strip::-webkit-scrollbar { display: none; }
-  .mtg-draft > .mtg-strip > .mtg-strip__note { white-space: nowrap; }
+  .mtg-draft > .mtg-strip > .mtg-strip__spacer { display: block; flex: 1 0 auto; }
+  .mtg-draft > .mtg-strip > .mtg-draft__details { margin-inline-start: 0; }
+  .mtg-draft > .mtg-strip > .mtg-strip__title,
+  .mtg-draft > .mtg-strip > .mtg-strip__note { flex: 0 0 auto; white-space: nowrap; }
+  .mtg-draft .mtg-draft__ratings,
+  .mtg-draft .mtg-draft__sort { padding: 1px; }
+  .mtg-draft .mtg-draft__rating-pill { min-block-size: 38px; }
+  .mtg-draft .mtg-draft__sort-pill { min-block-size: 38px; }
   .mtg-draft__details > .mtg-strip__setup {
     max-inline-size: calc(100vw - var(--shell-safe-left, 0px) - var(--shell-safe-right, 0px) - 2 * var(--mtg-space-2));
   }
@@ -329,6 +377,7 @@ export const DRAFT_MOBILE_CSS = `
      scroller and stops being the only thing allowed to grow, and the column
      runs its full length inside \`.mtg-shell__main\` — the region \`./mobile.ts\`
      already scrolls on every other route at this width. */
+  ${DRAFT}.mtg-screen { min-inline-size: 0; max-inline-size: 100%; }
   ${DRAFT}.mtg-screen,
   ${DRAFT}.mtg-screen > .mtg-work { flex: none; min-block-size: 0; }
   ${DRAFT} .mtg-work__scroll {

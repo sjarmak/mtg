@@ -351,7 +351,9 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
                 ? `${q.cardType}s`
                 : q.kind === 'multicolored'
                   ? 'multicolored'
-                  : 'colored spells';
+                  : q.kind === 'everything'
+                    ? 'everything'
+                    : 'colored spells';
       return `Protection from ${phrase}`;
     }
     case 'doubleStrike':
@@ -496,6 +498,10 @@ function forgeKeywordAbility(ability: KeywordAbility): string {
       return `Disturb:${forgeManaCost(ability.cost)}`;
     case 'saddle':
       return `Saddle:${String(ability.power)}`;
+    case 'dash':
+      return `Dash:${forgeManaCost(ability.cost)}`;
+    case 'mutate':
+      return `Mutate:${forgeManaCost(ability.cost)}`;
   }
 }
 
@@ -873,6 +879,17 @@ function additionalCostParams(
     );
     return [];
   }
+  if ('discardOrPayLife' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.discardOrPayLife',
+        'discarding or paying life as a spell additional cost has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
   if ('optionalSacrificeAnyNumberForManaReduction' in card.additionalCost) {
     rejections.push(
       rejection(
@@ -880,6 +897,28 @@ function additionalCostParams(
         card.id,
         'additionalCost.optionalSacrificeAnyNumberForManaReduction',
         'optional sacrifice any number for mana reduction has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('optionalExileFromGraveyardForManaReduction' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.optionalExileFromGraveyardForManaReduction',
+        'optional exile from graveyard for mana reduction has no exact Forge export mapping yet',
+      ),
+    );
+    return [];
+  }
+  if ('optionalRevealFromHand' in card.additionalCost) {
+    rejections.push(
+      rejection(
+        'UNMAPPED_SPELL_ADDITIONAL_COST_FILTER',
+        card.id,
+        'additionalCost.optionalRevealFromHand',
+        'optional reveal from hand has no exact Forge export mapping yet',
       ),
     );
     return [];
@@ -1977,7 +2016,12 @@ export function transpileCardScript(card: Card): CardScriptResult {
     } else if (
       typeof entryReplacement.count !== 'number' &&
       (entryReplacement.count.kind === 'otherSubtypeControlledAndInGraveyard' ||
-        entryReplacement.count.kind === 'creaturesDiedThisTurn')
+        entryReplacement.count.kind === 'creaturesDiedThisTurn' ||
+        entryReplacement.count.kind === 'manaSpentToCast' ||
+        entryReplacement.count.kind === 'otherRedAndGreenCreaturesYouControl' ||
+        entryReplacement.count.kind === 'greatestControlledCreatures' ||
+        entryReplacement.count.kind === 'colorsOfManaSpentToCast' ||
+        entryReplacement.count.kind === 'graveyardSubtypeCount')
     ) {
       rejections.push(
         rejection(

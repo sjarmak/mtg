@@ -6,6 +6,7 @@ import { createElement, Fragment, useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { PackCollation } from '@mtg/deckbuild';
 import type { Card } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import { gameplayReport } from '../../net/gameplay';
 import { LiveGame } from './LiveGame';
 import { playButton } from './PlayLanding';
@@ -20,6 +21,7 @@ export interface PackWarsGameProps {
   readonly set: readonly Card[];
   readonly seed?: string;
   readonly collation?: PackCollation;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
   readonly artFor?: PositionArt;
   readonly onPlayingChange?: (playing: boolean) => void;
   readonly onBack?: () => void;
@@ -42,8 +44,9 @@ export function PackWarsGame(props: PackWarsGameProps): ReactElement {
         seed,
         opponent: 'strong',
         ...(props.collation === undefined ? {} : { collation: props.collation }),
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
       }),
-    [props.set, props.collation, seed],
+    [props.set, props.collation, props.quickEmblems, seed],
   );
 
   return createElement(LiveGame, {

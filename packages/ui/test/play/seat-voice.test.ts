@@ -373,7 +373,9 @@ const SYNTHETIC: Readonly<Record<DecisionKind, Decision>> = {
     player: 0,
     oid: 'o0',
     counter: 'minusOneMinusOne',
-    options: [{ type: 'adjustCounterKind', player: 0, oid: 'o0', counter: 'minusOneMinusOne', direction: 'add' }],
+    options: [
+      { type: 'adjustCounterKind', player: 0, oid: 'o0', counter: 'minusOneMinusOne', direction: 'add' },
+    ],
     complete: true,
   },
   payEnergy: {

@@ -45,12 +45,10 @@ function loadOfficialFixture(setCode: 'm11' | 'm13' | 'rtr') {
     typeLine: entry.typeLine,
   }));
   const idByNumber = new Map(cards.map((card) => [card.position, card.id] as const));
-  const enriched = enrichCollationWithOfficialPrintRuns(
-    product.collation,
-    product.setCode,
-    idByNumber,
-    { cards, colorsOf: (card) => card.colors },
-  );
+  const enriched = enrichCollationWithOfficialPrintRuns(product.collation, product.setCode, idByNumber, {
+    cards,
+    colorsOf: (card) => card.colors,
+  });
   return { cards, idByNumber, rawCollation: product.collation, collation: enriched };
 }
 
@@ -142,8 +140,20 @@ describe('circular print-run sheet slicing', () => {
         printRuns: {
           runs: { A: runA, B: runB },
           layouts: [
-            { weight: 1, slices: [{ run: 'A', count: 3 }, { run: 'B', count: 2 }] },
-            { weight: 1, slices: [{ run: 'A', count: 2 }, { run: 'B', count: 2 }] },
+            {
+              weight: 1,
+              slices: [
+                { run: 'A', count: 3 },
+                { run: 'B', count: 2 },
+              ],
+            },
+            {
+              weight: 1,
+              slices: [
+                { run: 'A', count: 2 },
+                { run: 'B', count: 2 },
+              ],
+            },
           ],
           source: 'synthetic-ring-test',
         },
@@ -172,9 +182,7 @@ describe('circular print-run sheet slicing', () => {
       const slots = pool.provenance.kind === 'sheets' ? pool.provenance.slots[i]! : [];
       expect(pack).toHaveLength(5);
 
-      const commonIds = pack
-        .filter((_, idx) => slots[idx]?.sheet === 'common')
-        .map((card) => card.id);
+      const commonIds = pack.filter((_, idx) => slots[idx]?.sheet === 'common').map((card) => card.id);
       const foilIds = pack.filter((_, idx) => slots[idx]?.sheet === 'foil').map((card) => card.id);
 
       expect(new Set(commonIds).size).toBe(commonIds.length);
@@ -419,11 +427,15 @@ describe('verified official print runs (M13, RTR) and color-balanced fallback (M
 describe('readStagedCollation and withoutBasicLands print-run plumbing', () => {
   it('enriches staged M13 documents automatically and preserves explicit printRuns across withoutBasicLands', () => {
     const fixture = loadOfficialFixture('m13');
-    const commonIds = new Set(Object.keys(fixture.rawCollation.sheets.find((s) => s.name === 'common')!.weights));
+    const commonIds = new Set(
+      Object.keys(fixture.rawCollation.sheets.find((s) => s.name === 'common')!.weights),
+    );
     const uncommonIds = new Set(
       Object.keys(fixture.rawCollation.sheets.find((s) => s.name === 'uncommon')!.weights),
     );
-    const basicIds = new Set(Object.keys(fixture.rawCollation.sheets.find((s) => s.name === 'basic')!.weights));
+    const basicIds = new Set(
+      Object.keys(fixture.rawCollation.sheets.find((s) => s.name === 'basic')!.weights),
+    );
 
     // Build a full 249-card synthetic DSL card list with M13 collector numbers and colors.
     const dslCards: Card[] = fixture.cards.map((entry) => {
@@ -497,7 +509,15 @@ describe('readStagedCollation and withoutBasicLands print-run plumbing', () => {
         A: customCards.slice(0, 5).map((card) => card.id),
         B: customCards.slice(5, 10).map((card) => card.id),
       },
-      layouts: [{ weight: 1, slices: [{ run: 'A', count: 2 }, { run: 'B', count: 2 }] }],
+      layouts: [
+        {
+          weight: 1,
+          slices: [
+            { run: 'A', count: 2 },
+            { run: 'B', count: 2 },
+          ],
+        },
+      ],
       source: 'custom-explicit',
     };
     const customCollation: PackCollation = {

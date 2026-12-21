@@ -118,6 +118,8 @@ function describeCastingCost(castingCost: CastingCostChoice | undefined): string
       return ' using its madness cost';
     case 'disturb':
       return ' using its disturb cost';
+    case 'mutate':
+      return ' using its mutate cost';
     case 'withoutMana':
       return ' using no mana payment';
     default:
@@ -130,8 +132,19 @@ export function describeAction(state: GameState, action: Action): string {
   switch (action.type) {
     case 'passPriority':
       return 'pass priority';
-    case 'answerResolutionChoice':
+    case 'answerResolutionChoice': {
+      if (action.option.startsWith('put:')) {
+        return `put ${nameOf(state, action.option.slice(4))} onto the battlefield`;
+      }
+      const colon = action.option.indexOf(':');
+      if (colon > 0) {
+        const oid = action.option.slice(colon + 1);
+        if (tryObject(state, oid) !== undefined) {
+          return `${action.option.slice(0, colon)}: ${nameOf(state, oid)} [${oid}]`;
+        }
+      }
       return action.option;
+    }
     case 'suspendCard':
       return `suspend ${nameOf(state, action.oid)}`;
     case 'foretellCard':

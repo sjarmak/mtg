@@ -136,17 +136,27 @@ const FIGURES = `
 `;
 
 const LAYOUT = `
-.mtg-subnav { display: flex; flex-wrap: wrap; gap: var(--mtg-space-1); }
+.mtg-subnav {
+  display: flex; flex-wrap: wrap; gap: var(--mtg-space-1);
+  border-bottom: 1px solid var(--mtg-line);
+}
 .mtg-subnav__item {
   appearance: none; border: 0; cursor: pointer; font: inherit;
   font-size: var(--mtg-text-sm); font-weight: 500;
-  padding: var(--mtg-space-1) var(--mtg-space-3);
+  padding: var(--mtg-space-2) var(--mtg-space-3);
   color: var(--mtg-ink-muted); background: transparent;
-  border-radius: var(--mtg-radius-pill);
-  transition: color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease);
+  border-radius: 0;
+  transition: color var(--mtg-duration-fast) var(--mtg-ease), background var(--mtg-duration-fast) var(--mtg-ease), box-shadow var(--mtg-duration-fast) var(--mtg-ease);
 }
-.mtg-subnav__item:hover { color: var(--mtg-ink); background: var(--mtg-surface-sunken); }
-.mtg-subnav__item[aria-current='page'] { color: var(--mtg-accent-ink); background: var(--mtg-accent); }
+.mtg-subnav__item:hover {
+  color: var(--mtg-ink);
+  background: color-mix(in oklch, var(--mtg-surface-raised) 50%, transparent);
+}
+.mtg-subnav__item[aria-current='page'] {
+  color: var(--mtg-accent); font-weight: 600;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 0 var(--mtg-accent);
+}
 .mtg-analysis { display: flex; flex-direction: column; gap: var(--mtg-space-5); }
 /* 40rem is the plots' design width: a column narrower than that scales a
    chart down bodily, type and all, so the row stays single-column until two
@@ -269,13 +279,23 @@ const PHONE = `
 @media (max-width: ${String(PHONE_MAX_REM)}rem) {
   .mtg-subnav {
     flex-wrap: nowrap;
+    gap: 0;
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
   .mtg-subnav::-webkit-scrollbar { width: 0; height: 0; }
-  .mtg-subnav__item { flex: none; scroll-snap-align: start; white-space: nowrap; }
+  .mtg-subnav__item {
+    flex: none; scroll-snap-align: start; white-space: nowrap;
+    padding-inline: var(--mtg-space-3); font-size: var(--mtg-text-xs);
+  }
+  .mtg-analysis .mtg-toolbar { gap: var(--mtg-space-2); }
+  .mtg-analysis .mtg-toolbar__spacer { display: none; }
+  .mtg-analysis__export {
+    display: flex; flex-wrap: wrap; gap: var(--mtg-space-2); width: 100%;
+  }
+  .mtg-analysis__export > .mtg-btn { flex: 1 1 auto; justify-content: center; }
   /* The page's own rhythm tightens with it: five sections of the widest space
      token between the title and the first statistic is a desk's spacing read
      down a column that has none to spare. */

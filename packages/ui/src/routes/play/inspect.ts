@@ -61,6 +61,7 @@ export interface InspectedCard {
   readonly key: string;
   readonly card: DslCard;
   readonly art: CardArt | null;
+  readonly foil?: boolean;
   /**
    * The permanent's current size, when it has one.
    *
@@ -73,6 +74,8 @@ export interface InspectedCard {
   readonly stats?: FaceStats;
   /** Current lore counters on a Saga permanent. */
   readonly lore?: number;
+  /** Current planeswalker loyalty. */
+  readonly loyalty?: number;
   /** Zone where the inspected card lives, for pairing glanceable tap labels. */
   readonly zone?: 'play' | 'hand';
   /** Layer-granted keywords currently active on a battlefield permanent. */
@@ -122,6 +125,7 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
       zone: 'play',
       ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
       ...(lore === undefined ? {} : { lore }),
+      ...(permanent.loyalty === undefined ? {} : { loyalty: permanent.loyalty }),
       ...(permanent.gainedKeywords === undefined ? {} : { gainedKeywords: permanent.gainedKeywords }),
       ...(permanent.otherFaces === undefined ? {} : { otherFaces: permanent.otherFaces }),
     };
@@ -137,14 +141,16 @@ function fromSide(side: BoardSide, key: string): InspectedCard | null {
     side.avatars,
     side.libraryTop,
     side.landStation,
+    side.revealedCards,
   ]) {
     for (const entry of zone?.cards ?? []) {
       if (entry.key === key) {
+        const revealedHand = zone === side.revealedCards && 'source' in entry && entry.source === 'hand';
         return {
           key,
           card: entry.card,
           art: entry.art ?? null,
-          ...(zone === side.hand ? { zone: 'hand' as const } : {}),
+          ...(zone === side.hand || revealedHand ? { zone: 'hand' as const } : {}),
         };
       }
     }

@@ -712,6 +712,9 @@ ${playedPlace(STATUS_SCROLL_ROW)} {
 .mtg-slot[data-tapped='true'] > .mtg-slot__cues {
   inset-block-end: calc(${TAPPED_FACE_INSET} + 2px);
 }
+.mtg-slot:not([data-tapped='true']):has(> .mtg-card[data-size='board'] > .mtg-card__stats > .mtg-card__shield) > .mtg-slot__cues {
+  inset-block-end: calc(var(--shield-h, 1.375rem) + 5px);
+}
 .mtg-cue {
   flex: none;
   padding: 0 3px;

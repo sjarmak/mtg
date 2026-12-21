@@ -151,21 +151,23 @@ describe('the graveyard browser opens and closes', () => {
     expect(toggle('Your graveyard, 1 card')).toBeTruthy();
   });
 
-  it('offers nothing to open when the zone is empty, and says so once', () => {
-    // `mtg-dcxg.10`. The sweep photographed "THE SKY ISLANDS' GRAVEYARD  0
-    // graveyard is empty" in a 46px column: the zone named, counted at zero, and
-    // then described, with the word *graveyard* in it twice. The label is the
-    // name and the sentence is the state; the chip counted what the sentence
-    // already said, and the sentence repeated the noun the label had just given.
+  it('offers nothing to open when the zone is empty, renders a data-zero count for mobile portrait, and hides zero count on desktop', () => {
     const { container } = render(h(Graveyard, { label: 'Your graveyard', cards: [] }));
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText('empty')).toBeTruthy();
     expect(screen.getByLabelText('Your graveyard')).toBeTruthy();
-    // Through a cast for the reason `../test/board-marks.test.ts` casts: this
-    // suite typechecks under the workspace's single Node tsconfig, which
-    // carries no `dom` lib.
-    const root = container as unknown as { readonly querySelector: (selector: string) => unknown };
-    expect(root.querySelector('.mtg-zone__count')).toBeNull();
+    const root = asElement(container);
+    const zeroCount = root.querySelector('.mtg-zone__count');
+    expect(zeroCount).not.toBeNull();
+    expect(zeroCount?.getAttribute('data-zero')).toBe('true');
+    expect(zeroCount?.textContent).toBe('0');
+    expect(CSS).toContain(".mtg-browser__head > .mtg-zone__count[data-zero='true'] { display: none; }");
+    expect(CSS).toContain(
+      ".mtg-board[data-has-steps='true']:not([data-pod]):not([data-has-library-top='true'])[data-ask='shut'] .mtg-board__pods > .mtg-browser[data-zone='graveyard']",
+    );
+    expect(CSS).toContain(
+      ".mtg-browser .mtg-zone__count[data-zero='true'] { display: inline; color: var(--mtg-ink-muted); }",
+    );
   });
 
   /**

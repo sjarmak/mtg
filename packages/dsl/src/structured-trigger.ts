@@ -50,6 +50,21 @@ export const BecomesMonarchTriggerSchema = z.strictObject({
   controller: ControllerSchema.optional(),
 });
 
+/** CR 730.2c: "Whenever day becomes night or night becomes day, ..." */
+export const DayNightTransitionTriggerSchema = z.strictObject({
+  kind: z.literal('dayBecomesNightOrNightBecomesDay'),
+});
+
+/** CR 700.2: "Whenever you face a dilemma, ..." (as you choose one or more modes for a spell or ability). */
+export const FacedDilemmaTriggerSchema = z.strictObject({
+  kind: z.literal('facedDilemma'),
+});
+
+/** CR 603.2: "Whenever a creature you control of the chosen type enters or attacks, ..." (Kindred Discovery). */
+export const ControlledChosenTypeEntersOrAttacksTriggerSchema = z.strictObject({
+  kind: z.literal('controlledChosenTypeEntersOrAttacks'),
+});
+
 /** CR 701.52a: "Whenever the Ring tempts you, ..." */
 export const RingTemptsYouTriggerSchema = z.strictObject({
   kind: z.literal('ringTemptsYou'),
@@ -66,6 +81,13 @@ export const ChooseRingBearerTriggerSchema = z.strictObject({
 export const SelfHasNoCountersTriggerSchema = z.strictObject({
   kind: z.literal('selfHasNoCounters'),
   counter: CounterKindSchema,
+});
+
+/** CR 603.8 / Mazemind Tome: "When there are N or more <counter> counters on {name}, ..." */
+export const SelfHasCountersAtLeastTriggerSchema = z.strictObject({
+  kind: z.literal('selfHasCountersAtLeast'),
+  counter: CounterKindSchema,
+  count: z.int().min(1).max(20),
 });
 
 export const GainsLifeTriggerSchema = z.strictObject({
@@ -143,6 +165,7 @@ export const StructuredTriggerSchema = z
     RingTemptsYouTriggerSchema,
     ChooseRingBearerTriggerSchema,
     SelfHasNoCountersTriggerSchema,
+    SelfHasCountersAtLeastTriggerSchema,
     GainsLifeTriggerSchema,
     LosesLifeTriggerSchema,
     ActivatesNonManaAbilityTriggerSchema,
@@ -185,6 +208,8 @@ export const StructuredTriggerSchema = z
       firstTimeEachTurn: z.literal(true).optional(),
       /** CR 708.8: "When this creature enters or is turned face up, ..." (Efreet Weaponmaster, Ponyback Brigade). */
       orSelfEnters: z.literal(true).optional(),
+      /** CR 603.2 / 700.4: "Whenever <self> attacks or dies, ..." (Gorex, the Tombshell). */
+      orSelfDies: z.literal(true).optional(),
       /** CR 603.2: restrict a `casts` trigger to the player's Nth spell in a turn (Vance's Blasting Cannons). */
       nthSpellThisTurn: z.int().min(2).max(10).optional(),
       /** CR 707.10 / Magecraft: also fires whenever that player copies a matching spell. */
@@ -211,6 +236,14 @@ export const StructuredTriggerSchema = z
       fromOtherThanHand: z.literal(true).optional(),
       /** CR 601.2: restrict a `casts` trigger to spells cast from your graveyard. */
       fromGraveyard: z.literal(true).optional(),
+      /** CR 601.2: restrict a `casts` trigger to spells cast from exile (Nalfeshnee). */
+      fromExile: z.literal(true).optional(),
+      /** CR 605.1b: restrict a `tapsForMana` trigger to basic lands (Gauntlet of Power). */
+      basicOnly: z.literal(true).optional(),
+      /** CR 605.1b: restrict a `tapsForMana` trigger to mana of the source's chosen color (Gauntlet of Power). */
+      chosenColorMana: z.literal(true).optional(),
+      /** CR 605.1b / 607.2a: restrict a `tapsForMana` trigger to permanents sharing a name with a card exiled with this source. */
+      sameNameAsLinkedExile: z.literal(true).optional(),
       /** CR 603.2: restrict a `casts` trigger to spells targeting a creature you control (Season of Growth). */
       targetingControlledCreature: z.literal(true).optional(),
       /** CR 715: restrict a `casts` trigger to creature spells that have an Adventure. */
@@ -248,6 +281,7 @@ export const StructuredTriggerSchema = z
       subject: SubjectSchema,
       byOpponent: z.literal(true).optional(),
       fromSpellOnly: z.literal(true).optional(),
+      orSelfAttacks: z.literal(true).optional(),
       byController: ControllerSchema.optional(),
       /** CR 603.2: restrict to the first time this permanent becomes targeted each turn (Glyph Keeper, Glasskite). */
       firstTimeEachTurn: z.literal(true).optional(),
@@ -312,6 +346,8 @@ export const StructuredTriggerSchema = z
       includesNoncombat: z.literal(true).optional(),
       /** CR 603.2: "Whenever <this> enters or deals combat damage to a player, ..." */
       orSelfEnters: z.literal(true).optional(),
+      /** Presentation only: renders "one of your opponents" instead of "an opponent". */
+      printedOneOfYourOpponents: z.literal(true).optional(),
     }),
     /** CR 509.1: "Whenever <this> blocks [or becomes blocked by] [one or more] <filter> creature(s), ..." */
     z.strictObject({
@@ -763,6 +799,9 @@ export const StructuredTriggerSchema = z
     z.strictObject({
       kind: z.literal('sagaFinalChapterResolves'),
     }),
+    DayNightTransitionTriggerSchema,
+    FacedDilemmaTriggerSchema,
+    ControlledChosenTypeEntersOrAttacksTriggerSchema,
   ])
   .superRefine((event, ctx) => {
     if (event.kind === 'damageDealt' && event.source !== undefined && event.combatOnly === true) {
@@ -801,6 +840,17 @@ export const StructuredTriggerSchema = z
         message: 'orSelfEnters is legal only on a self turnedFaceUp or self combatDamageToPlayer event',
       });
     }
+    if (
+      'orSelfDies' in event &&
+      event.orSelfDies === true &&
+      !(event.kind === 'attacks' && event.subject.self === true)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['orSelfDies'],
+        message: 'orSelfDies is legal only on a self attacks event',
+      });
+    }
     if (event.kind !== 'casts') {
       const rec = event as Record<string, unknown>;
       for (const castOnlyKey of [
@@ -808,6 +858,7 @@ export const StructuredTriggerSchema = z
         'multicolored',
         'spiritOrArcane',
         'fromLibrary',
+        'fromExile',
         'targetingSelf',
         'targetingOnlySelf',
         'firstNoncreatureOfTurn',
@@ -817,6 +868,18 @@ export const StructuredTriggerSchema = z
             code: 'custom',
             path: [castOnlyKey],
             message: `${castOnlyKey} is legal only on a casts event`,
+          });
+        }
+      }
+    }
+    if (event.kind !== 'tapsForMana') {
+      const rec = event as Record<string, unknown>;
+      for (const tapManaOnlyKey of ['basicOnly', 'chosenColorMana', 'sameNameAsLinkedExile'] as const) {
+        if (rec[tapManaOnlyKey] === true) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [tapManaOnlyKey],
+            message: `${tapManaOnlyKey} is legal only on a tapsForMana event`,
           });
         }
       }
@@ -864,11 +927,16 @@ export const StructuredTriggerSchema = z
         message: 'orSelfLeaves is legal only on a self enters event',
       });
     }
-    if (event.subject.chosenCreatureType === true && event.kind !== 'casts') {
+    if (
+      event.subject.chosenCreatureType === true &&
+      event.kind !== 'casts' &&
+      event.kind !== 'enters' &&
+      event.kind !== 'dies'
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['subject', 'chosenCreatureType'],
-        message: 'chosenCreatureType is legal only on a casts event',
+        message: 'chosenCreatureType is legal only on casts, enters, or dies events',
       });
     }
     if (event.subject.attacking === true && event.kind !== 'dies') {
@@ -906,7 +974,10 @@ export const StructuredTriggerSchema = z
         ) ||
           self ||
           filter.orSelf)) ||
-      (withCounter !== undefined && event.kind !== 'dies' && event.kind !== 'combatDamageToPlayer') ||
+      (withCounter !== undefined &&
+        event.kind !== 'dies' &&
+        event.kind !== 'combatDamageToPlayer' &&
+        event.kind !== 'becomesTarget') ||
       (anyCounter === true && event.kind !== 'dies' && event.kind !== 'combatDamageToPlayer') ||
       (oneOrMore &&
         (!['attacks', 'combatDamageToPlayer', 'enters', 'dies', 'leaves', 'sacrifices'].includes(
@@ -918,17 +989,20 @@ export const StructuredTriggerSchema = z
         (!self ||
           (event.kind !== 'attacks' && event.kind !== 'combatDamageToPlayer' && event.kind !== 'dies'))) ||
       (nontoken &&
-        (!['enters', 'dies', 'leaves', 'attacks'].includes(event.kind) ||
-          self ||
-          (event.kind !== 'attacks' &&
-            event.kind !== 'dies' &&
-            (filter.cardTypes?.length !== 1 ||
-              (filter.cardTypes[0] !== 'creature' && filter.cardTypes[0] !== 'artifact'))))) ||
+        (!['enters', 'dies', 'leaves', 'sacrifices', 'attacks', 'combatDamageToPlayer'].includes(
+          event.kind,
+        ) ||
+          self)) ||
       (self &&
-        (other || controller !== undefined || Object.keys(filter).length > 0 || event.kind === 'casts')) ||
+        (other ||
+          (controller !== undefined && event.kind !== 'tapsForMana') ||
+          Object.keys(filter).length > 0 ||
+          event.kind === 'casts')) ||
       (filter.orSelf && (!other || event.kind === 'casts' || Object.keys(filter).length === 1)) ||
       filter.subtypes?.some((subtype) => !/^[A-Za-z][A-Za-z0-9-]*$/.test(subtype)) ||
-      (filter.allCardTypes !== undefined && event.kind !== 'combatDamageToPlayer') ||
+      (filter.allCardTypes !== undefined &&
+        event.kind !== 'combatDamageToPlayer' &&
+        event.kind !== 'enters') ||
       filter.combat !== undefined ||
       filter.dealtDamageThisTurn !== undefined ||
       filter.wasDealtDamageThisTurn !== undefined ||

@@ -85,7 +85,9 @@ export const wave19bNphLimitedForge = {
     grantProtectionFromArtifactOrChosenColorUntilEndOfTurn: unmappedEffect(
       'grantProtectionFromArtifactOrChosenColorUntilEndOfTurn',
     ),
-    returnEquipmentFromGraveyardMayAttachToSelf: unmappedEffect('returnEquipmentFromGraveyardMayAttachToSelf'),
+    returnEquipmentFromGraveyardMayAttachToSelf: unmappedEffect(
+      'returnEquipmentFromGraveyardMayAttachToSelf',
+    ),
     dealDamageToBlockedCreaturesThisCombat: unmappedEffect('dealDamageToBlockedCreaturesThisCombat'),
     permanentsEnterTappedThisTurn: unmappedEffect('permanentsEnterTappedThisTurn'),
     becomesArtifactInAdditionUntilEndOfTurn: unmappedEffect('becomesArtifactInAdditionUntilEndOfTurn'),

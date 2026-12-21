@@ -1,5 +1,6 @@
 import { createElement, useEffect, useState, type ReactElement } from 'react';
 import { canonicalJson } from '@mtg/dsl';
+import { normalizeQuickEmblems, type QuickFormatEmblem } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim/bot';
 import { strongBot } from '@mtg/sim/strong';
 import type { ArtResolver } from '../../lab/art-manifest';
@@ -10,6 +11,7 @@ import { sha256Text } from '../analysis/calibration-read';
 import { LiveGame } from './LiveGame';
 import { useOpponent } from './opponent';
 import { playButton, PlayLanding, type PlayLandingProps } from './PlayLanding';
+import { QuickEmblemToggles } from './quick-emblems';
 import type { PlayConfig } from './use-session';
 
 const VARIANT_LABELS: Readonly<Record<MomirVariant, string>> = {
@@ -44,8 +46,10 @@ export function CuratedMomirRoute(
     readonly kind: 'compiled-momir';
     readonly note?: string | null;
     readonly initialVariant?: MomirVariant;
+    readonly initialQuickEmblems?: readonly QuickFormatEmblem[];
     readonly autoStart?: boolean;
     readonly onExitAutoStart?: () => void;
+    readonly onExploreCards?: (poolStem: string) => void;
     readonly artFor: ArtResolver;
   },
 ): ReactElement {
@@ -53,6 +57,9 @@ export function CuratedMomirRoute(
   const hasJhoira = (props.jhoiraCards?.length ?? 0) > 0;
   const hasStonehewer = hasJhoira && (props.stonehewerCards?.length ?? 0) > 0;
   const [variant, setVariant] = useState<MomirVariant>(props.initialVariant ?? 'momir');
+  const [quickEmblems, setQuickEmblems] = useState<readonly QuickFormatEmblem[]>(() =>
+    normalizeQuickEmblems(props.initialQuickEmblems),
+  );
   const activeVariant: MomirVariant =
     variant === 'mojhosto' && !hasStonehewer
       ? hasJhoira
@@ -62,8 +69,12 @@ export function CuratedMomirRoute(
         ? 'momir'
         : variant;
 
-  const buildConfig = (chosenVariant: MomirVariant): PlayConfig => {
+  const buildConfig = (
+    chosenVariant: MomirVariant,
+    chosenEmblems: readonly QuickFormatEmblem[] = quickEmblems,
+  ): PlayConfig => {
     const policy = botPreference.kind;
+    const normalizedEmblems = normalizeQuickEmblems(chosenEmblems);
     return {
       setup: {
         seed: `${chosenVariant}-${Date.now()}-${Math.random()}`,
@@ -78,6 +89,7 @@ export function CuratedMomirRoute(
         ...(chosenVariant === 'mojhosto' && props.stonehewerCards !== undefined
           ? { stonehewerPool: props.stonehewerCards }
           : {}),
+        ...(normalizedEmblems.length > 0 ? { quickEmblems: normalizedEmblems } : {}),
       },
       seats: [
         { kind: 'human', name: 'You' },
@@ -155,7 +167,21 @@ export function CuratedMomirRoute(
           props.note
             ? createElement('p', { role: 'note', className: 'mtg-playsection__note' }, props.note)
             : null,
-          playButton(playLabel, 'primary', start),
+          createElement(QuickEmblemToggles, {
+            emblems: quickEmblems,
+            onChange: setQuickEmblems,
+            compact: true,
+          }),
+          createElement(
+            'div',
+            { className: 'mtg-toolbar' },
+            playButton(playLabel, 'primary', start),
+            props.onExploreCards === undefined
+              ? null
+              : playButton(`Explore ${VARIANT_LABELS[activeVariant]} cards`, null, () => {
+                  props.onExploreCards?.(`pool:${activeVariant}`);
+                }),
+          ),
         )
       : createElement(LiveGame, {
           config,
@@ -187,25 +213,50 @@ export function CuratedMomirRoute(
   });
 }
 
-export function useCompiledMomir(url: string | undefined): CompiledMomir | null {
-  const [pool, setPool] = useState<CompiledMomir | null>(null);
+export type CompiledMomirState =
+  | { readonly status: 'absent' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly data: CompiledMomir }
+  | { readonly status: 'failed'; readonly message: string };
+
+export function useCompiledMomirState(url: string | undefined): CompiledMomirState {
+  const [state, setState] = useState<CompiledMomirState>(() =>
+    url === undefined ? { status: 'absent' } : { status: 'loading' },
+  );
   useEffect(() => {
-    setPool(null);
-    if (url === undefined) return;
+    if (url === undefined) {
+      setState({ status: 'absent' });
+      return undefined;
+    }
+    setState({ status: 'loading' });
     const controller = new AbortController();
     void fetch(url, { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+          if (!controller.signal.aborted) setState({ status: 'absent' });
+          return;
+        }
         const parsed = CompiledMomirSchema.parse(await response.json());
         const digest = await sha256Text(canonicalJson(parsed.cards));
         if (parsed.contentCode !== `momir-${digest}`)
           throw new Error('Compiled Momir pool digest does not match');
-        if (!controller.signal.aborted) setPool(parsed);
+        if (!controller.signal.aborted) setState({ status: 'ready', data: parsed });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) console.warn('Compiled Momir could not be loaded', error);
+        if (!controller.signal.aborted) {
+          console.warn('Compiled Momir could not be loaded', error);
+          setState({
+            status: 'failed',
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       });
     return () => controller.abort();
   }, [url]);
-  return pool;
+  return state;
+}
+
+export function useCompiledMomir(url: string | undefined): CompiledMomir | null {
+  const state = useCompiledMomirState(url);
+  return state.status === 'ready' ? state.data : null;
 }

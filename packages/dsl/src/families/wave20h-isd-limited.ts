@@ -27,7 +27,10 @@ export const wave20hIsdLimitedFamily = [
         effect.filter !== undefined
           ? effect.count === 1
             ? ctx.cardFilterPhrase(effect.filter)
-            : `${numberWord(effect.count)} ${ctx.cardFilterPhrase(effect.filter).replace(/^an? /u, '').replace(/ card$/u, ' cards')}`
+            : `${numberWord(effect.count)} ${ctx
+                .cardFilterPhrase(effect.filter)
+                .replace(/^an? /u, '')
+                .replace(/ card$/u, ' cards')}`
           : effect.count === 1
             ? 'a card'
             : `${numberWord(effect.count)} cards`;

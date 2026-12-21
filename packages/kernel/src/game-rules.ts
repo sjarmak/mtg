@@ -47,6 +47,11 @@ function preventsLoss(rule: StaticGameRule, controller: PlayerId, player: Player
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
     case 'exileNontokenCreaturesEnteringWithoutBeingCast':
+    case 'allNonlandPermanentsAreLegendary':
+    case 'briberyCountersCantAttackOrBlock':
+    case 'paintersServantChosenColor':
+    case 'duplicantImprintStats':
+    case 'trinisphereMinimumCostThree':
       return false;
     default:
       return assertNever(rule, 'preventsLoss');
@@ -95,6 +100,11 @@ function preventsWin(rule: StaticGameRule, controller: PlayerId, player: PlayerI
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
     case 'exileNontokenCreaturesEnteringWithoutBeingCast':
+    case 'allNonlandPermanentsAreLegendary':
+    case 'briberyCountersCantAttackOrBlock':
+    case 'paintersServantChosenColor':
+    case 'duplicantImprintStats':
+    case 'trinisphereMinimumCostThree':
       return false;
     default:
       return assertNever(rule, 'preventsWin');
@@ -193,6 +203,11 @@ function preventsLifeGain(rule: StaticGameRule, controller: PlayerId, player: Pl
     case 'castSpellsExiledWithSource':
     case 'redInstantSorcerySpellsHaveLifelink':
     case 'exileNontokenCreaturesEnteringWithoutBeingCast':
+    case 'allNonlandPermanentsAreLegendary':
+    case 'briberyCountersCantAttackOrBlock':
+    case 'paintersServantChosenColor':
+    case 'duplicantImprintStats':
+    case 'trinisphereMinimumCostThree':
       return false;
     default:
       return assertNever(rule, 'preventsLifeGain');
@@ -357,4 +372,9 @@ export function creaturesEnteringCauseTriggers(state: GameState): boolean {
 /** CR 614.1a / Containment Priest: nontoken creatures entering without being cast are exiled instead. */
 export function exileNonCastNontokenCreaturesApplies(state: GameState): boolean {
   return hasGameRule(state, (rule) => rule === 'exileNontokenCreaturesEnteringWithoutBeingCast');
+}
+
+/** CR 508.1 / 509.1 / Gwafa Hazid: creatures with bribery counters on them can't attack or block. */
+export function briberyCountersCantAttackOrBlockApplies(state: GameState): boolean {
+  return hasGameRule(state, (rule) => rule === 'briberyCountersCantAttackOrBlock');
 }

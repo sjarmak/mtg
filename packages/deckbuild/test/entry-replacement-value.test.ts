@@ -84,6 +84,22 @@ const CASES: Record<EntryReplacementKind, readonly Case[]> = {
       why: 'Naming a card has no intrinsic board value apart from the static activation rule paired with it.',
     },
   ],
+  chooseCardType: [
+    {
+      host: BEAR,
+      clause: { kind: 'chooseCardType' },
+      worth: 0,
+      why: 'Choosing a card type on entry has no standalone board value without the static rule paired with it.',
+    },
+  ],
+  becomesDayIfNeither: [
+    {
+      host: ROCK,
+      clause: { kind: 'becomesDayIfNeither' },
+      worth: 0,
+      why: 'Day/night state on entry adds no direct board value.',
+    },
+  ],
   chooseColor: [
     {
       host: ROCK,

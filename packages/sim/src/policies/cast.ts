@@ -20,6 +20,7 @@
 import type { Card } from '@mtg/dsl';
 import {
   adventureFaceOf,
+  cardManaValue,
   fusedSplitSpellFaceOf,
   manaValue,
   modalBackFaceOf,
@@ -34,6 +35,7 @@ import {
   costAfterImprovise,
   countTargetInstances,
   getObject,
+  hasQuickEmblem,
   selectedCastingManaCost,
 } from '@mtg/kernel';
 import type { CastPolicyConfig, GreedyBotConfig } from '../config';
@@ -204,9 +206,11 @@ export function bestTargetingPerCard(view: AgentView, config: GreedyBotConfig): 
       timingOk.set(timingKey, allowed);
     }
     const delve = option.type === 'castSpell' ? option.delve : undefined;
+    const lifePaidCost = (option.lifePaid?.length ?? 0) * 2;
+    if (lifePaidCost > 0 && lifePaidCost >= state.players[view.player].life) continue;
     const commandZoneBonus =
       physical.zone === 'command' && state.commander?.cards[view.player] === option.oid ? 0.75 : 0;
-    const value =
+    const baseValue =
       printedCardValue(config.cast, card) +
       commandZoneBonus +
       scoreTargets(
@@ -228,7 +232,16 @@ export function bestTargetingPerCard(view: AgentView, config: GreedyBotConfig): 
       sacrificedValue(state, option.sacrifices, config) -
       discardedValue(state, option.discards, config) -
       delvedGraveyardCost(state, delve) -
-      doomedBodyValue(state, view.player, card, config);
+      doomedBodyValue(state, view.player, card, config) -
+      lifePaidCost * 0.5;
+    const cascadeOrderBonus =
+      view.decision.kind === 'priority' &&
+      baseValue > 0 &&
+      hasQuickEmblem(state, 'cascade') &&
+      (state.turn.spellsCastThisTurn?.[view.player] ?? 0) === 0
+        ? Math.min(cardManaValue(card), 6) * 0.35
+        : 0;
+    const value = baseValue + cascadeOrderBonus;
     if (!allowed && value < config.target.lethalBonus) continue;
     const existing = best.get(option.oid);
     const fullCost = selectedCastingManaCost(

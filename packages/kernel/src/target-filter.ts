@@ -41,6 +41,7 @@ import { characteristicsOf, copiableValuesOf } from './layers';
 import type { GameState } from './state';
 import { spellCard } from './stack-spell';
 import { lookupObject } from './object-table';
+import { paintersServantAddedColors } from './families/wave21-kld-aer-helpers';
 
 /**
  * The DSL filter as a kernel filter.
@@ -263,7 +264,12 @@ export function publicZoneCardSatisfiesFilter(
   if (filter.hasFlashback === true && !('flashback' in object.card && object.card.flashback !== undefined)) {
     return false;
   }
-  const current = printedCardCharacteristics(object.card, object.owner);
+  const baseCurrent = printedCardCharacteristics(object.card, object.owner);
+  const extraColors = paintersServantAddedColors(state);
+  const current =
+    extraColors.length === 0
+      ? baseCurrent
+      : { ...baseCurrent, colors: [...new Set([...baseCurrent.colors, ...extraColors])] };
   return (
     matchesFilter(
       { ...targetObjectFilter(filter), keywordAbilities: filter.keywordAbilities ?? null },
@@ -346,8 +352,12 @@ export function spellSatisfiesFilter(
       }
     }
   }
-  const current =
-    extraTypes.length === 0 ? printed : { ...printed, subtypes: [...printed.subtypes, ...extraTypes] };
+  const extraColors = paintersServantAddedColors(state);
+  const current = {
+    ...printed,
+    ...(extraTypes.length === 0 ? {} : { subtypes: [...printed.subtypes, ...extraTypes] }),
+    ...(extraColors.length === 0 ? {} : { colors: [...new Set([...printed.colors, ...extraColors])] }),
+  };
   const matchesBaseSpellFilter =
     filter.subtypeOrCardType === true && filter.subtypes !== undefined && filter.cardTypes !== undefined
       ? (filter.subtypes.some((subtype) => current.subtypes.includes(subtype)) ||

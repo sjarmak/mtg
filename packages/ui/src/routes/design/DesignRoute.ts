@@ -33,7 +33,8 @@
  */
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import { fetchVocabulary, planDraft, runDraft, validateDraft } from './client';
+import { isStaticClient } from '../../net/static-client';
+import { fetchVocabulary, NO_DESIGN_SERVER, planDraft, runDraft, validateDraft } from './client';
 import type { BriefIssue, PlanAnswer, RunAnswer, SkeletonPlan, ValidationAnswer, Vocabulary } from './client';
 import { blankDraft, briefFileName, briefFrom } from './draft';
 import type { BriefDraft } from './draft';
@@ -111,6 +112,7 @@ export function DesignRoute(props: DesignRouteProps = {}): ReactElement {
   const flight = useRef(0);
 
   useEffect(() => {
+    if (isStaticClient()) return undefined;
     let current = true;
     void fetchVocabulary().then((answer) => {
       if (current && answer.kind === 'vocabulary') setVocabulary(answer.vocabulary);
@@ -125,6 +127,12 @@ export function DesignRoute(props: DesignRouteProps = {}): ReactElement {
   }, [draft]);
 
   useEffect(() => {
+    if (isStaticClient()) {
+      setValidation({ kind: 'unreachable', reason: NO_DESIGN_SERVER });
+      setPlan(null);
+      setPending(false);
+      return undefined;
+    }
     flight.current += 1;
     const mine = flight.current;
     setPending(true);

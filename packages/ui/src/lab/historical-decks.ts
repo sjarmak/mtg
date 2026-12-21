@@ -114,6 +114,7 @@ export const CompiledHistoricalDecksSchema = z.strictObject({
   cohorts: z.array(CompiledHistoricalCohortSchema).min(1).readonly(),
   cards: z.array(CardSchema).readonly(),
   art: z.record(z.string(), z.string().min(1)).optional(),
+  backArt: z.record(z.string(), z.string().min(1)).optional(),
 });
 export type CompiledHistoricalDecks = Readonly<z.infer<typeof CompiledHistoricalDecksSchema>>;
 

@@ -15,6 +15,7 @@ import {
   availableMana,
   conditionHolds,
   derivedCharacteristics,
+  freeCastFromHandPermissionApplies,
   getObject,
   hasLandStation,
   hasSubtype,
@@ -347,10 +348,16 @@ export function chooseLandDrop(
     if (hasStationOption) return chooseLandStationDrop(state, player, options, config);
   }
 
+  const freeFromHand = freeCastFromHandPermissionApplies(state, player);
   const saturationLands =
-    state.commander !== undefined ? Math.max(config.saturationLands, 8) : config.saturationLands;
+    state.commander !== undefined
+      ? Math.max(config.saturationLands, 8)
+      : freeFromHand
+        ? Math.min(config.saturationLands, 3)
+        : config.saturationLands;
   const below = lands < saturationLands;
-  const climbing = config.keepDroppingForUncastables && hasUncastableCard(state, player, lands);
+  const climbing =
+    !freeFromHand && config.keepDroppingForUncastables && hasUncastableCard(state, player, lands);
   if (!below && !climbing && !overflowing) return null;
 
   const missing = missingPips(state, player);

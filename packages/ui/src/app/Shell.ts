@@ -272,6 +272,26 @@ function homeMark(
 }
 
 /**
+ * Compact floating d20 home escape hatch shown only on full-screen mobile views
+ * where `.mtg-shell__bar` is hidden, preserving one-tap return to Play/Home.
+ */
+function homeFab(onSelect: (mode: UiMode, params?: Readonly<Record<string, string>>) => void): ReactElement {
+  return createElement(
+    'button',
+    {
+      type: 'button',
+      className: 'mtg-shell__home-fab',
+      'aria-label': 'Back to Home',
+      title: 'Back to Home',
+      onClick: () => {
+        onSelect(MARK_DESTINATION, {});
+      },
+    },
+    homeEmblem(),
+  );
+}
+
+/**
  * The shell root also names the route it is showing, twice: the mode and the
  * section. The mode attribute is the hook a per-route palette hangs on, and
  * `styles/tokens.ts` selects on it from both directions: the scope re-values
@@ -377,5 +397,6 @@ export function Shell(props: ShellProps): ReactElement {
       { className: 'mtg-shell__main' },
       createElement(ShellModeNavigation.Provider, { value: onSelectMode }, props.children),
     ),
+    homeFab(onSelectMode),
   );
 }

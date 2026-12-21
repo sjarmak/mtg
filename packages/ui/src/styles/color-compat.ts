@@ -46,13 +46,13 @@ function formatRgba([r, g, b, a]: Rgba): string {
 function oklabToRgba(L: number, a: number, b: number, alpha: number): Rgba {
   const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
   const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
-  const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b;
   const l = l_ * l_ * l_;
   const m = m_ * m_ * m_;
   const s = s_ * s_ * s_;
   const rLin = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
   const gLin = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
-  const bLin = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+  const bLin = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
   return [gammaEncode(rLin), gammaEncode(gLin), gammaEncode(bLin), alpha];
 }
 
@@ -169,7 +169,10 @@ function parseCssColor(
       return [nums[0] ?? 0, nums[1] ?? 0, nums[2] ?? 0, nums[3] ?? 1];
     }
     const [rgbPart, alphaPart] = inner.split('/');
-    const nums = (rgbPart ?? '').trim().split(/\s+/).map((s) => Number.parseFloat(s));
+    const nums = (rgbPart ?? '')
+      .trim()
+      .split(/\s+/)
+      .map((s) => Number.parseFloat(s));
     return [nums[0] ?? 0, nums[1] ?? 0, nums[2] ?? 0, parseAlpha(alphaPart)];
   }
 
@@ -249,7 +252,7 @@ function evaluateColorMix(
   const [r2, g2, b2, a2] = stop2.color;
   const outAlpha = (a1 * w1 + a2 * w2) * alphaMultiplier;
   if (outAlpha <= 0.0005) return 'transparent';
-  const unpremult = (a1 * w1 + a2 * w2) || 1;
+  const unpremult = a1 * w1 + a2 * w2 || 1;
   const r = (r1 * a1 * w1 + r2 * a2 * w2) / unpremult;
   const g = (g1 * a1 * w1 + g2 * a2 * w2) / unpremult;
   const b = (b1 * a1 * w1 + b2 * a2 * w2) / unpremult;
@@ -294,8 +297,7 @@ function resolveColorMixInText(
 }
 
 const CARD_SURFACE_SCOPE_RE = /\.mtg-card\b|\.mtg-deck-card\b|\.mtg-strips__card\b/;
-const GRADIENT_COLOR_SPACES =
-  '(?:oklab|oklch|srgb(?:-linear)?|lab|lch|hsl|hwb|xyz(?:-d50|-d65)?)';
+const GRADIENT_COLOR_SPACES = '(?:oklab|oklch|srgb(?:-linear)?|lab|lch|hsl|hwb|xyz(?:-d50|-d65)?)';
 const GRADIENT_LEADING_SPACE_RE = new RegExp(
   `(\\b(?:repeating-)?(?:linear|radial|conic)-gradient\\(\\s*)in\\s+${GRADIENT_COLOR_SPACES}(?:\\s+(?:shorter|longer|increasing|decreasing)\\s+hue)?\\s*,\\s*`,
   'gi',
@@ -307,9 +309,7 @@ const GRADIENT_TRAILING_SPACE_RE = new RegExp(
 const DECK_IDENTITY_CODES = ['w', 'u', 'b', 'r', 'g', 'm', 'c', 'l'] as const;
 
 function stripGradientColorSpaces(css: string): string {
-  return css
-    .replace(GRADIENT_LEADING_SPACE_RE, '$1')
-    .replace(GRADIENT_TRAILING_SPACE_RE, '$1');
+  return css.replace(GRADIENT_LEADING_SPACE_RE, '$1').replace(GRADIENT_TRAILING_SPACE_RE, '$1');
 }
 
 function collectGlobalVars(css: string): Map<string, string> {

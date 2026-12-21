@@ -381,3 +381,52 @@ export {
   runSealedCalibrationCli,
   writeSealedCalibrationArtifactAtomic,
 } from './sealed-calibration';
+export type {
+  BenchmarkSplit,
+  CalibrationBenchmarkOptions,
+  CardPowerRationale,
+  CardSimSummary,
+  CurveRole,
+  DisagreementCase,
+  EvaluatedCardRow,
+  GroundTruthCardMetric,
+  GroundTruthSource,
+  HybridModelWeights,
+  LimitedBenchmarkSet,
+  LimitedCalibrationBenchmarkResult,
+  LimitedSelfPlayOptions,
+  LimitedSelfPlaySummary,
+  PredictorMetrics,
+  PredictorName,
+  SetCalibrationReport,
+} from './predictive-card-power';
+export {
+  averageRanks,
+  extractCardPowerRationale,
+  normalizeCardNameKey,
+  runLimitedCalibrationBenchmark,
+  simulateLimitedSetSelfPlay,
+  spearmanRankCorrelation,
+  summarizeCardSimPerformance,
+  topKRecall,
+} from './predictive-card-power';
+export type {
+  AstSynergyPackage,
+  BlindDiscoveryConfig,
+  BlindMetagameInput,
+  BlindMetagameResult,
+  BlindVsHistoricalMatchup,
+  DeckOverlapMatch,
+  DiscoveredDeckSlot,
+  FrozenDiscoveredDeck,
+  HistoricalReferenceDeck,
+  PackageRediscoveryMatch,
+  PostHocComparisonReport,
+  PostHocWeaknessFinding,
+  SynergyPackageKind,
+} from './blind-metagame-discovery';
+export {
+  compareAgainstHistoricalDecks,
+  discoverAstSynergyPackages,
+  discoverBlindMetagame,
+} from './blind-metagame-discovery';

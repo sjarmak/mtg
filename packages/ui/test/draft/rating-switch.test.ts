@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
- * The draft ratings switch: on by default (`../../src/routes/draft/rating-switch.ts`
- * says why that differs from the feedback helper's off default), kept across
- * reloads, and a store that cannot keep it draws on rather than throwing.
+ * The draft ratings mode switch (`Global | Recs | Off`): defaults to `'global'`,
+ * persists across reloads, and migrates legacy boolean values cleanly.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DRAFT_RATINGS_ENABLED_KEY,
+  readDraftRatingMode,
   readDraftRatingsEnabled,
+  writeDraftRatingMode,
   writeDraftRatingsEnabled,
 } from '../../src/routes/draft/rating-switch';
 
@@ -28,27 +29,71 @@ afterEach(() => {
   store().clear();
 });
 
-describe('draft ratings switch', () => {
-  it('is on until somebody turns it off', () => {
+describe('draft ratings mode switch', () => {
+  it('defaults to global until changed', () => {
+    expect(readDraftRatingMode()).toBe('global');
     expect(readDraftRatingsEnabled()).toBe(true);
   });
 
-  it('keeps the switch under its own key', () => {
+  it('persists global, recs, and off modes under its own key', () => {
+    expect(writeDraftRatingMode('recs')).toBe(true);
+    expect(store().getItem(DRAFT_RATINGS_ENABLED_KEY)).toBe('recs');
+    expect(readDraftRatingMode()).toBe('recs');
+    expect(readDraftRatingsEnabled()).toBe(true);
+
+    expect(writeDraftRatingMode('off')).toBe(true);
+    expect(store().getItem(DRAFT_RATINGS_ENABLED_KEY)).toBe('off');
+    expect(readDraftRatingMode()).toBe('off');
+    expect(readDraftRatingsEnabled()).toBe(false);
+
+    expect(writeDraftRatingMode('global')).toBe(true);
+    expect(store().getItem(DRAFT_RATINGS_ENABLED_KEY)).toBe('global');
+    expect(readDraftRatingMode()).toBe('global');
+    expect(readDraftRatingsEnabled()).toBe(true);
+  });
+
+  it('migrates legacy boolean and on/off persisted values cleanly', () => {
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'on');
+    expect(readDraftRatingMode()).toBe('global');
+
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'true');
+    expect(readDraftRatingMode()).toBe('global');
+
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'TRUE');
+    expect(readDraftRatingMode()).toBe('global');
+
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'off');
+    expect(readDraftRatingMode()).toBe('off');
+
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'false');
+    expect(readDraftRatingMode()).toBe('off');
+
+    store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'FALSE');
+    expect(readDraftRatingMode()).toBe('off');
+  });
+
+  it('keeps legacy boolean helpers working alongside mode persistence', () => {
     expect(writeDraftRatingsEnabled(false)).toBe(true);
     expect(store().getItem(DRAFT_RATINGS_ENABLED_KEY)).toBe('off');
     expect(readDraftRatingsEnabled()).toBe(false);
-    writeDraftRatingsEnabled(true);
+    expect(readDraftRatingMode()).toBe('off');
+
+    expect(writeDraftRatingsEnabled(true)).toBe(true);
     expect(readDraftRatingsEnabled()).toBe(true);
+    expect(readDraftRatingMode()).toBe('global');
   });
 
-  it('reads anything but "off" as on', () => {
+  it('falls back to global for unrecognized values', () => {
     store().setItem(DRAFT_RATINGS_ENABLED_KEY, 'nope');
+    expect(readDraftRatingMode()).toBe('global');
     expect(readDraftRatingsEnabled()).toBe(true);
   });
 
-  it('says so when there is no store to keep it in, and stays on', () => {
+  it('reports false when localStorage is unavailable and stays on global', () => {
     vi.stubGlobal('localStorage', undefined);
+    expect(writeDraftRatingMode('off')).toBe(false);
     expect(writeDraftRatingsEnabled(false)).toBe(false);
+    expect(readDraftRatingMode()).toBe('global');
     expect(readDraftRatingsEnabled()).toBe(true);
   });
 });

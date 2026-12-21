@@ -23,6 +23,7 @@ import { isAttackDefenderProhibitedByAura, isAttackDefenderProhibitedByStatic } 
 import type { ObjectId } from './ids';
 import { opponentOf } from './ids';
 import { controllerOf, hasKeyword } from './layers';
+import { staticPlayerRuleInstances } from './player-rules';
 import { lookupObject } from './object-table';
 import { canonicalJson } from '@mtg/dsl';
 import type { CombatDefender, GameState } from './state';
@@ -125,8 +126,28 @@ export function attacksCompletable(
   later: readonly ObjectId[],
   required: ReadonlySet<ObjectId>,
 ): boolean {
+  if (
+    chosen.length > 1 &&
+    chosen.some((oid) =>
+      staticPlayerRuleInstances(state, controllerOf(state, oid), 'selfCanOnlyAttackAlone').some(
+        (inst) => inst.sourceOid === oid,
+      ),
+    )
+  ) {
+    return false;
+  }
   const minimum = [...chosen, ...later.filter((oid) => required.has(oid))];
   if (attackCohortRestriction(state, minimum) === null) return true;
+  if (
+    minimum.length > 1 &&
+    minimum.some((oid) =>
+      staticPlayerRuleInstances(state, controllerOf(state, oid), 'selfCanOnlyAttackAlone').some(
+        (inst) => inst.sourceOid === oid,
+      ),
+    )
+  ) {
+    return false;
+  }
   return later.some((oid) => !required.has(oid));
 }
 

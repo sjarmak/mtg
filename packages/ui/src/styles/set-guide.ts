@@ -6,17 +6,24 @@ export const SET_GUIDE_CSS = `
   position: fixed;
   inset: 0;
   z-index: 60;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--mtg-space-3);
+  padding-block-start: max(var(--mtg-space-3), var(--shell-safe-top, env(safe-area-inset-top, 0px)));
+  padding-block-end: max(var(--mtg-space-3), var(--shell-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding-inline-start: max(var(--mtg-space-3), var(--shell-safe-left, env(safe-area-inset-left, 0px)));
+  padding-inline-end: max(var(--mtg-space-3), var(--shell-safe-right, env(safe-area-inset-right, 0px)));
   background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(6px);
 }
 .mtg-set-guide__sheet {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  inline-size: min(56rem, 96vw);
-  max-block-size: min(86vh, 52rem);
+  inline-size: min(56rem, 100%);
+  max-inline-size: 100%;
+  max-block-size: min(100%, 52rem);
   background: var(--mtg-surface-raised);
   color: var(--mtg-ink);
   border: 1px solid var(--mtg-line-strong);
@@ -25,6 +32,7 @@ export const SET_GUIDE_CSS = `
   overflow: hidden;
 }
 .mtg-set-guide__head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -50,6 +58,7 @@ export const SET_GUIDE_CSS = `
   color: var(--mtg-ink-muted);
 }
 .mtg-set-guide__evidence {
+  flex: 0 0 auto;
   padding: var(--mtg-space-2) var(--mtg-space-4);
   background: var(--mtg-surface-inset);
   border-block-end: 1px solid var(--mtg-line);
@@ -73,17 +82,22 @@ export const SET_GUIDE_CSS = `
   margin: 0;
   font-size: var(--mtg-text-xs);
   color: var(--mtg-ink-muted);
+  overflow-wrap: anywhere;
 }
 .mtg-set-guide__sparse {
   color: var(--mtg-accent);
   font-weight: 600;
 }
 .mtg-set-guide__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: var(--mtg-space-3);
   padding: var(--mtg-space-3) var(--mtg-space-4);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .mtg-set-guide__section {
   display: flex;
@@ -93,6 +107,7 @@ export const SET_GUIDE_CSS = `
 }
 .mtg-set-guide__section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--mtg-space-2);
@@ -124,6 +139,7 @@ export const SET_GUIDE_CSS = `
 }
 .mtg-set-guide__item-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--mtg-space-2);
@@ -137,6 +153,8 @@ export const SET_GUIDE_CSS = `
 .mtg-set-guide__item-name {
   font-size: var(--mtg-text-sm);
   flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .mtg-set-guide__count {
   font-size: var(--mtg-text-xs);
@@ -150,6 +168,26 @@ export const SET_GUIDE_CSS = `
   margin: 4px 0 0;
   font-size: var(--mtg-text-xs);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 48rem), (max-height: 36rem) {
+  .mtg-set-guide__head,
+  .mtg-set-guide__evidence,
+  .mtg-set-guide__body {
+    padding-inline: var(--mtg-space-3);
+  }
+  .mtg-set-guide__head,
+  .mtg-set-guide__body {
+    padding-block: var(--mtg-space-2);
+  }
+  .mtg-set-guide__title {
+    font-size: var(--mtg-text-md);
+  }
+}
+@media (max-width: 48rem) {
+  .mtg-set-guide__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .mtg-set-guide__item-sub,
 .mtg-set-guide__empty {

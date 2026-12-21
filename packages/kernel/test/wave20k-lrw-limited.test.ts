@@ -70,11 +70,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -148,11 +144,9 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
         },
       ],
     });
-    const doom = instant(
-      'Destroy Hero',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-      { B: 1 },
-    );
+    const doom = instant('Destroy Hero', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+      B: 1,
+    });
 
     let s = pos({
       active: 0,
@@ -165,7 +159,12 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
     const faerieOid = oidOf(s.state, 'Cloud Sprite');
 
     for (let i = 0; i < 4; i += 1) s = tapLand(s, 0, 'Island', 'U');
-    s = apply(s, { type: 'castSpell', player: 0, oid: handOidOf(s.state, 0, 'Mistbind Clique'), targets: [] });
+    s = apply(s, {
+      type: 'castSpell',
+      player: 0,
+      oid: handOidOf(s.state, 0, 'Mistbind Clique'),
+      targets: [],
+    });
     s = resolveAll(s);
 
     // Cloud Sprite was exiled by Champion, Mistbind Clique stays on battlefield, and opponent lands tapped!
@@ -217,15 +216,20 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
       [{ kind: 'clashWithOpponent', outcome: { kind: 'putCounterOnSelf', counter: 'plusOnePlusOne' } }],
       { G: 1 },
     );
-    const sylvanEchoes = makeEnchantment('Sylvan Echoes', { G: 1 }, ['G'], [
-      {
-        kind: 'triggered',
-        condition: 'structured',
-        event: { kind: 'youClash', wonOnly: true },
-        optional: true,
-        effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
-      },
-    ]);
+    const sylvanEchoes = makeEnchantment(
+      'Sylvan Echoes',
+      { G: 1 },
+      ['G'],
+      [
+        {
+          kind: 'triggered',
+          condition: 'structured',
+          event: { kind: 'youClash', wonOnly: true },
+          optional: true,
+          effects: [{ kind: 'drawCards', count: 1, target: { kind: 'noTarget' } }],
+        },
+      ],
+    );
 
     let s = pos({
       active: 0,
@@ -300,11 +304,10 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
         { kind: 'staticGameRule', rule: 'noncreatureSpellsWithXCantBeCast' },
       ],
     });
-    const bigSorcery = sorcery(
-      'Big Draw',
-      [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
-      { generic: 3, U: 1 },
-    );
+    const bigSorcery = sorcery('Big Draw', [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }], {
+      generic: 3,
+      U: 1,
+    });
     const xSorcery = sorcery(
       'X Burn',
       [{ kind: 'dealDamage', amount: { kind: 'chosenX' }, target: { kind: 'anyTarget' } }],
@@ -551,10 +554,7 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
     let s = pos({
       active: 0,
       step: 'precombatMain',
-      players: [
-        { battlefield: [FOREST, FOREST, timber], hand: [lignify] },
-        { battlefield: [angel] },
-      ],
+      players: [{ battlefield: [FOREST, FOREST, timber], hand: [lignify] }, { battlefield: [angel] }],
     });
     const angelOid = oidOf(s.state, 'Test Angel');
     const forestOid = s.state.battlefield.find(
@@ -611,11 +611,9 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
       ],
       { generic: 3, B: 1 },
     );
-    const ping = instant(
-      'Tap Ping',
-      [{ kind: 'tapPermanent', target: { kind: 'targetCreature' } }],
-      { U: 1 },
-    );
+    const ping = instant('Tap Ping', [{ kind: 'tapPermanent', target: { kind: 'targetCreature' } }], {
+      U: 1,
+    });
     const deadBear = creature('Dead Bear', 2, 2, { cost: { generic: 1, G: 1 }, subtypes: ['Bear'] });
 
     let s = pos({
@@ -759,10 +757,10 @@ describe('wave 20k LRW Limited kernel mechanics', () => {
         ...Array.from({ length: 11 }, () => treefolk),
       ],
     };
-    const game = playGame(
-      { decks: [deckA, deckB], seed: 'wave20k-lrw-seed-1', startingPlayer: 0 },
-      [simpleAgent('lrw-a'), simpleAgent('lrw-b')],
-    );
+    const game = playGame({ decks: [deckA, deckB], seed: 'wave20k-lrw-seed-1', startingPlayer: 0 }, [
+      simpleAgent('lrw-a'),
+      simpleAgent('lrw-b'),
+    ]);
     expect(game.result).not.toBeNull();
     expect(['lifeZero', 'emptyLibrary', 'spellOrAbility', 'concede', 'turnLimit']).toContain(
       game.result!.reason,

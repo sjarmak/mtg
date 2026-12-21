@@ -37,10 +37,7 @@ const COPPER_CARAPACE = parseCard({
       cost: { mana: { generic: 3 }, tapSelf: false, sacrificeSelf: false },
       effects: [],
       attach: {
-        modifications: [
-          { kind: 'statBonus', power: 2, toughness: 2 },
-          { kind: 'cantBlock' },
-        ],
+        modifications: [{ kind: 'statBonus', power: 2, toughness: 2 }, { kind: 'cantBlock' }],
       },
     },
   ],
@@ -164,11 +161,7 @@ const SUPPRESSION_BONDS = parseCard({
   subtypes: ['Aura'],
   aura: {
     enchant: 'nonlandPermanent',
-    modifications: [
-      { kind: 'cantAttack' },
-      { kind: 'cantBlock' },
-      { kind: 'cantActivateAbilities' },
-    ],
+    modifications: [{ kind: 'cantAttack' }, { kind: 'cantBlock' }, { kind: 'cantActivateAbilities' }],
   },
 } as never);
 
@@ -184,7 +177,11 @@ function passBoth(state: GameState): GameState {
   return current;
 }
 
-function advanceToStep(state: GameState, targetStep: GameState['turn']['step'], targetTurn?: number): GameState {
+function advanceToStep(
+  state: GameState,
+  targetStep: GameState['turn']['step'],
+  targetTurn?: number,
+): GameState {
   let current = state;
   for (let i = 0; i < 80; i += 1) {
     if (

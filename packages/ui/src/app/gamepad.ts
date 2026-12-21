@@ -84,7 +84,12 @@ export interface GamepadHostLike {
   readonly cancelAnimationFrame?: (id: number) => void;
   readonly KeyboardEvent?: new (
     type: string,
-    init?: { readonly key?: string; readonly code?: string; readonly bubbles?: boolean; readonly cancelable?: boolean },
+    init?: {
+      readonly key?: string;
+      readonly code?: string;
+      readonly bubbles?: boolean;
+      readonly cancelable?: boolean;
+    },
   ) => unknown;
   getComputedStyle?(el: DomElementLike): {
     readonly display?: string;
@@ -148,7 +153,10 @@ export function shouldRepeatDirection(state: StickState, dir: Direction | null, 
     state.lastFiredAt = nowMs;
     return true;
   }
-  if (nowMs - state.changedAt >= DIRECTION_REPEAT_DELAY_MS && nowMs - state.lastFiredAt >= DIRECTION_REPEAT_INTERVAL_MS) {
+  if (
+    nowMs - state.changedAt >= DIRECTION_REPEAT_DELAY_MS &&
+    nowMs - state.lastFiredAt >= DIRECTION_REPEAT_INTERVAL_MS
+  ) {
     state.lastFiredAt = nowMs;
     return true;
   }
@@ -241,7 +249,10 @@ function hasOpenModal(host: GamepadHostLike, doc: DomDocumentLike): boolean {
   return resolveActiveScope(host, doc) !== doc;
 }
 
-function collectScopeCandidates(host: GamepadHostLike, doc: DomDocumentLike): SpatialCandidate<DomElementLike>[] {
+function collectScopeCandidates(
+  host: GamepadHostLike,
+  doc: DomDocumentLike,
+): SpatialCandidate<DomElementLike>[] {
   const scope = resolveActiveScope(host, doc);
   const out: SpatialCandidate<DomElementLike>[] = [];
   for (const el of scope.querySelectorAll(FOCUSABLE_SELECTOR)) {
@@ -252,7 +263,11 @@ function collectScopeCandidates(host: GamepadHostLike, doc: DomDocumentLike): Sp
   return out;
 }
 
-function firstVisible(host: GamepadHostLike, root: DomDocumentLike | DomElementLike, selector: string): DomElementLike | null {
+function firstVisible(
+  host: GamepadHostLike,
+  root: DomDocumentLike | DomElementLike,
+  selector: string,
+): DomElementLike | null {
   for (const el of root.querySelectorAll(selector)) {
     if (isInteractiveUsable(host, el)) return el;
   }
@@ -274,7 +289,12 @@ function focusElement(el: DomElementLike): void {
 function dispatchKey(host: GamepadHostLike, target: DomElementLike | DomDocumentLike, key: string): void {
   const Ctor = host.KeyboardEvent;
   if (typeof Ctor !== 'function') return;
-  const event = new Ctor('keydown', { key, code: key === ' ' ? 'Space' : key, bubbles: true, cancelable: true });
+  const event = new Ctor('keydown', {
+    key,
+    code: key === ' ' ? 'Space' : key,
+    bubbles: true,
+    cancelable: true,
+  });
   target.dispatchEvent?.(event);
 }
 
@@ -285,7 +305,13 @@ function triggerPassOrContinue(host: GamepadHostLike, doc: DomDocumentLike): boo
     return true;
   }
 
-  for (const promptSel of ['.mtg-target-bar', '.mtg-ask-flyout', '.mtg-hand-prompt', '.mtg-scry', 'dialog[open]']) {
+  for (const promptSel of [
+    '.mtg-target-bar',
+    '.mtg-ask-flyout',
+    '.mtg-hand-prompt',
+    '.mtg-scry',
+    'dialog[open]',
+  ]) {
     const prompt = doc.querySelector(promptSel);
     if (prompt !== null && isElementVisible(host, prompt)) {
       const primary = firstVisible(host, prompt, "button[data-variant='primary']");
@@ -302,7 +328,11 @@ function triggerPassOrContinue(host: GamepadHostLike, doc: DomDocumentLike): boo
     return true;
   }
 
-  const standalonePass = firstVisible(host, doc, "button[aria-label*='Pass'], button[aria-label*='Continue']");
+  const standalonePass = firstVisible(
+    host,
+    doc,
+    "button[aria-label*='Pass'], button[aria-label*='Continue']",
+  );
   if (standalonePass !== null) {
     standalonePass.click?.();
     return true;
@@ -312,7 +342,10 @@ function triggerPassOrContinue(host: GamepadHostLike, doc: DomDocumentLike): boo
   return true;
 }
 
-function findScrollableAncestor(host: GamepadHostLike, start: DomElementLike | null | undefined): DomElementLike | null {
+function findScrollableAncestor(
+  host: GamepadHostLike,
+  start: DomElementLike | null | undefined,
+): DomElementLike | null {
   let cursor = start ?? null;
   while (cursor !== null) {
     const sh = cursor.scrollHeight ?? 0;
@@ -330,7 +363,12 @@ function findScrollableAncestor(host: GamepadHostLike, start: DomElementLike | n
   return null;
 }
 
-function applyRightStickScroll(host: GamepadHostLike, doc: DomDocumentLike, axX: number, axY: number): boolean {
+function applyRightStickScroll(
+  host: GamepadHostLike,
+  doc: DomDocumentLike,
+  axX: number,
+  axY: number,
+): boolean {
   const dx = Math.abs(axX) >= SCROLL_STICK_DEADZONE ? axX * SCROLL_PX_PER_FRAME : 0;
   const dy = Math.abs(axY) >= SCROLL_STICK_DEADZONE ? axY * SCROLL_PX_PER_FRAME : 0;
   if (dx === 0 && dy === 0) return false;
@@ -365,7 +403,9 @@ function findButtonByText(host: GamepadHostLike, doc: DomDocumentLike, label: st
 function cyclePlayZones(host: GamepadHostLike, doc: DomDocumentLike): void {
   const inPlay = doc.querySelector('.mtg-play') !== null;
   if (!inPlay) {
-    const tabs = [...doc.querySelectorAll('.mtg-tabs__tab, .mtg-subnav__tab')].filter((el) => isInteractiveUsable(host, el));
+    const tabs = [...doc.querySelectorAll('.mtg-tabs__tab, .mtg-subnav__tab')].filter((el) =>
+      isInteractiveUsable(host, el),
+    );
     if (tabs.length === 0) return;
     const active = doc.activeElement ?? null;
     const idx = active === null ? -1 : tabs.indexOf(active);
@@ -376,18 +416,20 @@ function cyclePlayZones(host: GamepadHostLike, doc: DomDocumentLike): void {
   }
 
   const groups: readonly (readonly DomElementLike[])[] = [
-    [...doc.querySelectorAll(".mtg-slot[data-slot='hand'] .mtg-card, .mtg-slot[data-slot='hand'] [role='button']")].filter((el) =>
+    [
+      ...doc.querySelectorAll(
+        ".mtg-slot[data-slot='hand'] .mtg-card, .mtg-slot[data-slot='hand'] [role='button']",
+      ),
+    ].filter((el) => isInteractiveUsable(host, el)),
+    [...doc.querySelectorAll('.mtg-land-station__card, .mtg-land-station__toggle')].filter((el) =>
       isInteractiveUsable(host, el),
     ),
-    [...doc.querySelectorAll(".mtg-land-station__card, .mtg-land-station__toggle")].filter((el) =>
-      isInteractiveUsable(host, el),
-    ),
-    [...doc.querySelectorAll(".mtg-board__side[data-seat='you'] .mtg-slot[data-slot='play'] .mtg-card")].filter((el) =>
-      isInteractiveUsable(host, el),
-    ),
-    [...doc.querySelectorAll(".mtg-board__side[data-seat='opponent'] .mtg-slot[data-slot='play'] .mtg-card")].filter((el) =>
-      isInteractiveUsable(host, el),
-    ),
+    [
+      ...doc.querySelectorAll(".mtg-board__side[data-seat='you'] .mtg-slot[data-slot='play'] .mtg-card"),
+    ].filter((el) => isInteractiveUsable(host, el)),
+    [
+      ...doc.querySelectorAll(".mtg-board__side[data-seat='opponent'] .mtg-slot[data-slot='play'] .mtg-card"),
+    ].filter((el) => isInteractiveUsable(host, el)),
   ];
 
   const active = doc.activeElement ?? null;
@@ -427,12 +469,18 @@ function markGamepadActive(doc: DomDocumentLike): void {
  * Processes one frame of gamepad state against `doc` and `host`.
  * Exported directly so unit tests can exercise all button and stick mappings deterministically.
  */
-export function stepGamepadFrame(host: GamepadHostLike, pad: GamepadLike, state: GamepadSessionState, nowMs: number): void {
+export function stepGamepadFrame(
+  host: GamepadHostLike,
+  pad: GamepadLike,
+  state: GamepadSessionState,
+  nowMs: number,
+): void {
   const doc = host.document;
   if (doc === undefined) return;
 
   const buttons = pad.buttons ?? [];
-  const risingEdge = (index: number): boolean => isButtonDown(pad, index) && state.prevButtons[index] !== true;
+  const risingEdge = (index: number): boolean =>
+    isButtonDown(pad, index) && state.prevButtons[index] !== true;
 
   let dir: Direction | null = null;
   if (isButtonDown(pad, 12)) dir = 'up';
@@ -532,7 +580,8 @@ export function stepGamepadFrame(host: GamepadHostLike, pad: GamepadLike, state:
   if (risingEdge(9)) {
     markGamepadActive(doc);
     const gameBtn =
-      firstVisible(host, doc, "button[aria-label*='Game'], button[aria-label*='Settings']") ?? findButtonByText(host, doc, 'Game');
+      firstVisible(host, doc, "button[aria-label*='Game'], button[aria-label*='Settings']") ??
+      findButtonByText(host, doc, 'Game');
     gameBtn?.click?.();
   }
 

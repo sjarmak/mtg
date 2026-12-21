@@ -18,7 +18,7 @@ import { oidOf } from './helpers';
 const bounceLand = (name: string, produces: readonly string[]) =>
   parseCard({
     kind: 'land',
-    id: `tst-${name.toLowerCase().replace(/ /g, "-")}`,
+    id: `tst-${name.toLowerCase().replace(/ /g, '-')}`,
     name,
     rarity: 'uncommon',
     set: { code: 'TST', collectorNumber: 1 },

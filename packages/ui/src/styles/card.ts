@@ -742,6 +742,17 @@ const BOARD_FACE = `
 }
 .mtg-card[data-size='board'] .mtg-card__bar {
   min-height: 0; padding: 1px 2px; gap: 2px; line-height: var(--mtg-leading-tight);
+  overflow: hidden;
+}
+.mtg-card[data-size='board'] > [data-region='title']:has(> .mtg-cost) {
+  flex-wrap: wrap;
+}
+.mtg-card[data-size='board'] > [data-region='title']:has(> .mtg-cost) > .mtg-card__name {
+  flex: 1 1 3ch;
+}
+.mtg-card[data-size='board'] .mtg-cost {
+  flex: 0 1 auto; min-width: 0; max-inline-size: 100%;
+  flex-wrap: wrap; justify-content: flex-end; gap: 1px;
 }
 /* Every term of the clamp takes the ladder, the floor included, and the floor is
    the one that matters: above about a 130px face the proportional term wins and
@@ -960,12 +971,31 @@ const BOARD_FACE = `
 }
 .mtg-card[data-size='board'] .mtg-card__seal { width: clamp(0.55rem, 10cqw, 0.95rem); height: clamp(0.55rem, 10cqw, 0.95rem); }
 .mtg-card[data-size='board'] .mtg-pip {
-  width: clamp(0.55rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
-  height: clamp(0.55rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
-  font-size: clamp(0.5rem, ${cssNumber(BOARD_TEXT_CQW)}cqw, var(--mtg-text-xs));
+  flex: 0 0 auto;
+  width: clamp(0.45rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
+  height: clamp(0.45rem, ${cssNumber(BOARD_PIP_CQW)}cqw, 1.05rem);
+  font-size: clamp(0.42rem, ${cssNumber(BOARD_TEXT_CQW)}cqw, var(--mtg-text-xs));
 }
 .mtg-card[data-size='board'] .mtg-pip[data-pip-compact='true'] {
   font-size: clamp(0.4rem, 7.2cqw, 0.54rem);
+}
+/* Compact <= 68px board cards (e.g. 48px mobile battlefield faces): scale pips
+   and corner P/T down proportionally inside the art window so bottom-right P/T
+   never collides with wrapped top-right mana pips. */
+@container (max-width: 4.25rem) {
+  .mtg-card[data-size='board'] .mtg-card__corner .mtg-cost { gap: 0.5px; }
+  .mtg-card[data-size='board'] .mtg-pip {
+    width: clamp(0.35rem, 11cqw, 0.5rem);
+    height: clamp(0.35rem, 11cqw, 0.5rem);
+    font-size: clamp(0.34rem, 8cqw, 0.45rem);
+  }
+  .mtg-card[data-size='board'] .mtg-card__pt {
+    font-size: clamp(0.5rem, 15cqw, var(--mtg-text-xs));
+    padding: 0 1px;
+  }
+  .mtg-card[data-size='board'] > .mtg-card__stats {
+    z-index: 2;
+  }
 }
 .mtg-card__halves {
   flex: none;
@@ -1742,6 +1772,7 @@ const READING_FACES = [
   '.mtg-rail-info__face > .mtg-card',
   '.mtg-stack__thumb > .mtg-card',
   '.mtg-fullview__card > .mtg-card',
+  '.mtg-hand-scrub__card > .mtg-card',
 ] as const;
 
 const PRINTED_READING_FIT_RULES = PRINTED_READING_FIT_STEPS.map(
@@ -1800,6 +1831,7 @@ const SCALED_READING_FACES: readonly string[] = [
   ".mtg-rail-info__face > .mtg-card[data-presentation='printed-card']",
   ".mtg-stack__thumb > .mtg-card[data-presentation='printed-card']",
   ".mtg-fullview__card > .mtg-card[data-presentation='printed-card']",
+  ".mtg-hand-scrub__card > .mtg-card[data-presentation='printed-card']",
   ".mtg-draft .mtg-work__scroll > .mtg-thumbs .mtg-card[data-presentation='printed-card']:not([data-loyalty-frame='true'])",
 ];
 const RAIL_READING_FIT_RULES = SCALED_READING_FACES.flatMap((face) =>
@@ -1977,6 +2009,40 @@ const ART = `
 }
 .mtg-art__image {
   display: block; position: relative; width: 100%; height: 100%; object-fit: cover;
+}
+.mtg-card[data-art-crop='split-combined'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='split-left'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='split-right'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='aftermath-combined'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='aftermath-left'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='aftermath-right'] > .mtg-art > .mtg-art__image {
+  position: absolute;
+  inset-block: 0;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+.mtg-card[data-art-crop='split-combined'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='split-left'] > .mtg-art > .mtg-art__image {
+  inset-inline-start: 0;
+  width: 204%;
+  object-position: left center;
+}
+.mtg-card[data-art-crop='split-right'] > .mtg-art > .mtg-art__image {
+  inset-inline-end: 0;
+  width: 204%;
+  object-position: right center;
+}
+.mtg-card[data-art-crop='aftermath-combined'] > .mtg-art > .mtg-art__image,
+.mtg-card[data-art-crop='aftermath-left'] > .mtg-art > .mtg-art__image {
+  inset-inline-start: 0;
+  width: 172%;
+  object-position: left center;
+}
+.mtg-card[data-art-crop='aftermath-right'] > .mtg-art > .mtg-art__image {
+  inset-inline-end: 0;
+  width: 260%;
+  object-position: right center;
 }
 .mtg-art[data-art-state='ready'] {
   background-image: repeating-linear-gradient(

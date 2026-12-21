@@ -99,11 +99,10 @@ const PANIC_SPELLBOMB = artifact('Panic Spellbomb', { generic: 1 }, [
 
 const COUNTERSPELL = instant('Cancel', [{ kind: 'counterSpell' }], { generic: 1, U: 2 });
 
-const MURDER = instant(
-  'Murder',
-  [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-  { generic: 1, B: 2 },
-);
+const MURDER = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+  generic: 1,
+  B: 2,
+});
 
 const GIVE_POISON = instant(
   'Infectious Sting',
@@ -185,7 +184,7 @@ describe('CR 702.86 Annihilator and ROE Eldrazi', () => {
       'This creature gets +1/+1 for each poison counter your opponents have.',
     );
     expect(renderOracleText(PANIC_SPELLBOMB)).toBe(
-      '{T}, Sacrifice this artifact: Target creature can\'t block this turn.\nWhen this artifact is put into a graveyard from the battlefield, you may pay {R}. If you do, draw a card.',
+      "{T}, Sacrifice this artifact: Target creature can't block this turn.\nWhen this artifact is put into a graveyard from the battlefield, you may pay {R}. If you do, draw a card.",
     );
   });
 
@@ -425,7 +424,9 @@ describe('CR 702.86 Annihilator and ROE Eldrazi', () => {
       'first annihilator sacrifice 2',
     );
     expect(
-      firstSac2.state.battlefield.filter((oid) => lookupObject(firstSac2.state.objects, oid)?.controller === 1),
+      firstSac2.state.battlefield.filter(
+        (oid) => lookupObject(firstSac2.state.objects, oid)?.controller === 1,
+      ),
     ).toHaveLength(2);
     // Second resolving trigger (Annihilator 1) -> choose 1 of remaining 2 permanents.
     const secondAsk = passBoth(firstSac2);
@@ -436,7 +437,9 @@ describe('CR 702.86 Annihilator and ROE Eldrazi', () => {
       'second annihilator sacrifice',
     );
     expect(
-      secondSac.state.battlefield.filter((oid) => lookupObject(secondSac.state.objects, oid)?.controller === 1),
+      secondSac.state.battlefield.filter(
+        (oid) => lookupObject(secondSac.state.objects, oid)?.controller === 1,
+      ),
     ).toHaveLength(1);
   });
 

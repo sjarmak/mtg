@@ -62,6 +62,7 @@ import { objectId, type ObjectId, type PlayerId } from './ids';
 import { copiableCardOf } from './state';
 import type { GameState } from './state';
 import { characteristicsOf } from './layers';
+import { paintersServantAddedColors } from './families/wave21-kld-aer-helpers';
 import { lookupObject } from './object-table';
 import { graveyardMembers } from './zone-members';
 
@@ -217,13 +218,21 @@ export function selectPrinted(
     // is what `cardManaValue` answers for one -- so "with mana value 2 or less"
     // finds a land, exactly as the printed clause does.
     const card = copiableCardOf(object);
-    if (filter.colorless === true && printedCharacteristics(object).colors.length !== 0) return false;
+    const basePrinted = printedCharacteristics(object);
+    const extraColors = paintersServantAddedColors(state);
+    const printedWithColors =
+      extraColors.length === 0
+        ? basePrinted
+        : {
+            ...basePrinted,
+            colors: [...new Set([...basePrinted.colors, ...extraColors])],
+          };
+    if (filter.colorless === true && printedWithColors.colors.length !== 0) return false;
     if (filter.historic === true) {
-      const printed = printedCharacteristics(object);
       if (
-        !printed.cardTypes.includes('artifact') &&
-        !printed.supertypes.includes('legendary') &&
-        !printed.subtypes.includes('Saga')
+        !printedWithColors.cardTypes.includes('artifact') &&
+        !printedWithColors.supertypes.includes('legendary') &&
+        !printedWithColors.subtypes.includes('Saga')
       )
         return false;
     }
@@ -255,7 +264,7 @@ export function selectPrinted(
     }
     if (
       filter.maxPower !== null &&
-      (!printedCharacteristics(object).cardTypes.includes('creature') ||
+      (!printedWithColors.cardTypes.includes('creature') ||
         characteristicsOf(state, oid).power > filter.maxPower)
     ) {
       return false;
@@ -264,7 +273,7 @@ export function selectPrinted(
     // the comparison is on the printed name character for character, which is
     // what "cards named Squadron Hawk" asks for.
     if (filter.names !== null && !filter.names.includes(card.name)) return false;
-    return matchesFilter(asObjectFilter, oid, printedCharacteristics(object), object.token);
+    return matchesFilter(asObjectFilter, oid, printedWithColors, object.token);
   });
 }
 

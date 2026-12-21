@@ -3,7 +3,8 @@ import type { ForgeEffectMapping } from '../effect-script';
 import { rejection } from '../rejection';
 
 const TARGET_FIELDS = {
-  target: 'anyNumber count countChosenX countDevotion distinct excludeSource filter kind minimum printedDevotionReminder restriction',
+  target:
+    'anyNumber count countChosenX countDevotion distinct excludeSource filter kind minimum printedDevotionReminder restriction',
   'target.filter':
     'allCardTypes cardTypes colors combat dealtDamageThisTurn excludeCardTypes excludeColors excludeKeywords excludeSubtypes excludeSupertypes keywordAbilities keywords levelUp manaValueEqualsChosenX maxManaValue maxPower maxToughness minManaValue minPower minToughness monocolored orSelf powerAtMostChosenX subtypes supertypes wasDealtDamageThisTurn',
   'target.restriction': 'counter keyword kind power printedThatHas toughness',

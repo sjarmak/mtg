@@ -26,7 +26,9 @@ export const moveCountersExecution = {
       const available = counterCount(sourceObj.counters, effect.counter);
       if (available <= 0) return ctx.trace;
       const hostController = controllerOf(ctx.trace.state, targetOid);
-      const recipient = creaturesControlledBy(ctx.trace.state, hostController).find((c) => c.oid !== targetOid);
+      const recipient = creaturesControlledBy(ctx.trace.state, hostController).find(
+        (c) => c.oid !== targetOid,
+      );
       if (recipient === undefined) return ctx.trace;
       const amount = effect.count === 'anyNumber' ? available : Math.min(available, effect.count);
       const removed = removeCounters(ctx.trace, targetOid, effect.counter, amount);

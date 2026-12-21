@@ -18,7 +18,6 @@
     "@mtg/design-data": "*",
     "@mtg/draft-export": "*",
     "@mtg/dsl": "*",
-    "@mtg/dsl-coverage": "*",
     "@mtg/engine": "*",
     "@mtg/forge-export": "*",
     "@mtg/image-cache": "*",

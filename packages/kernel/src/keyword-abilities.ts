@@ -2,7 +2,7 @@ import { assertNever, type Color, type KeywordAbility, type TargetingRestriction
 import { opponentsHexproofIgnoredBy } from './game-rules';
 import type { ObjectId, PlayerId } from './ids';
 import { characteristicsOf, controllerOf, keywordAbilitiesOf } from './layers';
-import { staticPlayerRuleApplies } from './player-rules';
+import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
 import { rulesSourceQualities, type RulesSource } from './rules-source';
 import { lookupObject } from './object-table';
 import type { GameState } from './state';
@@ -28,6 +28,18 @@ export function canPlayerBeTargetedBy(
 export function isPlayerProtectedFrom(state: GameState, player: PlayerId, source: ProtectionSource): boolean {
   const qualities = rulesSourceQualities(state, source);
   if (qualities === null) return false;
+  if (
+    staticPlayerRuleInstances(
+      state,
+      player,
+      'youAndCreaturesYouControlHaveProtectionFromChosenCardType',
+    ).some((instance) => {
+      const chosen = lookupObject(state.objects, instance.sourceOid)?.chosenCardType;
+      return chosen !== undefined && qualities.cardTypes.includes(chosen);
+    })
+  ) {
+    return true;
+  }
   return state.turnPlayerRules.some(
     (rule) =>
       rule.rule === 'playerProtectionFromColor' &&
@@ -72,6 +84,20 @@ export function isProtectedFrom(state: GameState, protectedOid: ObjectId, source
   ) {
     return true;
   }
+  const protectedController = controllerOf(state, protectedOid);
+  if (
+    characteristicsOf(state, protectedOid).cardTypes.includes('creature') &&
+    staticPlayerRuleInstances(
+      state,
+      protectedController,
+      'youAndCreaturesYouControlHaveProtectionFromChosenCardType',
+    ).some((instance) => {
+      const chosen = lookupObject(state.objects, instance.sourceOid)?.chosenCardType;
+      return chosen !== undefined && qualities.cardTypes.includes(chosen);
+    })
+  ) {
+    return true;
+  }
   return keywordAbilitiesOf(state, protectedOid).some((ability) => {
     if (ability.kind !== 'protection') return false;
     switch (ability.quality.kind) {
@@ -89,6 +115,8 @@ export function isProtectedFrom(state: GameState, protectedOid: ObjectId, source
         return qualities.colors.length === 0;
       case 'cardType':
         return qualities.cardTypes.includes(ability.quality.cardType);
+      case 'everything':
+        return true;
     }
   });
 }

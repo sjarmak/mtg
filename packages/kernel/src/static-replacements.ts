@@ -271,6 +271,7 @@ function replacementFor(
     case 'selfDamageCantBePrevented':
     case 'doubleDamageToOpponentsAndPreventHalfToYou':
     case 'preventCombatDamageToSelfAndExileTopLibrary':
+    case 'preventAllDamageToSelfDuringYourTurn':
       throw new Error(`Event-local replacement ${modification.kind} handled in damage.ts`);
     case 'ifSelfWouldDiePutOnBottomOfLibrary':
     case 'becomesBasicLandType':
@@ -353,6 +354,7 @@ function replacementsForAbility(
     modification.kind === 'preventDamageFromBlockedCreatures' ||
     modification.kind === 'redirectAllDamageFromControllerToSelf' ||
     modification.kind === 'exileNoncastNontokenCreatures' ||
+    modification.kind === 'preventAllDamageToSelfDuringYourTurn' ||
     (modification.kind === 'addDamageFromControlledSources' && modification.bonus === undefined)
   ) {
     return null;
@@ -518,6 +520,33 @@ export function battlefieldEntryCounterAndSubtypeReplacementsFor(
                 kind: 'entersWithCounters' as const,
                 counter: 'plusOnePlusOne' as const,
                 count: plusOneCount,
+              },
+            },
+          ];
+        }
+        if (
+          ability.kind === 'staticPlayerRule' &&
+          ability.rule === 'chosenTypeOtherControlledEntersPlusCounter'
+        ) {
+          const chosenType = source.chosenCreatureType;
+          if (chosenType === undefined) return [];
+          const hasChosen =
+            enteringCard.subtypes.includes(chosenType) ||
+            (enteringCard.keywordAbilities ?? []).some((kw) => kw.kind === 'changeling');
+          if (!hasChosen) return [];
+          return [
+            {
+              id: `intrinsic:${oid}:battlefield-entry-chosen-type-counter:${String(index)}:${entering}`,
+              sourceOid: oid,
+              controller,
+              timestamp: source.battlefieldTimestamp ?? 0,
+              duration: 'whileOnBattlefield' as const,
+              selfReplacement: false,
+              trigger: { kind: 'enters' as const, oid: entering, controller },
+              modification: {
+                kind: 'entersWithCounters' as const,
+                counter: 'plusOnePlusOne' as const,
+                count: 1,
               },
             },
           ];

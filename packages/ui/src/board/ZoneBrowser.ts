@@ -127,6 +127,7 @@ export function ZoneBrowser(props: ZoneBrowserProps): ReactElement {
           'div',
           { className: 'mtg-browser__head' },
           label,
+          createElement('span', { className: 'mtg-zone__count', 'data-zero': 'true' }, '0'),
           createElement('span', { className: 'mtg-zone__empty' }, props.emptyText),
         )
       : createElement(

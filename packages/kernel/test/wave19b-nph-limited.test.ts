@@ -75,7 +75,11 @@ function makeEnchantment(id: string, name: string, extra: Record<string, unknown
   });
 }
 
-function makeLand(id: string, name: string, basicLandType: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest'): Card {
+function makeLand(
+  id: string,
+  name: string,
+  basicLandType: 'Plains' | 'Island' | 'Swamp' | 'Mountain' | 'Forest',
+): Card {
   return parseCard({
     id,
     name,
@@ -202,10 +206,7 @@ describe('wave 19b NPH Limited kernel mechanics', () => {
     const p = putOnBattlefield(state, pinger, 1);
     state = {
       ...p.state,
-      players: [
-        { ...p.state.players[0], life: 0 },
-        p.state.players[1],
-      ] as unknown as GameState['players'],
+      players: [{ ...p.state.players[0], life: 0 }, p.state.players[1]] as unknown as GameState['players'],
     };
 
     const damaged = applyDamage(beginTrace(state), [
@@ -362,7 +363,7 @@ describe('wave 19b NPH Limited kernel mechanics', () => {
     }
   });
 
-  it('Norn\'s Annex validates as a Phyrexian-white noncreature artifact and Myr Superion validates spendOnlyCreatureMana', () => {
+  it("Norn's Annex validates as a Phyrexian-white noncreature artifact and Myr Superion validates spendOnlyCreatureMana", () => {
     const annex = makeArtifact('nph-annex', "Norn's Annex", {
       manaCost: { ...ZERO_MANA_COST, generic: 3, phyrexian: { W: 2 } },
       colors: ['W'],
@@ -411,7 +412,9 @@ describe('wave 19b NPH Limited kernel mechanics', () => {
     const e3 = putOnBattlefield(e2.state, makeArtifact('nph-a3', 'Pebble'), 0);
     state = e3.state;
 
-    const equipAbility = abilitiesOf(state, e1.oid).find((a) => a.kind === 'activated' && a.attach !== undefined);
+    const equipAbility = abilitiesOf(state, e1.oid).find(
+      (a) => a.kind === 'activated' && a.attach !== undefined,
+    );
     expect(equipAbility?.kind === 'activated' ? equipAbility.cost.mana.generic : -1).toBe(0);
     expect(characteristicsOf(state, e1.oid).subtypes).toContain('Equipment');
     // Ensure legalActions works cleanly with new state fields

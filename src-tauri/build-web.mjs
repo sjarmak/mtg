@@ -139,17 +139,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       assets: { type: 'string' },
       'public-dir': { type: 'string' },
       'app-title': { type: 'string' },
+      'native-only': { type: 'boolean', default: true },
+      'allow-forge': { type: 'boolean', default: false },
     },
   });
   const setPath = values.set ?? process.env['MTG_NATIVE_SET'];
   const assetsPath = values.assets ?? process.env['MTG_NATIVE_ASSETS'];
   const publicDir = values['public-dir'] ?? process.env['MTG_NATIVE_PUBLIC_DIR'];
   const appTitle = values['app-title'] ?? process.env['MTG_NATIVE_APP_TITLE'];
+  const nativeOnly = values['allow-forge'] ? false : values['native-only'];
   if (!setPath)
     throw new Error('Native builds require --set or MTG_NATIVE_SET; there is no default demo set.');
   await buildNativeWeb({
     setPath: resolve(setPath),
     outDir: resolve('out/apple-client-web'),
+    nativeOnly,
     ...(assetsPath === undefined ? {} : { assetsPath: resolve(assetsPath) }),
     ...(publicDir === undefined ? {} : { publicDir: resolve(publicDir) }),
     ...(appTitle === undefined ? {} : { appTitle }),

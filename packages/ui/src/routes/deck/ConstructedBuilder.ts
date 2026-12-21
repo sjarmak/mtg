@@ -49,6 +49,7 @@ import { builderCounts, builderCountsLine } from './deck-counts';
 import { deckColorsIndicator } from './DeckColors';
 import type { ManualDeck } from '@mtg/deckbuild';
 import { Card } from '../../card/Card';
+import { resolveCardArt } from '../../lab/art-manifest';
 import type { PositionArt } from '../play/position';
 import { BasicsPanel } from './BasicsPanel';
 import { DeckInspector, useBuilderControlsDisclosure } from './DeckInspector';
@@ -1622,7 +1623,7 @@ export function ConstructedBuilder(props: ConstructedBuilderProps): ReactElement
             card: {
               key: `constructed-${inspected.id}`,
               card: inspected,
-              art: props.artFor?.(inspected) ?? null,
+              art: resolveCardArt(props.artFor, inspected),
             },
             phone: true,
             onClose: (): void => setInspected(null),

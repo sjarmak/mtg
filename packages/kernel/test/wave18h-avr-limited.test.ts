@@ -26,7 +26,11 @@ import { applyDamage } from '../src/damage';
 import { hasNoMaximumHandSizeEmblem } from '../src/emblems';
 import { mayCastExiledCard } from '../src/exile-casting';
 import { canPayLifeOrSacrificeCreatureForCost } from '../src/game-rules';
-import { cleanupDiscardCount, flashCastingPermissionApplies, staticPlayerRuleApplies } from '../src/player-rules';
+import {
+  cleanupDiscardCount,
+  flashCastingPermissionApplies,
+  staticPlayerRuleApplies,
+} from '../src/player-rules';
 import { beginTrace } from '../src/trace';
 import { moveObject, tapObject } from '../src/zones';
 
@@ -116,7 +120,9 @@ describe('wave18h AVR limited kernel mechanics', () => {
         { card: bear, controller: 0, summoningSick: false },
       ],
     }).state;
-    const bearOid = state.battlefield.find((oid) => lookupObject(state.objects, oid)?.card.id === 'w18-bear')!;
+    const bearOid = state.battlefield.find(
+      (oid) => lookupObject(state.objects, oid)?.card.id === 'w18-bear',
+    )!;
     expect(toughnessOf(state, bearOid)).toBe(4);
 
     const tappedState = tapObject(beginTrace(state), bearOid).state;

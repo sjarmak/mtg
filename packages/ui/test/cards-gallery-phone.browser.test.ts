@@ -116,15 +116,31 @@ describe('the Cards gallery on a phone held upright', () => {
         expect(phone.coarse, '390x844: the rig emulates the wrong pointer').toBe(true);
         expect(phone.faces, '390x844: the gallery is not the whole corpus').toBe(EXAMPLE_CARDS.length);
 
+        expect(phone.toggleDrawn, '390x844: nothing toggles the filters').toBe(true);
+        const collapsed = (await measurePage(
+          chrome.client,
+          file,
+          390,
+          844,
+          `document.querySelector('.mtg-cardbar__bank').setAttribute('data-open', 'false'); ${MEASURE}`,
+          '390x844-collapsed',
+          '.mtg-gallery',
+          true,
+          { mobile: true, pointer: 'coarse' },
+        )) as unknown as Reading | null;
         expect(
-          phone.chromeAbove ?? Number.POSITIVE_INFINITY,
-          `390x844: ${String(phone.chromeAbove)}px of chrome above the first card`,
+          collapsed?.chromeAbove ?? Number.POSITIVE_INFINITY,
+          `390x844 collapsed: ${String(collapsed?.chromeAbove)}px of chrome above the first card`,
         ).toBeLessThan(844 * CHROME_SHARE_MAX);
-        expect(phone.toggleDrawn, '390x844: nothing opens the collapsed filters').toBe(true);
 
+        // Two columns spend the gallery's width on a phone without 366px giant cards.
         expect(
-          (phone.galleryWidth ?? 0) - (phone.faceWidth ?? 0),
-          `390x844: a ${String(phone.faceWidth)}px face in a ${String(phone.galleryWidth)}px gallery`,
+          phone.faceWidth ?? Number.POSITIVE_INFINITY,
+          `390x844: a ${String(phone.faceWidth)}px face is still single-column in a ${String(phone.galleryWidth)}px gallery`,
+        ).toBeLessThan((phone.galleryWidth ?? 0) / 2);
+        expect(
+          (phone.galleryWidth ?? 0) - 2 * (phone.faceWidth ?? 0),
+          `390x844: two ${String(phone.faceWidth)}px faces in a ${String(phone.galleryWidth)}px gallery`,
         ).toBeLessThanOrEqual(GUTTER_MAX_PX);
         expect(phone.pageOverflowX, '390x844: the page scrolls sideways').toBeLessThanOrEqual(0.5);
 
@@ -144,7 +160,7 @@ describe('the Cards gallery on a phone held upright', () => {
         if (desk === null) throw new Error('1440x900: the page drew no gallery');
         expect(desk.toggleDrawn, '1440x900: the phone disclosure escaped onto a desk').toBe(false);
         expect(
-          (desk.galleryWidth ?? 0) - (desk.faceWidth ?? 0),
+          (desk.galleryWidth ?? 0) - 2 * (desk.faceWidth ?? 0),
           '1440x900: the phone face width escaped onto a desk',
         ).toBeGreaterThan(GUTTER_MAX_PX);
       } finally {

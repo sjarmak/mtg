@@ -22,11 +22,12 @@
  * a real answer where `null` would be a bot that cannot answer a question it was
  * asked.
  */
-import { effectsFor, manaValue } from '@mtg/dsl';
+import { effectsFor, isCastable, manaValue } from '@mtg/dsl';
 import type { Action, AgentView, Decision, ObjectId, Target } from '@mtg/kernel';
 import {
   controllerOf,
   spellAwaitingMay,
+  spellCardByOid,
   stackAwaitingUnless,
   toughnessOf,
   triggerOnStack,
@@ -287,7 +288,7 @@ export function answerUnless(
       pay: life > decision.lifeCost + 4,
     };
   }
-  const denied =
+  let denied =
     pending === null || pending.entry.oid !== decision.oid || pending.kind !== 'spell'
       ? 0
       : scoreEffectTargets(
@@ -298,7 +299,47 @@ export function answerUnless(
           config.cast,
           config.target,
           config.race,
+          pending.entry.x ?? 0,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          true,
+          true,
         );
+  if (pending !== null && pending.entry.oid === decision.oid && pending.kind === 'spell') {
+    const effects = effectsFor(pending.card, pending.entry.mode);
+    const counterIndex = effects.findIndex((effect) => effect.kind === 'counterSpell');
+    const target = counterIndex >= 0 ? decision.targets[counterIndex] : undefined;
+    if (target?.kind === 'spell') {
+      const targetEntry = view.state.stack.find((entry) => entry.oid === target.oid);
+      const targetCard = targetEntry === undefined ? null : spellCardByOid(view.state, targetEntry.oid);
+      if (targetEntry !== undefined && targetCard !== null) {
+        if (targetCard.kind === 'creature') {
+          denied += config.target.killBonus;
+        } else {
+          const targetEffects = effectsFor(targetCard, targetEntry.mode);
+          const targetScored =
+            targetEffects.length > 0
+              ? scoreEffectTargets(
+                  view.state,
+                  view.player,
+                  targetEffects,
+                  targetEntry.targets,
+                  config.cast,
+                  config.target,
+                  config.race,
+                  targetEntry.x ?? 0,
+                )
+              : 0;
+          const mv = isCastable(targetCard) ? manaValue(targetCard.manaCost) : 0;
+          const floor =
+            Math.max(targetScored + mv, mv + 1.5) + config.target.cardDrawValue + config.target.counterValue;
+          denied = Math.max(denied, floor);
+        }
+      }
+    }
+  }
   return {
     type: 'answerUnless',
     player: view.player,

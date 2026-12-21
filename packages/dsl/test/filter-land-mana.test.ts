@@ -125,8 +125,6 @@ describe('the closed filter-land mana bundle', () => {
       effects: [{ kind: 'addMana', produces: ['W', 'B'], amount: 1, distribution }],
     });
     expect(codes(land([sacrificePair('fixed')], ['U']))).toEqual([]);
-    expect(codes(land([sacrificePair('anyCombinationOfColors')], ['U']))).toContain(
-      'MANA_ABILITY_INVALID',
-    );
+    expect(codes(land([sacrificePair('anyCombinationOfColors')], ['U']))).toContain('MANA_ABILITY_INVALID');
   });
 });

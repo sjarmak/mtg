@@ -607,6 +607,11 @@ export type GameEvent =
       readonly player: PlayerId;
       readonly previous: PlayerId | null;
     }
+  | {
+      /** CR 730.2: day transitioned to night or night transitioned to day. */
+      readonly type: 'dayNightChanged';
+      readonly next: 'day' | 'night';
+    }
   | { readonly type: 'cardsDiscarded'; readonly player: PlayerId; readonly oids: readonly ObjectId[] }
   | {
       /**
@@ -737,7 +742,7 @@ export type GameEvent =
       readonly bottomed: readonly ObjectId[];
     }
   | { readonly type: 'damageCleared'; readonly turn: number }
-  | { readonly type: 'cardCycled'; readonly player: PlayerId; readonly oid: ObjectId }
+  | { readonly type: 'cardCycled'; readonly player: PlayerId; readonly oid: ObjectId; readonly x?: number }
   | {
       readonly type: 'creatureExerted';
       readonly player: PlayerId;
@@ -788,6 +793,12 @@ export type GameEvent =
       readonly player: PlayerId;
       readonly count: number;
       readonly ringBearer: ObjectId | null;
+    }
+  | {
+      readonly type: 'creatureMutated';
+      readonly oid: ObjectId;
+      readonly mutatingOid: ObjectId;
+      readonly controller: PlayerId;
     }
   | { readonly type: 'playerLost'; readonly player: PlayerId; readonly reason: GameEndReason }
   | {

@@ -189,10 +189,9 @@ describe('Supreme Draft UI (18×2 solo flow)', () => {
     }
 
     expect(screen.getByText(/Supreme Draft finished · 36 picks \(18×2\)/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest a build' }));
     let play = screen.getByRole('button', { name: 'Play drafted deck' }) as unknown as ElementLike;
     for (let guard = 0; guard < 36 && play.getAttribute('disabled') !== null; guard += 1) {
-      const sideboard = screen.getByRole('group', { name: 'Drafted pool' }) as unknown as ElementLike;
+      const sideboard = screen.getByRole('group', { name: 'Sideboard' }) as unknown as ElementLike;
       const choice = sideboard.querySelector('button');
       if (choice === null) throw new Error('the Supreme Draft pool ran out before the deck became legal');
       fireEvent.click(choice as never);

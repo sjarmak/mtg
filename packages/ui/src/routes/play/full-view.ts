@@ -20,6 +20,7 @@ import {
 } from '@mtg/dsl';
 import type { Card as DslCard } from '@mtg/dsl';
 import { Card } from '../../card/Card';
+import type { ArtCropFraming } from '../../card/Card';
 import { FaceFlip } from '../../card/FaceFlip';
 import { LONG_PRESS_MS, REPEAT_PRESS_MS } from '../../card/press';
 import { useDismissable } from './dismiss';
@@ -125,26 +126,98 @@ export function useHandTouchInspect(
   };
 }
 
-export function inspectFacesFor(card: DslCard, otherFaces: readonly DslCard[] = []): readonly DslCard[] {
-  const candidates: (DslCard | null)[] = [
-    modalLandFaceOf(card),
-    modalBackFaceOf(card),
-    card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null,
-    adventureFaceOf(card),
+export interface InspectedFace {
+  readonly card: DslCard;
+  readonly isTransformedBackFace: boolean;
+  /** True for subfaces (Split, Aftermath, Room, Adventure) that share the physical card's front art. */
+  readonly usesFrontArt?: boolean;
+  /** Framing hint for split/aftermath illustrations whose art crop carries both halves side-by-side. */
+  readonly artFraming?: ArtCropFraming;
+}
+
+export function inspectFaceEntriesFor(
+  card: DslCard,
+  otherFaces: readonly DslCard[] = [],
+): readonly InspectedFace[] {
+  const isAftermath = isSpellCard(card) && card.splitSpell?.aftermath === true;
+  const isSplitOrRoom = (isSpellCard(card) && card.splitSpell !== undefined) || isSplitRoom(card);
+  const transformedBack =
+    card.kind === 'battle' || hasTransformBackFace(card) ? transformedBackFaceOf(card) : null;
+  const frontIsTransformedBack = otherFaces.some(
+    (entry) => 'backFace' in entry && entry.backFace !== undefined && entry.backFace.name === card.name,
+  );
+  const candidates: readonly {
+    readonly card: DslCard | null;
+    readonly isTransformedBackFace: boolean;
+    readonly usesFrontArt?: boolean;
+    readonly artFraming?: ArtCropFraming;
+  }[] = [
+    { card: modalLandFaceOf(card), isTransformedBackFace: false },
+    { card: modalBackFaceOf(card), isTransformedBackFace: false },
+    { card: transformedBack, isTransformedBackFace: true },
+    { card: adventureFaceOf(card), isTransformedBackFace: false, usesFrontArt: true },
     ...(isSpellCard(card) && card.splitSpell !== undefined
-      ? [splitSpellFaceOf(card, 0), splitSpellFaceOf(card, 1)]
+      ? [
+          {
+            card: splitSpellFaceOf(card, 0),
+            isTransformedBackFace: false,
+            usesFrontArt: true,
+            artFraming: (isAftermath ? 'aftermath-left' : 'split-left') as ArtCropFraming,
+          },
+          {
+            card: splitSpellFaceOf(card, 1),
+            isTransformedBackFace: false,
+            usesFrontArt: true,
+            artFraming: (isAftermath ? 'aftermath-right' : 'split-right') as ArtCropFraming,
+          },
+        ]
       : []),
-    ...(isSplitRoom(card) ? [splitRoomFaceOf(card, 0), splitRoomFaceOf(card, 1)] : []),
-    ...otherFaces,
+    ...(isSplitRoom(card)
+      ? [
+          {
+            card: splitRoomFaceOf(card, 0),
+            isTransformedBackFace: false,
+            usesFrontArt: true,
+            artFraming: 'split-left' as ArtCropFraming,
+          },
+          {
+            card: splitRoomFaceOf(card, 1),
+            isTransformedBackFace: false,
+            usesFrontArt: true,
+            artFraming: 'split-right' as ArtCropFraming,
+          },
+        ]
+      : []),
+    ...otherFaces.map((entry) => ({ card: entry, isTransformedBackFace: false })),
   ];
-  const faces: DslCard[] = [card];
+  const frontFraming: ArtCropFraming | undefined = isAftermath
+    ? 'aftermath-combined'
+    : isSplitOrRoom
+      ? 'split-combined'
+      : undefined;
+  const faces: InspectedFace[] = [
+    {
+      card,
+      isTransformedBackFace: frontIsTransformedBack,
+      ...(frontFraming === undefined ? {} : { artFraming: frontFraming }),
+    },
+  ];
   const seen = new Set<string>([card.name]);
   for (const candidate of candidates) {
-    if (candidate === null || seen.has(candidate.name)) continue;
-    seen.add(candidate.name);
-    faces.push(candidate);
+    if (candidate.card === null || seen.has(candidate.card.name)) continue;
+    seen.add(candidate.card.name);
+    faces.push({
+      card: candidate.card,
+      isTransformedBackFace: candidate.isTransformedBackFace,
+      ...(candidate.usesFrontArt === true ? { usesFrontArt: true } : {}),
+      ...(candidate.artFraming === undefined ? {} : { artFraming: candidate.artFraming }),
+    });
   }
   return faces;
+}
+
+export function inspectFacesFor(card: DslCard, otherFaces: readonly DslCard[] = []): readonly DslCard[] {
+  return inspectFaceEntriesFor(card, otherFaces).map((entry) => entry.card);
 }
 
 export function ReadCard({
@@ -154,27 +227,37 @@ export function ReadCard({
   readonly inspected: InspectedCard;
   readonly onSelect?: () => void;
 }): ReactElement {
-  const { card, art, stats, lore, otherFaces } = inspected;
-  const faces = inspectFacesFor(card, otherFaces);
+  const { card, art, stats, lore, loyalty, otherFaces } = inspected;
+  const faces = inspectFaceEntriesFor(card, otherFaces);
   const [index, setIndex] = useState(0);
   const activeIndex = index < faces.length ? index : 0;
-  const face = faces[activeIndex] ?? card;
+  const active = faces[activeIndex] ?? { card, isTransformedBackFace: false };
+  const activeArt =
+    activeIndex === 0 || active.usesFrontArt === true
+      ? art
+      : activeIndex === 1
+        ? (art?.backArt ?? null)
+        : null;
   return createElement(
     Fragment,
     null,
     createElement(Card, {
-      card: face,
-      art: activeIndex === 0 ? art : activeIndex === 1 ? (art?.backArt ?? null) : null,
+      card: active.card,
+      art: activeArt,
       size: 'full',
+      ...(inspected.foil === undefined ? {} : { foil: inspected.foil }),
+      ...(active.artFraming === undefined ? {} : { artCrop: active.artFraming }),
+      ...(active.isTransformedBackFace ? { omitManaCost: true } : {}),
       ...(activeIndex !== 0 || stats === undefined ? {} : { stats }),
       ...(activeIndex !== 0 || lore === undefined ? {} : { lore }),
+      ...(activeIndex !== 0 || loyalty === undefined ? {} : { loyalty }),
       ...(onSelect === undefined ? {} : { onSelect }),
     }),
     faces.length < 2
       ? null
       : createElement(FaceFlip, {
           cardName: card.name,
-          faces: faces.map((entry) => entry.name),
+          faces: faces.map((entry) => entry.card.name),
           index: activeIndex,
           onFlip: setIndex,
         }),

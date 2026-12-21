@@ -174,11 +174,10 @@ describe('the exile zone', () => {
     const { container } = render(h(Exile, { label: 'Your exile', cards: [] }));
     expect(screen.getByText('empty')).toBeDefined();
     expect(screen.getByLabelText('Your exile')).toBeDefined();
-    // Through a cast for the reason `../test/board-marks.test.ts` casts: this
-    // suite typechecks under the workspace's single Node tsconfig, which
-    // carries no `dom` lib.
-    const root = container as unknown as { readonly querySelector: (selector: string) => unknown };
-    expect(root.querySelector('.mtg-zone__count')).toBeNull();
+    const zeroCount = asElement(container).querySelectorAll('.mtg-zone__count')[0];
+    expect(zeroCount).toBeDefined();
+    expect(zeroCount?.getAttribute('data-zero')).toBe('true');
+    expect(zeroCount?.textContent).toBe('0');
   });
 
   it('lists newest first, which is the order the graveyard already promises', () => {

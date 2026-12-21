@@ -655,9 +655,7 @@ describe('wave18a werewolves kernel semantics', () => {
     expect(characteristicsOf(start.state, wolfOid).keywords).toContain('trample');
     expect(characteristicsOf(start.state, humanOid).power).toBe(2);
 
-    const regenAct = legalActions(start.state).find(
-      (a) => a.type === 'activateAbility' && a.oid === riseOid,
-    );
+    const regenAct = legalActions(start.state).find((a) => a.type === 'activateAbility' && a.oid === riseOid);
     expect(regenAct).toBeDefined();
     const shielded = resolveAll(apply({ state: start.state, events: [] }, regenAct!));
     expect(shielded.state.battlefield).not.toContain(riseOid);
@@ -717,10 +715,14 @@ describe('wave18a werewolves kernel semantics', () => {
       ],
     });
     const ownGatstaf = start.state.battlefield.find(
-      (oid) => getObject(start.state, oid).card.name === 'Gatstaf Shepherd' && getObject(start.state, oid).owner === 0,
+      (oid) =>
+        getObject(start.state, oid).card.name === 'Gatstaf Shepherd' &&
+        getObject(start.state, oid).owner === 0,
     )!;
     const oppGatstaf = start.state.battlefield.find(
-      (oid) => getObject(start.state, oid).card.name === 'Gatstaf Shepherd' && getObject(start.state, oid).owner === 1,
+      (oid) =>
+        getObject(start.state, oid).card.name === 'Gatstaf Shepherd' &&
+        getObject(start.state, oid).owner === 1,
     )!;
     const wolf = oidOf(start.state, 'Pack Wolf');
     const ogre = oidOf(start.state, 'Hill Ogre');
@@ -742,7 +744,11 @@ describe('wave18a werewolves kernel semantics', () => {
     expect(atkAct).toBeDefined();
     state = reduce(state, atkAct!).state;
     // Pass through declare blockers and combat damage.
-    for (let guard = 0; guard < 12 && state.result === null && state.turn.step !== 'postcombatMain'; guard += 1) {
+    for (
+      let guard = 0;
+      guard < 12 && state.result === null && state.turn.step !== 'postcombatMain';
+      guard += 1
+    ) {
       const dec = pendingDecision(state);
       if (!dec) break;
       if (dec.kind === 'declareBlockers') {
@@ -778,11 +784,18 @@ describe('wave18a werewolves kernel semantics', () => {
     const huntOid = oidOf(afterEntry.state, 'Huntmaster of the Fells');
     expect(afterEntry.state.players[0].life).toBe(22);
     expect(
-      afterEntry.state.battlefield.filter((oid) => characteristicsOf(afterEntry.state, oid).subtypes.includes('Wolf')),
+      afterEntry.state.battlefield.filter((oid) =>
+        characteristicsOf(afterEntry.state, oid).subtypes.includes('Wolf'),
+      ),
     ).toHaveLength(1);
 
     // Transform into Ravager: kernel automatically triggers Ravager's transform-into ability!
-    const toRavagerEvent = { type: 'stepBegan', turn: afterEntry.state.turn.number, step: 'upkeep', active: 0 } as const;
+    const toRavagerEvent = {
+      type: 'stepBegan',
+      turn: afterEntry.state.turn.number,
+      step: 'upkeep',
+      active: 0,
+    } as const;
     const ready = withPreviousTurn(afterEntry.state, 'none');
     const upTriggers = collectTriggers({ state: ready, events: [toRavagerEvent], eventStates: [ready] }, 0);
     let ravState = putTriggersOnStack({ state: ready, events: [] }, upTriggers);
@@ -795,10 +808,7 @@ describe('wave18a werewolves kernel semantics', () => {
       if (dec === null) break;
       if (dec.kind === 'pluralTargets') {
         const pickOpp = dec.options.find(
-          (o) =>
-            o.type === 'choosePluralTarget' &&
-            o.target?.kind === 'player' &&
-            o.target.player === 1,
+          (o) => o.type === 'choosePluralTarget' && o.target?.kind === 'player' && o.target.player === 1,
         );
         if (pickOpp) {
           ravState = apply(ravState, pickOpp);
@@ -806,9 +816,7 @@ describe('wave18a werewolves kernel semantics', () => {
         }
         const pickCreature = dec.options.find(
           (o) =>
-            o.type === 'choosePluralTarget' &&
-            o.target?.kind === 'permanent' &&
-            o.target.oid === oppHuman,
+            o.type === 'choosePluralTarget' && o.target?.kind === 'permanent' && o.target.oid === oppHuman,
         );
         if (pickCreature) {
           ravState = apply(ravState, pickCreature);
@@ -868,7 +876,13 @@ describe('wave18a werewolves kernel semantics', () => {
     ];
     for (const seed of ['w18a-seed-1', 'w18a-seed-2', 'w18a-seed-3']) {
       const outcome = playGame(
-        { decks: [{ name: 'Werewolves', cards: deck0 }, { name: 'Bears', cards: deck1 }], seed },
+        {
+          decks: [
+            { name: 'Werewolves', cards: deck0 },
+            { name: 'Bears', cards: deck1 },
+          ],
+          seed,
+        },
         [simpleAgent('werewolves'), simpleAgent('bears')],
         { maxDecisions: 10000 },
       );

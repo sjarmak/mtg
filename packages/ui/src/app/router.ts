@@ -225,6 +225,9 @@ export function parseHash(hash: string): UiRoute {
   for (const [key, value] of new URLSearchParams(queryPart)) params[key] = value;
   const resolved = resolveMode(segments[0] ?? '');
   const named = resolved.sub ?? segments[1];
+  if (segments[0] === 'jumpstart' || (resolved.mode === 'play' && named === 'jumpstart')) {
+    return routeAt('play', 'library', { ...params, view: params['view'] ?? 'jumpstart' });
+  }
   if (isSubOf(resolved.mode, named)) return routeAt(resolved.mode, named, params);
   const implied = resolved.mode === 'play' ? tokenSub(params) : undefined;
   if (isSubOf(resolved.mode, implied)) return routeAt(resolved.mode, implied, params);

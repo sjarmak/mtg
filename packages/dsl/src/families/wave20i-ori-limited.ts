@@ -45,7 +45,10 @@ export const wave20iOriLimitedFamily = [
       count: z.int().min(1).max(20),
       castCount: z.int().min(1).max(5),
       castCountIfSpellMastery: z.int().min(2).max(5).optional(),
-      cardTypes: z.array(z.enum(['instant', 'sorcery'])).min(1).max(2),
+      cardTypes: z
+        .array(z.enum(['instant', 'sorcery']))
+        .min(1)
+        .max(2),
     }),
     render: (effect, ctx) => {
       const target = `${ctx.who(effect.target)[0]!.toUpperCase()}${ctx.who(effect.target).slice(1)}`;

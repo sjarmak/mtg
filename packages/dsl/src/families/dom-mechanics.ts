@@ -293,7 +293,8 @@ export const domMechanicsFamily = [
       const article = pt.startsWith('X') ? 'an' : 'a';
       const sizeClause =
         effect.computedSize === 'halfLifeRoundedUp' ? ', where X is half your life total, rounded up' : '';
-      const dmgClause = effect.dealsDamageEqualToPowerToController === true ? ' It deals X damage to you.' : '';
+      const dmgClause =
+        effect.dealsDamageEqualToPowerToController === true ? ' It deals X damage to you.' : '';
       const exileClause =
         effect.exileAtEndStep === true ? ' Exile those tokens at the beginning of the next end step.' : '';
       const body = `${prefix} ${article} ${pt} ${colorWord} ${effect.subtypes.join(' ')} ${typeNoun}${withClause}${sizeClause}`;

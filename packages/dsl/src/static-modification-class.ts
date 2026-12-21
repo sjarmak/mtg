@@ -90,6 +90,9 @@ export function classifyStaticModification(modification: StaticModification): St
     case 'animateOtherNonAuraEnchantments':
     case 'eachLegendaryCreatureGetsBonusPerOther':
     case 'protectionFromChosenColor':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
       return 'layered';
     case 'doubleDamage':
     case 'doubleLifeGain':
@@ -122,6 +125,7 @@ export function classifyStaticModification(modification: StaticModification): St
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'preventAllDamageToSelfDuringYourTurn':
       return 'replacement';
     case 'hasActivatedAbilitiesOfLinkedExile':
       return 'layered';

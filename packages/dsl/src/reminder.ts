@@ -126,7 +126,7 @@ export function hybridManaReminderText(cost: ManaCost): string | null {
     return `({${phyrexian[0]}/P} can be paid with either {${phyrexian[0]}} or 2 life.)`;
   }
   const only = pips[0];
-  if (pips.length !== 1 || only === undefined || only[1] !== 1) return null;
+  if (pips.length !== 1 || only === undefined) return null;
   const [first, second] = HYBRID_MANA_COLORS[only[0]];
   return `({${only[0]}} can be paid with either {${first}} or {${second}}.)`;
 }
@@ -1010,6 +1010,22 @@ function saddleLineReminder(line: string): KeywordReminder | null {
     gloss: `(Tap any number of other creatures you control with total power ${match[1]} or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)`,
   };
 }
+function dashLineReminder(line: string): KeywordReminder | null {
+  if (!/^Dash (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      "(You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+  };
+}
+function mutateLineReminder(line: string): KeywordReminder | null {
+  if (!/^Mutate (?:\{[^}]+\})+$/u.test(line)) return null;
+  return {
+    keyword: line,
+    gloss:
+      '(If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)',
+  };
+}
 const MIRACLE_REMINDER_TEXT =
   "(You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)";
 
@@ -1119,6 +1135,8 @@ export function abilityLineReminder(
     madnessLineReminder(line) ??
     disturbLineReminder(line) ??
     saddleLineReminder(line) ??
+    dashLineReminder(line) ??
+    mutateLineReminder(line) ??
     (line === 'Evolve' ? { keyword: line, gloss: EVOLVE_REMINDER_TEXT } : null) ??
     (line === 'Haunt'
       ? {

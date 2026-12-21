@@ -57,6 +57,7 @@ import {
   PRINTED_SUBTYPE_PATTERN,
   RaritySchema,
   SET_CODE_PATTERN,
+  SUBTYPE_PATTERN,
   sortColors,
   SupertypeSchema,
 } from './vocabulary';
@@ -393,18 +394,24 @@ export const SelfCostReductionSchema = z
     forEach: FilteredCountSchema.optional(),
     /** CR 601.2f: cost reduction for each card cycled or discarded by controller this turn (e.g. Hollow One). */
     forEachDiscardedThisTurn: z.literal(true).optional(),
+    /** CR 601.2f / 205.2a: cost reduction for each distinct card type among cards in your graveyard (Emrakul, the Promised End). */
+    forEachCardTypeInYourGraveyard: z.literal(true).optional(),
     /** CR 601.2f: cost reduction for each attacking creature you control (Embercleave). */
     forEachAttackingCreature: z.literal(true).optional(),
     /** CR 601.2f: cost reduction for each attacking creature (Stone Idol Trap). */
     forEachAttackingCreatureAny: z.literal(true).optional(),
     /** CR 601.2f: cost reduction conditioned on targeting a controlled permanent of this subtype. */
     ifTargetsControlledSubtype: z.string().min(1).max(40).optional(),
+    /** CR 601.2f: cost reduction conditioned on targeting a tapped creature or permanent. */
+    ifTargetsTapped: z.enum(['creature', 'permanent']).optional(),
     /** Reduces cost if the spell targets a spell or ability targeting a controlled creature with at least this power. */
     targetsSpellOrAbilityTargetingControlledCreatureMinPower: z.int().min(1).optional(),
     /** CR 700.5: reduces generic cost by your devotion to this color (e.g. Marshmist Titan). */
     devotion: ColorSchema.optional(),
     /** CR 601.2f: reduces generic cost by the greatest power among creatures you control (e.g. The Great Henge). */
     greatestControlledCreaturePower: z.literal(true).optional(),
+    /** CR 702.124: Undaunted — This spell costs {1} less to cast for each opponent. */
+    undaunted: z.literal(true).optional(),
     printedReminder: z.literal(true).optional(),
   })
   .refine(
@@ -413,16 +420,19 @@ export const SelfCostReductionSchema = z
         reduction.condition !== undefined,
         reduction.forEach !== undefined,
         reduction.forEachDiscardedThisTurn !== undefined,
+        reduction.forEachCardTypeInYourGraveyard !== undefined,
         reduction.forEachAttackingCreature !== undefined,
         reduction.forEachAttackingCreatureAny !== undefined,
         reduction.ifTargetsControlledSubtype !== undefined,
+        reduction.ifTargetsTapped !== undefined,
         reduction.targetsSpellOrAbilityTargetingControlledCreatureMinPower !== undefined,
         reduction.devotion !== undefined,
         reduction.greatestControlledCreaturePower !== undefined,
+        reduction.undaunted !== undefined,
       ].filter(Boolean).length === 1,
     {
       message:
-        'a self cost reduction names exactly one of condition, forEach, forEachDiscardedThisTurn, forEachAttackingCreature, ifTargetsControlledSubtype, devotion, greatestControlledCreaturePower, or target predicate',
+        'a self cost reduction names exactly one of condition, forEach, forEachDiscardedThisTurn, forEachAttackingCreature, ifTargetsControlledSubtype, devotion, greatestControlledCreaturePower, undaunted, or target predicate',
     },
   );
 
@@ -496,11 +506,24 @@ export const SpellAdditionalCostSchema = z.union([
     tapAnyNumberOfMatching: z.strictObject({ filter: TargetFilterSchema }),
   }),
   z.strictObject({
+    discardOrPayLife: z.strictObject({
+      discard: z.int().min(1).max(4),
+      life: z.int().min(1).max(20),
+    }),
+  }),
+  z.strictObject({
     optionalSacrificeAnyNumberForManaReduction: z.strictObject({
       filter: TargetFilterSchema,
       reductionPerSacrificed: z.int().min(1).max(4),
     }),
   }),
+  z.strictObject({
+    optionalExileFromGraveyardForManaReduction: z.strictObject({
+      filter: TargetFilterSchema,
+      reductionPerExiled: z.int().min(1).max(4),
+    }),
+  }),
+  z.strictObject({ optionalRevealFromHand: CardFilterSchema }),
 ]);
 
 export type SpellAdditionalCost = z.infer<typeof SpellAdditionalCostSchema>;
@@ -959,10 +982,37 @@ const SubtypeControlledAndInGraveyardCountSchema = z.strictObject({
 });
 const CreaturesDiedThisTurnCountSchema = z.strictObject({
   kind: z.literal('creaturesDiedThisTurn'),
+  printedEqualTo: z.literal(true).optional(),
+});
+/** Number of distinct colors of mana spent to cast this permanent spell (CR 702.44a, Sunburst). */
+const ColorsOfManaSpentToCastCountSchema = z.strictObject({
+  kind: z.literal('colorsOfManaSpentToCast'),
+  printedSunburst: z.enum(['none', 'creature', 'permanent']).optional(),
+});
+/** Number of cards with a specific subtype in your graveyard (CR 614.1c, Diregraf Colossus). */
+const GraveyardSubtypeCountSchema = z.strictObject({
+  kind: z.literal('graveyardSubtypeCount'),
+  subtype: z.string().regex(SUBTYPE_PATTERN),
 });
 /** Life total gained by this permanent's controller during the current turn (CR 614.1c). */
 const LifeGainedThisTurnCountSchema = z.strictObject({
   kind: z.literal('lifeGainedThisTurn'),
+});
+/** Amount of mana spent to cast this permanent spell (CR 614.1c, Marath). */
+const ManaSpentToCastCountSchema = z.strictObject({
+  kind: z.literal('manaSpentToCast'),
+});
+/** One counter per other red creature you control plus one per other green creature you control (Ulasht). */
+const OtherRedAndGreenCreaturesYouControlCountSchema = z.strictObject({
+  kind: z.literal('otherRedAndGreenCreaturesYouControl'),
+});
+/** Greatest number of creatures any player controls (Investigator's Journal). */
+const GreatestControlledCreaturesCountSchema = z.strictObject({
+  kind: z.literal('greatestControlledCreatures'),
+});
+/** CR 702.66 / Murktide Regent: number of instant and sorcery cards exiled with delve while casting this spell. */
+const DelvedInstantOrSorceryCountSchema = z.strictObject({
+  kind: z.literal('delvedInstantOrSorceryCount'),
 });
 const EntersWithCountersSchema = z.strictObject({
   kind: z.literal('entersWithCounters'),
@@ -986,6 +1036,8 @@ const EntersWithCountersSchema = z.strictObject({
     'shield',
     'scream',
     'fade',
+    'hour',
+    'suspect',
   ]),
   count: z.union([
     z.int().min(1).max(20),
@@ -996,7 +1048,13 @@ const EntersWithCountersSchema = z.strictObject({
     SubtypeControlledAndInGraveyardCountSchema,
     CountGraveyardCardsSchema,
     CreaturesDiedThisTurnCountSchema,
+    ColorsOfManaSpentToCastCountSchema,
+    GraveyardSubtypeCountSchema,
     LifeGainedThisTurnCountSchema,
+    ManaSpentToCastCountSchema,
+    OtherRedAndGreenCreaturesYouControlCountSchema,
+    GreatestControlledCreaturesCountSchema,
+    DelvedInstantOrSorceryCountSchema,
   ]),
   onlyIfPermanentLeftThisTurn: z.literal(true).optional(),
   onlyIfOpponentDealtDamageThisTurn: z.literal(true).optional(),
@@ -1004,6 +1062,7 @@ const EntersWithCountersSchema = z.strictObject({
   onlyIfCreatureDiedThisTurn: z.literal(true).optional(),
   alsoEntersTapped: z.literal(true).optional(),
   printedAbilityWord: z.enum(['Revolt', 'Raid', 'Morbid']).optional(),
+  printedFading: z.enum(['none', 'creature', 'artifact', 'enchantment']).optional(),
 });
 const EntersAsCopyOfCreatureSchema = z.strictObject({
   kind: z.literal('entersAsCopyOfCreature'),
@@ -1013,11 +1072,14 @@ const EntersAsCopyOfCreatureSchema = z.strictObject({
   filter: TargetFilterSchema.optional(),
   /** CR 707.5: when true, may copy any artifact or creature on the battlefield. */
   artifactOrCreature: z.literal(true).optional(),
+  /** CR 707.2: when true, may copy any artifact on the battlefield. */
+  artifactOnly: z.literal(true).optional(),
   /** CR 707.9d / Vizier of Many Faces: if embalmed, copy token has no mana cost, is white, and is a Zombie in addition. */
   embalmCopyException: z.literal(true).optional(),
   except: z
     .strictObject({
       addSubtypes: z.array(z.string().min(1).max(40)).min(1).max(3).optional(),
+      printedSpaceJoinedSubtypes: z.literal(true).optional(),
       addArtifactType: z.literal(true).optional(),
       addTriggeredAbilities: z.array(TriggeredAbilitySchema).min(1).max(3).optional(),
       addActivatedAbilities: z.array(ActivatedAbilitySchema).min(1).max(3).optional(),
@@ -1120,9 +1182,10 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   EntersAsCopyOfCreatureSchema,
   PutCounterOnControlledPermanentSchema,
   EntersAsCharacteristicChoiceSchema,
-  z.strictObject({ kind: z.literal('choosePlayer') }),
+  z.strictObject({ kind: z.literal('choosePlayer'), opponentOnly: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal('chooseCreatureType') }),
   z.strictObject({ kind: z.literal('chooseBasicLandType') }),
+  z.strictObject({ kind: z.literal('chooseCardType') }),
   z.strictObject({
     kind: z.literal('entersWithCountersEqualToGreatestOtherCreaturePower'),
     counter: CounterKindSchema,
@@ -1130,6 +1193,7 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('exileAnyNumberFromGraveyard'), filter: CardFilterSchema }),
   z.strictObject({
     kind: z.literal('chooseCardName'),
+    noncreature: z.literal(true).optional(),
     nonland: z.literal(true).optional(),
     nonlandOnly: z.literal(true).optional(),
   }),
@@ -1137,6 +1201,7 @@ export const PermanentEntryReplacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('revealOpponentHandChooseNonlandName') }),
   z.strictObject({ kind: z.literal('chooseAnotherCreatureYouControl') }),
   z.strictObject({ kind: z.literal('removeAllCountersFromAllPermanentsAndEnterWithPlusOnePlusOne') }),
+  z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
   z.strictObject({
     kind: z.literal('riot'),
     printedReminder: z.literal(true).optional(),
@@ -1204,6 +1269,15 @@ const CreatureFaceSchema = z.strictObject({
   spendOnlyCreatureMana: z.literal(true).optional(),
   /** CR 305.7: nonbasic lands are <BasicLandType> (e.g. Magus of the Moon, Harbinger of the Seas). */
   nonbasicLandsAreBasicLandType: BasicLandTypeSchema.optional(),
+  /** CR 702.139: Companion deckbuilding condition & {3} sorcery hand-put special action. */
+  companion: z
+    .strictObject({
+      rule: z.enum(['atLeastTwentyExtraCards', 'oddManaValuesAndLandsOnly', 'noDuplicateManaSymbols']),
+      printedReminder: z.literal(true).optional(),
+    })
+    .optional(),
+  /** CR 118.6 / Hogaak: you can't spend mana to cast this spell. */
+  cantSpendManaToCast: z.literal(true).optional(),
   entryReplacement: PermanentEntryReplacementSchema.optional(),
   /** CR 613.1f / CR 702.151: abilities granted to equipped creature by a Reconfigure Equipment creature. */
   equippedGrantedAbilities: z
@@ -1415,6 +1489,9 @@ const ArtifactFaceSchema = z.strictObject({
         lookAtOpponentHand: z.literal(true).optional(),
       }),
       z.strictObject({ kind: z.literal('chooseCreatureType') }),
+      z.strictObject({ kind: z.literal('choosePlayer'), opponentOnly: z.literal(true).optional() }),
+      z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
+      z.strictObject({ kind: z.literal('imprintExileGraveyardCreature') }),
     ])
     .optional(),
   printedEntryReference: z.literal('thisArtifact').optional(),
@@ -2153,8 +2230,11 @@ const EnchantmentEntryReplacementSchema = z.discriminatedUnion('kind', [
       'flood',
       'time',
       'scream',
+      'fade',
+      'hour',
     ]),
     count: z.union([z.int().min(1), ChosenXSchema]),
+    printedFading: z.enum(['none', 'creature', 'artifact', 'enchantment']).optional(),
   }),
   z.strictObject({
     kind: z.literal('chooseCardName'),
@@ -2165,6 +2245,7 @@ const EnchantmentEntryReplacementSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('chooseCreatureType') }),
   z.strictObject({ kind: z.literal('chooseAColor') }),
+  z.strictObject({ kind: z.literal('becomesDayIfNeither') }),
 ]);
 
 /** CR 714: One chapter ability on a Saga enchantment. */
@@ -2315,6 +2396,8 @@ const EnchantmentFaceSchema = z.strictObject({
   printedEntryReference: z.literal('thisEnchantment').optional(),
   /** CR 709.5: printed Room reminder line on each door half. */
   printedRoomReminder: z.literal(true).optional(),
+  /** CR 601.3b / Necromancy: may cast as though flash; if cast at instant speed, sacrifice at next cleanup step. */
+  flashUnlessCleanupSacrifice: z.literal(true).optional(),
 });
 
 /**
@@ -2451,6 +2534,9 @@ const LandFaceSchema = z.strictObject({
   manaAbilitiesCostLife: z.int().min(1).max(5).optional(),
   /** CR 614.1c: Gates you control enter untapped (Gond Gate). */
   gatesEnterUntapped: z.literal(true).optional(),
+  /** CR 714: Chapter abilities & reminder text on Enchantment Land Sagas (Urza's Saga). */
+  sagaChapters: z.array(SagaChapterSchema).min(1).max(4).optional(),
+  printedSagaReminder: z.literal(true).optional(),
 });
 
 const ModalLandFaceSchema = LandFaceSchema.omit({
@@ -2582,6 +2668,8 @@ const PlaneswalkerFaceSchema = z.strictObject({
         .refine(uniqueEntries, 'off-battlefield creature subtypes must be unique'),
     })
     .optional(),
+  /** CR 614.1c / Tibalt, Cosmic Impostor: as enters, get emblem allowing play of cards exiled with this permanent. */
+  entryReplacement: z.strictObject({ kind: z.literal('createTibaltEmblem') }).optional(),
 });
 
 /**
@@ -3029,6 +3117,7 @@ export function printedEntryReplacement(card: Card):
   | { readonly kind: 'chooseTwoColors' }
   | {
       readonly kind: 'chooseCardName';
+      readonly noncreature?: true | undefined;
       readonly nonland?: true | undefined;
       readonly nonlandOnly?: true | undefined;
     }
@@ -3036,16 +3125,19 @@ export function printedEntryReplacement(card: Card):
   | { readonly kind: 'chooseAColor' }
   | { readonly kind: 'chooseCreatureType' }
   | { readonly kind: 'chooseParity' }
+  | { readonly kind: 'becomesDayIfNeither' }
+  | { readonly kind: 'imprintExileGraveyardCreature' }
+  | { readonly kind: 'createTibaltEmblem' }
   | undefined {
   switch (card.kind) {
     case 'land':
     case 'artifact':
     case 'creature':
     case 'enchantment':
+    case 'planeswalker':
       return card.entryReplacement;
     case 'instant':
     case 'sorcery':
-    case 'planeswalker':
     case 'battle':
       return undefined;
   }

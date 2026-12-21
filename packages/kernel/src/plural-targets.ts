@@ -73,6 +73,12 @@ export function allocationTotal(effect: Effect, x?: number | null): number | nul
     if (effect.count.kind === 'chosenX') return Math.max(0, x ?? 0);
     return null;
   }
+  if (
+    effect.kind === 'pareto43bCommanderWave4Action' &&
+    effect.mode === 'dealDividedDamageAmongCreaturesAndPlaneswalkers'
+  ) {
+    return effect.count ?? 4;
+  }
   return null;
 }
 

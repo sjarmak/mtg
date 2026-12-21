@@ -71,11 +71,7 @@ function resolveAll(start: ReduceResult, preferredTargetOid?: string): ReduceRes
               'targets' in o &&
               Array.isArray(o.targets) &&
               o.targets.some(
-                (t) =>
-                  t !== null &&
-                  typeof t === 'object' &&
-                  'oid' in t &&
-                  t.oid === preferredTargetOid,
+                (t) => t !== null && typeof t === 'object' && 'oid' in t && t.oid === preferredTargetOid,
               )) ||
             (o.type === 'answerOptionalTrigger' && o.accept) ||
             (o.type === 'answerMay' && o.accept),
@@ -134,10 +130,7 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     const bear = creature('Grizzly Bear', 2, 2, { cost: { generic: 1, G: 1 } });
     let r = pos({
       active: 1,
-      players: [
-        { battlefield: [sunwing] },
-        { battlefield: [FOREST, FOREST], hand: [bear] },
-      ],
+      players: [{ battlefield: [sunwing] }, { battlefield: [FOREST, FOREST], hand: [bear] }],
     });
     r = tapLand(r, 1, 'Forest', 'G');
     r = tapLand(r, 1, 'Forest', 'G');
@@ -166,10 +159,7 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     });
     let r = pos({
       active: 0,
-      players: [
-        { battlefield: [guard, PLAINS], hand: [healer] },
-        {},
-      ],
+      players: [{ battlefield: [guard, PLAINS], hand: [healer] }, {}],
     });
     r = tapLand(r, 0, 'Plains', 'W');
     r = apply(r, { type: 'castSpell', player: 0, oid: handOidOf(r.state, 0, 'ETB Healer'), targets: [] });
@@ -226,13 +216,12 @@ describe('wave 20e XLN Limited CR mechanics', () => {
         },
       ],
     });
-    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const r1 = pos({
       active: 1,
-      players: [
-        { battlefield: [kopala] },
-        { battlefield: [MOUNTAIN], hand: [bolt] },
-      ],
+      players: [{ battlefield: [kopala] }, { battlefield: [MOUNTAIN], hand: [bolt] }],
     });
     const kopalaOid = oidOf(r1.state, 'Kopala');
     const castActions = legalActions(r1.state).filter((a) => a.type === 'castSpell');
@@ -261,10 +250,7 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     );
     let r = pos({
       active: 0,
-      players: [
-        { battlefield: [marauders, MOUNTAIN, MOUNTAIN], hand: [bolt] },
-        {},
-      ],
+      players: [{ battlefield: [marauders, MOUNTAIN, MOUNTAIN], hand: [bolt] }, {}],
     });
     r = tapLand(r, 0, 'Mountain', 'R');
     r = tapLand(r, 0, 'Mountain', 'R');
@@ -315,19 +301,24 @@ describe('wave 20e XLN Limited CR mechanics', () => {
   });
 
   it('exchanges life totals on upkeep trigger (Axis of Mortality)', () => {
-    const axis = enchantment('Axis of Mortality', { generic: 4, W: 2 }, ['W'], [
-      {
-        kind: 'triggered',
-        condition: 'beginningOfYourUpkeep',
-        optional: true,
-        effects: [
-          {
-            kind: 'exchangeLifeTotals',
-            target: { kind: 'targetPlayer', count: 2, minimum: 2 },
-          },
-        ],
-      },
-    ]);
+    const axis = enchantment(
+      'Axis of Mortality',
+      { generic: 4, W: 2 },
+      ['W'],
+      [
+        {
+          kind: 'triggered',
+          condition: 'beginningOfYourUpkeep',
+          optional: true,
+          effects: [
+            {
+              kind: 'exchangeLifeTotals',
+              target: { kind: 'targetPlayer', count: 2, minimum: 2 },
+            },
+          ],
+        },
+      ],
+    );
     // Start in player 1's end step and pass into player 0's upkeep so Axis triggers.
     let r = pos({
       active: 1,
@@ -395,7 +386,13 @@ describe('wave 20e XLN Limited CR mechanics', () => {
   it('blinks a Pirate and draws a card (Siren Ruse)', () => {
     const ruse = instant(
       "Siren's Ruse",
-      [{ kind: 'blinkCreatureDrawIfSubtype', subtype: 'Pirate', target: { kind: 'targetCreatureYouControl' } }],
+      [
+        {
+          kind: 'blinkCreatureDrawIfSubtype',
+          subtype: 'Pirate',
+          target: { kind: 'targetCreatureYouControl' },
+        },
+      ],
       { generic: 1, U: 1 },
     );
     const pirate = creature('Corsair', 2, 2, {
@@ -404,10 +401,7 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     });
     let r = pos({
       active: 0,
-      players: [
-        { battlefield: [ISLAND, ISLAND, pirate], hand: [ruse], library: [PLAINS, ISLAND] },
-        {},
-      ],
+      players: [{ battlefield: [ISLAND, ISLAND, pirate], hand: [ruse], library: [PLAINS, ISLAND] }, {}],
     });
     r = tapLand(r, 0, 'Island', 'U');
     r = tapLand(r, 0, 'Island', 'U');
@@ -503,7 +497,11 @@ describe('wave 20e XLN Limited CR mechanics', () => {
       abilities: [
         {
           kind: 'activated',
-          cost: { mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 2, hasX: true }, tapSelf: false, sacrificeSelf: false },
+          cost: {
+            mana: { generic: 0, W: 0, U: 0, B: 0, R: 0, G: 2, hasX: true },
+            tapSelf: false,
+            sacrificeSelf: false,
+          },
           effects: [
             {
               kind: 'putXCountersAndAnimateLand',
@@ -519,10 +517,7 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     });
     let r = pos({
       active: 0,
-      players: [
-        { battlefield: [waker, FOREST, FOREST, FOREST, FOREST, ISLAND] },
-        {},
-      ],
+      players: [{ battlefield: [waker, FOREST, FOREST, FOREST, FOREST, ISLAND] }, {}],
     });
     const islandOid = oidOf(r.state, 'Island');
     for (let i = 0; i < 4; i += 1) r = tapLand(r, 0, 'Forest', 'G');
@@ -645,7 +640,10 @@ describe('wave 20e XLN Limited CR mechanics', () => {
     let r = seeded;
     // Activate Treasure Map 3 times across 3 turns until it hits 3 landmark counters and transforms.
     for (let activation = 0; activation < 3; activation += 1) {
-      while (!(r.state.turn.active === 0 && r.state.turn.step === 'precombatMain') && r.state.result === null) {
+      while (
+        !(r.state.turn.active === 0 && r.state.turn.step === 'precombatMain') &&
+        r.state.result === null
+      ) {
         const dec = pendingDecision(r.state);
         if (dec && r.state.turn.awaiting !== null) {
           r = apply(r, dec.options[0]!);
@@ -702,16 +700,19 @@ describe('wave 20e XLN Limited CR mechanics', () => {
       ],
       { generic: 1, G: 1 },
     );
-    const doom = instant(
-      'Murder',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-      { generic: 1, B: 2 },
-    );
+    const doom = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+      generic: 1,
+      B: 2,
+    });
     const bear = creature('Forest Bear', 2, 2, { cost: { generic: 1, G: 1 } });
     let r = pos({
       active: 0,
       players: [
-        { battlefield: [bear, FOREST, FOREST, SWAMP, SWAMP, SWAMP], hand: [rebirth, doom], library: [PLAINS] },
+        {
+          battlefield: [bear, FOREST, FOREST, SWAMP, SWAMP, SWAMP],
+          hand: [rebirth, doom],
+          library: [PLAINS],
+        },
         {},
       ],
     });

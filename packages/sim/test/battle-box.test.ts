@@ -94,9 +94,7 @@ describe('Battle Box sim bots', () => {
     const bbThreeDrop = spellCard('bb-3', 'Nighthawk Test', { generic: 1, B: 2 });
     const swamp = BATTLE_BOX_BASIC_LANDS.find((c) => c.name === 'Swamp')!;
     const coastal = BATTLE_BOX_ALLIED_DUALS.find((c) => c.name === 'Coastal Tower')!;
-    const remainingStation = BATTLE_BOX_LANDS.filter(
-      (c) => c.name !== 'Swamp' && c.name !== 'Coastal Tower',
-    );
+    const remainingStation = BATTLE_BOX_LANDS.filter((c) => c.name !== 'Swamp' && c.name !== 'Coastal Tower');
     const built = scenario({
       hands: [[bbThreeDrop], []],
       battlefield: [

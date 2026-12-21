@@ -825,17 +825,17 @@ describe('explicit Equip {0} (Lightning Greaves)', () => {
     ).toBe('equip targets a creature you control');
 
     // Equip Kaelen for {0}: no lands are tapped, Kaelen gets haste + shroud and can attack despite summoning sickness.
-    const onLink = equip(start, greaves, link).state;
-    expect(attachmentOf(onLink, greaves)).toBe(link);
-    expect(onLink.battlefield.filter((oid) => lookupObject(onLink.objects, oid)?.tapped)).toEqual([]);
-    expect(hasKeyword(onLink, link, 'haste')).toBe(true);
-    expect(hasGrantableKeyword(onLink, link, 'shroud')).toBe(true);
-    expect(eligibleAttackers(onLink)).toEqual([link]);
+    const onKaelen = equip(start, greaves, link).state;
+    expect(attachmentOf(onKaelen, greaves)).toBe(link);
+    expect(onKaelen.battlefield.filter((oid) => lookupObject(onKaelen.objects, oid)?.tapped)).toEqual([]);
+    expect(hasKeyword(onKaelen, link, 'haste')).toBe(true);
+    expect(hasGrantableKeyword(onKaelen, link, 'shroud')).toBe(true);
+    expect(eligibleAttackers(onKaelen)).toEqual([link]);
 
     // Shroud prevents re-targeting Kaelen — both from legalActions and direct validateAction.
-    expect(equipAction(onLink, greaves, link)).toBeUndefined();
+    expect(equipAction(onKaelen, greaves, link)).toBeUndefined();
     expect(
-      validateAction(onLink, {
+      validateAction(onKaelen, {
         type: 'activateAbility',
         player: 0,
         oid: greaves,
@@ -846,17 +846,17 @@ describe('explicit Equip {0} (Lightning Greaves)', () => {
     ).toBe('equip targets a creature you control');
 
     // Reattach from Kaelen to Seraphine for {0}: Kaelen loses haste & shroud (becomes targetable again), Seraphine gains both.
-    const linkEffects = effectsApplyingTo(onLink, link).map((effect) => effect.id);
-    const reattached = equip(onLink, greaves, seraphine);
-    const onZelda = reattached.state;
-    expect(attachmentOf(onZelda, greaves)).toBe(seraphine);
-    expect(hasKeyword(onZelda, link, 'haste')).toBe(false);
-    expect(hasGrantableKeyword(onZelda, link, 'shroud')).toBe(false);
-    expect(hasKeyword(onZelda, seraphine, 'haste')).toBe(true);
-    expect(hasGrantableKeyword(onZelda, seraphine, 'shroud')).toBe(true);
-    expect(eligibleAttackers(onZelda)).toEqual([seraphine]);
-    expect(equipAction(onZelda, greaves, link)).toBeDefined();
-    expect(equipAction(onZelda, greaves, seraphine)).toBeUndefined();
+    const linkEffects = effectsApplyingTo(onKaelen, link).map((effect) => effect.id);
+    const reattached = equip(onKaelen, greaves, seraphine);
+    const onSeraphine = reattached.state;
+    expect(attachmentOf(onSeraphine, greaves)).toBe(seraphine);
+    expect(hasKeyword(onSeraphine, link, 'haste')).toBe(false);
+    expect(hasGrantableKeyword(onSeraphine, link, 'shroud')).toBe(false);
+    expect(hasKeyword(onSeraphine, seraphine, 'haste')).toBe(true);
+    expect(hasGrantableKeyword(onSeraphine, seraphine, 'shroud')).toBe(true);
+    expect(eligibleAttackers(onSeraphine)).toEqual([seraphine]);
+    expect(equipAction(onSeraphine, greaves, link)).toBeDefined();
+    expect(equipAction(onSeraphine, greaves, seraphine)).toBeUndefined();
     expect(
       reattached.events.some(
         (event) =>

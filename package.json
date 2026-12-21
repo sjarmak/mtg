@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "typecheck": "tsx packages/slice/tools/typecheck-slot.ts",
-    "typecheck:fast": "tsgo --noEmit",
+    "typecheck:fast": "tsx packages/slice/tools/typecheck-slot.ts",
     "test": "tsx packages/slice/tools/test-load/with-lock.ts -- npx vitest run",
     "test:watch": "vitest",
     "test:balance": "vitest run --project balance",

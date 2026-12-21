@@ -138,7 +138,8 @@ export const wave20hIsdLimitedExecution = {
       if (amount <= 0) return ctx.trace;
       const damagedPlayer = ctx.referentPlayer ?? opponentOf(ctx.controller);
       const creatures = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === damagedPlayer && isCreatureObject(ctx.trace.state, oid),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === damagedPlayer && isCreatureObject(ctx.trace.state, oid),
       );
       if (creatures.length === 0) return ctx.trace;
       const source = tryObject(ctx.trace.state, ctx.sourceOid);
@@ -251,7 +252,10 @@ export const wave20hIsdLimitedExecution = {
           },
         ]);
       }
-      if (ctx.target.kind === 'permanent' && tryObject(current.state, ctx.target.oid)?.zone === 'battlefield') {
+      if (
+        ctx.target.kind === 'permanent' &&
+        tryObject(current.state, ctx.target.oid)?.zone === 'battlefield'
+      ) {
         return applyDamage(current, [
           {
             sourceOid: ctx.sourceOid,
@@ -353,7 +357,9 @@ export const wave20hIsdLimitedExecution = {
       const library = playerOf(ctx.trace.state, player).library;
       const bottomOid = library[library.length - 1];
       if (bottomOid === undefined) return ctx.trace;
-      const isCreatureCard = printedCardTypes(tryObject(ctx.trace.state, bottomOid)!.card).includes('creature');
+      const isCreatureCard = printedCardTypes(tryObject(ctx.trace.state, bottomOid)!.card).includes(
+        'creature',
+      );
       let current = moveObject(ctx.trace, bottomOid, 'graveyard');
       if (isCreatureCard) {
         current = createToken(current, ctx.controller, {
@@ -612,7 +618,8 @@ export const wave20hIsdLimitedExecution = {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
       const creatures = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && isCreatureObject(ctx.trace.state, oid),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === ctx.controller && isCreatureObject(ctx.trace.state, oid),
       );
       if (creatures.length === 0) return ctx.trace;
       // Sacrifice lowest power+toughness creature.
@@ -699,7 +706,8 @@ export const wave20hIsdLimitedExecution = {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
       const creatures = ctx.trace.state.battlefield.filter(
-        (oid) => controllerOf(ctx.trace.state, oid) === ctx.controller && isCreatureObject(ctx.trace.state, oid),
+        (oid) =>
+          controllerOf(ctx.trace.state, oid) === ctx.controller && isCreatureObject(ctx.trace.state, oid),
       );
       if (creatures.length === 0) return ctx.trace;
       let current = ctx.trace;

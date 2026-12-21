@@ -32,6 +32,8 @@ import { Hand } from './Hand';
 import type { HandProps } from './Hand';
 import { LandStation } from './LandStation';
 import type { LandStationProps } from './LandStation';
+import { RevealedCards } from './RevealedCards';
+import type { RevealedCardsProps } from './RevealedCards';
 import { podRow, podTile } from './PodRow';
 import { SeatPod } from './SeatPod';
 import type { SeatPodProps } from './SeatPod';
@@ -78,6 +80,8 @@ export interface BoardSide {
    * (`./LibraryTop.ts`). Absent on every ordinary position.
    */
   readonly libraryTop?: LibraryTopProps;
+  /** Opponent hidden-zone cards currently known or revealed to this viewer. */
+  readonly revealedCards?: RevealedCardsProps;
 }
 
 /** One opponent of a pod beyond the one `BoardProps.opponent` holds. */
@@ -404,6 +408,9 @@ function side(
               }),
         }),
     props.libraryTop === undefined ? null : createElement(LibraryTop, props.libraryTop),
+    props.revealedCards === undefined || props.revealedCards.cards.length === 0
+      ? null
+      : createElement(RevealedCards, props.revealedCards),
     // Between the two zones, which is the whole of `mtg-rgc.6`: the bar is the
     // seam between what is on the table and what you are holding.
     near?.steps ?? null,

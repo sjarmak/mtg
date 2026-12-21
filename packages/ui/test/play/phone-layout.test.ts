@@ -64,4 +64,25 @@ describe('the played table at phone widths', () => {
     expect(PHONE).toContain('env(safe-area-inset-right)');
     expect(PHONE).toContain('env(safe-area-inset-bottom)');
   });
+
+  it('clamps card zoom preview inside portrait viewport above bottom nav and wraps #/cards SetPicker', () => {
+    expect(PHONE).toContain('max-inline-size: calc(100vw - 16px);');
+    expect(PHONE).toContain(
+      'calc(var(--bottom-nav-space, 48px) + env(safe-area-inset-bottom, 0px) + var(--mtg-space-2))',
+    );
+    expect(CSS).toContain(".mtg-shell[data-mtg-mode='cards'] > .mtg-shell__bar");
+    expect(CSS).toContain('flex: 1 0 100%; max-inline-size: 100%; min-inline-size: 0;');
+  });
+
+  it('docks collapsed Battle Box LandStation below phasebar, gives Stack P/T & Continue breathing room, and fixes iPad prompt gap', () => {
+    expect(CSS).toContain('padding-inline-end: 8.5rem;');
+    expect(CSS).toContain('inset-block-start: 4px;\n    inset-block-end: auto;');
+    expect(CSS).toContain('width: fit-content;');
+    expect(CSS).toContain('inset-block-end: max(2px, var(--pad));');
+    expect(CSS).toContain('font-size: 0.625rem; padding-inline: 6px;');
+    expect(CSS).toContain('--ask-w: 3.75rem;');
+    expect(CSS).toContain('.mtg-board__pods { justify-content: flex-start; }');
+    expect(CSS).toContain('grid-template-rows: auto auto auto;');
+    expect(CSS).toContain('contain: none;');
+  });
 });

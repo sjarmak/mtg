@@ -31,6 +31,7 @@ import {
   isControlledSubtypeAttacksPumpAbility,
   isControlledSubtypeAttacksTokenAbility,
   isDamageTargetAndCreaturesWithSameNameAbility,
+  isCyclingAbility,
   isCyclingFamilyAbility,
   isExaltedAbility,
   isLinkedBiteBackAbility,
@@ -253,6 +254,7 @@ function isOtherBattlefieldTarget(effect: Effect): boolean {
   switch (effect.kind) {
     case 'becomeCopyOfTargetUntilEndOfTurn':
     case 'blinkPermanent':
+    case 'exileTarget':
     case 'gainControlUntilEndOfTurn':
     case 'exileUntilSourceLeavesMayCastAnyMana':
     case 'fight':
@@ -264,13 +266,30 @@ function isOtherBattlefieldTarget(effect: Effect): boolean {
     case 'returnToHand':
     case 'tapPermanent':
     case 'untapPermanent':
-    case 'tapOrUntapPermanent': {
+    case 'tapOrUntapPermanent':
+    case 'createRoleToken':
+    case 'entryControlDurationAction':
+    case 'entryBoardSweepOrMultiTargetAction':
+    case 'entryZoneOrLibraryAction':
+    case 'pareto40aTriggerCombatAndCounters':
+    case 'pareto40bActivatedAndBoardControl':
+    case 'pareto40cSpellAndTriggerActions':
+    case 'pareto41bActivatedAction':
+    case 'pareto41bTokenAndSpellAction':
+    case 'pareto41aTriggerAttackAndCombat':
+    case 'pareto41aTriggerCastAndFlow':
+    case 'wave21ArtifactAndImprintAction':
+    case 'pareto42KeywordAndBoardAction':
+    case 'pareto42SpellAndRemovalAction':
+    case 'pareto42CreatureAndTriggerAction':
+    case 'wave22LegacyAction': {
       if (effect.kind === 'fight' && effect.fighter !== undefined) return false;
       const target = effect.target;
+      if (target === undefined) return false;
       return (
         target.excludeSource === true &&
         target.anyNumber === undefined &&
-        target.count === undefined &&
+        (target.count === undefined || target.count === 1) &&
         target.distinct === undefined &&
         target.filter?.orSelf === undefined &&
         (target.kind === 'targetCreature' ||
@@ -299,6 +318,7 @@ function checkPlacement(card: Card): Violation[] {
         (ability.kind === 'triggered' &&
           (ability.triggerZone === 'graveyard' ||
             ability.condition === 'selfIsCycled' ||
+            ability.condition === 'youCastThisSpell' ||
             (ability.event?.kind === 'hauntedCreatureDies' && ability.event.orSelfEnters !== true))),
     )
   )
@@ -349,7 +369,8 @@ function checkStaticScope(card: Card, ability: StaticAbility, path: string): Vio
     ability.modification.kind === 'grantActivatedAbility' ||
     ability.modification.kind === 'animateOtherNonAuraEnchantments' ||
     ability.modification.kind === 'doesNotUntapDuringUntapStep' ||
-    ability.modification.kind === 'mayChooseNotToUntap'
+    ability.modification.kind === 'mayChooseNotToUntap' ||
+    (card.kind === 'planeswalker' && ability.modification.kind === 'animateSelfDuringYourTurn')
   )
     return [];
   if (isSelfArtifactCreatureGrant(card, ability)) return [];
@@ -371,7 +392,9 @@ function checkStaticScope(card: Card, ability: StaticAbility, path: string): Vio
 function checkStaticSubtype(ability: StaticAbility, path: string, card?: Card): Violation[] {
   if (ability.subtypeChosen === true) {
     const legal =
-      (ability.scope === 'creaturesYouControl' || ability.scope === 'otherCreaturesYouControl') &&
+      (ability.scope === 'creaturesYouControl' ||
+        ability.scope === 'otherCreaturesYouControl' ||
+        ability.scope === 'allCreatures') &&
       ability.subtype === null &&
       card !== undefined &&
       printedEntryReplacement(card)?.kind === 'chooseCreatureType';
@@ -564,7 +587,7 @@ function checkPrintedStaticAbilityWord(card: Card, ability: StaticAbility, path:
 function checkPrintedStaticSubtypePlural(ability: StaticAbility, path: string): Violation[] {
   if (ability.printedSubtypePlural === undefined) return [];
   if (
-    ability.scope === 'creaturesYouControl' &&
+    (ability.scope === 'creaturesYouControl' || ability.scope === 'allCreatures') &&
     typeof ability.subtype === 'string' &&
     ability.subtype !== '' &&
     ability.filter === undefined &&
@@ -1053,6 +1076,10 @@ export function checkStaticModificationRecord(modification: StaticModification, 
     case 'preventDamageFromBlockedCreatures':
     case 'redirectAllDamageFromControllerToSelf':
     case 'exileNoncastNontokenCreatures':
+    case 'dynamicSelfStatBonus':
+    case 'animateSelfDuringYourTurn':
+    case 'preventAllDamageToSelfDuringYourTurn':
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
     case 'cantAttackUnlessReturnPermanent':
     case 'cantBeBlockedUnlessAllBlock':
     case 'cantBeBlockedByPowerLessThanLandCount':
@@ -1507,9 +1534,11 @@ function checkStaticModification(card: Card, ability: StaticAbility, path: strin
     (ability.scope === 'allCreatures' &&
       ability.modification.kind !== 'cantAttackWithoutAnyOf' &&
       ability.modification.kind !== 'statBonusPerSharedCreatureType' &&
+      ability.modification.kind !== 'statBonusOfChosenColor' &&
       ability.modification.kind !== 'statBonus' &&
       ability.modification.kind !== 'attacksEachCombatIfAble' &&
-      ability.modification.kind !== 'blocksEachCombatIfAble') ||
+      ability.modification.kind !== 'blocksEachCombatIfAble' &&
+      !(ability.modification.kind === 'grantKeyword' && ability.subtypeChosen === true)) ||
     (ability.scope === 'allPermanents' && ability.modification.kind !== 'grantManaAbility')
   ) {
     found.push(
@@ -1583,6 +1612,14 @@ export function staticModificationIdentity(modification: StaticModification): st
       return 'redirectAllDamageFromControllerToSelf';
     case 'exileNoncastNontokenCreatures':
       return 'exileNoncastNontokenCreatures';
+    case 'dynamicSelfStatBonus':
+      return `dynamicSelfStatBonus:${modification.basis}`;
+    case 'animateSelfDuringYourTurn':
+      return `animateSelfDuringYourTurn:${String(modification.power)}/${String(modification.toughness)}`;
+    case 'preventAllDamageToSelfDuringYourTurn':
+      return 'preventAllDamageToSelfDuringYourTurn';
+    case 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype':
+      return `copyLinkedExileCreatureStatsAndTypesKeepingSubtype:${modification.subtype}`;
     case 'cantAttackUnlessReturnPermanent':
       return `cantAttackUnlessReturnPermanent:${modification.cardType}`;
     case 'cantBeBlockedUnlessAllBlock':
@@ -1701,7 +1738,7 @@ export function staticModificationIdentity(modification: StaticModification): st
     case 'addDamageFromControlledSources':
       return `addDamageFromControlledSources:${canonicalJson(modification)}`;
     case 'cantBlockWithPowerAtMost':
-      return `cantBlockWithPowerAtMost:${String(modification.maxPower)}`;
+      return `cantBlockWithPowerAtMost:${String(modification.maxPower)}:${String(modification.atLeast === true)}`;
     case 'doesNotUntapDuringUntapStep':
       return 'doesNotUntapDuringUntapStep';
     case 'preventCombatDamage':
@@ -2648,7 +2685,8 @@ function checkTriggeredAbility(
   path: string,
   printedOnSource = false,
 ): Violation[] {
-  if (ability.modes !== undefined) return checkModalTriggeredAbility(source, ability, ability.modes, path);
+  if (ability.modes !== undefined)
+    return checkModalTriggeredAbility(source, ability, ability.modes, path, printedOnSource);
   const event = ability.event;
   const found: Violation[] = [
     ...checkOptionalTrigger(ability, path),
@@ -2734,6 +2772,7 @@ function checkTriggeredAbility(
       (ability.event.kind === 'crewsVehicle' ||
         ability.event.kind === 'selfExploits' ||
         ability.event.kind === 'selfEntersAndYouCast' ||
+        ability.event.kind === 'selfHasCountersAtLeast' ||
         (ability.event.kind === 'dies' && ability.event.subject.damagedBySourceThisTurn === true) ||
         ability.event.kind === 'activatesSelfOutlast' ||
         ('subject' in ability.event &&
@@ -2787,6 +2826,7 @@ function checkTriggeredAbility(
     ability.printedSourceReference !== 'cardNameBeforeComma' &&
     ability.printedSourceReference !== 'cardNameBeforeCommaEnters' &&
     ability.printedSourceReference !== 'cardNameWithoutAlchemyPrefix' &&
+    ability.printedSourceReference !== 'cardNameFirstWord' &&
     ability.printedSourceReference !== 'thisPermanent'
   ) {
     const printedKind =
@@ -2995,7 +3035,17 @@ function checkTriggeredAbility(
         ability.effects[0]?.kind === 'destroyPermanent' &&
         ability.effects[1]?.kind === 'putSourceCardOnTopOfLibrary') ||
       (ability.effects.length === 1 &&
-        ability.effects[0]?.kind === 'returnSelfFromGraveyardAttachedToTriggeringCreature')
+        ability.effects[0]?.kind === 'returnSelfFromGraveyardAttachedToTriggeringCreature') ||
+      (ability.effects.length === 1 &&
+        ability.effects[0]?.kind === 'pareto40cSpellAndTriggerActions' &&
+        ability.effects[0].mode === 'darkIntimationsGyBolasBonus') ||
+      (ability.effects.length === 1 &&
+        ability.effects[0]?.kind === 'pareto41aTriggerCastAndFlow' &&
+        (ability.effects[0].mode === 'returnSelfFromGraveyardAction' ||
+          ability.effects[0].mode === 'councilDeliberationExileGyDraw')) ||
+      (ability.effects.length === 1 &&
+        ability.effects[0]?.kind === 'wave22LegacyAction' &&
+        ability.effects[0].mode === 'grantSelfCastFromGraveyardThisTurn')
     )
   ) {
     found.push(
@@ -3258,11 +3308,18 @@ function checkTriggeredAbility(
             ability.triggerZone === undefined &&
             (ability.condition === 'selfEnters' ||
               ability.condition === 'selfAttacks' ||
+              ability.condition === 'selfEntersOrAttacks' ||
+              ability.condition === 'selfDealsCombatDamageToPlayer' ||
               ability.condition === 'youCastSpellTargetingSelf' ||
+              ability.condition === 'youCastNoncreatureSpell' ||
+              ability.condition === 'youCastInstantOrSorcery' ||
               ability.condition === 'selfBecomesUntapped' ||
               ability.event?.kind === 'phase' ||
               ability.event?.kind === 'countersPlaced' ||
-              ability.event?.kind === 'turnedFaceUp') &&
+              ability.event?.kind === 'turnedFaceUp' ||
+              ability.event?.kind === 'casts' ||
+              ability.event?.kind === 'attacks' ||
+              ability.event?.kind === 'enters') &&
             ability.effects[0] === effect &&
             isOtherBattlefieldTarget(effect)) ||
           (printedOnSource &&
@@ -3405,6 +3462,7 @@ function checkModalTriggeredAbility(
   ability: TriggeredAbility,
   modes: Modes,
   path: string,
+  printedOnSource = false,
 ): Violation[] {
   const found: Violation[] = [];
   if (ability.effects.length > 0) {
@@ -3432,6 +3490,7 @@ function checkModalTriggeredAbility(
         source,
         { ...unmoded, effects: mode.effects },
         `${path}.modes[${String(index)}]`,
+        printedOnSource,
       ),
     );
   }
@@ -3677,6 +3736,31 @@ function checkUpkeepPlayerRefinement(ability: TriggeredAbility, path: string): V
       ),
     );
   }
+  if (
+    ability.triggeringPlayerIsChosenPlayer === true &&
+    ability.condition !== 'beginningOfEachPlayersUpkeep'
+  ) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        `${path}.triggeringPlayerIsChosenPlayer`,
+        'triggeringPlayerIsChosenPlayer refines only beginningOfEachPlayersUpkeep',
+      ),
+    );
+  }
+  if (
+    ability.triggeringPlayerIsChosenPlayer === true &&
+    (ability.triggeringPlayerIsOpponent === true ||
+      ability.triggeringPlayerIsEnchantedCreatureController === true)
+  ) {
+    found.push(
+      violation(
+        'ABILITY_ILLEGAL_ON_CARD_TYPE',
+        `${path}.triggeringPlayerIsChosenPlayer`,
+        'an upkeep trigger cannot combine chosen player with opponent or enchanted creature controller',
+      ),
+    );
+  }
   return found;
 }
 
@@ -3846,6 +3930,16 @@ function checkSourceLinkedExilePair(card: Card): Violation[] {
       readers.push(`abilities[${String(abilityIndex)}]`);
     }
     if (ability.kind === 'triggered' && ability.condition === 'landWithLinkedExileNameEntersUnderOpponent') {
+      readers.push(`abilities[${String(abilityIndex)}]`);
+    }
+    if (ability.kind === 'staticGameRule' && ability.rule === 'duplicantImprintStats') {
+      readers.push(`abilities[${String(abilityIndex)}]`);
+    }
+    if (
+      ability.kind === 'triggered' &&
+      ability.event?.kind === 'tapsForMana' &&
+      ability.event.sameNameAsLinkedExile === true
+    ) {
       readers.push(`abilities[${String(abilityIndex)}]`);
     }
     if (!hasAbilityEffects(ability)) continue;
@@ -4524,14 +4618,22 @@ function checkActivationCost(ability: ActivatedAbility, path: string): Violation
       violation('ABILITY_COST_INVALID', `${at}.mana`, `mana value ${value} exceeds the slice ceiling of 20`),
     );
   }
+  const allActivatedEffects = [...ability.effects, ...(ability.modes ?? []).flatMap((mode) => mode.effects)];
   if (
     cost.mana.hasX &&
+    !(ability.activationZone === 'hand' && isCyclingAbility(ability)) &&
     ability.xEqualsLinkedExiledManaValue !== true &&
-    !ability.effects.some(
+    !allActivatedEffects.some(
       (effect) =>
         effectUsesChosenX(effect) ||
         effect.kind === 'amassChosenX' ||
-        effect.kind === 'creaturesWithManaValueXCantAttackOrBlockThisTurn',
+        effect.kind === 'creaturesWithManaValueXCantAttackOrBlockThisTurn' ||
+        (effect.kind === 'pareto41bActivatedAction' &&
+          (effect.mode === 'marathCounters' ||
+            effect.mode === 'marathDamage' ||
+            effect.mode === 'marathToken')) ||
+        (effect.kind === 'wave22CommanderAction' &&
+          effect.mode === 'putExiledWithSourceMvXIntoGraveyardAndGainLife'),
     )
   ) {
     found.push(
@@ -5162,6 +5264,7 @@ function checkActivatedAbility(
     ability.printedSourceReference !== undefined &&
     ability.printedSourceReference !== 'thisCard' &&
     ability.printedSourceReference !== 'cardNameBeforeComma' &&
+    ability.printedSourceReference !== 'cardNameFirstWord' &&
     sourceKind !==
       (ability.printedSourceReference === 'thisCreature'
         ? 'creature'
@@ -5352,7 +5455,8 @@ function checkActivatedAbility(
       (effect.kind === 'activatedCardZoneAction' && effect.mode === 'returnSelfFromGraveyard') ||
       (effect.kind === 'pareto35cActivatedZoneAction' &&
         effect.mode === 'returnFromGraveyard' &&
-        effect.who === 'self'),
+        effect.who === 'self') ||
+      (effect.kind === 'pareto40cStaticAndReplacement' && effect.mode === 'metalworkColossusGyReturn'),
   );
   if (ability.activationZone === 'graveyard') {
     const cost = ability.cost;
@@ -5680,11 +5784,18 @@ function checkActivatedEffect(
         path,
         colorIdentity,
         ability.activationZone === undefined &&
-          ability.effects[0] === effect &&
+          (ability.effects[0] === effect ||
+            ability.effects
+              .slice(0, ability.effects.indexOf(effect))
+              .every(
+                (prior) =>
+                  !('target' in prior) || prior.target === undefined || prior.target.kind === 'noTarget',
+              )) &&
           source.kind === card.kind &&
-          ((ability.effects.length === 1 &&
-            (isOtherBattlefieldTarget(effect) ||
-              (ability.cost.sacrificeSelf === true && isOtherGraveyardTarget(effect)))) ||
+          (isOtherBattlefieldTarget(effect) ||
+            (ability.effects.length === 1 &&
+              ability.cost.sacrificeSelf === true &&
+              isOtherGraveyardTarget(effect)) ||
             (ability.effects.length === 3 &&
               ability.effects[1]?.kind === 'addSubtype' &&
               ability.effects[2]?.kind === 'putCounters' &&
@@ -5713,7 +5824,8 @@ function checkActivatedEffect(
         ability.cost.removeOneOrMoreCounters !== undefined ||
         ability.cost.removeXCountersFromControlledCreatures !== undefined ||
         ability.cost.tapXMatching !== undefined ||
-        ability.cost.sacrificeXMatching !== undefined,
+        ability.cost.sacrificeXMatching !== undefined ||
+        ability.cost.discardX === true,
     ),
   );
   found.push(
@@ -5985,6 +6097,7 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'playWithTopLibraryRevealed':
     case 'castCreatureSpellsFromTopOfLibrary':
     case 'playAdditionalLand':
+    case 'spellsCantBeCountered':
       if (ability.players === 'controller' || ability.players === 'eachPlayer') return found;
       expected = 'controller';
       break;
@@ -5992,6 +6105,8 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
       expected = 'controller';
       break;
     case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
+    case 'cantCastSpellsDuringYourTurn':
+    case 'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore':
       expected = 'eachOpponent';
       break;
     case 'playLandsFromTopOfLibrary':
@@ -6005,7 +6120,6 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'equipmentYouControlHaveEquipZero':
     case 'doubleCreatedTokens':
     case 'winInsteadOfEmptyLibraryDraw':
-    case 'spellsCantBeCountered':
     case 'cantPlayLands':
     case 'instantAndSorcerySpellsHaveRebound':
     case 'opponentsCantCauseYouToSacrifice':
@@ -6092,6 +6206,10 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'castCyclingSpellsFromGraveyard':
     case 'exileNonCycledCyclingCardsGoingToGraveyard':
     case 'otherCreaturesYouControlEnterWithCountersEqualToSourceCounters':
+    case 'unspentGreenManaDoesntEmpty':
+    case 'midnightOilMaxHandSize':
+    case 'chosenTypeOtherControlledEntersPlusCounter':
+    case 'chosenNameSpellsYouCastCostTwoLess':
       expected = 'controller';
       break;
     case 'playersCantActivatePlaneswalkerLoyaltyAbilities':
@@ -6113,6 +6231,7 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'cantCastMoreThanOneSpellEachTurn':
     case 'spellsCostMoreOnOpponentsTurn':
     case 'creaturesPowerThreeOrMoreDontUntap':
+    case 'allCreaturesDontUntap':
     case 'creaturesPowerGreaterThanHandCantAttack':
     case 'untapAtMostTwoPermanentsWhileUntapped':
     case 'cantSearchLibraries':
@@ -6134,10 +6253,33 @@ function checkStaticPlayerRule(ability: StaticPlayerRuleAbility, path: string): 
     case 'otherTransformedPermanentsTrampleWardTwo':
     case 'creatureTokensGetPlusOneZeroAndLifelink':
     case 'flashbackCostsYouPayTwoLess':
+    case 'dashCostsYouPayTwoLess':
     case 'cantAttackOrBlockUnlessMaxSpeed':
     case 'maxSpeedTsaganDeathtouchAndOthersFirstStrike':
     case 'epharaLifelinkIndestructibleIfThreeOtherEnchantments':
     case 'lazotepConvertEnterCopyGraveyard':
+    case 'selfCanOnlyAttackAlone':
+    case 'noncreatureSpellsCostTwoLess':
+    case 'creatureSpellsPower4OrMoreCostTwoLess':
+    case 'playAnyNumberOfLands':
+    case 'preventCombatDamageToAttackingArtifactCreatures':
+    case 'replaceCreatureTokensWithAngels':
+    case 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch':
+    case 'nontokenCreaturesYouControlHaveRiot':
+    case 'preventAllButOneDamageToOtherDinosaurs':
+    case 'controlledCreatureDamageTriggersAdditionalTime':
+    case 'creaturesYouControlCanBoastTwice':
+    case 'treasuresYouControlAddTwoMana':
+    case 'combatDamageByCreaturesYouControlCantBePrevented':
+    case 'oddManaValueSourcesYouControlDoubleDamage':
+    case 'youAndCreaturesYouControlHaveProtectionFromChosenCardType':
+    case 'eminenceOtherDragonSpellsCostOneLess':
+    case 'chosenTypeCreatureSpellsCostOneLess':
+    case 'instantSorceryAndDragonSpellsCantBeCountered':
+    case 'elementalPermanentSpellsFromHandGainEvokeFour':
+    case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
+    case 'creatureTokensYouControlHaveTapAddAnyColor':
+    case 'permanentEtbTriggersAdditionalTime':
       expected = 'controller';
       break;
     default:
@@ -6525,6 +6667,7 @@ export function checkAbilities(card: Card): Violation[] {
       ability.kind === 'staticPlayerRule' &&
       (ability.rule === 'chosenNameSpellsCantBeCast' ||
         ability.rule === 'opponentsCantCastChosenName' ||
+        ability.rule === 'chosenNameSpellsYouCastCostTwoLess' ||
         ability.rule === 'preventAllDamageFromChosenNameToYouAndYourPermanents'),
   );
   const hasChosenNameRule = chosenNameActivationRules.length + chosenNameCastRules.length >= 1;
@@ -6705,6 +6848,11 @@ export function checkAbilities(card: Card): Violation[] {
         (ability.rule === 'lookAtTopCardOfLibraryAnyTime' ||
           ability.rule === 'castCreatureSpellsFromTopOfLibrary' ||
           ability.rule === 'preventAllDamageDuringYourTurn');
+      const animateOrPreventSelf =
+        ability.kind === 'static' &&
+        ability.scope === 'self' &&
+        (ability.modification.kind === 'animateSelfDuringYourTurn' ||
+          ability.modification.kind === 'preventAllDamageToSelfDuringYourTurn');
       const deathLoyalty =
         ability.kind === 'triggered' &&
         ability.condition === 'controlledCreatureDies' &&
@@ -6726,6 +6874,12 @@ export function checkAbilities(card: Card): Violation[] {
       const commanderWalkerTrigger =
         ability.kind === 'triggered' &&
         (ability.effects.some((e) => e.kind === 'commanderWalkerAction') ||
+          ability.effects.some((e) => e.kind === 'pareto41aTriggerCastAndFlow') ||
+          (ability.condition === 'structured' &&
+            ability.event?.kind === 'phase' &&
+            (ability.event.step === 'draw' ||
+              ability.event.step === 'upkeep' ||
+              ability.event.step === 'firstMain')) ||
           (ability.condition === 'structured' &&
             ability.event?.kind === 'dies' &&
             ability.effects.length === 2 &&
@@ -6744,6 +6898,7 @@ export function checkAbilities(card: Card): Violation[] {
         !emptyLibraryWin &&
         !sorceryTiming &&
         !topLibraryLookOrCast &&
+        !animateOrPreventSelf &&
         !deathLoyalty &&
         !noncreatureCastToken &&
         !landTapExtraMana &&

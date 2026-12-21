@@ -18,14 +18,17 @@ export const revealUntilLandsAndMillFamily = [
     }),
     render: (effect, ctx) => {
       const subject =
-        effect.eachOpponent === true ? 'Each opponent' : `${ctx.who(effect.target).replace(/^./u, (c) => c.toUpperCase())}`;
+        effect.eachOpponent === true
+          ? 'Each opponent'
+          : `${ctx.who(effect.target).replace(/^./u, (c) => c.toUpperCase())}`;
       const landClause =
         typeof effect.landCount === 'number'
           ? effect.landCount === 1
             ? 'a land card'
             : `${String(effect.landCount)} land cards`
           : 'X land cards';
-      const revealedWord = typeof effect.landCount === 'number' ? 'those cards' : 'all cards revealed this way';
+      const revealedWord =
+        typeof effect.landCount === 'number' ? 'those cards' : 'all cards revealed this way';
       const xConstraint = effect.xCantBeZero === true ? " X can't be 0." : '';
       return `${subject} reveals cards from the top of their library until they reveal ${landClause}, then puts ${revealedWord} into their graveyard.${xConstraint}`;
     },

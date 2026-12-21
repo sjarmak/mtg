@@ -35,11 +35,21 @@ ${PLAY} .mtg-board__divider[data-combat='true'][data-has-entries='true'][data-ha
 ${PLAY} .mtg-board__divider[data-combat='true'][data-has-entries='true'] .mtg-stack-seam {
   --stack-thumb-height: min(var(--stack-combat-height), calc(100cqh - var(--stack-chrome-height)));
 }
+.mtg-stack-seam__head {
+  flex: none;
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 2px; min-width: 0; max-width: 11rem;
+}
 .mtg-stack-seam__count {
   flex: none; padding: 0 var(--mtg-space-1);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   border: 1px solid var(--mtg-line-strong); border-radius: var(--mtg-radius-pill);
   background: var(--mtg-surface-raised); color: var(--mtg-ink);
-  font-size: var(--mtg-text-xs); font-weight: 700; white-space: nowrap;
+  font-size: var(--mtg-text-xs); font-weight: 700;
+}
+.mtg-stack-seam__toggle {
+  flex: none; min-height: 1.5rem; padding: 1px var(--mtg-space-1);
+  font-size: var(--mtg-text-xs); line-height: 1.2; white-space: nowrap;
 }
 .mtg-stack {
   display: flex; flex-direction: row; align-items: stretch;
@@ -114,7 +124,11 @@ ${PLAY} .mtg-board__divider[data-combat='true'][data-has-entries='true'] .mtg-st
 @media (pointer: coarse) {
   .mtg-stack-seam { --stack-chrome-height: 18px; }
   .mtg-stack { height: calc(var(--stack-thumb-height) + 10px); scrollbar-width: none; }
+  .mtg-stack-seam__toggle { min-height: 44px; min-width: 44px; padding: var(--mtg-space-1) var(--mtg-space-2); }
   .mtg-stack__resolve { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtg-stack-seam__toggle { transition: none; }
 }
 @media (max-height: 500px) and (pointer: coarse) {
   .mtg-stack-seam {

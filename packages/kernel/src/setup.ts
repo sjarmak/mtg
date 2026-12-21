@@ -8,11 +8,7 @@
 import type { Card } from '@mtg/dsl';
 import { MOMIR_RULES } from '@mtg/engine';
 import { BASIC_LAND_COLOR, cardColorIdentity } from '@mtg/dsl';
-import {
-  BATTLE_BOX_OPENING_HAND_SIZE,
-  resolveSetupLandStation,
-  type SetupLandStation,
-} from './battle-box';
+import { BATTLE_BOX_OPENING_HAND_SIZE, resolveSetupLandStation, type SetupLandStation } from './battle-box';
 import type { GameEvent } from './events';
 import { NO_COUNTERS } from './continuous';
 import type { ObjectId, PlayerId } from './ids';
@@ -20,6 +16,7 @@ import { objectId, opponentOf } from './ids';
 import { askMulligan } from './mulligan';
 import { objectTable } from './object-table';
 import { createRng } from './rng';
+import { isQuickFormatEmblem, normalizeQuickEmblems, type QuickFormatEmblem } from './quick-emblems';
 import type { ReduceResult } from './reduce';
 import { settle } from './reduce';
 import type { GameConfig, GameObject, GameState, PlayerState } from './state';
@@ -49,6 +46,7 @@ export interface GameSetup {
   readonly startingPlayer?: PlayerId | undefined;
   readonly startingPlayerSkipsFirstDraw?: boolean | undefined;
   readonly triggerOrderStops?: readonly [boolean, boolean] | undefined;
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 export const DEFAULT_CONFIG = {
@@ -61,6 +59,7 @@ export const DEFAULT_CONFIG = {
 } as const;
 
 function buildConfig(setup: GameSetup): GameConfig {
+  const quickEmblems = normalizeQuickEmblems(setup.quickEmblems);
   return {
     seed: setup.seed,
     startingLife:
@@ -78,6 +77,7 @@ function buildConfig(setup: GameSetup): GameConfig {
     startingPlayerSkipsFirstDraw:
       setup.startingPlayerSkipsFirstDraw ?? DEFAULT_CONFIG.startingPlayerSkipsFirstDraw,
     ...(setup.triggerOrderStops === undefined ? {} : { triggerOrderStops: setup.triggerOrderStops }),
+    ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
   };
 }
 
@@ -259,6 +259,17 @@ function validateTwoSeatSetup(setup: GameSetup): void {
       throw new Error(`createGame: triggerOrderStops has ${got}: the kernel supports exactly two players`);
     }
   }
+  if (setup.quickEmblems !== undefined) {
+    const emblems: readonly unknown[] = setup.quickEmblems;
+    if (!Array.isArray(emblems)) {
+      throw new Error('createGame: quickEmblems must be an array');
+    }
+    for (const emblem of emblems) {
+      if (!isQuickFormatEmblem(emblem)) {
+        throw new Error(`createGame: unknown quick format emblem: ${String(emblem)}`);
+      }
+    }
+  }
 }
 
 /**
@@ -305,9 +316,7 @@ export function createGame(setup: GameSetup): ReduceResult {
   if (setup.stonehewerPool !== undefined) {
     if (
       setup.stonehewerPool.length === 0 ||
-      setup.stonehewerPool.some(
-        (card) => card.kind !== 'artifact' || !card.subtypes.includes('Equipment'),
-      )
+      setup.stonehewerPool.some((card) => card.kind !== 'artifact' || !card.subtypes.includes('Equipment'))
     ) {
       throw new Error('createGame: Stonehewer needs a nonempty Equipment pool');
     }

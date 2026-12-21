@@ -298,8 +298,10 @@ export function targetKey(target: Target | null): string {
  * each slot, and the aim per slot is the whole of what this flow walks.
  *
  * An object with a cast here has no other move on offer, which is why nothing
- * below checks for one: a cast names a nonland card in hand, and the only other
- * action that names a hand card at a priority is `playLand`, which names a land.
+ * below checks for one: any object that also offers another move (such as
+ * `playLand` on a modal DFC, `activateAbility` for Cycling/Channel/Bloodrush,
+ * or another non-`castSpell` route) is skipped so it falls through to the
+ * multi-option card picker instead of being hijacked by the cast panel.
  *
  * A card whose cost the kernel will not plan a payment for gets no plan at all
  * and falls back to the picker, which submits an enumerated index directly. That
@@ -320,12 +322,14 @@ export function castPlansFor(state: GameState, decision: Decision): ReadonlyMap<
   const byObject = new Map<ObjectId, EnumeratedCast[]>();
   const alternatePlays = new Set<ObjectId>();
   for (const [index, action] of decision.options.entries()) {
-    if (
-      (action.type === 'playLand' && action.modalLand === true) ||
-      ((action.type === 'castSpell' || action.type === 'beginCastSpell') &&
-        (action.adventure === true || action.modalBack === true || action.splitFace !== undefined))
-    ) {
-      alternatePlays.add(action.oid);
+    if ('oid' in action && typeof action.oid === 'string') {
+      if (
+        (action.type !== 'castSpell' && action.type !== 'declineFreeCast') ||
+        (action.type === 'castSpell' &&
+          (action.adventure === true || action.modalBack === true || action.splitFace !== undefined))
+      ) {
+        alternatePlays.add(action.oid);
+      }
     }
     if (action.type !== 'castSpell') continue;
     const entry: EnumeratedCast = { index, action };

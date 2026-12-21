@@ -31,9 +31,10 @@
  * the person is *told* which cards these are and what to run for a set of their
  * own, which is the difference between a legitimate stand-in and the bug.
  */
-import { createElement, Fragment, useMemo, useState } from 'react';
+import { createElement, Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import { openSealedPool, SealedPoolError } from '@mtg/deckbuild';
 import type { PackCollation, PreconFile } from '@mtg/deckbuild';
 import { renderCopy } from '../copy';
@@ -44,6 +45,8 @@ import { PlayChooser } from './play/PlayChooser';
 import type { SealedStart } from './play/PlayChooser';
 import { PlayLibrary } from './play/PlayLibrary';
 import type { PlayLibraryProps } from './play/PlayLibrary';
+import { JumpstartRoute } from './play/JumpstartRoute';
+import type { JumpstartRouteProps } from './play/JumpstartRoute';
 import type { PlaySource } from './play/sources';
 import { LAN_UNWIRED_REASON, READY } from './play/availability';
 import type { AvailabilityFacts, Opponent, PlayFormat } from './play/availability';
@@ -60,6 +63,14 @@ import { RemoteGame } from './play/RemoteGame';
 import { RemoteSealed } from './play/RemoteSealed';
 import { PackWarsGame } from './play/PackWarsGame';
 import { SealedGame } from './play/SealedGame';
+import {
+  clearSealedSessionSource,
+  inferStemFromCardIds,
+  readSealedSessionSource,
+  writeSealedSessionSource,
+} from './play/play-library-model';
+import { clearSealedSession, readSealedSession, resumeSealed } from './play/sealed-session';
+import type { SealedSession } from './play/sealed-session';
 import type { DeckSetRef } from './deck/library';
 import type { PlayConfig } from './play/use-session';
 
@@ -284,8 +295,14 @@ export interface PlayRouteProps {
   readonly landing?: number;
   readonly sealedStart?: SealedStart['kind'];
   readonly onClearSealedStart?: () => void;
+  readonly onResumeSavedSealed?: (session: SealedSession, sourceStem: string | null) => void;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
   readonly library?: PlayLibraryProps;
+  readonly jumpstart?: JumpstartRouteProps;
 }
+
+export { JumpstartRoute };
+export type { JumpstartRouteProps };
 
 /**
  * Where a networked table answers by default.
@@ -401,6 +418,14 @@ function body(props: PlayRouteProps, built: BuiltOffer): ReactElement {
       config: props.config,
       report: gameplayReport('constructed'),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+    });
+  }
+  if (props.jumpstart !== undefined) {
+    return createElement(JumpstartRoute, {
+      ...props.jumpstart,
+      ...(props.jumpstart.artFor === undefined && props.artFor !== undefined && props.artFor !== null
+        ? { artFor: props.artFor }
+        : {}),
     });
   }
   if (props.sub === 'library' && props.library !== undefined) {
@@ -536,61 +561,290 @@ function builder(
   // stores a session whose ids no re-deal can match. The next resume would then
   // be refused as a set that changed, which is both a lost pool and a wrong
   // reason for losing it.
+  return createElement(StagingNotes, {
+    notes,
+    render: (report) =>
+      createElement(ChooserBody, {
+        routeProps: props,
+        cards,
+        sub,
+        sheets,
+        problem,
+        offer,
+        report,
+      }),
+  });
+}
+
+interface SealedSlotProps {
+  readonly start: SealedStart;
+  readonly cards: readonly Card[];
+  readonly sheets: PackCollation | null;
+  readonly seed?: string;
+  readonly setRef?: DeckSetRef;
+  readonly artFor?: PositionArt;
+  readonly selectedSource?: string | null;
+  readonly setName?: string;
+  readonly skipOverwriteConfirm: boolean;
+  readonly onPlayingChange: (playing: boolean) => void;
+  readonly onBack: () => void;
+  readonly onActiveChange: (active: boolean) => void;
+  readonly onResumeSaved: () => void;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
+}
+
+function SealedSlot(props: SealedSlotProps): ReactElement {
+  const { onActiveChange, onBack, selectedSource, setName, start } = props;
+  const [savedAtMount] = useState<SealedSession | null>(() =>
+    start.kind === 'new' && !props.skipOverwriteConfirm ? readSealedSession() : null,
+  );
+  const [confirmed, setConfirmed] = useState(savedAtMount === null);
+  const needsConfirm = start.kind === 'new' && savedAtMount !== null && !confirmed;
+
+  useEffect(() => {
+    onActiveChange(true);
+    return () => {
+      onActiveChange(false);
+    };
+  }, [onActiveChange]);
+
+  useEffect(() => {
+    if (!needsConfirm) return undefined;
+    const doc = (
+      globalThis as {
+        readonly document?: {
+          addEventListener(type: string, listener: (event: { readonly key?: string }) => void): void;
+          removeEventListener(type: string, listener: (event: { readonly key?: string }) => void): void;
+        };
+      }
+    ).document;
+    if (doc === undefined) return undefined;
+    const onKeyDown = (event: { readonly key?: string }): void => {
+      if (event.key === 'Escape') onBack();
+    };
+    doc.addEventListener('keydown', onKeyDown);
+    return () => {
+      doc.removeEventListener('keydown', onKeyDown);
+    };
+  }, [needsConfirm, onBack]);
+
+  useEffect(() => {
+    if (start.kind === 'pack-wars' || needsConfirm) return;
+    if (selectedSource === undefined || selectedSource === null) return;
+    writeSealedSessionSource({
+      sourceStem: selectedSource,
+      ...(setName === undefined ? {} : { setName }),
+    });
+  }, [start.kind, needsConfirm, selectedSource, setName]);
+
+  if (needsConfirm) {
+    const savedSource = readSealedSessionSource();
+    const label = savedSource?.setName ?? savedSource?.setCode;
+    const note = `${label ? `${label} · ` : ''}${String(savedAtMount.chosen.length)} of ${String(savedAtMount.poolIds.length)} cards selected`;
+    return createElement(
+      'section',
+      {
+        className: 'mtg-playsection',
+        'data-boxed': 'true',
+        'aria-label': 'Confirm new sealed pool',
+      },
+      createElement('h2', { className: 'mtg-playsection__title' }, 'Replace saved sealed pool?'),
+      createElement(
+        'p',
+        { className: 'mtg-playsection__blurb' },
+        `An unfinished sealed pool (${note}) is saved. Starting a new pool replaces it.`,
+      ),
+      createElement(
+        'div',
+        { className: 'mtg-toolbar' },
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            'data-variant': 'primary',
+            onClick: () => {
+              clearSealedSession();
+              clearSealedSessionSource();
+              setConfirmed(true);
+            },
+          },
+          'Start new? (replaces saved)',
+        ),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            onClick: props.onResumeSaved,
+          },
+          'Resume saved sealed',
+        ),
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn',
+            onClick: onBack,
+          },
+          'Cancel',
+        ),
+      ),
+    );
+  }
+
+  if (start.kind === 'pack-wars') {
+    return createElement(PackWarsGame, {
+      set: props.cards,
+      onPlayingChange: props.onPlayingChange,
+      onBack,
+      ...(props.sheets === null ? {} : { collation: props.sheets }),
+      ...(props.seed === undefined ? {} : { seed: props.seed }),
+      ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
+    });
+  }
+  return createElement(SealedGame, {
+    set: props.cards,
+    onPlayingChange: props.onPlayingChange,
+    onBack,
+    ...(props.sheets === null ? {} : { collation: props.sheets }),
+    ...(props.seed === undefined ? {} : { seed: props.seed }),
+    ...(start.kind === 'resume' ? { resume: start.build, seed: start.seed } : {}),
+    ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
+    ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+    ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
+  });
+}
+
+interface ChooserBodyProps {
+  readonly routeProps: PlayRouteProps;
+  readonly cards: readonly Card[];
+  readonly sub: PlayFormat;
+  readonly sheets: PackCollation | null;
+  readonly problem: string | null;
+  readonly offer: PreconOffer;
+  readonly report: (playing: boolean) => void;
+}
+
+function ChooserBody(bodyProps: ChooserBodyProps): ReactElement {
+  const { routeProps: props, cards, sub, sheets, problem, offer, report } = bodyProps;
+  const [sealedActive, setSealedActive] = useState(false);
+  const [localSealedStart, setLocalSealedStart] = useState<SealedStart['kind'] | undefined>(undefined);
+  const [resumeResetKey, setResumeResetKey] = useState(0);
+  const effectiveSealedStart = props.sealedStart ?? localSealedStart;
+  const savedSealed = sub === 'sealed' ? readSealedSession() : null;
+  const savedSealedSource = savedSealed === null ? null : readSealedSessionSource();
+
+  const clearEffectiveSealedStart = useCallback((): void => {
+    setLocalSealedStart(undefined);
+    props.onClearSealedStart?.();
+  }, [props.onClearSealedStart]);
+
+  const handleResumeSavedSealed = useCallback((): void => {
+    const current = readSealedSession();
+    if (current === null) return;
+    const resumed = resumeSealed(current, cards, sheets);
+    if (resumed.ok) {
+      setResumeResetKey((n) => n + 1);
+      setLocalSealedStart('resume');
+      return;
+    }
+    const sourceMeta = readSealedSessionSource();
+    const targetStem =
+      sourceMeta?.sourceStem !== undefined && sourceMeta.sourceStem.length > 0
+        ? sourceMeta.sourceStem
+        : inferStemFromCardIds(current.poolIds, []);
+    if (props.onResumeSavedSealed !== undefined) {
+      props.onResumeSavedSealed(current, targetStem);
+      return;
+    }
+    if (targetStem !== null && targetStem.length > 0) {
+      props.onSource?.(targetStem);
+    }
+  }, [cards, sheets, props.onResumeSavedSealed, props.onSource]);
+
   const sealed = (
     start: SealedStart,
     onPlayingChange: (playing: boolean) => void,
     onBack: () => void,
-  ): ReactElement => {
-    if (start.kind === 'pack-wars') {
-      return createElement(PackWarsGame, {
-        set: cards,
-        onPlayingChange,
-        onBack,
-        ...(sheets === null ? {} : { collation: sheets }),
-        ...(props.seed === undefined ? {} : { seed: props.seed }),
-        ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
-      });
-    }
-    return createElement(SealedGame, {
-      set: cards,
+  ): ReactElement =>
+    createElement(SealedSlot, {
+      start,
+      cards,
+      sheets,
+      skipOverwriteConfirm: props.sealedStart === 'new',
       onPlayingChange,
       onBack,
-      ...(sheets === null ? {} : { collation: sheets }),
+      onActiveChange: setSealedActive,
+      onResumeSaved: () => {
+        onBack();
+        handleResumeSavedSealed();
+      },
       ...(props.seed === undefined ? {} : { seed: props.seed }),
-      ...(start.kind === 'resume' ? { resume: start.build, seed: start.seed } : {}),
       ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
       ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+      ...(props.selectedSource === undefined ? {} : { selectedSource: props.selectedSource }),
+      ...(props.setName === undefined ? {} : { setName: props.setName }),
+      ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
     });
-  };
-  return createElement(StagingNotes, {
-    notes,
-    render: (report) =>
-      createElement(PlayChooser, {
-        set: cards,
-        sub,
-        facts: lanFacts(props, sub),
-        sealed,
-        onPlayingChange: report,
-        tableBase: props.tableBase ?? DEFAULT_TABLE_BASE,
-        ...(props.opponent === undefined ? {} : { opponent: props.opponent }),
-        ...(props.onOpponent === undefined ? {} : { onOpponent: props.onOpponent }),
-        ...(props.draft === undefined ? {} : { draft: props.draft }),
-        ...(props.landing === undefined ? {} : { landing: props.landing }),
-        ...(props.onTable === undefined ? {} : { onTable: props.onTable }),
-        ...(props.onRoom === undefined ? {} : { onRoom: props.onRoom }),
-        ...(props.onDraft === undefined ? {} : { onDraft: props.onDraft }),
-        ...(sheets === null ? {} : { collation: sheets }),
-        ...(problem === null ? {} : { sealedProblem: problem }),
-        ...(offer.kind === 'decks' ? { decks: offer.render } : {}),
-        ...(props.setName === undefined ? {} : { setName: props.setName }),
-        ...(props.setKind === undefined ? {} : { setKind: props.setKind }),
-        ...(props.sources === undefined ? {} : { sources: props.sources }),
-        ...(props.selectedSource === undefined ? {} : { selectedSource: props.selectedSource }),
-        ...(props.onSource === undefined ? {} : { onSource: props.onSource }),
-        ...(props.sealedStart === undefined ? {} : { sealedStart: props.sealedStart }),
-        ...(props.onClearSealedStart === undefined ? {} : { onClearSealedStart: props.onClearSealedStart }),
-      }),
+
+  const chooser = createElement(PlayChooser, {
+    key: resumeResetKey,
+    set: cards,
+    sub,
+    facts: lanFacts(props, sub),
+    sealed,
+    onPlayingChange: report,
+    tableBase: props.tableBase ?? DEFAULT_TABLE_BASE,
+    ...(props.opponent === undefined ? {} : { opponent: props.opponent }),
+    ...(props.onOpponent === undefined ? {} : { onOpponent: props.onOpponent }),
+    ...(props.draft === undefined ? {} : { draft: props.draft }),
+    ...(props.landing === undefined ? {} : { landing: props.landing }),
+    ...(props.onTable === undefined ? {} : { onTable: props.onTable }),
+    ...(props.onRoom === undefined ? {} : { onRoom: props.onRoom }),
+    ...(props.onDraft === undefined ? {} : { onDraft: props.onDraft }),
+    ...(sheets === null ? {} : { collation: sheets }),
+    ...(problem === null ? {} : { sealedProblem: problem }),
+    ...(offer.kind === 'decks' ? { decks: offer.render } : {}),
+    ...(props.setName === undefined ? {} : { setName: props.setName }),
+    ...(props.setKind === undefined ? {} : { setKind: props.setKind }),
+    ...(props.sources === undefined ? {} : { sources: props.sources }),
+    ...(props.selectedSource === undefined ? {} : { selectedSource: props.selectedSource }),
+    ...(props.onSource === undefined ? {} : { onSource: props.onSource }),
+    ...(effectiveSealedStart === undefined ? {} : { sealedStart: effectiveSealedStart }),
+    onClearSealedStart: clearEffectiveSealedStart,
   });
+
+  if (sub === 'sealed' && !sealedActive && savedSealed !== null && effectiveSealedStart === undefined) {
+    const label = savedSealedSource?.setName ?? savedSealedSource?.setCode;
+    const summary = `${label ? `${label} · ` : ''}${String(savedSealed.chosen.length)} of ${String(savedSealed.poolIds.length)} cards selected`;
+    return createElement(
+      Fragment,
+      null,
+      createElement(
+        'div',
+        {
+          className: 'mtg-toolbar mtg-sealed-resume-bar',
+          role: 'region',
+          'aria-label': 'Saved sealed session',
+        },
+        createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-sealed__resume-btn',
+            'data-variant': 'primary',
+            onClick: handleResumeSavedSealed,
+          },
+          'Resume saved sealed',
+        ),
+        createElement('span', { className: 'mtg-page-note' }, summary),
+      ),
+      chooser,
+    );
+  }
+  return chooser;
 }
 
 interface StagingNotesProps {
@@ -693,6 +947,7 @@ function preconOffer(props: PlayRouteProps, cards: readonly Card[], built: Built
         ...(props.landing === undefined ? {} : { landing: props.landing }),
         ...(built.decks.length === 0 ? {} : { alsoPlayable: built.decks }),
         ...(props.seed === undefined ? {} : { seed: props.seed }),
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
         ...(precons.deckId === undefined ? {} : { deckId: precons.deckId }),
         ...(precons.opponentDeckId === undefined ? {} : { opponentDeckId: precons.opponentDeckId }),
         ...(precons.onSelect === undefined ? {} : { onSelect: precons.onSelect }),

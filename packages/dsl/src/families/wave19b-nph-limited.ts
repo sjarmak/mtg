@@ -133,7 +133,8 @@ export const wave19bNphLimitedFamily = [
       printedShortName: z.literal(true).optional(),
     }),
     render: (effect, ctx) => {
-      const name = effect.printedShortName === true ? (ctx.cardName.split(' ')[0] ?? ctx.cardName) : ctx.cardName;
+      const name =
+        effect.printedShortName === true ? (ctx.cardName.split(' ')[0] ?? ctx.cardName) : ctx.cardName;
       return `Restart the game, leaving in exile all non-Aura permanent cards exiled with ${name}. Then put those cards onto the battlefield under your control.`;
     },
     rules: { generatableTargets: [], checkParams: noParams },
@@ -394,7 +395,8 @@ export const wave19bNphLimitedFamily = [
       target: TargetSpecSchema,
       lifeLoss: z.int().min(1).max(10),
     }),
-    render: (effect, ctx) => `Destroy ${ctx.who(effect.target)}. Its controller loses ${effect.lifeLoss} life.`,
+    render: (effect, ctx) =>
+      `Destroy ${ctx.who(effect.target)}. Its controller loses ${effect.lifeLoss} life.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['targetPermanent'],
@@ -449,7 +451,8 @@ export const wave19bNphLimitedFamily = [
       counter: CounterKindSchema,
       target: TargetSpecSchema,
     }),
-    render: (effect) => `It deals damage equal to the number of ${effect.counter} counters on it to any target.`,
+    render: (effect) =>
+      `It deals damage equal to the number of ${effect.counter} counters on it to any target.`,
     rules: {
       generatableTargets: [],
       handAuthoredTargets: ['anyTarget'],

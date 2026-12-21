@@ -62,46 +62,105 @@ function spell(
   } as unknown as CardInput);
 }
 
-const TRIBUTE = spell('instant', 'Tribute to Hunger', { generic: 2, B: 1 }, ['B'], [
-  { kind: 'sacrificePermanent', target: { kind: 'targetOpponent' } },
-  { kind: 'gainLife', amount: TOUGHNESS, target: NONE },
-]);
-const DEVOUR = spell('instant', 'Devour Flesh', { generic: 1, B: 1 }, ['B'], [
-  { kind: 'sacrificePermanent', target: { kind: 'targetPlayer' } },
-  { kind: 'gainLife', amount: TOUGHNESS, target: { kind: 'thatPlayer' } },
-]);
-const JUSTICE = spell('sorcery', 'Twisted Justice', { generic: 4, U: 1, B: 1 }, ['U', 'B'], [
-  { kind: 'sacrificePermanent', target: { kind: 'targetPlayer' } },
-  { kind: 'drawCards', count: POWER, target: NONE },
-]);
-const SEVER = spell('sorcery', 'Sever the Bloodline', { generic: 3, B: 1 }, ['B'], [
-  { kind: 'exileTarget', target: { kind: 'targetCreature' }, scope: SCOPE },
-]);
-const BLIGHT = spell('instant', 'Bile Blight', { B: 2 }, ['B'], [
-  { kind: 'pumpUntilEndOfTurn', power: -3, toughness: -3, target: { kind: 'targetCreature' }, scope: SCOPE },
-]);
+const TRIBUTE = spell(
+  'instant',
+  'Tribute to Hunger',
+  { generic: 2, B: 1 },
+  ['B'],
+  [
+    { kind: 'sacrificePermanent', target: { kind: 'targetOpponent' } },
+    { kind: 'gainLife', amount: TOUGHNESS, target: NONE },
+  ],
+);
+const DEVOUR = spell(
+  'instant',
+  'Devour Flesh',
+  { generic: 1, B: 1 },
+  ['B'],
+  [
+    { kind: 'sacrificePermanent', target: { kind: 'targetPlayer' } },
+    { kind: 'gainLife', amount: TOUGHNESS, target: { kind: 'thatPlayer' } },
+  ],
+);
+const JUSTICE = spell(
+  'sorcery',
+  'Twisted Justice',
+  { generic: 4, U: 1, B: 1 },
+  ['U', 'B'],
+  [
+    { kind: 'sacrificePermanent', target: { kind: 'targetPlayer' } },
+    { kind: 'drawCards', count: POWER, target: NONE },
+  ],
+);
+const SEVER = spell(
+  'sorcery',
+  'Sever the Bloodline',
+  { generic: 3, B: 1 },
+  ['B'],
+  [{ kind: 'exileTarget', target: { kind: 'targetCreature' }, scope: SCOPE }],
+);
+const BLIGHT = spell(
+  'instant',
+  'Bile Blight',
+  { B: 2 },
+  ['B'],
+  [
+    {
+      kind: 'pumpUntilEndOfTurn',
+      power: -3,
+      toughness: -3,
+      target: { kind: 'targetCreature' },
+      scope: SCOPE,
+    },
+  ],
+);
 
-const HOMING = spell('instant', 'Homing Lightning', { generic: 2, R: 2 }, ['R'], [
-  { kind: 'dealDamage', amount: 4, target: { kind: 'targetCreature' }, scope: SCOPE },
-]);
-const PULSE = spell('sorcery', 'Maelstrom Pulse', { generic: 1, B: 1, G: 1 }, ['B', 'G'], [
-  {
-    kind: 'destroyPermanent',
-    target: { kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } },
-    scope: 'targetAndPermanentsSharingName',
-  },
-]);
-const HEAL = spell('instant', 'Heal the Scars', { generic: 3, G: 1 }, ['G'], [
-  { kind: 'regeneratePermanent', target: { kind: 'targetCreature' } },
-  { kind: 'gainLife', amount: { kind: 'thatCreatureToughness' }, target: NONE },
-]);
-const GRISLY = spell('instant', 'Grisly Spectacle', { generic: 2, B: 2 }, ['B'], [
-  {
-    kind: 'destroyPermanent',
-    target: { kind: 'targetPermanent', filter: { cardTypes: ['creature'], excludeCardTypes: ['artifact'] } },
-  },
-  { kind: 'millCards', count: { kind: 'thatCreaturePower' }, target: { kind: 'thatCreaturesController' } },
-]);
+const HOMING = spell(
+  'instant',
+  'Homing Lightning',
+  { generic: 2, R: 2 },
+  ['R'],
+  [{ kind: 'dealDamage', amount: 4, target: { kind: 'targetCreature' }, scope: SCOPE }],
+);
+const PULSE = spell(
+  'sorcery',
+  'Maelstrom Pulse',
+  { generic: 1, B: 1, G: 1 },
+  ['B', 'G'],
+  [
+    {
+      kind: 'destroyPermanent',
+      target: { kind: 'targetPermanent', filter: { excludeCardTypes: ['land'] } },
+      scope: 'targetAndPermanentsSharingName',
+    },
+  ],
+);
+const HEAL = spell(
+  'instant',
+  'Heal the Scars',
+  { generic: 3, G: 1 },
+  ['G'],
+  [
+    { kind: 'regeneratePermanent', target: { kind: 'targetCreature' } },
+    { kind: 'gainLife', amount: { kind: 'thatCreatureToughness' }, target: NONE },
+  ],
+);
+const GRISLY = spell(
+  'instant',
+  'Grisly Spectacle',
+  { generic: 2, B: 2 },
+  ['B'],
+  [
+    {
+      kind: 'destroyPermanent',
+      target: {
+        kind: 'targetPermanent',
+        filter: { cardTypes: ['creature'], excludeCardTypes: ['artifact'] },
+      },
+    },
+    { kind: 'millCards', count: { kind: 'thatCreaturePower' }, target: { kind: 'thatCreaturesController' } },
+  ],
+);
 
 const AT_OPPONENT: readonly Target[] = [{ kind: 'player', player: 1 }];
 const AT_SELF: readonly Target[] = [{ kind: 'player', player: 0 }];
@@ -210,7 +269,7 @@ describe('Tribute to Hunger: the edict reads the creature its victim chose', () 
     expect(small.state.players[0].life).toBe(11);
   });
 
-  it("reads toughness as the creature last existed on the battlefield, layers included (CR 608.2h)", () => {
+  it('reads toughness as the creature last existed on the battlefield, layers included (CR 608.2h)', () => {
     const asked = cast(table(TRIBUTE, board), TRIBUTE.name, AT_OPPONENT);
     const guard = oidOf(asked.state, 'Guard');
     const buffed: ReduceResult = {
@@ -230,7 +289,7 @@ describe('Tribute to Hunger: the edict reads the creature its victim chose', () 
     expect(done.state.players[0].life).toBe(16);
   });
 
-  it('gains nothing when the opponent controls no creature, and does not take the caster\'s own', () => {
+  it("gains nothing when the opponent controls no creature, and does not take the caster's own", () => {
     const mine = creature('Mine', 1, 9);
     const done = cast(table(TRIBUTE, [{ card: mine, controller: 0 }]), TRIBUTE.name, AT_OPPONENT);
     expect(eventsOfType(done.events, 'permanentSacrificed')).toHaveLength(0);
@@ -261,7 +320,7 @@ describe('Devour Flesh and Twisted Justice: who gains and who draws', () => {
     expect(done.state.players[0].life).toBe(10);
   });
 
-  it('aimed at the caster, takes the caster\'s creature and gives the caster its toughness', () => {
+  it("aimed at the caster, takes the caster's creature and gives the caster its toughness", () => {
     const done = cast(table(DEVOUR, board), DEVOUR.name, AT_SELF);
     expect(zoneOf(done, oidOf(done.state, 'Guard'))).toBe('battlefield');
     expect(done.state.players[0].life).toBe(13);
@@ -371,11 +430,16 @@ describe('Homing Lightning, Maelstrom Pulse, Heal the Scars, Grisly Spectacle', 
     expect(renderOracleText(HOMING)).toBe(
       'Homing Lightning deals 4 damage to target creature and each other creature with the same name as that creature.',
     );
-    const start = table(HOMING, [
-      { card: TWIN_A, controller: 1 },
-      { card: TWIN_B, controller: 0 },
-      { card: OTHER, controller: 1 },
-    ], 0, lands(MOUNTAIN, 4));
+    const start = table(
+      HOMING,
+      [
+        { card: TWIN_A, controller: 1 },
+        { card: TWIN_B, controller: 0 },
+        { card: OTHER, controller: 1 },
+      ],
+      0,
+      lands(MOUNTAIN, 4),
+    );
     const [first, second] = oidsOf(start.state, 'Twin');
     const done = cast(start, HOMING.name, [permanentAt(first!)]);
     const [small, big] = [first!, second!].sort(
@@ -419,7 +483,10 @@ describe('Homing Lightning, Maelstrom Pulse, Heal the Scars, Grisly Spectacle', 
     );
     const start = table(HEAL, [{ card: creature('Guard', 2, 5), controller: 1 }], 0, lands(FOREST, 4));
     const guard = oidOf(start.state, 'Guard');
-    const buffed: ReduceResult = { ...start, state: withContinuous(start.state, [pump(onlyObject(guard), 0, 2)]) };
+    const buffed: ReduceResult = {
+      ...start,
+      state: withContinuous(start.state, [pump(onlyObject(guard), 0, 2)]),
+    };
     const done = cast(buffed, HEAL.name, [permanentAt(guard)]);
     expect(done.state.players[0].life).toBe(17);
     expect(
@@ -428,14 +495,17 @@ describe('Homing Lightning, Maelstrom Pulse, Heal the Scars, Grisly Spectacle', 
     expect(zoneOf(done, guard)).toBe('battlefield');
   });
 
-  it('Grisly Spectacle destroys, then mills its controller by the creature\'s last-known power', () => {
+  it("Grisly Spectacle destroys, then mills its controller by the creature's last-known power", () => {
     expect(renderOracleText(GRISLY)).toBe(
       "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power.",
     );
     const brute = creature('Brute', 2, 2);
     const start = table(GRISLY, [{ card: brute, controller: 1 }], 4, [], 8);
     const target = oidOf(start.state, 'Brute');
-    const buffed: ReduceResult = { ...start, state: withContinuous(start.state, [pump(onlyObject(target), 3, 0)]) };
+    const buffed: ReduceResult = {
+      ...start,
+      state: withContinuous(start.state, [pump(onlyObject(target), 3, 0)]),
+    };
     const done = cast(buffed, GRISLY.name, [permanentAt(target)]);
     expect(zoneOf(done, target)).toBe('graveyard');
     expect(done.state.players[1].library).toHaveLength(8 - 5);

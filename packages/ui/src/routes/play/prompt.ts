@@ -602,8 +602,11 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
     case 'chooseBasicLandType':
     case 'chooseGrantKeyword':
     case 'chooseTapOrUntap':
-    case 'answerResolutionChoice':
       return [];
+    case 'answerResolutionChoice': {
+      const oid = resolutionChoiceOid(state, action.option);
+      return oid === null ? [] : [oid];
+    }
     case 'choosePluralTarget':
       return action.target !== null && action.target.kind !== 'player' ? [action.target.oid] : [];
     case 'allocateDividedDamage':
@@ -755,6 +758,65 @@ function oidsOf(state: GameState, action: Action): readonly ObjectId[] {
   }
 }
 
+function resolutionChoiceOid(state: GameState, option: string): ObjectId | null {
+  const colon = option.indexOf(':');
+  if (colon <= 0) return null;
+  const oid = option.slice(colon + 1);
+  return lookupObject(state.objects, oid) !== undefined ? oid : null;
+}
+
+const RESOLUTION_CHOICE_LABELS: Readonly<Record<string, string>> = {
+  decline: 'Decline',
+  done: 'Done',
+  pay: 'Pay',
+  payLife: 'Pay life',
+  sacrifice: 'Sacrifice',
+  takeDamage: 'Take damage',
+  putOntoBattlefield: 'Put onto the battlefield',
+  exileSelf: 'Exile this permanent',
+  shuffle: 'Shuffle library',
+  creature: 'Creature',
+  land: 'Land',
+};
+
+function describeResolutionChoiceOption(state: GameState, option: string): string {
+  const simple = RESOLUTION_CHOICE_LABELS[option];
+  if (simple !== undefined) return simple;
+  const oid = resolutionChoiceOid(state, option);
+  if (oid === null) return option;
+  const prefix = option.slice(0, option.indexOf(':'));
+  const cardName = nameOf(state, oid);
+  switch (prefix) {
+    case 'hand':
+      return cardName;
+    case 'bf':
+    case 'put':
+      return `Put ${cardName} onto the battlefield`;
+    case 'top':
+      return `Put ${cardName} on top`;
+    case 'bottom':
+      return `Put ${cardName} on bottom`;
+    case 'mill':
+      return `Put ${cardName} into graveyard`;
+    case 'exile':
+      return `Exile ${cardName}`;
+    case 'gy':
+      return `Return ${cardName}`;
+    case 'keep':
+      return `Keep ${cardName}`;
+    case 'sac':
+      return `Sacrifice ${cardName}`;
+    case 'attach':
+      return `Attach ${cardName}`;
+    case 'take':
+      return `Put ${cardName} into hand`;
+    case 'perm':
+      return `Exile ${cardName}`;
+    default:
+      return `${prefix}: ${cardName}`;
+  }
+}
+
 function labelOf(state: GameState, names: SeatNames, action: Action): string {
   switch (action.type) {
     case 'passPriority':
@@ -799,7 +861,7 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     case 'chooseTapOrUntap':
       return action.choice === 'tap' ? 'Tap' : action.choice === 'untap' ? 'Untap' : 'Leave as is';
     case 'answerResolutionChoice':
-      return action.option;
+      return describeResolutionChoiceOption(state, action.option);
     case 'adjustCounterKind':
       return `${action.direction === 'add' ? 'Add' : 'Remove'} a ${action.counter} counter`;
     case 'payEnergy':
@@ -908,6 +970,14 @@ function labelOf(state: GameState, names: SeatNames, action: Action): string {
     case 'chooseEntryOptionalCounter':
       return action.accept ? 'Enter with a +1/+1 counter' : 'Enter without a counter';
     case 'chooseEntryPayLife': {
+      const forcedTapped =
+        state.pendingEntryPayLifeChoice?.forcedTapped === true ||
+        state.pendingEntryPayLifeChoice?.entry.tapped === true;
+      if (forcedTapped) {
+        return action.pay
+          ? `Pay ${String(action.life)} life (still enters tapped)`
+          : `Keep ${String(action.life)} life (enters tapped)`;
+      }
       return action.pay ? `Pay ${String(action.life)} life` : 'Enter tapped';
     }
     case 'chooseEntryLandSacrifice':
@@ -1596,7 +1666,9 @@ function headlineFor(state: GameState, decision: Decision): string {
     case 'entryOptionalCounter':
       return 'Optional entry counter';
     case 'entryPayLife':
-      return 'Pay life or enter tapped';
+      return decision.forcedTapped === true
+        ? `Enters tapped anyway — pay ${String(decision.life)} life?`
+        : 'Pay life or enter tapped';
     case 'entryRevealSubtype':
       return `Reveal a ${decision.subtype} or enter tapped`;
     case 'entryLandSacrifice':
@@ -1981,7 +2053,9 @@ function explainFor(state: GameState, decision: Decision, names: SeatNames): str
     case 'entryOptionalCounter':
       return `${asked} may have ${nameOf(state, decision.oid)} enter with a +1/+1 counter on it.`;
     case 'entryPayLife':
-      return `${asked} may pay ${String(decision.life)} life as ${nameOf(state, decision.oid)} enters. Otherwise it enters tapped.`;
+      return decision.forcedTapped === true
+        ? `${nameOf(state, decision.oid)} will enter tapped either way. ${asked} may still pay ${String(decision.life)} life as it enters.`
+        : `${asked} may pay ${String(decision.life)} life as ${nameOf(state, decision.oid)} enters. Otherwise it enters tapped.`;
     case 'entryRevealSubtype':
       return `${asked} may reveal a ${decision.subtype} card from hand as ${nameOf(state, decision.oid)} enters. Otherwise it enters tapped.`;
     case 'entryLandSacrifice':

@@ -62,7 +62,7 @@ import { PHASE_BAR_STATUS_LABEL } from '../../src/routes/play/PhaseBar';
 import { FLOATING_MANA_LABEL } from '../../src/routes/play/floating-mana';
 import { LAND_DROP_LABEL } from '../../src/routes/play/land-drop';
 import { ASK_PANEL_LABEL } from '../../src/routes/play/ask-collapse';
-import { priorityHolderText } from '../../src/routes/play/priority';
+import { PASS_TURN_LABEL, priorityFoot, priorityHolderText } from '../../src/routes/play/priority';
 import {
   HELD_OVER_YOUR_OWN,
   PASS_KEY_STATUS_LABEL,
@@ -470,5 +470,67 @@ describe('the own-stack clause where the move list it continues is not drawn abo
       renderAt(afterOneCast(), 0);
       expect(shownText(bar())).toContain(HELD_OVER_YOUR_OWN);
     });
+  });
+});
+
+describe('1-tap Pass turn control beside Pass', () => {
+  it('renders Pass turn only when onYield is wired and calls endOfTurn on click', () => {
+    renderAt(openState(), 0);
+    expect(screen.queryByRole('button', { name: PASS_TURN_LABEL })).toBeNull();
+    cleanup();
+
+    const onYield = vi.fn();
+    render(
+      h(PlayView, {
+        session: sessionAt(openState()),
+        viewer: 0,
+        names: NAMES,
+        onChoose: () => undefined,
+        onYield,
+      }),
+    );
+    const passTurn = screen.getByRole('button', { name: PASS_TURN_LABEL });
+    expect((passTurn as { getAttribute(name: string): string | null }).getAttribute('disabled')).toBeNull();
+    fireEvent.click(passTurn);
+    expect(onYield).toHaveBeenCalledExactlyOnceWith('endOfTurn');
+  });
+
+  it('disables Pass turn when yielding is unavailable or during a reading pause', () => {
+    const onYield = vi.fn();
+    const opening = scenario({ battlefield: [{ card: MOUNTAIN, controller: 0 }] }).state;
+    const noPriority: GameState = { ...opening, turn: { ...opening.turn, priority: null } };
+    render(
+      h(PlayView, {
+        session: sessionAt(noPriority),
+        viewer: 0,
+        names: NAMES,
+        onChoose: () => undefined,
+        onYield,
+      }),
+    );
+    const disabledByTurn = screen.getByRole('button', { name: PASS_TURN_LABEL });
+    expect(
+      (disabledByTurn as { getAttribute(name: string): string | null }).getAttribute('disabled'),
+    ).not.toBeNull();
+    cleanup();
+
+    render(
+      priorityFoot({
+        holder: 0,
+        names: NAMES,
+        stackDepth: 0,
+        overYourOwn: false,
+        stepText: 'first main phase',
+        passAt: 0,
+        onPass: () => undefined,
+        onContinue: () => undefined,
+        canYield: true,
+        onYield,
+      }),
+    );
+    const disabledByContinue = screen.getByRole('button', { name: PASS_TURN_LABEL });
+    expect(
+      (disabledByContinue as { getAttribute(name: string): string | null }).getAttribute('disabled'),
+    ).not.toBeNull();
   });
 });

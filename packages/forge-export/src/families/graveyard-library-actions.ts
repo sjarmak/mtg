@@ -21,7 +21,9 @@ export const graveyardLibraryActionsForge = {
     returnMatchingGraveyardToHand: { '': 'kind maxPower mode' },
     discardAnyNumberThenDraw: { '': 'kind' },
     lookTopMayPutCreatureElseHand: { '': 'kind' },
-    exileTopPlayableUntilEndOfTurn: { '': 'count kind maxManaValue nonlandOnly shuffleFirst withoutPayingManaCost' },
+    exileTopPlayableUntilEndOfTurn: {
+      '': 'count kind maxManaValue nonlandOnly shuffleFirst withoutPayingManaCost',
+    },
     shuffleAllGraveyardsIntoLibraries: { '': 'kind' },
     returnUpToCyclingCardsFromGraveyard: { '': 'count kind' },
     exileUpToFromSingleGraveyard: { '': 'count kind' },
@@ -34,22 +36,48 @@ export const graveyardLibraryActionsForge = {
     searchZonesForNamedCardToBattlefield: { '': 'cardName kind' },
   } satisfies Readonly<Record<string, ForgeEffectShape>>,
   effects: {
-    returnMatchingGraveyardToHand: unmapped('returnMatchingGraveyardToHand') satisfies ForgeEffectMapping<'returnMatchingGraveyardToHand'>,
-    discardAnyNumberThenDraw: unmapped('discardAnyNumberThenDraw') satisfies ForgeEffectMapping<'discardAnyNumberThenDraw'>,
-    lookTopMayPutCreatureElseHand: unmapped('lookTopMayPutCreatureElseHand') satisfies ForgeEffectMapping<'lookTopMayPutCreatureElseHand'>,
-    exileTopPlayableUntilEndOfTurn: unmapped('exileTopPlayableUntilEndOfTurn') satisfies ForgeEffectMapping<'exileTopPlayableUntilEndOfTurn'>,
-    shuffleAllGraveyardsIntoLibraries: unmapped('shuffleAllGraveyardsIntoLibraries') satisfies ForgeEffectMapping<'shuffleAllGraveyardsIntoLibraries'>,
-    returnUpToCyclingCardsFromGraveyard: unmapped('returnUpToCyclingCardsFromGraveyard') satisfies ForgeEffectMapping<'returnUpToCyclingCardsFromGraveyard'>,
-    exileUpToFromSingleGraveyard: unmapped('exileUpToFromSingleGraveyard') satisfies ForgeEffectMapping<'exileUpToFromSingleGraveyard'>,
-    drawThenDiscardUnlessReturnLand: unmapped('drawThenDiscardUnlessReturnLand') satisfies ForgeEffectMapping<'drawThenDiscardUnlessReturnLand'>,
+    returnMatchingGraveyardToHand: unmapped(
+      'returnMatchingGraveyardToHand',
+    ) satisfies ForgeEffectMapping<'returnMatchingGraveyardToHand'>,
+    discardAnyNumberThenDraw: unmapped(
+      'discardAnyNumberThenDraw',
+    ) satisfies ForgeEffectMapping<'discardAnyNumberThenDraw'>,
+    lookTopMayPutCreatureElseHand: unmapped(
+      'lookTopMayPutCreatureElseHand',
+    ) satisfies ForgeEffectMapping<'lookTopMayPutCreatureElseHand'>,
+    exileTopPlayableUntilEndOfTurn: unmapped(
+      'exileTopPlayableUntilEndOfTurn',
+    ) satisfies ForgeEffectMapping<'exileTopPlayableUntilEndOfTurn'>,
+    shuffleAllGraveyardsIntoLibraries: unmapped(
+      'shuffleAllGraveyardsIntoLibraries',
+    ) satisfies ForgeEffectMapping<'shuffleAllGraveyardsIntoLibraries'>,
+    returnUpToCyclingCardsFromGraveyard: unmapped(
+      'returnUpToCyclingCardsFromGraveyard',
+    ) satisfies ForgeEffectMapping<'returnUpToCyclingCardsFromGraveyard'>,
+    exileUpToFromSingleGraveyard: unmapped(
+      'exileUpToFromSingleGraveyard',
+    ) satisfies ForgeEffectMapping<'exileUpToFromSingleGraveyard'>,
+    drawThenDiscardUnlessReturnLand: unmapped(
+      'drawThenDiscardUnlessReturnLand',
+    ) satisfies ForgeEffectMapping<'drawThenDiscardUnlessReturnLand'>,
     putOnLibraryFromTop: {
       ...unmapped('putOnLibraryFromTop'),
       targets: ['noTarget', 'targetPermanent'] as const,
     } satisfies ForgeEffectMapping<'putOnLibraryFromTop'>,
-    castInstantOrSorceryFromHandFree: unmapped('castInstantOrSorceryFromHandFree') satisfies ForgeEffectMapping<'castInstantOrSorceryFromHandFree'>,
-    addManaForOpponentLifeLostThisTurn: unmapped('addManaForOpponentLifeLostThisTurn') satisfies ForgeEffectMapping<'addManaForOpponentLifeLostThisTurn'>,
-    removeAllCountersOrPutAndDrawElseAddMana: unmapped('removeAllCountersOrPutAndDrawElseAddMana') satisfies ForgeEffectMapping<'removeAllCountersOrPutAndDrawElseAddMana'>,
-    revealTopTakeTwoTypesToHandRestGraveyard: unmapped('revealTopTakeTwoTypesToHandRestGraveyard') satisfies ForgeEffectMapping<'revealTopTakeTwoTypesToHandRestGraveyard'>,
-    searchZonesForNamedCardToBattlefield: unmapped('searchZonesForNamedCardToBattlefield') satisfies ForgeEffectMapping<'searchZonesForNamedCardToBattlefield'>,
+    castInstantOrSorceryFromHandFree: unmapped(
+      'castInstantOrSorceryFromHandFree',
+    ) satisfies ForgeEffectMapping<'castInstantOrSorceryFromHandFree'>,
+    addManaForOpponentLifeLostThisTurn: unmapped(
+      'addManaForOpponentLifeLostThisTurn',
+    ) satisfies ForgeEffectMapping<'addManaForOpponentLifeLostThisTurn'>,
+    removeAllCountersOrPutAndDrawElseAddMana: unmapped(
+      'removeAllCountersOrPutAndDrawElseAddMana',
+    ) satisfies ForgeEffectMapping<'removeAllCountersOrPutAndDrawElseAddMana'>,
+    revealTopTakeTwoTypesToHandRestGraveyard: unmapped(
+      'revealTopTakeTwoTypesToHandRestGraveyard',
+    ) satisfies ForgeEffectMapping<'revealTopTakeTwoTypesToHandRestGraveyard'>,
+    searchZonesForNamedCardToBattlefield: unmapped(
+      'searchZonesForNamedCardToBattlefield',
+    ) satisfies ForgeEffectMapping<'searchZonesForNamedCardToBattlefield'>,
   },
 } as const;

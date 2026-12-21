@@ -150,6 +150,21 @@ import { pareto38bTokenCreateForge } from './pareto38b-token-create';
 import { pareto39aTriggerEntryForge } from './pareto39a-trigger-entry';
 import { pareto39bTriggerStepForge } from './pareto39b-trigger-step';
 import { pareto39cChoiceModalForge } from './pareto39c-choice-modal';
+import { pareto40aTriggerEventForge } from './pareto40a-trigger-event';
+import { pareto40bActivatedAndTokensForge } from './pareto40b-activated-and-tokens';
+import { pareto40cSetClosureForge } from './pareto40c-set-closure';
+
+import { pareto41bTokensAbilitiesForge } from './pareto41b-tokens-abilities';
+import { pareto41aTriggerForge } from './pareto41a-triggers';
+import { wave21CommanderPreconsForge } from './wave21-commander-precons';
+import { wave21KldAerForge } from './wave21-kld-aer';
+import { pareto42CoverageForge } from './pareto42-coverage';
+import { wave22CommanderPreconsForge } from './wave22-commander-precons';
+import { wave22LegacyCubeForge } from './wave22-legacy-cube';
+import { pareto43bCommanderWave4Forge } from './pareto43b-commander-wave4';
+import { pareto43aDgmLegacyForge } from './pareto43a-dgm-legacy';
+import { pareto43cTriggerEventForge } from './pareto43c-trigger-event';
+import { pareto43dTokenActivatedForge } from './pareto43d-token-activated';
 
 export const FORGE_FAMILIES = [
   exileHandsAndGraveyardsForge,
@@ -267,6 +282,20 @@ export const FORGE_FAMILIES = [
   pareto39aTriggerEntryForge,
   pareto39bTriggerStepForge,
   pareto39cChoiceModalForge,
+  pareto40aTriggerEventForge,
+  pareto40bActivatedAndTokensForge,
+  pareto40cSetClosureForge,
+  pareto41bTokensAbilitiesForge,
+  pareto41aTriggerForge,
+  wave21CommanderPreconsForge,
+  wave21KldAerForge,
+  pareto42CoverageForge,
+  wave22CommanderPreconsForge,
+  wave22LegacyCubeForge,
+  pareto43bCommanderWave4Forge,
+  pareto43aDgmLegacyForge,
+  pareto43cTriggerEventForge,
+  pareto43dTokenActivatedForge,
 ] as const;
 
 type Family = (typeof FORGE_FAMILIES)[number];

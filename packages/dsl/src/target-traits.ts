@@ -269,6 +269,12 @@ export const TARGET_KIND_TRAITS: Readonly<Record<DeclaredTargetKind, TargetKindT
     referentSource: null,
     cardTypeFilterable: true,
   },
+  targetExiledCardWithSource: {
+    spaces: ['graveyardCard'],
+    context: 'ordinary',
+    referentSource: null,
+    cardTypeFilterable: true,
+  },
   triggeringAttackersTarget: {
     spaces: [],
     context: 'triggerEvent',

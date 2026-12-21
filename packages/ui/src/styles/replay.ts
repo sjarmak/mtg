@@ -167,6 +167,16 @@ ${REPLAY} .mtg-board__side[data-seat] .mtg-slot[data-slot='hand']:not([data-empt
    game is sitting in either seat. */
 ${REPLAY} .mtg-board__side { flex: 1 1 0; }
 
+${REPLAY} .mtg-board__pods { overflow-x: hidden; }
+${REPLAY} .mtg-board__pods > .mtg-browser > .mtg-browser__head {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+${REPLAY} .mtg-board__pods > .mtg-prompt > .mtg-panel__head {
+  gap: var(--mtg-space-1) var(--mtg-space-2);
+  padding: var(--mtg-space-1) var(--mtg-space-2);
+}
+
 /* The rail's panels, on the terms its zones already sit there on. */
 ${REPLAY} .mtg-board__rail > .mtg-panel {
   display: flex; flex-direction: column;

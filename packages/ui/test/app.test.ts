@@ -618,4 +618,36 @@ describe('native app hygiene on Analysis and top shell bar', () => {
     });
     expect(within(subNav).getByRole('link', { current: 'page', name: 'Sets' })).toBeTruthy();
   });
+
+  it('does not eagerly fetch analysis-only or replay-only artifacts when opening #/cards', async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      requestedUrls.push(String(url));
+      return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') });
+    });
+    setHash('#/cards');
+    render(
+      h(LabApp, {
+        analysisUrl: 'analysis.json',
+        calibrationUrl: 'calibration.json',
+        retuneUrl: 'retune.json',
+        evidenceUrl: 'analysis-evidence.json',
+        replayUrl: 'replay.slice.jsonl',
+        eventLogUrl: 'replay.events.jsonl',
+        deckUrl: 'deck.json',
+        setUrl: 'set.json',
+        cards: EXAMPLE_CARDS,
+      }),
+    );
+    await waitFor(() => {
+      expect(requestedUrls).toContain('set.json');
+    });
+    expect(requestedUrls).not.toContain('analysis-evidence.json');
+    expect(requestedUrls).not.toContain('calibration.json');
+    expect(requestedUrls).not.toContain('retune.json');
+    expect(requestedUrls).not.toContain('analysis.json');
+    expect(requestedUrls).not.toContain('replay.slice.jsonl');
+    expect(requestedUrls).not.toContain('replay.events.jsonl');
+    expect(requestedUrls).not.toContain('deck.json');
+  });
 });

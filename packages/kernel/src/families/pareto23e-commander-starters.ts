@@ -51,6 +51,8 @@ import {
   tryObject,
   untapObject,
 } from '../zones';
+import { pausePutHandCardOntoBattlefield, uninterruptibleResolutionError } from './interactive-choice-pauses';
+import type { ResolutionPause } from './pause';
 
 const CREATURE_TYPE_FALLBACK = 'Zombie';
 
@@ -1274,14 +1276,7 @@ export const pareto23eCommanderStartersExecution = {
 
   putLandFromHandOntoBattlefieldOptional: {
     recheck: 'untargeted' as const,
-    apply: (_effect, ctx) => {
-      const land = playerOf(ctx.trace.state, ctx.controller).hand.find(
-        (oid) => getObject(ctx.trace.state, oid).card.kind === 'land',
-      );
-      return land === undefined
-        ? ctx.trace
-        : moveObject(ctx.trace, land, 'battlefield', { controller: ctx.controller });
-    },
+    apply: uninterruptibleResolutionError('putLandFromHandOntoBattlefieldOptional'),
   },
 
   sacrificePermanentThenDraw: {
@@ -1448,3 +1443,15 @@ export const pareto23eCommanderStartersExecution = {
   readonly returnSelfFromGraveyardToHand: EffectExecution<'returnSelfFromGraveyardToHand'>;
   readonly destroyAllNontokenCreatures: EffectExecution<'destroyAllNontokenCreatures'>;
 };
+
+export const pareto23eCommanderStartersPause = {
+  putLandFromHandOntoBattlefieldOptional: (ctx) => {
+    const lands = playerOf(ctx.current.state, ctx.controller).hand.filter(
+      (oid) => getObject(ctx.current.state, oid).card.kind === 'land',
+    );
+    return pausePutHandCardOntoBattlefield(ctx, lands, {
+      optional: true,
+      prompt: 'You may put a land card from your hand onto the battlefield',
+    });
+  },
+} satisfies { readonly putLandFromHandOntoBattlefieldOptional: ResolutionPause };

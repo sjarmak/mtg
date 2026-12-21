@@ -157,7 +157,7 @@ it('returns to the sealed pool when a finished match requests a new game', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Play Forge match' }));
   fireEvent.click(screen.getByRole('button', { name: 'New game' }));
 
-  expect(screen.getByRole('group', { name: 'Sealed pool' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Sideboard' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Play Forge match' })).toBeTruthy();
 });
 

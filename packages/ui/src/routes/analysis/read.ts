@@ -11,7 +11,8 @@
  * withheld an under-sampled statistic, and reading it as missing would erase the
  * one distinction the route exists to preserve.
  */
-import { parseCards } from '@mtg/dsl';
+import { parseCard, parseCards } from '@mtg/dsl';
+import type { Card as DslCard } from '@mtg/dsl';
 import { COLOR_IDENTITIES } from '../../styles/tokens';
 import type { ColorIdentity } from '../../styles/tokens';
 import type {
@@ -709,6 +710,32 @@ export function parseAnalysisRun(text: string, path = 'run'): AnalysisRun {
   return readAnalysisRun(value, path);
 }
 
+const SET_DOC_CACHE_LIMIT = 16;
+const PARSE_CHUNK_CARDS = 32;
+const parsedSetDocCache = new Map<string, SetDocument>();
+
+function rememberSetDocument(key: string, doc: SetDocument): SetDocument {
+  if (parsedSetDocCache.has(key)) parsedSetDocCache.delete(key);
+  parsedSetDocCache.set(key, doc);
+  if (parsedSetDocCache.size > SET_DOC_CACHE_LIMIT) {
+    const oldest = parsedSetDocCache.keys().next().value;
+    if (oldest !== undefined) parsedSetDocCache.delete(oldest);
+  }
+  return doc;
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    globalThis.setTimeout(resolve, 0);
+  });
+}
+
+function createAbortError(): Error {
+  const error = new Error('The operation was aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
 /**
  * Parses a `@mtg/setgen` set file into DSL cards.
  *
@@ -725,13 +752,59 @@ export function readSetDocument(value: unknown, path = 'set'): SetDocument {
   };
 }
 
-/** Parses a JSON text holding one `@mtg/setgen` set file. */
+/** Parses a JSON text holding one `@mtg/setgen` set file, using a bounded cache for repeat reads. */
 export function parseSetDocument(text: string, path = 'set'): SetDocument {
+  const cacheKey = `${path}\0${text}`;
+  const cached = parsedSetDocCache.get(cacheKey);
+  if (cached !== undefined) return cached;
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch (cause) {
     throw new AnalysisDataError(path, `not valid JSON (${String(cause)})`);
   }
-  return readSetDocument(value, path);
+  return rememberSetDocument(cacheKey, readSetDocument(value, path));
+}
+
+/**
+ * Parses a JSON set document incrementally so large sets yield between card
+ * batches and abort immediately when the caller cancels navigation.
+ */
+export async function parseSetDocumentAsync(
+  text: string,
+  options: {
+    readonly path?: string;
+    readonly signal?: { readonly aborted: boolean };
+  } = {},
+): Promise<SetDocument> {
+  const path = options.path ?? 'set';
+  const signal = options.signal;
+  if (signal?.aborted) throw createAbortError();
+  const cacheKey = `${path}\0${text}`;
+  const cached = parsedSetDocCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (cause) {
+    throw new AnalysisDataError(path, `not valid JSON (${String(cause)})`);
+  }
+  const raw = record(value, path);
+  const set = nested(raw, 'set', path);
+  const code = str(set.raw, 'code', set.path);
+  const name = str(set.raw, 'name', set.path);
+  const rawCards = list(raw, 'cards', path);
+  const cards: DslCard[] = [];
+  for (let start = 0; start < rawCards.length; start += PARSE_CHUNK_CARDS) {
+    if (signal?.aborted) throw createAbortError();
+    const end = Math.min(rawCards.length, start + PARSE_CHUNK_CARDS);
+    for (let index = start; index < end; index += 1) {
+      cards.push(parseCard(rawCards[index]));
+    }
+    if (end < rawCards.length) {
+      await yieldToEventLoop();
+      if (signal?.aborted) throw createAbortError();
+    }
+  }
+  return rememberSetDocument(cacheKey, { code, name, cards });
 }

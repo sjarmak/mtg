@@ -4,8 +4,9 @@ import type { ReactElement } from 'react';
 import { z } from 'zod';
 import { COLORS } from '@mtg/dsl';
 import type { Card, Color } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import type { PackCollation } from '@mtg/deckbuild';
-import { buildDeck, buildFromSpells, spellCount } from '@mtg/deckbuild';
+import { buildDeck, buildFromSpells, comparePoolCards, evaluatePool, spellCount } from '@mtg/deckbuild';
 import type { DraftPick, HumanDraftProgress, SupremeDraftProgress } from '@mtg/draft-export';
 import { draftedPool, runSupremeDraftBot } from '@mtg/draft-export';
 import { gameplayReport } from '../../net/gameplay';
@@ -20,6 +21,7 @@ import {
   applySealedSwap,
   clearSelection,
   deckFor,
+  externalRatingsForPool,
   resuggest,
   resuggestBasics,
   sealedTally,
@@ -29,6 +31,7 @@ import {
 import type { SealedBuild, SealedSwap } from '../play/sealed';
 import { useEditHistory } from '../deck/edit-history';
 import { readStored, writeStored } from '../deck/local-store';
+import { draftBuildStorageKey, kernelDraftSplitKey } from './draft-session';
 import type { PlayConfig } from '../play/use-session';
 import { dslPresentation, useGeneratedRatingOf } from './DraftPack';
 import { DraftReview, REVIEW_PICKS_LABEL } from './DraftReview';
@@ -65,16 +68,15 @@ export interface DraftGameProps {
   readonly onReview?: (open: boolean) => void;
   /** Optional override for the builder's summary line (e.g., Chaos Draft pack lineup). */
   readonly contextNote?: string;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
 }
 
 /** Where a kernel draft's deck and sideboard split is kept (`./pick-split.ts`). */
 export function kernelSplitKey(seed: string): string {
-  return `kernel:${seed}`;
+  return kernelDraftSplitKey(seed);
 }
 
-export function draftBuildStorageKey(seed: string): string {
-  return `mtg.draft.build:${kernelSplitKey(seed)}`;
-}
+export { draftBuildStorageKey };
 
 const StoredDraftBasicsSchema = z
   .object({
@@ -98,7 +100,22 @@ function hasMatchingPoolIds(pool: readonly Card[], storedIds: readonly string[])
   return pool.length === storedIds.length && pool.every((card, index) => card.id === storedIds[index]);
 }
 
-function readStoredDraftBuild(seed: string, pool: readonly Card[], set: readonly Card[]): SealedBuild | null {
+function draftFoilPositions(picks: readonly DraftPick[]): readonly number[] | null {
+  if (picks.length === 0) return null;
+  if (picks.some((pick) => pick.foil === undefined)) return null;
+  const indices: number[] = [];
+  for (let index = 0; index < picks.length; index += 1) {
+    if (picks[index]?.foil === true) indices.push(index);
+  }
+  return indices;
+}
+
+function readStoredDraftBuild(
+  seed: string,
+  pool: readonly Card[],
+  set: readonly Card[],
+  foils: readonly number[] | null,
+): SealedBuild | null {
   const raw = readStored(draftBuildStorageKey(seed));
   if (raw === null) return null;
   let parsedJson: unknown;
@@ -123,7 +140,7 @@ function readStoredDraftBuild(seed: string, pool: readonly Card[], set: readonly
           Color,
           number
         >);
-  return { pool, chosen, basics, set, foils: null };
+  return { pool, chosen, basics, set, foils };
 }
 
 function persistDraftBuild(seed: string, build: SealedBuild): void {
@@ -167,7 +184,11 @@ export function legalBotDraftDeck(
   pool: readonly Card[],
   set: readonly Card[] | null = null,
 ): readonly Card[] {
-  const suggested = buildDeck(pool, { set });
+  const externalRatings = externalRatingsForPool(pool, set);
+  const suggested = buildDeck(pool, {
+    set,
+    ...(externalRatings === undefined ? {} : { externalRatings }),
+  });
   if (suggested.complete) return suggested.deck;
   const spells = [...suggested.spells];
   const used = new Set<number>();
@@ -175,30 +196,59 @@ export function legalBotDraftDeck(
     const index = pool.findIndex((card, at) => !used.has(at) && card.id === spell.id);
     if (index >= 0) used.add(index);
   }
-  for (const [index, card] of pool.entries()) {
+  const rankedRemainder = evaluatePool(pool, suggested.config.weights, {
+    externalRatings: suggested.config.externalRatings,
+  })
+    .filter((entry) => entry.card.kind !== 'land' && !used.has(entry.poolIndex))
+    .sort(comparePoolCards);
+  for (const entry of rankedRemainder) {
     if (spells.length >= spellCount(suggested.config)) break;
-    if (card.kind !== 'land' && !used.has(index)) spells.push(card);
+    spells.push(entry.card);
   }
   return buildFromSpells(spells, pool, { set }).deck;
 }
 
-function initialBuild(draft: HumanDraftProgress, set: readonly Card[]): SealedBuild {
-  const pool = seatPool(draft, draft.humanSeat);
-  const restored = readStoredDraftBuild(draft.seed, pool, set);
+function initialDraftBuild(
+  seed: string,
+  pool: readonly Card[],
+  set: readonly Card[],
+  foils: readonly number[] | null,
+): SealedBuild {
+  const restored = readStoredDraftBuild(seed, pool, set, foils);
   if (restored !== null) return restored;
-  // A drafted pool is a seat's picks rather than a pack of dealt slots: the
-  // draft loop hands back cards and keeps no record of which sheet each pick
-  // came off. So this build declines the question the way a remote room's does.
-  //
-  // The deck it opens with is the one drafted (issue 343): every pick the
-  // draft screen kept in the main deck. The suggestion is the floor only for a
-  // draft with no split on record, and stays one press away as `Suggest a
-  // build` for everybody else.
+  // Honor an explicit in-draft split when the player actually moved at least
+  // one card to the sideboard while keeping at least one in the deck. Unsplit
+  // drafts open with the same suggested 40-card build as Sealed rather than
+  // dumping all picked cards into the main deck with an empty sideboard.
   const split = mainDeckPositions(
-    kernelSplitKey(draft.seed),
+    kernelSplitKey(seed),
     pool.map((card) => card.id),
   );
-  return { pool, chosen: split ?? suggestSelection(pool, set), basics: null, set, foils: null };
+  const hasExplicitSplit = split !== null && split.length > 0 && split.length < pool.length;
+  return {
+    pool,
+    chosen: hasExplicitSplit ? split : suggestSelection(pool, set),
+    basics: null,
+    set,
+    foils,
+  };
+}
+
+function initialBuild(draft: HumanDraftProgress, set: readonly Card[]): SealedBuild {
+  const picks = draft.seats[draft.humanSeat]?.picks ?? [];
+  return initialDraftBuild(draft.seed, seatPool(draft, draft.humanSeat), set, draftFoilPositions(picks));
+}
+
+function reviewActionButton(
+  hasReview: boolean,
+  onReview: ((open: boolean) => void) | undefined,
+): ReactElement | undefined {
+  if (!hasReview || onReview === undefined) return undefined;
+  return createElement(
+    'button',
+    { type: 'button', className: 'mtg-btn', onClick: (): void => onReview(true) },
+    REVIEW_PICKS_LABEL,
+  );
 }
 
 export function DraftGame(props: DraftGameProps): ReactElement {
@@ -259,8 +309,14 @@ export function DraftGame(props: DraftGameProps): ReactElement {
       round === 1
         ? `${props.draft.seed}/game`
         : `${props.draft.seed}/game-${String(round)}-${Date.now().toString(36)}`;
-    setPlaying(dealDraftGame(deck.deck, botDeck, { seed, opponent: opponent.kind }).config);
-  }, [deck.deck, props.draft, props.set, opponent.kind]);
+    setPlaying(
+      dealDraftGame(deck.deck, botDeck, {
+        seed,
+        opponent: opponent.kind,
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
+      }).config,
+    );
+  }, [deck.deck, props.draft, props.set, props.quickEmblems, opponent.kind]);
 
   if (playing !== null) {
     const controls = buildDraftGameUtilities(onPlay, (): void => setPlaying(null));
@@ -285,6 +341,7 @@ export function DraftGame(props: DraftGameProps): ReactElement {
       onClose: (): void => onReview(false),
     });
   }
+  const extraAction = reviewActionButton(hasReview, onReview);
 
   return createElement(SealedBuilder, {
     botChoice: createElement(BotChoice, { engine: 'kernel', opponent }),
@@ -309,26 +366,11 @@ export function DraftGame(props: DraftGameProps): ReactElement {
     onApplySwap: (swap: SealedSwap): void => setBuild((current) => applySealedSwap(current, swap)),
     onPlay,
     seed: props.draft.seed,
-    poolLabel: 'Drafted pool',
     playLabel: PLAY_DRAFTED_DECK_LABEL,
     source: 'draft',
     // A draft whose picks kept their packs can be read back. Older picks built
     // without one (`DraftPick.offered`) simply offer no review.
-    ...(!hasReview || onReview === undefined
-      ? {}
-      : {
-          // The builder's host-chrome box rather than its toolbar, which is the
-          // builder's own: the review is the draft's business, not the build's.
-          banner: createElement(
-            'p',
-            { className: 'mtg-review__entry' },
-            createElement(
-              'button',
-              { type: 'button', className: 'mtg-btn', onClick: (): void => onReview(true) },
-              REVIEW_PICKS_LABEL,
-            ),
-          ),
-        }),
+    ...(extraAction === undefined ? {} : { extraAction }),
     ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
     contextNote:
       props.contextNote ??
@@ -345,17 +387,11 @@ export interface SupremeDraftGameProps {
   readonly setRef?: DeckSetRef;
   readonly reviewing?: boolean;
   readonly onReview?: (open: boolean) => void;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
 }
 
 function initialSupremeBuild(supreme: SupremeDraftProgress, set: readonly Card[]): SealedBuild {
-  const pool = supreme.pool;
-  const restored = readStoredDraftBuild(supreme.seed, pool, set);
-  if (restored !== null) return restored;
-  const split = mainDeckPositions(
-    kernelSplitKey(supreme.seed),
-    pool.map((card) => card.id),
-  );
-  return { pool, chosen: split ?? suggestSelection(pool, set), basics: null, set, foils: null };
+  return initialDraftBuild(supreme.seed, supreme.pool, set, draftFoilPositions(supreme.picked));
 }
 
 /** Finished 18×2 Supreme Draft pool through the manual builder and Play table vs Strong Bot. */
@@ -424,7 +460,13 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
       round === 1
         ? `${props.supreme.seed}/game`
         : `${props.supreme.seed}/game-${String(round)}-${Date.now().toString(36)}`;
-    setPlaying(dealDraftGame(deck.deck, botDeck, { seed, opponent: opponent.kind }).config);
+    setPlaying(
+      dealDraftGame(deck.deck, botDeck, {
+        seed,
+        opponent: opponent.kind,
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
+      }).config,
+    );
   }, [
     deck.deck,
     props.set,
@@ -432,6 +474,7 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
     props.supreme.totalPacks,
     props.supreme.picksPerPack,
     props.collation,
+    props.quickEmblems,
     opponent.kind,
   ]);
 
@@ -458,6 +501,7 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
       onClose: (): void => onReview(false),
     });
   }
+  const extraAction = reviewActionButton(hasReview, onReview);
 
   return createElement(SealedBuilder, {
     botChoice: createElement(BotChoice, { engine: 'kernel', opponent }),
@@ -474,22 +518,9 @@ export function SupremeDraftGame(props: SupremeDraftGameProps): ReactElement {
     onApplySwap: (swap: SealedSwap): void => setBuild((current) => applySealedSwap(current, swap)),
     onPlay,
     seed: props.supreme.seed,
-    poolLabel: 'Drafted pool',
     playLabel: PLAY_DRAFTED_DECK_LABEL,
     source: 'draft',
-    ...(!hasReview || onReview === undefined
-      ? {}
-      : {
-          banner: createElement(
-            'p',
-            { className: 'mtg-review__entry' },
-            createElement(
-              'button',
-              { type: 'button', className: 'mtg-btn', onClick: (): void => onReview(true) },
-              REVIEW_PICKS_LABEL,
-            ),
-          ),
-        }),
+    ...(extraAction === undefined ? {} : { extraAction }),
     ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
     contextNote: `Supreme Draft finished · ${String(props.supreme.picks.length)} picks (${String(props.supreme.totalPacks)}×${String(props.supreme.picksPerPack)}) · Opponent: bot-drafted Supreme deck.`,
     ...(props.artFor === undefined ? {} : { artFor: props.artFor }),

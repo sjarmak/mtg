@@ -195,7 +195,14 @@ describe('block policy', () => {
     // line different: the 1/1 has to get in front of the 6/6 now.
     const position = attackingPosition(
       1,
-      [{ card: creatureWithStatic('Lure Colossus', 6, 6, { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' }) }],
+      [
+        {
+          card: creatureWithStatic('Lure Colossus', 6, 6, {
+            kind: 'mustBeBlockedIfAble',
+            printedSentence: 'mustBeBlocked',
+          }),
+        },
+      ],
       [{ card: creature('Whelp', 1, 1) }],
     );
     expect(blocksFor(position, 0)).toEqual([{ blocker: 'Whelp', attacker: 'Lure Colossus' }]);
@@ -205,7 +212,12 @@ describe('block policy', () => {
     const position = attackingPosition(
       1,
       [
-        { card: creatureWithStatic('Lure Colossus', 6, 6, { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' }) },
+        {
+          card: creatureWithStatic('Lure Colossus', 6, 6, {
+            kind: 'mustBeBlockedIfAble',
+            printedSentence: 'mustBeBlocked',
+          }),
+        },
         { card: creature('Raider', 2, 2) },
       ],
       [{ card: creature('Guard', 3, 3) }],
@@ -219,8 +231,21 @@ describe('block policy', () => {
     const position = attackingPosition(
       1,
       [
-        { card: creatureWithStatic('Ground Magnet', 6, 6, { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' }) },
-        { card: creatureWithStatic('Sky Magnet', 3, 3, { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' }, ['flying']) },
+        {
+          card: creatureWithStatic('Ground Magnet', 6, 6, {
+            kind: 'mustBeBlockedIfAble',
+            printedSentence: 'mustBeBlocked',
+          }),
+        },
+        {
+          card: creatureWithStatic(
+            'Sky Magnet',
+            3,
+            3,
+            { kind: 'mustBeBlockedIfAble', printedSentence: 'mustBeBlocked' },
+            ['flying'],
+          ),
+        },
       ],
       [{ card: creature('Footman', 4, 4) }, { card: creature('Spider', 2, 2, ['reach']) }],
     );

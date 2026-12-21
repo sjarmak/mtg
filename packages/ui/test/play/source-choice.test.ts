@@ -189,3 +189,74 @@ it('distinguishes official DSL and Forge entries sharing a set name and lets pla
   fireEvent.click(list.getByRole('option', { name: 'Magic 2011 (Forge)' }));
   expect(onSource).toHaveBeenCalledExactlyOnceWith('printed:m11');
 });
+
+it('omits (DSL) and Forge labels when only native sources are present', () => {
+  const onSource = vi.fn();
+  const nativeOnly: readonly PlaySource[] = [
+    sources[0]!,
+    { kind: 'kernel', stem: 'isd', name: 'Innistrad', origin: 'official' },
+    { kind: 'printed', stem: 'printed:rtr', name: 'Return to Ravnica', nativeEngine: true },
+  ];
+  render(h(SourceChoice, { sources: nativeOnly, selected: 'isd', onSource }));
+  const custom = within(screen.getByRole('group', { name: 'Custom' }));
+  const official = within(screen.getByRole('group', { name: 'Official' }));
+  expect(custom.getByRole('option', { name: 'the flagship set' })).toBeTruthy();
+  expect(official.getByRole('option', { name: 'Innistrad' })).toBeTruthy();
+  expect(official.getByRole('option', { name: 'Return to Ravnica' })).toBeTruthy();
+  expect(screen.queryByText(/\(DSL\)/u)).toBeNull();
+  expect(screen.queryByRole('group', { name: /^DSL$/ })).toBeNull();
+  expect(screen.queryByRole('group', { name: /^Forge$/ })).toBeNull();
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  expect((input as unknown as { value: string }).value).toBe('Innistrad');
+});
+
+function query(node: unknown, selector: string): HTMLElement | null {
+  return (node as { querySelector(sel: string): HTMLElement | null }).querySelector(selector);
+}
+
+it('opens the format sheet from the dropdown arrow without focusing the text input and closes via Done or backdrop', () => {
+  const onSource = vi.fn();
+  const nativeOnly: readonly PlaySource[] = [
+    sources[0]!,
+    { kind: 'kernel', stem: 'isd', name: 'Innistrad', origin: 'official' },
+  ];
+  const { container } = render(h(SourceChoice, { sources: nativeOnly, selected: 'isd', onSource }));
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  const hit = query(container, '.mtg-sheet-select__hit');
+  expect(hit).toBeTruthy();
+  fireEvent.click(hit!);
+  const active = (globalThis as unknown as { document?: { activeElement?: unknown } }).document
+    ?.activeElement;
+  expect(active).not.toBe(input);
+  const listbox = screen.getByRole('listbox', { name: 'Matching formats' });
+  expect(within(listbox).getByRole('option', { name: 'the flagship set' })).toBeTruthy();
+  expect(within(listbox).getByRole('option', { name: 'Innistrad' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByRole('listbox')).toBeNull();
+
+  fireEvent.click(hit!);
+  expect(screen.getByRole('listbox', { name: 'Matching formats' })).toBeTruthy();
+  const backdrop = query(container, '.mtg-format-select__backdrop');
+  expect(backdrop).toBeTruthy();
+  fireEvent.click(backdrop!);
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+it('keeps selection working when iOS touch blurs the combobox input before option click', () => {
+  const onSource = vi.fn();
+  const nativeOnly: readonly PlaySource[] = [
+    sources[0]!,
+    { kind: 'kernel', stem: 'isd', name: 'Innistrad', origin: 'official' },
+  ];
+  render(h(SourceChoice, { sources: nativeOnly, selected: 'xmp', onSource }));
+  const input = screen.getByRole('combobox', { name: 'Search formats' });
+  fireEvent.focus(input);
+  const option = within(screen.getByRole('listbox')).getByRole('option', { name: 'Innistrad' });
+  fireEvent.pointerDown(option);
+  fireEvent.blur(input, { relatedTarget: null });
+  expect(screen.queryByRole('listbox')).toBeTruthy();
+  fireEvent.click(option);
+  expect(onSource).toHaveBeenCalledExactlyOnceWith('isd');
+  expect(screen.queryByRole('listbox')).toBeNull();
+});

@@ -42,7 +42,14 @@ import { placeCounters, removeCounters } from './counters';
 import { sacrificePermanent } from './destruction';
 import { applyEffect } from './effects';
 import type { ObjectId, PlayerId } from './ids';
-import { abilitiesOf, characteristicsOf, controllerOf, hasCardType, hasKeywordAbility } from './layers';
+import {
+  abilitiesOf,
+  characteristicsOf,
+  controllerOf,
+  hasCardType,
+  hasKeywordAbility,
+  powerOf,
+} from './layers';
 import {
   addManaToPool,
   executePayment,
@@ -177,6 +184,50 @@ export function activateManaSource(
       tapped = sacrificePermanent(tapped, payer, player);
     }
     return mv > 0 ? addManaToPool(tapped, player, oid, effect.color, mv) : tapped;
+  }
+  if (effect.kind === 'pareto41bManaAction') {
+    for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);
+    if (effect.mode === 'faeburrowAddMana') {
+      const sourceIncarnation = lookupObject(tapped.state.objects, oid)?.incarnation ?? 0;
+      return applyEffect(
+        tapped,
+        oid,
+        player,
+        effect,
+        null,
+        tapped.events.length,
+        null,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        sourceIncarnation,
+      );
+    }
+    const maxPower = tapped.state.battlefield.reduce((best, candidate) => {
+      if (
+        controllerOf(tapped.state, candidate) !== player ||
+        !hasCardType(tapped.state, candidate, 'creature')
+      ) {
+        return best;
+      }
+      return Math.max(best, powerOf(tapped.state, candidate));
+    }, 0);
+    if (maxPower <= 0 || color === 'C') return tapped;
+    let produced = addManaToPool(tapped, player, oid, color, 1);
+    if (ability.cost.tapSelf) produced = fireTriggeredManaAbilities(produced, player, oid, color);
+    if (maxPower === 1) return produced;
+    return withState(produced, {
+      ...produced.state,
+      pendingManaCombination: {
+        player,
+        sourceOid: oid,
+        abilityIndex: selected.index,
+        colors: ['W', 'U', 'B', 'R', 'G'],
+        remaining: maxPower - 1,
+      },
+    });
   }
   if (effect.kind === 'addManaUrzaTron' || effect.kind === 'addManaDifferentColors') {
     for (const payer of sacrifices) tapped = sacrificePermanent(tapped, payer, player);

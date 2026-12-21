@@ -63,17 +63,7 @@ function runEffect(
   multiTarget?: readonly Target[],
 ): ReduceResult {
   const mark = start.events.length;
-  const next = applyEffect(
-    start,
-    sourceOid,
-    controller,
-    effect,
-    target,
-    mark,
-    x,
-    undefined,
-    multiTarget,
-  );
+  const next = applyEffect(start, sourceOid, controller, effect, target, mark, x, undefined, multiTarget);
   return next;
 }
 
@@ -146,7 +136,11 @@ describe('wave 19a kernel mechanics (SOM Limited)', () => {
       { kind: 'player', player: 0 },
     );
     expect(afterDmg.state.players[0].life).toBe(20);
-    const afterGain = runEffect(afterDmg, src, 0, { kind: 'gainLife', amount: 7, target: { kind: 'noTarget' } });
+    const afterGain = runEffect(afterDmg, src, 0, {
+      kind: 'gainLife',
+      amount: 7,
+      target: { kind: 'noTarget' },
+    });
     expect(afterGain.state.players[0].life).toBe(20);
   });
 
@@ -189,7 +183,11 @@ describe('wave 19a kernel mechanics (SOM Limited)', () => {
       start,
       elfOid,
       0,
-      { kind: 'grantProtectionFromCardTypeUntilEndOfTurn', cardType: 'artifact', target: { kind: 'targetCreature' } },
+      {
+        kind: 'grantProtectionFromCardTypeUntilEndOfTurn',
+        cardType: 'artifact',
+        target: { kind: 'targetCreature' },
+      },
       { kind: 'permanent', oid: elfOid },
     );
     expect(hasKeywordAbility(after.state, elfOid, 'protection')).toBe(true);
@@ -198,17 +196,27 @@ describe('wave 19a kernel mechanics (SOM Limited)', () => {
   it('destroys all other permanents except lands and tokens (Elspeth Tirel)', () => {
     const srcCard = makeArtifact('src-pw', 'Source', 3);
     const bear = makeCreature({ id: 'victim-bear', name: 'Bear', power: 2, toughness: 2, color: 'G' });
-    const start = pos({ players: [{ battlefield: [srcCard, PLAINS, FOREST] }, { battlefield: [bear, SWAMP] }] });
+    const start = pos({
+      players: [{ battlefield: [srcCard, PLAINS, FOREST] }, { battlefield: [bear, SWAMP] }],
+    });
     const srcOid = oidOf(start.state, 'Source');
     const after = runEffect(start, srcOid, 0, {
       kind: 'destroyAllOtherPermanentsExcept',
       excludeCardTypes: ['land'],
       excludeTokens: true,
     });
-    expect(after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Bear')).toBe(false);
-    expect(after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Source')).toBe(true);
-    expect(after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Plains')).toBe(true);
-    expect(after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Swamp')).toBe(true);
+    expect(
+      after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Bear'),
+    ).toBe(false);
+    expect(
+      after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Source'),
+    ).toBe(true);
+    expect(
+      after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Plains'),
+    ).toBe(true);
+    expect(
+      after.state.battlefield.some((oid) => lookupObject(after.state.objects, oid)?.card.name === 'Swamp'),
+    ).toBe(true);
   });
 
   it('puts -1/-1 counters on each creature target player controls (Contagion Engine)', () => {
@@ -229,8 +237,12 @@ describe('wave 19a kernel mechanics (SOM Limited)', () => {
       },
       { kind: 'player', player: 1 },
     );
-    expect(counterCount(lookupObject(after.state.objects, oidOf(after.state, 'C1'))!.counters, 'minusOneMinusOne')).toBe(1);
-    expect(counterCount(lookupObject(after.state.objects, oidOf(after.state, 'C2'))!.counters, 'minusOneMinusOne')).toBe(1);
+    expect(
+      counterCount(lookupObject(after.state.objects, oidOf(after.state, 'C1'))!.counters, 'minusOneMinusOne'),
+    ).toBe(1);
+    expect(
+      counterCount(lookupObject(after.state.objects, oidOf(after.state, 'C2'))!.counters, 'minusOneMinusOne'),
+    ).toBe(1);
   });
 
   it('drains X from opponent and gains life lost (Exsanguinate)', () => {
@@ -328,7 +340,10 @@ describe('wave 19a kernel mechanics (SOM Limited)', () => {
       { kind: 'dealDamageToTwoDistinctTargets', firstAmount: 2, secondAmount: 1 },
       null,
       null,
-      [{ kind: 'permanent', oid: c1Oid }, { kind: 'player', player: 1 }],
+      [
+        { kind: 'permanent', oid: c1Oid },
+        { kind: 'player', player: 1 },
+      ],
     );
     expect(markedDamage(after.state, c1Oid)).toBe(2);
     expect(after.state.players[1].life).toBe(19);

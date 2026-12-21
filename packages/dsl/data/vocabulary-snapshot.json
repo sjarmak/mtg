@@ -1,6 +1,6 @@
 {
   "generatedBy": "npm run vocabulary:refresh",
-  "contentSha256": "22f3b408881e87072930fcc8e79a124fea97536db61499afeba00e60337ec776",
+  "contentSha256": "a2c02290ee50754afc50829651f34da7f9bcad5d4c116780e62157f76f23021f",
   "enums": {
     "ABILITY_KINDS": [
       "static",
@@ -1599,7 +1599,35 @@
       "pareto39cModalChoiceSpell",
       "pareto39cModalPermanentAndTrigger",
       "pareto39cEquipmentAction",
-      "pareto39cEquipmentStaticRule"
+      "pareto39cEquipmentStaticRule",
+      "pareto40aTriggerCombatAndCounters",
+      "pareto40aTriggerCastAndFlow",
+      "pareto40bActivatedAndBoardControl",
+      "pareto40bTokenAndSpecialActions",
+      "pareto40cStaticAndReplacement",
+      "pareto40cSpellAndTriggerActions",
+      "pareto41bActivatedAction",
+      "pareto41bManaAction",
+      "pareto41bTokenAndSpellAction",
+      "pareto41aTriggerAttackAndCombat",
+      "pareto41aTriggerCastAndFlow",
+      "wave21CommanderAction",
+      "wave21ArtifactAndImprintAction",
+      "pareto42KeywordAndBoardAction",
+      "pareto42SpellAndRemovalAction",
+      "pareto42CreatureAndTriggerAction",
+      "wave22CommanderAction",
+      "wave22LegacyAction",
+      "pareto43bCommanderWave4Action",
+      "pareto43aDgmLegacyAction",
+      "pareto43cTriggerAttackAction",
+      "pareto43cTriggerCastAction",
+      "pareto43cTriggerEntersAndDies",
+      "pareto43cTriggerInteractionAndState",
+      "pareto43dCounterActivation",
+      "pareto43dSacrificeAndScaledActivation",
+      "pareto43dPermanentAndCombatActivation",
+      "pareto43dTokenAndSagaAction"
     ],
     "ANY_NUMBER_TARGET_EFFECT_KINDS": [
       "dealDamage",
@@ -1632,7 +1660,8 @@
       "striveExileCreaturesControllersCreateTokens",
       "striveCreateHasteTokenCopiesExileAtEndStep",
       "strivePumpAndGrantTapFightUntilEndOfTurn",
-      "spellCompositeTokenAction"
+      "spellCompositeTokenAction",
+      "pareto40cSpellAndTriggerActions"
     ],
     "ATTACK_TRIGGER_ONLY_TARGETS": ["targetCreatureDefendingPlayerControls"],
     "AURA_MODIFICATION_KINDS": [
@@ -1694,7 +1723,8 @@
       "targetPermanentYouControl",
       "targetPermanentYouDontControl",
       "targetPermanentTriggeringPlayerControls",
-      "targetExiledCardYouOwn"
+      "targetExiledCardYouOwn",
+      "targetExiledCardWithSource"
     ],
     "COLORS": ["W", "U", "B", "R", "G"],
     "COUNTER_KINDS": [
@@ -1756,7 +1786,9 @@
       "blood",
       "stun",
       "flying",
+      "reach",
       "trample",
+      "vigilance",
       "cage",
       "plague",
       "fury",
@@ -1771,7 +1803,11 @@
       "shield",
       "indestructible",
       "shadow",
-      "spore"
+      "spore",
+      "story",
+      "suspect",
+      "page",
+      "bribery"
     ],
     "CREATURE_TYPES": [
       "Advisor",
@@ -2296,7 +2332,9 @@
       "decayed",
       "madness",
       "disturb",
-      "saddle"
+      "saddle",
+      "dash",
+      "mutate"
     ],
     "KEYWORDS": [
       "flying",
@@ -2341,7 +2379,8 @@
       "addManaCommanderIdentityWithCounterRider",
       "addManaPerControlledSubtype",
       "addManaWithSpendRule",
-      "thresholdAddMana"
+      "thresholdAddMana",
+      "pareto41bManaAction"
     ],
     "MODEL_ABILITY_KINDS": ["static", "triggered", "activated"],
     "MODEL_COUNTER_KINDS": [
@@ -2427,7 +2466,12 @@
       "opponentsMaxHandSizeReducedBySeven",
       "castSpellsExiledWithSource",
       "redInstantSorcerySpellsHaveLifelink",
-      "exileNontokenCreaturesEnteringWithoutBeingCast"
+      "exileNontokenCreaturesEnteringWithoutBeingCast",
+      "allNonlandPermanentsAreLegendary",
+      "briberyCountersCantAttackOrBlock",
+      "paintersServantChosenColor",
+      "duplicantImprintStats",
+      "trinisphereMinimumCostThree"
     ],
     "STATIC_MODIFICATION_KINDS": [
       "statBonus",
@@ -2534,7 +2578,11 @@
       "preventNoncombatDamageToOtherControlledCreatures",
       "preventDamageFromBlockedCreatures",
       "redirectAllDamageFromControllerToSelf",
-      "exileNoncastNontokenCreatures"
+      "exileNoncastNontokenCreatures",
+      "dynamicSelfStatBonus",
+      "animateSelfDuringYourTurn",
+      "preventAllDamageToSelfDuringYourTurn",
+      "copyLinkedExileCreatureStatsAndTypesKeepingSubtype"
     ],
     "STATIC_PLAYER_RULES": [
       "cantAttackWithCreaturesIfCastSpellThisTurn",
@@ -2560,6 +2608,7 @@
       "spellsCostMoreToCast",
       "playLandsAndCastSpellsFromLinkedExile",
       "cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn",
+      "cantCastSpellsDuringYourTurn",
       "preventAllDamageDuringYourTurn",
       "opponentsCantCastSameNameAsLinkedExile",
       "spellsCantBeCountered",
@@ -2646,6 +2695,7 @@
       "artifactOrCreatureEtbTriggersAdditionalTime",
       "spellsCostMoreOnOpponentsTurn",
       "creaturesPowerThreeOrMoreDontUntap",
+      "allCreaturesDontUntap",
       "creaturesPowerGreaterThanHandCantAttack",
       "untapAtMostTwoPermanentsWhileUntapped",
       "exileToAvoidLosingSetStartingLife",
@@ -2677,7 +2727,35 @@
       "maxSpeedTsaganDeathtouchAndOthersFirstStrike",
       "epharaLifelinkIndestructibleIfThreeOtherEnchantments",
       "lazotepConvertEnterCopyGraveyard",
-      "otherCreaturesYouControlEnterWithCountersEqualToSourceCounters"
+      "otherCreaturesYouControlEnterWithCountersEqualToSourceCounters",
+      "unspentGreenManaDoesntEmpty",
+      "midnightOilMaxHandSize",
+      "chosenTypeOtherControlledEntersPlusCounter",
+      "dashCostsYouPayTwoLess",
+      "selfCanOnlyAttackAlone",
+      "noncreatureSpellsCostTwoLess",
+      "creatureSpellsPower4OrMoreCostTwoLess",
+      "playAnyNumberOfLands",
+      "preventCombatDamageToAttackingArtifactCreatures",
+      "replaceCreatureTokensWithAngels",
+      "skeletonsAndOtherZombiesGetPlusOneAndDeathtouch",
+      "nontokenCreaturesYouControlHaveRiot",
+      "preventAllButOneDamageToOtherDinosaurs",
+      "controlledCreatureDamageTriggersAdditionalTime",
+      "creaturesYouControlCanBoastTwice",
+      "treasuresYouControlAddTwoMana",
+      "combatDamageByCreaturesYouControlCantBePrevented",
+      "oddManaValueSourcesYouControlDoubleDamage",
+      "youAndCreaturesYouControlHaveProtectionFromChosenCardType",
+      "eminenceOtherDragonSpellsCostOneLess",
+      "chosenTypeCreatureSpellsCostOneLess",
+      "opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore",
+      "instantSorceryAndDragonSpellsCantBeCountered",
+      "elementalPermanentSpellsFromHandGainEvokeFour",
+      "castChosenTypeCreatureSpellsFromTopOfLibrary",
+      "creatureTokensYouControlHaveTapAddAnyColor",
+      "permanentEtbTriggersAdditionalTime",
+      "chosenNameSpellsYouCastCostTwoLess"
     ],
     "STATIC_SCOPES": ["self", "creaturesYouControl", "otherCreaturesYouControl"],
     "SUPERTYPES": ["basic", "legendary", "snow"],
@@ -2756,7 +2834,21 @@
       "pareto38bTokenCreate",
       "pareto38bTokenCopy",
       "pareto38bTokenReplacementOrTrigger",
-      "pareto38bTokenKeywordAndGrant"
+      "pareto38bTokenKeywordAndGrant",
+      "pareto40cSpellAndTriggerActions",
+      "pareto41bActivatedAction",
+      "pareto41bTokenAndSpellAction",
+      "pareto42KeywordAndBoardAction",
+      "pareto42SpellAndRemovalAction",
+      "pareto42CreatureAndTriggerAction",
+      "wave22CommanderAction",
+      "wave22LegacyAction",
+      "pareto43bCommanderWave4Action",
+      "pareto43aDgmLegacyAction",
+      "pareto43dCounterActivation",
+      "pareto43dSacrificeAndScaledActivation",
+      "pareto43dPermanentAndCombatActivation",
+      "pareto43dTokenAndSagaAction"
     ],
     "TARGET_KINDS": [
       "anyTarget",
@@ -2797,6 +2889,7 @@
       "enchantedPermanent",
       "targetPermanentTriggeringPlayerControls",
       "targetExiledCardYouOwn",
+      "targetExiledCardWithSource",
       "triggeringAttackersTarget"
     ],
     "TRIGGER_CONDITIONS": [
@@ -2932,7 +3025,8 @@
       "enchantedPlayerCastsInstantOrSorcery",
       "aPlayerLosesTheGame",
       "subtypeCreatureDealsDamageToYou",
-      "creatureEntersFromYourGraveyard"
+      "creatureEntersFromYourGraveyard",
+      "selfMutates"
     ],
     "TRIGGER_EVENT_TARGETS": [
       "triggeringCreature",

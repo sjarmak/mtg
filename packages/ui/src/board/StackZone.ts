@@ -82,7 +82,7 @@
  * Where it sits and what guarantees it covers nothing is
  * `../styles/board/stack.ts`, which carries the measurement.
  */
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
 import type { CardArt } from '../card/ArtSlot';
@@ -193,6 +193,8 @@ export interface StackZoneProps {
     readonly selected?: ReadonlySet<string> | undefined;
     readonly onAim: (key: string) => void;
   };
+  /** Optional targetable stack keys; holds stack open whenever non-empty. */
+  readonly targetableKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -370,11 +372,26 @@ function entryNode(
  * have shrunk to their ellipses.
  */
 export function StackZone(props: StackZoneProps): ReactElement | null {
+  const [collapsed, setCollapsed] = useState(false);
   const label = props.label ?? 'Stack';
   const top = props.entries.length;
   if (top === 0) return null;
   const onResolve = props.onResolve ?? null;
   const aim = props.aim;
+  const hasTargets =
+    (aim !== undefined && aim.answers.size > 0) ||
+    (props.targetableKeys !== undefined && props.targetableKeys.size > 0);
+  const collapsible = top > 1;
+  const effectiveCollapsed = collapsible && collapsed && !hasTargets;
+  const topEntry = props.entries[top - 1]!;
+  const topName = topEntry.card !== null ? topEntry.card.name : topEntry.emblem.name;
+  const countText = effectiveCollapsed
+    ? `${label} (${String(top)}) · Top: ${topName}`
+    : `${label} ${String(top)}`;
+  const beneath = top - 1;
+  const items = effectiveCollapsed
+    ? [entryNode(topEntry, 1, onResolve, aim)]
+    : props.entries.map((entry, index) => entryNode(entry, top - index, onResolve, aim)).reverse();
   return createElement(
     'div',
     {
@@ -382,12 +399,32 @@ export function StackZone(props: StackZoneProps): ReactElement | null {
       role: 'group',
       'aria-label': label,
       'aria-description': STACK_NOTE,
+      ...(effectiveCollapsed ? { 'data-collapsed': 'true' } : {}),
     },
-    createElement('span', { key: 'count', className: 'mtg-stack-seam__count' }, `${label} ${String(top)}`),
-    createElement(
-      'ol',
-      { key: 'stack', className: 'mtg-stack' },
-      ...props.entries.map((entry, index) => entryNode(entry, top - index, onResolve, aim)).reverse(),
-    ),
+    collapsible
+      ? createElement(
+          'div',
+          { key: 'head', className: 'mtg-stack-seam__head' },
+          createElement('span', { key: 'count', className: 'mtg-stack-seam__count' }, countText),
+          createElement(
+            'button',
+            {
+              key: 'toggle',
+              type: 'button',
+              className: 'mtg-btn mtg-stack-seam__toggle',
+              'aria-expanded': !effectiveCollapsed,
+              'aria-label': hasTargets
+                ? 'Collapse stack unavailable while targeting stack objects'
+                : effectiveCollapsed
+                  ? `Expand stack; show all ${String(top)}`
+                  : `Hide ${String(beneath)} beneath; collapse stack`,
+              disabled: hasTargets,
+              onClick: (): void => setCollapsed((current) => !current),
+            },
+            effectiveCollapsed ? `Show all ${String(top)}` : `Hide ${String(beneath)} beneath`,
+          ),
+        )
+      : createElement('span', { key: 'count', className: 'mtg-stack-seam__count' }, countText),
+    createElement('ol', { key: 'stack', className: 'mtg-stack' }, ...items),
   );
 }

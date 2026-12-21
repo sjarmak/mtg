@@ -357,7 +357,9 @@ function hadaFreeblade(): Card {
           subject: { controller: 'you', other: true, filter: { orSelf: true, subtypes: ['Ally'] } },
         },
         optional: true,
-        effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } }],
+        effects: [
+          { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'selfCreature' } },
+        ],
       },
     ],
   });
@@ -426,7 +428,9 @@ describe('Wave 11A: Giant Solifuge and CR 702.18 Shroud', () => {
       [{ kind: 'pumpUntilEndOfTurn', power: 3, toughness: 3, target: { kind: 'targetCreature' } }],
       { G: 1 },
     );
-    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const bear = creature('Grizzly Bears', 2, 2);
 
     const start = scenario({
@@ -481,7 +485,9 @@ describe('Wave 11A: Giant Solifuge and CR 702.18 Shroud', () => {
   it('fizzles a targeted spell under CR 608.2b if the target gains shroud in response, while board sweepers still affect it', () => {
     const solifuge = giantSolifuge();
     const bear = creature('Grizzly Bears', 2, 2);
-    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], { R: 1 });
+    const bolt = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
     const grantShroud = instant(
       'Veil Instant',
       [{ kind: 'grantKeywordUntilEndOfTurn', keyword: 'shroud', target: { kind: 'targetCreature' } }],
@@ -536,7 +542,9 @@ describe('Wave 11A: Giant Solifuge and CR 702.18 Shroud', () => {
 
     // Non-targeting Wrath still destroys both the shrouded Bear and Giant Solifuge.
     const wrathHand = handOidOf(afterBolt.state, 0, wrath.name);
-    const castWrath = apply(afterBolt.state, [{ type: 'castSpell', player: 0, oid: wrathHand, targets: [null] }]);
+    const castWrath = apply(afterBolt.state, [
+      { type: 'castSpell', player: 0, oid: wrathHand, targets: [null] },
+    ]);
     const afterWrath = passBoth(castWrath.state);
     expect(afterWrath.state.battlefield).not.toContain(bearOid);
     expect(afterWrath.state.battlefield).not.toContain(solifugeOid);
@@ -957,9 +965,9 @@ describe('Wave 11A: Highland Berserker, Akoum Battlesinger, Hagra Diabolist, Hal
     const secondPrompt = passBoth(firstDeclined.state);
     const secondDeclined = answerOptional(secondPrompt.state, false);
     expect(characteristicsOf(secondDeclined.state, hbOid).keywords).not.toContain('firstStrike');
-    expect(characteristicsOf(secondDeclined.state, oidOf(secondDeclined.state, freeblade.name)).keywords).not.toContain(
-      'firstStrike',
-    );
+    expect(
+      characteristicsOf(secondDeclined.state, oidOf(secondDeclined.state, freeblade.name)).keywords,
+    ).not.toContain('firstStrike');
   });
 
   it('Akoum Battlesinger, Hagra Diabolist, and Halimar Excavator render exact Oracle text and scale with Allies you control', () => {
@@ -1007,9 +1015,7 @@ describe('Wave 11A: Highland Berserker, Akoum Battlesinger, Hagra Diabolist, Hal
       }
       const targetPick = actions.find(
         (a): a is Extract<Action, { type: 'chooseTriggerTargets' }> =>
-          a.type === 'chooseTriggerTargets' &&
-          a.targets[0]?.kind === 'player' &&
-          a.targets[0].player === 1,
+          a.type === 'chooseTriggerTargets' && a.targets[0]?.kind === 'player' && a.targets[0].player === 1,
       );
       if (targetPick !== undefined) {
         current = apply(current, [targetPick]).state;
@@ -1018,7 +1024,11 @@ describe('Wave 11A: Highland Berserker, Akoum Battlesinger, Hagra Diabolist, Hal
       break;
     }
     // Resolve all 3 triggers, accepting all optional choices.
-    for (let guard = 0; guard < 12 && (current.stack.length > 0 || pendingDecision(current)?.kind === 'optionalTrigger'); guard++) {
+    for (
+      let guard = 0;
+      guard < 12 && (current.stack.length > 0 || pendingDecision(current)?.kind === 'optionalTrigger');
+      guard++
+    ) {
       const dec = pendingDecision(current);
       if (dec?.kind === 'optionalTrigger') {
         current = answerOptional(current, true).state;

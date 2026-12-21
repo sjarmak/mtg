@@ -4,6 +4,7 @@ import { DECK_CARD_GRID_CLASS, DeckCard, deckColorPips, preconCountsLine } from 
 import { deckGalleryTileHref } from '../cards/DeckGallery';
 import { DeckMatchSetup } from './DeckMatchSetup';
 import type { PlayableDeck } from './playable-deck';
+import type { PositionArt } from './position';
 
 export interface PreconPickerProps {
   /**
@@ -26,6 +27,8 @@ export interface PreconPickerProps {
   readonly source?: string;
   /** Drawn above the decks when the caller has something to say about the set. */
   readonly note?: string;
+  /** Optional art resolver for centerpiece / signature card hero headers. */
+  readonly artFor?: PositionArt;
 }
 
 /**
@@ -53,9 +56,37 @@ export function viewPlayableDeckLabel(name: string): string {
  * knows about itself is this route's business and the tile's job is to draw a
  * deck.
  */
+/** Resolves centerpiece or signature non-land card art for a playable deck tile. */
+export function resolvePlayableDeckArt(deck: PlayableDeck, artFor: PositionArt | undefined): string | null {
+  if (artFor === undefined || artFor === null || deck.cards.length === 0) return null;
+  if (deck.centerpiece !== null) {
+    const targetName = deck.centerpiece.trim().toLocaleLowerCase();
+    const centerpieceCard = deck.cards.find((card) => card.name.trim().toLocaleLowerCase() === targetName);
+    if (centerpieceCard !== undefined) {
+      const art = artFor(centerpieceCard);
+      if (art !== null && art.src.length > 0) return art.src;
+    }
+  }
+  const preferred =
+    deck.cards.find((card) => card.kind !== 'land' && (card.rarity === 'mythic' || card.rarity === 'rare')) ??
+    deck.cards.find((card) => card.kind !== 'land');
+  if (preferred !== undefined) {
+    const art = artFor(preferred);
+    if (art !== null && art.src.length > 0) return art.src;
+  }
+  for (const card of deck.cards) {
+    if (card.kind === 'land') continue;
+    const art = artFor(card);
+    if (art !== null && art.src.length > 0) return art.src;
+  }
+  return null;
+}
+
 function deckTile(deck: PlayableDeck, props: PreconPickerProps): ReactElement {
   const yours = deck.id === props.yourDeckId;
   const theirs = deck.id === props.opponentDeckId;
+  const artSrc = resolvePlayableDeckArt(deck, props.artFor);
+  const setLabel = deck.sets.length > 0 ? deck.sets.join(' · ') : undefined;
   return createElement(DeckCard, {
     key: deck.id,
     name: deck.name,
@@ -64,6 +95,8 @@ function deckTile(deck: PlayableDeck, props: PreconPickerProps): ReactElement {
     plan: deck.plan,
     ...(deck.centerpiece === null ? {} : { centerpiece: deck.centerpiece }),
     counts: preconCountsLine(deck),
+    ...(artSrc === null ? {} : { artSrc }),
+    ...(setLabel === undefined ? {} : { setLabel }),
     actionLabel: viewPlayableDeckLabel(deck.name),
     selected: yours,
     opponentSelected: theirs,

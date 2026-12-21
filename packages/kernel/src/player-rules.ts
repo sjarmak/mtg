@@ -8,10 +8,13 @@ import {
 } from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import { abilitiesOf, characteristicsOf, controllerOf } from './layers';
+import { printedCardSubtypes } from './characteristics';
+import { counterCount } from './continuous';
 import { liveStaticConditionHolds } from './live-static';
 import { cardMatchesCardFilter, selectPrintedByCardFilter } from './zone-filter';
 import type { GameState } from './state';
 import { hasNoMaximumHandSizeEmblem } from './emblems';
+import { hasQuickEmblem } from './quick-emblems';
 import { playerOf, putObject } from './trace';
 import { getObject, tryObject } from './zones';
 
@@ -45,6 +48,7 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'attackControllerOrPlaneswalkersTaxedByControlledEnchantments':
     case 'spellsCostMoreToCast':
     case 'cantCastOrActivateArtifactCreatureEnchantmentOnOpponentsTurn':
+    case 'cantCastSpellsDuringYourTurn':
     case 'preventAllDamageDuringYourTurn':
     case 'opponentsCantCastSameNameAsLinkedExile':
     case 'spellsCantBeCountered':
@@ -89,6 +93,7 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'creatureTokensGetPlusOneZeroAndLifelink':
     case 'flashbackCostsYouPayTwoLess':
     case 'flashbackCostsOpponentsPayTwoMore':
+    case 'dashCostsYouPayTwoLess':
     case 'cantAttackOrBlockUnlessMaxSpeed':
     case 'maxSpeedTsaganDeathtouchAndOthersFirstStrike':
     case 'epharaLifelinkIndestructibleIfThreeOtherEnchantments':
@@ -114,6 +119,7 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'mayPayZeroForFilteredSpells':
     case 'doubleExtraDraws':
     case 'opponentsCantCastChosenName':
+    case 'chosenNameSpellsYouCastCostTwoLess':
     case 'attackControllerOrPlaneswalkersTaxed':
     case 'blockTaxed':
     case 'lookAtTopLibraryAndOpponentsFaceDown':
@@ -153,6 +159,7 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'artifactOrCreatureEtbTriggersAdditionalTime':
     case 'spellsCostMoreOnOpponentsTurn':
     case 'creaturesPowerThreeOrMoreDontUntap':
+    case 'allCreaturesDontUntap':
     case 'creaturesPowerGreaterThanHandCantAttack':
     case 'untapAtMostTwoPermanentsWhileUntapped':
     case 'exileToAvoidLosingSetStartingLife':
@@ -160,6 +167,32 @@ function playerMeetsRuleCondition(state: GameState, player: PlayerId, rule: Stat
     case 'preventAllDamageToAttackingCreaturesYouControl':
     case 'revealFirstDrawEachTurnLandDrawsNonlandDamages':
     case 'instantSorceryCostsLessPerCreatureTarget':
+    case 'unspentGreenManaDoesntEmpty':
+    case 'midnightOilMaxHandSize':
+    case 'chosenTypeOtherControlledEntersPlusCounter':
+    case 'selfCanOnlyAttackAlone':
+    case 'noncreatureSpellsCostTwoLess':
+    case 'creatureSpellsPower4OrMoreCostTwoLess':
+    case 'playAnyNumberOfLands':
+    case 'preventCombatDamageToAttackingArtifactCreatures':
+    case 'replaceCreatureTokensWithAngels':
+    case 'skeletonsAndOtherZombiesGetPlusOneAndDeathtouch':
+    case 'nontokenCreaturesYouControlHaveRiot':
+    case 'preventAllButOneDamageToOtherDinosaurs':
+    case 'controlledCreatureDamageTriggersAdditionalTime':
+    case 'creaturesYouControlCanBoastTwice':
+    case 'treasuresYouControlAddTwoMana':
+    case 'combatDamageByCreaturesYouControlCantBePrevented':
+    case 'oddManaValueSourcesYouControlDoubleDamage':
+    case 'youAndCreaturesYouControlHaveProtectionFromChosenCardType':
+    case 'eminenceOtherDragonSpellsCostOneLess':
+    case 'chosenTypeCreatureSpellsCostOneLess':
+    case 'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore':
+    case 'instantSorceryAndDragonSpellsCantBeCountered':
+    case 'elementalPermanentSpellsFromHandGainEvokeFour':
+    case 'castChosenTypeCreatureSpellsFromTopOfLibrary':
+    case 'creatureTokensYouControlHaveTapAddAnyColor':
+    case 'permanentEtbTriggersAdditionalTime':
       return true;
   }
 }
@@ -251,6 +284,7 @@ export function staticPlayerRuleApplies(state: GameState, player: PlayerId, rule
 
 export function landPlaysAllowed(state: GameState, player: PlayerId): number {
   if (staticPlayerRuleApplies(state, player, 'cantPlayLands')) return 0;
+  if (staticPlayerRuleApplies(state, player, 'playAnyNumberOfLands')) return 9999;
   return (
     1 +
     staticPlayerRuleInstances(state, player, 'playAdditionalLand').length +
@@ -301,7 +335,15 @@ export function cleanupDiscardCount(state: GameState, player: PlayerId): number 
         )
       );
     }).length * 7;
-  const maxHand = Math.max(0, state.config.maximumHandSize - handReduction);
+  const midnightOilInstances = staticPlayerRuleInstances(state, player, 'midnightOilMaxHandSize');
+  let maxHand = Math.max(0, state.config.maximumHandSize - handReduction);
+  if (midnightOilInstances.length > 0) {
+    const latest = midnightOilInstances[midnightOilInstances.length - 1]!;
+    const sourceObj = tryObject(state, latest.sourceOid);
+    if (sourceObj !== undefined) {
+      maxHand = Math.max(0, counterCount(sourceObj.counters, 'hour') - handReduction);
+    }
+  }
   return Math.max(0, state.players[player].hand.length - maxHand);
 }
 
@@ -319,6 +361,13 @@ export function flashCastingPermissionApplies(
   if (candidateFace.kind === 'creature' && state.turn.nextCreatureSpellModifiers?.includes(player) === true) {
     return true;
   }
+  if (
+    state.turn.nextChosenTypeFlashPermissions?.some(
+      (entry) => entry.player === player && printedCardSubtypes(candidateFace).includes(entry.subtype),
+    ) === true
+  ) {
+    return true;
+  }
   return staticPlayerRuleInstances(state, player, 'castSpellsAsThoughFlash').some((instance) => {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     if (ability?.kind !== 'staticPlayerRule' || ability.rule !== 'castSpellsAsThoughFlash') return false;
@@ -329,9 +378,12 @@ export function flashCastingPermissionApplies(
   });
 }
 
-/** Whether a live battlefield rule lets this player cast hand spells without paying mana. */
+/** Whether a live battlefield rule or Quick Format Emblem lets this player cast hand spells without paying mana. */
 export function freeCastFromHandPermissionApplies(state: GameState, player: PlayerId): boolean {
-  return staticPlayerRuleApplies(state, player, 'castSpellsFromHandWithoutPayingManaCost');
+  return (
+    hasQuickEmblem(state, 'omniscience') ||
+    staticPlayerRuleApplies(state, player, 'castSpellsFromHandWithoutPayingManaCost')
+  );
 }
 
 /** CR 118.9 / Rooftop Storm: controller may pay {0} rather than the mana cost for matching spells. */
@@ -373,6 +425,11 @@ export function spellCostIncreaseAmount(state: GameState, player: PlayerId, card
   if (state.turn.active !== player) {
     increase += 3 * staticPlayerRuleInstances(state, player, 'spellsCostMoreOnOpponentsTurn').length;
   }
+  if (card.kind !== 'creature') {
+    for (const tax of state.noncreatureSpellTaxes ?? []) {
+      if (tax.player === player) increase += tax.amount;
+    }
+  }
   return increase;
 }
 
@@ -384,6 +441,29 @@ export function targetingTaxAmount(
   kind: 'spell' | 'ability',
 ): number {
   if (targets === undefined || targets.length === 0) return 0;
+  let increase = 0;
+  if (kind === 'spell') {
+    for (const instance of staticPlayerRuleInstances(
+      state,
+      actor,
+      'opponentsSpellsTargetingYouOrControlledPermanentCostTwoMore',
+    )) {
+      const targetsProtected = targets.some((target) => {
+        if (target === null) return false;
+        if (target.kind === 'player' && 'player' in target) {
+          return (target as { readonly player?: PlayerId }).player === instance.sourceController;
+        }
+        if (target.kind === 'permanent' && typeof target.oid === 'string') {
+          return (
+            state.battlefield.includes(target.oid) &&
+            controllerOf(state, target.oid) === instance.sourceController
+          );
+        }
+        return false;
+      });
+      if (targetsProtected) increase += 2;
+    }
+  }
   const rule =
     kind === 'spell'
       ? 'opponentsSpellsTargetingSubtypeCostMore'
@@ -392,8 +472,7 @@ export function targetingTaxAmount(
     (t): t is { readonly kind: 'permanent'; readonly oid: ObjectId } =>
       t !== null && t.kind === 'permanent' && typeof t.oid === 'string',
   );
-  if (targetedPermanents.length === 0) return 0;
-  let increase = 0;
+  if (targetedPermanents.length === 0) return increase;
   for (const instance of staticPlayerRuleInstances(state, actor, rule)) {
     const ability = abilitiesOf(state, instance.sourceOid)[instance.abilityIndex];
     if (

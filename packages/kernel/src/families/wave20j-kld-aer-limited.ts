@@ -51,6 +51,7 @@ import {
   untapObject,
 } from '../zones';
 import type { ResolutionPause } from './pause';
+import { pausePutHandCardOntoBattlefield, uninterruptibleResolutionError } from './interactive-choice-pauses';
 
 function permanentTargetOid(target: unknown): ObjectId | null {
   return typeof target === 'object' &&
@@ -351,11 +352,53 @@ export const wave20jKldAerLimitedPause = {
       },
     });
   },
+  putCreatureFromHandMatchingChargeCounters: ({
+    current,
+    sourceOid,
+    controller,
+    step,
+    remaining,
+    x,
+    objectToGraveyard,
+    tally,
+    bankedTriggers,
+    sourceCard,
+  }) => {
+    if (step.effect.kind !== 'putCreatureFromHandMatchingChargeCounters') return 'continue';
+    const selfObj = tryObject(current.state, sourceOid);
+    if (selfObj === undefined) return 'continue';
+    const charge = counterCount(selfObj.counters, 'charge');
+    const hand = playerOf(current.state, controller).hand;
+    const candidates = hand.filter((oid) => {
+      const obj = tryObject(current.state, oid);
+      return obj !== undefined && obj.card.kind === 'creature' && cardManaValue(obj.card) === charge;
+    });
+    return pausePutHandCardOntoBattlefield(
+      {
+        current,
+        sourceOid,
+        controller,
+        step,
+        remaining,
+        x,
+        objectToGraveyard,
+        tally,
+        bankedTriggers,
+        sourceCard,
+      },
+      candidates,
+      {
+        optional: true,
+        prompt: `You may put a creature card with mana value ${charge} from your hand onto the battlefield`,
+      },
+    );
+  },
 } satisfies {
   readonly mayCastFromHandWithoutPayingManaCost: ResolutionPause;
   readonly lookTopCastFreeRestBottom: ResolutionPause;
   readonly revealUntilNonlandCastFreeRestBottom: ResolutionPause;
   readonly castTargetInstantFromGraveyardFreeExile: ResolutionPause;
+  readonly putCreatureFromHandMatchingChargeCounters: ResolutionPause;
 };
 
 /**
@@ -1800,17 +1843,7 @@ export const wave20jKldAerLimitedExecution = {
   } satisfies EffectExecution<'returnTriggeringArtifactUnlessOpponentTakesDamage'>,
   putCreatureFromHandMatchingChargeCounters: {
     recheck: 'untargeted',
-    apply: (_effect, ctx) => {
-      const selfObj = tryObject(ctx.trace.state, ctx.sourceOid);
-      if (selfObj === undefined) return ctx.trace;
-      const charge = counterCount(selfObj.counters, 'charge');
-      const hand = playerOf(ctx.trace.state, ctx.controller).hand;
-      const creature = hand.find((oid) => {
-        const obj = tryObject(ctx.trace.state, oid);
-        return obj !== undefined && obj.card.kind === 'creature' && cardManaValue(obj.card) === charge;
-      });
-      return creature === undefined ? ctx.trace : moveObject(ctx.trace, creature, 'battlefield');
-    },
+    apply: uninterruptibleResolutionError('putCreatureFromHandMatchingChargeCounters'),
   } satisfies EffectExecution<'putCreatureFromHandMatchingChargeCounters'>,
   putPlusOneCounterIfPutCounterThisTurn: {
     recheck: 'untargeted',

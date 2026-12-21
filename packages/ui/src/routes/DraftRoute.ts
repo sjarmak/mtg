@@ -10,6 +10,7 @@
 import { createElement, Fragment, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Card as DslCard } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import type { PackCollation } from '@mtg/deckbuild';
 import {
   combineChaosCards,
@@ -22,7 +23,7 @@ import {
   runHumanSupremeDraft,
   runPreparedHumanDraft,
 } from '@mtg/draft-export';
-import type { ChaosPackSet, PreparedDraft } from '@mtg/draft-export';
+import type { ChaosPackSet, DraftPick, PreparedDraft } from '@mtg/draft-export';
 import { renderCopy } from '../copy';
 import type { StagedCollation } from '../lab/staged-collation';
 import { COLLATION_UNUSABLE_TITLE } from './PlayRoute';
@@ -30,13 +31,26 @@ import { DraftGame, kernelSplitKey, SupremeDraftGame } from './draft/DraftGame';
 import type { DeckSetRef } from './deck/library';
 import { DraftPack } from './draft/DraftPack';
 import { buildDslSetGuide } from './draft/set-guide';
-import { DraftChooser } from './draft/DraftChooser';
-import type { ChaosSetOption, DraftOffer } from './draft/DraftChooser';
+import { DRAFT_RESUME_BUTTON_LABEL, DraftChooser } from './draft/DraftChooser';
+import type { ChaosSetOption, DraftOffer, DraftSavedResume } from './draft/DraftChooser';
 import { draftResumeNote } from './draft/DraftChooser';
-import { clearDraftSession, readDraftSession, resumeDraft, writeDraftSession } from './draft/draft-session';
+import {
+  clearDraftSession,
+  readDraftSession,
+  resumeDraft,
+  writeDraftSession,
+  type DraftSession,
+} from './draft/draft-session';
+import {
+  clearDraftSessionSource,
+  inferStemFromCardIds,
+  readDraftSessionSource,
+  writeDraftSessionSource,
+} from './play/play-library-model';
 import {
   CHAOS_DRAFT_MODE,
   encodeChaosPacks,
+  encodePickIndices,
   encodePickLog,
   readDraftInputs,
   REVIEW_VIEW,
@@ -52,6 +66,11 @@ export type { DraftMode, DraftRouteParams } from './draft/params';
 export type { ChaosSetOption } from './draft/DraftChooser';
 
 const CURRENT_CHAOS_STEM = 'current';
+
+function poolFoilsFromPicks(picks: readonly DraftPick[]): readonly boolean[] | null {
+  if (picks.length === 0 || picks.some((pick) => pick.foil === undefined)) return null;
+  return picks.map((pick) => pick.foil === true);
+}
 
 function buildStagedRatingOverrides(
   cards: readonly DslCard[] | null,
@@ -113,6 +132,12 @@ export interface DraftRouteProps {
   readonly defaultChaosStem?: string;
   /** Loaded card/collation/art bundles for the active Chaos Draft packs. */
   readonly chaosSets?: ChaosSetsState;
+  /** Source stem & set code for the active set, saved alongside the draft session for cross-set resume. */
+  readonly sourceStem?: string;
+  readonly setCode?: string;
+  /** Optional cross-set resume callback when the saved draft belongs to a different set than currently selected. */
+  readonly onResumeSavedDraft?: (session: DraftSession, sourceStem: string | null) => void;
+  readonly quickEmblems?: readonly QuickFormatEmblem[];
 }
 
 function useDraftOffer(
@@ -136,6 +161,9 @@ function useDraftOffer(
           packs: '',
           seed: resumed.seed,
           picks: encodePickLog([...resumed.picks]),
+          ...(resumed.pickIndices === undefined
+            ? {}
+            : { pickIndices: encodePickIndices(resumed.pickIndices) }),
           bot: resumed.botPolicy,
         });
       },
@@ -238,6 +266,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
     return runPreparedHumanDraft(preparedStandard.prepared).nextPick?.cards.map((card) => card.id) ?? [];
   }, [preparedStandard]);
   const standardPicks = inputs !== null && inputs.ok ? inputs.picks : undefined;
+  const standardPickIndices = inputs !== null && inputs.ok ? inputs.pickIndices : undefined;
   const standardDraftState = useMemo(() => {
     if (preparedStandard === null || !preparedStandard.ok) return null;
     try {
@@ -245,6 +274,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         ok: true as const,
         draft: runPreparedHumanDraft(preparedStandard.prepared, {
           ...(standardPicks === undefined ? {} : { picks: standardPicks }),
+          ...(standardPickIndices === undefined ? {} : { pickIndices: standardPickIndices }),
         }),
       };
     } catch (cause: unknown) {
@@ -253,7 +283,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         message: cause instanceof DraftError ? cause.message : String(cause),
       };
     }
-  }, [preparedStandard, standardPicks]);
+  }, [preparedStandard, standardPicks, standardPickIndices]);
 
   const chaosState = props.chaosSets;
   const chaosPackList =
@@ -320,6 +350,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         ok: true as const,
         draft: runPreparedHumanDraft(chaosBundle.prepared, {
           ...(standardPicks === undefined ? {} : { picks: standardPicks }),
+          ...(standardPickIndices === undefined ? {} : { pickIndices: standardPickIndices }),
         }),
       };
     } catch (cause: unknown) {
@@ -328,7 +359,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         message: cause instanceof DraftError ? cause.message : String(cause),
       };
     }
-  }, [chaosBundle, standardPicks]);
+  }, [chaosBundle, standardPicks, standardPickIndices]);
   const effectiveChaosOptions: readonly ChaosSetOption[] =
     props.chaosOptions !== undefined && props.chaosOptions.length > 0
       ? props.chaosOptions
@@ -362,11 +393,13 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
 
   const startStandard = (): void => {
     clearDraftSession();
+    clearDraftSessionSource();
     props.onSetParams({
       mode: '',
       packs: '',
       seed: newSeed('lab/draft'),
       picks: '',
+      pickIndices: '',
       bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
       view: '',
     });
@@ -377,6 +410,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       packs: encodeChaosPacks(packs),
       seed: newSeed('lab/chaos'),
       picks: '',
+      pickIndices: '',
       bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
       view: '',
     });
@@ -396,6 +430,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       packs: encodeChaosPacks([p1, p2, p3]),
       seed,
       picks: '',
+      pickIndices: '',
       bot: DEFAULT_NATIVE_DRAFT_BOT_POLICY,
       view: '',
     });
@@ -406,6 +441,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       packs: '',
       seed: newSeed('lab/supreme'),
       picks: '',
+      pickIndices: '',
       bot: '',
       view: '',
     });
@@ -415,12 +451,46 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
   if (!hasSeed || inputs === null) {
     const readyCards = props.set.status === 'ready' ? props.set.cards : null;
     const guideName = props.setRef?.name ?? readyCards?.[0]?.set.code ?? 'Set';
+    const storedDraft = readDraftSession();
+    const storedSource = storedDraft === null ? null : readDraftSessionSource();
+    const savedResume: DraftSavedResume | undefined =
+      storedDraft === null
+        ? undefined
+        : offer.kind === 'offer'
+          ? { label: DRAFT_RESUME_BUTTON_LABEL, note: offer.note, onResume: offer.onResume }
+          : {
+              label: DRAFT_RESUME_BUTTON_LABEL,
+              note: `${storedSource?.setCode ? `${storedSource.setCode} · ` : ''}${String(storedDraft.picks.length)} picks made`,
+              onResume: (): void => {
+                const targetStem =
+                  storedSource?.sourceStem !== undefined && storedSource.sourceStem.length > 0
+                    ? storedSource.sourceStem
+                    : inferStemFromCardIds(storedDraft.packIds, props.chaosOptions ?? []);
+                if (props.onResumeSavedDraft !== undefined) {
+                  props.onResumeSavedDraft(storedDraft, targetStem);
+                  return;
+                }
+                props.onSetParams({
+                  ...(targetStem !== null && targetStem.length > 0 ? { source: targetStem } : {}),
+                  mode: '',
+                  packs: '',
+                  seed: storedDraft.seed,
+                  picks: encodePickLog([...storedDraft.picks]),
+                  ...(storedDraft.pickIndices === undefined
+                    ? {}
+                    : { pickIndices: encodePickIndices(storedDraft.pickIndices) }),
+                  bot: storedDraft.botPolicy,
+                });
+              },
+            };
     return withNotes(
       createElement(
         'div',
         null,
         createElement(DraftChooser, {
           offer,
+          ...(savedResume === undefined ? {} : { savedResume }),
+          confirmNewOverwrite: storedDraft !== null,
           onNew: startStandard,
           ...(effectiveChaosOptions.length > 0
             ? {
@@ -449,6 +519,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       packs: '',
       seed: '',
       picks: '',
+      pickIndices: '',
       bot: '',
       view: '',
     });
@@ -465,6 +536,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         ...(sheets === null ? {} : { collation: sheets }),
         seed: inputs.seed,
         picks: inputs.picks,
+        ...(inputs.pickIndices === undefined ? {} : { pickIndices: inputs.pickIndices }),
       });
     } catch (cause: unknown) {
       const message = cause instanceof DraftError ? cause.message : String(cause);
@@ -489,6 +561,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           ...(sheets === null ? {} : { collation: sheets }),
           ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
           ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+          ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
           reviewing: props.params.view === REVIEW_VIEW,
           onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
         }),
@@ -505,8 +578,10 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           pickNumber: next.pickNumber,
           packSize: next.packSize,
           cards: next.cards,
+          foils: next.foils ?? null,
         },
         pool: supreme.pool,
+        poolFoils: poolFoilsFromPicks(supreme.picked),
         cards: props.set.cards,
         splitKey: kernelSplitKey(supreme.seed),
         onBack,
@@ -515,13 +590,15 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
           passNote: 'Supreme · pick 2, discard rest',
           compactNote: `Supreme · ${String(next.packSize)} left`,
         },
-        onPick: (card: DslCard): void => {
+        onPick: (card: DslCard, index: number): void => {
           const picks = [...supreme.picks, card.id];
+          const pickIndices = [...(inputs.pickIndices ?? supreme.picks.map(() => null)), index];
           props.onSetParams({
             mode: SUPREME_DRAFT_MODE,
             packs: '',
             seed: supreme.seed,
             picks: encodePickLog(picks),
+            pickIndices: encodePickIndices(pickIndices),
           });
         },
         onNewDraft: startSupreme,
@@ -586,6 +663,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         set: combinedCards,
         ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
         ...(chaosArtFor === undefined ? {} : { artFor: chaosArtFor }),
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
         contextNote: `Chaos Draft finished · ${String(chaosDraft.picks.length)} picks (${lineup}) · Opponent: bot-drafted deck.`,
         reviewing: props.params.view === REVIEW_VIEW,
         onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
@@ -601,17 +679,20 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       draft: chaosDraft,
       next,
       pool: draftedPool(seat),
+      poolFoils: poolFoilsFromPicks(seat.picks),
       cards: combinedCards,
       splitKey: kernelSplitKey(chaosDraft.seed),
       onBack,
       ...(roundSet === undefined ? {} : { stripMeta: { modeNote: `Chaos · ${roundSet.name}` } }),
-      onPick: (card: DslCard): void => {
+      onPick: (card: DslCard, index: number): void => {
         const picks = [...chaosDraft.picks, card.id];
+        const pickIndices = [...(standardPickIndices ?? chaosDraft.picks.map(() => null)), index];
         props.onSetParams({
           mode: CHAOS_DRAFT_MODE,
           packs: encodeChaosPacks(chaosPacks),
           seed: chaosDraft.seed,
           picks: encodePickLog(picks),
+          pickIndices: encodePickIndices(pickIndices),
           bot: chaosDraft.botPolicy,
         });
       },
@@ -653,6 +734,7 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
         set: props.set.cards,
         ...(props.setRef === undefined ? {} : { setRef: props.setRef }),
         ...(props.artFor === undefined ? {} : { artFor: props.artFor }),
+        ...(props.quickEmblems === undefined ? {} : { quickEmblems: props.quickEmblems }),
         reviewing: props.params.view === REVIEW_VIEW,
         onReview: (open: boolean): void => props.onSetParams({ view: open ? REVIEW_VIEW : '' }),
       }),
@@ -668,15 +750,26 @@ export function DraftRoute(props: DraftRouteProps): ReactElement {
       draft,
       next,
       pool: draftedPool(seat),
+      poolFoils: poolFoilsFromPicks(seat.picks),
       cards: props.set.cards,
       splitKey: kernelSplitKey(draft.seed),
       onBack,
-      onPick: (card: DslCard): void => {
+      onPick: (card: DslCard, index: number): void => {
         const picks = [...draft.picks, card.id];
-        writeDraftSession(draft.seed, picks, packIds, draft.botPolicy);
+        const pickIndices = [...(standardPickIndices ?? draft.picks.map(() => null)), index];
+        const pickedFoil =
+          next.foils === undefined || next.foils === null ? null : (next.foils[index] ?? false);
+        const pickFoils = [...seat.picks.map((prior) => prior.foil ?? null), pickedFoil];
+        writeDraftSession(draft.seed, picks, packIds, draft.botPolicy, { pickIndices, pickFoils });
+        writeDraftSessionSource({
+          sourceStem: props.sourceStem ?? '',
+          ...(props.setCode === undefined ? {} : { setCode: props.setCode }),
+          ...(props.setRef?.name === undefined ? {} : { setName: props.setRef.name }),
+        });
         props.onSetParams({
           seed: draft.seed,
           picks: encodePickLog(picks),
+          pickIndices: encodePickIndices(pickIndices),
           bot: draft.botPolicy,
         });
       },

@@ -30,7 +30,12 @@ export function useJhoiraChoice(
   const [picked, setPicked] = useState<{ readonly decision: Decision; readonly oid: ObjectId } | null>(null);
 
   const jhoira = state.pendingFreeCast?.jhoira;
-  if (decision === null || decision.kind !== 'freeCast' || jhoira === undefined || jhoira.offers.length === 0) {
+  if (
+    decision === null ||
+    decision.kind !== 'freeCast' ||
+    jhoira === undefined ||
+    jhoira.offers.length === 0
+  ) {
     return null;
   }
 
@@ -38,7 +43,10 @@ export function useJhoiraChoice(
   const activeOid = picked !== null && picked.decision === decision ? picked.oid : null;
   const declineIndex = decision.options.findIndex((option) => option.type === 'declineFreeCast');
 
-  const optionsByOffer = new Map<ObjectId, { readonly index: number; readonly label: string; readonly detail: string | null }[]>();
+  const optionsByOffer = new Map<
+    ObjectId,
+    { readonly index: number; readonly label: string; readonly detail: string | null }[]
+  >();
   for (const offer of jhoira.offers) optionsByOffer.set(offer.oid, []);
   for (const [index, option] of decision.options.entries()) {
     if (option.type !== 'castSpell' && option.type !== 'beginCastSpell') continue;
@@ -170,9 +178,7 @@ export function useJhoiraChoice(
                     ...(pos === 0 ? { autoFocus: true } : {}),
                     onClick: (): void => submitIndex(option.index),
                   },
-                  choiceLabel(
-                    option.detail === null ? option.label : `${option.label} — ${option.detail}`,
-                  ),
+                  choiceLabel(option.detail === null ? option.label : `${option.label} — ${option.detail}`),
                 ),
               ),
             ),

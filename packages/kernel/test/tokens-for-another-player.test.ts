@@ -108,9 +108,9 @@ describe('a token created for another player', () => {
   it("gives the token to the destroyed permanent's controller, who owns it", () => {
     const after = castBeastWithin('Opposing Bear');
     expect(tokensNamed(after, 'Beast')).toEqual([{ owner: 1, controller: 1 }]);
-    expect(after.battlefield.some((oid) => lookupObject(after.objects, oid)?.card.name === 'Opposing Bear')).toBe(
-      false,
-    );
+    expect(
+      after.battlefield.some((oid) => lookupObject(after.objects, oid)?.card.name === 'Opposing Bear'),
+    ).toBe(false);
   });
 
   it('gives the token to the caster when the caster destroyed their own permanent', () => {

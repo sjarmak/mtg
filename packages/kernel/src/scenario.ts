@@ -24,6 +24,7 @@ import type { GameConfig, GameObject, GameState, PlayerState, Step, ZoneId } fro
 import { EMPTY_COMBAT, EMPTY_MANA_POOL } from './state';
 import { beginTrace } from './trace';
 import { DEFAULT_CONFIG } from './setup';
+import { normalizeQuickEmblems, type QuickFormatEmblem } from './quick-emblems';
 import { battleProtector } from './siege';
 
 export interface ScenarioPermanent {
@@ -71,6 +72,7 @@ export interface ScenarioSpec {
   readonly maximumTurns?: number | undefined;
   readonly maximumHandSize?: number | undefined;
   readonly triggerOrderStops?: readonly [boolean, boolean] | undefined;
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 function withCharge(counters: Counters, charge: number | undefined): Counters {
@@ -173,6 +175,7 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
     (active === 0
       ? ([inferredActiveTurns, inferredOtherTurns] as const)
       : ([inferredOtherTurns, inferredActiveTurns] as const));
+  const quickEmblems = normalizeQuickEmblems(spec.quickEmblems);
   const config: GameConfig = {
     seed: spec.seed ?? 'scenario',
     startingLife: DEFAULT_CONFIG.startingLife,
@@ -182,6 +185,7 @@ export function scenario(spec: ScenarioSpec = {}): ReduceResult {
     startingPlayer: active,
     startingPlayerSkipsFirstDraw: DEFAULT_CONFIG.startingPlayerSkipsFirstDraw,
     ...(spec.triggerOrderStops === undefined ? {} : { triggerOrderStops: spec.triggerOrderStops }),
+    ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
   };
 
   const builder: Builder = { objects: {}, counter: 0 };

@@ -137,7 +137,7 @@ function assertPoolIsUsable(pool: readonly Card[]): void {
 export function buildDeck(pool: readonly Card[], input: DeckBuildConfigInput = {}): DeckBuildResult {
   assertPoolIsUsable(pool);
   const config = resolveConfig(input);
-  const evaluations = evaluatePool(pool, config.weights);
+  const evaluations = evaluatePool(pool, config.weights, { externalRatings: config.externalRatings });
   const colorPairs = rankColorPairs(evaluations, spellCount(config));
 
   const best = colorPairs[0];

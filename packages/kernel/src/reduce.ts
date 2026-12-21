@@ -128,6 +128,7 @@ import type {
   Block,
   CombatState,
   GameState,
+  LinkedExileReference,
   PendingPluralTargets,
   Target,
 } from './state';
@@ -136,6 +137,7 @@ import {
   pushCommanderTypeScryTrigger,
   pushCopiedCardSpell,
   pushSpell,
+  pushVivienSearchTrigger,
   resolveAnswered,
   resolveMayAnswered,
   resolveTop,
@@ -1201,7 +1203,8 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   const card = face ?? original;
   if (!isCastable(card)) throw new IllegalActionError(action, 'lands are played, not cast');
   const castingCost = action.castingCost ?? 'mana';
-  if (castingCost === 'alternative' && card.alternativeCost === undefined) {
+  const hasDash = card.keywordAbilities?.some((ability) => ability.kind === 'dash') === true;
+  if (castingCost === 'alternative' && card.alternativeCost === undefined && !hasDash) {
     throw new IllegalActionError(action, 'this spell has no alternative casting cost');
   }
   if (
@@ -1253,12 +1256,18 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
   // order or replaces the whole mana component with zero for CR 118.9.
   const targetCount = countTargetInstances(action.targets, action.multiTargets);
   const optionalSacReduction =
-    castingCost !== 'alternative' &&
+    (castingCost !== 'alternative' &&
     card.additionalCost !== undefined &&
     'optionalSacrificeAnyNumberForManaReduction' in card.additionalCost
       ? (action.sacrifices?.length ?? 0) *
         card.additionalCost.optionalSacrificeAnyNumberForManaReduction.reductionPerSacrificed
-      : 0;
+      : 0) +
+    (castingCost !== 'alternative' &&
+    card.additionalCost !== undefined &&
+    'optionalExileFromGraveyardForManaReduction' in card.additionalCost
+      ? (action.exiledFromGraveyard?.length ?? 0) *
+        card.additionalCost.optionalExileFromGraveyardForManaReduction.reductionPerExiled
+      : 0);
   let cost = selectedCastingManaCost(
     trace.state,
     action.player,
@@ -1434,6 +1443,16 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
     action.player === 0
       ? [prevSpent[0] + spellManaSpent, prevSpent[1]]
       : [prevSpent[0], prevSpent[1] + spellManaSpent];
+  const delvedInstantSorceryCount = delve.filter((delveOid) => {
+    const delveCard = tryObject(trace.state, delveOid)?.card;
+    return delveCard !== undefined && (delveCard.kind === 'instant' || delveCard.kind === 'sorcery');
+  }).length;
+  const castAsSorcery =
+    trace.state.turn.active === action.player &&
+    (trace.state.turn.step === 'precombatMain' || trace.state.turn.step === 'postcombatMain') &&
+    trace.state.stack.length === 0;
+  const necroCleanup =
+    card.kind === 'enchantment' && card.flashUnlessCleanupSacrifice === true && !castAsSorcery;
   const manaPaid = withState(manaSpent, {
     ...manaSpent.state,
     turn:
@@ -1446,6 +1465,9 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
         ...(spellManaSpent > 0 ? { spellManaSpent } : {}),
         ...(hasteManaSpent ? { hastedBySpentMana: true as const } : {}),
         ...(noManaSpent ? { noManaSpentToCast: true as const } : {}),
+        ...(tappedForConvoke.length > 0 ? { convokedByOids: tappedForConvoke } : {}),
+        ...(delvedInstantSorceryCount > 0 ? { delvedInstantSorceryCount } : {}),
+        ...(necroCleanup ? { sacrificeAtNextCleanup: true as const } : {}),
       },
     }),
   });
@@ -1490,8 +1512,18 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       : loseLife(lifeForBuyback, action.player, 2 * (action.lifePaid ?? []).length);
   const discards = canonical.discards ?? [];
   const discarded = discards.length === 0 ? paid : discardFromHand(paid, action.player, discards, null);
+  const lifeForDiscardOrPay =
+    castingCost !== 'alternative' &&
+    card.additionalCost !== undefined &&
+    'discardOrPayLife' in card.additionalCost &&
+    discards.length === 0
+      ? loseLife(discarded, action.player, card.additionalCost.discardOrPayLife.life)
+      : discarded;
   const exiles = canonical.exiles ?? [];
-  const exiledFromHand = exiles.reduce((current, oid) => moveObject(current, oid, 'exile'), discarded);
+  const exiledFromHand = exiles.reduce(
+    (current, oid) => moveObject(current, oid, 'exile'),
+    lifeForDiscardOrPay,
+  );
   const exiledFromGraveyard = canonical.exiledFromGraveyard ?? [];
   const onlyExiledFromGraveyard = exiledFromGraveyard.length === 1 ? exiledFromGraveyard[0] : undefined;
   const exiledCardObj =
@@ -1499,9 +1531,32 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
       ? undefined
       : lookupObject(exiledFromHand.state.objects, onlyExiledFromGraveyard);
   const paidExilePower = exiledCardObj?.card.kind === 'creature' ? exiledCardObj.card.power : undefined;
-  const exiledCosts = [...exiledFromGraveyard]
+  const exiledCostsRaw = [...exiledFromGraveyard]
     .sort()
     .reduce((current, oid) => moveObject(current, oid, 'exile'), exiledFromHand);
+  let exiledCosts = exiledCostsRaw;
+  const spellLinkedExile: LinkedExileReference[] = [];
+  if (
+    castingCost !== 'alternative' &&
+    card.additionalCost !== undefined &&
+    'optionalExileFromGraveyardForManaReduction' in card.additionalCost &&
+    exiledFromGraveyard.length > 0
+  ) {
+    let linkId = exiledCosts.state.nextLinkedExileId ?? 0;
+    let objs = exiledCosts.state.objects;
+    for (const gyOid of [...exiledFromGraveyard].sort()) {
+      const exiledObj = lookupObject(objs, gyOid);
+      if (exiledObj?.zone !== 'exile') continue;
+      objs = withObjects(objs, { [gyOid]: { ...exiledObj, linkedExileId: linkId } });
+      spellLinkedExile.push({ oid: gyOid, linkId });
+      linkId += 1;
+    }
+    exiledCosts = withState(exiledCosts, {
+      ...exiledCosts.state,
+      nextLinkedExileId: linkId,
+      objects: objs,
+    });
+  }
   const reveals = canonical.reveals ?? [];
   const onlyReveal = reveals.length === 1 ? reveals[0] : undefined;
   const paidRevealManaValue =
@@ -1597,6 +1652,7 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
           action.buyback,
           splicedEffects.length > 0 ? splicedEffects : undefined,
           action.kickerBranch,
+          spellLinkedExile.length > 0 ? spellLinkedExile : undefined,
         )
       : pushCopiedCardSpell(
           faced,
@@ -1645,6 +1701,27 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
             enabledWhile: null,
           },
         ],
+      });
+    }
+  }
+  if (card.additionalCost !== undefined && 'optionalRevealFromHand' in card.additionalCost) {
+    const reqSubtypes = card.additionalCost.optionalRevealFromHand.subtypes ?? [];
+    const matchedSubtypes = reqSubtypes.filter(
+      (sub) =>
+        reveals.length > 0 ||
+        cast.state.battlefield.some(
+          (bfOid) => controllerOf(cast.state, bfOid) === action.player && hasSubtype(cast.state, bfOid, sub),
+        ),
+    );
+    if (matchedSubtypes.length > 0) {
+      cast = withState(cast, {
+        ...cast.state,
+        objects: withObjects(cast.state.objects, {
+          [action.oid]: {
+            ...getObject(cast.state, action.oid),
+            revealedOrControlledSubtypesAsCast: matchedSubtypes,
+          },
+        }),
       });
     }
   }
@@ -1734,6 +1811,25 @@ function onCastSpell(trace: Trace, action: Extract<Action, { type: 'castSpell' }
             }
           }
         }
+      }
+    }
+  }
+  if (card.kind === 'creature') {
+    const delayed = cast.state.turn.delayedNextCreatureCastSearch ?? [];
+    const matchCount = delayed.filter((p) => p === action.player).length;
+    if (matchCount > 0) {
+      const remaining = delayed.filter((p) => p !== action.player);
+      cast = withState(cast, {
+        ...cast.state,
+        turn: { ...cast.state.turn, delayedNextCreatureCastSearch: remaining },
+      });
+      const baseMv = cardManaValue(card);
+      const castMv =
+        'manaCost' in card && card.manaCost.hasX
+          ? baseMv + Math.max(0, action.x ?? 0) * Math.max(1, card.manaCost.xSymbols ?? 1)
+          : baseMv;
+      for (let i = 0; i < matchCount; i += 1) {
+        cast = pushVivienSearchTrigger(cast, action.player, action.oid, castMv);
       }
     }
   }
@@ -1837,7 +1933,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     action.oid,
     ability,
     chosenX ?? 0,
-    action.targets,
+    action.multiTargets?.[0] ?? action.targets,
   );
   let paidExileCard: Card | undefined;
   if (ability.cost.exileCreatureFromGraveyardAndPayManaCost === true) {
@@ -2060,7 +2156,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
       incarnation,
     });
   }
-  if (ability.activateOnlyOnceEachTurn === true || ability.boast === true) {
+  if (ability.activateOnlyOnceEachTurn === true) {
     const object = getObject(tapped.state, action.oid);
     tapped = withState(tapped, {
       ...tapped.state,
@@ -2104,7 +2200,12 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   }
   const spent =
     ability.cost.discardSelf === true && isCyclingFamilyAbility(ability)
-      ? emit(discarded, { type: 'cardCycled', player: action.player, oid: action.oid })
+      ? emit(discarded, {
+          type: 'cardCycled',
+          player: action.player,
+          oid: action.oid,
+          ...(action.x === undefined ? {} : { x: action.x }),
+        })
       : discarded;
   const onlyPaidDiscard = action.discards?.length === 1 ? action.discards[0] : undefined;
   const paidDiscardManaValue =
@@ -2120,6 +2221,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
   const paidSacrificeSubtypes =
     onlyPaidPermanent === undefined ? undefined : characteristicsOf(spent.state, onlyPaidPermanent).subtypes;
   const sourceLinkedExile = getObject(spent.state, action.oid).linkedExile;
+  const sourceAttachedTo = getObject(spent.state, action.oid).attachedTo;
   // The named permanents leave before the source does, which keeps the rule
   // above whole: everything that needed the source to still be a permanent has
   // happened by the time it goes. Each is a zone change and nothing more, for
@@ -2257,6 +2359,7 @@ function onActivateAbility(trace: Trace, action: Extract<Action, { type: 'activa
     sourceLinkedExile,
     paidExileCard,
     paidDiscardSubtypes,
+    sourceAttachedTo,
   );
   return retainPriority(pushed, action.player);
 }

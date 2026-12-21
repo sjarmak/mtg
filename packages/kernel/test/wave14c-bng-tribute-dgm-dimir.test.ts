@@ -235,7 +235,9 @@ function nightveilSpecter(): Card {
         kind: 'triggered',
         condition: 'selfDealsCombatDamageToPlayer',
         printedSourceReference: 'thisCreature',
-        effects: [{ kind: 'exileTopLibrary', count: 1, target: { kind: 'triggeringPlayer' }, linkToSource: true }],
+        effects: [
+          { kind: 'exileTopLibrary', count: 1, target: { kind: 'triggeringPlayer' }, linkToSource: true },
+        ],
       },
       {
         kind: 'staticPlayerRule',
@@ -278,16 +280,12 @@ function aetherling(): Card {
       {
         kind: 'activated',
         cost: { mana: mana({ generic: 1 }), tapSelf: false, sacrificeSelf: false },
-        effects: [
-          { kind: 'pumpUntilEndOfTurn', power: 1, toughness: -1, target: { kind: 'selfCreature' } },
-        ],
+        effects: [{ kind: 'pumpUntilEndOfTurn', power: 1, toughness: -1, target: { kind: 'selfCreature' } }],
       },
       {
         kind: 'activated',
         cost: { mana: mana({ generic: 1 }), tapSelf: false, sacrificeSelf: false },
-        effects: [
-          { kind: 'pumpUntilEndOfTurn', power: -1, toughness: 1, target: { kind: 'selfCreature' } },
-        ],
+        effects: [{ kind: 'pumpUntilEndOfTurn', power: -1, toughness: 1, target: { kind: 'selfCreature' } }],
       },
     ],
   });
@@ -395,7 +393,12 @@ describe('wave 14c: BNG Tribute, Xenagos, Satyr Hedonist & DGM Dimir Control', (
       hands: [[fanatic], []],
     });
     const fanaticHandOid = handOidOf(startDecline.state, 0, fanatic.name);
-    const castDecline = apply(startDecline, { type: 'castSpell', player: 0, oid: fanaticHandOid, targets: [] });
+    const castDecline = apply(startDecline, {
+      type: 'castSpell',
+      player: 0,
+      oid: fanaticHandOid,
+      targets: [],
+    });
     const resolvingDecline = passBoth(castDecline);
     const declineDecision = pendingDecision(resolvingDecline.state);
     expect(declineDecision?.kind).toBe('entryOptionalCounter');
@@ -409,9 +412,9 @@ describe('wave 14c: BNG Tribute, Xenagos, Satyr Hedonist & DGM Dimir Control', (
     });
     expect(declined.state.stack).toHaveLength(1);
     const resolved = passBoth(declined);
-    expect(counterCount(lookupObject(resolved.state.objects, fanaticHandOid)!.counters, 'plusOnePlusOne')).toBe(
-      0,
-    );
+    expect(
+      counterCount(lookupObject(resolved.state.objects, fanaticHandOid)!.counters, 'plusOnePlusOne'),
+    ).toBe(0);
     expect(powerOf(resolved.state, fanaticHandOid)).toBe(4);
     expect(toughnessOf(resolved.state, fanaticHandOid)).toBe(4);
     expect(hasKeyword(resolved.state, fanaticHandOid, 'haste')).toBe(true);
@@ -419,11 +422,10 @@ describe('wave 14c: BNG Tribute, Xenagos, Satyr Hedonist & DGM Dimir Control', (
 
   it('Tribute intervening-if survives source departure before resolution (CR 702.104b)', () => {
     const birdMaker = ornitharch();
-    const murder = instant(
-      'Murder',
-      [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }],
-      { generic: 1, B: 2 },
-    );
+    const murder = instant('Murder', [{ kind: 'destroyPermanent', target: { kind: 'targetCreature' } }], {
+      generic: 1,
+      B: 2,
+    });
     const start = scenario({
       active: 0,
       step: 'precombatMain',
@@ -572,10 +574,14 @@ describe('wave 14c: BNG Tribute, Xenagos, Satyr Hedonist & DGM Dimir Control', (
     expect(selected.state.players[1].graveyard).toEqual([top0, top2]);
 
     // Mode 1: Counter target sorcery spell
-    const divination = sorcery('Divination', [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }], {
-      generic: 2,
-      U: 1,
-    });
+    const divination = sorcery(
+      'Divination',
+      [{ kind: 'drawCards', count: 2, target: { kind: 'noTarget' } }],
+      {
+        generic: 2,
+        U: 1,
+      },
+    );
     const counterStart = scenario({
       active: 1,
       step: 'precombatMain',

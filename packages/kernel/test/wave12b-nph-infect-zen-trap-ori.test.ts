@@ -243,10 +243,7 @@ function passBoth(start: ReduceResult): ReduceResult {
 function advanceToStep(start: ReduceResult, step: string, active?: 0 | 1): ReduceResult {
   let current = start;
   for (let guard = 0; guard < 100; guard += 1) {
-    if (
-      current.state.turn.step === step &&
-      (active === undefined || current.state.turn.active === active)
-    ) {
+    if (current.state.turn.step === step && (active === undefined || current.state.turn.active === active)) {
       return current;
     }
     const decision = pendingDecision(current.state);
@@ -392,11 +389,7 @@ describe('wave12b: NPH infect & Phyrexian equip, ZEN Traps, ORI impulse draw & A
     const bear = creature('Grizzly Bears', 2, 2, { cost: { generic: 1, G: 1 } });
     const start = scenario({
       active: 0,
-      battlefield: [
-        ...lands(SWAMP, 2, 0),
-        ...lands(PLAINS, 2, 0),
-        { card: bear, controller: 0 },
-      ],
+      battlefield: [...lands(SWAMP, 2, 0), ...lands(PLAINS, 2, 0), { card: bear, controller: 0 }],
       hands: [[writhe, SWAMP], []],
       libraries: [[SWAMP], [SWAMP]],
     });
@@ -506,17 +499,21 @@ describe('wave12b: NPH infect & Phyrexian equip, ZEN Traps, ORI impulse draw & A
         {
           kind: 'createToken',
           count: 2,
-          token: { name: 'Soldier', colors: ['W'], subtypes: ['Soldier'], power: 1, toughness: 1, keywords: [] },
+          token: {
+            name: 'Soldier',
+            colors: ['W'],
+            subtypes: ['Soldier'],
+            power: 1,
+            toughness: 1,
+            keywords: [],
+          },
         },
       ],
       { generic: 1, W: 1 },
     );
     const start = scenario({
       active: 1,
-      battlefield: [
-        { card: ISLAND, controller: 0 },
-        ...lands(PLAINS, 2, 1),
-      ],
+      battlefield: [{ card: ISLAND, controller: 0 }, ...lands(PLAINS, 2, 1)],
       hands: [[trap], [raiseTheAlarm]],
       libraries: [[ISLAND], [PLAINS]],
     });
@@ -741,11 +738,9 @@ describe('wave12b: NPH infect & Phyrexian equip, ZEN Traps, ORI impulse draw & A
 
   it('Abbot of Keral Keep exiles top card playable until end of turn (land respecting land drop, spell triggering prowess, expiring next turn)', () => {
     const abbot = abbotOfKeralKeep();
-    const shock = instant(
-      'Shock',
-      [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }],
-      { R: 1 },
-    );
+    const shock = instant('Shock', [{ kind: 'dealDamage', amount: 2, target: { kind: 'anyTarget' } }], {
+      R: 1,
+    });
 
     // Case 1: Exiles a Mountain, player plays it from exile (and cannot if land drop already used).
     const landScenario = scenario({
@@ -784,7 +779,9 @@ describe('wave12b: NPH infect & Phyrexian equip, ZEN Traps, ORI impulse draw & A
       player: 0,
       oid: handOidOf(landPlayed.state, 0, 'Plains'),
     });
-    expect(validateAction(usedLandDrop.state, { type: 'playLand', player: 0, oid: exiledLandOid })).not.toBeNull();
+    expect(
+      validateAction(usedLandDrop.state, { type: 'playLand', player: 0, oid: exiledLandOid }),
+    ).not.toBeNull();
 
     // Case 2: Exiles Shock -> casting Shock from exile pays {R}, triggers Prowess (+1/+1), deals 2 damage.
     const spellScenario = scenario({
@@ -851,11 +848,7 @@ describe('wave12b: NPH infect & Phyrexian equip, ZEN Traps, ORI impulse draw & A
     );
     const start = scenario({
       active: 0,
-      battlefield: [
-        ...lands(FOREST, 2, 0),
-        ...lands(MOUNTAIN, 2, 0),
-        { card: MOUNTAIN, controller: 1 },
-      ],
+      battlefield: [...lands(FOREST, 2, 0), ...lands(MOUNTAIN, 2, 0), { card: MOUNTAIN, controller: 1 }],
       hands: [[bear, bloodlust], [bolt]],
       libraries: [
         [SWAMP, bloodlust, PLAINS],

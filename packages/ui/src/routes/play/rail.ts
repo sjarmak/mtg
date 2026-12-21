@@ -1098,7 +1098,7 @@ export function resultPanel(
       : describeResult(result, { player: (id: PlayerId): string => names[id] });
   return createElement(
     'section',
-    { className: 'mtg-panel mtg-prompt' },
+    { className: 'mtg-panel mtg-prompt', 'data-result': 'true' },
     createElement(
       'div',
       { className: 'mtg-panel__head' },
@@ -1113,7 +1113,7 @@ export function resultPanel(
         ? null
         : createElement(
             'div',
-            { className: 'mtg-toolbar' },
+            { className: 'mtg-toolbar mtg-prompt__actions' },
             onNewGame === undefined
               ? null
               : // Chrome, not a legal move: the kernel did not enumerate this one, so

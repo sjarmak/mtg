@@ -853,14 +853,6 @@ export function permanentMarks(permanent: BoardPermanent): readonly BoardMark[] 
       tone: finalChapter !== null && sagaLore >= finalChapter ? 'pending' : 'positive',
     });
   }
-  if (permanent.loyalty !== undefined) {
-    marks.push({
-      key: 'loyalty',
-      label: `Loyalty ${String(permanent.loyalty)}`,
-      title: `${String(permanent.loyalty)} loyalty counter${permanent.loyalty === 1 ? '' : 's'}.`,
-      tone: 'neutral',
-    });
-  }
   if (permanent.defense !== undefined) {
     marks.push({
       key: 'defense',
@@ -945,6 +937,7 @@ export function permanentNode(
     ...(props.pointed?.has(permanent.key) === true ? { pointed: true } : {}),
     ...(permanent.stats === undefined ? {} : { stats: permanent.stats }),
     ...(lore === undefined ? {} : { lore }),
+    ...(permanent.loyalty === undefined ? {} : { loyalty: permanent.loyalty }),
     ...(footnote === undefined ? {} : { footnote }),
     ...(anchored.length === 0 ? {} : { marks: anchored.map(markNode) }),
     ...(status.length === 0 ? {} : { status: status.map(markNode) }),
@@ -1016,6 +1009,9 @@ function namedCounterState(permanent: BoardPermanent): readonly (readonly [strin
 function permanentPileState(permanent: BoardPermanent): readonly unknown[] {
   return [
     permanent.pileId ?? permanent.card.id,
+    permanent.card.name,
+    permanent.card.subtypes ?? [],
+    permanent.faceDownCard?.card.id ?? null,
     permanent.tapped === true,
     permanent.summoningSick === true,
     permanent.damage ?? 0,

@@ -42,7 +42,7 @@ function makeCreature(
   colors: ('W' | 'U' | 'B' | 'R' | 'G')[],
   power = 2,
   toughness = 2,
-  supertypes: ('legendary')[] = [],
+  supertypes: 'legendary'[] = [],
 ): Card {
   return parseCard({
     id,
@@ -121,11 +121,7 @@ function makeMainPhaseState(p0Hand: Card[], p0Library: Card[] = [], p0Battlefiel
   }
 
   // Place exact hand, battlefield, and library for Player 0
-  const allP0Oids = [
-    ...state.players[0].hand,
-    ...state.players[0].library,
-    ...state.players[0].graveyard,
-  ];
+  const allP0Oids = [...state.players[0].hand, ...state.players[0].library, ...state.players[0].graveyard];
   const used = new Set<ObjectId>();
   const claim = (cardId: string): ObjectId => {
     const found = allP0Oids.find((oid) => !used.has(oid) && getObject(state, oid).card.id === cardId);
@@ -358,9 +354,7 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     // Resolve ETB surveil 1 trigger -> pauses for surveil choice
     s = passBoth(s);
     expect(s.turn.awaiting).toBe('scry');
-    const surveilToGraveyard = legalActions(s).find(
-      (a) => a.type === 'surveil' && a.graveyard.length === 1,
-    )!;
+    const surveilToGraveyard = legalActions(s).find((a) => a.type === 'surveil' && a.graveyard.length === 1)!;
     expect(surveilToGraveyard).toBeDefined();
     s = reduce(s, surveilToGraveyard).state;
     expect(s.players[0].graveyard.some((oid) => getObject(s, oid).card.id === 'top-island')).toBe(true);
@@ -401,9 +395,7 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     expect(getObject(afterMana, canopyOid).tapped).toBe(true);
 
     // Test {1}, {T}, Sacrifice: Draw a card
-    const drawAct = legalActions(s).find(
-      (a) => a.type === 'activateAbility' && a.oid === canopyOid,
-    )!;
+    const drawAct = legalActions(s).find((a) => a.type === 'activateAbility' && a.oid === canopyOid)!;
     expect(drawAct).toBeDefined();
     const handBefore = s.players[0].hand.length;
     s = passBoth(reduce(s, drawAct).state);
@@ -503,7 +495,9 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
             sacrificeSelf: false,
             removeOneOrMoreCounters: { counter: 'storage', from: 'self', printedAsX: true },
           },
-          effects: [{ kind: 'addManaAnyCombinationRemovedCounters', produces: ['G', 'W'], counter: 'storage' }],
+          effects: [
+            { kind: 'addManaAnyCombinationRemovedCounters', produces: ['G', 'W'], counter: 'storage' },
+          ],
         },
       ],
     }) as LandCard;
@@ -626,8 +620,18 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     const unblockableActs = legalActions(s).filter(
       (a) => a.type === 'activateAbility' && a.oid === tunnelOid && a.abilityIndex === 1,
     );
-    expect(unblockableActs.some((a) => a.type === 'activateAbility' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === smallOid)).toBe(true);
-    expect(unblockableActs.some((a) => a.type === 'activateAbility' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === bigOid)).toBe(false);
+    expect(
+      unblockableActs.some(
+        (a) =>
+          a.type === 'activateAbility' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === smallOid,
+      ),
+    ).toBe(true);
+    expect(
+      unblockableActs.some(
+        (a) =>
+          a.type === 'activateAbility' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === bigOid,
+      ),
+    ).toBe(false);
 
     // Haven of the Spirit Dragon: targets Dragon creature or Ugin planeswalker in graveyard, refuses non-Dragon
     const haven = parseCard({
@@ -664,7 +668,15 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
         },
       ],
     }) as LandCard;
-    const dragon = makeCreature('gy-dragon', 'Shivan Dragon', ['Dragon'], mana({ generic: 4, R: 2 }), ['R'], 5, 5);
+    const dragon = makeCreature(
+      'gy-dragon',
+      'Shivan Dragon',
+      ['Dragon'],
+      mana({ generic: 4, R: 2 }),
+      ['R'],
+      5,
+      5,
+    );
     const ugin = makePlaneswalker('gy-ugin', 'Ugin, the Spirit Dragon', 'Ugin');
     const bear = makeCreature('gy-bear', 'Grizzly Bears', ['Bear'], mana({ generic: 1, G: 1 }), ['G'], 2, 2);
 
@@ -734,7 +746,15 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
       2,
       ['legendary'],
     );
-    const matchingElf = makeCreature('cast-elf', 'Elvish Mystic', ['Elf', 'Druid'], mana({ G: 1 }), ['G'], 1, 1);
+    const matchingElf = makeCreature(
+      'cast-elf',
+      'Elvish Mystic',
+      ['Elf', 'Druid'],
+      mana({ G: 1 }),
+      ['G'],
+      1,
+      1,
+    );
     const nonMatchingBear = makeCreature('cast-bear', 'Forest Bear', ['Bear'], mana({ G: 1 }), ['G'], 2, 2);
 
     let s = makeMainPhaseState([matchingElf, nonMatchingBear], [elfCommander], [pathOfAncestry]);
@@ -766,9 +786,7 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     expect(withMana.players[0].pool.commanderTypeScryMana?.length).toBe(1);
 
     // Case 1: Cast matching Elf -> pushes scry 1 trigger on top of stack!
-    const castElf = legalActions(withMana).find(
-      (a) => a.type === 'castSpell' && a.oid === elfOid,
-    )!;
+    const castElf = legalActions(withMana).find((a) => a.type === 'castSpell' && a.oid === elfOid)!;
     const afterElfCast = reduce(withMana, castElf).state;
     expect(afterElfCast.stack.length).toBe(2);
     expect(afterElfCast.stack.at(-1)?.commanderTypeScryCount).toBe(1);
@@ -776,9 +794,7 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     expect(scrying.turn.awaiting).toBe('scry');
 
     // Case 2: Cast non-matching Bear -> consumes mana, NO scry trigger!
-    const castBear = legalActions(withMana).find(
-      (a) => a.type === 'castSpell' && a.oid === bearOid,
-    )!;
+    const castBear = legalActions(withMana).find((a) => a.type === 'castSpell' && a.oid === bearOid)!;
     const afterBearCast = reduce(withMana, castBear).state;
     expect(afterBearCast.stack.length).toBe(1);
     expect(afterBearCast.players[0].pool.commanderTypeScryMana).toBeUndefined();
@@ -802,7 +818,11 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
     }) as LandCard;
 
     // 2 total lands -> fetched basic stays tapped
-    let s = makeMainPhaseState([], [basicLand('lib-plains', 'Plains')], [fabledPassage, basicLand('b1', 'Forest')]);
+    let s = makeMainPhaseState(
+      [],
+      [basicLand('lib-plains', 'Plains')],
+      [fabledPassage, basicLand('b1', 'Forest')],
+    );
     let fpOid = s.battlefield.find((oid) => getObject(s, oid).card.id === 'fabled-passage')!;
     let act = legalActions(s).find((a) => a.type === 'activateAbility' && a.oid === fpOid)!;
     s = passBoth(reduce(s, act).state);
@@ -836,7 +856,11 @@ describe('pareto 23d kernel: ETB tapped conditions, Surveil, mana production, an
           kind: 'triggered',
           condition: 'selfEnters',
           effects: [
-            { kind: 'searchBasicSubtypesTappedGainLife', landTypes: ['Mountain', 'Forest', 'Plains'], life: 1 },
+            {
+              kind: 'searchBasicSubtypesTappedGainLife',
+              landTypes: ['Mountain', 'Forest', 'Plains'],
+              life: 1,
+            },
           ],
         },
       ],

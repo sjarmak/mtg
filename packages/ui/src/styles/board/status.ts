@@ -105,6 +105,7 @@ export const STATUS_CSS = `
   gap: 1px var(--mtg-space-2); width: 100%;
 }
 .mtg-pod__chip { display: flex; align-items: baseline; gap: var(--mtg-space-1); min-width: 0; }
+.mtg-pod__chip-icon { display: none; width: 12px; height: 12px; flex: none; }
 .mtg-pod__chip + .mtg-pod__chip::before {
   content: '\\B7'; color: var(--mtg-line-strong);
 }
@@ -119,6 +120,16 @@ export const STATUS_CSS = `
   font-size: var(--mtg-text-xs); text-transform: capitalize; color: var(--mtg-ink-faint); line-height: 1.3;
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.mtg-pod__vitals {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+}
+.mtg-pod__life-label {
+  ${MICRO_LABEL}
+  font-size: 0.5625rem;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: var(--mtg-ink-faint);
+}
 .mtg-pod__life {
   font-family: var(--mtg-font-mono); font-size: var(--mtg-text-xl); font-weight: 700;
   font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1;
@@ -129,5 +140,10 @@ export const STATUS_CSS = `
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mtg-pod__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--mtg-space-1); }
-.mtg-pod .mtg-status__mana { flex-wrap: wrap; justify-content: center; }
+.mtg-pod .mtg-status__mana {
+  flex-wrap: wrap; justify-content: center;
+  width: 100%;
+  padding-block-start: 3px;
+  border-block-start: 1px solid var(--mtg-line);
+}
 `;

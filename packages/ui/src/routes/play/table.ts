@@ -183,6 +183,7 @@ export interface TableInput {
    * `../../board/StackZone.ts` states why a second door is not a second list.
    */
   readonly onResolve: (() => void) | null;
+  readonly decisionRevision?: string | number | undefined;
 }
 
 export function playTable(input: TableInput): ReactElement {
@@ -545,6 +546,7 @@ export function playTable(input: TableInput): ReactElement {
             : {}),
           pickerFor: selection.pickerFor,
           ...(aiming || selection.avatarDrop === undefined ? {} : { avatarDrop: selection.avatarDrop }),
+          ...(input.decisionRevision === undefined ? {} : { decisionRevision: input.decisionRevision }),
         };
   // The commander answers to the same three gestures as a held card, and for
   // the same reason: a cast from the command zone is a cast (`CR 903.8`), and
@@ -834,6 +836,9 @@ export function playTable(input: TableInput): ReactElement {
       ? {}
       : { graveyard: wireZoneBrowser(position.opponent.graveyard) }),
     ...(position.opponent.exile === undefined ? {} : { exile: wireZoneBrowser(position.opponent.exile) }),
+    ...(position.opponent.revealedCards === undefined
+      ? {}
+      : { revealedCards: { ...position.opponent.revealedCards, ...pointing } }),
   };
   const pod = position.pod;
   return createElement(Board, {
@@ -849,7 +854,13 @@ export function playTable(input: TableInput): ReactElement {
             rail: { ...pod.rail, seats: pod.rail.seats.map(railRow) },
             others: pod.others.map((one) => ({
               ...one,
-              side: { ...one.side, battlefield: { ...wireOpponent(one.side.battlefield), ...pointing } },
+              side: {
+                ...one.side,
+                battlefield: { ...wireOpponent(one.side.battlefield), ...pointing },
+                ...(one.side.revealedCards === undefined
+                  ? {}
+                  : { revealedCards: { ...one.side.revealedCards, ...pointing } }),
+              },
             })),
           },
         }),

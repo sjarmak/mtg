@@ -7,6 +7,7 @@ export const BROWSER_CSS = `
 }
 button.mtg-browser__head { cursor: pointer; }
 button.mtg-browser__head:hover .mtg-zone__label { color: var(--mtg-ink); }
+.mtg-browser__head > .mtg-zone__count[data-zero='true'] { display: none; }
 .mtg-browser__newest {
   margin-left: auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

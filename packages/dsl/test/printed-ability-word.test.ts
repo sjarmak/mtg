@@ -123,9 +123,7 @@ describe('a printed ability word on a self static', () => {
 
   it('stays out of the generator-facing static schema', () => {
     const modification = { kind: 'statBonus', power: 2, toughness: 1 };
-    expect(ModelAbilitySchema.safeParse({ kind: 'static', scope: 'self', modification }).success).toBe(
-      true,
-    );
+    expect(ModelAbilitySchema.safeParse({ kind: 'static', scope: 'self', modification }).success).toBe(true);
     expect(
       ModelAbilitySchema.safeParse({
         kind: 'static',

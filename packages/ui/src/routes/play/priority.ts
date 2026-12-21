@@ -72,13 +72,16 @@ import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import type { SeatId } from '@mtg/engine';
 import type { YieldBoundary } from '@mtg/kernel';
-import { seatVerb } from '../../seat';
+import { triggerHaptic } from '../../haptics';
+import { seatPossessiveLeading, seatVerb } from '../../seat';
 import { FLOATING_MANA_LABEL } from './floating-mana';
 import type { PassStopLabel } from './pass-stop';
 import { LAND_DROP_LABEL } from './land-drop';
 import { passButton } from './pass';
 import { undoButton } from './undo';
 
+/** The 1-tap turn-yield control beside Pass. */
+export const PASS_TURN_LABEL = 'Pass turn';
 /** The accessible name of the block, which is how every test finds it. */
 export const PRIORITY_LABEL = 'Priority';
 
@@ -219,6 +222,17 @@ export interface PriorityFootInput {
   readonly manaNote?: string | null;
   /** Where the press will stop (`./pass-stop.ts`), or null for plain `Pass`. */
   readonly passStop?: PassStopLabel | null;
+  /** `GameState.turn.active`: whose turn it is, for the reserved dock. */
+  readonly activeSeat?: SeatId | null;
+  /** Opponent seat name when waiting / deciding asynchronously. */
+  readonly awaitingName?: string | null;
+  /** Top object currently on the stack, for responding-to clarity. */
+  readonly stackTop?: {
+    readonly name: string;
+    readonly targetLabel?: string | null;
+  } | null;
+  /** Short action headline when a non-priority prompt is active. */
+  readonly actionHeadline?: string | null;
 }
 
 /**
@@ -240,23 +254,76 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
   const continueNote = input.onContinue === undefined ? null : (input.continueNote ?? null);
   const who = priorityHolderText(holder, names);
   const depth = stackDepthText(stackDepth);
+  const awaitingName = input.awaitingName?.trim() ?? '';
+  const awaiting = awaitingName.length > 0;
+  const activeSeat = input.activeSeat ?? null;
+  const turnText =
+    activeSeat === null
+      ? null
+      : `${seatPossessiveLeading(names[activeSeat] ?? `Seat ${String(activeSeat + 1)}`)} turn`;
+  const actionHeadline = input.actionHeadline?.trim() ?? '';
+  const stateText = awaiting
+    ? `${awaitingName} thinking`
+    : actionHeadline.length > 0
+      ? actionHeadline
+      : holder === null
+        ? null
+        : `${seatPossessiveLeading(names[holder] ?? `Seat ${String(holder + 1)}`)} priority`;
+  const topTarget = input.stackTop?.targetLabel?.trim() ?? '';
+  const respondingText =
+    stackDepth > 0 && input.stackTop !== undefined && input.stackTop !== null
+      ? topTarget.length > 0
+        ? `Responding to ${input.stackTop.name} ${topTarget}`
+        : `Responding to ${input.stackTop.name}`
+      : null;
+  const hasNotes = input.askCollapsed !== true && (overYourOwn || manaNote !== null || continueNote !== null);
   return createElement(
     'div',
     { className: 'mtg-priority', role: 'group', 'aria-label': PRIORITY_LABEL },
-    // The one clause the ask column above cannot give: that the object on top of
-    // the stack is the asked seat's own, so the window is theirs to spend.
-    overYourOwn && input.askCollapsed !== true
-      ? createElement('p', { className: 'mtg-priority__own' }, HELD_OVER_YOUR_OWN)
-      : null,
-    // Above the button rather than below it, alongside the other clause the ask
-    // column cannot give, so a player reading down the column meets it before
-    // reaching the control it is about.
-    manaNote !== null && input.askCollapsed !== true
-      ? createElement('p', { className: 'mtg-priority__mana' }, manaNote)
-      : null,
-    continueNote !== null && input.askCollapsed !== true
-      ? createElement('p', { className: 'mtg-priority__pause-note', 'data-read-pause': true }, continueNote)
-      : null,
+    createElement(
+      'div',
+      {
+        className: 'mtg-priority__dock',
+        ...(turnText === null && stateText === null && respondingText === null
+          ? { 'data-empty': 'true' }
+          : {}),
+      },
+      turnText === null ? null : createElement('span', { className: 'mtg-priority__turn' }, turnText),
+      stateText === null
+        ? null
+        : createElement(
+            'span',
+            {
+              className: 'mtg-priority__state',
+              ...(awaiting ? { 'data-thinking': 'true' } : {}),
+            },
+            stateText,
+          ),
+      respondingText === null
+        ? null
+        : createElement('span', { className: 'mtg-priority__responding' }, respondingText),
+    ),
+    createElement(
+      'div',
+      {
+        className: 'mtg-priority__note-slot',
+        ...(hasNotes ? {} : { 'data-empty': 'true' }),
+      },
+      // The one clause the ask column above cannot give: that the object on top of
+      // the stack is the asked seat's own, so the window is theirs to spend.
+      overYourOwn && input.askCollapsed !== true
+        ? createElement('p', { className: 'mtg-priority__own' }, HELD_OVER_YOUR_OWN)
+        : null,
+      // Above the button rather than below it, alongside the other clause the ask
+      // column cannot give, so a player reading down the column meets it before
+      // reaching the control it is about.
+      manaNote !== null && input.askCollapsed !== true
+        ? createElement('p', { className: 'mtg-priority__mana' }, manaNote)
+        : null,
+      continueNote !== null && input.askCollapsed !== true
+        ? createElement('p', { className: 'mtg-priority__pause-note', 'data-read-pause': true }, continueNote)
+        : null,
+    ),
     passButton({
       at: passAt,
       landDrop: landNote !== null,
@@ -268,6 +335,22 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
       canYield: input.canYield ?? false,
       onYield: input.onYield,
     }),
+    input.onYield === undefined
+      ? null
+      : createElement(
+          'button',
+          {
+            type: 'button',
+            className: 'mtg-btn mtg-play__pass-turn',
+            disabled: !(input.canYield ?? false) || input.onContinue !== undefined,
+            title: 'Yield to end of turn',
+            onClick: (): void => {
+              triggerHaptic('light');
+              input.onYield?.('endOfTurn');
+            },
+          },
+          PASS_TURN_LABEL,
+        ),
     input.onUndo === undefined ? null : undoButton({ canUndo: input.canUndo ?? false, onUndo: input.onUndo }),
     // Always rendered: a live region has to be in the document before its text
     // changes or the change is silent.
@@ -279,7 +362,7 @@ export function priorityFoot(input: PriorityFootInput): ReactElement {
         'aria-live': 'polite',
         'aria-label': PRIORITY_STATUS_LABEL,
       },
-      `${who}, ${depth}${overYourOwn ? `, ${HELD_OVER_YOUR_OWN}` : ''}. ${input.stepText}.`,
+      `${awaiting ? `${awaitingName} thinking` : who}, ${depth}${overYourOwn ? `, ${HELD_OVER_YOUR_OWN}` : ''}. ${input.stepText}.`,
     ),
     // A fifth region would be a fifth channel, and this file already argues that
     // three unnamed ones are one. So the land note gets a region of its own and

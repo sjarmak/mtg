@@ -25,9 +25,7 @@ export const removeCountersFamily = [
             ? 'a counter'
             : `${String(effect.count)} counters`
           : counterPhrase(effect.counter!, effect.count);
-      return `Remove ${counterText} from ${
-        effect.printedPronoun === 'it' ? 'it' : ctx.who(effect.target)
-      }.`;
+      return `Remove ${counterText} from ${effect.printedPronoun === 'it' ? 'it' : ctx.who(effect.target)}.`;
     },
     rules: {
       generatableTargets: [],

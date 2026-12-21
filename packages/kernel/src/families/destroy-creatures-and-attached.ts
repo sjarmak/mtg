@@ -9,18 +9,13 @@ export const destroyCreaturesAndAttachedExecution = {
     recheck: 'untargeted',
     apply: (_effect, ctx) => {
       const state = ctx.trace.state;
-      const creatures = new Set(
-        state.battlefield.filter((oid) => hasCardType(state, oid, 'creature')),
-      );
+      const creatures = new Set(state.battlefield.filter((oid) => hasCardType(state, oid, 'creature')));
       const attached = state.battlefield.filter((oid) => {
         const host = tryObject(state, oid)?.attachedTo;
         return host !== undefined && creatures.has(host);
       });
       const toDestroy = [...creatures, ...attached];
-      return toDestroy.reduce(
-        (current, oid) => destroyPermanent(current, oid, 'destroyEffect'),
-        ctx.trace,
-      );
+      return toDestroy.reduce((current, oid) => destroyPermanent(current, oid, 'destroyEffect'), ctx.trace);
     },
   },
 } satisfies { readonly destroyAllCreaturesAndAttached: EffectExecution<'destroyAllCreaturesAndAttached'> };

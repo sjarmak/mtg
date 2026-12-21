@@ -22,7 +22,15 @@ function maker(name: string, power: number, toughness: number): Card {
     {
       kind: 'createToken',
       count: 1,
-      token: { name: 'Probe Token', power, toughness, colors: ['R'], subtypes: ['Soldier'], keywords: [], abilities: [] },
+      token: {
+        name: 'Probe Token',
+        power,
+        toughness,
+        colors: ['R'],
+        subtypes: ['Soldier'],
+        keywords: [],
+        abilities: [],
+      },
     },
   ]);
 }
@@ -35,7 +43,12 @@ function counters(state: GameState, oid: ObjectId): number {
   return lookupObject(state.objects, oid)?.counters?.plusOnePlusOne ?? 0;
 }
 
-function setup(entering: Card, caster: PlayerId, evolvers: readonly Card[], extraHand: readonly Card[] = []): ReduceResult {
+function setup(
+  entering: Card,
+  caster: PlayerId,
+  evolvers: readonly Card[],
+  extraHand: readonly Card[] = [],
+): ReduceResult {
   return scenario({
     active: caster,
     step: 'precombatMain',
@@ -110,7 +123,10 @@ describe('Evolve (CR 702.100a)', () => {
   it('puts no counter if the evolving creature left the battlefield before the trigger resolved (CR 702.100a)', () => {
     const start = setup(maker('Maker', 5, 5), 0, [evolver('Evolver', 2, 2)], [BOUNCE]);
     const cast = castFirst(start, 0);
-    const resolvedSpell = apply(apply(cast, { type: 'passPriority', player: 0 }), { type: 'passPriority', player: 1 });
+    const resolvedSpell = apply(apply(cast, { type: 'passPriority', player: 0 }), {
+      type: 'passPriority',
+      player: 1,
+    });
     const evolverOid = oidOf(resolvedSpell.state, 'Evolver');
     expect(resolvedSpell.state.stack).toHaveLength(1);
     const responder = pendingDecision(resolvedSpell.state)?.player;

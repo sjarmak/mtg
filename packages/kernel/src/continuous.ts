@@ -387,6 +387,8 @@ export interface TextChangeEffect extends EffectCommon {
   readonly layer: '3';
   readonly fromSubtype: string;
   readonly toSubtype: string;
+  readonly fromColor?: Color;
+  readonly toColor?: Color;
 }
 
 /** Layer 4 (CR 613.1d): card types, subtypes and supertypes. */

@@ -119,7 +119,10 @@ export const EFFECT_CAPABILITIES = {
   putOnLibrary: { harmfulness: 'harmful', targetScoring: 'bounce' },
   exileGraveyard: { harmfulness: 'targetedGraveyard', targetScoring: 'graveyardExile' },
   shuffleGraveyardIntoLibrary: { harmfulness: 'beneficial', targetScoring: 'zero' },
-  shuffleTargetCardsFromGraveyardIntoLibrary: { harmfulness: 'targetedGraveyard', targetScoring: 'graveyardExile' },
+  shuffleTargetCardsFromGraveyardIntoLibrary: {
+    harmfulness: 'targetedGraveyard',
+    targetScoring: 'graveyardExile',
+  },
   searchLibrary: { harmfulness: 'beneficial', targetScoring: 'libraryDig' },
   discardCards: { harmfulness: 'harmful', targetScoring: 'discard' },
   chooseDiscard: { harmfulness: 'harmful', targetScoring: 'chooseDiscard' },

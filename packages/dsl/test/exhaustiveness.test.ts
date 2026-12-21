@@ -1558,6 +1558,25 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   pareto39cModalPermanentAndTrigger: false,
   pareto39cEquipmentAction: false,
   pareto39cEquipmentStaticRule: false,
+  pareto40aTriggerCombatAndCounters: false,
+  pareto40aTriggerCastAndFlow: false,
+  pareto40bActivatedAndBoardControl: false,
+  pareto40bTokenAndSpecialActions: false,
+  pareto40cStaticAndReplacement: false,
+  pareto40cSpellAndTriggerActions: false,
+  pareto41bActivatedAction: false,
+  pareto41bManaAction: false,
+  pareto41bTokenAndSpellAction: false,
+  pareto41aTriggerAttackAndCombat: false,
+  pareto41aTriggerCastAndFlow: false,
+  wave21ArtifactAndImprintAction: false,
+  pareto42KeywordAndBoardAction: false,
+  pareto42SpellAndRemovalAction: false,
+  pareto42CreatureAndTriggerAction: false,
+  pareto43dCounterActivation: false,
+  pareto43dSacrificeAndScaledActivation: false,
+  pareto43dPermanentAndCombatActivation: false,
+  pareto43dTokenAndSagaAction: false,
   addActivatedMana: false,
   backupTargetCreature: false,
   kickedDualEntryBonus: false,
@@ -1670,6 +1689,15 @@ const EFFECT_IS_TARGETED: Record<AnyEffectKind, boolean> = {
   pareto37dClassicRemovalAndBounce: false,
   pareto37dClassicControlAndTutor: false,
   pareto37dClassicPermanentRules: false,
+  wave21CommanderAction: false,
+  wave22CommanderAction: false,
+  wave22LegacyAction: false,
+  pareto43bCommanderWave4Action: false,
+  pareto43aDgmLegacyAction: false,
+  pareto43cTriggerAttackAction: false,
+  pareto43cTriggerCastAction: false,
+  pareto43cTriggerEntersAndDies: false,
+  pareto43cTriggerInteractionAndState: false,
 };
 
 function describeCard(card: Card): string {
@@ -5326,8 +5354,68 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'pareto39cModalPermanentAndTrigger', mode: 'dauthiVoidwalkerReplacement' },
       { kind: 'pareto39cEquipmentAction', mode: 'swordOfParunsTapOrUntapHost' },
       { kind: 'pareto39cEquipmentStaticRule', mode: 'swordOfParunsTappedUntappedLord' },
+      { kind: 'pareto40aTriggerCombatAndCounters', mode: 'untapAllCreatures' },
+      { kind: 'pareto40aTriggerCastAndFlow', mode: 'castManifestTopCard' },
+      { kind: 'pareto40bActivatedAndBoardControl', mode: 'putNamedCounterOnSelf' },
+      { kind: 'pareto40bTokenAndSpecialActions', mode: 'lazotepQuarryEternalizeDesert' },
+      { kind: 'pareto40cStaticAndReplacement', mode: 'deathsShadowMinusLife' },
+      { kind: 'pareto40cSpellAndTriggerActions', mode: 'revealUntilNonlandPutAllInHand' },
+      { kind: 'pareto41bActivatedAction', mode: 'bloodQuillDrawAndLoseLife' },
+      { kind: 'pareto41bManaAction', mode: 'faeburrowAddMana' },
+      { kind: 'pareto41bTokenAndSpellAction', mode: 'thunderheadsWeirdToken' },
+      { kind: 'pareto41aTriggerAttackAndCombat', mode: 'eachPlayerRadCounters' },
+      { kind: 'pareto41aTriggerCastAndFlow', mode: 'exileTopCardFaceDown' },
+      {
+        kind: 'wave21CommanderAction',
+        mode: 'drawXThenDiscardUnlessSacrifice',
+        target: { kind: 'noTarget' },
+      },
+      { kind: 'wave21ArtifactAndImprintAction', mode: 'scrollRack', target: { kind: 'noTarget' } },
+      { kind: 'pareto42KeywordAndBoardAction', mode: 'ravenousEnter' },
+      { kind: 'pareto42SpellAndRemovalAction', mode: 'destroyAllNonlandMvLeqX' },
+      { kind: 'pareto42CreatureAndTriggerAction', mode: 'veneratedLoxodonCounters' },
+      {
+        kind: 'wave22CommanderAction',
+        mode: 'forEachPlayerChooseGraveyardCreaturePutUnderYourControlWithDecayed',
+        target: { kind: 'noTarget' },
+      },
+      {
+        kind: 'wave22LegacyAction',
+        mode: 'exileTargetCreatureLinked',
+        target: { kind: 'targetCreature' },
+      },
     ];
-    const samples: Effect[] = [...firstSamples, ...secondSamples, ...thirdSamples, ...pareto39Samples];
+    const pareto43Samples: Effect[] = [
+      {
+        kind: 'pareto43bCommanderWave4Action',
+        mode: 'destroyAllArtifactsAndEnchantmentsPutCountersOnSelf',
+        target: { kind: 'noTarget' },
+      },
+      {
+        kind: 'pareto43aDgmLegacyAction',
+        mode: 'flipCoinsExtraTurns',
+        count: 5,
+        target: { kind: 'noTarget' },
+      },
+      { kind: 'pareto43cTriggerAttackAction', mode: 'combatDamageDrawCard' },
+      { kind: 'pareto43cTriggerCastAction', mode: 'castDrawAndCounterOnSelf' },
+      { kind: 'pareto43cTriggerEntersAndDies', mode: 'diesDrawAndCounterOnSelf' },
+      { kind: 'pareto43cTriggerInteractionAndState', mode: 'lifeLossCounterAndDraw' },
+    ];
+    const pareto43dSamples: Effect[] = [
+      { kind: 'pareto43dCounterActivation', action: 'putCounterOnSelf', counter: 'charge' },
+      { kind: 'pareto43dSacrificeAndScaledActivation', action: 'eachOpponentLosesLife', amount: 2 },
+      { kind: 'pareto43dPermanentAndCombatActivation', action: 'untapAllForestsAndGreenCreatures' },
+      { kind: 'pareto43dTokenAndSagaAction', action: 'createCustomToken', count: 1 },
+    ];
+    const samples: Effect[] = [
+      ...firstSamples,
+      ...secondSamples,
+      ...thirdSamples,
+      ...pareto39Samples,
+      ...pareto43Samples,
+      ...pareto43dSamples,
+    ];
     expect(samples.map((e) => e.kind).sort()).toEqual([...ALL_EFFECT_KINDS].sort());
   });
 
@@ -5553,6 +5641,17 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'preventDamageFromBlockedCreatures' },
       { kind: 'redirectAllDamageFromControllerToSelf' },
       { kind: 'exileNoncastNontokenCreatures' },
+      { kind: 'dynamicSelfStatBonus', basis: 'minusControllerLife' },
+      {
+        kind: 'animateSelfDuringYourTurn',
+        power: 4,
+        toughness: 4,
+        subtypes: ['Human', 'Soldier'],
+        keywords: ['indestructible'],
+        stillPlaneswalker: true,
+      },
+      { kind: 'preventAllDamageToSelfDuringYourTurn' },
+      { kind: 'copyLinkedExileCreatureStatsAndTypesKeepingSubtype', subtype: 'Shapeshifter' },
     ];
     expect(samples.map((modification) => modification.kind).sort()).toEqual(
       [...STATIC_MODIFICATION_KINDS].sort(),
@@ -5643,6 +5742,8 @@ describe('vocabulary exhaustiveness', () => {
       { kind: 'madness', cost: mana({ B: 1 }) },
       { kind: 'disturb', cost: mana({ generic: 1, W: 1 }) },
       { kind: 'saddle', power: 2 },
+      { kind: 'dash', cost: mana({ generic: 1, R: 1 }) },
+      { kind: 'mutate', cost: mana({ generic: 3, G: 1 }) },
     ];
     expect(samples.map((ability) => ability.kind).sort()).toEqual([...KEYWORD_ABILITY_KINDS].sort());
 

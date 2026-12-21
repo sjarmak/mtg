@@ -17,7 +17,12 @@ function apnapPlayers(active: PlayerId): readonly PlayerId[] {
 }
 
 function permanentTargetOid(target: unknown): ObjectId | null {
-  return typeof target === 'object' && target !== null && 'kind' in target && target.kind === 'permanent' && 'oid' in target && typeof target.oid === 'string'
+  return typeof target === 'object' &&
+    target !== null &&
+    'kind' in target &&
+    target.kind === 'permanent' &&
+    'oid' in target &&
+    typeof target.oid === 'string'
     ? target.oid
     : null;
 }

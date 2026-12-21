@@ -87,8 +87,16 @@ import {
 } from './DraftPool';
 import type { PickDestination } from './pick-split';
 import type { PositionArt } from '../play/position';
-import { FORMAT_STRENGTH_LABEL, formatStrengthCue, POOL_FIT_LABEL, poolFitCue } from './pick-cues';
-import type { PoolFitCue } from './pick-cues';
+import { resolveCardArt } from '../../lab/art-manifest';
+import {
+  FORMAT_STRENGTH_LABEL,
+  formatStrengthCue,
+  PICK_RECOMMENDATION_LABEL,
+  pickRecommendationCue,
+  POOL_FIT_LABEL,
+  poolFitCue,
+} from './pick-cues';
+import type { PickRecommendationCue, PoolFitCandidate, PoolFitCue } from './pick-cues';
 import { buildDslSetGuide } from './set-guide';
 import type { SetGuideData } from './set-guide';
 import { SetGuideSheet } from './SetGuideSheet';
@@ -109,6 +117,8 @@ export interface DraftCardPresentation<CardType> {
       readonly size: 'board' | 'compact' | 'full';
       readonly selected?: boolean;
       readonly autoFocus?: boolean;
+      /** Whether this copy came off a foil sheet, omitted when unmeasured. */
+      readonly foil?: boolean;
       /** Which printed face to draw; absent means the front. */
       readonly faceIndex?: number;
       readonly onSelect?: () => void;
@@ -172,9 +182,12 @@ interface DraftPackContent<CardType> {
     readonly pickNumber: number;
     readonly packSize: number;
     readonly cards: readonly CardType[];
+    readonly foils?: readonly boolean[] | null;
   };
   /** Everything this seat has taken so far, in pick order. */
   readonly pool: readonly CardType[];
+  /** Parallel to `pool`: whether each picked copy is foil, or `null` when unmeasured. */
+  readonly poolFoils?: readonly boolean[] | null;
   readonly presentation: DraftCardPresentation<CardType>;
   /**
    * Names this draft for the deck and sideboard split (`./pick-split.ts`), so
@@ -193,7 +206,7 @@ interface DraftPackContent<CardType> {
 }
 
 interface LocalPackControls<CardType> {
-  readonly onPick: (card: CardType) => void;
+  readonly onPick: (card: CardType, index: number) => void;
   readonly onNewDraft: () => void;
   readonly onBack?: () => void;
   readonly stripMeta?: DraftStripMeta;
@@ -407,10 +420,12 @@ function ratingLine(rating: DraftCardRating | null): ReactElement {
 function pickCuesPanel(options: {
   readonly rating: DraftCardRating | null | undefined;
   readonly fit: PoolFitCue | null;
+  readonly recommendation?: PickRecommendationCue | null;
 }): ReactElement | null {
   const showStrength = options.rating !== undefined;
   const showFit = options.fit !== null;
-  if (!showStrength && !showFit) return null;
+  const rec = options.recommendation ?? null;
+  if (!showStrength && !showFit && rec === null) return null;
   return createElement(
     'div',
     { className: 'mtg-draft__cue-panel', 'aria-label': 'Pick cues' },
@@ -434,6 +449,20 @@ function pickCuesPanel(options: {
           createElement('p', { className: 'mtg-draft__cue-reason' }, options.fit.reason),
         )
       : null,
+    rec === null
+      ? null
+      : createElement(
+          'div',
+          { className: 'mtg-draft__cue-row', 'data-cue': 'rec' },
+          createElement(
+            'span',
+            { className: 'mtg-draft__cue-label' },
+            rec.score === null
+              ? `${PICK_RECOMMENDATION_LABEL}: Unranked`
+              : `${PICK_RECOMMENDATION_LABEL}: ${rec.score.toFixed(1)}/5`,
+          ),
+          createElement('p', { className: 'mtg-draft__cue-reason' }, rec.reason),
+        ),
   );
 }
 
@@ -496,7 +525,7 @@ export function dslPresentation(
     inspectableOf: (card) => ({
       key: card.id,
       card,
-      art: artFor?.(card) ?? null,
+      art: resolveCardArt(artFor, card),
     }),
     ...(ratingOf === undefined ? {} : { ratingOf }),
     renderFace: (card, options) =>
@@ -507,6 +536,7 @@ export function dslPresentation(
         art: artFor?.(card) ?? null,
         ...(options.selected === undefined ? {} : { selected: options.selected }),
         ...(options.autoFocus === undefined ? {} : { autoFocus: options.autoFocus }),
+        ...(options.foil === undefined ? {} : { foil: options.foil }),
         ...(options.onSelect === undefined ? {} : { onSelect: options.onSelect }),
         ...(options.onActivate === undefined ? {} : { onActivate: (): void => options.onActivate?.() }),
         ...(options.onMenu === undefined ? {} : { onMenu: (): void => options.onMenu?.() }),
@@ -563,6 +593,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   const { presentation } = props;
   const ratingOf = presentation.ratingOf;
   const hasRatingSource = ratingOf !== undefined;
+  const ratingMode = ratingsSwitch.mode;
   const ratingsEnabled = ratingsSwitch.enabled;
   const poolGroupingOffered = useMemo(
     () =>
@@ -626,18 +657,17 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
   const pickBar = useStoredCollapse(PICK_BAR_KEY, false);
   const viewer = useCollapsePreference(VIEWER_COLLAPSE_KEY, COARSE_POINTER_QUERY);
   const touch = useCoarsePointer();
-  const ratingsSwitchFallback = ratingsSwitch;
   const ratingSource =
-    ratingOf === undefined || !ratingsSwitchFallback.enabled
+    ratingOf === undefined || !ratingsEnabled
       ? null
       : props.next.cards.reduce<string | null>(
           (found, card) => found ?? ratingOf(card)?.source ?? null,
           null,
         );
   const effectiveSort: PackSortMode =
-    packSort.stored ?? (hasRatingSource && ratingsSwitch.enabled ? 'rating' : 'rarity');
+    packSort.stored ?? (hasRatingSource && ratingsEnabled ? 'rating' : 'rarity');
   const activeSortMode: PackSortMode =
-    effectiveSort === 'rating' && (!hasRatingSource || !ratingsSwitch.enabled) ? 'rarity' : effectiveSort;
+    effectiveSort === 'rating' && (!hasRatingSource || !ratingsEnabled) ? 'rarity' : effectiveSort;
 
   const taken = props.draft.picks.length;
   const remote = 'remote' in props ? props.remote : undefined;
@@ -662,7 +692,32 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
     () => props.pool.map((card) => presentation.groupingFactsOf(card)),
     [props.pool, presentation],
   );
-  const fitFor = (card: CardType): PoolFitCue => poolFitCue(presentation.groupingFactsOf(card), poolFacts);
+  const candidateFactsFor = (card: CardType): PoolFitCandidate => ({
+    ...presentation.groupingFactsOf(card),
+    manaCost: presentation.stripFactsOf(card, presentation.keyOf(card)).manaCost,
+  });
+  const fitFor = (card: CardType): PoolFitCue => poolFitCue(candidateFactsFor(card), poolFacts);
+  const recFor = (card: CardType, rating: DraftCardRating | null): PickRecommendationCue =>
+    pickRecommendationCue(rating, candidateFactsFor(card), poolFacts);
+  const cuesPanelFor = (card: CardType, isPackCard: boolean): ReactElement | null => {
+    const rating = ratingOf === undefined || !ratingsEnabled ? undefined : ratingOf(card);
+    const fit = isPackCard ? fitFor(card) : null;
+    const recommendation =
+      ratingMode === 'recs' && isPackCard && rating !== undefined ? recFor(card, rating) : null;
+    return pickCuesPanel({ rating, fit, recommendation });
+  };
+  const orderPackCards = (): readonly { readonly card: CardType; readonly index: number }[] => {
+    if (ratingMode === 'recs' && activeSortMode === 'rating' && ratingOf !== undefined) {
+      return orderPackBy(props.next.cards, 'rating', {
+        rarityOf: (card) => presentation.groupingFactsOf(card).rarity,
+        ratingOf: (card) => recFor(card, ratingOf(card)).score,
+      });
+    }
+    return presentation.orderPack(props.next.cards, {
+      ratingsShown: ratingsEnabled,
+      sortMode: activeSortMode,
+    });
+  };
   const activeGuide =
     guideOpen && props.setGuide !== undefined
       ? typeof props.setGuide === 'function'
@@ -671,6 +726,15 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       : null;
   const reading = drafted ?? chosen ?? hovered;
   const readingIsPackCard = drafted === null && reading !== null;
+  const readingPackIndex = drafted !== null ? null : (chosenIndex ?? hoveredIndex);
+  const readingFoil =
+    drafted !== null && poolIndex !== null
+      ? props.poolFoils == null
+        ? undefined
+        : (props.poolFoils[poolIndex] ?? false)
+      : readingPackIndex !== null && props.next.foils != null
+        ? (props.next.foils[readingPackIndex] ?? false)
+        : undefined;
   const readingFaces = reading === null ? [] : (presentation.facesOf?.(reading) ?? []);
   const turnedIndex =
     reading !== null &&
@@ -692,7 +756,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       return;
     }
     place(card, into);
-    props.onPick(card);
+    props.onPick(card, index);
   };
   const move = (index: number): void => {
     const card = props.pool[index];
@@ -743,12 +807,9 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                       key: presentation.keyOf(reading),
                       size: 'full',
                       faceIndex: turnedIndex,
+                      ...(readingFoil === undefined ? {} : { foil: readingFoil }),
                     }),
-                    pickCuesPanel({
-                      rating:
-                        ratingOf === undefined || !ratingsSwitch.enabled ? undefined : ratingOf(reading),
-                      fit: readingIsPackCard ? fitFor(reading) : null,
-                    }),
+                    cuesPanelFor(reading, readingIsPackCard),
                     createElement(FaceFlip, {
                       cardName: presentation.nameOf(reading),
                       faces: readingFaces,
@@ -783,10 +844,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
     packKey: `${String(taken)}/${String(props.next.round)}/${String(props.next.pickNumber)}`,
     packSize: props.next.cards.length,
     onExpire: (): void => {
-      const first = presentation.orderPack(props.next.cards, {
-        ratingsShown: ratingsSwitch.enabled,
-        sortMode: activeSortMode,
-      })[0];
+      const first = orderPackCards()[0];
       const card = chosen ?? first?.card ?? null;
       if (card === null) return;
       setPoolIndex(null);
@@ -880,11 +938,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
       : createElement(
           Fragment,
           null,
-          pickCuesPanel({
-            rating:
-              ratingOf === undefined || !ratingsSwitch.enabled ? undefined : ratingOf(activeInspected.card),
-            fit: activeInspected.kind === 'pack' ? fitFor(activeInspected.card) : null,
-          }),
+          cuesPanelFor(activeInspected.card, activeInspected.kind === 'pack'),
           activeInspected.kind === 'pack'
             ? createElement(
                 'button',
@@ -909,12 +963,25 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 split.sideboard.has(activeInspected.index) ? MOVE_TO_DECK_LABEL : MOVE_TO_SIDEBOARD_LABEL,
               ),
         );
+  const inspectedFoil =
+    activeInspected === null
+      ? undefined
+      : activeInspected.kind === 'pack'
+        ? props.next.foils == null
+          ? undefined
+          : (props.next.foils[activeInspected.index] ?? false)
+        : props.poolFoils == null
+          ? undefined
+          : (props.poolFoils[activeInspected.index] ?? false);
   const fullViewOverlay =
     activeInspected === null
       ? null
       : presentation.inspectableOf !== undefined
         ? createElement(FullCardView, {
-            card: presentation.inspectableOf(activeInspected.card),
+            card: {
+              ...presentation.inspectableOf(activeInspected.card),
+              ...(inspectedFoil === undefined ? {} : { foil: inspectedFoil }),
+            },
             phone: touch,
             onClose: (): void => setInspected(null),
             controls: inspectedControls,
@@ -950,8 +1017,8 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
           surface,
           hasRatingSource,
           ratingSource,
-          ratingsEnabled: ratingsSwitch.enabled,
-          onToggleRatings: (): void => ratingsSwitch.setEnabled(!ratingsSwitch.enabled),
+          ratingMode,
+          onRatingModeChange: ratingsSwitch.setMode,
           sortMode: activeSortMode,
           onSortChange: packSort.setSort,
           onNewDraft: props.onNewDraft,
@@ -1012,70 +1079,85 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                 // card because that index is what a selection names. `./pack-order.ts`
                 // argues both; `ratingsSwitch` is what lets a route drop back to
                 // rarest-first without a second reading of `presentation.ratingOf`.
-                ...presentation
-                  .orderPack(props.next.cards, {
-                    ratingsShown: ratingsSwitch.enabled,
-                    sortMode: activeSortMode,
-                  })
-                  .map(({ card, index }, slot) => {
-                    const showStrength = ratingOf !== undefined && ratingsSwitch.enabled;
-                    const rating = showStrength ? ratingOf(card) : null;
-                    const strengthCue = showStrength ? formatStrengthCue(rating) : null;
-                    const fit = fitFor(card);
-                    return createElement(
-                      'div',
-                      {
-                        key: `${String(props.next.round)}/${String(props.next.pickNumber)}/${String(index)}/${presentation.keyOf(card)}`,
-                        className: 'mtg-draft__slot',
-                      },
-                      presentation.renderFace(card, {
-                        size: 'full',
-                        selected: index === chosenIndex,
-                        autoFocus: slot === 0 && (taken > 0 || remote !== undefined),
-                        onSelect: (): void => select(index),
-                        onActivate: (): void => commitPick(card, index),
-                        onMenu: (): void => {
-                          select(index);
-                          setInspected({ kind: 'pack', at: taken, index });
-                        },
-                        onHover: (isHovered: boolean): void => {
-                          if (isHovered) {
-                            setHover({ at: taken, index });
-                            return;
+                ...orderPackCards().map(({ card, index }, slot) => {
+                  const rating = ratingOf !== undefined && ratingsEnabled ? ratingOf(card) : null;
+                  const strengthCue =
+                    ratingMode === 'global' && ratingOf !== undefined ? formatStrengthCue(rating) : null;
+                  const recCue =
+                    ratingMode === 'recs' && ratingOf !== undefined ? recFor(card, rating) : null;
+                  const fit = recCue !== null ? recCue.fit : fitFor(card);
+                  const gradeBadge =
+                    recCue !== null
+                      ? {
+                          cue: 'rec' as const,
+                          tier: recCue.tier,
+                          title: `${PICK_RECOMMENDATION_LABEL}: ${recCue.reason}`,
+                          text: recCue.badge,
+                        }
+                      : strengthCue !== null
+                        ? {
+                            cue: 'strength' as const,
+                            tier: strengthCue.tier,
+                            title: `${FORMAT_STRENGTH_LABEL}: ${strengthCue.reason}`,
+                            text: strengthCue.badge,
                           }
-                          setHover((seen) =>
-                            seen !== null && seen.at === taken && seen.index === index ? null : seen,
-                          );
-                        },
-                      }),
+                        : null;
+                  const packFoil = props.next.foils == null ? undefined : (props.next.foils[index] ?? false);
+                  return createElement(
+                    'div',
+                    {
+                      key: `${String(props.next.round)}/${String(props.next.pickNumber)}/${String(index)}/${presentation.keyOf(card)}`,
+                      className: 'mtg-draft__slot',
+                    },
+                    presentation.renderFace(card, {
+                      size: 'full',
+                      selected: index === chosenIndex,
+                      autoFocus: slot === 0 && (taken > 0 || remote !== undefined),
+                      ...(packFoil === undefined ? {} : { foil: packFoil }),
+                      onSelect: (): void => select(index),
+                      onActivate: (): void => commitPick(card, index),
+                      onMenu: (): void => {
+                        select(index);
+                        setInspected({ kind: 'pack', at: taken, index });
+                      },
+                      onHover: (isHovered: boolean): void => {
+                        if (isHovered) {
+                          setHover({ at: taken, index });
+                          return;
+                        }
+                        setHover((seen) =>
+                          seen !== null && seen.at === taken && seen.index === index ? null : seen,
+                        );
+                      },
+                    }),
+                    createElement(
+                      'div',
+                      { className: 'mtg-draft__cues' },
+                      gradeBadge === null
+                        ? null
+                        : createElement(
+                            'span',
+                            {
+                              className: 'mtg-draft__grade',
+                              'data-cue': gradeBadge.cue,
+                              'data-tier': gradeBadge.tier,
+                              title: gradeBadge.title,
+                            },
+                            gradeBadge.text,
+                          ),
                       createElement(
-                        'div',
-                        { className: 'mtg-draft__cues' },
-                        strengthCue === null
-                          ? null
-                          : createElement(
-                              'span',
-                              {
-                                className: 'mtg-draft__grade',
-                                'data-cue': 'strength',
-                                'data-tier': strengthCue.tier,
-                                title: `${FORMAT_STRENGTH_LABEL}: ${strengthCue.reason}`,
-                              },
-                              strengthCue.badge,
-                            ),
-                        createElement(
-                          'span',
-                          {
-                            className: 'mtg-draft__fit',
-                            'data-cue': 'fit',
-                            'data-fit': fit.level,
-                            title: `${POOL_FIT_LABEL}: ${fit.reason}`,
-                          },
-                          fit.badge,
-                        ),
+                        'span',
+                        {
+                          className: 'mtg-draft__fit',
+                          'data-cue': 'fit',
+                          'data-fit': fit.level,
+                          title: `${POOL_FIT_LABEL}: ${fit.reason}`,
+                        },
+                        fit.badge,
                       ),
-                    );
-                  }),
+                    ),
+                  );
+                }),
               ),
         ),
         // The divider, drawn only when there is a pool to divide from: before
@@ -1164,6 +1246,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                               key: `pool/${String(index)}/${presentation.keyOf(card)}`,
                               size: 'full',
                               selected: poolIndex === index,
+                              ...(props.poolFoils == null ? {} : { foil: props.poolFoils[index] ?? false }),
                               onSelect: (): void => {
                                 setPoolIndex(index);
                                 setSection(CARD_SECTION);
@@ -1178,6 +1261,7 @@ export function DraftPackSurface<CardType>(props: DraftPackSurfaceProps<CardType
                         )
                       : poolColumns({
                           pool: props.pool,
+                          ...(props.poolFoils === undefined ? {} : { poolFoils: props.poolFoils }),
                           sideboard: split.sideboard,
                           onMove: (pick): void => move(pick.index),
                           onInspect: (pick): void => {

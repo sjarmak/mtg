@@ -18,6 +18,7 @@
  */
 import { createElement, Fragment } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { JHOIRA_AVATAR_NAME, MOMIR_AVATAR_NAME } from '@mtg/kernel';
 import { Card } from '../../card/Card';
 import type { CardArt } from '../../card/ArtSlot';
 import { castInspectLabel } from './cast-panel';
@@ -35,6 +36,8 @@ export const STEP_BACK_LABEL = 'Back a step';
 
 /** Drops the move. Nothing has reached the kernel. */
 export function stepCancelLabel(title: string): string {
+  if (title === MOMIR_AVATAR_NAME) return 'Cancel Momir';
+  if (title === JHOIRA_AVATAR_NAME) return 'Cancel Jhoira';
   return `Cancel ${title}`;
 }
 
@@ -190,6 +193,23 @@ function submitChoice(plan: StepPlan, option: StepOption, label: string): PlayCh
   };
 }
 
+function confirmLabel(plan: StepPlan, stage: Extract<StepStage, { readonly kind: 'confirm' }>): string {
+  if (stage.option.kind === 'playLand') return stage.option.label;
+  if (plan.options.some((option) => option.kind !== plan.options[0]?.kind)) {
+    if (stage.summary.length === 0) return stage.option.label;
+    switch (stage.option.kind) {
+      case 'activateAbility':
+        return `Activate ${plan.title}`;
+      case 'castSpell':
+      case 'beginCastSpell':
+        return `Cast ${plan.title}`;
+      default:
+        return stage.option.label;
+    }
+  }
+  return plan.verb;
+}
+
 function stageBody(plan: StepPlan, stage: StepStage, input: StepPanelInput): ReactNode {
   switch (stage.kind) {
     case 'ask':
@@ -203,15 +223,7 @@ function stageBody(plan: StepPlan, stage: StepStage, input: StepPanelInput): Rea
         createElement(
           'div',
           { className: 'mtg-picker__list' },
-          choiceButton(
-            submitChoice(
-              plan,
-              stage.option,
-              stage.option.kind === 'playLand' ? stage.option.label : plan.verb,
-            ),
-            input.onChoose,
-            true,
-          ),
+          choiceButton(submitChoice(plan, stage.option, confirmLabel(plan, stage)), input.onChoose, true),
         ),
       );
     case 'choose':

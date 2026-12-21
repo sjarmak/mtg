@@ -67,6 +67,7 @@ import {
   momirAvatarId,
   stonehewerAvatarId,
 } from './momir';
+import { quickEmblemNameFromSourceId } from './quick-emblems';
 import { publiclyIdentified, seatEvent, seatState } from './visibility';
 import { lookupObject } from './object-table';
 
@@ -290,7 +291,9 @@ function promptFor(decision: Decision): string {
     case 'entryOptionalCounter':
       return 'Enter with a counter';
     case 'entryPayLife':
-      return `Pay ${String(decision.life)} life or enter tapped`;
+      return decision.forcedTapped === true
+        ? `Enters tapped anyway — pay ${String(decision.life)} life?`
+        : `Pay ${String(decision.life)} life or enter tapped`;
     case 'entryRevealSubtype':
       return `Reveal a ${decision.subtype} card from your hand or enter tapped`;
     case 'entryLandSacrifice':
@@ -697,7 +700,9 @@ function describeAction(state: GameState, action: Action): string {
                                   ? 'madness cost'
                                   : action.castingCost === 'disturb'
                                     ? 'disturb cost'
-                                    : 'no mana payment'
+                                    : action.castingCost === 'mutate'
+                                      ? 'mutate cost'
+                                      : 'no mana payment'
         }`;
   switch (action.type) {
     case 'passPriority':
@@ -794,6 +799,14 @@ function describeAction(state: GameState, action: Action): string {
     case 'chooseEntryOptionalCounter':
       return action.accept ? `Enter ${named(action.oid)} with a +1/+1 counter` : 'Enter without a counter';
     case 'chooseEntryPayLife': {
+      const forcedTapped =
+        state.pendingEntryPayLifeChoice?.forcedTapped === true ||
+        state.pendingEntryPayLifeChoice?.entry.tapped === true;
+      if (forcedTapped) {
+        return action.pay
+          ? `Pay ${String(action.life)} life as ${named(action.oid)} enters (still enters tapped)`
+          : `Keep ${String(action.life)} life (${named(action.oid)} enters tapped)`;
+      }
       return action.pay
         ? `Pay ${String(action.life)} life as ${named(action.oid)} enters`
         : `Enter ${named(action.oid)} tapped`;
@@ -918,7 +931,16 @@ export function projectState(state: GameState, table: SessionSpec, visible: read
                   oid: String(entry.oid),
                   name: `Stonehewer (MV ≤ ${String(entry.stonehewer.manaValue)})`,
                 }
-              : projectObject(state, entry.ability.sourceOid),
+              : (() => {
+                  const quickName = quickEmblemNameFromSourceId(entry.ability.sourceOid);
+                  return quickName !== null
+                    ? {
+                        ...avatarView(entry.ability.sourceOid, quickName, entry.controller),
+                        oid: String(entry.oid),
+                        name: quickName,
+                      }
+                    : projectObject(state, entry.ability.sourceOid);
+                })(),
     ),
     seats: [
       projectSeat(state, table, 0, visible.includes(0)),

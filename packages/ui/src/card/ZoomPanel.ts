@@ -65,6 +65,10 @@ export interface ZoomPanelProps {
   readonly stats?: FaceStats;
   /** Current lore counters on a Saga permanent. */
   readonly lore?: number;
+  /** Current planeswalker loyalty; absent prints the card's starting loyalty. */
+  readonly loyalty?: number;
+  /** True when showing a transformed DFC back face whose `{0}` cost is bookkeeping. */
+  readonly omitManaCost?: boolean;
 }
 
 function ZoomPanelView(props: ZoomPanelProps): ReactElement {
@@ -78,6 +82,8 @@ function ZoomPanelView(props: ZoomPanelProps): ReactElement {
       size: 'full',
       ...(stats === undefined ? {} : { stats }),
       ...(props.lore === undefined ? {} : { lore: props.lore }),
+      ...(props.loyalty === undefined ? {} : { loyalty: props.loyalty }),
+      ...(props.omitManaCost === undefined ? {} : { omitManaCost: props.omitManaCost }),
     }),
   );
 }
@@ -88,5 +94,7 @@ export const ZoomPanel = memo(
     prev.card === next.card &&
     sameCardArt(prev.art, next.art) &&
     sameFaceStats(prev.stats, next.stats) &&
-    prev.lore === next.lore,
+    prev.lore === next.lore &&
+    prev.loyalty === next.loyalty &&
+    prev.omitManaCost === next.omitManaCost,
 );

@@ -228,12 +228,14 @@ describe('Equip {0}', () => {
     expect(hostsOf(start.state).sort()).toEqual(
       [oidNamed(start.state, 'Kaelen'), oidNamed(start.state, 'Seraphine')].sort(),
     );
-    const onLink = equip(start, 'Swiftboots', 'Kaelen');
-    expect(hostsOf(onLink.state)).toEqual([oidNamed(onLink.state, 'Seraphine')]);
-    const tapped = onLink.state.battlefield.filter((oid) => lookupObject(onLink.state.objects, oid)?.tapped);
+    const onKaelen = equip(start, 'Swiftboots', 'Kaelen');
+    expect(hostsOf(onKaelen.state)).toEqual([oidNamed(onKaelen.state, 'Seraphine')]);
+    const tapped = onKaelen.state.battlefield.filter(
+      (oid) => lookupObject(onKaelen.state.objects, oid)?.tapped,
+    );
     expect(tapped).toEqual([]);
-    const onZelda = equip(onLink, 'Swiftboots', 'Seraphine');
-    expect(attachmentOf(onZelda.state, greaves)).toBe(oidNamed(onZelda.state, 'Seraphine'));
-    expect(hostsOf(onZelda.state)).toEqual([oidNamed(onZelda.state, 'Kaelen')]);
+    const onSeraphine = equip(onKaelen, 'Swiftboots', 'Seraphine');
+    expect(attachmentOf(onSeraphine.state, greaves)).toBe(oidNamed(onSeraphine.state, 'Seraphine'));
+    expect(hostsOf(onSeraphine.state)).toEqual([oidNamed(onSeraphine.state, 'Kaelen')]);
   });
 });

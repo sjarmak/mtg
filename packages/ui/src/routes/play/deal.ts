@@ -33,8 +33,8 @@ import type { Card } from '@mtg/dsl';
 import { buildDeck, buildPrecon, openCollatedPool, openSealedPool } from '@mtg/deckbuild';
 import type { PackCollation, PreconDeck } from '@mtg/deckbuild';
 import { buildPackWarsDeck } from '@mtg/draft-export';
-import type { Choice, DeckList, GameSetup, PlayerId, Seat } from '@mtg/kernel';
-import { botSeat, humanSeat } from '@mtg/kernel';
+import type { Choice, DeckList, GameSetup, PlayerId, QuickFormatEmblem, Seat } from '@mtg/kernel';
+import { botSeat, humanSeat, normalizeQuickEmblems } from '@mtg/kernel';
 import { greedyBot } from '@mtg/sim/bot';
 import { strongBot } from '@mtg/sim/strong';
 import {
@@ -42,6 +42,12 @@ import {
   type NativeConstructedDeckSelection,
   type NativeConstructedInventory,
 } from '../../lab/native-constructed';
+import {
+  combineJumpstartPacks,
+  pickBotJumpstartPacks,
+  pickRandomJumpstartPacks,
+  type CombinedJumpstartDeck,
+} from '../../lab/jumpstart';
 import type { OpponentKind } from './opponent';
 import type { SeatNames } from './position';
 import { rollForFirst } from './opening-roll';
@@ -71,6 +77,8 @@ export interface DealOptions {
    * Strong by default. Standalone dealers retain greedy when absent.
    */
   readonly opponent?: OpponentKind;
+  /** Optional Quick Format Emblems enabled for the dealt game. */
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 export interface DealtGame {
@@ -115,10 +123,15 @@ function seating(options: DealOptions, viewer: PlayerId, decks: readonly [DeckLi
 function dealt(deck: DeckList, setup: GameSetup, options: DealOptions, viewer: PlayerId): DealtGame {
   const seated = seating(options, viewer, setup.decks);
   const openingRoll = rollForFirst(setup.seed);
+  const quickEmblems = normalizeQuickEmblems(options.quickEmblems ?? setup.quickEmblems);
   return {
     deck,
     config: {
-      setup: { ...setup, startingPlayer: openingRoll.winner },
+      setup: {
+        ...setup,
+        startingPlayer: openingRoll.winner,
+        ...(quickEmblems.length === 0 ? {} : { quickEmblems }),
+      },
       seats: seated.seats,
       viewer,
       names: seated.names,
@@ -290,10 +303,18 @@ export function dealNativeConstructedGame(
   formatId: string,
   deckIds: readonly [NativeConstructedDeckSelection, NativeConstructedDeckSelection],
   seed: string,
-  options: Pick<DealOptions, 'opponent'> = {},
+  options: Pick<DealOptions, 'opponent' | 'quickEmblems'> = {},
 ): PlayConfig {
   const setup = nativeConstructedSetup(inventory, cards, formatId, deckIds, seed);
-  return dealt(setup.decks[0], setup, { opponent: options.opponent ?? 'strong' }, 0).config;
+  return dealt(
+    setup.decks[0],
+    setup,
+    {
+      opponent: options.opponent ?? 'strong',
+      ...(options.quickEmblems === undefined ? {} : { quickEmblems: options.quickEmblems }),
+    },
+    0,
+  ).config;
 }
 
 /** Seats two finished 40-card decks from one draft pod. */
@@ -339,6 +360,53 @@ export function dealPackWarsGame(set: readonly Card[], options: DealOptions = {}
     ...dealt(yours, setup, { ...options, opponent }, viewer),
     playerBooster: playerBuilt.booster,
     opponentBooster: opponentBuilt.booster,
+  };
+}
+
+export interface DealtJumpstartGame extends DealtGame {
+  readonly playerMashup: CombinedJumpstartDeck;
+  readonly botMashup: CombinedJumpstartDeck;
+}
+
+export interface JumpstartDealOptions extends DealOptions {
+  readonly pack1Id?: string;
+  readonly pack2Id?: string;
+  readonly botPack1Id?: string;
+  readonly botPack2Id?: string;
+}
+
+/**
+ * Seats a Jumpstart Two-Pack Mashup (two 20-card half-decks combined into 40
+ * cards) against a Strong Bot holding its own deterministic two-pack mashup.
+ */
+export function dealJumpstartGame(options: JumpstartDealOptions = {}): DealtJumpstartGame {
+  const seed = options.seed ?? 'lab/jumpstart/v0';
+  const viewer: PlayerId = options.viewer ?? 0;
+  const opponent: OpponentKind = options.opponent ?? 'strong';
+
+  const [playerPack1, playerPack2] =
+    options.pack1Id !== undefined && options.pack2Id !== undefined
+      ? [options.pack1Id, options.pack2Id]
+      : pickRandomJumpstartPacks(seed);
+  const playerMashup = combineJumpstartPacks(playerPack1, playerPack2);
+
+  const [botPack1, botPack2] =
+    options.botPack1Id !== undefined && options.botPack2Id !== undefined
+      ? [options.botPack1Id, options.botPack2Id]
+      : pickBotJumpstartPacks(seed, playerMashup.packIds);
+  const botMashup = combineJumpstartPacks(botPack1, botPack2);
+
+  const yours: DeckList = playerMashup.deckList;
+  const theirs: DeckList = botMashup.deckList;
+  const setup: GameSetup = {
+    seed,
+    decks: viewer === 0 ? [yours, theirs] : [theirs, yours],
+  };
+
+  return {
+    ...dealt(yours, setup, { ...options, opponent }, viewer),
+    playerMashup,
+    botMashup,
   };
 }
 

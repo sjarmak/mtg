@@ -11,7 +11,7 @@ import type { Card } from '@mtg/dsl';
 import {
   DEFAULT_PACKS_PER_SEAT,
   prepareDraftWithRoundSources,
-  resolvePackSource,
+  resolvePackDealSource,
   runPreparedHumanDraft,
 } from './draft';
 import type { HumanDraftProgress, PreparedDraft } from './draft';
@@ -38,6 +38,7 @@ export interface ChaosDraftOptions {
   readonly ratingOverrides?: ReadonlyMap<string, number>;
   readonly humanSeat?: number;
   readonly picks?: readonly string[];
+  readonly pickIndices?: readonly (number | null)[];
 }
 
 /** Deduplicates cards across Chaos pack sets by card id (first seen wins). */
@@ -110,7 +111,7 @@ export function prepareChaosDraft(
     if (packSet.cards.length === 0) {
       throw new DraftError(`Chaos pack set ${packSet.name} (${packSet.id}) has no cards`);
     }
-    return resolvePackSource(packSet.cards, {
+    return resolvePackDealSource(packSet.cards, {
       ...(packSet.collation === undefined ? {} : { collation: packSet.collation }),
       ...(packSet.recipe === undefined ? {} : { recipe: packSet.recipe }),
     });
@@ -133,10 +134,11 @@ export function runHumanChaosDraft(
   packSets: readonly ChaosPackSet[],
   options: ChaosDraftOptions = {},
 ): HumanDraftProgress {
-  const { humanSeat, picks, ...prepareOptions } = options;
+  const { humanSeat, picks, pickIndices, ...prepareOptions } = options;
   const prepared = prepareChaosDraft(packSets, prepareOptions);
   return runPreparedHumanDraft(prepared, {
     ...(humanSeat === undefined ? {} : { humanSeat }),
     ...(picks === undefined ? {} : { picks }),
+    ...(pickIndices === undefined ? {} : { pickIndices }),
   });
 }

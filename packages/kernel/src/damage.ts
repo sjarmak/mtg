@@ -7,7 +7,13 @@
  * the kill is a state-based action, which is what makes deathtouch interact
  * correctly with trample and first strike.
  */
-import { isAuraCard, isDamagePreventionStaticModification } from '@mtg/dsl';
+import {
+  cardManaValue,
+  hasTransformBackFace,
+  isAuraCard,
+  isDamagePreventionStaticModification,
+  modalBackFaceOf,
+} from '@mtg/dsl';
 import type { ObjectId, PlayerId } from './ids';
 import type { GameEvent } from './events';
 import { staticPlayerRuleApplies, staticPlayerRuleInstances } from './player-rules';
@@ -61,6 +67,7 @@ import {
   hasCardType,
   hasKeyword,
   hasKeywordAbility,
+  hasSubtype,
   isCreatureObject,
 } from './layers';
 import { isPlayerProtectedFrom, isProtectedFrom } from './keyword-abilities';
@@ -310,10 +317,16 @@ export function gainLife(trace: Trace, player: PlayerId, amount: number, lifelin
   });
 }
 
-function sourceDamageCantBePrevented(state: GameState, sourceOid: ObjectId): boolean {
-  const source = tryObject(state, sourceOid);
+function sourceDamageCantBePrevented(state: GameState, instance: DamageInstance): boolean {
+  if (
+    instance.combat &&
+    staticPlayerRuleApplies(state, instance.controller, 'combatDamageByCreaturesYouControlCantBePrevented')
+  ) {
+    return true;
+  }
+  const source = tryObject(state, instance.sourceOid);
   if (source?.zone !== 'battlefield') return false;
-  return abilitiesOf(state, sourceOid).some(
+  return abilitiesOf(state, instance.sourceOid).some(
     (ability) => ability.kind === 'static' && ability.modification.kind === 'selfDamageCantBePrevented',
   );
 }
@@ -324,9 +337,7 @@ function damageEventFor(state: GameState, instance: DamageInstance): Replaceable
     (state.turn.doubleDamageFromPlayerThisTurn ?? []).filter((p) => p === instance.controller).length +
     (state.turn.doubleDamageControllersThisTurn ?? []).filter((c) => c === instance.controller).length;
   const preventable =
-    instance.preventable &&
-    canDamageBePrevented(state) &&
-    !sourceDamageCantBePrevented(state, instance.sourceOid);
+    instance.preventable && canDamageBePrevented(state) && !sourceDamageCantBePrevented(state, instance);
   let amount = doubleCount > 0 ? instance.amount * 2 ** doubleCount : instance.amount;
   if (preventable && amount > 0) {
     if (instance.recipient.kind === 'player' && instance.recipient.player !== instance.controller) {
@@ -347,6 +358,22 @@ function damageEventFor(state: GameState, instance: DamageInstance): Replaceable
         'preventOneDamageToControlledPlaneswalkers',
       ).length;
       amount = Math.max(0, amount - preventCount);
+    }
+    if (
+      amount > 1 &&
+      instance.recipient.kind === 'permanent' &&
+      hasSubtype(state, instance.recipient.oid, 'Dinosaur')
+    ) {
+      const recipientOid = instance.recipient.oid;
+      if (
+        staticPlayerRuleInstances(
+          state,
+          controllerOf(state, recipientOid),
+          'preventAllButOneDamageToOtherDinosaurs',
+        ).some((inst) => inst.sourceOid !== recipientOid)
+      ) {
+        amount = 1;
+      }
     }
   }
   return {
@@ -418,13 +445,9 @@ function applyDamageReplacementFollowUp(trace: Trace, effect: ReplacementEffect,
 
 /** Protection is an event-local blanket shield, rebuilt against each recipient. */
 function protectionEffectsFor(state: GameState, instance: DamageInstance): readonly ReplacementEffect[] {
-  const protectedPlayers = [
-    ...new Set(
-      state.turnPlayerRules.flatMap((rule) =>
-        rule.rule === 'playerProtectionFromColor' ? [rule.player] : [],
-      ),
-    ),
-  ].filter((player) => isPlayerProtectedFrom(state, player, instance.sourceCard ?? instance.sourceOid));
+  const protectedPlayers = ([0, 1] as const).filter((player) =>
+    isPlayerProtectedFrom(state, player, instance.sourceCard ?? instance.sourceOid),
+  );
   const playerShields = protectedPlayers.map((player, index): ReplacementEffect => ({
     id: `protection:${instance.sourceOid}:player:${player}`,
     sourceOid: instance.sourceOid,
@@ -969,6 +992,68 @@ function wave18hDamageEffectsFor(state: GameState, instance: DamageInstance): re
             sourceBattlefieldIncarnation: permanent.incarnation ?? 0,
             amountFrom: 'preventedDamage',
           },
+        });
+      } else if (
+        ability.modification.kind === 'preventAllDamageToSelfDuringYourTurn' &&
+        state.turn.active === controller &&
+        instance.recipient.kind === 'permanent' &&
+        instance.recipient.oid === permanent.oid
+      ) {
+        results.push({
+          id: `prevent-self-your-turn:${permanent.oid}:${String(abilityIndex)}`,
+          sourceOid: permanent.oid,
+          controller,
+          timestamp: ts,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: null,
+            toPermanent: permanent.oid,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: null,
+            fromSpellSource: null,
+            combatOnly: false,
+          },
+          modification: { kind: 'preventDamage', amount: 'all' },
+        });
+      }
+    }
+  }
+  const oddDoublers = staticPlayerRuleInstances(
+    state,
+    instance.controller,
+    'oddManaValueSourcesYouControlDoubleDamage',
+  );
+  if (oddDoublers.length > 0) {
+    const sourceObj = lookupObject(state.objects, instance.sourceOid);
+    const mvCard =
+      sourceObj !== undefined &&
+      modalBackFaceOf(sourceObj.card) === null &&
+      hasTransformBackFace(sourceObj.card)
+        ? sourceObj.card
+        : (instance.sourceCard ?? sourceObj?.faceCard ?? sourceObj?.copiableCard ?? sourceObj?.card);
+    if (mvCard !== undefined && cardManaValue(mvCard) % 2 === 1) {
+      for (const doubler of oddDoublers) {
+        results.push({
+          id: `odd-mv-double:${doubler.sourceOid}:${String(doubler.abilityIndex)}:${instance.sourceOid}`,
+          sourceOid: doubler.sourceOid,
+          controller: instance.controller,
+          timestamp: doubler.timestamp,
+          duration: 'permanent',
+          selfReplacement: false,
+          trigger: {
+            kind: 'damage',
+            toPlayer: null,
+            toPermanent: null,
+            toController: null,
+            toPermanentCardType: null,
+            fromSource: instance.sourceOid,
+            fromSpellSource: null,
+            combatOnly: false,
+          },
+          modification: { kind: 'multiplyDamage', factor: 2 },
         });
       }
     }
@@ -1792,13 +1877,16 @@ function applyDamageNow(
     if (instance.amount <= 0) continue;
     const instIncarnation =
       instance.sourceIncarnation ?? lookupObject(current.state.objects, instance.sourceOid)?.incarnation ?? 0;
+    const canInstancePrevent = !sourceDamageCantBePrevented(current.state, instance);
     const preventedByCreature =
+      canInstancePrevent &&
       canDamageBePrevented(current.state) &&
       (current.state.turn.preventDamageFromCreaturesThisTurn ?? []).some(
         (entry) => entry.oid === instance.sourceOid && entry.incarnation === instIncarnation,
       );
     const recipientPlayer = instance.recipient.kind === 'player' ? instance.recipient.player : undefined;
     const preventedBySourceToPlayer =
+      canInstancePrevent &&
       canDamageBePrevented(current.state) &&
       recipientPlayer !== undefined &&
       (current.state.turn.preventDamageFromSourceToPlayerThisTurn ?? []).some(
@@ -1808,6 +1896,7 @@ function applyDamageNow(
           entry.player === recipientPlayer,
       );
     const preventedBySourceUntilNextTurn =
+      canInstancePrevent &&
       canDamageBePrevented(current.state) &&
       (current.state.preventAllDamageFromSourcesUntilNextTurn ?? []).some(
         (entry) => entry.sourceOid === instance.sourceOid && entry.sourceIncarnation === instIncarnation,
@@ -1820,6 +1909,7 @@ function applyDamageNow(
           : undefined;
     const damageSourceName = lookupObject(current.state.objects, instance.sourceOid)?.card.name;
     const preventedByChosenNameRule =
+      canInstancePrevent &&
       canDamageBePrevented(current.state) &&
       affectedRecipientController !== undefined &&
       damageSourceName !== undefined &&
@@ -2389,7 +2479,8 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
   const filtered: DamageInstance[] = [];
   for (let inst of workingInstances) {
     if (inst.amount <= 0) continue;
-    const canPrevent = preventableGlobal && inst.preventable;
+    const canPrevent =
+      preventableGlobal && inst.preventable && !sourceDamageCantBePrevented(workingTrace.state, inst);
     // Burrenton Forge-Tender: prevent all damage from chosen color source this turn.
     if (canPrevent && preventedSources.has(inst.sourceOid)) continue;
     // Dolmen Gate: prevent all combat damage to attacking creatures you control.
@@ -2414,6 +2505,21 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
         workingTrace.state,
         controllerOf(workingTrace.state, inst.recipient.oid),
         'preventAllDamageToAttackingCreaturesYouControl',
+      )
+    ) {
+      continue;
+    }
+    // Losheel, Clockwork Scholar: prevent all combat damage to attacking artifact creatures you control.
+    if (
+      canPrevent &&
+      inst.combat &&
+      inst.recipient.kind === 'permanent' &&
+      attackers.has(inst.recipient.oid) &&
+      hasCardType(workingTrace.state, inst.recipient.oid, 'artifact') &&
+      staticPlayerRuleApplies(
+        workingTrace.state,
+        controllerOf(workingTrace.state, inst.recipient.oid),
+        'preventCombatDamageToAttackingArtifactCreatures',
       )
     ) {
       continue;
@@ -2601,7 +2707,9 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
   const preventOppCreatures = workingTrace.state.turn.preventAllDamageByOpponentsCreatures ?? [];
   if (preventOppCreatures.length > 0 && canDamageBePrevented(workingTrace.state)) {
     remainingInstances = remainingInstances.filter((inst) => {
-      if (!inst.preventable || inst.amount <= 0) return true;
+      if (!inst.preventable || inst.amount <= 0 || sourceDamageCantBePrevented(workingTrace.state, inst)) {
+        return true;
+      }
       const srcObj = tryObject(workingTrace.state, inst.sourceOid);
       const isCreatureSource =
         isCreatureObject(workingTrace.state, inst.sourceOid) ||
@@ -2616,7 +2724,12 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
     const updatedShields = enKorShields.map((s) => ({ ...s }));
     const redirectedInstances: DamageInstance[] = [];
     for (const inst of remainingInstances) {
-      if (!inst.preventable || inst.amount <= 0 || inst.recipient.kind !== 'permanent') {
+      if (
+        !inst.preventable ||
+        inst.amount <= 0 ||
+        inst.recipient.kind !== 'permanent' ||
+        sourceDamageCantBePrevented(workingTrace.state, inst)
+      ) {
         redirectedInstances.push(inst);
         continue;
       }
@@ -2659,7 +2772,9 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
     for (const shield of updatedChosen) {
       if (shield.remaining <= 0) continue;
       const matchesRecipient = (inst: DamageInstance): boolean => {
-        if (!inst.preventable || inst.amount <= 0) return false;
+        if (!inst.preventable || inst.amount <= 0 || sourceDamageCantBePrevented(workingTrace.state, inst)) {
+          return false;
+        }
         if (inst.recipient.kind === 'player') return inst.recipient.player === shield.player;
         const perm = tryObject(workingTrace.state, inst.recipient.oid);
         return (
@@ -2764,6 +2879,7 @@ export function applyDamage(trace: Trace, instances: readonly DamageInstance[]):
         const inst = remainingInstances[i]!;
         if (
           inst.preventable &&
+          !sourceDamageCantBePrevented(workingTrace.state, inst) &&
           inst.amount > 0 &&
           inst.recipient.kind === 'player' &&
           inst.recipient.player === shield.player

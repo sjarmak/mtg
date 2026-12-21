@@ -103,10 +103,11 @@
  * width pressure and the DOM text behind it stays whole, so what a screen reader
  * and a voice control get does not depend on the window's width.
  */
-import { createElement, useState } from 'react';
+import { cloneElement, createElement, isValidElement, useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import type { AutoPassSettings, BeatSet, Step, TurnSide } from '@mtg/kernel';
+import type { AutoPassSettings, BeatSet, QuickFormatEmblem, Step, TurnSide } from '@mtg/kernel';
 import { DEFAULT_BEATS, NO_BEATS, PHASE_OF, STEPS, STOPPABLE_STEPS, stepShowsBeat } from '@mtg/kernel';
+import { QuickEmblemHud } from './quick-emblems';
 import { stepAbbreviation, stepLabel } from './prompt';
 import {
   BEAT_MARK,
@@ -172,6 +173,8 @@ export interface PhaseBarProps {
   /** How fast the table moves for this viewer, and how to change it. */
   readonly pace?: Pace | undefined;
   readonly onPace?: ((next: Pace) => void) | undefined;
+  /** Active Quick Format Emblems shown as understated HUD indicators when enabled. */
+  readonly quickEmblems?: readonly QuickFormatEmblem[] | undefined;
 }
 
 /** The accessible name of the bar, which is how every test finds it. */
@@ -483,6 +486,85 @@ function paceToggle(
   );
 }
 
+interface PhaseStepElement {
+  readonly offsetLeft?: number;
+  readonly offsetWidth?: number;
+  getBoundingClientRect(): { readonly left: number; readonly width: number };
+}
+
+interface PhaseScrollContainer {
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  scrollLeft: number;
+  scrollTo?: (options: { readonly left: number; readonly behavior?: 'auto' | 'smooth' | 'instant' }) => void;
+  querySelector(selector: string): PhaseStepElement | null;
+  getBoundingClientRect(): { readonly left: number; readonly width: number };
+}
+
+interface PhaseResizeObserver {
+  observe(target: PhaseScrollContainer): void;
+  disconnect(): void;
+}
+
+interface PhaseGlobalScope {
+  readonly requestAnimationFrame?: (callback: () => void) => number;
+  readonly cancelAnimationFrame?: (id: number) => void;
+  readonly setTimeout?: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
+  readonly clearTimeout?: (id: ReturnType<typeof setTimeout>) => void;
+  readonly addEventListener?: (type: string, listener: () => void) => void;
+  readonly removeEventListener?: (type: string, listener: () => void) => void;
+  readonly ResizeObserver?: new (callback: () => void) => PhaseResizeObserver;
+}
+
+interface TailButtonProps {
+  readonly children?: ReactNode;
+  readonly 'aria-label'?: string;
+  readonly title?: string;
+}
+
+function compactBackLabel(fullText: string): string {
+  const rest = fullText.replace(/^Back to\s+/i, '').trim();
+  if (rest.length === 0) return '← Back';
+  if (/\bBattle Box$/i.test(rest)) return '← Battle Box';
+  if (/\bLibrary$/i.test(rest)) return '← Library';
+  const words = rest.split(/\s+/).filter((word) => word.length > 0);
+  if (words.length <= 2 && rest.length <= 14) return `← ${rest}`;
+  return `← ${words[words.length - 1] ?? rest}`;
+}
+
+function formatTailNode(node: ReactNode): ReactNode {
+  if (Array.isArray(node)) return node.map((child) => formatTailNode(child));
+  if (!isValidElement(node)) return node;
+  const props = node.props as TailButtonProps;
+  if (typeof props.children === 'string') {
+    const raw = props.children;
+    const trimmed = raw.trim();
+    if (/^Back to\s+/i.test(trimmed)) {
+      return cloneElement(
+        node as ReactElement<TailButtonProps>,
+        {
+          'aria-label': props['aria-label'] ?? trimmed,
+          title: props.title ?? trimmed,
+        },
+        createElement('span', { key: 'full', className: 'mtg-phasebar__back-full' }, raw),
+        createElement(
+          'span',
+          { key: 'short', className: 'mtg-phasebar__back-short', 'aria-hidden': true },
+          compactBackLabel(trimmed),
+        ),
+      );
+    }
+    return node;
+  }
+  if (props.children !== undefined && props.children !== null) {
+    const nextChildren = formatTailNode(props.children);
+    if (nextChildren !== props.children) {
+      return cloneElement(node as ReactElement<TailButtonProps>, undefined, nextChildren);
+    }
+  }
+  return node;
+}
+
 export function PhaseBar(props: PhaseBarProps): ReactElement {
   /*
    * What the last press did, for a screen reader.
@@ -496,27 +578,130 @@ export function PhaseBar(props: PhaseBarProps): ReactElement {
    * sentence standing rather than narrating a press nobody made.
    */
   const [announced, setAnnounced] = useState('');
-  const { onBeats, onPace, tail = null } = props;
+  const stepsRef = useRef<PhaseScrollContainer | null>(null);
+  const nodesRef = useRef<PhaseScrollContainer | null>(null);
+
+  useEffect(() => {
+    const nodes = nodesRef.current;
+    const steps = stepsRef.current;
+    const resolveTarget = (): { readonly scroller: PhaseScrollContainer; readonly left: number } | null => {
+      const scroller =
+        nodes !== null && nodes.scrollWidth > nodes.clientWidth + 1
+          ? nodes
+          : steps !== null && steps.scrollWidth > steps.clientWidth + 1
+            ? steps
+            : null;
+      if (scroller === null) return null;
+      const active = scroller.querySelector("[aria-current='step']");
+      if (active === null) return null;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      const useRect = activeRect.width > 0 || scrollerRect.width > 0;
+      const activeLeft = useRect
+        ? activeRect.left - scrollerRect.left + scroller.scrollLeft
+        : (active.offsetLeft ?? 0);
+      const activeWidth = useRect ? activeRect.width : (active.offsetWidth ?? 0);
+      const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const left = Math.max(0, Math.min(maxScroll, activeLeft - (scroller.clientWidth - activeWidth) / 2));
+      return { scroller, left };
+    };
+
+    const align = (behavior: 'auto' | 'smooth'): number | null => {
+      const resolved = resolveTarget();
+      if (resolved === null) return null;
+      const { scroller, left } = resolved;
+      if (Math.abs(scroller.scrollLeft - left) <= 1) return left;
+      if (typeof scroller.scrollTo === 'function') {
+        scroller.scrollTo({ left, behavior });
+      } else {
+        scroller.scrollLeft = left;
+      }
+      return left;
+    };
+
+    const initialLeft = align('smooth');
+    const win = globalThis as PhaseGlobalScope;
+    let rafId: number | null = null;
+    let settleId: ReturnType<typeof setTimeout> | null = null;
+
+    if (typeof win.requestAnimationFrame === 'function') {
+      rafId = win.requestAnimationFrame(() => {
+        rafId = null;
+        const resolved = resolveTarget();
+        if (resolved === null) return;
+        if (initialLeft === null || Math.abs(resolved.left - initialLeft) > 1) {
+          align('smooth');
+        }
+      });
+    }
+
+    if (typeof win.setTimeout === 'function') {
+      settleId = win.setTimeout(() => {
+        settleId = null;
+        align('auto');
+      }, 350);
+    }
+
+    const onResize = (): void => {
+      align('auto');
+    };
+    win.addEventListener?.('resize', onResize);
+    win.addEventListener?.('orientationchange', onResize);
+    let observer: PhaseResizeObserver | null = null;
+    if (typeof win.ResizeObserver === 'function') {
+      observer = new win.ResizeObserver(() => {
+        align('auto');
+      });
+      if (nodes !== null) observer.observe(nodes);
+      if (steps !== null) observer.observe(steps);
+    }
+
+    return () => {
+      if (rafId !== null) win.cancelAnimationFrame?.(rafId);
+      if (settleId !== null) win.clearTimeout?.(settleId);
+      win.removeEventListener?.('resize', onResize);
+      win.removeEventListener?.('orientationchange', onResize);
+      observer?.disconnect();
+    };
+  }, [props.step]);
+
+  const { onBeats, onPace, tail = null, quickEmblems = [] } = props;
+  const formattedTail =
+    tail === null || tail === undefined
+      ? null
+      : createElement('span', { className: 'mtg-phasebar__tail' }, formatTailNode(tail));
+  const emblemHud = quickEmblems.length > 0 ? createElement(QuickEmblemHud, { emblems: quickEmblems }) : null;
   return createElement(
     'div',
     { className: 'mtg-phasebar', role: 'group', 'aria-label': PHASE_BAR_LABEL },
     props.head ?? null,
     createElement(
       'div',
-      { className: 'mtg-phasebar__steps' },
+      {
+        className: 'mtg-phasebar__steps',
+        ref: (node: unknown): void => {
+          stepsRef.current = node as PhaseScrollContainer | null;
+        },
+      },
       createElement(
         'div',
-        { className: 'mtg-phasebar__nodes' },
+        {
+          className: 'mtg-phasebar__nodes',
+          ref: (node: unknown): void => {
+            nodesRef.current = node as PhaseScrollContainer | null;
+          },
+        },
         ...STEPS.map((step) => node(props, step, setAnnounced)),
       ),
-      onBeats === undefined && onPace === undefined && tail === null
+      emblemHud === null && onBeats === undefined && onPace === undefined && formattedTail === null
         ? null
         : createElement(
             'div',
             { className: 'mtg-phasebar__controls' },
+            emblemHud,
             onBeats === undefined ? null : beatsToggle(props.beats ?? DEFAULT_BEATS, onBeats, setAnnounced),
             onPace === undefined ? null : paceToggle(props.pace ?? DEFAULT_PACE, onPace, setAnnounced),
-            tail,
+            formattedTail,
           ),
     ),
     createElement(

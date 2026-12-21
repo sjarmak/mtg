@@ -365,7 +365,9 @@ const EXPERIMENT_KRAJ = card({
     {
       kind: 'activated',
       cost: { mana: {}, tapSelf: true, sacrificeSelf: false },
-      effects: [{ kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } }],
+      effects: [
+        { kind: 'putCounters', counter: 'plusOnePlusOne', count: 1, target: { kind: 'targetCreature' } },
+      ],
     },
   ],
 }) as CreatureCard;
@@ -560,9 +562,7 @@ const CAPTAIN_LANNERY_STORM = card({
       condition: 'structured',
       printedSourceReference: 'cardName',
       event: { kind: 'sacrifices', subject: { controller: 'you', filter: { subtypes: ['Treasure'] } } },
-      effects: [
-        { kind: 'pumpUntilEndOfTurn', power: 1, toughness: 0, target: { kind: 'selfCreature' } },
-      ],
+      effects: [{ kind: 'pumpUntilEndOfTurn', power: 1, toughness: 0, target: { kind: 'selfCreature' } }],
     },
   ],
 }) as CreatureCard;
@@ -614,7 +614,11 @@ function passBoth(state: GameState): GameState {
   return current;
 }
 
-function advanceToStep(state: GameState, targetStep: GameState['turn']['step'], targetActive?: 0 | 1): GameState {
+function advanceToStep(
+  state: GameState,
+  targetStep: GameState['turn']['step'],
+  targetActive?: 0 | 1,
+): GameState {
   let current = state;
   for (let i = 0; i < 120; i += 1) {
     if (
@@ -700,17 +704,7 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
       players: [
         {
           hand: [AQUASTRAND_SPIDER, PLAXCASTER_FROGLING],
-          battlefield: [
-            BEAR,
-            FOREST,
-            FOREST,
-            FOREST,
-            FOREST,
-            ISLAND,
-            ISLAND,
-            ISLAND,
-            ISLAND,
-          ],
+          battlefield: [BEAR, FOREST, FOREST, FOREST, FOREST, ISLAND, ISLAND, ISLAND, ISLAND],
         },
         { battlefield: [] },
       ],
@@ -867,7 +861,9 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
       (a): a is Extract<Action, { type: 'choosePluralTarget' }> => a.type === 'choosePluralTarget',
     );
     expect(secondChoices.some((a) => a.target?.kind === 'permanent' && a.target.oid === bearBOid)).toBe(true);
-    expect(secondChoices.some((a) => a.target?.kind === 'permanent' && a.target.oid === oppBearOid)).toBe(false);
+    expect(secondChoices.some((a) => a.target?.kind === 'permanent' && a.target.oid === oppBearOid)).toBe(
+      false,
+    );
     const pickB = secondChoices.find((a) => a.target?.kind === 'permanent' && a.target.oid === bearBOid)!;
     state = passBoth(reduce(state, pickB).state);
     expect(counterCount(lookupObject(state.objects, bearAOid)!.counters, 'plusOnePlusOne')).toBe(1);
@@ -897,10 +893,7 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     // Give player {1}{U} mana in pool
     aState = {
       ...aState,
-      players: [
-        { ...aState.players[0], pool: { ...aState.players[0].pool, U: 2 } },
-        aState.players[1],
-      ],
+      players: [{ ...aState.players[0], pool: { ...aState.players[0].pool, U: 2 } }, aState.players[1]],
     };
     const moveAuraAct = legalActions(aState).find(
       (a): a is Extract<Action, { type: 'activateAbility' }> =>
@@ -1011,7 +1004,10 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     let state = passBoth(reduce(base, { type: 'castSpell', player: 0, oid: htOid, targets: [] }).state);
     // Resolve ETB trigger targeting opponent's Bear
     const chooseTarget = legalActions(state).find(
-      (a) => a.type === 'chooseTriggerTargets' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === bearOid,
+      (a) =>
+        a.type === 'chooseTriggerTargets' &&
+        a.targets[0]?.kind === 'permanent' &&
+        a.targets[0].oid === bearOid,
     )!;
     state = passBoth(reduce(state, chooseTarget).state);
     expect(lookupObject(state.objects, bearOid)?.zone).toBe('exile');
@@ -1030,10 +1026,7 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     const alone = scenario({
       active: 0,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [FATHOM_FLEET_CAPTAIN, SWAMP, SWAMP] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [FATHOM_FLEET_CAPTAIN, SWAMP, SWAMP] }, { battlefield: [] }],
     });
     const captainAlone = bfOf(alone, 0)[0]!;
     const afterAlone = reduce(alone, {
@@ -1046,10 +1039,7 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     const withPirate = scenario({
       active: 0,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [FATHOM_FLEET_CAPTAIN, PIRATE_BODY, SWAMP, SWAMP] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [FATHOM_FLEET_CAPTAIN, PIRATE_BODY, SWAMP, SWAMP] }, { battlefield: [] }],
     });
     const captainOid = bfOf(withPirate, 0)[0]!;
     let state = reduce(withPirate, {
@@ -1139,7 +1129,10 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     expect(targets).toContain(oppBear);
     expect(targets).not.toContain(oppLand);
     const pickBear = stealActions.find(
-      (a) => a.type === 'chooseTriggerTargets' && a.targets[0]?.kind === 'permanent' && a.targets[0].oid === oppBear,
+      (a) =>
+        a.type === 'chooseTriggerTargets' &&
+        a.targets[0]?.kind === 'permanent' &&
+        a.targets[0].oid === oppBear,
     )!;
     state = passBoth(reduce(state, pickBear).state);
     expect(controllerOf(state, oppBear)).toBe(0);
@@ -1149,10 +1142,7 @@ describe('Wave 18B — Simic Graft (CR 702.58) and Ixalan Pirates', () => {
     const base = scenario({
       active: 0,
       step: 'declareAttackers',
-      players: [
-        { battlefield: [CAPTAIN_LANNERY_STORM] },
-        { battlefield: [] },
-      ],
+      players: [{ battlefield: [CAPTAIN_LANNERY_STORM] }, { battlefield: [] }],
     });
     const lannery = bfOf(base, 0)[0]!;
     let state = reduce(base, {

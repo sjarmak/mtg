@@ -150,12 +150,10 @@ describe('crowded-board render and layout work (#507)', () => {
       expect(initialCalls).toBeGreaterThanOrEqual(50);
 
       spy.mockClear();
-      const lashButton = screen
-        .getAllByRole('button')
-        .find((button) => {
-          const node = button as unknown as QueryableNode;
-          return (node.getAttribute('aria-label') ?? node.textContent ?? '').includes('Lightning Lash');
-        });
+      const lashButton = screen.getAllByRole('button').find((button) => {
+        const node = button as unknown as QueryableNode;
+        return (node.getAttribute('aria-label') ?? node.textContent ?? '').includes('Lightning Lash');
+      });
       expect(lashButton).toBeDefined();
       fireEvent.click(lashButton!);
 

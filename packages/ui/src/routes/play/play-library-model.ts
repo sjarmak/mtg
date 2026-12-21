@@ -10,6 +10,7 @@
  * authentic Tournament Classics lead the Play Library ahead of set theme decks.
  */
 import type { Card } from '@mtg/dsl';
+import type { QuickFormatEmblem } from '@mtg/kernel';
 import type { PreconFile } from '@mtg/deckbuild';
 import type { BattleBoxPresetId, CompiledBattleBox } from '../../lab/battle-box';
 import type { CommanderTable } from '../../lab/commander-table';
@@ -17,13 +18,104 @@ import type { CompiledMomir, MomirVariant } from '../../lab/compiled-momir';
 import type { CompiledHistoricalDecks } from '../../lab/historical-decks';
 import type { PrintedFormatRow } from '../../lab/printed-format';
 import type { StagedSetRow } from '../../lab/set-index';
+import type { SavedGameRecord } from '../../replay/saved-games';
+import { readStored, removeStored, writeStored } from '../deck/local-store';
 import type { DraftSession } from '../draft/draft-session';
 import type { NativeMatchEntry } from '../printed/native-saved-decks';
 import type { PlayableDeck } from './playable-deck';
 import type { SealedSession } from './sealed-session';
 
+export const DRAFT_SESSION_SOURCE_KEY = 'mtg.draft.session.source';
+export const SEALED_SESSION_SOURCE_KEY = 'mtg.play.sealed.source';
+
+export interface SessionSourceMeta {
+  readonly sourceStem: string;
+  readonly setCode?: string;
+  readonly setName?: string;
+}
+
+function readSessionSource(key: string): SessionSourceMeta | null {
+  const raw = readStored(key);
+  if (raw === null || raw.length === 0) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj['sourceStem'] !== 'string') return null;
+    const setCode =
+      typeof obj['setCode'] === 'string' && obj['setCode'].length > 0 ? obj['setCode'] : undefined;
+    const setName =
+      typeof obj['setName'] === 'string' && obj['setName'].length > 0 ? obj['setName'] : undefined;
+    return {
+      sourceStem: obj['sourceStem'],
+      ...(setCode === undefined ? {} : { setCode }),
+      ...(setName === undefined ? {} : { setName }),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionSource(key: string, meta: SessionSourceMeta): boolean {
+  return writeStored(key, JSON.stringify(meta));
+}
+
+export function readDraftSessionSource(): SessionSourceMeta | null {
+  return readSessionSource(DRAFT_SESSION_SOURCE_KEY);
+}
+
+export function writeDraftSessionSource(meta: SessionSourceMeta): boolean {
+  return writeSessionSource(DRAFT_SESSION_SOURCE_KEY, meta);
+}
+
+export function clearDraftSessionSource(): void {
+  removeStored(DRAFT_SESSION_SOURCE_KEY);
+}
+
+export function readSealedSessionSource(): SessionSourceMeta | null {
+  return readSessionSource(SEALED_SESSION_SOURCE_KEY);
+}
+
+export function writeSealedSessionSource(meta: SessionSourceMeta): boolean {
+  return writeSessionSource(SEALED_SESSION_SOURCE_KEY, meta);
+}
+
+export function clearSealedSessionSource(): void {
+  removeStored(SEALED_SESSION_SOURCE_KEY);
+}
+
+/** Infers a staged set stem from card ids (e.g. `ktk-001` -> `ktk`) when explicit source metadata is absent. */
+export function inferStemFromCardIds(
+  cardIds: readonly string[],
+  stagedSets: readonly { readonly stem: string; readonly code?: string | null }[],
+  knownStems: readonly string[] = [],
+): string | null {
+  const sample = cardIds[0]?.trim().toLowerCase();
+  if (sample === undefined || sample.length === 0) return null;
+  const matchesPrefix = (token: string): boolean => {
+    const lower = token.trim().toLowerCase();
+    if (lower.length === 0) return false;
+    return (
+      sample.startsWith(`${lower}-`) ||
+      sample.startsWith(`${lower}_`) ||
+      sample.startsWith(`${lower}:`) ||
+      sample.startsWith(`${lower}/`)
+    );
+  };
+  for (const row of stagedSets) {
+    if (matchesPrefix(row.stem) || (row.code !== undefined && row.code !== null && matchesPrefix(row.code))) {
+      return row.stem;
+    }
+  }
+  for (const stem of knownStems) {
+    if (matchesPrefix(stem)) return stem;
+  }
+  return null;
+}
+
 export const PLAY_LIBRARY_FORMATS = [
   'All',
+  'Learn to Play',
   'Standard (Historical)',
   'Modern Classics',
   'Set Theme Decks',
@@ -75,7 +167,14 @@ export type PlayLibraryModeFilter = (typeof PLAY_LIBRARY_MODES)[number];
 export type PlayLibraryMode = Exclude<PlayLibraryModeFilter, 'All'>;
 
 export type PlayLibraryShelfKind =
-  'classic' | 'standard-historical' | 'modern-classics' | 'set-theme' | 'limited' | 'commander' | 'quick';
+  | 'learn-to-play'
+  | 'classic'
+  | 'standard-historical'
+  | 'modern-classics'
+  | 'set-theme'
+  | 'limited'
+  | 'commander'
+  | 'quick';
 
 export type PlayLibraryStatusKind =
   'playable' | 'compiled-unqualified' | 'qualified-not-bundled' | 'pod-pending' | 'tracked-preview';
@@ -94,6 +193,8 @@ export interface PlayLibraryStatus {
   readonly blockingReason?: string;
 }
 
+export type PlayLibraryProvenanceKind = 'documented-pairing' | 'app-curated';
+
 export interface PlayLibraryProvenance {
   readonly source: string;
   readonly sourceUrl?: string;
@@ -103,6 +204,8 @@ export interface PlayLibraryProvenance {
   readonly date?: string;
   readonly rulesNote: string;
   readonly formatLabel: string;
+  readonly pairingKind?: PlayLibraryProvenanceKind;
+  readonly pairingBadge?: string;
 }
 
 export interface PlayLibraryDeckSlot {
@@ -159,6 +262,7 @@ export type PlayLibraryContents =
       readonly deckId?: string;
       readonly opponentDeckId?: string;
       readonly inventoryUrl?: string;
+      readonly commanderTableUrl?: string;
       readonly deckOptions?: readonly PlayLibraryDeckOption[];
     }
   | {
@@ -183,6 +287,9 @@ export type PlayLibraryLaunchTarget =
       readonly opponentDeckId: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly tourId?: string;
+      readonly tourMatchId?: string;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'native-constructed';
@@ -192,6 +299,7 @@ export type PlayLibraryLaunchTarget =
       readonly opponentDeckId: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'precon';
@@ -200,43 +308,54 @@ export type PlayLibraryLaunchTarget =
       readonly opponentDeckId: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'draft';
       readonly sourceStem: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly newDraft?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'chaos-draft';
       readonly packs: readonly [string, string, string];
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'supreme-draft';
       readonly sourceStem: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'sealed';
       readonly sourceStem: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'pack-wars';
       readonly sourceStem: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'commander-1v1';
-      readonly commanderId: string;
+      readonly sourceStem?: string;
+      readonly commanderId?: string;
       readonly altCommanderIds?: readonly string[];
+      readonly deckId?: string;
+      readonly opponentDeckId?: string;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'printed-commander';
@@ -251,19 +370,50 @@ export type PlayLibraryLaunchTarget =
       readonly variant: MomirVariant;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
     }
   | {
       readonly kind: 'battle-box';
       readonly presetId: BattleBoxPresetId;
       readonly seed?: string;
       readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
+    }
+  | {
+      readonly kind: 'jumpstart';
+      readonly pack1Id: string;
+      readonly pack2Id: string;
+      readonly botPack1Id?: string;
+      readonly botPack2Id?: string;
+      readonly randomize?: boolean;
+      readonly seed?: string;
+      readonly replaySeed?: true;
+      readonly quickEmblems?: readonly QuickFormatEmblem[];
+    }
+  | {
+      readonly kind: 'learn-to-play';
+      readonly levelId: string;
+      readonly deckId: string;
+      readonly opponentDeckId: string;
+      readonly seed?: string;
+      readonly replaySeed?: true;
     }
   | { readonly kind: 'cube-draft'; readonly seed?: string; readonly replaySeed?: true }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
+/** Virtual `#/cards?set=pool:...` stem for a format-pool launch target, or `null`. */
+export function formatPoolStemForLaunch(launch: PlayLibraryLaunchTarget): string | null {
+  if (launch.kind === 'momir') return `pool:${launch.variant}`;
+  if (launch.kind === 'battle-box') return `pool:battle-box:${launch.presetId}`;
+  return null;
+}
+
 export interface PlayLibraryResume {
   readonly label: string;
   readonly detail?: string;
+  readonly eyebrow?: string;
+  readonly actionLabel?: string;
+  readonly completed?: boolean;
   readonly target:
     | {
         readonly kind: 'native-match';
@@ -274,7 +424,14 @@ export interface PlayLibraryResume {
         readonly opponentDeckId: string;
       }
     | { readonly kind: 'draft-session'; readonly sourceStem: string }
-    | { readonly kind: 'sealed-session'; readonly sourceStem: string };
+    | { readonly kind: 'sealed-session'; readonly sourceStem: string }
+    | { readonly kind: 'saved-game'; readonly recordId: string };
+}
+
+export interface PlayLibraryLearnToPlayGuide {
+  readonly level: number;
+  readonly whatYoullLearn: readonly string[];
+  readonly howToWin: string;
 }
 
 export interface PlayLibraryEntry {
@@ -289,6 +446,13 @@ export interface PlayLibraryEntry {
   readonly styles: readonly PlayLibraryStyle[];
   readonly era: PlayLibraryEra;
   readonly eraTags?: readonly PlayLibraryEra[];
+  readonly classicEraGroup?: string;
+  readonly legalSets?: readonly string[];
+  readonly year?: number;
+  readonly tournamentName?: string;
+  /** Lower rank = higher priority (Top 5 Favorite Sets first, then Favorite Core Sets, then indexed sets). */
+  readonly popularityRank?: number;
+  readonly searchTerms?: readonly string[];
   readonly mode: PlayLibraryMode;
   readonly formatCode?: string;
   readonly colors: readonly string[];
@@ -298,6 +462,7 @@ export interface PlayLibraryEntry {
   readonly status: PlayLibraryStatus;
   readonly provenance: PlayLibraryProvenance;
   readonly missingSummary?: PlayLibraryMissingSummary;
+  readonly learnToPlay?: PlayLibraryLearnToPlayGuide;
   readonly contents: PlayLibraryContents;
   readonly resume?: PlayLibraryResume;
   readonly launch: PlayLibraryLaunchTarget;
@@ -339,8 +504,11 @@ export interface PlayLibraryDeviceSnapshot {
   readonly fallbackPrecons?: PreconFile | null;
   readonly builtDecks?: readonly PlayableDeck[];
   readonly draftSession?: DraftSession | null;
+  readonly draftSessionSource?: SessionSourceMeta | null;
   readonly sealedSession?: SealedSession | null;
+  readonly sealedSessionSource?: SessionSourceMeta | null;
   readonly nativeMatches?: (formatId: string) => readonly NativeMatchEntry[];
+  readonly savedGames?: readonly SavedGameRecord[];
   readonly chaosStems?: readonly string[];
 }
 
@@ -387,17 +555,26 @@ export function matchesPlayLibraryFilters(entry: PlayLibraryEntry, filters: Play
       entry.blurb,
       entry.format,
       entry.era,
+      ...(entry.eraTags ?? []),
+      entry.classicEraGroup ?? '',
+      entry.tournamentName ?? '',
+      entry.year !== undefined ? String(entry.year) : '',
+      ...(entry.legalSets ?? []),
+      ...(entry.searchTerms ?? []),
       entry.formatCode ?? '',
       entry.provenance.source,
       entry.provenance.event ?? '',
       entry.provenance.player ?? '',
+      entry.provenance.date ?? '',
       entry.provenance.formatLabel,
+      entry.provenance.pairingBadge ?? '',
       ...entry.styles,
       ...deckNames,
     ]
       .join(' ')
       .toLocaleLowerCase();
-    if (!haystack.includes(q)) return false;
+    const tokens = q.split(/\s+/u).filter((token) => token.length > 0);
+    if (!tokens.every((token) => haystack.includes(token))) return false;
   }
   return true;
 }

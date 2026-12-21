@@ -1,7 +1,13 @@
 /** The paired block trigger's shape: hand-authored, one retained referent, exact printed text. */
 import { describe, expect, it } from 'vitest';
 import type { CardInput } from '../src/index';
-import { MODEL_TRIGGER_CONDITIONS, TRIGGERING_CREATURE_CONDITIONS, parseCard, renderOracleText, safeParseCard } from '../src/index';
+import {
+  MODEL_TRIGGER_CONDITIONS,
+  TRIGGERING_CREATURE_CONDITIONS,
+  parseCard,
+  renderOracleText,
+  safeParseCard,
+} from '../src/index';
 
 const PREFIX = 'Whenever this creature blocks or becomes blocked by a creature, ';
 

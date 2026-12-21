@@ -27,12 +27,18 @@ function resolveAll(start: ReduceResult): ReduceResult {
     const awaiting = current.state.turn.awaiting;
     if (awaiting === 'optionalTrigger') {
       const dec = pendingDecision(current.state)!;
-      current = apply(current, dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerOptionalTrigger' && o.accept)!,
+      );
       continue;
     }
     if (awaiting === 'may') {
       const dec = pendingDecision(current.state)!;
-      current = apply(current, dec.options.find((o) => o.type === 'answerMay' && o.accept)!);
+      current = apply(
+        current,
+        dec.options.find((o) => o.type === 'answerMay' && o.accept)!,
+      );
       continue;
     }
     if (awaiting !== null) break;
@@ -426,8 +432,16 @@ const REGEN_BEAR = parseCard({
   ],
 });
 
-const DUMMY_SORCERY = sorcery('Dummy Sorcery', [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }], { G: 1 });
-const DUMMY_INSTANT = instant('Dummy Instant', [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }], { G: 1 });
+const DUMMY_SORCERY = sorcery(
+  'Dummy Sorcery',
+  [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+  { G: 1 },
+);
+const DUMMY_INSTANT = instant(
+  'Dummy Instant',
+  [{ kind: 'gainLife', amount: 1, target: { kind: 'noTarget' } }],
+  { G: 1 },
+);
 
 const ADD_TWO_COUNTERS = instant(
   'Add Two',
@@ -489,7 +503,10 @@ describe('Wave 17A kernel semantics', () => {
         a.targets[0]?.kind === 'permanent' &&
         a.targets[0].oid === fathom,
     );
-    expect(action, `priority=${String(state.state.turn.priority)} awaiting=${String(state.state.turn.awaiting)} actions=${JSON.stringify(legalActions(state.state))}`).toBeDefined();
+    expect(
+      action,
+      `priority=${String(state.state.turn.priority)} awaiting=${String(state.state.turn.awaiting)} actions=${JSON.stringify(legalActions(state.state))}`,
+    ).toBeDefined();
     state = apply(state, action!);
     state = resolveAll(state);
     expect(counterCount(lookupObject(state.state.objects, fathom)!.counters, 'plusOnePlusOne')).toBe(12);
@@ -657,9 +674,7 @@ describe('Wave 17A kernel semantics', () => {
       targets: [{ kind: 'permanent', oid: sage }],
     });
     state = resolveAll(state);
-    const tap = legalActions(state.state).find(
-      (a) => a.type === 'activateManaAbility' && a.oid === sage,
-    )!;
+    const tap = legalActions(state.state).find((a) => a.type === 'activateManaAbility' && a.oid === sage)!;
     const done = apply(state, tap);
     expect(done.state.players[0].pool.G).toBe(2);
   });
@@ -783,7 +798,10 @@ describe('Wave 17A kernel semantics', () => {
     const start = scenario({
       life: [20, 20],
       hands: [[FOREST], []],
-      libraries: [[FOREST, VANILLA_BEAR, FOREST], [FOREST, FOREST]],
+      libraries: [
+        [FOREST, VANILLA_BEAR, FOREST],
+        [FOREST, FOREST],
+      ],
       battlefield: [
         { card: NISSA_DFC, controller: 0 },
         { card: FOREST, controller: 0 },
@@ -811,7 +829,10 @@ describe('Wave 17A kernel semantics', () => {
     const plusOne = legalActions(state.state).find(
       (a) => a.type === 'activateAbility' && a.oid === nissa && a.abilityIndex === 0,
     );
-    expect(plusOne, `priority=${String(state.state.turn.priority)} awaiting=${String(state.state.turn.awaiting)} loyalty=${String(counterCount(transformed.counters, 'loyalty'))} actions=${JSON.stringify(legalActions(state.state))}`).toBeDefined();
+    expect(
+      plusOne,
+      `priority=${String(state.state.turn.priority)} awaiting=${String(state.state.turn.awaiting)} loyalty=${String(counterCount(transformed.counters, 'loyalty'))} actions=${JSON.stringify(legalActions(state.state))}`,
+    ).toBeDefined();
     state = resolveAll(apply(state, plusOne!));
     expect(counterCount(lookupObject(state.state.objects, nissa)!.counters, 'loyalty')).toBe(4);
     expect(

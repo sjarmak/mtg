@@ -54,9 +54,9 @@ describe('Land Creature shell (Dryad Arbor)', () => {
   });
 
   it('rejects nonzero mana costs, duplicate color indicators, cost reductions, and spell-only rules on a land creature', () => {
-    expect(
-      validateCard({ ...DRYAD_ARBOR_INPUT, manaCost: { G: 1 } }).map((issue) => issue.code),
-    ).toContain('MANA_COST_OUT_OF_RANGE');
+    expect(validateCard({ ...DRYAD_ARBOR_INPUT, manaCost: { G: 1 } }).map((issue) => issue.code)).toContain(
+      'MANA_COST_OUT_OF_RANGE',
+    );
 
     expect(
       validateCard({ ...DRYAD_ARBOR_INPUT, manaCost: { generic: 1 } }).map((issue) => issue.code),
@@ -66,13 +66,13 @@ describe('Land Creature shell (Dryad Arbor)', () => {
       validateCard({ ...DRYAD_ARBOR_INPUT, manaCost: { hasX: true } }).map((issue) => issue.code),
     ).toContain('MANA_COST_OUT_OF_RANGE');
 
-    expect(
-      validateCard({ ...DRYAD_ARBOR_INPUT, colors: ['G', 'G'] }).map((issue) => issue.code),
-    ).toContain('COLOR_IDENTITY_MISMATCH');
+    expect(validateCard({ ...DRYAD_ARBOR_INPUT, colors: ['G', 'G'] }).map((issue) => issue.code)).toContain(
+      'COLOR_IDENTITY_MISMATCH',
+    );
 
-    expect(
-      validateCard({ ...DRYAD_ARBOR_INPUT, convoke: true }).map((issue) => issue.code),
-    ).toContain('CASTING_RULE_ILLEGAL_ON_CARD_TYPE');
+    expect(validateCard({ ...DRYAD_ARBOR_INPUT, convoke: true }).map((issue) => issue.code)).toContain(
+      'CASTING_RULE_ILLEGAL_ON_CARD_TYPE',
+    );
 
     expect(
       validateCard({ ...DRYAD_ARBOR_INPUT, cannotBeCountered: true }).map((issue) => issue.code),

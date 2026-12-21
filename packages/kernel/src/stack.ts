@@ -161,6 +161,7 @@ import {
   controllerOf,
   derivedCharacteristics,
   hasCardType,
+  hasSubtype,
   isCreatureObject,
   powerOf,
   toughnessOf,
@@ -238,6 +239,7 @@ export function pushSpell(
   buyback?: true,
   splicedEffects?: readonly Effect[],
   kickerBranch?: 'first' | 'second' | 'both',
+  sourceLinkedExile?: readonly LinkedExileReference[],
 ): Trace {
   const prior = getObject(trace.state, oid);
   const castFromHand = prior.zone === 'hand' && prior.owner === player;
@@ -277,6 +279,14 @@ export function pushSpell(
   const remainingNextUncounterable = consumesNextUncounterable
     ? (moved.state.turn.nextSpellCantBeCountered ?? []).filter((_, i) => i !== nextUncounterableIdx)
     : undefined;
+  const castSubtypes = 'subtypes' in castCard ? castCard.subtypes : [];
+  const nextChosenTypeIdx = (moved.state.turn.nextChosenTypeFlashPermissions ?? []).findIndex(
+    (entry) => entry.player === player && castSubtypes.includes(entry.subtype),
+  );
+  const consumesChosenTypeFlash = nextChosenTypeIdx >= 0;
+  const remainingChosenTypeFlash = consumesChosenTypeFlash
+    ? (moved.state.turn.nextChosenTypeFlashPermissions ?? []).filter((_, i) => i !== nextChosenTypeIdx)
+    : undefined;
   const prevSpellNames = moved.state.spellNamesCastThisGame ?? [[], []];
   const nextSpellNames = prevSpellNames.map((names, idx) =>
     idx === player ? [...names, castCard.name] : names,
@@ -288,12 +298,13 @@ export function pushSpell(
     playersWhoCastSpellThisGame: prevGameCastPlayers.includes(player)
       ? prevGameCastPlayers
       : [...prevGameCastPlayers, player],
-    ...(consumesSavageSummoning || consumesNextUncounterable
+    ...(consumesSavageSummoning || consumesNextUncounterable || consumesChosenTypeFlash
       ? {
           turn: {
             ...moved.state.turn,
             ...(consumesSavageSummoning ? { nextCreatureSpellModifiers: remainingCreatureModifiers } : {}),
             ...(consumesNextUncounterable ? { nextSpellCantBeCountered: remainingNextUncounterable } : {}),
+            ...(consumesChosenTypeFlash ? { nextChosenTypeFlashPermissions: remainingChosenTypeFlash } : {}),
           },
         }
       : {}),
@@ -329,6 +340,12 @@ export function pushSpell(
         ...(wasForetold ? { wasForetold: true as const } : {}),
         ...(noManaSpentToCast ? { noManaSpentToCast: true as const } : {}),
         ...(castingCost === 'evoke' ? { evoked: true as const } : {}),
+        ...(castingCost === 'alternative' &&
+        castCard.kind === 'creature' &&
+        !('alternativeCost' in castCard && castCard.alternativeCost !== undefined) &&
+        castCard.keywordAbilities?.some((ability) => ability.kind === 'dash') === true
+          ? { dashed: true as const }
+          : {}),
       },
     }),
     turn: {
@@ -428,6 +445,7 @@ export function pushSpell(
         ...(paidTapCount === undefined ? {} : { paidTapCount }),
         ...(cannotBeCountered === undefined ? {} : { cannotBeCountered }),
         ...(splicedEffects !== undefined && splicedEffects.length > 0 ? { splicedEffects } : {}),
+        ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile }),
         castOrderThisTurn:
           (moved.state.turn.spellsCastThisTurn?.[0] ?? 0) +
           (moved.state.turn.spellsCastThisTurn?.[1] ?? 0) +
@@ -660,6 +678,44 @@ export function pushCommanderTypeScryTrigger(
   );
 }
 
+export function pushVivienSearchTrigger(
+  trace: Trace,
+  player: PlayerId,
+  sourceOid: ObjectId,
+  castMv: number,
+): Trace {
+  const state = trace.state;
+  const oid = abilityObjectId(state.nextId);
+  const sourceObj = tryObject(state, sourceOid);
+  const entry: StackEntry = {
+    oid,
+    controller: player,
+    targets: [null],
+    ability: { sourceOid, index: 0 },
+    ...(sourceObj === undefined ? {} : { sourceCard: copiableCardOf(sourceObj) }),
+    mode: null,
+    triggerContext: null,
+    x: null,
+    sourceCharacteristics: null,
+    vivienSearchLesserMv: castMv,
+  };
+  return emit(
+    withState(trace, {
+      ...state,
+      nextId: state.nextId + 1,
+      stack: [...state.stack, entry],
+    }),
+    {
+      type: 'abilityTriggered',
+      player,
+      oid,
+      source: sourceOid,
+      index: 0,
+      condition: 'youCastSpell',
+    },
+  );
+}
+
 export function pushAbility(
   trace: Trace,
   player: PlayerId,
@@ -680,6 +736,7 @@ export function pushAbility(
   sourceLinkedExile?: readonly LinkedExileReference[],
   paidExileCard?: Card,
   paidDiscardSubtypes?: readonly string[],
+  sourceAttachedTo?: ObjectId,
 ): Trace {
   const state = trace.state;
   const oid = abilityObjectId(state.nextId);
@@ -722,6 +779,7 @@ export function pushAbility(
     ...(paidSacrificeSubtypes === undefined ? {} : { paidSacrificeSubtypes }),
     ...(sourceChosenPermanentOid === undefined ? {} : { sourceChosenPermanentOid }),
     ...(sourceChosenPermanentIncarnation === undefined ? {} : { sourceChosenPermanentIncarnation }),
+    ...(sourceAttachedTo === undefined ? {} : { sourceAttachedTo }),
     ...(sourceLinkedExile === undefined ? {} : { sourceLinkedExile }),
     ...(paidExileCard === undefined ? {} : { paidExileCard }),
     ...(paidDiscardSubtypes === undefined ? {} : { paidDiscardSubtypes }),
@@ -912,7 +970,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       if (
         amountSource !== undefined &&
         referred?.kind === 'player' &&
-        isTargetStillLegal(
+        (isTargetStillLegal(
           state,
           amountSource,
           entry.targets,
@@ -920,7 +978,9 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
           targetingController,
           targetingSource(state, entry),
           entry.targetIncarnations?.[playerAmountSourceIndex],
-        )
+        ) ||
+          (effect.kind === 'wave22CommanderAction' &&
+            effect.mode === 'pumpCreaturePerReferencedPlayerSubtype'))
       ) {
         referentPlayer = referred.player;
       }
@@ -983,7 +1043,7 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       executableEffect = { ...effect, amount: context.triggeringDamageAmount };
     }
     if (
-      (effect.kind === 'millCards' || effect.kind === 'createToken') &&
+      (effect.kind === 'millCards' || effect.kind === 'createToken' || effect.kind === 'drawCards') &&
       typeof effect.count !== 'number' &&
       (effect.count.kind === 'triggeringDamageAmount' || effect.count.kind === 'triggeringCounterCount')
     ) {
@@ -1052,6 +1112,18 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
       entry.triggerContext.triggeringCreature !== undefined
         ? entry.triggerContext.triggeringCreature
         : undefined;
+    const trigCreatureIncarnation =
+      entry.triggerContext !== null &&
+      'triggeringCreatureIncarnation' in entry.triggerContext &&
+      entry.triggerContext.triggeringCreatureIncarnation !== undefined
+        ? entry.triggerContext.triggeringCreatureIncarnation
+        : undefined;
+    const trigCreatureWasToken =
+      entry.triggerContext !== null &&
+      'triggeringCreatureWasToken' in entry.triggerContext &&
+      entry.triggerContext.triggeringCreatureWasToken === true
+        ? (true as const)
+        : undefined;
     const trigPlayer =
       entry.triggerContext !== null &&
       'triggeringPlayer' in entry.triggerContext &&
@@ -1069,6 +1141,10 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
         : undefined);
     const retained = {
       ...(trigCreature === undefined ? {} : { triggeringCreature: trigCreature }),
+      ...(trigCreatureIncarnation === undefined
+        ? {}
+        : { triggeringCreatureIncarnation: trigCreatureIncarnation }),
+      ...(trigCreatureWasToken === true ? { triggeringCreatureWasToken: true as const } : {}),
       ...(trigPlayer === undefined ? {} : { triggeringPlayer: trigPlayer }),
       ...(referentToughness === undefined ? {} : { referentToughness }),
       ...(referentPower === undefined ? {} : { referentPower }),
@@ -1281,13 +1357,19 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
     }
     if (hasTarget(effect) && isSourceAttachmentTarget(effect.target.kind)) {
       const sourceOid = entry.ability?.sourceOid;
-      if (sourceOid === undefined || sourceBattlefieldIncarnation === undefined) continue;
-      const source = tryObject(state, sourceOid);
-      if (
-        source === undefined ||
-        source.zone !== 'battlefield' ||
-        (source.incarnation ?? 0) !== sourceBattlefieldIncarnation
-      ) {
+      if (sourceOid === undefined) continue;
+      if (sourceBattlefieldIncarnation === undefined) {
+        if (
+          entry.sourceAttachedTo !== undefined &&
+          tryObject(state, entry.sourceAttachedTo)?.zone === 'battlefield'
+        ) {
+          kept.push({
+            index,
+            effect,
+            target: { kind: 'permanent', oid: entry.sourceAttachedTo },
+            ...retained,
+          });
+        }
         continue;
       }
       const host = attachmentReferentHost(state, sourceOid, effect.target.kind);
@@ -1497,13 +1579,24 @@ function planResolution(state: GameState, effects: readonly Effect[], entry: Sta
         entry.x,
       )
     ) {
+      const priorTarget =
+        effect.kind === 'pareto40cSpellAndTriggerActions' &&
+        effect.mode === 'putCounterAndForceOtherTargetBlock' &&
+        triggerReferentOid === undefined &&
+        index > 0
+          ? entry.targets[index - 1]
+          : undefined;
+      const effectiveReferentOid =
+        priorTarget !== undefined && priorTarget !== null && priorTarget.kind === 'permanent'
+          ? priorTarget.oid
+          : triggerReferentOid;
       const targetIncarnation = targetIncarnationOf(state, target);
       kept.push({
         index,
         effect: executableEffect,
         target,
         ...(targetIncarnation === null ? {} : { targetIncarnation }),
-        ...(triggerReferentOid === undefined ? {} : { referentOid: triggerReferentOid }),
+        ...(effectiveReferentOid === undefined ? {} : { referentOid: effectiveReferentOid }),
         ...retained,
       });
       if (target !== null) keptTargets = true;
@@ -1584,6 +1677,29 @@ function resolveAbility(trace: Trace, entry: StackEntry, ability: AbilityOnStack
       entry,
       ability,
       planResolution(trace.state, [{ kind: 'scry', count: entry.commanderTypeScryCount }], entry),
+    );
+  }
+  if (entry.vivienSearchLesserMv !== undefined) {
+    const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+    if (entry.vivienSearchLesserMv <= 0) {
+      return popStackEntry(began, entry.oid);
+    }
+    return applyResolution(
+      began,
+      entry,
+      ability,
+      planResolution(
+        began.state,
+        [
+          {
+            kind: 'wave22LegacyAction',
+            mode: 'delayedNextCreatureCastSearchLesserMv',
+            target: { kind: 'noTarget' },
+            count: entry.vivienSearchLesserMv,
+          },
+        ],
+        entry,
+      ),
     );
   }
   if (entry.delayedZoneChange !== undefined) return resolveDelayedZoneChange(trace, entry);
@@ -2992,6 +3108,29 @@ function applyResolution(
     entry.x,
     null,
   );
+  if (
+    entry.sourceCard?.kind === 'planeswalker' &&
+    entry.sourceCard.entryReplacement?.kind === 'createTibaltEmblem' &&
+    resolved.state.tibaltEmblemPlayers?.includes(entry.controller) === true
+  ) {
+    for (const event of resolved.events.slice(current.events.length)) {
+      if (event.type !== 'zoneChanged' || event.to !== 'exile') continue;
+      const exiledObj = tryObject(resolved.state, event.oid);
+      if (exiledObj?.zone !== 'exile') continue;
+      resolved = withState(
+        resolved,
+        putObject(resolved.state, {
+          ...exiledObj,
+          exilePlayPermission: {
+            player: entry.controller,
+            turn: null,
+            whileExiled: true as const,
+            anyColorMana: true as const,
+          },
+        }),
+      );
+    }
+  }
   const source = tryObject(resolved.state, ability.sourceOid);
   const sameSource =
     source?.zone === 'battlefield' &&
@@ -3301,13 +3440,76 @@ export function resolveTop(trace: Trace): Trace {
         auraHost: target.oid,
       });
     }
+    if (entry.castingCost === 'mutate') {
+      const target = entry.targets[0] ?? null;
+      const targetObj = target?.kind === 'permanent' ? tryObject(trace.state, target.oid) : undefined;
+      const legal =
+        target !== null &&
+        target.kind === 'permanent' &&
+        targetObj !== undefined &&
+        targetObj.zone === 'battlefield' &&
+        targetObj.owner === entry.controller &&
+        (entry.targetIncarnations?.[0] === undefined ||
+          entry.targetIncarnations[0] === (targetObj.incarnation ?? 0)) &&
+        isCreatureObject(trace.state, target.oid) &&
+        !hasSubtype(trace.state, target.oid, 'Human') &&
+        canBeTargetedBy(trace.state, target.oid, entry.oid, entry.controller);
+      const began = emit(trace, { type: 'resolutionBegan', oid: entry.oid });
+      const popped = popStackEntry(began, entry.oid);
+      if (!legal || target === null || target.kind !== 'permanent' || targetObj === undefined) {
+        // CR 702.140b: if the target of a mutating creature spell is illegal, it resolves as a regular creature.
+        return moveObject(popped, entry.oid, 'battlefield', { chosenX: entry.x ?? 0 });
+      }
+      // CR 702.140c / 725.2: merge the mutating creature over the target permanent, inheriting all abilities underneath.
+      const prevHost = getObject(popped.state, target.oid);
+      const mergedHost = {
+        ...prevHost,
+        card: object.card,
+        mutatedBaseCard: prevHost.mutatedBaseCard ?? prevHost.card,
+        mutatedCards: [...(prevHost.mutatedCards ?? []), prevHost.card],
+        mutatedComponentOids: [...(prevHost.mutatedComponentOids ?? []), entry.oid],
+      };
+      const merged = withState(popped, putObject(popped.state, mergedHost));
+      return emit(merged, {
+        type: 'creatureMutated',
+        oid: target.oid,
+        mutatingOid: entry.oid,
+        controller: entry.controller,
+      });
+    }
     const current = popStackEntry(emit(trace, { type: 'resolutionBegan', oid: entry.oid }), entry.oid);
     if (object.buybackPaid === true) {
       return moveObject(current, entry.oid, 'hand');
     }
-    return moveObject(current, entry.oid, 'battlefield', {
+    let entered = moveObject(current, entry.oid, 'battlefield', {
       chosenX: entry.x ?? 0,
       ...(entry.castingCost === 'disturb' ? { transformed: true as const } : {}),
+    });
+    if (entry.sourceLinkedExile !== undefined && entry.sourceLinkedExile.length > 0) {
+      const bfEntered = tryObject(entered.state, entry.oid);
+      if (bfEntered?.zone === 'battlefield') {
+        entered = withState(
+          entered,
+          putObject(entered.state, {
+            ...bfEntered,
+            linkedExile: [...(bfEntered.linkedExile ?? []), ...entry.sourceLinkedExile],
+          }),
+        );
+      }
+    }
+    if (object.dashed !== true) {
+      return entered;
+    }
+    const bfObj = tryObject(entered.state, entry.oid);
+    if (bfObj?.zone !== 'battlefield') {
+      return entered;
+    }
+    return withState(entered, {
+      ...entered.state,
+      delayedReturnToHandAtEndStep: [
+        ...(entered.state.delayedReturnToHandAtEndStep ?? []),
+        { oid: entry.oid, incarnation: bfObj.incarnation ?? 0, fromBattlefield: true },
+      ],
     });
   }
 

@@ -18,7 +18,17 @@ function toTokenSpec(token: {
   readonly toughness: number;
   readonly colors: readonly ('W' | 'U' | 'B' | 'R' | 'G')[];
   readonly subtypes: readonly string[];
-  readonly keywords: readonly ('flying' | 'vigilance' | 'haste' | 'trample' | 'deathtouch' | 'lifelink' | 'menace' | 'reach' | 'firstStrike')[];
+  readonly keywords: readonly (
+    | 'flying'
+    | 'vigilance'
+    | 'haste'
+    | 'trample'
+    | 'deathtouch'
+    | 'lifelink'
+    | 'menace'
+    | 'reach'
+    | 'firstStrike'
+  )[];
   readonly entersTapped?: true | undefined;
 }): TokenSpec {
   return {
@@ -141,23 +151,18 @@ export const wave18dM14LimitedExecution = {
     recheck: 'untargeted',
     apply: (effect, ctx) => {
       const opponent = opponentOf(ctx.controller);
-      const targetPlayer =
-        ctx.target?.kind === 'player' ? ctx.target.player : opponent;
-      const targetPermanent =
-        ctx.target?.kind === 'permanent' ? ctx.target.oid : undefined;
+      const targetPlayer = ctx.target?.kind === 'player' ? ctx.target.player : opponent;
+      const targetPermanent = ctx.target?.kind === 'permanent' ? ctx.target.oid : undefined;
       let current = ctx.trace;
       const firstRecipient =
         targetPermanent !== undefined
           ? ({ kind: 'permanent', oid: targetPermanent } as const)
           : ({ kind: 'player', player: targetPlayer } as const);
       const creatureOwner =
-        targetPermanent !== undefined
-          ? controllerOf(current.state, targetPermanent)
-          : targetPlayer;
+        targetPermanent !== undefined ? controllerOf(current.state, targetPermanent) : targetPlayer;
       const creatureOid = current.state.battlefield.find(
         (oid) =>
-          controllerOf(current.state, oid) === creatureOwner &&
-          hasCardType(current.state, oid, 'creature'),
+          controllerOf(current.state, oid) === creatureOwner && hasCardType(current.state, oid, 'creature'),
       );
       const instances = [
         {
@@ -272,8 +277,7 @@ export const wave18dM14LimitedExecution = {
         .find((entry) => entry.controller === opponent)?.oid;
       const battlefieldSource = ctx.trace.state.battlefield.find(
         (oid) =>
-          controllerOf(ctx.trace.state, oid) === opponent &&
-          hasCardType(ctx.trace.state, oid, 'creature'),
+          controllerOf(ctx.trace.state, oid) === opponent && hasCardType(ctx.trace.state, oid, 'creature'),
       );
       const chosenSource = stackSource ?? battlefieldSource;
       if (chosenSource === undefined) return ctx.trace;

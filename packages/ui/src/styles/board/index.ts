@@ -115,6 +115,7 @@ import { ARRIVAL_CSS } from './arrival';
 import { MOTION_CSS } from './motion';
 import { COMMAND_CSS } from './command';
 import { LAND_STATION_CSS } from './land-station';
+import { REVEALED_CARDS_CSS } from './revealed-cards';
 import { POD_CSS } from './pod';
 import { FULLVIEW_CSS } from './fullview';
 
@@ -145,6 +146,7 @@ export const BOARD_SHEETS: readonly string[] = [
   MOTION_CSS,
   COMMAND_CSS,
   LAND_STATION_CSS,
+  REVEALED_CARDS_CSS,
   // Before the pod sheet, which ../../../test/seat-rail.test.ts reads as the
   // sheet's tail: every rule from its first selector on is the pod arm's.
   FULLVIEW_CSS,
